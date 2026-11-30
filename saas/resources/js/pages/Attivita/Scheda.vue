@@ -50,6 +50,9 @@ const submitEnroll = () => enroll.transform((d) => ({ ...d, start_month: d.start
 const trial = useForm({ person_id: '', date: today, insurance_ack: false });
 const submitTrial = () => trial.post(`/gestionale/attivita/${props.activity.id}/prove`, { preserveScroll: true, onSuccess: () => trial.reset() });
 const removeTrial = (t) => window.confirm(`Togliere la prova del ${t.label} di ${t.name}?`) && router.delete(`/gestionale/attivita/${props.activity.id}/prove/${t.id}`, { preserveScroll: true });
+const approveRequest = (r) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/approva`, {}, { preserveScroll: true });
+const approveGroup = (g) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/gruppo/${g}/approva`, {}, { preserveScroll: true });
+const rejectRequest = (r) => window.confirm(`Rifiutare la richiesta di ${r.name}? Chi l'ha fatta riceve un'email.`) && router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/rifiuta`, {}, { preserveScroll: true });
 const unenroll = (e) => window.confirm(`Chiudere l'iscrizione di ${e.name ?? 'questa persona'}? I pagamenti già registrati restano in prima nota.`) && router.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${e.person_id}/chiudi`, {}, { preserveScroll: true });
 
 const paying = ref(null);
@@ -222,6 +225,7 @@ const label = 'space-y-1 text-sm';
                             <span class="text-muted">{{ e.type }} · dal {{ e.from }}<template v-if="e.to"> al {{ e.to }}</template></span>
                             <span :class="['rounded px-2 py-0.5', e.regular ? 'bg-salvia/15' : 'bg-danger/15 text-danger']">{{ e.regular ? 'in regola' : 'da versare ' + e.balance_label.replace('-', '') }}</span>
                             <span class="text-muted">dovuto {{ e.due }} · versato {{ e.paid }}</span>
+                            <span v-if="e.paid_by" class="text-muted">· iscritto da un altro socio: {{ e.paid_by }}</span>
                             <span class="ml-auto flex gap-3">
                                 <button v-if="canEdit && canAccounting && !activity.archived" type="button" class="font-semibold text-accent hover:underline" @click="startPay(e)">Incassa</button>
                                 <button v-if="canEdit && e.active" type="button" class="text-danger hover:underline" @click="unenroll(e)">Chiudi l'iscrizione</button>
@@ -252,6 +256,27 @@ const label = 'space-y-1 text-sm';
                         <select v-model="enroll.start_month" :class="field"><option value="">questo mese</option><option v-for="m in activity.months" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
                     <button type="submit" class="btn btn-secondary" :disabled="!enroll.person_id || enroll.processing">Iscrivi</button>
                 </form>
+            </section>
+
+            <section v-if="activity.kind === 'course' && activity.requests.length" class="mt-6 card p-4 sm:p-5" aria-labelledby="requests-title">
+                <h2 id="requests-title" class="mb-1 text-lg font-bold">Richieste di iscrizione</h2>
+                <p class="mb-3 text-sm text-muted">Richieste arrivate dall'area soci, in ordine di arrivo. Approvando, la persona è iscritta dal mese corrente. Se un socio ha iscritto un altro socio adulto, il primo mese lo paga chi l'ha iscritto.</p>
+                <ul class="divide-y divide-line text-sm">
+                    <template v-for="(r, i) in activity.requests" :key="r.id">
+                        <li v-if="r.group && (i === 0 || activity.requests[i - 1].group !== r.group)" class="flex flex-wrap items-center gap-3 py-2">
+                            <span class="font-semibold">Inviate insieme<template v-if="r.asked_by"> da {{ r.asked_by }}</template> ({{ r.group_size }} persone)</span>
+                            <button v-if="canEdit" type="button" class="btn btn-primary" @click="approveGroup(r.group)">Approva tutte</button>
+                        </li>
+                        <li class="flex flex-wrap items-center gap-3 py-2">
+                            <span class="font-semibold">{{ r.name }}</span>
+                            <span class="text-muted">({{ r.type }}<template v-if="r.asked_by">, chiesta da {{ r.asked_by }}</template>, {{ r.asked_on }})</span>
+                            <span v-if="canEdit" class="ml-auto flex gap-3">
+                                <button type="button" class="font-semibold text-accent hover:underline" @click="approveRequest(r)">Approva</button>
+                                <button type="button" class="text-danger hover:underline" @click="rejectRequest(r)">Rifiuta</button>
+                            </span>
+                        </li>
+                    </template>
+                </ul>
             </section>
 
             <section v-if="activity.kind === 'course' && (activity.trial_days > 0 || activity.trials.length)" class="mt-6 card p-4 sm:p-5" aria-labelledby="trials-title">

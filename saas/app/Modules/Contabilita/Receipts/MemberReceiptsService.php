@@ -65,7 +65,9 @@ final readonly class MemberReceiptsService implements MemberReceipts
     {
         return $this->connection()->table('app.receipts as r')->whereNull('r.voided_at')
             ->where(static fn (Builder $w) => $w->whereIn('r.payer_person_id', $personIds)
-                ->orWhereExists(static fn (Builder $e) => $e->selectRaw('1')->from('app.transactions as t')->whereColumn('t.receipt_id', 'r.id')->whereIn('t.person_id', $personIds)));
+                ->orWhereExists(static fn (Builder $e) => $e->selectRaw('1')->from('app.transactions as t')->whereColumn('t.receipt_id', 'r.id')->whereIn('t.person_id', $personIds)
+                    // Pagato da un altro socio per questa persona: la ricevuta è di chi ha pagato, non si mostra a chi partecipa.
+                    ->where(static fn (Builder $x) => $x->whereNull('t.payer_person_id')->orWhereIn('t.payer_person_id', $personIds))));
     }
 
     private function connection(): ConnectionInterface

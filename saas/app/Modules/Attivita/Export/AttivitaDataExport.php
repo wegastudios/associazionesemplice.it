@@ -72,6 +72,18 @@ final readonly class AttivitaDataExport implements DataExport
         }
         $files['attivita/prove.csv'] = Csv::build(['Attività', 'Giorno della prova', 'Persona', 'Avviso assicurazione (non soci)'], $rows);
 
+        // Richieste di iscrizione ai corsi dall'area soci, con chi le ha fatte per altre persone.
+        $rows = [];
+        $states = ['waiting' => 'in attesa', 'approved' => 'approvata', 'rejected' => 'rifiutata'];
+        foreach ($c->table('app.enrollment_requests as r')->join('app.activities as a', 'a.id', '=', 'r.activity_id')->join('app.people as p', 'p.id', '=', 'r.person_id')
+            ->leftJoin('app.people as b', 'b.id', '=', 'r.booked_by')->orderBy('r.created_at')
+            ->get(['a.name', 'r.created_at', 'p.last_name', 'p.first_name', 'b.last_name as by_last', 'b.first_name as by_first', 'r.status', 'r.decided_at']) as $r) {
+            $decided = $s($r->decided_at ?? '');
+            $rows[] = [$s($r->name ?? ''), date('d/m/Y H:i', (int) strtotime($s($r->created_at ?? ''))), trim($s($r->last_name ?? '').' '.$s($r->first_name ?? '')),
+                trim($s($r->by_last ?? '').' '.$s($r->by_first ?? '')), $states[$s($r->status ?? '')] ?? '', $decided === '' ? '' : date('d/m/Y H:i', (int) strtotime($decided))];
+        }
+        $files['attivita/richieste-iscrizione.csv'] = Csv::build(['Corso', 'Arrivata il', 'Persona', 'Chiesta da', 'Stato', 'Decisa il'], $rows);
+
         return $files;
     }
 }

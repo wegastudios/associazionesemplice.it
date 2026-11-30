@@ -9,7 +9,7 @@ const member = computed(() => page.props.member);
 // Quote, ricevute e pagamenti stanno nella stessa sezione.
 const sections = computed(() => [
     { href: '/area', label: 'Tessera', icon: IdCard, match: ['/area'], exact: true },
-    { href: '/area/eventi', label: 'Eventi', icon: CalendarDays, match: ['/area/eventi'] },
+    { href: '/area/eventi', label: 'Eventi', icon: CalendarDays, match: ['/area/eventi', '/area/corsi'] },
     ...(member.value?.resources ? [{ href: '/area/risorse', label: 'Prenota', icon: MapPin, match: ['/area/risorse'] }] : []),
     { href: '/area/quote', label: 'Quote', icon: Receipt, match: ['/area/quote', '/area/paga', '/area/pagamenti'] },
     { href: '/area/profilo', label: 'Profilo', icon: UserRound, match: ['/area/profilo'] },

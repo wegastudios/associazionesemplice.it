@@ -32,6 +32,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/{activity}/iscrizioni/{person}/chiudi', [ActivitiesController::class, 'unenroll'])->whereUuid(['activity', 'person'])->name('activities.unenroll');
         Route::post('/attivita/{activity}/prove', [ActivitiesController::class, 'addTrial'])->whereUuid('activity')->name('activities.trials.add');
         Route::delete('/attivita/{activity}/prove/{trial}', [ActivitiesController::class, 'removeTrial'])->whereUuid(['activity', 'trial'])->name('activities.trials.remove');
+        Route::post('/attivita/{activity}/richieste/{enrollmentRequest}/approva', [ActivitiesController::class, 'approveRequest'])->whereUuid(['activity', 'enrollmentRequest'])->name('activities.requests.approve');
+        Route::post('/attivita/{activity}/richieste/gruppo/{group}/approva', [ActivitiesController::class, 'approveGroup'])->whereUuid('activity')->where('group', '[a-f0-9]{16}')->name('activities.requests.approve-group');
+        Route::post('/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', [ActivitiesController::class, 'rejectRequest'])->whereUuid(['activity', 'enrollmentRequest'])->name('activities.requests.reject');
     });
 
     // Incassi e spese scrivono in prima nota: servono anche i permessi della contabilità.

@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Providers;
 
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
+use App\Modules\Attivita\Contracts\CourseRequests;
 use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Demo\DemoActivities;
@@ -14,6 +15,7 @@ use App\Modules\Attivita\Home\ActivitiesHome;
 use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\MemberActivitiesService;
 use App\Modules\Core\Contracts\DataExport;
@@ -34,6 +36,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->bind(ActivityOccupancy::class, ActivityOccupancyService::class);
         $this->app->bind(MemberActivities::class, MemberActivitiesService::class);
         $this->app->bind(GroupBookings::class, GroupBookingService::class);
+        $this->app->bind(CourseRequests::class, CourseRequestService::class);
     }
 
     public function boot(): void
