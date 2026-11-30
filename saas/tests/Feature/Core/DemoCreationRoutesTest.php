@@ -46,7 +46,7 @@ function demoExemptions(): array
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
-        'gestionale/conti',
+        'gestionale/conti', 'gestionale/crediti/rettifica',
     ];
 
     return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD);

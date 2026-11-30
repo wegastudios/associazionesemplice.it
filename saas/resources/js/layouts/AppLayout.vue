@@ -5,7 +5,7 @@ import FlashMessages from '../components/ui/FlashMessages.vue';
 import Avatar from '../components/ui/Avatar.vue';
 import Sheet from '../components/ui/Sheet.vue';
 import {
-    Banknote, BookOpen, CalendarDays, ChartColumn, ChevronRight, CreditCard, Download, Ellipsis, FileText, House, Landmark, LogOut,
+    Banknote, BookOpen, CalendarDays, ChartColumn, ChevronRight, Coins, CreditCard, Download, Ellipsis, FileText, House, Landmark, LogOut,
     MapPin, Plus, Receipt, Settings, ShieldCheck, UserPlus, UserRound, Users, Wallet,
 } from '../components/ui/icons.js';
 
@@ -14,7 +14,7 @@ const org = computed(() => page.props.org);
 const user = computed(() => page.props.auth?.user);
 const can = (a) => !a || (org.value?.can ?? []).includes(a);
 const has = (p) => !p || (org.value?.packages ?? []).includes(p);
-const allowed = (i) => can(i.can) && has(i.pkg);
+const allowed = (i) => can(i.can) && has(i.pkg) && (!i.coins || !!org.value?.coins);
 
 // Tutte le sezioni, raggruppate come nel foglio «Altro» e nella barra laterale (docs/DESIGN.md §5).
 const groups = [
@@ -32,6 +32,7 @@ const groups = [
         { href: '/gestionale/conti', label: 'Conti', icon: Landmark, can: 'accounting.view' },
         { href: '/gestionale/rendiconto', label: 'Rendiconto', icon: ChartColumn, can: 'accounting.view' },
         { href: '/gestionale/pagamenti-online', label: 'Pagamenti online', icon: CreditCard, can: 'accounting.view', pkg: 'member_area' },
+        { href: '/gestionale/crediti', label: 'AssoCrediti', icon: Coins, can: 'people.view', coins: true },
     ] },
     { label: 'Gestione', items: [
         { href: '/gestionale/abbonamento', label: 'Abbonamento e pacchetti', icon: CreditCard, can: 'org.subscription', external: true },
@@ -42,7 +43,7 @@ const groups = [
         { href: '/gestionale/configurazione', label: 'Configurazione guidata', icon: Settings, can: 'org.settings' },
     ] },
 ];
-const visibleGroups = computed(() => groups.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length));
+const visibleGroups = computed(() => groups.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.coins ? { ...i, label: org.value.coins } : i)) })).filter((g) => g.items.length));
 const flat = computed(() => visibleGroups.value.flatMap((g) => g.items));
 
 // Cosa si può creare, in base ai permessi.
