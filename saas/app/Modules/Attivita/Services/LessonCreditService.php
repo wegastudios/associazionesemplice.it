@@ -512,6 +512,23 @@ final readonly class LessonCreditService
         }
     }
 
+    /** «Ricalcola il mese» ha cambiato il dovuto di una persona: una email (Q4 esteso al ricalcolo, Audit 30/11/2026). */
+    public function mailMonthChanged(Activity $a, string $personId, string $month, int $diffCents, int $diffLessons): void
+    {
+        try {
+            [$to, $for] = $this->recipient($personId);
+            if ($to === null || $diffCents === 0) {
+                return;
+            }
+            $n = abs($diffLessons);
+            $lessons = $n === 1 ? 'una lezione' : $n.' lezioni';
+            $this->notify($to, 'Lezioni del mese cambiate: '.$a->name, 'le lezioni di «'.$a->name.'» di '.self::monthName($month).' sono state ricalcolate'.($for === null ? '' : ' (per '.$for.')').'. Il contributo di '
+                .self::monthName($month).($diffCents < 0 ? ' scende di ' : ' sale di ').Money::format(abs($diffCents)).($n > 0 ? ': si paga'.($n === 1 ? ' ' : 'no ').$lessons.($diffLessons < 0 ? ' in meno.' : ' in più.') : '.'));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     private static function monthName(string $month): string
     {
         $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];

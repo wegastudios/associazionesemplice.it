@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonCreditYear;
@@ -119,4 +120,20 @@ it('la chiusura degli scaduti dall\'elenco vuole la spunta di conferma', functio
 
     $this->actingAs($op)->post('/gestionale/attivita/a-favore/scaduti/chiudi', [])->assertSessionHasErrors('confirm');
     $this->actingAs($op)->post('/gestionale/attivita/a-favore/scaduti/chiudi', ['confirm' => '1'])->assertSessionHas('status', 'Nessun importo scaduto da chiudere.');
+});
+
+it('«Ricalcola il mese» manda una email a chi cambia il dovuto, una per mese', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $cash = Account::query()->sole()->id;
+        $base = ['name' => 'Pilates', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(), 'billing' => 'lessons', 'fee_cents' => 1000];
+        $pilates = app(ActivityService::class)->save(null, $base + ['weekdays' => [1]]);
+        $bruno = Person::create(['first_name' => 'Bruno', 'last_name' => 'Neri', 'email' => 'bruno@example.com']);
+        app(MembershipService::class)->renewWithPayment($bruno->id, $cash, 3000);
+        app(ActivityService::class)->enroll($pilates->id, $bruno->id, '2026-03');
+        app(ActivityService::class)->status($pilates->fresh()); // marzo fissato: 5 lunedì
+        app(ActivityService::class)->save($pilates->id, $base + ['weekdays' => [1, 3]]);
+
+        expect(app(CourseMonths::class)->recalc($pilates->fresh(), '2026-03'))->toBe(9)
+            ->and(mailTo('bruno@example.com')?->lines[0])->toContain('Il contributo di marzo 2026 sale di 40,00 €: si pagano 4 lezioni in più.');
+    });
 });
