@@ -15,6 +15,10 @@ final class Trials {
 	/** Massimo di giorni di prova per corso. */
 	const MAX_DAYS = 30;
 
+	/** Avviso per chi non è socio, e la casella di presa visione (stesso testo nel modulo e nel messaggio d'errore). */
+	const INSURANCE_NOTICE = 'Chi non è socio non è coperto dall\'assicurazione dell\'associazione.';
+	const INSURANCE_CHECK  = 'La persona (o chi ne è responsabile, per un minore) ne ha preso visione';
+
 	private static function db(): \wpdb {
 		return Db::db();
 	}
@@ -69,10 +73,14 @@ final class Trials {
 	/**
 	 * Registra un giorno di prova. Oltre i giorni previsti dal corso non si blocca: chi registra legge l'avviso.
 	 *
+	 * Chi non è socio non è coperto dall'assicurazione dell'associazione: la segreteria lo dice alla persona (o a chi ne è responsabile, per un minore) e
+	 * registra la presa visione. $insurance_ack: true/false = risposta della casella del modulo (per un non socio, senza spunta la prova non si registra);
+	 * null = chiamata interna che non passa dal modulo, nessuna richiesta.
+	 *
 	 * @return string avviso ('' se non c'è)
 	 * @throws \InvalidArgumentException
 	 */
-	public static function add( int $activity_id, int $person_id, string $date ): string {
+	public static function add( int $activity_id, int $person_id, string $date, ?bool $insurance_ack = null ): string {
 		$a = Plugin::activities()->get( $activity_id );
 		if ( ! $a || ActivityKind::COURSE !== $a['kind'] ) {
 			throw new \InvalidArgumentException( 'La prova gratuita vale per i corsi.' );
@@ -81,10 +89,15 @@ final class Trials {
 		if ( $days < 1 ) {
 			throw new \InvalidArgumentException( 'Questo corso non prevede giorni di prova: si impostano nei dati del corso.' );
 		}
-		if ( ! Plugin::people()->get( $person_id ) ) {
+		$person = Plugin::people()->get( $person_id );
+		if ( ! $person ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
 		}
-		$dt = \DateTime::createFromFormat( 'Y-m-d', $date );
+		$needs_ack = ! MemberType::is_member( (string) $person['type'] );
+		if ( $needs_ack && false === $insurance_ack ) {
+			throw new \InvalidArgumentException( self::INSURANCE_NOTICE . ' Per registrare la prova spunta la casella «' . self::INSURANCE_CHECK . '».' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		$dt =\DateTime::createFromFormat( 'Y-m-d', $date );
 		if ( ! $dt || $dt->format( 'Y-m-d' ) !== $date ) {
 			throw new \InvalidArgumentException( 'Data non valida.' );
 		}
@@ -105,11 +118,17 @@ final class Trials {
 		if ( in_array( $date, $done, true ) ) {
 			throw new \InvalidArgumentException( 'La prova di quel giorno è già registrata.' );
 		}
-		$ok = self::db()->insert( Db::t( 'trials' ), array( 'activity_id' => $activity_id, 'person_id' => $person_id, 'trial_date' => $date, 'created_by' => get_current_user_id() ?: null, 'created_at' => Db::now() ) );
+		$ack  = $needs_ack && true === $insurance_ack; // la presa visione si registra solo per chi non è socio, e solo se data: chi, quando
+		$row  = array( 'activity_id' => $activity_id, 'person_id' => $person_id, 'trial_date' => $date, 'created_by' => get_current_user_id() ?: null, 'created_at' => Db::now() );
+		if ( $ack ) {
+			$row['insurance_ack_at'] = Db::now();
+			$row['insurance_ack_by'] = get_current_user_id() ?: null;
+		}
+		$ok = self::db()->insert( Db::t( 'trials' ), $row );
 		if ( ! $ok ) {
 			throw new \InvalidArgumentException( 'Prova non registrata: riprova.' );
 		}
-		Audit::log( 'trial.added', 'activity', $activity_id, array( 'person_id' => $person_id, 'date' => $date ) );
+		Audit::log( 'trial.added', 'activity', $activity_id, array_merge( array( 'person_id' => $person_id, 'date' => $date ), $ack ? array( 'insurance_ack' => 1 ) : array() ) );
 		return count( $done ) >= $days ? 'Attenzione: ha già fatto ' . self::days_text( $done ) . ' e il corso ne prevede ' . $days . '.' : '';
 	}
 

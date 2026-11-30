@@ -105,6 +105,53 @@ $gb_acts->book_many( $gd_s6, array( $gb_gino ), $gb_booker, array() );
 $gb_acts->confirm_booking( $gd_s6, $gb_gino );
 $gb_acts->transfer_booking( $gd_s6, $gb_gino, $gb_rina, false );
 asem_ok( array() === $gd_dues( $gb_booker, $gd_s6 ) && array() === $gd_dues( $gb_gino, $gd_s6 ) && 1 === count( $gd_dues( $gb_rina, $gd_s6 ) ), 'debitore: ceduto il posto, il contributo è di chi lo riceve' );
+asem_ok( null === $gb_row( $gd_s6, $gb_rina )['booked_by'], 'debitore: cambio dall\'area soci (senza il parametro della segreteria), chi riceve il posto non ha più un pagante' );
+
+// ---------- Cambio di nominativo fatto dalla segreteria: il pagante resta ----------
+list( $gd_a6b, $gd_s6b ) = $gb_event( 'Debitore nominativo segreteria', 10, 800 );
+$gb_acts->book_many( $gd_s6b, array( $gb_gino ), $gb_booker, array() );
+$gb_acts->confirm_booking( $gd_s6b, $gb_gino );
+$gb_acts->transfer_booking( $gd_s6b, $gb_gino, $gb_rina, false, true );
+asem_ok( $gb_booker === (int) $gb_row( $gd_s6b, $gb_rina )['booked_by'] && 'transferred' === $gb_row( $gd_s6b, $gb_gino )['status'], 'cambio segreteria: il nuovo partecipante resta prenotato da chi pagava' );
+asem_ok( 1 === count( $gd_dues( $gb_booker, $gd_s6b ) ) && array() === $gd_dues( $gb_rina, $gd_s6b ) && array() === $gd_dues( $gb_gino, $gd_s6b ), 'cambio segreteria: il residuo resta a carico di chi pagava, non del nuovo partecipante' );
+$gd_item = $gd_dues( $gb_booker, $gd_s6b )[0];
+asem_ok( $gb_rina === (int) $gd_item['person_id'], 'cambio segreteria: nel riepilogo di chi paga la voce porta il nuovo partecipante' );
+asem_ok( ! empty( $gb_row( $gd_s6b, $gb_rina )['confirmed_at'] ), 'cambio segreteria: la conferma di prima resta com\'era' );
+// con un versamento già fatto: la ricevuta resta di chi ha pagato, il movimento passa al nuovo partecipante
+list( $gd_a6c, $gd_s6c ) = $gb_event( 'Debitore nominativo versato', 10, 800 );
+$gb_acts->book_many( $gd_s6c, array( $gb_gino ), $gb_booker, array() );
+$gd_receipt( $gb_booker, $gb_gino, $gd_a6c, $gd_s6c, 800 );
+$gb_acts->transfer_booking( $gd_s6c, $gb_gino, $gb_rina, false, true );
+$gd_c = $gd_tx( $gd_s6c, $gb_rina );
+asem_ok( 1 === count( $gd_c ) && $gb_booker === (int) $gd_c[0]['payer_person_id'] && array() === $gd_tx( $gd_s6c, $gb_gino ) && array() === $gd_dues( $gb_booker, $gd_s6c ), 'cambio segreteria: il versamento resta intestato a chi ha pagato (ricevuta sua) e il saldo è a posto' );
+// se non c'era un pagante (prenotazione normale) il parametro non cambia nulla
+list( $gd_a6d, $gd_s6d ) = $gb_event( 'Debitore nominativo normale', 10, 800 );
+$gb_acts->book( $gd_s6d, $gb_gino );
+$gb_acts->transfer_booking( $gd_s6d, $gb_gino, $gb_rina, false, true );
+asem_ok( null === $gb_row( $gd_s6d, $gb_rina )['booked_by'] && 1 === count( $gd_dues( $gb_rina, $gd_s6d ) ), 'cambio segreteria: senza un pagante la prenotazione resta della persona, come prima' );
+
+// ---------- Riepilogo di chi paga: nome, cognome e tessera; le ricevute solo la tessera ----------
+list( $gd_a6e, $gd_s6e ) = $gb_event( 'Debitore riepilogo', 10, 800 );
+$gb_acts->book_many( $gd_s6e, array( $gb_gino ), $gb_booker, array() );
+$gd_sec = \AssociazioneSemplice\Frontend\Views::section_activities( $gb_peo->get( $gb_booker ) );
+asem_ok( false !== strpos( $gd_sec, 'Prenotazioni fatte per altri soci' ) && false !== strpos( $gd_sec, 'Gino Socio (socio con tessera n. 7002)' ), 'riepilogo di chi paga: «Prenotazioni fatte per altri soci» porta nome, cognome e tessera' );
+$gb_acts->transfer_booking( $gd_s6e, $gb_gino, $gb_rina, false, true );
+$gd_sec = \AssociazioneSemplice\Frontend\Views::section_activities( $gb_peo->get( $gb_booker ) );
+asem_ok( false !== strpos( $gd_sec, 'Rina Socia (socio con tessera n. 7003)' ), 'riepilogo di chi paga: dopo il cambio della segreteria compare il nuovo partecipante' );
+asem_ok( 'Rina Socia (socio con tessera n. 7003)' === ActivityService::participant_name_for_payer( $gb_peo->get( $gb_rina ), $gb_booker ) && 'socio con tessera n. 7003' === ActivityService::participant_name( $gb_peo->get( $gb_rina ), $gb_booker ), 'riepilogo di chi paga: la ricevuta (participant_name) resta con la sola tessera' );
+$gd_msg = '';
+$gd_cap = function ( $null, $atts ) use ( &$gd_msg ) {
+	if ( false !== strpos( implode( ',', (array) $atts['to'] ), 'paola.gruppo@example.com' ) ) {
+		$gd_msg = (string) $atts['message'];
+	}
+	return true;
+};
+add_filter( 'pre_wp_mail', $gd_cap, 10, 2 );
+$gd_bgm = new \ReflectionMethod( \AssociazioneSemplice\Frontend\Actions::class, 'book_group_mails' );
+$gd_bgm->setAccessible( true );
+$gd_bgm->invoke( null, $gb_peo->get( $gb_booker ), $gb_acts->session( $gd_s6e ), $gb_acts->get( $gd_a6e ), array(), array( $gb_gino ), array( $gb_gino => '7002' ) );
+remove_filter( 'pre_wp_mail', $gd_cap, 10 );
+asem_ok( false !== strpos( $gd_msg, 'Gino Socio (socio con tessera n. 7002)' ), 'riepilogo di chi paga: l\'email di chi prenota per altri soci porta nome, cognome e tessera' );
 list( $gd_a7, $gd_s7 ) = $gb_event( 'Debitore attesa', 1, 800 );
 $gb_acts->book_many( $gd_s7, array( $gb_gino ), $gb_booker, array() );
 \AssociazioneSemplice\Waitlist::join( $gd_s7, $gb_rina, $gb_rina, '' );

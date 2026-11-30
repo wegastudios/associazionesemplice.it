@@ -1180,7 +1180,7 @@ final class Actions {
 					throw new \InvalidArgumentException( 'Scegli una persona oppure scrivi nome e cognome del nuovo ospite.' );
 				}
 				self::assert_not_suspended( $pid );
-				$note = \AssociazioneSemplice\Trials::add( $aid, $pid, (string) ( $p['trial_date'] ?? '' ) );
+				$note = \AssociazioneSemplice\Trials::add( $aid, $pid, (string) ( $p['trial_date'] ?? '' ), ! empty( $p['insurance_ack'] ) );
 			}
 		);
 		return array( $back, trim( 'Prova registrata: è gratuita. ' . $note ) );
@@ -1580,7 +1580,7 @@ final class Actions {
 	}
 
 	private static function transfer_booking( array $p ): array {
-		Plugin::activities()->transfer_booking( (int) $p['session_id'], (int) $p['person_id'], (int) ( $p['to_person_id'] ?? 0 ), false );
+		Plugin::activities()->transfer_booking( (int) $p['session_id'], (int) $p['person_id'], (int) ( $p['to_person_id'] ?? 0 ), false, true );
 		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Posto ceduto: il pagamento già fatto passa alla nuova persona.' );
 	}
 

@@ -13,6 +13,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class FundService {
 
+	/** Inizio della descrizione di un movimento che toglie una quota accantonata (lezione annullata, cancellazione, prenotazione annullata). */
+	const UNDO_NOTE = 'Annullo dell\'accantonamento:';
+
 	private function db(): \wpdb {
 		return Db::db();
 	}
@@ -239,6 +242,9 @@ class FundService {
 		$cents = min( $cents, max( 0, (int) $f['balance'] ) );
 		if ( $cents <= 0 ) {
 			return 0;
+		}
+		if ( 0 !== strpos( $note, self::UNDO_NOTE ) ) { // la descrizione visibile del movimento dice sempre che è l'annullo di un accantonamento («Annullo dell'accantonamento: lezione annullata…»)
+			$note = self::UNDO_NOTE . ' ' . ( '' !== $note ? mb_strtolower( mb_substr( $note, 0, 1 ) ) . mb_substr( $note, 1 ) : 'quota tolta dal fondo' );
 		}
 		$ok       = $this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'release', 'cents' => $cents, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 255 ), 'created_at' => Db::now() ) );
 		$entry_id = $ok ? (int) $this->db()->insert_id : 0;

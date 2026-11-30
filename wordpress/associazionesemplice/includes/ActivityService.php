@@ -1096,6 +1096,15 @@ class ActivityService {
 	}
 
 	/**
+	 * Come si nomina chi partecipa a chi ne PAGA il contributo, nel suo riepilogo (area soci, email): le persone che gestisce solo col nome, un altro socio
+	 * col nome e la tessera. Le ricevute restano con {@see participant_name()}, la sola tessera.
+	 */
+	public static function participant_name_for_payer( array $participant, int $payer_id ): string {
+		$name = trim( $participant['first_name'] . ' ' . $participant['last_name'] );
+		return self::participant_name( $participant, $payer_id ) === $name ? $name : $name . ' (socio con tessera n. ' . $participant['card_number'] . ')';
+	}
+
+	/**
 	 * Prenotazione che un altro socio ha fatto per questo socio e che lui non ha ancora confermato: può togliersi sempre fino all'inizio, oppure confermarla.
 	 * Gli ospiti e i minori di chi prenota non contano (li gestisce chi ne risponde).
 	 */
@@ -1178,7 +1187,7 @@ class ActivityService {
 	public function booked_for_others( int $person_id ): array {
 		$rows = $this->db()->get_results(
 			$this->db()->prepare(
-				'SELECT b.*, s.session_date, s.end_date, s.start_time, s.activity_id, a.name AS activity_name, p.card_number FROM ' . Db::t( 'bookings' ) . ' b '
+				'SELECT b.*, s.session_date, s.end_date, s.start_time, s.activity_id, a.name AS activity_name, p.card_number, p.first_name AS other_first_name, p.last_name AS other_last_name FROM ' . Db::t( 'bookings' ) . ' b '
 				. 'JOIN ' . Db::t( 'sessions' ) . ' s ON s.id = b.session_id AND s.cancelled_at IS NULL JOIN ' . Db::t( 'activities' ) . ' a ON a.id = s.activity_id AND a.deleted_at IS NULL '
 				. 'JOIN ' . Db::t( 'people' ) . " p ON p.id = b.person_id WHERE b.booked_by = %d AND b.person_id <> %d AND b.status = 'booked' AND b.confirmed_at IS NULL AND COALESCE(s.end_date, s.session_date) >= %s ORDER BY s.session_date, s.id, b.id",
 				$person_id,
@@ -1648,8 +1657,11 @@ class ActivityService {
 	 * I pagamenti già registrati vengono intestati al nuovo partecipante (con una nota nella descrizione).
 	 *
 	 * @param bool $enforce_time true per i soci dal sito (non dopo l'inizio dell'evento); false per l'amministratore
+	 * @param bool $keep_payer   true quando il cambio lo fa la segreteria: se la prenotazione era stata fatta e si paga da un altro socio, il pagante resta lui
+	 *                           (il residuo è a suo carico, il suo riepilogo mostra il nuovo partecipante, la ricevuta già emessa resta sua). Dall'area soci è false:
+	 *                           chi riceve il posto ne risponde lui.
 	 */
-	public function transfer_booking( int $session_id, int $from_id, int $to_id, bool $enforce_time = true ): void {
+	public function transfer_booking( int $session_id, int $from_id, int $to_id, bool $enforce_time = true, bool $keep_payer = false ): void {
 		$s = $this->session( $session_id );
 		if ( ! $s || $s['cancelled_at'] ) {
 			throw new \InvalidArgumentException( 'Questa data non è più disponibile.' );
@@ -1678,11 +1690,12 @@ class ActivityService {
 		$note = ' [posto ceduto da ' . trim( $from_p['first_name'] . ' ' . $from_p['last_name'] ) . ' a ' . trim( $to['first_name'] . ' ' . $to['last_name'] ) . ']';
 		// la cessione riscrive persona e descrizione degli incassi del posto: se uno è in un esercizio chiuso non si può (il rendiconto è fotografato e la prima nota di un anno chiuso non si tocca)
 		YearLock::assert_rows_open( 'transactions', 'tx_date', $this->db()->prepare( "session_id = %d AND person_id = %d AND type = 'income' AND voided_at IS NULL", $session_id, $from_id ) );
+		$payer = $keep_payer && ! empty( $from['booked_by'] ) && (int) $from['booked_by'] !== $from_id && (int) $from['booked_by'] !== $to_id ? (int) $from['booked_by'] : null; // cambio della segreteria con un pagante: resta lui
 		$this->in_transaction(
-			function () use ( $tbl, $session_id, $from, $from_id, $to_id, $fee, $note ) {
+			function () use ( $tbl, $session_id, $from, $from_id, $to_id, $fee, $note, $payer ) {
 				$this->db()->update( $tbl, array( 'status' => 'transferred', 'transferred_to' => $to_id, 'cancelled_at' => Db::now() ), array( 'id' => (int) $from['id'] ) );
 				$existing = $this->booking( $session_id, $to_id );
-				$data     = array( 'status' => 'booked', 'fee_due_cents' => $fee, 'cancelled_at' => null, 'transferred_to' => null, 'transferred_from' => $from_id, 'booked_by' => null, 'declined_at' => null, 'confirmed_at' => null ); // chi riceve il posto ne risponde lui: il debito non resta a chi aveva prenotato per altri
+				$data     = array( 'status' => 'booked', 'fee_due_cents' => $fee, 'cancelled_at' => null, 'transferred_to' => null, 'transferred_from' => $from_id, 'booked_by' => $payer, 'declined_at' => null, 'confirmed_at' => $payer ? ( $from['confirmed_at'] ?? null ) : null ); // dall'area soci chi riceve il posto ne risponde lui (il debito non resta a chi aveva prenotato per altri); dalla segreteria il pagante resta, con la stessa conferma di prima
 				if ( $existing ) {
 					$this->db()->update( $tbl, $data, array( 'id' => (int) $existing['id'] ) );
 				} else {
@@ -1699,7 +1712,7 @@ class ActivityService {
 				);
 			}
 		);
-		Audit::log( 'booking.transferred', 'activity', (int) $a['id'], array( 'session' => $session_id, 'from' => $from_id, 'to' => $to_id, 'fee' => $fee ) );
+		Audit::log( 'booking.transferred', 'activity', (int) $a['id'], array( 'session' => $session_id, 'from' => $from_id, 'to' => $to_id, 'fee' => $fee ) + ( $payer ? array( 'payer' => $payer ) : array() ) );
 	}
 
 	/** Una sola transazione per tutto il plugin (quella della prima nota): dentro un'operazione unica ci si unisce, invece di confermarla a metà. */

@@ -49,6 +49,32 @@ asem_ok( array() === array_filter( Plugin::payments()->dues_for( $pr_peo->get( $
 asem_ok( 1 === count( array_filter( Trials::not_enrolled( $pr_today ), function ( $r ) use ( $pr_a ) { return (int) $r['person_id'] === $pr_a; } ) ), 'prova: in Bacheca tra chi non si è iscritto' );
 asem_ok( '' !== (string) asem_throws( function () use ( $pr_c, $pr_a, $pr_today ) { Trials::add( $pr_c, $pr_a, $pr_today ); } ), 'prova: lo stesso giorno non si registra due volte' );
 
+// Chi non è socio non è coperto dall'assicurazione: la prova si registra solo con la presa visione, e si ricorda chi e quando
+$pr_ci = $pr_course( 'Corso con avviso assicurazione' );
+$pr_gu = (int) $pr_peo->create( array( 'type' => 'guest', 'host_person_id' => $pr_a, 'first_name' => 'Olga', 'last_name' => 'Ospite', 'phone' => '333 7770001' ) );
+$pr_in = (string) asem_throws( function () use ( $pr_ci, $pr_gu, $pr_today ) { Trials::add( $pr_ci, $pr_gu, $pr_today, false ); } );
+asem_ok( false !== strpos( $pr_in, 'non è socio non è coperto dall\'assicurazione dell\'associazione' ) && false !== strpos( $pr_in, 'ne ha preso visione' ) && array() === Trials::dates( $pr_ci, $pr_gu ), 'prova: un non socio senza la casella non si registra, e il messaggio dice perché' );
+asem_ok( '' === Trials::add( $pr_ci, $pr_gu, $pr_today, true ), 'prova: con la presa visione il non socio si registra' );
+$pr_row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'trials' ) . ' WHERE activity_id = %d AND person_id = %d', $pr_ci, $pr_gu ), ARRAY_A );
+asem_ok( ! empty( $pr_row['insurance_ack_at'] ) && 1 === (int) $pr_row['insurance_ack_by'], 'prova: si salvano quando e chi ha registrato la presa visione' );
+$pr_au = implode( ' ', array_map( 'wp_json_encode', array_column( \AssociazioneSemplice\Audit::recent( 20, 'trial.added' ), 'details' ) ) );
+asem_ok( false !== strpos( $pr_au, 'insurance_ack' ), 'prova: la presa visione è nel registro azioni' );
+$pr_ci2 = $pr_course( 'Corso con avviso assicurazione, socio' );
+asem_ok( '' === Trials::add( $pr_ci2, $pr_a, $pr_today, false ) && null === $wpdb->get_var( $wpdb->prepare( 'SELECT insurance_ack_at FROM ' . Db::t( 'trials' ) . ' WHERE activity_id = %d AND person_id = %d', $pr_ci2, $pr_a ) ), 'prova: un socio non ha bisogno della casella e non ne resta traccia' );
+$pr_tn2 = new \ReflectionMethod( \AssociazioneSemplice\Admin\Actions::class, 'trial_add' );
+$pr_tn2->setAccessible( true );
+$pr_ci3 = $pr_course( 'Corso con avviso assicurazione, modulo' );
+$pr_f   = array( 'activity_id' => $pr_ci3, 'new_first_name' => 'Pino', 'new_last_name' => 'Modulo', 'new_phone' => '333 7770002', 'new_host_id' => $pr_a, 'trial_date' => $pr_today );
+asem_ok( '' !== (string) asem_throws( function () use ( $pr_tn2, $pr_f ) { $pr_tn2->invoke( null, $pr_f ); } ) && array() === Trials::of_activity( $pr_ci3 ), 'prova: dal modulo un nuovo ospite senza la casella non si registra' );
+$pr_r = $pr_tn2->invoke( null, $pr_f + array( 'insurance_ack' => '1' ) );
+asem_ok( 1 === count( Trials::of_activity( $pr_ci3 ) ) && ! empty( Trials::of_activity( $pr_ci3 )[0]['insurance_ack_at'] ) && false !== strpos( (string) $pr_r[1], 'Prova registrata' ), 'prova: dal modulo, con la casella, il nuovo ospite si registra con la presa visione' );
+$pr_tc = new \ReflectionMethod( \AssociazioneSemplice\Admin\ActivitiesPage::class, 'trials_card' );
+$pr_tc->setAccessible( true );
+ob_start();
+$pr_tc->invoke( null, $pr_acts->get( $pr_ci3 ), '' );
+$pr_card = html_entity_decode( (string) ob_get_clean(), ENT_QUOTES, 'UTF-8' );
+asem_ok( false !== strpos( $pr_card, 'Se la persona non è socia (anche un nuovo ospite):</strong> chi non è socio non è coperto dall\'assicurazione dell\'associazione.' ) && false !== strpos( $pr_card, 'name="insurance_ack"' ) && false !== strpos( $pr_card, 'La persona (o chi ne è responsabile, per un minore) ne ha preso visione' ), 'prova: nel modulo l\'avviso (minuscola dopo i due punti) e la casella di presa visione' );
+
 // Iscritta nello stesso mese: paga dal giorno della prova, anche se quel mese in parte è passato
 asem_ok( $pr_due === $pr_acts->course_month_fee( $pr_acts->get( $pr_c ), $pr_peo->get( $pr_a ), $pr_month ), 'prova: la quota prevista, prima di iscriversi, è dal giorno della prova' );
 $pr_acts->enroll( $pr_c, $pr_a, $pr_month );
@@ -133,7 +159,7 @@ $pr_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) )
 $pr_m      = new \ReflectionMethod( \AssociazioneSemplice\Admin\Actions::class, 'trial_add' );
 $pr_m->setAccessible( true );
 asem_ok( '' !== (string) asem_throws( function () use ( $pr_m, $pr_c4, $pr_a, $pr_today ) { $pr_m->invoke( null, array( 'activity_id' => $pr_c4, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) ); } ) && $pr_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ), 'prova: se non si può registrare non resta l\'ospite' );
-$pr_m->invoke( null, array( 'activity_id' => $pr_c6, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) );
+$pr_m->invoke( null, array( 'activity_id' => $pr_c6, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'insurance_ack' => '1', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) );
 asem_ok( $pr_before + 1 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ) && 'Osvaldo' === Trials::of_activity( $pr_c6 )[0]['first_name'], 'prova: ospite nuovo e prova insieme' );
 
 // ---------- Data futura, anno chiuso, persona sospesa, ospiti spenti ----------
@@ -245,7 +271,7 @@ update_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION, '77' );
 $wpdb->update( Db::t( 'fiscal_years' ), array( 'status' => $pr_fy['status'] ), array( 'year' => $pr_fyn ) );
 \AssociazioneSemplice\RequestMemo::forget();
 wp_cache_flush();
-asem_ok( '86' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::table_exists( Db::t( 'trials' ) ) && $pr_tn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) . ' WHERE trial_from IS NULL' ) && 0 === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(trial_days),0) FROM ' . Db::t( 'activities' ) ) && $pr_sumtx === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) ), 'prova: aggiornamento 77 → 78 con dati e un anno chiuso, iscrizioni e prima nota intatte, campi nuovi vuoti' );
+asem_ok( '87' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::table_exists( Db::t( 'trials' ) ) && $pr_tn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) . ' WHERE trial_from IS NULL' ) && 0 === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(trial_days),0) FROM ' . Db::t( 'activities' ) ) && $pr_sumtx === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) ), 'prova: aggiornamento 77 → 78 con dati e un anno chiuso, iscrizioni e prima nota intatte, campi nuovi vuoti' );
 
 // Una copia di prima delle prove (senza la tabella): dopo il ripristino non restano prove che rimandano a persone o corsi di prima
 $pr_acts->update( $pr_c6, array( 'trial_days' => 1 ) ); // l'aggiornamento simulato ha ricreato la colonna, a zero
@@ -260,3 +286,11 @@ $pr_pn  = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) );
 $pr_res = \AssociazioneSemplice\Backup::restore( $pr_zip, '', true );
 asem_ok( $pr_res['rows'] > 0 && 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'trials' ) ) && $pr_pn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ), 'prova: ripristinando una copia di prima delle prove la tabella si svuota e il resto torna' );
 wp_delete_file( $pr_zip );
+
+// Il movimento che toglie una quota accantonata si descrive sempre come annullo dell'accantonamento
+$pr_fd = Plugin::funds()->create( 'Fondo prova annullo' );
+Plugin::funds()->share_to_fund( $pr_fd, 1000, $pr_today, null, 'Quota di prova' );
+Plugin::funds()->take_back( $pr_fd, 400, $pr_today, 'Lezione annullata (mese pagato in moneta)' );
+Plugin::funds()->take_back( $pr_fd, 100, $pr_today, 'Annullo dell\'accantonamento: già scritto' );
+$pr_notes = $wpdb->get_col( $wpdb->prepare( 'SELECT note FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'release' ORDER BY id", $pr_fd ) );
+asem_ok( array( 'Annullo dell\'accantonamento: lezione annullata (mese pagato in moneta)', 'Annullo dell\'accantonamento: già scritto' ) === $pr_notes, 'fondo: il movimento che toglie una quota si chiama «Annullo dell\'accantonamento: …», senza ripeterlo' );

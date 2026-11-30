@@ -210,11 +210,13 @@ $gb_fake = array( 'session_id' => $gb_s8, 'me' => 1, 'other_last' => array( 'Nes
 $gb_p1 = Actions::do_book_group( $gb_req );
 $gb_d1 = Actions::group_draft( $gb_booker );
 asem_ok( false !== strpos( $gb_p1, 'riepilogo' ) && 0 === $gb_count( $gb_s8 ) && 1000 === $gb_d1['total'], 'prenota gruppo: il primo invio mostra il totale e non prenota' );
+asem_ok( in_array( 'Socio (socio con tessera n. 7002)', array_column( $gb_d1['lines'], 0 ), true ) && false === strpos( implode( ' ', array_column( $gb_d1['lines'], 0 ) ), 'Gino' ), 'prenota gruppo: nell\'anteprima l\'altro socio ha il cognome scritto e la tessera, mai il nome vero' );
 asem_ok( $gb_p1 === Actions::do_book_group( $gb_fake ) && 1000 === Actions::group_draft( $gb_booker )['total'], 'prenota gruppo: il riepilogo è identico con una tessera inesistente (nessuno viene cercato)' );
+asem_ok( in_array( 'Nessuno (socio con tessera n. 9999)', array_column( Actions::group_draft( $gb_booker )['lines'], 0 ), true ), 'prenota gruppo: con una tessera finta l\'anteprima ha la stessa forma, col cognome scritto' );
 asem_ok( false !== strpos( (string) asem_throws( function () use ( $gb_s8 ) { Actions::do_book_group( array( 'session_id' => $gb_s8, 'group_token' => 'sbagliato' ) ); } ), 'scaduto' ), 'prenota gruppo: senza il riepilogo giusto non si conferma' );
 Actions::do_book_group( $gb_req );
 $gb_view = \AssociazioneSemplice\Frontend\Views::event_booking( Plugin::activities()->get( $gb_a8 ) );
-asem_ok( false !== strpos( $gb_view, 'Conferma e prenota' ) && false !== strpos( $gb_view, 'Totale a tuo carico' ) && false === strpos( $gb_view, 'Gino' ), 'prenota gruppo: nella pagina c\'è il riepilogo col totale e mai il nome dell\'altro socio' );
+asem_ok( false !== strpos( $gb_view, 'Conferma e prenota' ) && false !== strpos( $gb_view, 'Totale a tuo carico' ) && false !== strpos( $gb_view, 'Socio (socio con tessera n. 7002)' ) && false === strpos( $gb_view, 'Gino' ), 'prenota gruppo: nella pagina c\'è il riepilogo col totale e l\'altro socio solo col cognome scritto e la tessera, mai il nome' );
 $wpdb->update( Db::t( 'activities' ), array( 'fee_cents' => 700 ), array( 'id' => $gb_a8 ) );
 wp_cache_flush();
 Actions::do_book_group( $gb_req );

@@ -408,25 +408,25 @@ final class Views {
 			$html .= '</ul>';
 		}
 		$mine = Plugin::activities()->booked_for_others( (int) $p['id'] );
-		if ( $mine ) { // prenotazioni fatte per altri soci: solo il numero di tessera, mai il nome
+		if ( $mine ) { // prenotazioni fatte per altri soci: chi paga vede nome e cognome, con la tessera (le ricevute restano con la sola tessera)
 			$html .= '<h4>Prenotazioni fatte per altri soci</h4><ul class="asemf-list">';
 			foreach ( $mine as $b ) {
 				$ev    = Plugin::activities()->cancellation_for( (int) $b['session_id'], (int) $b['person_id'] );
-				$html .= '<li><div><strong>' . esc_html( $b['activity_name'] ) . '</strong><div class="asemf-small">' . esc_html( self::date_long( $b['session_date'] ) . ( $b['start_time'] ? ' · ore ' . $b['start_time'] : '' ) . ' · socio con tessera n. ' . $b['card_number'] ) . '</div>'
+				$html .= '<li><div><strong>' . esc_html( $b['activity_name'] ) . '</strong><div class="asemf-small">' . esc_html( self::date_long( $b['session_date'] ) . ( $b['start_time'] ? ' · ore ' . $b['start_time'] : '' ) . ' · ' . trim( $b['other_first_name'] . ' ' . $b['other_last_name'] ) . ' (socio con tessera n. ' . $b['card_number'] . ')' ) . '</div>'
 					. '<div class="asemf-small">Contributo a tuo carico: ' . esc_html( Money::format( (int) $b['fee_due_cents'] ) ) . '</div></div><div class="asemf-manage">'
 					. ( $ev['allowed'] ? self::form( 'asem_front_cancel_booking', self::hidden( 'session_id', $b['session_id'] ) . self::hidden( 'person_id', $b['person_id'] ), 'Annulla prenotazione', 'Annullare la prenotazione?', 'asemf-inline' ) : '<div class="asemf-small asemf-muted">' . esc_html( $ev['message'] ) . '</div>' ) . '</div></li>';
 			}
 			$html .= '</ul>';
 		}
 		$courses_for = \AssociazioneSemplice\ActivityService::others_allowed() ? Plugin::activities()->enrollments_paid_by( (int) $p['id'] ) : array();
-		if ( $courses_for ) { // iscrizioni ai corsi fatte per altri soci: solo il numero di tessera, mai il nome
+		if ( $courses_for ) { // iscrizioni ai corsi fatte per altri soci: nome e cognome, con la tessera
 			$html .= '<h4>Iscrizioni ai corsi fatte per altri soci</h4><ul class="asemf-list">';
 			foreach ( $courses_for as $e ) {
 				$a     = Plugin::activities()->get( (int) $e['activity_id'] );
 				$o     = Plugin::people()->get( (int) $e['person_id'] );
 				$until = (string) $e['paid_by_until'];
 				if ( $a && $o ) {
-					$html .= '<li><div><strong>' . esc_html( $a['name'] ) . '</strong><div class="asemf-small">' . esc_html( \AssociazioneSemplice\ActivityService::participant_name( $o, (int) $p['id'] ) . ' · a tuo carico ' . mb_strtolower( self::MONTHS[ (int) substr( $until, 5, 2 ) ] ) . ' ' . substr( $until, 0, 4 ) . ', poi paga la persona iscritta' ) . '</div></div></li>';
+					$html .= '<li><div><strong>' . esc_html( $a['name'] ) . '</strong><div class="asemf-small">' . esc_html( \AssociazioneSemplice\ActivityService::participant_name_for_payer( $o, (int) $p['id'] ) . ' · a tuo carico ' . mb_strtolower( self::MONTHS[ (int) substr( $until, 5, 2 ) ] ) . ' ' . substr( $until, 0, 4 ) . ', poi paga la persona iscritta' ) . '</div></div></li>';
 				}
 			}
 			$html .= '</ul>';

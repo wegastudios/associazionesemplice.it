@@ -914,6 +914,8 @@ final class ActivitiesPage {
 				echo wp_kses( '<details><summary>oppure nuovo ospite</summary><p><input type="text" name="new_first_name" placeholder="Nome" aria-label="Nome"> <input type="text" name="new_last_name" placeholder="Cognome" aria-label="Cognome"> <input type="tel" name="new_phone" placeholder="Cellulare" aria-label="Cellulare"></p>'
 					. '<p>Ospite di ' . Ui::person_select( 'new_host_id', Plugin::people()->search_light(), null, '— nessuno —', 'asem-trial-host', false, true ) . '</p></details>', Html::allowed() );
 			}
+			echo wp_kses( '<div class="notice notice-warning inline"><p><strong>Se la persona non è socia (anche un nuovo ospite):</strong> ' . esc_html( lcfirst( Trials::INSURANCE_NOTICE ) ) . '</p>'
+				. '<p><label><input type="checkbox" name="insurance_ack" value="1"> ' . esc_html( Trials::INSURANCE_CHECK ) . '</label> <span class="description">(obbligatoria per chi non è socio; si registrano chi la spunta e quando)</span></p></div>', Html::allowed() );
 			echo wp_kses( '<p><label>Giorno della prova <input type="date" name="trial_date" value="' . esc_attr( current_time( 'Y-m-d' ) ) . '" required></label> <button class="button">Registra la prova</button></p>', Html::allowed() );
 			Ui::form_close();
 		}
@@ -1267,7 +1269,7 @@ final class ActivitiesPage {
 						Ui::form_open( 'asem_transfer_booking', $back );
 						echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'session_id', $s['id'] ) . Ui::hidden( 'person_id', $b['person_id'] ), Html::allowed() );
 						Ui::echo_person_select( '', 'to_person_id', array(), null, '— scegli la nuova persona —', 'asem-tr-' . (int) $s['id'] . '-' . (int) $b['person_id'], ' <button class="button button-small">Cedi il posto</button>', true ); // sempre la ricerca: una tendina per ogni prenotato pesa troppo, e chi ha già il posto lo rifiuta il server
-						echo '<p class="description">Il pagamento già fatto passa alla nuova persona; se il suo contributo è maggiore (es. ospite) resta da pagare la differenza.</p>';
+						echo '<p class="description">Il pagamento già fatto passa alla nuova persona; se il suo contributo è maggiore (es. ospite) resta da pagare la differenza. Se il posto era prenotato e pagato da un altro socio, il pagante resta lui.</p>';
 						Ui::form_close();
 						echo '</details>';
 					}
