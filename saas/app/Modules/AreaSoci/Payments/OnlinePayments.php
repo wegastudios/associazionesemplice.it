@@ -99,7 +99,7 @@ final readonly class OnlinePayments
     public function choices(array $personIds): array
     {
         $out = [];
-        foreach ($this->app->tagged(PayableChoices::TAG) as $m) {
+        foreach ($this->app->tagged(PayableChoices::CHOICES_TAG) as $m) {
             if ($m instanceof PayableChoices) {
                 array_push($out, ...$m->choices($personIds));
             }

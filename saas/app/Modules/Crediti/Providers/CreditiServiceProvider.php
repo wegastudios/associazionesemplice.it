@@ -17,7 +17,7 @@ final class CreditiServiceProvider extends ServiceProvider
     {
         $this->app->bind(Credits::class, CreditService::class);
         $this->app->tag([CreditPackDues::class], PayableDues::TAG);
-        $this->app->tag([CreditPackDues::class], PayableChoices::TAG);
+        $this->app->tag([CreditPackDues::class], PayableChoices::CHOICES_TAG);
     }
 
     public function boot(): void
