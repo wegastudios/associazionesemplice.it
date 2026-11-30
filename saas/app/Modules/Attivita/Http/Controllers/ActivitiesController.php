@@ -599,7 +599,7 @@ final readonly class ActivitiesController
     /**
      * Parte per il rimborso (fondi, passo E2): percentuale scritta «25» o «25,5» (centesimi di punto), importo in euro.
      *
-     * @param  array<string, mixed>  $data
+     * @param  array<mixed>  $data
      * @return array{fund_mode: string|null, fund_value: int|null}
      */
     private static function fundFields(array $data): array
