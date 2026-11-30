@@ -23,7 +23,7 @@ const money = props.refund.count > 0 || props.toVoid.count > 0 || props.favor !=
             <p v-if="kept.count">Incassi del periodo già svolto: {{ kept.amount }}. Restano in prima nota.</p>
             <p v-if="toVoid.count">Incassi non ancora fruiti: {{ toVoid.count }}, {{ toVoid.amount }}.</p>
             <p v-if="refund.partial_count">Mesi in parte svolti: con la restituzione si rende la quota delle lezioni non tenute ({{ refund.partial }}).</p>
-            <p v-if="favor">Importi a favore delle lezioni annullate: {{ favor }}. Con la restituzione si restituiscono insieme.</p>
+            <p v-if="favor">Importi a favore delle lezioni annullate: {{ favor }}. Si restituiscono insieme, in ogni caso.</p>
             <p v-if="!money">Nessun incasso da restituire o annullare.</p>
             <p v-if="needsRefundRight" class="font-semibold text-danger">Per restituire o annullare gli incassi serve anche il permesso dei rimborsi.</p>
             <form v-if="!blockers.length && !needsRefundRight" class="space-y-3" @submit.prevent="submit">
