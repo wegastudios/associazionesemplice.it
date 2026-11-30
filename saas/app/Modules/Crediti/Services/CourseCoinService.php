@@ -5,7 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Crediti\Services;
 
 use App\Modules\Attivita\Contracts\Activities;
+use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CourseCoins;
@@ -45,6 +52,7 @@ final readonly class CourseCoinService implements CourseCoins
         private Activities $activities,
         private People $people,
         private AuditLog $audit,
+        private Ledger $ledger,
     ) {}
 
     /** Una delle tre scelte (accesa se non è mai stata salvata). */
@@ -179,6 +187,139 @@ final readonly class CourseCoinService implements CourseCoins
         $this->mail($payerId, $m['activity'], $month, $personId !== $payerId ? $m['person'] : null, $credits);
 
         return $credits;
+    }
+
+    /**
+     * Iscrizione chiusa (anche il ritiro dell'altro socio): i mesi pagati in moneta dopo l'ultimo mese dovuto non si devono
+     * più. Con la restituzione in moneta accesa (b) tornano sul saldo di chi li ha spesi; spenta, la moneta non torna e la
+     * segreteria restituisce in euro il dovuto del mese («Da restituire in euro»).
+     */
+    public function enrollmentClosed(EnrollmentClosed $e): void
+    {
+        $rows = $this->connection()->table('app.course_coin_payments')->where('activity_id', $e->activityId)->where('person_id', $e->personId)
+            ->where('month', '>', $e->lastMonth)->where('status', 'paid')->where('credits', '>', 0)->get(['id', 'payer_id', 'month', 'credits', 'cents']);
+        if ($rows->isEmpty()) {
+            return;
+        }
+        $name = $this->credits->coinName();
+        $activity = $this->activityName($e->activityId);
+        $inCoins = $this->on(self::REFUND_IN_COINS);
+        foreach ($rows as $r) {
+            $v = get_object_vars($r);
+            $id = is_string($v['id'] ?? null) ? $v['id'] : '';
+            $payer = is_string($v['payer_id'] ?? null) ? $v['payer_id'] : '';
+            $month = is_string($v['month'] ?? null) ? $v['month'] : '';
+            $credits = is_numeric($v['credits'] ?? null) ? (int) $v['credits'] : 0;
+            $cents = is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0;
+            $mm = substr($month, 5, 2).'/'.substr($month, 0, 4);
+            try {
+                $done = $this->connection()->transaction(function () use ($id, $payer, $month, $credits, $cents, $inCoins): bool {
+                    // Una volta sola: la riga passa da «pagato» a «restituito» prima del riaccredito.
+                    if ($this->connection()->table('app.course_coin_payments')->where('id', $id)->where('status', 'paid')
+                        ->update(['status' => 'refunded', 'refunded_at' => now(), 'cents' => 0] + ($inCoins ? ['credits' => 0] : ['eur_due' => $cents])) !== 1) {
+                        return false;
+                    }
+                    if ($inCoins) {
+                        $this->credits->refund($payer, $credits, 'Iscrizione cancellata ('.$month.')', 'course_month', null);
+                    }
+
+                    return true;
+                });
+            } catch (CreditError $err) {
+                // Il riaccredito non è riuscito (per esempio non è più socio): la riga resta pagata e la segreteria rettifica a mano.
+                report($err);
+
+                continue;
+            }
+            if (! $done) {
+                continue;
+            }
+            $this->audit->record($inCoins ? 'credits.refunded' : 'course.coins_refund_eur_due', 'app.activities', $e->activityId, ['person_id' => $e->personId, 'month' => $month]);
+            $this->notify($payer, 'Iscrizione cancellata: '.$activity, $inCoins
+                ? 'per «'.$activity.'», mese '.$mm.', ti tornano '.$name->n($credits).' (iscrizione cancellata).'
+                : 'per «'.$activity.'», mese '.$mm.', pagato in '.$name->plural.': la moneta non torna sul saldo, ti verranno restituiti '.Money::format($cents).' (iscrizione cancellata). La segreteria ti contatterà.');
+        }
+    }
+
+    /**
+     * I mesi pagati in moneta e poi cancellati con la restituzione in moneta spenta: la segreteria restituisce gli euro.
+     *
+     * @return list<array{id: string, label: string, cents: int}>
+     */
+    public function euroToReturn(): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')
+            ->join('app.people as p', 'p.id', '=', 'c.person_id')->leftJoin('app.people as q', 'q.id', '=', 'c.payer_id')
+            ->where('c.eur_due', '>', 0)->whereNull('c.eur_tx')->orderBy('c.refunded_at')
+            ->get(['c.id', 'a.name', 'c.month', 'p.first_name', 'p.last_name', 'c.person_id', 'c.payer_id', 'q.first_name as payer_first', 'q.last_name as payer_last', 'c.eur_due']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): string => is_string($v[$k] ?? null) ? $v[$k] : '';
+            $who = trim($s('first_name').' '.$s('last_name'));
+            $by = $s('payer_id') !== $s('person_id') ? ' (pagato da '.trim($s('payer_first').' '.$s('payer_last')).')' : '';
+            $cents = is_numeric($v['eur_due'] ?? null) ? (int) $v['eur_due'] : 0;
+            $out[] = ['id' => $s('id'), 'label' => $s('name').' · '.ucfirst(self::monthName($s('month'))).' · '.$who.$by.' · '.Money::format($cents), 'cents' => $cents];
+        }
+
+        return $out;
+    }
+
+    /** La segreteria restituisce in euro: un'uscita in prima nota sul conto e alla data scelti, legata al corso. Restituisce i centesimi. */
+    public function returnEuro(string $id, string $accountId, string $date, ?string $method): int
+    {
+        $name = $this->credits->coinName();
+        $cost = $this->ledger->categoryFor(CategoryKind::ActivityCost) ?? throw new CreditError('Manca la voce «Costo attività» in prima nota.');
+
+        return $this->connection()->transaction(function () use ($id, $accountId, $date, $method, $name, $cost): int {
+            $row = $this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')
+                ->join('app.people as p', 'p.id', '=', 'c.person_id')->where('c.id', $id)->where('c.eur_due', '>', 0)->whereNull('c.eur_tx')
+                ->lockForUpdate()->first(['c.activity_id', 'c.month', 'c.payer_id', 'c.eur_due', 'a.name', 'p.first_name', 'p.last_name']);
+            if ($row === null) {
+                throw new CreditError('Per questo mese non resta niente da restituire in euro.');
+            }
+            $v = get_object_vars($row);
+            $s = static fn (string $k): string => is_string($v[$k] ?? null) ? $v[$k] : '';
+            $cents = is_numeric($v['eur_due'] ?? null) ? (int) $v['eur_due'] : 0;
+            $mm = substr($s('month'), 5, 2).'/'.substr($s('month'), 0, 4);
+            try {
+                $tx = $this->ledger->recordExpense(new Expense($date, $accountId, $cost, $cents, $method !== null && $method !== '' ? PaymentMethod::from($method) : null,
+                    'Restituzione: mese '.$mm.' di '.$s('name').' pagato in '.$name->plural.' ('.trim($s('first_name').' '.$s('last_name')).')', $s('payer_id'), null, null, $s('activity_id')));
+            } catch (LedgerError $e) {
+                throw new CreditError($e->getMessage(), 0, $e);
+            }
+            $this->connection()->table('app.course_coin_payments')->where('id', $id)->update(['eur_tx' => $tx]);
+            $this->audit->record('course.coins_refunded_eur', 'app.activities', $s('activity_id'), ['month' => $s('month'), 'cents' => $cents]);
+
+            return $cents;
+        });
+    }
+
+    private function activityName(string $id): string
+    {
+        $n = $this->connection()->table('app.activities')->where('id', $id)->value('name');
+
+        return is_string($n) ? $n : '';
+    }
+
+    private static function monthName(string $ym): string
+    {
+        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+        return ($names[(int) substr($ym, 5, 2) - 1] ?? '').' '.substr($ym, 0, 4);
+    }
+
+    private function notify(string $personId, string $subject, string $line): void
+    {
+        try {
+            $p = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'email']);
+            $v = $p === null ? [] : get_object_vars($p);
+            $email = is_string($v['email'] ?? null) ? $v['email'] : '';
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
+                Notification::route('mail', $email)->notify(new CoinMail($subject, 'Ciao '.(is_string($v['first_name'] ?? null) ? $v['first_name'] : '').',', [$line]));
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /** Null se $payerId può pagare il mese di $personId, altrimenti il motivo. */

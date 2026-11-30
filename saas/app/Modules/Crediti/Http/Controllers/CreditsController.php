@@ -56,6 +56,7 @@ final readonly class CreditsController
             'rules' => ['months' => $this->courseCoins->on(CourseCoinService::MONTHS), 'refund_in_coins' => $this->courseCoins->on(CourseCoinService::REFUND_IN_COINS),
                 'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS)],
             'rules_draft' => $this->courseCoins->rulesDraft(),
+            'euro_to_return' => ($request->user()?->can('accounting.refund') ?? false) ? $this->courseCoins->euroToReturn() : [],
             'packs' => array_map(static fn (array $p): array => $p + ['label' => $name->n($p['credits']).' — '.Money::format($p['price_cents'])], $this->credits->packs()),
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -145,6 +146,22 @@ final readonly class CreditsController
         }
 
         return back()->with('status', 'Mese pagato con '.$this->credits->coinName()->n($n).'.');
+    }
+
+    /** «Da restituire in euro»: la restituzione entra in prima nota sul conto e alla data scelti. */
+    public function returnEuro(Request $request, string $refund): RedirectResponse
+    {
+        $this->assertEnabled();
+        $data = Input::of($request->validate([
+            'account_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d'],
+            'method' => ['nullable', Rule::in(array_map(static fn (PaymentMethod $m): string => $m->value, PaymentMethod::cases()))],
+        ]));
+
+        return $this->attempt(function () use ($refund, $data): RedirectResponse {
+            $cents = $this->courseCoins->returnEuro($refund, Input::string($data, 'account_id'), Input::string($data, 'date'), Input::optionalString($data, 'method'));
+
+            return back()->with('status', 'Restituzione di '.Money::format($cents).' registrata in prima nota.');
+        });
     }
 
     public function adjust(Request $request): RedirectResponse

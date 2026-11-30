@@ -8,6 +8,7 @@ use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Services\CoinMail;
 use App\Modules\Crediti\Services\CourseCoinService;
 use App\Modules\Crediti\Services\CreditService;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -96,5 +97,37 @@ it('un pagamento online arrivato dopo quello in moneta si registra e chi paga ri
         app(ActivityDues::class)->settle('m:'.$this->yoga->id.':'.$this->anna->id.':2026-03', 4000, Account::query()->sole()->id, '2026-03-18', 'stripe', true);
         Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n, array $c, object $to): bool => $to->routes['mail'] === 'anna@example.com'
             && $n->subject === 'Mese già pagato: Yoga' && str_contains($n->lines[0], 'era già pagato in AssoCrediti'));
+    });
+});
+
+it('iscrizione chiusa: i mesi pagati in moneta dopo l\'ultimo mese dovuto tornano sul saldo, una volta sola', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(CourseCoinService::class);
+        $svc->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null);
+        $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(5);
+
+        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(15)
+            ->and(DB::table('app.course_coin_payments')->where('month', '2026-04')->value('status'))->toBe('refunded')
+            ->and(DB::table('app.course_coin_payments')->where('month', '2026-03')->value('status'))->toBe('paid');
+        Notification::assertSentOnDemand(CoinMail::class, fn (CoinMail $n): bool => $n->subject === 'Iscrizione cancellata: Yoga' && str_contains($n->lines[0], 'ti tornano 10 AssoCrediti'));
+    });
+});
+
+it('con la restituzione in moneta spenta la moneta non torna e la segreteria restituisce in euro dalla pagina', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(CourseCoinService::class);
+        $svc->saveRules(true, false, true);
+        $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
+        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(15)
+            ->and($svc->euroToReturn())->toHaveCount(1);
+
+        $id = $svc->euroToReturn()[0]['id'];
+        expect($svc->returnEuro($id, Account::query()->sole()->id, '2026-03-20', null))->toBe(4000)
+            ->and($svc->euroToReturn())->toBe([])
+            ->and(DB::table('app.transactions')->where('type', 'expense')->where('amount_cents', 4000)->value('description'))->toContain('Restituzione: mese 04/2026 di Yoga pagato in AssoCrediti')
+            ->and(fn () => $svc->returnEuro($id, Account::query()->sole()->id, '2026-03-20', null))->toThrow(CreditError::class, 'non resta niente da restituire');
     });
 });

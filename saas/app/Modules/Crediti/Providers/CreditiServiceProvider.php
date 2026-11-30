@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Crediti\Providers;
 
+use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Core\Contracts\PayableChoices;
 use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Crediti\Contracts\CoinCoverage;
@@ -15,6 +16,7 @@ use App\Modules\Crediti\Services\ChargeService;
 use App\Modules\Crediti\Services\CourseCoinCoverage;
 use App\Modules\Crediti\Services\CourseCoinService;
 use App\Modules\Crediti\Services\CreditService;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class CreditiServiceProvider extends ServiceProvider
@@ -31,6 +33,8 @@ final class CreditiServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Iscrizione a un corso chiusa: i mesi pagati in moneta dopo l'ultimo mese dovuto si restituiscono.
+        Event::listen(EnrollmentClosed::class, [CourseCoinService::class, 'enrollmentClosed']);
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
     }
 }
