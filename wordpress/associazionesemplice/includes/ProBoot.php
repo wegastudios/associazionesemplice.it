@@ -36,6 +36,7 @@ final class ProBoot {
 		'assemblies'   => 'Assemblies.php',        // assemblee dei soci: convocazione, presenze, deleghe, numero legale e verbale
 		'sms'          => 'Sms.php',               // SMS ai soci: comunicazioni, promemoria facoltativi, registro e nuovi tentativi
 		'newsletter'   => 'Newsletter.php',        // newsletter: sincronizzazione dei soci con Brevo, Mailchimp e MailPoet, solo con il consenso
+		'attestati'    => 'Attestati.php',         // attestati di partecipazione a corsi ed eventi, dal registro presenze, con le firme
 	);
 
 	/** Pagine di amministrazione di ogni funzione: se la funzione non c'è, spariscono dal menu e dalle schede. */
@@ -89,7 +90,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '20';
+	const SCHEMA_VERSION = '21';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';
@@ -172,6 +173,7 @@ final class ProBoot {
 		ProBlockD::register(); // assemblee, bilancio preventivo e rimborsi ai volontari
 		add_filter( 'asem_file_sources', array( Certificates::class, 'file_source' ) ); // file e campi dei certificati medici: si cifrano per primi
 		add_filter( 'asem_file_sources', array( Refunds::class, 'file_source' ) ); // giustificativi dei rimborsi
+		add_filter( 'asem_file_sources', array( Signatures::class, 'file_source' ) ); // firme per gli attestati: dato personale, sempre cifrate
 		add_filter(
 			'asem_file_license_code', // il codice di licenza è anche la frase che riapre i documenti cifrati
 			function ( $code ) {

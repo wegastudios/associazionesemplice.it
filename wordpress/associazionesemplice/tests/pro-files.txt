@@ -146,3 +146,7 @@ Admin/ReceiptReplacePage.php
 Admin/ReceiptCheckPage.php
 ReceiptFiles.php
 Frontend/DonationPage.php
+Attestati.php
+AttestatoRules.php
+Signatures.php
+SignatureImage.php
