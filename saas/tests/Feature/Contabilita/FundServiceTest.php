@@ -13,6 +13,7 @@ use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 // Motore dei fondi (passo E1, dal plugin FundService). Dati inventati.
@@ -68,7 +69,7 @@ it('in un anno fiscale chiuso non si scrive, e le voci non si modificano', funct
         app(FiscalYearService::class)->close($year);
 
         expect(fn () => $funds->deposit($id, 100, '2026-03-11'))->toThrow(LedgerError::class, 'è chiuso')
-            ->and(fn () => DB::transaction(fn () => DB::table('app.fund_entries')->update(['note' => 'cambiata'])))->toThrow(Throwable::class);
+            ->and(fn () => DB::transaction(fn () => DB::table('app.fund_entries')->update(['note' => 'cambiata'])))->toThrow(QueryException::class);
         $funds->deposit($id, 100, '2027-02-10');
         expect($funds->unsettledUntilYear($year))->toBe(700)
             ->and(DB::table('app.fund_entries')->count())->toBe(2);
