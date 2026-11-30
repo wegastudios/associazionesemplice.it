@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Contracts;
+
+/**
+ * Fondi per i rimborsi ai volontari (passo E1). Lo usano gli altri moduli per accantonare la quota del referente e per
+ * riprenderla (lezioni annullate, cancellazioni). Con i fondi spenti (SAAS_FUNDS) i saldi per la disponibilità sono zero.
+ */
+interface Funds
+{
+    public function enabled(): bool;
+
+    /** Il fondo aperto dell'attività, creato alla prima quota («Rimborso <Nome Cognome> — <attività>»). */
+    public function openFor(string $activityId, string $name, ?string $personId): string;
+
+    /** Accantona $cents nel fondo alla data (anno fiscale aperto). Con $txId la quota sparisce se l'incasso si storna. */
+    public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string;
+
+    /** Riprende fino a $cents dal fondo aperto, mai oltre il saldo. Restituisce quanto ripreso (0 se il fondo è chiuso). */
+    public function takeBack(string $fundId, int $cents, string $date, string $note): int;
+
+    /** Saldo in euro del fondo (centesimi). */
+    public function balance(string $fundId): int;
+
+    /** Somma dei saldi dei fondi aperti (si toglie dalla disponibilità reale). */
+    public function total(): int;
+}
