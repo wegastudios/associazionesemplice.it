@@ -22,5 +22,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::put('/crediti/regole', [CreditsController::class, 'saveRules'])->middleware('can:org.settings')->name('credits.rules');
     Route::post('/crediti/mese', [CreditsController::class, 'payMonth'])->middleware('can:accounting.income')->name('credits.month');
     Route::post('/crediti/restituzioni/{refund}', [CreditsController::class, 'returnEuro'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.return');
+    Route::post('/crediti/restituzioni/{refund}/sistemata', [CreditsController::class, 'refundHandled'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.refund.handled');
     Route::post('/crediti/rettifica', [CreditsController::class, 'adjust'])->middleware('can:people.edit')->name('credits.adjust');
 });

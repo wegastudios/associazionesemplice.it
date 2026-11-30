@@ -226,8 +226,9 @@ final readonly class CourseCoinService implements CourseCoins
                     return true;
                 });
             } catch (CreditError $err) {
-                // Il riaccredito non è riuscito (per esempio non è più socio): la riga resta pagata e la segreteria rettifica a mano.
+                // Il riaccredito non è riuscito (per esempio non è più socio): la riga resta pagata, va in Bacheca e la segreteria rettifica a mano.
                 report($err);
+                $this->connection()->table('app.course_coin_payments')->where('id', $id)->update(['refund_failed_at' => now()]);
 
                 continue;
             }
@@ -239,6 +240,33 @@ final readonly class CourseCoinService implements CourseCoins
                 ? 'per «'.$activity.'», mese '.$mm.', ti tornano '.$name->n($credits).' (iscrizione cancellata).'
                 : 'per «'.$activity.'», mese '.$mm.', pagato in '.$name->plural.': la moneta non torna sul saldo, ti verranno restituiti '.Money::format($cents).' (iscrizione cancellata). La segreteria ti contatterà.');
         }
+    }
+
+    /**
+     * Restituzioni in moneta non riuscite, da sistemare a mano (Bacheca e pagina della moneta).
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function failedRefunds(): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')
+            ->join('app.people as p', 'p.id', '=', 'c.payer_id')->whereNotNull('c.refund_failed_at')->where('c.status', 'paid')->orderBy('c.refund_failed_at')
+            ->get(['c.id', 'a.name', 'c.month', 'c.credits', 'p.first_name', 'p.last_name']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): string => is_string($v[$k] ?? null) ? $v[$k] : '';
+            $out[] = ['id' => $s('id'), 'label' => $s('name').' · '.ucfirst(self::monthName($s('month'))).' · '.trim($s('first_name').' '.$s('last_name')).' · '
+                .$this->credits->coinName()->n(is_numeric($v['credits'] ?? null) ? (int) $v['credits'] : 0)];
+        }
+
+        return $out;
+    }
+
+    /** La segreteria ha sistemato a mano la restituzione non riuscita: esce dalla Bacheca. */
+    public function failedRefundHandled(string $id): void
+    {
+        $this->connection()->table('app.course_coin_payments')->where('id', $id)->update(['refund_failed_at' => null]);
+        $this->audit->record('credits.refund_handled', 'app.course_coin_payments', $id, []);
     }
 
     /**
@@ -268,7 +296,8 @@ final readonly class CourseCoinService implements CourseCoins
     public function returnEuro(string $id, string $accountId, string $date, ?string $method): int
     {
         $name = $this->credits->coinName();
-        $cost = $this->ledger->categoryFor(CategoryKind::ActivityCost) ?? throw new CreditError('Manca la voce «Costo attività» in prima nota.');
+        // Come nel plugin: la voce «Restituzione quote» tra i costi delle attività (si crea se manca).
+        $cost = $this->ledger->namedCategory('Restituzione quote', CategoryKind::ActivityCost);
 
         return $this->connection()->transaction(function () use ($id, $accountId, $date, $method, $name, $cost): int {
             $row = $this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')

@@ -131,3 +131,29 @@ it('con la restituzione in moneta spenta la moneta non torna e la segreteria res
             ->and(fn () => $svc->returnEuro($id, Account::query()->sole()->id, '2026-03-20', null))->toThrow(CreditError::class, 'non resta niente da restituire');
     });
 });
+
+it('se il riaccredito non riesce il mese resta pagato e la restituzione va in Bacheca finché la segreteria non la sistema', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(CourseCoinService::class);
+        $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
+        DB::table('app.people')->where('id', $this->anna->id)->update(['type' => 'guest', 'host_person_id' => $this->bruno->id]);
+        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
+
+        expect(DB::table('app.course_coin_payments')->where('month', '2026-04')->value('status'))->toBe('paid')
+            ->and($svc->failedRefunds())->toHaveCount(1);
+        $svc->failedRefundHandled($svc->failedRefunds()[0]['id']);
+        expect($svc->failedRefunds())->toBe([]);
+    });
+});
+
+it('la restituzione in euro va nella voce «Restituzione quote» tra i costi delle attività, come nel plugin', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(CourseCoinService::class);
+        $svc->saveRules(true, false, true);
+        $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
+        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
+        $svc->returnEuro($svc->euroToReturn()[0]['id'], Account::query()->sole()->id, '2026-03-20', null);
+        $category = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['c.name', 'c.kind']);
+        expect($category->name)->toBe('Restituzione quote')->and($category->kind)->toBe('activity_cost');
+    });
+});

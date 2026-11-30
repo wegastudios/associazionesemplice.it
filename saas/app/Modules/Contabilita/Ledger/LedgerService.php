@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\ReceiptHold;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Contracts\TxType;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\CollectionFee;
 use App\Modules\Contabilita\Rules\Vat;
 use App\Modules\Core\Contracts\OrgContext;
@@ -618,6 +619,20 @@ final readonly class LedgerService implements Ledger
         }
 
         return $out;
+    }
+
+    public function namedCategory(string $name, CategoryKind $kind): string
+    {
+        $id = $this->connection()->table('app.categories')->where('kind', $kind->value)->where('name', $name)->whereNull('deleted_at')->value('id');
+        if (is_string($id)) {
+            return $id;
+        }
+        $group = $this->connection()->table('app.categories')->where('kind', $kind->value)->whereNull('deleted_at')->orderBy('sort_order')->value('fiscal_group');
+        $order = $this->connection()->table('app.categories')->max('sort_order');
+        $category = new Category(['name' => $name, 'kind' => $kind, 'fiscal_group' => is_string($group) ? $group : null, 'sort_order' => is_numeric($order) ? (int) $order + 1 : 0]);
+        $category->save();
+
+        return $category->id;
     }
 
     public function categoryFor(CategoryKind $kind): ?string

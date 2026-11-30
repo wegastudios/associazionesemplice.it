@@ -57,6 +57,7 @@ final readonly class CreditsController
                 'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS)],
             'rules_draft' => $this->courseCoins->rulesDraft(),
             'euro_to_return' => ($request->user()?->can('accounting.refund') ?? false) ? $this->courseCoins->euroToReturn() : [],
+            'failed_refunds' => ($request->user()?->can('accounting.refund') ?? false) ? $this->courseCoins->failedRefunds() : [],
             'packs' => array_map(static fn (array $p): array => $p + ['label' => $name->n($p['credits']).' — '.Money::format($p['price_cents'])], $this->credits->packs()),
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -162,6 +163,14 @@ final readonly class CreditsController
 
             return back()->with('status', 'Restituzione di '.Money::format($cents).' registrata in prima nota.');
         });
+    }
+
+    public function refundHandled(string $refund): RedirectResponse
+    {
+        $this->assertEnabled();
+        $this->courseCoins->failedRefundHandled($refund);
+
+        return back()->with('status', 'Segnata come sistemata.');
     }
 
     public function adjust(Request $request): RedirectResponse
