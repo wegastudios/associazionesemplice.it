@@ -21,6 +21,7 @@ use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -348,7 +349,7 @@ final readonly class ActivityCancellation
         $bookings = $this->connection()->table('app.session_bookings as b')->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->where('s.activity_id', $activityId)->pluck('b.id')->all();
         $q = $this->connection()->table('app.online_payments')->whereIn('status', ['created', 'pending'])->where('created_at', '>', now()->subMinutes(self::CHECKOUT_MINUTES));
 
-        return $q->where(static function ($w) use ($activityId, $bookings): void {
+        return $q->where(static function (QueryBuilder $w) use ($activityId, $bookings): void {
             $w->whereRaw('items::text LIKE ?', ['%:'.$activityId.':%']);
             foreach ($bookings as $b) {
                 if (is_string($b)) {
