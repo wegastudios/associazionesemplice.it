@@ -43,12 +43,12 @@ function demoExemptions(): array
         'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli',
         'gestionale/soci/{person}/tutori', 'gestionale/soci/{person}/tutori/{guardian}/operativo',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
-        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta',
+        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
-        'gestionale/conti', 'gestionale/crediti/rettifica',
+        'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso',
     ];
 
     return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD);

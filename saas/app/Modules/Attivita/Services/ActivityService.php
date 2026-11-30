@@ -61,6 +61,12 @@ final readonly class ActivityService implements Activities
         private GroupPeople $groupPeople,
     ) {}
 
+    public function creditPrices(): array
+    {
+        return array_values(Activity::query()->whereNull('archived_at')->whereNotNull('credit_price')->orderBy('name')->get(['id', 'name', 'credit_price'])
+            ->map(static fn (Activity $a): array => ['id' => $a->id, 'name' => $a->name, 'credits' => (int) $a->credit_price])->all());
+    }
+
     public function options(): array
     {
         return array_values(Activity::query()->whereNull('archived_at')->orderByDesc('social_year')->orderBy('name')->get(['id', 'name', 'social_year'])

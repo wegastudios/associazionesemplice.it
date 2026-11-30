@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
@@ -24,7 +24,8 @@ const label = 'space-y-1 text-sm';
 <template>
     <Head :title="coin.plural" />
     <AppLayout>
-        <h1 class="mb-1 text-2xl font-bold">{{ coin.plural }}</h1>
+        <div class="mb-1 flex flex-wrap items-center justify-between gap-3"><h1 class="text-2xl font-bold">{{ coin.plural }}</h1>
+            <Link v-if="canSell" href="/gestionale/crediti/incasso" class="btn btn-primary">Incasso in {{ coin.plural }}</Link></div>
         <p class="mb-4 text-sm text-muted">Il socio compra pacchetti di {{ coin.plural }} e li spende nelle risorse e nelle attività che li accettano, anche dal vivo con un QR. In circolazione: <span class="font-semibold">{{ outstanding }}</span>. Quando vendi un pacchetto l'incasso entra in prima nota; quando il socio li spende la prima nota non cambia.</p>
         <p v-if="error" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
 

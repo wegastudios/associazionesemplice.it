@@ -21,4 +21,7 @@ interface Activities
 
     /** Attività non archiviate con «Con IVA» (anche «IVA esente»): serve ad avvisare chi toglie la partita IVA. */
     public function withVatCount(): int;
+
+    /** @return list<array{id: string, name: string, credits: int}> attività non archiviate con un prezzo nella moneta interna */
+    public function creditPrices(): array;
 }

@@ -138,7 +138,10 @@ final readonly class AccessController
         $request->session()->regenerate();
         $request->session()->forget(AuthenticateMember::ACTIVE);
 
-        return redirect('/area')->withCookie(self::sessionCookie($request, $token, now()->addDays(MemberAccess::MAX_DAYS)));
+        $back = $request->session()->pull(AuthenticateMember::RETURN);
+        $to = is_string($back) && preg_match(AuthenticateMember::RETURN_PATH, $back) === 1 ? $back : '/area';
+
+        return redirect($to)->withCookie(self::sessionCookie($request, $token, now()->addDays(MemberAccess::MAX_DAYS)));
     }
 
     /** Il cookie dell'accesso. Con il prefisso __Host- il percorso deve essere «/» (Core\Contracts\HostCookies); altrimenti resta «/area» come prima. */

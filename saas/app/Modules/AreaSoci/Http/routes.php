@@ -7,6 +7,7 @@ use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
+use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
@@ -69,6 +70,8 @@ $memberArea = function (): void {
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
+        Route::get('/crediti/qr/{code}', [MemberChargeController::class, 'show'])->where('code', '[a-f0-9]{24}')->name('member.charge');
+        Route::post('/crediti/qr/{code}', [MemberChargeController::class, 'pay'])->where('code', '[a-f0-9]{24}')->middleware('throttle:member-book')->name('member.charge.pay');
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
         Route::post('/paga', [MemberPaymentsController::class, 'checkout'])->middleware('throttle:20,10')->name('member.pay.checkout');
         Route::get('/pagamenti/{payment}/esito', [MemberPaymentsController::class, 'result'])->whereUuid('payment')->middleware('throttle:member-pay-result')->name('member.pay.result');

@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object,
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null },
 });
 
 const a = props.activity ?? {};
@@ -17,7 +17,7 @@ const form = useForm({
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
-    trial_days: a.trial_days ?? 0, first_month: a.first_month ?? 'share',
+    trial_days: a.trial_days ?? 0, credit_price: a.credit_price ?? '', first_month: a.first_month ?? 'share',
 });
 // Cambio di risorsa con sovrapposizioni: o si lascia tutto com'è, o si spostano gli slot occupati sulla risorsa che si libera.
 const keepResource = () => { form.resource = a.resource ?? ''; form.clearErrors(); };
@@ -99,6 +99,8 @@ const label = 'space-y-1 text-sm';
                 <label v-if="isCourse" :class="label"><span class="font-semibold">Contributo</span><select v-model="form.billing" :class="field"><option v-for="b in billings" :key="b.value" :value="b.value">{{ b.label }}</option></select></label>
                 <label :class="label"><span class="font-semibold">Importo per i soci</span><input v-model="form.fee" inputmode="decimal" placeholder="0 = gratuita" :class="field" /></label>
                 <label :class="label"><span class="font-semibold">Importo per gli ospiti</span><input v-model="form.guest_fee" inputmode="decimal" placeholder="vuoto = come i soci" :class="field" /></label>
+                <label v-if="coins" :class="label"><span class="font-semibold">{{ coins }}</span><input v-model.number="form.credit_price" type="number" min="0" max="100000" :class="field" />
+                    <span class="block text-xs text-muted">Vuoto o 0 = non si paga in {{ coins }}. Con un valore l'attività compare nell'incasso dal vivo dello staff e l'importo si compila da solo.</span></label>
                 <label v-if="isCourse" :class="label"><span class="font-semibold">Giorni di prova gratuiti</span><input v-model.number="form.trial_days" type="number" min="0" max="30" :class="field" /><span class="block text-xs text-muted">0 = nessuna prova</span></label>
                 <label v-if="isCourse && form.billing === 'monthly'" :class="[label, 'sm:col-span-2']"><span class="font-semibold">Chi si iscrive a mese iniziato</span>
                     <select v-model="form.first_month" :class="field"><option value="share">paga in proporzione alle lezioni che restano</option><option value="full">paga il mese intero</option></select></label>
