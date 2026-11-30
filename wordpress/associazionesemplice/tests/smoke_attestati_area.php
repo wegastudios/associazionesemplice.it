@@ -57,7 +57,7 @@ $aa_mk = function ( string $first, string $last, array $extra = array() ) use ( 
 	$aa_peo->set_membership( $id, Settings::membership_year()->label(), true );
 	return $id;
 };
-$aa_ins = $aa_mk( 'Ivo', 'Firmatarioarea', array( 'type' => 'volunteer' ) );
+$aa_ins = $aa_mk( 'Ivo', 'Firmatarioarea' ); // un socio ordinario: può avere una carica (la prova del vicepresidente)
 $aa_m   = $aa_mk( 'Marta', 'Sociaattestato' );
 $aa_o   = $aa_mk( 'Otto', 'Altrosocioarea' );
 $aa_g   = $aa_mk( 'Gina', 'Genitorearea', array( 'birth_date' => '1980-01-01' ) );
