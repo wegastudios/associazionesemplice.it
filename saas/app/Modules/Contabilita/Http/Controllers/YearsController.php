@@ -8,7 +8,10 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
+use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
+use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +25,8 @@ final readonly class YearsController
     public function __construct(
         private FiscalYearService $years,
         private StatementSnapshots $statements,
+        private FundService $funds,
+        private FundYearClose $fundClose,
     ) {}
 
     public function statement(Request $request, ?int $year = null): Response
@@ -39,6 +44,11 @@ final readonly class YearsController
             static fn (array $l): array => $l + ['amount' => Money::format(is_int($l['cents'] ?? null) ? $l['cents'] : 0)],
             array_filter($lines, is_array(...)),
         );
+
+        $fundYears = [];
+        foreach (FundYears::totals(array_values($this->funds->yearly())) as $y => $r) {
+            $fundYears[] = ['year' => $y, 'accrued' => Money::format($r['accrued']), 'settled' => Money::format($r['settled']), 'unsettled' => Money::format($r['unsettled'])];
+        }
 
         return Inertia::render('Contabilita/Rendiconto', [
             'years' => $years,
@@ -60,9 +70,24 @@ final readonly class YearsController
                 'version' => $v['version'], 'date' => date('d/m/Y H:i', (int) strtotime($v['created_at'])), 'superseded' => $v['superseded'],
             ], $this->statements->versions($year)),
             'canClose' => $request->user()?->can('accounting.close') ?? false,
+            // Fondi per i rimborsi (E4): accantonati nell'anno, nota per il commercialista, fondi per anno, blocco della chiusura.
+            'funds' => self::fundsNote($s['funds'] ?? null),
+            'fundYears' => $fundYears,
+            'fundsBlock' => $s['status'] === 'closed' ? null : $this->fundClose->blocker($s['year']),
+            'fundsCoins' => $s['status'] === 'closed' ? null : $this->fundClose->coinsNotice(),
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);
+    }
+
+    /** @param  array{accrued: int, released: int}|null  $f */
+    private static function fundsNote(?array $f): ?string
+    {
+        if ($f === null || ($f['accrued'] === 0 && $f['released'] === 0)) {
+            return null;
+        }
+
+        return 'Le uscite comprendono i fondi accantonati nell\'anno ('.Money::format($f['accrued']).'), al netto di '.Money::format($f['released']).' liberati, anche se il rimborso non è ancora stato pagato; il pagamento del rimborso non si conta una seconda volta. Nota per il commercialista: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato: trovi il dettaglio nella tabella «Fondi per anno fiscale» qui sotto.';
     }
 
     /** @return list<string> gli avvisi dei moduli prima di chiudere l'anno */

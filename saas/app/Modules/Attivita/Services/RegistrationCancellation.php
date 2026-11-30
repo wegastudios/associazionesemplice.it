@@ -156,6 +156,8 @@ final readonly class RegistrationCancellation
                         $this->ledger->recordExpense(new Expense($today, $m['account_id'], $category, $cents, PaymentMethod::tryFrom($m['method']),
                             mb_substr('Restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).' — iscrizione cancellata: '.$a->name.' ('.$who.')', 0, 255),
                             $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id']));
+                        // La quota accantonata per il referente cade con l'incasso restituito (E5); annullato, esce da sola.
+                        app(LessonFunds::class)->takeForIncomes([$m['id'] => $m['cents'] > 0 ? $cents / $m['cents'] : 1.0], 'iscrizione cancellata');
                         $sum['refunds']++;
                         $sum['refund_cents'] += $cents;
                     } else {

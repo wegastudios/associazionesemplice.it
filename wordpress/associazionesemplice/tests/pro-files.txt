@@ -153,3 +153,5 @@ SignatureImage.php
 AttestatoPdf.php
 AttestatoDownload.php
 Frontend/AttestatiFront.php
+Admin/AttestatiPanels.php
+Admin/SignatureActions.php

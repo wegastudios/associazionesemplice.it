@@ -17,6 +17,7 @@ use Illuminate\Database\DatabaseManager;
  *     income: list<array{group: string, category: string, cents: int}>,
  *     expense: list<array{group: string, category: string, cents: int}>,
  *     totals: array{income: int, expense: int, result: int},
+ *     funds?: array{accrued: int, released: int},
  *     accounts: list<array{name: string, opening: int, closing: int}>
  * }
  */
@@ -40,6 +41,8 @@ final readonly class StatementService
             SELECT t.type, coalesce(c.fiscal_group, 'Altro') AS grp, c.name AS category, sum(t.amount_cents) AS cents
             FROM app.transactions t JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.type IN ('income', 'expense')
+              -- Il rimborso pagato da un fondo non si conta: la quota è già un'uscita nell'anno in cui si è accantonata.
+              AND NOT EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout')
             GROUP BY t.type, grp, c.name
             ORDER BY grp, c.name
         SQL, [$year]);
@@ -60,6 +63,11 @@ final readonly class StatementService
             } else {
                 $expense[] = $line;
             }
+        }
+        // Accantonamenti per i rimborsi ai volontari (fondi, passo E4): uscita dell'anno in cui si accantona, meno il liberato.
+        $funds = app(FundYearClose::class)->inPeriod($fy->starts_on, $fy->ends_on);
+        if ($funds['accrued'] !== 0 || $funds['released'] !== 0) {
+            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $funds['accrued'] - $funds['released']];
         }
         $totalIncome = array_sum(array_column($income, 'cents'));
         $totalExpense = array_sum(array_column($expense, 'cents'));
@@ -91,6 +99,7 @@ final readonly class StatementService
             'income' => $income,
             'expense' => $expense,
             'totals' => ['income' => $totalIncome, 'expense' => $totalExpense, 'result' => $totalIncome - $totalExpense],
+            'funds' => $funds,
             'accounts' => array_values(array_map(static fn (object $a): array => [
                 'name' => is_string($a->name ?? null) ? $a->name : '',
                 'opening' => is_numeric($a->opening ?? null) ? (int) $a->opening : 0,

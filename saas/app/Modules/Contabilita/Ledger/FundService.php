@@ -15,6 +15,9 @@ use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Contracts\Credits;
+use App\Modules\Soci\Contracts\MemberType;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -161,6 +164,97 @@ final readonly class FundService implements Funds
         });
     }
 
+    public function shareCoins(string $fundId, int $coins, string $date, string $note): ?string
+    {
+        if ($coins <= 0) {
+            return null;
+        }
+        $this->openFund($fundId);
+
+        return $this->entry($fundId, 'share', 0, $coins, $date, null, $note);
+    }
+
+    public function takeBackCoins(string $fundId, int $coins, string $date, string $note): int
+    {
+        if ($coins <= 0 || $this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->doesntExist()) {
+            return 0;
+        }
+
+        return $this->connection()->transaction(function () use ($fundId, $coins, $date, $note): int {
+            $this->lock($fundId);
+            $take = min($coins, $this->coins($fundId));
+            if ($take > 0) {
+                $this->entry($fundId, 'release', 0, $take, $date, null, $note);
+            }
+
+            return $take;
+        });
+    }
+
+    /**
+     * «Converti <Moneta> in euro»: la segreteria scrive quanto vale in euro la quota; due voci, -N moneta e +X euro, con la
+     * stessa nota. Poi si liquida in euro come sempre.
+     */
+    public function convertCoins(string $fundId, int $coins, int $cents, string $date, string $coinPlural): void
+    {
+        $this->openFund($fundId);
+        $this->connection()->transaction(function () use ($fundId, $coins, $cents, $date, $coinPlural): void {
+            $this->lock($fundId);
+            $have = $this->coins($fundId);
+            if ($coins < 1 || $coins > $have) {
+                throw new LedgerError('Puoi convertire da 1 fino a '.$have.'.');
+            }
+            if ($cents <= 0) {
+                throw new LedgerError('Indica in euro quanto vale la conversione.');
+            }
+            $note = 'Conversione '.$coinPlural.': '.$coins.' '.$coinPlural.' = '.Money::format($cents);
+            $this->entry($fundId, 'release', 0, $coins, $date, null, $note);
+            $this->entry($fundId, 'share', $cents, 0, $date, null, $note);
+        });
+        $this->audit->record('fund.coins_converted', 'app.funds', $fundId, ['coins' => $coins, 'cents' => $cents]);
+    }
+
+    /** «Accredita <Moneta> al volontario»: voce di liquidazione in moneta e accredito sul suo saldo, nella stessa operazione. */
+    public function creditCoins(string $fundId, int $coins, string $date): void
+    {
+        $f = $this->get($fundId);
+        if ($f === null || $f['closed_at'] !== null) {
+            throw new LedgerError('Fondo non trovato o già chiuso.');
+        }
+        $credits = app(Credits::class);
+        $name = $credits->coinName()->plural;
+        if ($f['person_id'] === null) {
+            throw new LedgerError('Il fondo non ha un volontario a cui accreditare.');
+        }
+        $type = $this->connection()->table('app.people')->where('id', $f['person_id'])->value('type');
+        if (! is_string($type) || MemberType::tryFrom($type)?->isMember() !== true) {
+            throw new LedgerError(ucfirst($name).' si accreditano solo a un volontario socio.');
+        }
+        $who = $this->personName($f['person_id']);
+        $this->connection()->transaction(function () use ($f, $coins, $date, $credits, $who): void {
+            $this->lock($f['id']);
+            $have = $this->coins($f['id']);
+            if ($coins < 1 || $coins > $have) {
+                throw new LedgerError('Puoi accreditare da 1 fino a '.$have.'.');
+            }
+            $this->entry($f['id'], 'payout', 0, $coins, $date, null, 'Accreditati a '.$who);
+            try {
+                $credits->grant((string) $f['person_id'], $coins, 'Quota del fondo «'.$this->label($f).'»');
+            } catch (CreditError $e) {
+                throw new LedgerError($e->getMessage(), 0, $e);
+            }
+        });
+        $this->audit->record('fund.coins_credited', 'app.funds', $f['id'], ['coins' => $coins]);
+    }
+
+    private function personName(string $personId): string
+    {
+        $p = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'last_name']);
+        $v = $p === null ? [] : get_object_vars($p);
+
+        return trim((is_string($v['first_name'] ?? null) ? $v['first_name'] : '').' '.(is_string($v['last_name'] ?? null) ? $v['last_name'] : ''));
+    }
+
     /** «Accantona una somma»: aggiunge soldi al fondo. */
     public function deposit(string $fundId, int $cents, string $date, string $note = 'Somma accantonata'): void
     {
@@ -204,7 +298,8 @@ final readonly class FundService implements Funds
             throw new LedgerError('Fondo non trovato o già chiuso.');
         }
         if ($f['coins'] > 0) {
-            throw new LedgerError('Nel fondo restano moneta interna non convertita: prima convertila in euro o accreditala al volontario, poi chiudi il fondo.');
+            $name = app()->bound(Credits::class) ? app(Credits::class)->coinName()->plural : 'unità di moneta interna';
+            throw new LedgerError('Nel fondo restano '.$f['coins'].' '.$name.': prima convertili in euro o accreditali al volontario, poi chiudi il fondo.');
         }
         if ($f['cents'] > 0 && ! $confirmed) {
             throw new LedgerError('Conferma di pagare il rimborso senza documenti di spesa allegati.');
@@ -262,6 +357,29 @@ final readonly class FundService implements Funds
         }
 
         return 'Rimborso '.($who !== '' ? $who.' ' : '').'— '.$f['name'];
+    }
+
+    public function sharesOf(array $txIds): array
+    {
+        if ($txIds === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->live()->whereIn('e.tx_id', $txIds)->where('e.kind', 'share')->groupBy('e.fund_id')->selectRaw('e.fund_id, sum(e.cents) AS cents')->get() as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['fund_id'] ?? null) && is_numeric($v['cents'] ?? null)) {
+                $out[$v['fund_id']] = (int) $v['cents'];
+            }
+        }
+
+        return $out;
+    }
+
+    public function fundOfEntry(string $entryId): ?string
+    {
+        $id = $this->connection()->table('app.fund_entries')->where('id', $entryId)->value('fund_id');
+
+        return is_string($id) ? $id : null;
     }
 
     public function balance(string $fundId): int

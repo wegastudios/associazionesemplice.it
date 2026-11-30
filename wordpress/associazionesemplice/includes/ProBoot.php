@@ -77,6 +77,7 @@ final class ProBoot {
 		'assemblies'   => array( 'asem_assembly_save', 'asem_assembly_delete', 'asem_assembly_convene', 'asem_assembly_hold', 'asem_assembly_cancel', 'asem_assembly_draft', 'asem_assembly_attendance', 'asem_assembly_proxy_add', 'asem_assembly_proxy_revoke', 'asem_assembly_minutes', 'asem_front_proxy', 'asem_front_proxy_revoke' ),
 		'sms'          => array( 'asem_save_sms', 'asem_test_sms', 'asem_sms_retry' ),
 		'newsletter'   => array( 'asem_save_newsletter', 'asem_newsletter_lists', 'asem_test_newsletter', 'asem_newsletter_sync' ),
+		'attestati'    => array( 'asem_signature_preview', 'asem_signature_save', 'asem_signature_delete' ),
 		'texts'      => array( 'asem_save_terms', 'asem_save_texts', 'asem_import_texts', 'asem_reset_texts', 'asem_add_text', 'asem_save_language', 'asem_import_language', 'asem_delete_language' ),
 	);
 
@@ -244,6 +245,7 @@ final class ProBoot {
 		Admin\Actions::add_handler( 'asem_license_check', array( __CLASS__, 'license_check' ) );
 		Admin\ProActions::register();
 		Admin\BlockCActions::register();
+		Admin\SignatureActions::register(); // firma per gli attestati: anteprima, conferma, cancellazione
 		Admin\BlockDProActions::register();
 		Admin\BlockEActions::register();
 		Admin\WatchActions::register();

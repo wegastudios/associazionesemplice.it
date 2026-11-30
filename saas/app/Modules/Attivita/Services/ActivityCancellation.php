@@ -146,6 +146,8 @@ final readonly class ActivityCancellation
                         $this->ledger->recordExpense(new Expense($today, $m['account_id'], $category, $x['refund'], PaymentMethod::tryFrom($m['method']),
                             mb_substr('Restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).($x['fruited'] ? ' (contributo non usato)' : '').' — attività annullata: '.$a->name, 0, 255),
                             $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id']));
+                        // Cade la quota del referente per la parte restituita; quella del già svolto resta (Audit, decisione 8).
+                        app(LessonFunds::class)->takeForIncomes([$m['id'] => $m['cents'] > 0 ? $x['refund'] / $m['cents'] : 1.0], 'attività annullata');
                         $sum['refunds']++;
                         $sum['refund_cents'] += $x['refund'];
                     } elseif ($mode === self::VOID && ! $x['fruited']) {
