@@ -27,6 +27,10 @@ final class LessonCalendar
             return CourseCalendar::dates($a->weekdays, $courseFrom, $courseTo, $from, $to, [], self::red($a, $from, $to));
         }
 
+        if (! $a->exists) {
+            return CourseCalendar::dates($a->weekdays, $courseFrom, $courseTo, $from, $to, [], self::red($a, $from, $to));
+        }
+
         return CourseCalendar::dates($a->weekdays, $courseFrom, $courseTo, $from, $to, LessonException::forActivity($a->id), self::red($a, $from, $to), self::attended($a, $from, $to));
     }
 
