@@ -30,7 +30,8 @@ final class CourseCoins {
 		add_action( 'asem_course_coin_lesson', array( __CLASS__, 'lesson_cancelled' ), 10, 5 );
 		add_filter( 'asem_course_coin_lesson_back_in_coins', array( __CLASS__, 'refund_in_coins' ), 10, 0 );
 		add_action( 'asem_registration_deleted', array( __CLASS__, 'registration_deleted' ), 4, 3 );
-		add_action( 'asem_activity_deleted', array( __CLASS__, 'activity_deleted' ), 4, 2 );
+		add_action( 'asem_activity_deleting', array( __CLASS__, 'activity_deleted' ), 4, 2 ); // con dovuti e importi a favore ancora da leggere
+		add_action( 'asem_activity_deleted', array( __CLASS__, 'activity_deleted' ), 4, 2 ); // un gratuito di prima non ha l'azione sopra: a quel punto non resta nulla da fare due volte
 		add_filter( 'asem_reset_other_payments', array( __CLASS__, 'reset_lines' ), 10, 5 );
 		add_action( 'asem_payment_item_already_paid', array( __CLASS__, 'online_after_coins' ), 10, 2 );
 		add_filter( 'asem_pay_section_extra', array( __CLASS__, 'pay_section' ), 10, 2 );
@@ -322,7 +323,9 @@ final class CourseCoins {
 	}
 
 	/**
-	 * Corso eliminato: mesi non cominciati, tutta la moneta; mesi in corso, la parte delle lezioni non tenute (importo a favore), con qualunque scelta.
+	 * Corso eliminato: mesi non cominciati, tutta la moneta; mesi in corso, la parte delle lezioni non tenute (importo a favore), con qualunque scelta,
+	 * senza ridare la lezione annullata già tornata in moneta o già restituita in euro ({@see unused_cents()}). Gira prima che il corso cancelli
+	 * lezioni fissate, dovuti e importi a favore («asem_activity_deleting»); con un gratuito di prima, all'eliminazione.
 	 * Qui torna sempre la moneta, anche con la restituzione in moneta spenta: senza il corso non resta una riga da restituire in euro. Per lo stesso
 	 * motivo i mesi rimasti da restituire in euro e non ancora restituiti tornano in moneta.
 	 */
@@ -395,6 +398,24 @@ final class CourseCoins {
 	 * @return array[] row, back_cents (valore in euro che torna), back (moneta che torna), fund (quota del fondo in euro da togliere), fund_coins (quota
 	 *                 del fondo in moneta da togliere), full
 	 */
+	/**
+	 * Corso eliminato, mese pagato in moneta e già cominciato: il valore in euro delle lezioni non tenute, contando una volta sola la lezione annullata.
+	 * Corso a lezioni: la quota non goduta si calcola sul dovuto del mese com'era al pagamento (tutte le lezioni fissate), poi si tolgono la moneta già
+	 * tornata per le lezioni annullate (con la restituzione in moneta accesa «cents» del mese è già sceso) e gli importi a favore in euro di quel mese già
+	 * restituiti, scalati o chiusi (restituzione in moneta spenta), come per la cancellazione della singola iscrizione.
+	 */
+	private static function unused_cents( array $a, array $r, array $m, array $ctx ): int {
+		$cents = (int) $r['cents'];
+		if ( ! CourseMonths::applies( $a ) ) {
+			return min( $cents, ActivityReset::refund_cents( $m, $ctx ) );
+		}
+		$due  = self::db()->get_var( self::db()->prepare( 'SELECT due_cents FROM ' . Db::t( 'course_month_dues' ) . ' WHERE activity_id = %d AND person_id = %d AND month = %s', (int) $r['activity_id'], (int) $r['person_id'], (string) $r['month'] ) );
+		$orig = null === $due ? $cents : max( $cents, (int) $due ); // il mese pagato per intero, prima delle lezioni annullate tornate in moneta
+		$back = $orig - $cents; // lezioni annullate già tornate in moneta
+		$part = ActivityReset::refund_cents( array( 'amount_cents' => $orig ) + $m, $ctx ) - $back - self::eur_already( $r );
+		return max( 0, min( $cents, $part ) );
+	}
+
 	private static function plan( array $rows, bool $whole, string $mode ): array {
 		if ( ! $rows ) {
 			return array();
@@ -410,7 +431,7 @@ final class CourseCoins {
 			} elseif ( ! ActivityReset::is_fruited( $m, $ctx ) ) {
 				$bc = $cents; // mese non ancora cominciato: torna tutto
 			} else {
-				$bc = $whole ? min( $cents, ActivityReset::refund_cents( $m, $ctx ) ) : 0; // corso eliminato: la parte non goduta (importo a favore) torna con qualunque scelta
+				$bc = $whole ? self::unused_cents( $a, $r, $m, $ctx ) : 0; // corso eliminato: la parte non goduta (importo a favore) torna con qualunque scelta
 			}
 			$full  = $cents <= 0 || $bc >= $cents;
 			$out[] = array(

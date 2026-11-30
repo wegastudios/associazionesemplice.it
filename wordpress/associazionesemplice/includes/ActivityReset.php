@@ -524,6 +524,7 @@ final class ActivityReset {
 					}
 				}
 
+				do_action( 'asem_activity_deleting', $activity_id, $mode ); // prima di cancellare: chi ha bisogno di lezioni fissate, dovuti e importi a favore li trova ancora (la moneta interna)
 				if ( $sessions ) {
 					$in = implode( ',', $sessions );
 					$db->query( 'DELETE FROM ' . Db::t( 'bookings' ) . " WHERE session_id IN ($in)" );

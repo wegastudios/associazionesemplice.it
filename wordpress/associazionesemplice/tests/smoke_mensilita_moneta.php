@@ -308,6 +308,38 @@ $cm_rd = CourseCoins::rules_draft( array( 'months' => true, 'refund' => false, '
 $cm_rn = CourseCoins::rules_draft( array( 'months' => false ) );
 asem_ok( false !== strpos( $cm_rd, 'Regolamento ' . \AssociazioneSemplice\CoinName::plural() ) && false !== strpos( $cm_rd, 'si pagano in euro' ) && false !== strpos( $cm_rd, 'restituzione in euro' ) && false !== strpos( $cm_rd, 'contributo per le attività dell\'associazione' ) && false !== strpos( $cm_rn, 'non si usano per i corsi' ) && false === strpos( $cm_rn, 'minorenne' ), 'moneta: la bozza del regolamento segue il nome e le tre scelte' );
 
+// ---------- Corso a lezioni pagato in moneta, eliminato a metà maggio: la lezione annullata conta una volta sola ----------
+// Maggio: 6, 13, 20, 27 (10 di moneta a lezione, 40 in tutto); il 27 è annullato, il 6 e il 13 sono tenuti, il 20 no.
+$cm_ld = function ( string $name, bool $coins_back, bool $office_refunds, string $mode ) use ( $cm_acts, $cm_lab, $cm_man, $cm_cash, $wpdb ): array {
+	Settings::update( array( 'coin_refund_in_coins' => $coins_back ? 1 : 0 ) );
+	Db::$today_fake = '2031-05-02';
+	$aid = (int) $cm_acts->create( array( 'name' => $name, 'social_year' => $cm_lab, 'kind' => 'course', 'billing' => 'lessons', 'fee_cents' => 1000, 'starts_on' => '2031-05-01', 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
+	Credits::set_activity_price( $aid, 10 );
+	$pid = $cm_man();
+	Credits::adjust( $pid, 100, 'prova' );
+	$cm_acts->enroll( $aid, $pid, '2031-05', '2031-05-01' );
+	$paid = CourseCoins::pay( $aid, $pid, '2031-05', $pid );
+	\AssociazioneSemplice\LessonExceptions::cancel( $aid, '2031-05-27' );
+	$after = Credits::balance( $pid );
+	if ( $office_refunds ) { // la segreteria ha già restituito in euro l'importo a favore della lezione annullata
+		$cr = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d', $aid, $pid ), ARRAY_A );
+		\AssociazioneSemplice\CourseCredits::refund( (int) $cr['id'], $aid, (int) $cm_cash['id'], '', '2031-05-02' );
+	}
+	Db::$today_fake = '2031-05-14';
+	$line = implode( ' ', \AssociazioneSemplice\ActivityReset::other_payments( $aid, 0, 0, $mode ) );
+	\AssociazioneSemplice\ActivityReset::delete( $aid, $mode );
+	$out = array( 'paid' => $paid, 'cancel' => $after - ( 100 - $paid ), 'back' => Credits::balance( $pid ) - $after, 'line' => $line, 'rows' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'course_credit_payments' ) . ' WHERE activity_id = %d', $aid ) ) );
+	Db::$today_fake = '';
+	Settings::update( array( 'coin_refund_in_coins' => 1 ) );
+	return $out;
+};
+$cm_l1 = $cm_ld( 'Lezioni in moneta, restituzione in moneta', true, false, \AssociazioneSemplice\ActivityReset::VOID );
+asem_ok( 40 === $cm_l1['paid'] && 10 === $cm_l1['cancel'] && 10 === $cm_l1['back'] && 0 === $cm_l1['rows'] && false !== strpos( $cm_l1['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 10 ) ), 'moneta, restituzione in moneta accesa: la lezione annullata è già tornata (10), eliminando il corso torna solo il 20 (10, non 15): ' . wp_json_encode( $cm_l1 ) );
+$cm_l2 = $cm_ld( 'Lezioni in moneta, restituzione in euro', false, false, \AssociazioneSemplice\ActivityReset::REFUND );
+asem_ok( 0 === $cm_l2['cancel'] && 20 === $cm_l2['back'] && false !== strpos( $cm_l2['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 20 ) ), 'moneta, restituzione in moneta spenta, importo a favore aperto: eliminando il corso tornano il 20 e la lezione annullata (20, non 13): ' . wp_json_encode( $cm_l2 ) );
+$cm_l3 = $cm_ld( 'Lezioni in moneta, già restituita in euro', false, true, \AssociazioneSemplice\ActivityReset::VOID );
+asem_ok( 0 === $cm_l3['cancel'] && 10 === $cm_l3['back'] && false !== strpos( $cm_l3['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 10 ) ), 'moneta, restituzione in moneta spenta, importo a favore già restituito in euro: torna solo il 20 (10, non 20): ' . wp_json_encode( $cm_l3 ) );
+
 remove_filter( 'pre_wp_mail', $cm_trap, 10 );
 update_option( Credits::PACKS_OPTION, $cm_packs, false );
 Settings::update( $cm_keep );
