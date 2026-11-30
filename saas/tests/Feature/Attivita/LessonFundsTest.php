@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Attivita\Services\ActivityCancellation;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -73,5 +74,24 @@ it('cancellando l\'iscrizione con la restituzione cade la quota dell\'incasso re
         $fund = (string) $funds->openId($this->yoga->id);
         app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, false, null);
         expect($funds->balance($fund))->toBe(0);
+    });
+});
+
+it('annullando l\'attività la lezione già annullata non si restituisce due volte', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-11 18:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-16', false, null, false, null);
+        $p = app(ActivityCancellation::class)->preview($this->yoga->id);
+        // Marzo: 9 lezioni fissate, il 16 annullato (10,00 € a favore, a parte); svolte 2, 4 e 9: restano 5 lezioni = 50,00 €.
+        expect($p['refund_cents'])->toBe(5000)->and($p['favor_cents'])->toBe(1000);
+    });
+});
+
+it('l\'anteprima della cancellazione non chiede di restituire a mano quanto è già a favore', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-11 18:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-09', false, null, false, null);
+        $p = app(RegistrationCancellation::class)->preview($this->yoga->id, $this->anna->id);
+        expect($p['favor_cents'])->toBe(1000)->and($p['credit_cents'])->toBe(0);
     });
 });

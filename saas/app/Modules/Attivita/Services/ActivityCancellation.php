@@ -223,7 +223,9 @@ final readonly class ActivityCancellation
             $month = $m['month'];
             if ($fruited && $session === null && $month !== null && preg_match('/^\d{4}-\d{2}$/', $month) === 1) {
                 $dates[$month] ??= $this->fruition->monthDates($a, $month);
-                $part = Fruition::refundCents($m['cents'], null, $month, $ctx, $dates[$month], $this->fruition->since($a, $m['person_id'], $month));
+                // Le lezioni annullate del mese (già a favore) escono dal conto e dall'importo.
+                [$base, $kept] = $this->fruition->withoutCancelled($a, $m['cents'], $dates[$month]);
+                $part = Fruition::refundCents($base, null, $month, $ctx, $kept, $this->fruition->since($a, $m['person_id'], $month));
                 $refund = max(0, min($left, $part - $m['refunded']));
             } else {
                 $refund = $fruited ? 0 : $left;

@@ -107,6 +107,9 @@ final readonly class RegistrationCancellation
             }
         }
         [$debt, $credit] = $booking === null ? $this->residue($a, $personId) : [0, 0];
+        $favor = $booking === null ? $this->favor($a, $personId) : 0;
+        // Il versato in più che è già un importo a favore si restituisce insieme: non va anche «restituito a mano».
+        $credit = max(0, $credit - $favor);
         $blockers = [];
         if ($this->onlineOpen($a->id, $personId, $booking)) {
             $blockers[] = 'C\'è un pagamento online appena aperto per questa iscrizione: aspetta che finisca (al massimo 30 minuti) prima di cancellarla.';
@@ -114,7 +117,7 @@ final readonly class RegistrationCancellation
 
         return ['activity' => $a->name, 'person' => $this->personName($personId), 'session_date' => $booking === null ? null : $this->sessions->session($booking->session_id)->session_date->format('Y-m-d'),
             'open' => $open, 'open_cents' => $openCents, 'kept_count' => $keptCount, 'kept_cents' => $keptCents, 'debt_cents' => $debt, 'credit_cents' => $credit,
-            'favor_cents' => $booking === null ? $this->favor($a, $personId) : 0, 'can_void' => $open !== [] && $canVoid, 'blockers' => $blockers];
+            'favor_cents' => $favor, 'can_void' => $open !== [] && $canVoid, 'blockers' => $blockers];
     }
 
     /**
