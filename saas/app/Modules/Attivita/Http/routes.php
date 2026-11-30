@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Http\Controllers\ActivitiesController;
+use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/date/{session}/attesa/{person}/esci', [SessionsController::class, 'waitlistLeave'])->whereUuid(['session', 'person'])->name('sessions.waitlist.leave');
         Route::post('/attivita/prenotazioni/{booking}/annulla', [SessionsController::class, 'cancelBooking'])->whereUuid('booking')->name('bookings.cancel');
         Route::post('/attivita/{activity}/presenze', [SessionsController::class, 'saveAttendance'])->whereUuid('activity')->name('activities.attendance.save');
+        // Cancellare un'iscrizione o una prenotazione con la sorte degli incassi (R2): se tocca i soldi serve anche il permesso dei rimborsi.
+        Route::get('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'show'])->whereUuid(['activity', 'person'])->name('activities.registration.cancel');
+        Route::post('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'cancel'])->whereUuid(['activity', 'person']);
+        Route::get('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'showBooking'])->whereUuid('booking')->name('bookings.cancel-full');
+        Route::post('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'cancelBooking'])->whereUuid('booking');
         Route::post('/attivita/{activity}/iscrizioni/{person}/chiudi', [ActivitiesController::class, 'unenroll'])->whereUuid(['activity', 'person'])->name('activities.unenroll');
         Route::post('/attivita/{activity}/prove', [ActivitiesController::class, 'addTrial'])->whereUuid('activity')->name('activities.trials.add');
         Route::delete('/attivita/{activity}/prove/{trial}', [ActivitiesController::class, 'removeTrial'])->whereUuid(['activity', 'trial'])->name('activities.trials.remove');

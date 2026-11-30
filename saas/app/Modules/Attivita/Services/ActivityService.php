@@ -260,7 +260,7 @@ final readonly class ActivityService implements Activities
         $ids = array_values($activities->map(static fn (Activity $a): string => $a->id)->all());
         $totals = $this->ledger->activityTotals($ids);
         $participants = [];
-        foreach ($this->connection()->table('app.enrollments')->whereIn('activity_id', $ids)->whereNull('end_month')
+        foreach ($this->connection()->table('app.enrollments')->whereIn('activity_id', $ids)->whereNull('end_month')->whereNull('cancelled_at')
             ->groupBy('activity_id')->selectRaw('activity_id, count(*) AS n')->get() as $r) {
             if (is_string($r->activity_id ?? null)) {
                 $participants[$r->activity_id] = is_numeric($r->n ?? null) ? (int) $r->n : 0;
@@ -671,8 +671,9 @@ final readonly class ActivityService implements Activities
             throw new ActivityError('Il mese di inizio non è nell\'anno delle attività '.$activity->social_year.'.');
         }
 
-        $enrollment = Enrollment::query()->where('activity_id', $activity->id)->where('person_id', $person['id'])->first();
-        if ($enrollment !== null && $enrollment->end_month === null) {
+        // Anche un'iscrizione cancellata (R2): la stessa persona che si iscrive di nuovo la riattiva (una riga per persona).
+        $enrollment = Enrollment::query()->withoutGlobalScope(Enrollment::NOT_CANCELLED)->where('activity_id', $activity->id)->where('person_id', $person['id'])->first();
+        if ($enrollment !== null && $enrollment->end_month === null && $enrollment->cancelled_at === null) {
             throw new ActivityError($person['name'].' è già tra gli iscritti.');
         }
         $enrollment ??= new Enrollment(['activity_id' => $activity->id, 'person_id' => $person['id']]);
@@ -686,6 +687,7 @@ final readonly class ActivityService implements Activities
             $fields = TrialService::atLeastPaid($activity, $fields, $fee, $paid);
         }
         // Iscrizione ricominciata: i mesi sono di nuovo della persona (chi aveva iscritto un altro socio non paga più).
+        $enrollment->cancelled_at = null;
         $enrollment->fill(['start_month' => $start, 'end_month' => null, 'paid_by' => null, 'paid_by_until' => null] + $fields)->save();
 
         return $enrollment;

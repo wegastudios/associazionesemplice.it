@@ -562,6 +562,7 @@ final readonly class ActivitiesController
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
+            'refunds' => config('saas.refunds.enabled') === true,
             // Moneta interna: il nome plurale per il campo del prezzo, o null se la funzione è spenta.
             'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
             'funds' => $this->funds->enabled(),

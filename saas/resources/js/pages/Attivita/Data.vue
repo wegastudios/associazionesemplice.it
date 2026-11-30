@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     activity: Object, session: Object, bookings: Array, waitlist: Array, priceLists: Array, fee: String, accounts: Array, methods: Array,
-    today: String, canEdit: Boolean, canAccounting: Boolean,
+    today: String, canEdit: Boolean, canAccounting: Boolean, refunds: Boolean,
 });
 
 const book = useForm({ person_id: '', price: '' });
@@ -68,6 +68,7 @@ const states = { free: 'gratuita', paid: 'pagata', partial: 'pagata in parte', u
                         <span v-if="b.active" class="ml-auto flex gap-3">
                             <button v-if="canEdit && canAccounting && b.due > 0" type="button" class="font-semibold text-accent hover:underline" @click="paying = b.id">Incassa</button>
                             <button v-if="canEdit" type="button" class="text-danger hover:underline" @click="cancelBooking(b)">Annulla prenotazione</button>
+                            <Link v-if="canEdit && refunds" :href="`/gestionale/attivita/prenotazioni/${b.id}/cancella`" class="text-danger hover:underline">Cancella e restituisci</Link>
                         </span>
                     </div>
                     <form v-if="paying === b.id" class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">

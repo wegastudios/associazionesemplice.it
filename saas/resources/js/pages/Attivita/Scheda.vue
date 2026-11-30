@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, funds: Boolean,
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean,
 });
 
 const a = props.activity ?? {};
@@ -261,6 +261,7 @@ const label = 'space-y-1 text-sm';
                             <span class="ml-auto flex gap-3">
                                 <button v-if="canEdit && canAccounting && !activity.archived" type="button" class="font-semibold text-accent hover:underline" @click="startPay(e)">Incassa</button>
                                 <button v-if="canEdit && e.active" type="button" class="text-danger hover:underline" @click="unenroll(e)">Chiudi l'iscrizione</button>
+                                <Link v-if="canEdit && refunds" :href="`/gestionale/attivita/${activity.id}/iscrizioni/${e.person_id}/cancella`" class="text-danger hover:underline">Cancella l'iscrizione</Link>
                             </span>
                         </div>
                         <p v-if="activity.monthly && (e.unpaid.length || e.paid_months.length)" class="mt-1 text-xs text-muted">

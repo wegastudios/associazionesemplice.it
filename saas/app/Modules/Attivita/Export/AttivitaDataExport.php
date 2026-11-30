@@ -36,12 +36,14 @@ final readonly class AttivitaDataExport implements DataExport
         $rows = [];
         $q = $this->db->connection($this->context->require()->connection)->table('app.enrollments as e')
             ->join('app.activities as a', 'a.id', '=', 'e.activity_id')->join('app.people as p', 'p.id', '=', 'e.person_id')
-            ->orderBy('a.name')->orderBy('p.last_name')->get(['a.name', 'a.social_year', 'p.last_name', 'p.first_name', 'e.start_month', 'e.end_month']);
+            ->orderBy('a.name')->orderBy('p.last_name')->get(['a.name', 'a.social_year', 'p.last_name', 'p.first_name', 'e.start_month', 'e.end_month', 'e.cancelled_at']);
         $s = static fn (mixed $v): string => is_scalar($v) ? (string) $v : '';
         foreach ($q as $e) {
-            $rows[] = [$s($e->name ?? ''), $s($e->social_year ?? ''), trim($s($e->last_name ?? '').' '.$s($e->first_name ?? '')), $s($e->start_month ?? ''), $s($e->end_month ?? '')];
+            $cancelled = substr($s($e->cancelled_at ?? ''), 0, 10);
+            $rows[] = [$s($e->name ?? ''), $s($e->social_year ?? ''), trim($s($e->last_name ?? '').' '.$s($e->first_name ?? '')), $s($e->start_month ?? ''), $s($e->end_month ?? ''),
+                $cancelled === '' ? '' : date('d/m/Y', (int) strtotime($cancelled))];
         }
-        $files['attivita/iscrizioni.csv'] = Csv::build(['Attività', 'Anno delle attività', 'Persona', 'Dal mese', 'Fino al mese'], $rows);
+        $files['attivita/iscrizioni.csv'] = Csv::build(['Attività', 'Anno delle attività', 'Persona', 'Dal mese', 'Fino al mese', 'Cancellata il'], $rows);
 
         $c = $this->db->connection($this->context->require()->connection);
         $rows = [];
