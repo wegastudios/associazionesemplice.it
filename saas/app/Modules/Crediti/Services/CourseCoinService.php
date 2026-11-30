@@ -78,7 +78,7 @@ final readonly class CourseCoinService implements CourseCoins
         } else {
             $lines[] = '4. Corsi. I mesi dei corsi si pagano in euro: '.$m.' non si usano per i corsi.';
         }
-        $lines[] = $n.'. Saldo e scadenza. Il saldo si vede nell\'area soci. '.$m.' non scadono e non si convertono in denaro. [Da completare: cosa succede al saldo di chi lascia l\'associazione.]';
+        $lines[] = $n.'. Saldo e scadenza. Il saldo si vede nell\'area soci. '.$m.' non scadono e ai soci non si convertono in denaro: l\'associazione converte in euro solo la quota dell\'istruttore. [Da completare: cosa succede al saldo di chi lascia l\'associazione.]';
         $lines[] = ($n + 1).'. Modifiche. Il consiglio direttivo può cambiare queste regole; le modifiche valgono da quando sono comunicate ai soci e non toccano quanto già pagato.';
 
         return implode("\n", $lines);

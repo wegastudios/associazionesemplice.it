@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Services\CourseCoinService;
@@ -87,4 +88,13 @@ it('il costo è in proporzione al dovuto del mese e mai sotto 1', function (): v
         ->and(CourseCoinService::price(10, 1333, 4000))->toBe(3)
         ->and(CourseCoinService::price(10, 100, 4000))->toBe(1)
         ->and(CourseCoinService::price(10, 0, 4000))->toBe(0);
+});
+
+it('un pagamento online arrivato dopo quello in moneta si registra e chi paga riceve l\'email «Mese già pagato»', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(CourseCoinService::class)->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null);
+        app(ActivityDues::class)->settle('m:'.$this->yoga->id.':'.$this->anna->id.':2026-03', 4000, Account::query()->sole()->id, '2026-03-18', 'stripe', true);
+        Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n, array $c, object $to): bool => $to->routes['mail'] === 'anna@example.com'
+            && $n->subject === 'Mese già pagato: Yoga' && str_contains($n->lines[0], 'era già pagato in AssoCrediti'));
+    });
 });

@@ -11,12 +11,18 @@ use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Crediti\Contracts\CoinCoverage;
+use App\Modules\Crediti\Contracts\Credits;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Contributi delle attività: mensilità dovute dei corsi (m:{attività}:{persona}:{mese}), contributo unico di corsi ed
@@ -27,6 +33,8 @@ final readonly class ActivityDues implements PayableDues
     public function __construct(
         private ActivityService $activities,
         private SessionService $sessions,
+        private CoinCoverage $coins,
+        private Credits $credits,
     ) {}
 
     public function dues(array $personIds): array
@@ -115,7 +123,13 @@ final readonly class ActivityDues implements PayableDues
         $pm = PaymentMethod::from($method);
         try {
             if (preg_match('/^m:([0-9a-f-]{36}):([0-9a-f-]{36}):(\d{4}-\d{2})$/', $key, $m) === 1) {
-                return $this->activities->collect($m[1], $m[2], $accountId, $date, [$m[3]], $cents, $pm, $anyway);
+                $inCoins = isset($this->coins->coveredCents($m[1])[$m[2]][$m[3]]);
+                $receipt = $this->activities->collect($m[1], $m[2], $accountId, $date, [$m[3]], $cents, $pm, $anyway);
+                if ($inCoins) {
+                    $this->alreadyPaidInCoins($m[1], $m[2], $m[3], $cents);
+                }
+
+                return $receipt;
             }
             if (preg_match('/^e:([0-9a-f-]{36}):([0-9a-f-]{36})$/', $key, $m) === 1) {
                 return $this->activities->collect($m[1], $m[2], $accountId, $date, [], $cents, $pm, $anyway);
@@ -127,6 +141,31 @@ final readonly class ActivityDues implements PayableDues
             throw new InvalidArgumentException($e->getMessage(), 0, $e);
         }
         throw new InvalidArgumentException('Voce non valida.');
+    }
+
+    /**
+     * Pagamento online arrivato per un mese già pagato nella moneta interna (dal plugin, CourseCoins::online_after_coins):
+     * il pagamento resta «da controllare» e chi paga il mese riceve un'email.
+     */
+    private function alreadyPaidInCoins(string $activityId, string $personId, string $month, int $cents): void
+    {
+        try {
+            $a = $this->activities->find($activityId);
+            $payer = Enrollment::query()->where('activity_id', $activityId)->where('person_id', $personId)->first()?->monthPayer($month) ?? $personId;
+            $row = Enrollment::query()->getConnection()->table('app.people')->where('id', $payer)->first(['first_name', 'email']);
+            $p = $row === null ? [] : get_object_vars($row);
+            $email = self::str($p['email'] ?? null);
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                return;
+            }
+            ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
+            $coin = $this->credits->coinName()->plural;
+            Notification::route('mail', $email)->notify(new GroupBookingNotification('Mese già pagato: '.$a->name, 'Ciao '.self::str($p['first_name'] ?? null).',', [
+                'il mese '.substr($month, 5, 2).'/'.substr($month, 0, 4).' di «'.$a->name.'» era già pagato in '.$coin.', ma è arrivato anche il pagamento online di '.Money::format($cents).'. Il mese resta pagato una volta sola: la segreteria controlla il pagamento e ti contatta per restituire gli euro.',
+            ], $area, $org));
+        } catch (Throwable $e) {
+            report($e); // l'incasso è registrato: un errore di posta non lo annulla
+        }
     }
 
     private static function str(mixed $v): string
