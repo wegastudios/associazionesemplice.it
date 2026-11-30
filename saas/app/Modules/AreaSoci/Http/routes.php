@@ -57,7 +57,7 @@ $memberArea = function (): void {
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request');
         Route::post('/corsi/{activity}/ritirati', [CourseRequestController::class, 'withdraw'])->whereUuid('activity')->middleware('throttle:member-cancel')->name('member.courses.withdraw');
-        Route::put('/profilo/prenotazioni-altri',[GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
+        Route::put('/profilo/prenotazioni-altri', [GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
         Route::post('/scheda/{person}', [AccessController::class, 'switch'])->whereUuid('person')->name('member.switch');
         Route::post('/esci', [AccessController::class, 'logout'])->name('member.logout');
         Route::post('/esci-ovunque', [AccessController::class, 'logoutAll'])->name('member.logout.all');

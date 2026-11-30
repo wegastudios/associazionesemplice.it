@@ -250,7 +250,7 @@ final readonly class ActivitiesController
             $payers[$e->person_id] = trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'))
                 .' paga '.mb_strtolower(ActivityService::monthLabel((string) $e->paid_by_until));
         }
-        $totals = $activity === null ? ['income' => 0, 'expense' => 0] :($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
+        $totals = $activity === null ? ['income' => 0, 'expense' => 0] : ($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
 
         return Inertia::render('Attivita/Scheda', [
             'activity' => $activity === null ? null : [
