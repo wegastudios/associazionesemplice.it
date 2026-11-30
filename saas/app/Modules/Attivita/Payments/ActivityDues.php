@@ -63,6 +63,7 @@ final readonly class ActivityDues implements PayableDues
                                 'donation' => $this->activities->paysAsDonation($s['person_id'])];
                         }
                     }
+
                     continue;
                 }
                 if ($own && $s['active'] && ! $s['summary']['regular'] && $s['summary']['balance'] < 0) {
