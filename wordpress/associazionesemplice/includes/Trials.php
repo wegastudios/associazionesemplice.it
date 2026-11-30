@@ -95,7 +95,7 @@ final class Trials {
 		}
 		$needs_ack = ! MemberType::is_member( (string) $person['type'] );
 		if ( $needs_ack && false === $insurance_ack ) {
-			throw new \InvalidArgumentException( self::INSURANCE_NOTICE . ' Per registrare la prova spunta la casella «' . self::INSURANCE_CHECK . '».' );
+			throw new \InvalidArgumentException( self::INSURANCE_NOTICE . ' Per registrare la prova spunta la casella «' . self::INSURANCE_CHECK . '».' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		$dt =\DateTime::createFromFormat( 'Y-m-d', $date );
 		if ( ! $dt || $dt->format( 'Y-m-d' ) !== $date ) {
