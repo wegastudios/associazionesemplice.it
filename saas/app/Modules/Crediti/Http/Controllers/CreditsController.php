@@ -104,7 +104,7 @@ final readonly class CreditsController
             if ($pack === null) {
                 throw new CreditError('Scegli uno dei pacchetti in vendita.');
             }
-            $method = Input::string($data, 'method');
+            $method = Input::optionalString($data, 'method') ?? '';
             $receipt = $this->credits->sell(Input::string($data, 'person_id'), $credits, $pack['price_cents'], Input::string($data, 'account_id'),
                 now('Europe/Rome')->toDateString(), $method !== '' ? $method : null, is_string($user) ? $user : null, 'desk');
 
