@@ -245,8 +245,9 @@ final readonly class ActivitiesController
         }
         // Chi ha iscritto un altro socio adulto ne paga il primo mese: in segreteria si vede sempre il nome.
         $payers = [];
-        foreach ($activity === null ? [] : Enrollment::query()->where('activity_id', $activity->id)->whereNotNull('paid_by')->get() as $e) {
-            $p = $this->db->connection($activity->getConnectionName())->table('app.people')->where('id', $e->paid_by)->first(['first_name', 'last_name']);
+        $paidBy = $activity === null ? [] : Enrollment::query()->where('activity_id', $activity->id)->whereNotNull('paid_by')->get()->all();
+        foreach ($paidBy as $e) {
+            $p = $this->db->connection($e->getConnectionName())->table('app.people')->where('id', $e->paid_by)->first(['first_name', 'last_name']);
             $payers[$e->person_id] = trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'))
                 .' paga '.mb_strtolower(ActivityService::monthLabel((string) $e->paid_by_until));
         }
