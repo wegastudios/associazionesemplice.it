@@ -35,6 +35,7 @@ final readonly class LessonExceptionService
         private ActivityService $activities,
         private SessionService $sessions,
         private AuditLog $audit,
+        private LessonCreditService $credits,
     ) {}
 
     /**
@@ -92,6 +93,9 @@ final readonly class LessonExceptionService
             }
         });
         $this->audit->record('lesson.cancelled', 'app.activities', $a->id, ['from' => $date, 'count' => $n, 'following' => $fromHere]);
+        foreach ($dates as $d) {
+            $this->credits->sync($a, $d);
+        }
         $text = $fromHere
             ? 'Le lezioni di '.$a->name.' dal '.self::day($date).' in poi sono annullate'.($note !== null ? ' ('.$note.')' : '').'.'
             : 'La lezione di '.$a->name.' del '.self::day($date).' è annullata'.($note !== null ? ' ('.$note.')' : '').'.';
@@ -121,11 +125,13 @@ final readonly class LessonExceptionService
         }
         $this->assertYearOpen($date);
         $this->assertYearOpen($newDate);
+        $this->credits->assertChangeable($a, $date);
         $note = self::clean($note);
         LessonException::query()->updateOrCreate(['activity_id' => $a->id, 'lesson_date' => $date], [
             'action' => 'move', 'new_date' => $newDate, 'new_start' => $start !== '' ? $start : null, 'new_end' => $end !== '' ? $end : null, 'note' => $note, 'created_by' => $userId,
         ]);
         $this->audit->record('lesson.moved', 'app.activities', $a->id, ['date' => $date, 'new_date' => $newDate]);
+        $this->credits->sync($a, $date);
         $text = 'La lezione di '.$a->name.' del '.self::day($date).' è spostata al '.self::day($newDate).($start !== null && $start !== '' ? ' alle '.$start : '').($note !== null ? ' ('.$note.')' : '').'.';
 
         return ['notified' => $notify ? $this->notify($a, $text) : null];
@@ -143,6 +149,7 @@ final readonly class LessonExceptionService
         $this->assertYearOpen($date);
         LessonException::query()->create(['activity_id' => $a->id, 'lesson_date' => $date, 'action' => 'keep', 'created_by' => $userId]);
         $this->audit->record('lesson.kept', 'app.activities', $a->id, ['date' => $date]);
+        $this->credits->sync($a, $date);
     }
 
     /** «Ripristina»: toglie l'eccezione, la lezione torna come da calendario. */
@@ -151,11 +158,13 @@ final readonly class LessonExceptionService
         $a = $this->course($activityId);
         $e = LessonException::query()->where('activity_id', $a->id)->whereKey($exceptionId)->first() ?? throw new ActivityError('Data della lezione non valida.');
         $this->assertYearOpen($e->lesson_date->format('Y-m-d'));
+        $this->credits->assertChangeable($a, $e->lesson_date->format('Y-m-d'));
         if ($e->new_date !== null) {
             $this->assertYearOpen($e->new_date->format('Y-m-d'));
         }
         $e->delete();
         $this->audit->record('lesson.restored', 'app.activities', $a->id, ['date' => $e->lesson_date->format('Y-m-d')]);
+        $this->credits->sync($a, $e->lesson_date->format('Y-m-d'));
     }
 
     private function course(string $activityId): Activity

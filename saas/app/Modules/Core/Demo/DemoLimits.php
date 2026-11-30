@@ -46,6 +46,7 @@ final class DemoLimits
             'gestionale/prima-nota/incassi', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
             'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
             'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
+            'gestionale/attivita/*/a-favore/*/restituisci',
         ]],
         'receipts' => ['tables' => ['app.receipts'], 'paths' => [
             'gestionale/prima-nota/incassi', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',

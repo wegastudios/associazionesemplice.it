@@ -37,6 +37,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::delete('/attivita/{activity}/prove/{trial}', [ActivitiesController::class, 'removeTrial'])->whereUuid(['activity', 'trial'])->name('activities.trials.remove');
         Route::post('/attivita/{activity}/lezioni/annulla', [ActivitiesController::class, 'cancelLesson'])->whereUuid('activity')->name('activities.lessons.cancel');
         Route::post('/attivita/{activity}/lezioni/sposta', [ActivitiesController::class, 'moveLesson'])->whereUuid('activity')->name('activities.lessons.move');
+        Route::post('/attivita/{activity}/a-favore/{credit}/recupero', [ActivitiesController::class, 'setMakeup'])->whereUuid(['activity', 'credit'])->name('activities.credits.makeup');
+        Route::delete('/attivita/{activity}/a-favore/{credit}/recupero', [ActivitiesController::class, 'clearMakeup'])->whereUuid(['activity', 'credit'])->name('activities.credits.makeup.clear');
         Route::post('/attivita/{activity}/mesi/{month}/ricalcola', [ActivitiesController::class, 'recalcMonth'])->whereUuid('activity')->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('activities.months.recalc');
         Route::post('/attivita/{activity}/lezioni/tieni', [ActivitiesController::class, 'keepLesson'])->whereUuid('activity')->name('activities.lessons.keep');
         Route::delete('/attivita/{activity}/lezioni/{exception}', [ActivitiesController::class, 'restoreLesson'])->whereUuid(['activity', 'exception'])->name('activities.lessons.restore');
@@ -50,6 +52,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         ->group(function (): void {
             Route::post('/attivita/{activity}/incassi', [ActivitiesController::class, 'collect'])->whereUuid('activity')->name('activities.collect');
             Route::post('/attivita/prenotazioni/{booking}/incassa', [SessionsController::class, 'collect'])->whereUuid('booking')->name('bookings.collect');
+            Route::post('/attivita/{activity}/a-favore/{credit}/restituisci', [ActivitiesController::class, 'refundCredit'])->whereUuid(['activity', 'credit'])->name('activities.credits.refund');
         });
     Route::middleware(['can:accounting.edit', 'can:accounting.expense'])
         ->post('/attivita/{activity}/spese', [ActivitiesController::class, 'expense'])->whereUuid('activity')->name('activities.expense');

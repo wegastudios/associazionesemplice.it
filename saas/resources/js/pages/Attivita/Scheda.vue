@@ -61,6 +61,11 @@ const openLesson = (d) => { lessonOpen.value = d; lessonForm.reset(); lessonForm
 const cancelLesson = (following) => { lessonForm.following = following; lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/annulla`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } }); };
 const moveLesson = () => lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/sposta`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } });
 const keepLesson = (r) => router.post(`/gestionale/attivita/${props.activity.id}/lezioni/tieni`, { date: r.date }, { preserveScroll: true });
+const makeupDate = ref({});
+const setMakeup = (c) => router.post(`/gestionale/attivita/${props.activity.id}/a-favore/${c.id}/recupero`, { date: makeupDate.value[c.id] }, { preserveScroll: true });
+const clearMakeup = (c) => router.delete(`/gestionale/attivita/${props.activity.id}/a-favore/${c.id}/recupero`, { preserveScroll: true });
+const refund = useForm({ account_id: props.accounts?.[0]?.id ?? '', date: new Date().toISOString().slice(0, 10), method: '' });
+const refundCredit = (c) => confirm('Registrare la restituzione in prima nota?') && refund.post(`/gestionale/attivita/${props.activity.id}/a-favore/${c.id}/restituisci`, { preserveScroll: true });
 const recalcMonth = (m) => confirm('Rifare le lezioni di questo mese con il calendario di adesso? Cambia il dovuto degli iscritti.') && router.post(`/gestionale/attivita/${props.activity.id}/mesi/${m.month}/ricalcola`, {}, { preserveScroll: true });
 const restoreLesson = (c) => router.delete(`/gestionale/attivita/${props.activity.id}/lezioni/${c.id}`, { preserveScroll: true });
 const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -305,6 +310,29 @@ const label = 'space-y-1 text-sm';
                         <span class="font-semibold">{{ m.label }}</span><span>{{ m.lessons }} · {{ m.amount }}</span>
                         <span class="text-muted">{{ m.fixed ? 'fissato' : 'previsto, può cambiare' }}</span>
                         <button v-if="canEdit && m.recalc" type="button" class="ml-auto text-accent hover:underline" @click="recalcMonth(m)">Ricalcola {{ m.label }}</button>
+                    </li>
+                </ul>
+            </section>
+
+            <section v-if="activity.credits_card && activity.credits_card.length" class="mt-6 card p-4 sm:p-5" aria-labelledby="credits-title">
+                <h2 id="credits-title" class="mb-1 text-lg font-bold">Lezioni annullate</h2>
+                <p class="mb-3 text-sm text-muted">La lezione esce dal dovuto del mese. Chi aveva già pagato ha l'importo a favore: si scala dal rinnovo, oppure si restituisce o si concorda un recupero (allora la lezione resta dovuta). Per un socio vale fino alla fine del primo mese dell'anno fiscale dopo; per chi non è socio fino all'ultimo giorno dell'anno fiscale della lezione.</p>
+                <ul class="divide-y divide-line text-sm">
+                    <li v-for="c in activity.credits_card" :key="c.id" class="py-2">
+                        <div class="flex flex-wrap items-center gap-3"><span>{{ c.label }}</span><span class="text-muted">{{ c.state }}</span></div>
+                        <div v-if="canEdit" class="mt-1 flex flex-wrap items-end gap-2">
+                            <button v-if="c.makeup" type="button" class="text-accent hover:underline" @click="clearMakeup(c)">Togli il recupero</button>
+                            <template v-else>
+                                <label :class="label"><span class="sr-only">Data del recupero</span><input v-model="makeupDate[c.id]" type="date" aria-label="Data del recupero" :class="field" /></label>
+                                <button type="button" class="btn btn-secondary" :disabled="!makeupDate[c.id]" @click="setMakeup(c)">Segna il recupero</button>
+                            </template>
+                            <template v-if="canAccounting && c.refundable > 0">
+                                <span> · Restituisci {{ c.refundable_label }} da</span>
+                                <select v-model="refund.account_id" :class="field" aria-label="Conto"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select>
+                                <span>il</span><input v-model="refund.date" type="date" aria-label="Data" :class="field" />
+                                <button type="button" class="btn btn-secondary" :disabled="refund.processing" @click="refundCredit(c)">Restituisci</button>
+                            </template>
+                        </div>
                     </li>
                 </ul>
             </section>
