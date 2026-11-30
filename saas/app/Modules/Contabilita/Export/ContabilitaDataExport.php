@@ -84,6 +84,13 @@ final readonly class ContabilitaDataExport implements DataExport
                 ($e->voided_at ?? null) !== null ? 'incasso annullato' : ''];
         }
         $files['contabilita/fondi-voci.csv'] = Csv::build(['Fondo', 'Data', 'Movimento', 'Importo', 'Moneta interna', 'Nota', 'Non conta'], $rows);
+        // I fondi com'erano alla chiusura di ogni anno fiscale, tutte le versioni.
+        $snaps = [];
+        foreach ($this->db()->table('app.fund_snapshots')->orderBy('fiscal_year')->orderBy('version')->get(['fiscal_year', 'version', 'rows', 'created_at', 'superseded_at']) as $x) {
+            $snaps[] = ['fiscal_year' => $x->fiscal_year ?? null, 'version' => $x->version ?? null, 'created_at' => $x->created_at ?? null, 'superseded_at' => $x->superseded_at ?? null,
+                'rows' => json_decode($s($x->rows ?? '[]'), true)];
+        }
+        $files['contabilita/fondi-anni-fiscali-chiusi.json'] = json_encode($snaps, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
 
         // Il rendiconto di ogni esercizio chiuso com'era alla chiusura, tutte le versioni (anche quelle superate da una riapertura).
         $files['contabilita/rendiconti-anni-fiscali-chiusi.json'] = json_encode($this->snapshots->all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';

@@ -24,6 +24,7 @@ use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Home\AccountingHome;
 use App\Modules\Contabilita\Ledger\BalanceVerifier;
 use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\LedgerService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Contabilita\Listeners\FixReceiptFile;
@@ -67,6 +68,9 @@ final class ContabilitaServiceProvider extends ServiceProvider
     {
         Event::listen(OrgCreated::class, SeedAccounting::class);
         Event::listen(ReceiptIssued::class, FixReceiptFile::class);
+        // Fondi (E4): prima il blocco con fondi da rimborsare, poi la fotografia; il rendiconto li conta già.
+        Event::listen(FiscalYearClosed::class, [FundYearClose::class, 'take']);
+        Event::listen(FiscalYearReopened::class, [FundYearClose::class, 'supersede']);
         Event::listen(FiscalYearClosed::class, [StatementSnapshots::class, 'take']);
         Event::listen(FiscalYearReopened::class, [StatementSnapshots::class, 'supersede']);
         if ($this->app->runningInConsole()) {
