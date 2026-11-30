@@ -35,7 +35,7 @@ final class SignatureActions {
 	private static function guarded( string $method ): callable {
 		return function ( array $p ) use ( $method ) {
 			if ( ! Edition::has( 'attestati' ) ) {
-				throw new \InvalidArgumentException( Edition::missing_message( 'attestati' ) );
+				throw new \InvalidArgumentException( Edition::missing_message( 'attestati' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 			}
 			return self::$method( $p );
 		};
