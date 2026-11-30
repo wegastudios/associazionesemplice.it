@@ -4,12 +4,15 @@ import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean });
+const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean, canSell: Boolean,
+    packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] } });
 const page = usePage();
 const error = computed(() => page.props.errors?.credits ?? null);
 
 const name = useForm({ singular: props.saved_name.singular, plural: props.saved_name.plural });
 const packs = useForm({ packs: props.packs_text });
+const sale = useForm({ person_id: '', credits: '', account_id: props.accounts[0]?.id ?? '', method: '' });
+const sell = () => sale.post('/gestionale/crediti/vendita', { preserveScroll: true, onSuccess: () => sale.reset('person_id', 'credits') });
 const adjust = useForm({ person_id: '', delta: '', note: '' });
 const saveName = () => name.put('/gestionale/crediti/nome', { preserveScroll: true });
 const savePacks = () => packs.put('/gestionale/crediti/pacchetti', { preserveScroll: true });
@@ -43,6 +46,21 @@ const label = 'space-y-1 text-sm';
                 <textarea v-model="packs.packs" rows="5" :placeholder="'10 = 10,00\n50 = 45,00'" aria-label="Pacchetti in vendita" :class="field"></textarea>
                 <p class="text-sm text-muted">Una riga per pacchetto: quantità = prezzo in euro (al massimo 12). Il socio li compra online dalla sua area; in segreteria si vendono qui sotto.</p>
                 <button type="submit" class="btn btn-secondary" :disabled="packs.processing">Salva i pacchetti</button>
+            </form>
+        </section>
+
+        <section v-if="canSell && packs.length && accounts.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="sell-title">
+            <h2 id="sell-title" class="mb-1 text-lg font-bold">Vendi un pacchetto in segreteria</h2>
+            <p class="mb-3 text-sm text-muted">L'incasso entra in prima nota come «Altra entrata» e il socio li riceve subito.</p>
+            <form class="grid gap-3 text-sm sm:grid-cols-2" @submit.prevent="sell">
+                <div class="space-y-1"><label for="sell-person" class="font-semibold">Socio</label><PersonPicker id="sell-person" v-model="sale.person_id" /></div>
+                <label class="space-y-1"><span class="block font-semibold">Pacchetto</span>
+                    <select v-model="sale.credits" :class="field"><option value="">— scegli —</option><option v-for="p in packs" :key="p.credits" :value="p.credits">{{ p.label }}</option></select></label>
+                <label class="space-y-1"><span class="block font-semibold">Conto</span>
+                    <select v-model="sale.account_id" :class="field"><option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option></select></label>
+                <label class="space-y-1"><span class="block font-semibold">Modalità</span>
+                    <select v-model="sale.method" :class="field"><option value="">Quella del conto</option><option v-for="m in methods" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
+                <div class="sm:col-span-2"><button type="submit" class="btn btn-primary" :disabled="!sale.person_id || !sale.credits || sale.processing">Vendi</button></div>
             </form>
         </section>
 

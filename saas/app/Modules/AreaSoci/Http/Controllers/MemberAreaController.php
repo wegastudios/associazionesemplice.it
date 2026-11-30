@@ -13,6 +13,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\DonationInvites;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Documenti\Contracts\QrCode;
 use App\Modules\Soci\Contracts\GroupPeople;
@@ -42,6 +43,7 @@ final readonly class MemberAreaController
         private OnlinePayments $payments,
         private DonationInvites $invites,
         private GroupPeople $groupPeople,
+        private Credits $credits,
     ) {}
 
     public function card(Request $request): Response
@@ -107,7 +109,24 @@ final readonly class MemberAreaController
             'enrollments' => array_map(static fn (array $e): array => $e + ['due_label' => Money::format($e['due']), 'paid_label' => Money::format($e['paid']),
                 'missing' => Money::format(max(0, $e['due'] - $e['paid']))], $this->activities->enrollments($ids)),
             'receipts' => array_map(static fn (array $r): array => $r + ['total_label' => Money::format($r['total'])], $this->receipts->forPeople($ids)),
+            'coins' => $this->coins(),
         ]);
+    }
+
+    /**
+     * Moneta interna: saldo, ricarica e ultimi movimenti della scheda aperta (null se spenta o se non è di un socio).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function coins(): ?array
+    {
+        $c = $this->credits->summary($this->current->active());
+        if ($c === null) {
+            return null;
+        }
+
+        return ['plural' => $c['plural'], 'balance_label' => $c['balance_label'], 'can_buy' => $c['packs'] && $this->payments->providers() !== [],
+            'recent' => array_map(static fn (array $m): array => $m + ['day' => date('d/m/Y', (int) strtotime($m['date'])), 'delta_label' => ($m['delta'] > 0 ? '+' : '').$m['delta']], $c['recent'])];
     }
 
     public function receipt(string $receipt): HttpResponse

@@ -10,5 +10,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::get('/crediti', [CreditsController::class, 'index'])->middleware('can:people.view')->name('credits');
     Route::put('/crediti/nome', [CreditsController::class, 'saveName'])->middleware('can:org.settings')->name('credits.name');
     Route::put('/crediti/pacchetti', [CreditsController::class, 'savePacks'])->middleware('can:org.settings')->name('credits.packs');
+    Route::post('/crediti/vendita', [CreditsController::class, 'sell'])->middleware('can:accounting.income')->name('credits.sell');
     Route::post('/crediti/rettifica', [CreditsController::class, 'adjust'])->middleware('can:people.edit')->name('credits.adjust');
 });

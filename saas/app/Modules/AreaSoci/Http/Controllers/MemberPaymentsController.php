@@ -41,6 +41,8 @@ final readonly class MemberPaymentsController
             'donation' => ['enabled' => $this->donations->checkout(), 'amount_cents' => $this->donations->amountCents(), 'deductible' => $this->donations->deductible(), 'org' => $this->current->require()['org_name']],
             'providers' => $this->payments->providers(),
             'dues' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->dues($this->current->ids())),
+            // Voci da scegliere, non dovute (pacchetti della moneta interna): a parte, non spuntate.
+            'choices' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->choices($this->current->ids())),
             'history' => array_map(static fn (array $p): array => [
                 'id' => $p['id'], 'date' => date('d/m/Y', (int) strtotime($p['created_at'])), 'amount' => Money::format($p['amount_cents']),
                 'provider' => $p['provider'] === 'stripe' ? 'Carta' : 'PayPal', 'status' => self::STATUS[$p['status']] ?? $p['status'], 'receipts' => $p['receipts'],
