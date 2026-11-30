@@ -164,3 +164,18 @@ it('legge l\'interruttore della demo come un valore vero o falso, non come testo
     demoOn(['saas.demo.enabled' => 'true']);
     expect(app(DemoEnvironment::class)->enabled())->toBeTrue();
 });
+
+it('con le funzioni nuove accese il seme prepara il corso a lezioni, la lezione annullata e il fondo del referente', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-10 10:00:00', new DateTimeZone('Europe/Rome')));
+    demoOn(['saas.demo.people' => DemoMembers::COUNT, 'saas.lessons_billing.enabled' => true, 'saas.funds.enabled' => true]);
+
+    $org = app(DemoEnvironment::class)->seed();
+
+    [$course, $credits, $fund] = app(OrgContext::class)->run($org->id, fn (): array => [
+        DB::table('app.activities')->where('name', 'Acquagym (a lezioni)')->first(['billing', 'fund_mode']),
+        DB::table('app.lesson_credits')->count(),
+        DB::table('app.funds')->count(),
+    ]);
+    expect($course->billing)->toBe('lessons')->and($course->fund_mode)->toBe('percent')
+        ->and($credits)->toBeGreaterThan(0)->and($fund)->toBe(1);
+});
