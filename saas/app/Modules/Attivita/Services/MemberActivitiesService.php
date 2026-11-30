@@ -151,7 +151,7 @@ final readonly class MemberActivitiesService implements MemberActivities
             throw new ActivityError('L\'evento è già iniziato.');
         }
         $paid = $this->sessions->paid([$b->id])[$b->id] ?? 0;
-        $label = $this->sessions->participantLabel($b);
+        $label = $this->sessions->payerLabel($b);
         $booker = (string) $b->booked_by;
         $this->db->connection($this->context->require()->connection)->transaction(function () use ($b): void {
             SessionBooking::query()->whereKey($b->id)->where('status', 'booked')->whereNull('confirmed_at')->update(['declined_at' => now()]);
@@ -162,7 +162,7 @@ final readonly class MemberActivitiesService implements MemberActivities
         $a = $this->activities->find($s->activity_id);
         $what = "«{$a->name}» del ".$s->session_date->format('d/m/Y');
         $this->notifyPerson($booker, 'Prenotazione annullata: '.$a->name, [
-            "la prenotazione per il {$label}, {$what}, è stata annullata dalla persona interessata.",
+            "la prenotazione per {$label}, {$what}, è stata annullata dalla persona interessata.",
             $paid > 0 ? 'Per il contributo già versato scrivi alla segreteria.' : 'Non devi pagare il contributo per questa persona.',
         ]);
         if ($paid > 0) {
@@ -171,7 +171,7 @@ final readonly class MemberActivitiesService implements MemberActivities
             if (is_string($office) && filter_var($office, FILTER_VALIDATE_EMAIL) !== false) {
                 ['name' => $org] = $this->sessions->orgForMail();
                 Notification::route('mail', $office)->notify(new GroupBookingNotification('Contributo da verificare: '.$a->name, 'Ciao,', [
-                    "La prenotazione per il {$label}, {$what}, è stata annullata dalla persona interessata. Contributo già versato: ".Money::format($paid).". A pagarlo era chi ha prenotato ({$bookerName}).",
+                    "La prenotazione per {$label}, {$what}, è stata annullata dalla persona interessata. Contributo già versato: ".Money::format($paid).". A pagarlo era chi ha prenotato ({$bookerName}).",
                 ], null, $org));
             }
         }
