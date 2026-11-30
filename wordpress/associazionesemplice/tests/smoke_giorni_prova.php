@@ -153,7 +153,7 @@ $pr_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) )
 $pr_m      = new \ReflectionMethod( \AssociazioneSemplice\Admin\Actions::class, 'trial_add' );
 $pr_m->setAccessible( true );
 asem_ok( '' !== (string) asem_throws( function () use ( $pr_m, $pr_c4, $pr_a, $pr_today ) { $pr_m->invoke( null, array( 'activity_id' => $pr_c4, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) ); } ) && $pr_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ), 'prova: se non si può registrare non resta l\'ospite' );
-$pr_m->invoke( null, array( 'activity_id' => $pr_c6, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) );
+$pr_m->invoke( null, array( 'activity_id' => $pr_c6, 'new_first_name' => 'Osvaldo', 'new_last_name' => 'Prova', 'new_phone' => '333 4440001', 'insurance_ack' => '1', 'new_host_id' => $pr_a, 'trial_date' => $pr_today ) );
 asem_ok( $pr_before + 1 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ) && 'Osvaldo' === Trials::of_activity( $pr_c6 )[0]['first_name'], 'prova: ospite nuovo e prova insieme' );
 
 // ---------- Data futura, anno chiuso, persona sospesa, ospiti spenti ----------
