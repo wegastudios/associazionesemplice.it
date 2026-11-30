@@ -273,7 +273,7 @@ const label = 'space-y-1 text-sm';
                             <div v-if="activity.monthly" class="sm:col-span-4"><span class="font-semibold">Mesi</span>
                                 <div class="flex flex-wrap gap-3 pt-1"><label v-for="m in activity.months" :key="m.value" class="flex items-center gap-1"><input v-model="pay.months" type="checkbox" :value="m.value" /> {{ m.label }}</label></div>
                             </div>
-                            <label :class="label"><span class="font-semibold">{{ activity.monthly ? 'Importo per mese' : 'Importo' }}</span><input v-model="pay.amount" inputmode="decimal" :placeholder="activity.monthly ? e.fee : 'quanto manca'" :class="field" /></label>
+                            <label :class="label"><span class="font-semibold">{{ activity.monthly ? 'Importo per mese' : 'Importo' }}</span><input v-model="pay.amount" inputmode="decimal" :placeholder="activity.monthly ? (form.billing === 'lessons' ? 'vuoto = quanto manca nel mese' : e.fee) : 'quanto manca'" :class="field" /></label>
                             <label :class="label"><span class="font-semibold">Data</span><input v-model="pay.date" type="date" :class="field" required /></label>
                             <label :class="label"><span class="font-semibold">Conto</span><select v-model="pay.account_id" :class="field"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select></label>
                             <label :class="label"><span class="font-semibold">Modalità</span><select v-model="pay.method" :class="field"><option value="">Quella del conto</option><option v-for="m in methods" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
@@ -331,16 +331,16 @@ const label = 'space-y-1 text-sm';
                 <ul class="divide-y divide-line text-sm">
                     <li v-for="c in activity.credits_card" :key="c.id" class="py-2">
                         <div class="flex flex-wrap items-center gap-3"><span>{{ c.label }}</span><span class="text-muted">{{ c.state }}</span></div>
-                        <div v-if="canEdit" class="mt-1 flex flex-wrap items-end gap-2">
+                        <div v-if="canEdit && !c.closed" class="mt-1 flex flex-wrap items-end gap-2">
                             <button v-if="c.makeup" type="button" class="text-accent hover:underline" @click="clearMakeup(c)">Togli il recupero</button>
                             <template v-else>
-                                <label :class="label"><span class="sr-only">Data del recupero</span><input v-model="makeupDate[c.id]" type="date" aria-label="Data del recupero" :class="field" /></label>
+                                <input v-model="makeupDate[c.id]" type="date" aria-label="Data del recupero" :class="field" class="w-auto" />
                                 <button type="button" class="btn btn-secondary" :disabled="!makeupDate[c.id]" @click="setMakeup(c)">Segna il recupero</button>
                             </template>
                             <template v-if="canAccounting && c.refundable > 0">
                                 <span> · Restituisci {{ c.refundable_label }} da</span>
-                                <select v-model="refund.account_id" :class="field" aria-label="Conto"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select>
-                                <span>il</span><input v-model="refund.date" type="date" aria-label="Data" :class="field" />
+                                <select v-model="refund.account_id" :class="field" class="w-auto" aria-label="Conto"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select>
+                                <span>il</span><input v-model="refund.date" type="date" aria-label="Data" :class="field" class="w-auto" />
                                 <button type="button" class="btn btn-secondary" :disabled="refund.processing" @click="refundCredit(c)">Restituisci</button>
                             </template>
                         </div>

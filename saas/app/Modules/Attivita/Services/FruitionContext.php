@@ -8,6 +8,7 @@ use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\Fruition;
 
 /**
@@ -60,6 +61,25 @@ final readonly class FruitionContext
         return LessonCalendar::dates($a, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $month.'-01', date('Y-m-t', (int) strtotime($month.'-01')));
     }
 
+    /**
+     * Corsi a lezioni: le lezioni del mese che contano per la restituzione e l'importo che le copre. Una lezione annullata in
+     * un mese fissato ha già il suo importo a favore (che si restituisce a parte): esce dalle lezioni e il suo prezzo esce
+     * dall'importo, altrimenti si restituirebbe due volte (giro sulla demo, 30/11/2026).
+     *
+     * @param  list<string>  $dates
+     * @return array{0: int, 1: list<string>}
+     */
+    public function withoutCancelled(Activity $a, int $amount, array $dates): array
+    {
+        if (! CourseMonths::applies($a) || $dates === []) {
+            return [$amount, $dates];
+        }
+        $cancelled = array_column(array_filter(LessonException::forActivity($a->id), static fn (array $e): bool => $e['action'] === 'cancel'), 'date');
+        $kept = array_values(array_diff($dates, $cancelled));
+
+        return [(int) round($amount * count($kept) / count($dates)), $kept];
+    }
+
     /** Il primo giorno pagato nel mese da chi ha fatto la prova a metà mese, o null. */
     public function since(Activity $a, ?string $personId, string $month): ?string
     {
@@ -81,6 +101,9 @@ final readonly class FruitionContext
     {
         $ctx ??= $this->for($a);
         $dates = $month !== null && preg_match('/^\d{4}-\d{2}$/', $month) === 1 ? $this->monthDates($a, $month) : [];
+        if (Fruition::fruited($sessionId, $month, $ctx)) {
+            [$amount, $dates] = $this->withoutCancelled($a, $amount, $dates);
+        }
 
         return Fruition::refundCents($amount, $sessionId, $month, $ctx, $dates, $month !== null ? $this->since($a, $personId, $month) : null);
     }

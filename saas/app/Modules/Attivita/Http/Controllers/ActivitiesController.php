@@ -176,7 +176,7 @@ final readonly class ActivitiesController
     /**
      * «Lezioni annullate» (corsi a lezioni): una riga per persona e lezione, con lo stato dell'importo.
      *
-     * @return list<array{id: string, label: string, state: string, makeup: bool, refundable: int, refundable_label: string}>
+     * @return list<array{id: string, label: string, state: string, makeup: bool, closed: bool, refundable: int, refundable_label: string}>
      */
     private function creditsCard(Activity $a): array
     {
@@ -196,14 +196,18 @@ final readonly class ActivitiesController
                 default => 'tolta dal dovuto',
             };
             // Fondo del referente già liquidato: la quota di questa lezione non si è potuta riprendere (E5).
-            $fund = $this->db->connection($a->getConnectionName())->table('app.lesson_credits')->where('id', $c['id'])->first(['fund_base', 'fund_released']);
+            $fund = $this->db->connection($a->getConnectionName())->table('app.lesson_credits')->where('id', $c['id'])->first(['fund_base', 'fund_released', 'note']);
             $fv = $fund === null ? [] : get_object_vars($fund);
+            // Riga chiusa con una nota (per esempio «restituiti 2 AssoCrediti»): la nota dice come è stata chiusa.
+            if ($c['closed'] && $c['expired_cents'] === 0 && is_string($fv['note'] ?? null) && $fv['note'] !== '') {
+                $state = $fv['note'];
+            }
             $short = (is_numeric($fv['fund_base'] ?? null) ? (int) $fv['fund_base'] : 0) - (is_numeric($fv['fund_released'] ?? null) ? (int) $fv['fund_released'] : 0);
             if ($short > 0 && $c['status'] === 'open') {
                 $state .= ' · quota istruttore già liquidata: '.Money::format($short).' non ripresi';
             }
             $out[] = ['id' => $c['id'], 'label' => date('d/m/Y', (int) strtotime($c['lesson_date'])).' · '.($names[$c['person_id']] ?? '').' · '.Money::format($c['cents']),
-                'state' => $state, 'makeup' => $c['status'] === 'makeup', 'refundable' => $avail, 'refundable_label' => Money::format($avail)];
+                'state' => $state, 'makeup' => $c['status'] === 'makeup', 'closed' => $c['closed'], 'refundable' => $avail, 'refundable_label' => Money::format($avail)];
         }
 
         return $out;

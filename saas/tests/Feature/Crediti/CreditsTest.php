@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Crediti\Contracts\CoinName;
 use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Export\CreditiDataExport;
 use App\Modules\Crediti\Payments\CreditPackDues;
 use App\Modules\Crediti\Rules\CreditRules;
 use App\Modules\Crediti\Services\CreditService;
@@ -164,4 +166,13 @@ it('la moneta c\'è solo nei piani Media e Grande, come i due Pro del plugin', f
         $plan(null);
         expect(app(CreditService::class)->enabled())->toBeTrue();
     });
+});
+
+it('la moneta interna è nell\'esportazione completa', function (): void {
+    $files = $this->orgContext()->run($this->org->id, function (): array {
+        $op = new Operator('00000000-0000-7000-8000-000000000001', $this->org->id, $this->org->name, OrgRole::Admin);
+
+        return app(CreditiDataExport::class)->files($op);
+    });
+    expect(array_keys($files))->toBe(['moneta-interna/movimenti.csv', 'moneta-interna/pacchetti.csv', 'moneta-interna/mesi-dei-corsi.csv']);
 });
