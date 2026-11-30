@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
@@ -53,7 +54,10 @@ $memberArea = function (): void {
         Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
         Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
         Route::post('/prenotazioni/{booking}/annulla-per-altri', [GroupBookingController::class, 'cancelForOther'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.cancel-other');
-        Route::put('/profilo/prenotazioni-altri', [GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
+        Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
+        Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request');
+        Route::post('/corsi/{activity}/ritirati', [CourseRequestController::class, 'withdraw'])->whereUuid('activity')->middleware('throttle:member-cancel')->name('member.courses.withdraw');
+        Route::put('/profilo/prenotazioni-altri',[GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
         Route::post('/scheda/{person}', [AccessController::class, 'switch'])->whereUuid('person')->name('member.switch');
         Route::post('/esci', [AccessController::class, 'logout'])->name('member.logout');
         Route::post('/esci-ovunque', [AccessController::class, 'logoutAll'])->name('member.logout.all');

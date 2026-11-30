@@ -29,6 +29,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Risorse\Contracts\ResourceBookings;
 use App\Modules\Risorse\Contracts\ResourceError;
+use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MemberType;
 use DateTimeImmutable;
@@ -57,6 +58,7 @@ final readonly class ActivityService implements Activities
         private OrgFiscal $fiscal,
         private MemberFeeOption $memberFees,
         private TrialService $trials,
+        private GroupPeople $groupPeople,
     ) {}
 
     public function options(): array
@@ -540,9 +542,38 @@ final readonly class ActivityService implements Activities
             $paid = $this->ledger->activityPayments($activity->id)[$person['id']][substr($fields['trial_from'], 0, 7)] ?? 0;
             $fields = TrialService::atLeastPaid($activity, $fields, $fee, $paid);
         }
-        $enrollment->fill(['start_month' => $start, 'end_month' => null] + $fields)->save();
+        // Iscrizione ricominciata: i mesi sono di nuovo della persona (chi aveva iscritto un altro socio non paga più).
+        $enrollment->fill(['start_month' => $start, 'end_month' => null, 'paid_by' => null, 'paid_by_until' => null] + $fields)->save();
 
         return $enrollment;
+    }
+
+    /** Chi ha iscritto un altro socio adulto ne paga i mesi fino a $until compreso (dal plugin, set_month_payer). */
+    public function setMonthPayer(string $activityId, string $personId, string $payerId, string $until): void
+    {
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $until) !== 1 || $payerId === $personId) {
+            throw new ActivityError('Mese non valido.');
+        }
+        Enrollment::query()->where('activity_id', $activityId)->where('person_id', $personId)->whereNull('end_month')
+            ->update(['paid_by' => $payerId, 'paid_by_until' => $until]);
+    }
+
+    /**
+     * Le iscrizioni attive di altri soci di cui $payerId paga qualche mese (dal plugin, enrollments_paid_by).
+     *
+     * @return list<Enrollment>
+     */
+    public function paidBy(string $payerId): array
+    {
+        return array_values(Enrollment::query()->where('paid_by', $payerId)->where('person_id', '<>', $payerId)->whereNotNull('paid_by_until')->get()->all());
+    }
+
+    /** «socio con tessera n. X» per chi paga al posto di un altro socio (nelle causali e nelle voci di chi paga). */
+    public function otherMemberLabel(string $personId): string
+    {
+        $card = $this->groupPeople->cardOf($personId);
+
+        return $card === null ? ($this->person($personId)['name'] ?? 'altro partecipante') : 'socio con tessera n. '.$card;
     }
 
     /** Chiude l'iscrizione: per un corso $lastMonth è l'ultimo mese dovuto. I pagamenti restano registrati. */
@@ -633,11 +664,23 @@ final readonly class ActivityService implements Activities
         $vatRate = $donation ? null : $this->vat->rate($activity);
 
         $lines = [];
+        $payer = null;
+        $for = '';
         if ($activity->kind === ActivityKind::Course && $activity->billing !== Billing::Once) {
             $year = $this->year($activity);
             $months = array_values(array_unique($months));
             if ($months === []) {
                 throw new ActivityError('Scegli almeno un mese.');
+            }
+            // Mesi pagati da chi ha iscritto un altro socio: l'incasso resta della persona, la ricevuta è di chi paga.
+            $enrollment = Enrollment::query()->where('activity_id', $activity->id)->where('person_id', $personId)->first();
+            $payers = array_values(array_unique(array_map(static fn (string $m): string => $enrollment?->monthPayer($m) ?? '', $months)));
+            if (count($payers) > 1) {
+                throw new ActivityError('Il primo mese è a carico di chi ha fatto l\'iscrizione: incassalo a parte.');
+            }
+            if ($payers[0] !== '') {
+                $payer = $payers[0];
+                $for = ' — per '.$this->otherMemberLabel($personId);
             }
             $byMonth = $this->ledger->activityPayments($activity->id)[$personId] ?? [];
             foreach ($months as $m) {
@@ -660,7 +703,7 @@ final readonly class ActivityService implements Activities
                 if (! $anyway && $cents > $left) {
                     throw new ActivityError($left <= 0 ? self::monthLabel($m).' risulta già pagato.' : 'Per '.self::monthLabel($m).' mancano '.Money::format($left).': l\'importo è troppo alto.');
                 }
-                $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($m)), $m, $vatRate);
+                $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($m)).$for, $m, $vatRate);
             }
         } else {
             $cents = $amountCents ?? Pricing::remaining($row['summary']['total_due'] > 0 ? $row['summary']['total_due'] : $row['fee'], $row['summary']['total_paid']);
@@ -674,7 +717,7 @@ final readonly class ActivityService implements Activities
             $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name), $row['start_month'], $vatRate);
         }
 
-        return $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $personId, true, null, $activity->id))['receipt'];
+        return $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $personId, true, null, $activity->id, true, $payer))['receipt'];
     }
 
     /** Il nome del corso se la persona non risulta più iscritta (nessuna iscrizione trovata), altrimenti null. */
@@ -705,16 +748,19 @@ final readonly class ActivityService implements Activities
         $fee = $this->ledger->categoryFor(CategoryKind::ActivityFee) ?? throw new ActivityError('Manca la voce «Contributo attività / corso» in prima nota.');
         ['category' => $category, 'donation' => $donation] = $this->memberFees->category($fee, $this->person($personId)['type'] ?? '');
         $vatRate = $donation ? null : $this->vat->rate($activity);
+        $enrollment = Enrollment::query()->where('activity_id', $activity->id)->where('person_id', $personId)->first();
+        $payer = $months === [] ? null : $enrollment?->monthPayer($months[0]);
+        $for = $payer === null ? '' : ' — per '.$this->otherMemberLabel($personId);
         $year = $this->year($activity);
         $lines = [];
         foreach (array_values(array_unique($months)) as $m) {
             if (! in_array($m, $year['months'], true)) {
                 throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) === 1 ? self::monthLabel($m) : $m).' è fuori dall\'anno di questa attività.');
             }
-            $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($m)), $m, $vatRate);
+            $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($m)).$for, $m, $vatRate);
         }
 
-        return $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $personId, true, null, $activity->id))['receipt'];
+        return $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $personId, true, null, $activity->id, true, $payer))['receipt'];
     }
 
     /** Spesa dell'attività in prima nota (categoria «Costo attività» se non indicata). */

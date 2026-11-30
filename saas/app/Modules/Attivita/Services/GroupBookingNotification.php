@@ -17,6 +17,7 @@ final class GroupBookingNotification extends Notification
         public readonly array $lines,
         public readonly ?string $areaUrl,
         public readonly string $orgName,
+        public readonly string $actionLabel = 'Apri l\'area soci',
     ) {}
 
     /** @return list<string> */
@@ -32,7 +33,7 @@ final class GroupBookingNotification extends Notification
             $mail->line($line);
         }
         if ($this->areaUrl !== null) {
-            $mail->action('Apri l\'area soci', $this->areaUrl);
+            $mail->action($this->actionLabel, $this->areaUrl);
         }
 
         return $mail->salutation($this->orgName !== '' ? 'A presto, '.$this->orgName : 'A presto');

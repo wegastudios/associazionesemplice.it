@@ -78,7 +78,7 @@ final readonly class LedgerService implements Ledger
                     'year' => $year,
                     'number' => $number,
                     'issued_on' => $income->date,
-                    'payer_person_id' => $income->personId,
+                    'payer_person_id' => $income->payerId ?? $income->personId,
                     'total_cents' => array_sum(array_map(static fn ($l): int => $l->amountCents, $lines)),
                     'created_by' => $this->userId(),
                 ]);
@@ -131,7 +131,7 @@ final readonly class LedgerService implements Ledger
         /** @var array{id: string, label: string}|null $result */
         $result = $this->transaction(function () use ($ids): ?array {
             $rows = $this->connection()->table('app.transactions')->whereIn('id', $ids)->where('type', TxType::Income->value)
-                ->whereNull('receipt_id')->whereNull('voided_at')->orderBy('tx_date')->lockForUpdate()->get(['id', 'tx_date', 'person_id', 'amount_cents']);
+                ->whereNull('receipt_id')->whereNull('voided_at')->orderBy('tx_date')->lockForUpdate()->get(['id', 'tx_date', 'person_id', 'payer_person_id', 'amount_cents']);
             if ($rows->isEmpty()) {
                 return null;
             }
@@ -144,7 +144,7 @@ final readonly class LedgerService implements Ledger
             foreach ($rows as $r) {
                 $total += is_numeric($r->amount_cents ?? null) ? (int) $r->amount_cents : 0;
             }
-            $person = is_string($first->person_id ?? null) ? $first->person_id : null;
+            $person = is_string($first->payer_person_id ?? null) ? $first->payer_person_id : (is_string($first->person_id ?? null) ? $first->person_id : null);
             $this->connection()->table('app.receipts')->insert([
                 'org_id' => $this->orgId(), 'id' => $receiptId, 'year' => $year, 'number' => $number, 'issued_on' => $date,
                 'payer_person_id' => $person, 'total_cents' => $total, 'created_by' => $this->userId(),
@@ -332,6 +332,7 @@ final readonly class LedgerService implements Ledger
             'method' => $method->value,
             'category_id' => $line->categoryId,
             'person_id' => $income->personId,
+            'payer_person_id' => $income->payerId !== null && $income->payerId !== $income->personId ? $income->payerId : null,
             'activity_id' => $income->activityId,
             'receipt_id' => $receiptId,
             'competence_month' => $line->competenceMonth,

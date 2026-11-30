@@ -105,7 +105,7 @@ final readonly class GroupBookingController
      *
      * @return array{me: bool, people: list<string>, new_guests: list<array{first: string, last: string, phone: string, email: string}>, others: list<array{last: string, card: string}>}
      */
-    private static function selection(Request $request): array
+    public static function selection(Request $request): array
     {
         $request->validate([
             'me' => ['boolean'],

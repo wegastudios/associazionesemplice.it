@@ -9,9 +9,11 @@ use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
+use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -42,7 +44,30 @@ final readonly class ActivitiesController
         private DatabaseManager $db,
         private OrgFiscal $fiscal,
         private TrialService $trials,
+        private CourseRequestService $courseRequests,
     ) {}
+
+    /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
+    public function approveRequest(Request $request, string $activity, string $enrollmentRequest): RedirectResponse
+    {
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(fn (): RedirectResponse => back()->with('status', $this->courseRequests->approve($activity, $enrollmentRequest, is_string($user) ? $user : null)));
+    }
+
+    public function approveGroup(Request $request, string $activity, string $group): RedirectResponse
+    {
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(fn (): RedirectResponse => back()->with('status', $this->courseRequests->approveGroup($activity, $group, is_string($user) ? $user : null)));
+    }
+
+    public function rejectRequest(Request $request, string $activity, string $enrollmentRequest): RedirectResponse
+    {
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(fn (): RedirectResponse => back()->with('status', $this->courseRequests->reject($activity, $enrollmentRequest, is_string($user) ? $user : null)));
+    }
 
     /** Registra un giorno di prova gratuita; per chi non è socio serve la presa visione dell'avviso sull'assicurazione. */
     public function addTrial(Request $request, string $activity): RedirectResponse
@@ -218,7 +243,14 @@ final readonly class ActivitiesController
         foreach ($status as $s) {
             $names[$s['person_id']] = $s['name'];
         }
-        $totals = $activity === null ? ['income' => 0, 'expense' => 0] : ($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
+        // Chi ha iscritto un altro socio adulto ne paga il primo mese: in segreteria si vede sempre il nome.
+        $payers = [];
+        foreach ($activity === null ? [] : Enrollment::query()->where('activity_id', $activity->id)->whereNotNull('paid_by')->get() as $e) {
+            $p = $this->db->connection($activity->getConnectionName())->table('app.people')->where('id', $e->paid_by)->first(['first_name', 'last_name']);
+            $payers[$e->person_id] = trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'))
+                .' paga '.mb_strtolower(ActivityService::monthLabel((string) $e->paid_by_until));
+        }
+        $totals = $activity === null ? ['income' => 0, 'expense' => 0] :($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
 
         return Inertia::render('Attivita/Scheda', [
             'activity' => $activity === null ? null : [
@@ -233,7 +265,7 @@ final readonly class ActivitiesController
                 'with_vat' => $activity->vat_rate !== null,
                 'vat_rate' => $activity->vat_rate ?? 0,
                 'instructor_person_id' => $activity->instructor_person_id,
-                'instructor_name' => $instructor === null ? null : trim((is_string($instructor->last_name ?? null) ? $instructor->last_name : '').' '.(is_string($instructor->first_name ?? null) ? $instructor->first_name : '')),
+                'instructor_name' => $instructor === null ? null : trim(self::field($instructor, 'last_name').' '.self::field($instructor, 'first_name')),
                 'weekdays' => $activity->weekdays,
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
                 'ends_on' => $activity->ends_on?->format('Y-m-d'),
@@ -254,6 +286,7 @@ final readonly class ActivitiesController
                 'trial_days' => $activity->trial_days,
                 'first_month' => $activity->first_month,
                 'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
+                'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
                 'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => ActivityService::monthLabel($m)], $year['months'] ?? []),
                 'totals' => [
                     'income' => Money::format($totals['income']),
@@ -263,6 +296,7 @@ final readonly class ActivitiesController
                 ],
                 'enrollments' => array_map(static fn (array $s): array => [
                     'person_id' => $s['person_id'],
+                    'paid_by' => $payers[$s['person_id']] ?? null,
                     'name' => $s['name'],
                     'type' => $s['type'],
                     'from' => ActivityService::monthLabel($s['start_month']),
@@ -427,5 +461,13 @@ final readonly class ActivitiesController
         } catch (LedgerError $e) {
             throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
         }
+    }
+
+    /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */
+    private static function field(?object $row, string $key): string
+    {
+        $v = $row === null ? null : (get_object_vars($row)[$key] ?? null);
+
+        return is_string($v) ? $v : '';
     }
 }

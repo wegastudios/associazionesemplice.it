@@ -14,6 +14,8 @@ use App\Modules\Core\Contracts\OrgModel;
  * Primo mese in proporzione (corsi mensili con «first_month» = share): trial_from è il giorno da cui si paga, trial_left
  * le lezioni dal quel giorno e trial_total quelle del mese, fissati all'iscrizione. Vuoti = mese intero.
  *
+ * paid_by / paid_by_until: chi ha iscritto un altro socio adulto ne paga i mesi fino a paid_by_until compreso (il primo).
+ *
  * @property string $id
  * @property string $activity_id
  * @property string $person_id
@@ -23,6 +25,8 @@ use App\Modules\Core\Contracts\OrgModel;
  * @property string|null $trial_from
  * @property int|null $trial_left
  * @property int|null $trial_total
+ * @property string|null $paid_by
+ * @property string|null $paid_by_until
  */
 final class Enrollment extends OrgModel
 {
@@ -31,11 +35,17 @@ final class Enrollment extends OrgModel
     protected $table = 'app.enrollments';
 
     /** @var list<string> */
-    protected $fillable = ['activity_id', 'person_id', 'start_month', 'end_month', 'fee_note', 'trial_from', 'trial_left', 'trial_total'];
+    protected $fillable = ['activity_id', 'person_id', 'start_month', 'end_month', 'fee_note', 'trial_from', 'trial_left', 'trial_total', 'paid_by', 'paid_by_until'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return ['trial_left' => 'integer', 'trial_total' => 'integer'];
+    }
+
+    /** Chi paga questo mese al posto di chi partecipa (dal plugin, month_payer): null = la persona stessa. */
+    public function monthPayer(string $month): ?string
+    {
+        return $this->paid_by !== null && $this->paid_by !== $this->person_id && $this->paid_by_until !== null && $month <= $this->paid_by_until ? $this->paid_by : null;
     }
 }
