@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Core\Contracts\Input;
@@ -59,6 +60,11 @@ final readonly class YearsController
                 'version' => $v['version'], 'date' => date('d/m/Y H:i', (int) strtotime($v['created_at'])), 'superseded' => $v['superseded'],
             ], $this->statements->versions($year)),
             'canClose' => $request->user()?->can('accounting.close') ?? false,
+            // Avvisi informativi dei moduli prima di chiudere (non bloccano).
+            'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : array_values(array_merge(...array_map(
+                static fn (YearCloseNote $n): array => $n->notes($s['year'], $s['starts_on'], $s['ends_on']),
+                iterator_to_array(app()->tagged(YearCloseNote::TAG), false),
+            ))),
         ]);
     }
 
