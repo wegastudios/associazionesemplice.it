@@ -359,6 +359,29 @@ final readonly class FundService implements Funds
         return 'Rimborso '.($who !== '' ? $who.' ' : '').'— '.$f['name'];
     }
 
+    public function sharesOf(array $txIds): array
+    {
+        if ($txIds === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->live()->whereIn('e.tx_id', $txIds)->where('e.kind', 'share')->groupBy('e.fund_id')->selectRaw('e.fund_id, sum(e.cents) AS cents')->get() as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['fund_id'] ?? null) && is_numeric($v['cents'] ?? null)) {
+                $out[$v['fund_id']] = (int) $v['cents'];
+            }
+        }
+
+        return $out;
+    }
+
+    public function fundOfEntry(string $entryId): ?string
+    {
+        $id = $this->connection()->table('app.fund_entries')->where('id', $entryId)->value('fund_id');
+
+        return is_string($id) ? $id : null;
+    }
+
     public function balance(string $fundId): int
     {
         return $this->balances($fundId)[$fundId]['cents'] ?? 0;

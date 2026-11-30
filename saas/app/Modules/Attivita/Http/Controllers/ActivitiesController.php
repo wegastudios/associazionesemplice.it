@@ -190,6 +190,13 @@ final readonly class ActivitiesController
                 $avail > 0 => Money::format($avail).' a favore fino al '.date('d/m/Y', (int) strtotime($c['expires_on'])),
                 default => 'tolta dal dovuto',
             };
+            // Fondo del referente già liquidato: la quota di questa lezione non si è potuta riprendere (E5).
+            $fund = $this->db->connection($a->getConnectionName())->table('app.lesson_credits')->where('id', $c['id'])->first(['fund_base', 'fund_released']);
+            $fv = $fund === null ? [] : get_object_vars($fund);
+            $short = (is_numeric($fv['fund_base'] ?? null) ? (int) $fv['fund_base'] : 0) - (is_numeric($fv['fund_released'] ?? null) ? (int) $fv['fund_released'] : 0);
+            if ($short > 0 && $c['status'] === 'open') {
+                $state .= ' · quota istruttore già liquidata: '.Money::format($short).' non ripresi';
+            }
             $out[] = ['id' => $c['id'], 'label' => date('d/m/Y', (int) strtotime($c['lesson_date'])).' · '.($names[$c['person_id']] ?? '').' · '.Money::format($c['cents']),
                 'state' => $state, 'makeup' => $c['status'] === 'makeup', 'refundable' => $avail, 'refundable_label' => Money::format($avail)];
         }

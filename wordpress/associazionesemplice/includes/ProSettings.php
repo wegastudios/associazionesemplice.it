@@ -95,6 +95,9 @@ final class ProSettings {
 			'insurance_volunteers'    => 0,     // registro delle assicurazioni dei volontari: spento di default
 			'insurance_association'   => 0,     // polizze dell'associazione (responsabilità civile, infortuni): spente di default
 			'receipt_footer'          => '',    // riga in fondo alle ricevute (es. riferimento normativo): la decide l'associazione
+			'attestato_text'          => '',    // modello generale del testo degli attestati di partecipazione (vuoto = quello di partenza)
+			'attestato_footer_on'     => 1,     // riga in fondo agli attestati («non costituisce titolo formativo»): accesa di partenza
+			'attestato_footer'        => '',    // testo di quella riga (vuoto = quello di partenza)
 			'payment_provider'        => PaymentConfig::NONE,
 			'stripe_mode'             => 'test',
 			'stripe_publishable_key'  => '',
@@ -165,6 +168,9 @@ final class ProSettings {
 		$clean['insurance_volunteers']     = empty( $clean['insurance_volunteers'] ) ? 0 : 1;
 		$clean['insurance_association']    = empty( $clean['insurance_association'] ) ? 0 : 1;
 		$clean['receipt_footer']          = mb_substr( trim( (string) $clean['receipt_footer'] ), 0, 300 );
+		$clean['attestato_text']          = AttestatoRules::clean_text( (string) ( $clean['attestato_text'] ?? '' ), AttestatoRules::MAX_TEXT );
+		$clean['attestato_footer_on']     = empty( $clean['attestato_footer_on'] ) ? 0 : 1;
+		$clean['attestato_footer']        = AttestatoRules::clean_text( (string) ( $clean['attestato_footer'] ?? '' ), AttestatoRules::MAX_FOOTER );
 		$clean['payment_provider']        = PaymentConfig::is_valid( (string) $clean['payment_provider'] ) ? (string) $clean['payment_provider'] : PaymentConfig::NONE;
 		$clean['stripe_mode']             = 'live' === $clean['stripe_mode'] ? 'live' : 'test';
 		$clean['paypal_mode']             = 'live' === $clean['paypal_mode'] ? 'live' : 'sandbox';
