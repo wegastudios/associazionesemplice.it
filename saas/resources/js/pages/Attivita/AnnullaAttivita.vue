@@ -3,13 +3,13 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({
-    activity: Object, counts: Object, refund: Object, void: Object, kept: Object, expenses: Object, favor: { type: String, default: null },
+    activity: Object, counts: Object, refund: Object, toVoid: Object, kept: Object, expenses: Object, favor: { type: String, default: null },
     canVoid: Boolean, blockers: Array, needsRefundRight: Boolean,
 });
 const form = useForm({ mode: 'refund', notify: true, void_costs: false });
 const submit = () => window.confirm(`Annullare «${props.activity.name}»? L'attività viene archiviata e non si può riaprire da qui.`)
     && form.post(`/gestionale/attivita/${props.activity.id}/annulla-attivita`, { preserveScroll: true });
-const money = props.refund.count > 0 || props.void.count > 0 || props.favor !== null;
+const money = props.refund.count > 0 || props.toVoid.count > 0 || props.favor !== null;
 </script>
 
 <template>
@@ -21,7 +21,7 @@ const money = props.refund.count > 0 || props.void.count > 0 || props.favor !== 
             <p>Si annullano le date non ancora svolte ({{ counts.sessions }}) e le loro prenotazioni ({{ counts.bookings }}), si chiudono le iscrizioni ({{ counts.enrollments }}) all'ultimo mese frequentato e l'attività viene archiviata. Nessun dato si cancella: la trovi tra le archiviate.</p>
             <p v-for="(b, i) in blockers" :key="i" class="font-semibold text-danger" role="alert">{{ b }}</p>
             <p v-if="kept.count">Incassi del periodo già svolto: {{ kept.amount }}. Restano in prima nota.</p>
-            <p v-if="void.count">Incassi non ancora fruiti: {{ void.count }}, {{ void.amount }}.</p>
+            <p v-if="toVoid.count">Incassi non ancora fruiti: {{ toVoid.count }}, {{ toVoid.amount }}.</p>
             <p v-if="refund.partial_count">Mesi in parte svolti: con la restituzione si rende la quota delle lezioni non tenute ({{ refund.partial }}).</p>
             <p v-if="favor">Importi a favore delle lezioni annullate: {{ favor }}. Con la restituzione si restituiscono insieme.</p>
             <p v-if="!money">Nessun incasso da restituire o annullare.</p>
@@ -32,7 +32,7 @@ const money = props.refund.count > 0 || props.void.count > 0 || props.favor !== 
                     <label class="flex items-start gap-2"><input v-model="form.mode" type="radio" value="refund" class="mt-1" />
                         <span>Restituisci ({{ refund.amount }}): in prima nota restano gli incassi e si registrano oggi le uscite «Restituzione quote», con lo stesso conto e lo stesso modo di pagamento.</span></label>
                     <label class="flex items-start gap-2" :class="{ 'opacity-50': !canVoid }"><input v-model="form.mode" type="radio" value="void" class="mt-1" :disabled="!canVoid" />
-                        <span>Annulla gli incassi non fruiti ({{ void.amount }}): come se non fossero mai avvenuti. Il già svolto resta com'è.<template v-if="!canVoid"> Non si può: anno fiscale chiuso o ricevuta con altri incassi.</template></span></label>
+                        <span>Annulla gli incassi non fruiti ({{ toVoid.amount }}): come se non fossero mai avvenuti. Il già svolto resta com'è.<template v-if="!canVoid"> Non si può: anno fiscale chiuso o ricevuta con altri incassi.</template></span></label>
                 </fieldset>
                 <label v-if="form.mode === 'void' && expenses.count" class="flex items-start gap-2"><input v-model="form.void_costs" type="checkbox" class="mt-1" />
                     <span>Annulla anche le spese dell'attività ({{ expenses.count }}, {{ expenses.amount }}), solo quelle negli anni aperti</span></label>

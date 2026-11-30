@@ -78,7 +78,7 @@ final readonly class CancellationsController
             'activity' => ['id' => $activity, 'name' => $p['name']],
             'counts' => ['sessions' => $p['sessions'], 'bookings' => $p['bookings'], 'enrollments' => $p['enrollments'], 'recipients' => $p['recipients']],
             'refund' => ['count' => $p['refund_count'], 'amount' => Money::format($p['refund_cents']), 'partial_count' => $p['partial_count'], 'partial' => Money::format($p['partial_cents'])],
-            'void' => ['count' => $p['void_count'], 'amount' => Money::format($p['void_cents'])],
+            'toVoid' => ['count' => $p['void_count'], 'amount' => Money::format($p['void_cents'])],
             'kept' => ['count' => $p['kept_count'], 'amount' => Money::format($p['kept_cents'])],
             'expenses' => ['count' => $p['expense_count'], 'amount' => Money::format($p['expense_cents'])],
             'favor' => $p['favor_cents'] > 0 ? Money::format($p['favor_cents']) : null,
