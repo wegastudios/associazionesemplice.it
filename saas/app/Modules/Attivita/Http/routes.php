@@ -36,6 +36,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         // Cancellare un'iscrizione o una prenotazione con la sorte degli incassi (R2): se tocca i soldi serve anche il permesso dei rimborsi.
         Route::get('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'show'])->whereUuid(['activity', 'person'])->name('activities.registration.cancel');
         Route::post('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'cancel'])->whereUuid(['activity', 'person']);
+        Route::get('/attivita/{activity}/annulla-attivita', [CancellationsController::class, 'showActivity'])->whereUuid('activity')->name('activities.cancel-all');
+        Route::post('/attivita/{activity}/annulla-attivita', [CancellationsController::class, 'cancelActivity'])->whereUuid('activity');
         Route::get('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'showBooking'])->whereUuid('booking')->name('bookings.cancel-full');
         Route::post('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'cancelBooking'])->whereUuid('booking');
         Route::post('/attivita/{activity}/iscrizioni/{person}/chiudi', [ActivitiesController::class, 'unenroll'])->whereUuid(['activity', 'person'])->name('activities.unenroll');

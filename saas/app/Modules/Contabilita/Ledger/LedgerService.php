@@ -596,6 +596,19 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function activityExpenses(string $activityId): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.transactions')->where('activity_id', $activityId)->where('type', TxType::Expense->value)->whereNull('voided_at')
+            ->orderBy('tx_date')->get(['id', 'fiscal_year', 'amount_cents', 'refund_of']) as $r) {
+            $v = get_object_vars($r);
+            $out[] = ['id' => is_string($v['id'] ?? null) ? $v['id'] : '', 'fiscal_year' => is_numeric($v['fiscal_year'] ?? null) ? (int) $v['fiscal_year'] : 0,
+                'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0, 'refund_of' => is_string($v['refund_of'] ?? null) ? $v['refund_of'] : null];
+        }
+
+        return $out;
+    }
+
     public function receiptTransactions(string $receiptId): array
     {
         return array_values(array_filter($this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->pluck('id')->all(), is_string(...)));
