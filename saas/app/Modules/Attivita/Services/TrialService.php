@@ -17,6 +17,7 @@ use App\Modules\Soci\Contracts\MemberType;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Str;
 
 /**
@@ -132,7 +133,7 @@ final readonly class TrialService
     public function ofActivity(string $activityId): array
     {
         $rows = $this->connection()->table('app.trials as t')->join('app.people as p', 'p.id', '=', 't.person_id')
-            ->leftJoin('app.enrollments as e', static fn ($j) => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
+            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
             ->where('t.activity_id', $activityId)->whereNull('p.deleted_at')->orderByDesc('t.trial_date')->orderByDesc('t.created_at')
             ->get(['t.id', 't.trial_date', 't.person_id', 't.insurance_ack_at', 'p.first_name', 'p.last_name', 'e.id as enrollment_id']);
         $out = [];
@@ -156,7 +157,7 @@ final readonly class TrialService
     {
         $rows = $this->connection()->table('app.trials as t')->join('app.activities as a', 'a.id', '=', 't.activity_id')
             ->join('app.people as p', 'p.id', '=', 't.person_id')
-            ->leftJoin('app.enrollments as e', static fn ($j) => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
+            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
             ->whereNull('e.id')->whereNull('a.archived_at')->whereNull('p.deleted_at')->where('t.trial_date', '>=', $since)
             ->groupBy('t.activity_id', 't.person_id', 'a.name', 'p.first_name', 'p.last_name')
             ->orderByRaw('max(t.trial_date) desc')->limit(200)
@@ -243,7 +244,11 @@ final readonly class TrialService
         return ['trial_from' => null, 'trial_left' => null, 'trial_total' => null];
     }
 
-    /** La quota del mese pagato in proporzione, se l'iscrizione ne ha uno. @return array{month: string, due: int}|null */
+    /**
+     * La quota del mese pagato in proporzione, se l'iscrizione ne ha uno.
+     *
+     * @return array{month: string, due: int}|null
+     */
     public static function firstMonth(Activity $a, Enrollment $e, int $fee): ?array
     {
         if ($e->trial_from === null || $e->trial_total === null || $e->trial_total < 1 || $a->billing !== Billing::Monthly) {
@@ -293,7 +298,11 @@ final readonly class TrialService
         return $out;
     }
 
-    /** «la prova il 20/11/2026», «la prova il 20/11/2026 e il 27/11/2026». @param list<string> $dates */
+    /**
+     * «la prova il 20/11/2026», «la prova il 20/11/2026 e il 27/11/2026».
+     *
+     * @param  list<string>  $dates
+     */
     public static function daysText(array $dates): string
     {
         $d = array_map(static fn (string $x): string => 'il '.date('d/m/Y', (int) strtotime($x)), $dates);
