@@ -82,3 +82,10 @@ it('nei dovuti il mese di un corso a lezioni dice quante lezioni', function (): 
         expect($label)->toContain('marzo 2026 (9 lezioni)');
     });
 });
+
+it('senza importo si incassa quanto manca nel mese, non il prezzo di una lezione', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(ActivityService::class)->collect($this->yoga->id, $this->anna->id, Account::query()->sole()->id, '2026-03-02', ['2026-03'], null);
+        expect(annaMarch($this)['paid'])->toBe(annaMarch($this)['due'])->and(annaMarch($this)['due'])->toBeGreaterThan(1000);
+    });
+});

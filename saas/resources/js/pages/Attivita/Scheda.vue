@@ -273,7 +273,7 @@ const label = 'space-y-1 text-sm';
                             <div v-if="activity.monthly" class="sm:col-span-4"><span class="font-semibold">Mesi</span>
                                 <div class="flex flex-wrap gap-3 pt-1"><label v-for="m in activity.months" :key="m.value" class="flex items-center gap-1"><input v-model="pay.months" type="checkbox" :value="m.value" /> {{ m.label }}</label></div>
                             </div>
-                            <label :class="label"><span class="font-semibold">{{ activity.monthly ? 'Importo per mese' : 'Importo' }}</span><input v-model="pay.amount" inputmode="decimal" :placeholder="activity.monthly ? e.fee : 'quanto manca'" :class="field" /></label>
+                            <label :class="label"><span class="font-semibold">{{ activity.monthly ? 'Importo per mese' : 'Importo' }}</span><input v-model="pay.amount" inputmode="decimal" :placeholder="activity.monthly ? (form.billing === 'lessons' ? 'vuoto = quanto manca nel mese' : e.fee) : 'quanto manca'" :class="field" /></label>
                             <label :class="label"><span class="font-semibold">Data</span><input v-model="pay.date" type="date" :class="field" required /></label>
                             <label :class="label"><span class="font-semibold">Conto</span><select v-model="pay.account_id" :class="field"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select></label>
                             <label :class="label"><span class="font-semibold">Modalità</span><select v-model="pay.method" :class="field"><option value="">Quella del conto</option><option v-for="m in methods" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>

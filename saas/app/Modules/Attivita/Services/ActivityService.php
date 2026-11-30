@@ -847,18 +847,23 @@ final readonly class ActivityService implements Activities
                 if (! in_array($m, $year['months'], true)) {
                     throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) === 1 ? self::monthLabel($m) : $m).' è fuori dall\'anno di questa attività.');
                 }
-                $cents = $amountCents ?? $row['fee'];
-                if ($cents <= 0) {
-                    throw new ActivityError('Indica l\'importo.');
-                }
-                $left = $row['fee'];
+                // Quanto manca per il mese: dal riepilogo (mesi dovuti), dal mese in arrivo (prima della sua prima lezione), oppure
+                // la quota base. Senza importo si incassa proprio quello: nei corsi a lezioni la quota base è il prezzo di UNA
+                // lezione, non del mese.
+                $left = null;
                 foreach ($row['summary']['months'] as $x) {
                     if ($x['month'] === $m) {
                         $left = $x['missing'];
                     }
                 }
-                if ($left === $row['fee']) {
-                    $left = Pricing::remaining($row['fee'], $byMonth[$m] ?? 0);
+                $next = $row['summary']['upcoming'];
+                if ($left === null && $next !== null && $next['month'] === $m) {
+                    $left = Pricing::remaining($next['fee'], $byMonth[$m] ?? 0);
+                }
+                $left ??= Pricing::remaining($row['fee'], $byMonth[$m] ?? 0);
+                $cents = $amountCents ?? $left;
+                if ($cents <= 0) {
+                    throw new ActivityError($amountCents === null ? self::monthLabel($m).' risulta già pagato.' : 'Indica l\'importo.');
                 }
                 if (! $anyway && $cents > $left) {
                     throw new ActivityError($left <= 0 ? self::monthLabel($m).' risulta già pagato.' : 'Per '.self::monthLabel($m).' mancano '.Money::format($left).': l\'importo è troppo alto.');
