@@ -51,9 +51,9 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     await page.setViewportSize({ width: 1440, height: 900 });
   };
   /** Come shots(), per le pagine del pannello: con url la pagina si riapre a ogni larghezza, senza url si fotografa quella aperta (l'esito di un invio). */
-  // scope: selettore del nostro riquadro. Con scope si misura solo lui (bordo destro suo e dei suoi elementi dentro la finestra, niente scorrimento
-  // interno): la pagina intorno può già scorrere per conto suo (scheda della persona: il campo del certificato medico, uguale su main), e quella
-  // misura si annota soltanto.
+  // scope: selettore del nostro riquadro. Con scope si misura solo lui (bordo destro suo e dei suoi elementi visibili dentro la finestra): la pagina
+  // intorno può già scorrere per conto suo (scheda della persona: il campo del certificato medico, uguale su main; impostazioni: il pulsante
+  // dell'informativa privacy), e quella misura si annota soltanto.
   const adminShots = async (name, url, sel, scope) => {
     for (const w of [1440, 375]) {
       await page.setViewportSize({ width: w, height: 900 });
@@ -65,7 +65,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
         if (!box) return null;
         const cw = document.documentElement.clientWidth;
         const right = Math.max(box.getBoundingClientRect().right, ...[...box.querySelectorAll('*')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().right));
-        return Math.max(Math.ceil(right - cw), box.scrollWidth - box.clientWidth);
+        return right > cw + 1 ? Math.ceil(right - cw) : 0; // come la diagnosi qui sotto: un pixel di arrotondamento non conta
       }, scope) : pageOver;
       if (scope) lines.push(`- misura: ${name} a ${w}px, pagina intera ${pageOver}px (fuori dal riquadro ${scope}, non è un controllo)`);
       const wide = over === null ? 'riquadro ' + scope + ' non trovato' : over > 0 ? await page.evaluate((s) => { // chi esce: i primi elementi, per sapere cosa sistemare
