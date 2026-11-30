@@ -61,8 +61,8 @@ final readonly class LessonCreditService
         if (! $cancelled) {
             foreach ($this->connection()->table('app.lesson_credits')->where('activity_id', $a->id)->where('lesson_date', $date)->whereNull('closed_at')
                 ->where('refunded_cents', 0)->pluck('id') as $id) {
-                if (! $this->connection()->table('app.lesson_credit_uses')->where('credit_id', $id)->exists()) {
-                    app(LessonFunds::class)->putBack((string) $id, $a->id, PHP_INT_MAX, 'Lezione rimessa in calendario');
+                if (is_string($id) && ! $this->connection()->table('app.lesson_credit_uses')->where('credit_id', $id)->exists()) {
+                    app(LessonFunds::class)->putBack($id, $a->id, PHP_INT_MAX, 'Lezione rimessa in calendario');
                     $this->connection()->table('app.lesson_credits')->where('id', $id)->delete();
                 }
             }
