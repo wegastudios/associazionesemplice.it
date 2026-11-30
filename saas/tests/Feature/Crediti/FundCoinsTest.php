@@ -65,3 +65,17 @@ it('il mese pagato in moneta accantona la quota in moneta; si converte, si accre
             ->and($funds->settle($id, Account::query()->sole()->id, null, '2026-03-18', true, null))->toBe(500);
     });
 });
+
+it('chiudendo l\'iscrizione il mese pagato in moneta torna e la quota del referente cade', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(CourseCoinService::class)->saveRules(true, true, false);
+        app(CourseCoinService::class)->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null);
+        $funds = app(FundService::class);
+        $id = (string) $funds->openId($this->yoga->id);
+        expect($funds->coins($id))->toBe(3);
+
+        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-02');
+        expect($funds->coins($id))->toBe(0)
+            ->and(DB::table('app.fund_entries')->where('kind', 'release')->value('note'))->toBe('Annullo dell\'accantonamento: iscrizione cancellata (mese pagato in AssoCrediti)');
+    });
+});

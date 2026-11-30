@@ -203,7 +203,7 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
     public function enrollmentClosed(EnrollmentClosed $e): void
     {
         $rows = $this->connection()->table('app.course_coin_payments')->where('activity_id', $e->activityId)->where('person_id', $e->personId)
-            ->where('month', '>', $e->lastMonth)->where('status', 'paid')->where('credits', '>', 0)->get(['id', 'payer_id', 'month', 'credits', 'cents']);
+            ->where('month', '>', $e->lastMonth)->where('status', 'paid')->where('credits', '>', 0)->get(['id', 'payer_id', 'month', 'credits', 'cents', 'fund_entry_id', 'fund_coins']);
         if ($rows->isEmpty()) {
             return;
         }
@@ -217,9 +217,11 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
             $month = is_string($v['month'] ?? null) ? $v['month'] : '';
             $credits = is_numeric($v['credits'] ?? null) ? (int) $v['credits'] : 0;
             $cents = is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0;
+            $fundEntry = is_string($v['fund_entry_id'] ?? null) ? $v['fund_entry_id'] : null;
+            $fundCoins = is_numeric($v['fund_coins'] ?? null) ? (int) $v['fund_coins'] : 0;
             $mm = substr($month, 5, 2).'/'.substr($month, 0, 4);
             try {
-                $done = $this->connection()->transaction(function () use ($id, $payer, $month, $credits, $cents, $inCoins): bool {
+                $done = $this->connection()->transaction(function () use ($id, $payer, $month, $credits, $cents, $inCoins, $fundEntry, $fundCoins, $name): bool {
                     // Una volta sola: la riga passa da «pagato» a «restituito» prima del riaccredito.
                     if ($this->connection()->table('app.course_coin_payments')->where('id', $id)->where('status', 'paid')
                         ->update(['status' => 'refunded', 'refunded_at' => now(), 'cents' => 0] + ($inCoins ? ['credits' => 0] : ['eur_due' => $cents])) !== 1) {
@@ -228,6 +230,8 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
                     if ($inCoins) {
                         $this->credits->refund($payer, $credits, 'Iscrizione cancellata ('.$month.')', 'course_month', null);
                     }
+                    // La quota del referente di quel mese cade con il mese (E5/E6).
+                    $this->takeFundCoins($id, $fundEntry, $fundCoins, $fundCoins, 'iscrizione cancellata (mese pagato in '.$name->plural.')');
 
                     return true;
                 });
@@ -270,8 +274,12 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
         $back = min($credits, (int) round($credits * min($priceCents, $cents) / $cents));
         $name = $this->credits->coinName();
         $activity = $this->activityName($activityId);
+        // Quota del referente in moneta (E5/E6): si riprende in proporzione, mai oltre quella accantonata.
+        $fundEntry = is_string($v['fund_entry_id'] ?? null) ? $v['fund_entry_id'] : null;
+        $fundCoins = is_numeric($v['fund_coins'] ?? null) ? (int) $v['fund_coins'] : 0;
+        $fundBack = min($fundCoins, (int) round($fundCoins * min($priceCents, $cents) / $cents));
         try {
-            $this->connection()->transaction(function () use ($id, $payer, $credits, $cents, $back, $priceCents, $activity, $date): void {
+            $this->connection()->transaction(function () use ($id, $payer, $credits, $cents, $back, $priceCents, $activity, $date, $fundEntry, $fundCoins, $fundBack, $name): void {
                 $updated = $this->connection()->table('app.course_coin_payments')->where('id', $id)->where('credits', $credits)->where('cents', $cents)
                     ->update(['credits' => $credits - $back, 'cents' => max(0, $cents - $priceCents)]);
                 if ($updated !== 1) {
@@ -280,6 +288,7 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
                 if ($back > 0) {
                     $this->credits->refund($payer, $back, $activity.' — lezione annullata del '.date('d/m/Y', (int) strtotime($date)), 'course_month', null);
                 }
+                $this->takeFundCoins($id, $fundEntry, $fundCoins, $fundBack, 'lezione annullata (mese pagato in '.$name->plural.')');
             });
         } catch (CreditError $e) {
             report($e);
@@ -396,6 +405,21 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
         $entry = $funds->shareCoins($funds->openFor($activityId, $rule['name'], $rule['person_id']), $coins, now('Europe/Rome')->toDateString(),
             'Mensilità di «'.$activity.'» pagata in '.$this->credits->coinName()->plural);
         $this->connection()->table('app.course_coin_payments')->where('id', $paymentId)->update(['fund_entry_id' => $entry, 'fund_coins' => $coins]);
+    }
+
+    /** Riprende dal fondo del referente $take unità della quota accantonata per il mese pagato (mai oltre quelle che ci sono). */
+    private function takeFundCoins(string $paymentId, ?string $fundEntry, int $fundCoins, int $take, string $why): void
+    {
+        $funds = app(Funds::class);
+        if ($fundEntry === null || $take <= 0 || ! $funds->enabled()) {
+            return;
+        }
+        $fund = $funds->fundOfEntry($fundEntry);
+        if ($fund === null) {
+            return;
+        }
+        $taken = $funds->takeBackCoins($fund, $take, now('Europe/Rome')->toDateString(), 'Annullo dell\'accantonamento: '.$why);
+        $this->connection()->table('app.course_coin_payments')->where('id', $paymentId)->update(['fund_coins' => max(0, $fundCoins - $taken)]);
     }
 
     private function activityName(string $id): string
