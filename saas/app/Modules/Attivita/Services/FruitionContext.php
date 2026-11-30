@@ -38,7 +38,6 @@ final readonly class FruitionContext
             $ctx['held'] = $from > $ctx['today'] ? [] : LessonCalendar::dates($a, $from, $a->ends_on?->format('Y-m-d') ?? $year['end'], $from, $ctx['today']);
         }
         sort($ctx['held']);
-        $ctx['held'] = array_values($ctx['held']);
 
         return $ctx;
     }
