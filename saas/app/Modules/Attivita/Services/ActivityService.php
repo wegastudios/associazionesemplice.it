@@ -150,7 +150,14 @@ final readonly class ActivityService implements Activities
             if ($e === null || ($personIds !== null && ! in_array($s['person_id'], $personIds, true))) {
                 continue;
             }
-            foreach ($s['summary']['months'] as $m) {
+            $months = $s['summary']['months'];
+            // Il mese in corso prima della sua prima lezione non è ancora dovuto ma si può già pagare (in euro si può): vale
+            // anche in moneta, con il dovuto previsto del mese.
+            $next = $s['summary']['upcoming'];
+            if ($next !== null && ! in_array($next['month'], array_column($months, 'month'), true)) {
+                $months[] = ['month' => $next['month'], 'due' => $next['fee'], 'paid' => 0, 'state' => 'unpaid', 'missing' => $next['fee']];
+            }
+            foreach ($months as $m) {
                 if (isset($coins[$s['person_id']][$m['month']])) {
                     continue; // già pagato in moneta
                 }

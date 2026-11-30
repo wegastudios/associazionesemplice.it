@@ -87,3 +87,15 @@ it('con la restituzione in moneta spenta la quota resta a favore in euro', funct
             ->and(DB::table('app.course_coin_payments')->value('credits'))->toBe(8);
     });
 });
+
+it('il mese in corso si paga in moneta anche prima della sua prima lezione (domenica 1° marzo)', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        $pilates = app(ActivityService::class)->save(null, ['name' => 'Pilates', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'lessons', 'fee_cents' => 1000, 'weekdays' => [1, 3], 'credit_price' => 2]);
+        app(ActivityService::class)->enroll($pilates->id, $this->anna->id, '2026-03');
+        $mine = collect(app(CourseCoinService::class)->payable([$this->anna->id], $this->anna->id))->where('activity_id', $pilates->id)->values();
+        // Marzo 2026: 9 lezioni (dal 2), 90,00 €, 18 unità.
+        expect($mine)->toHaveCount(1)->and($mine[0]['due'])->toBe(9000)->and($mine[0]['credits'])->toBe(18);
+    });
+});
