@@ -374,3 +374,8 @@
 
 /* Nuovo incasso: le voci lunghe («a carico di …») non allargano la pagina sul telefono */
 .asem-addbar select { max-width: 100%; }
+
+/* Pannello a 375 px: il campo del certificato medico e il pulsante dell'informativa privacy non allargano la pagina */
+.asem input[type=file] { max-width: 100%; box-sizing: border-box; }
+.asem #asem-medical input[type=text] { max-width: 100%; box-sizing: border-box; }
+.asem form.asem-inline .button { max-width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 30px; }

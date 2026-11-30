@@ -54,7 +54,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
   // scope: selettore del nostro riquadro. Con scope si misura solo lui (bordo destro suo e dei suoi elementi visibili dentro la finestra): la pagina
   // intorno può già scorrere per conto suo (scheda della persona: il campo del certificato medico, uguale su main; impostazioni: il pulsante
   // dell'informativa privacy), e quella misura si annota soltanto.
-  const adminShots = async (name, url, sel, scope) => {
+  const adminShots = async (name, url, sel, scope, whole) => {
     for (const w of [1440, 375]) {
       await page.setViewportSize({ width: w, height: 900 });
       if (url) await page.goto(url, { waitUntil: 'load' });
@@ -75,6 +75,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
           .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right) + (e.name ? '[name=' + e.name + ']' : '') + ' «' + (e.innerText || e.value || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '» in ' + ((e.closest('[id]') || {}).id || '?')).join('; ');
       }, scope || '') : '';
       ok(`${name} a ${w}px senza scorrimento orizzontale${scope ? ' (riquadro ' + scope + ')' : ''}`, over !== null && over <= 0, `${over}px${wide ? ': ' + wide : ''}`);
+      if (whole) ok(`${name} a ${w}px: pagina intera senza scorrimento orizzontale`, pageOver <= 0, `${pageOver}px`); // impostazioni e scheda della persona: 0 px
       const el = sel ? page.locator(sel).first() : null;
       if (el && (await el.count())) await el.screenshot({ path: path.join(out, `${name}-${w}.png`) });
       else await page.screenshot({ path: path.join(out, `${name}-${w}.png`), fullPage: true });
@@ -131,10 +132,10 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     await adminShots('scheda-attivita', admin('page=asem-activity&id=' + data.course), box);
     ok('scheda del corso: il riquadro dell\'attestato c\'è, acceso, con il collegamento al pannello', (await page.locator(box + ' input[name="attestato_on"]:checked').count()) === 1 && (await page.locator(box + ' a[href*="page=asem-attestati"]').count()) === 1);
     const sett = 'table:has(textarea[name="attestato_footer"])';
-    await adminShots('impostazioni', admin('page=asem-comms'), sett, sett);
+    await adminShots('impostazioni', admin('page=asem-comms'), sett, sett, true);
     const settText = (await page.locator(sett).innerText()).replace(/\s+/g, ' ');
     ok('impostazioni: modello del testo, riga in fondo e firma del presidente', settText.includes('Testo di partenza') && settText.includes('Riga in fondo') && settText.includes('Firma del presidente') && (await page.locator(sett + ' img[alt]').count()) >= 1, settText.slice(0, 200));
-    await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma', '#asem-firma');
+    await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma', '#asem-firma', true);
     ok('scheda della persona: la firma caricata dall\'istruttore, con caricamento e cancellazione', (await page.locator('#asem-firma img').count()) === 1 && (await page.locator('#asem-firma input[type="file"]').count()) === 1);
     // Misura di confronto (non è un controllo): la scheda di una persona senza il riquadro della firma, a 375 px
     await page.setViewportSize({ width: 375, height: 900 });
