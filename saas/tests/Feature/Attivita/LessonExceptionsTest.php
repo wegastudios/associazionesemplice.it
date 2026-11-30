@@ -63,7 +63,7 @@ it('controlli: solo date di lezione, nuova data diversa, orari validi, anno fisc
             ->and(fn () => $svc->move($this->yoga->id, '2026-03-04', '2026-03-04', null, null, null, false, null))->toThrow(ActivityError::class, 'La nuova data è uguale a quella di prima.')
             ->and(fn () => $svc->move($this->yoga->id, '2026-03-04', '2026-03-05', '25:00', null, null, false, null))->toThrow(ActivityError::class, 'Orario non valido');
 
-        DB::table('app.fiscal_years')->where('starts_on', '<=', '2026-03-04')->where('ends_on', '>=', '2026-03-04')->update(['status' => 'closed']);
+        DB::table('app.fiscal_years')->where('starts_on', '<=', '2026-03-04')->where('ends_on', '>=', '2026-03-04')->update(['status' => 'closed', 'closed_at' => now()]);
         expect(fn () => $svc->cancel($this->yoga->id, '2026-03-04', false, null, false, null))->toThrow(ActivityError::class, 'è chiuso: le lezioni di quel periodo non si cambiano più');
     });
 });

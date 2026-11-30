@@ -482,7 +482,7 @@ final readonly class ActivityService implements Activities
             }
         }
         if ($activity->kind === ActivityKind::Course) {
-            foreach (SessionRules::courseDays($activity->weekdays, $activity->starts_on?->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today, 370, LessonException::forActivity($activity->id)) as $day) {
+            foreach (SessionRules::courseDays($activity->weekdays, $activity->starts_on?->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today, 370, $activity->exists ? LessonException::forActivity($activity->id) : []) as $day) {
                 [$from, $to] = SessionRules::slot($day, null, null);
                 $out[] = [$from, $to, date('d/m/Y', (int) strtotime($day)).' (giorno intero)'];
             }
