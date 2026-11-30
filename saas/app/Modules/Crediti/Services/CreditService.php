@@ -13,6 +13,7 @@ use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Crediti\Rules\CreditRules;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
+use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MemberType;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -37,6 +38,7 @@ final readonly class CreditService implements Credits
         private OrgSettings $settings,
         private Entitlements $entitlements,
         private AuditLog $audit,
+        private Members $members,
     ) {}
 
     public function enabled(): bool
@@ -67,6 +69,10 @@ final readonly class CreditService implements Credits
     public function spend(string $personId, int $credits, string $label, string $refType, ?string $refId = null): string
     {
         $this->assertQuantity($credits);
+        // Per spendere serve la tessera valida, ovunque (decisione dell'Audit del 30/11/2026).
+        if (! $this->members->isActive($personId)) {
+            throw new CreditError('La tua tessera non è valida: per spendere '.$this->coinName()->plural.' rinnova la quota associativa in segreteria o dalla tua area soci.');
+        }
 
         return $this->write($personId, -$credits, 'spend', $label, $refType, $refId, null, true);
     }

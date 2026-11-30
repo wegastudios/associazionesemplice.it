@@ -13,6 +13,8 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Risorse\Contracts\Typology;
 use App\Modules\Risorse\Models\Reservation;
@@ -48,6 +50,7 @@ final readonly class ReservationService
         private AuditLog $audit,
         private ActivityOccupancy $occupancy,
         private ResourceVat $vat,
+        private Credits $credits,
     ) {}
 
     /** Adesso, nel fuso dell'associazione, come testo confrontabile. */
@@ -183,12 +186,72 @@ final readonly class ReservationService
         } else {
             $q->where('id', $r->id);
         }
+        $paidInCredits = (clone $q)->where('credits_paid', '>', 0)->get();
         $n = $q->update(['status' => 'cancelled', 'cancelled_at' => now(), 'updated_at' => now()]);
+        foreach ($paidInCredits as $x) {
+            $this->refundCredits($x);
+        }
         $this->audit->record($n > 1 ? 'reservation.series_cancelled' : 'reservation.cancelled', 'app.resources', $r->resource_id, [
             'reservation' => $r->id, 'kind' => $r->kind, 'count' => $n,
         ]);
 
         return $n;
+    }
+
+    /**
+     * Paga una prenotazione nella moneta interna (dal plugin, Resources::pay_with_credits): costo della risorsa per fascia (o
+     * periodo) × fasce prenotate. Le unità si tolgono dal saldo di chi ha prenotato; la prenotazione risulta pagata.
+     *
+     * @return int le unità spese
+     */
+    public function payWithCredits(string $reservationId, string $personId): int
+    {
+        $r = $this->find($reservationId);
+        $name = $this->credits->coinName();
+        if ($r->kind !== 'booking' || $r->status !== 'booked' || $r->person_id !== $personId) {
+            throw new ResourceError('Prenotazione non trovata.');
+        }
+        if ($r->credits_paid > 0) {
+            throw new ResourceError('Questa prenotazione è già stata pagata in '.$name->plural.'.');
+        }
+        $res = $this->resources->find($r->resource_id);
+        if (! $this->credits->enabled() || $res->credit_cost <= 0 || $r->fee_due_cents <= 0 || $this->paid([$r->id]) !== []) {
+            throw new ResourceError('Questa risorsa non si paga in '.$name->plural.'.');
+        }
+        $cost = $res->credit_cost * max(1, $r->units);
+        $when = $res->typology === Typology::Hourly ? date('Y-m-d H:i', (int) strtotime($r->starts_at)) : date('Y-m-d', (int) strtotime($r->starts_at));
+        try {
+            $this->connection()->transaction(function () use ($r, $res, $cost, $when): void {
+                // Chi arriva per primo: la riga passa da 0 al costo una sola volta.
+                if (Reservation::query()->whereKey($r->id)->where('credits_paid', 0)->update(['credits_paid' => $cost, 'updated_at' => now()]) !== 1) {
+                    throw new CreditError('Questa prenotazione è già stata pagata in '.$this->credits->coinName()->plural.'.');
+                }
+                $this->credits->spend((string) $r->person_id, $cost, $res->name.' — '.$when, 'reservation', $r->id);
+            });
+        } catch (CreditError $e) {
+            throw new ResourceError($e->getMessage(), 0, $e);
+        }
+        $this->audit->record('reservation.paid_credits', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'credits' => $cost]);
+
+        return $cost;
+    }
+
+    /** Annullata una prenotazione pagata in moneta: le unità tornano a chi le ha spese (una volta sola). */
+    private function refundCredits(Reservation $x): void
+    {
+        if ($x->person_id === null || $x->credits_paid <= 0) {
+            return;
+        }
+        try {
+            $this->connection()->transaction(function () use ($x): void {
+                if (Reservation::query()->whereKey($x->id)->where('credits_paid', $x->credits_paid)->update(['credits_paid' => 0]) !== 1) {
+                    return; // l'ha già restituita un'altra richiesta
+                }
+                $this->credits->refund((string) $x->person_id, $x->credits_paid, 'Annullata la prenotazione del '.date('Y-m-d H:i', (int) strtotime($x->starts_at)), 'reservation', $x->id);
+            });
+        } catch (CreditError $e) {
+            report($e); // il riaccredito non è riuscito: la prenotazione resta pagata in moneta e la segreteria rettifica a mano
+        }
     }
 
     /**

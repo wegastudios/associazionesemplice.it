@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Risorse\Contracts\Typology;
 use App\Modules\Risorse\Models\Resource;
@@ -33,6 +34,7 @@ final readonly class ResourcesController
         private Ledger $ledger,
         private OrgFiscal $fiscal,
         private ResourceVat $vat,
+        private Credits $credits,
     ) {}
 
     public function index(Request $request): Response
@@ -150,13 +152,15 @@ final readonly class ResourcesController
                 'nonmember_fee' => $r->nonmember_fee_cents === null ? '' : Money::plain($r->nonmember_fee_cents),
                 'guests_max' => $r->guests_max, 'guest_fee' => Money::plain($r->guest_fee_cents), 'rates' => ResourceRules::ratesText($r->rates),
                 'services' => ResourceRules::servicesText($r->services), 'service_list' => array_map(static fn (array $s): array => ['name' => $s['name'], 'label' => $s['name'].' ('.Money::format($s['fee_cents']).')'], $r->services),
-                'category_id' => $r->category_id, 'archived' => $r->archived_at !== null,
+                'category_id' => $r->category_id, 'archived' => $r->archived_at !== null, 'credit_cost' => $r->credit_cost,
                 'with_vat' => $r->vat_rate !== null, 'vat_rate' => $r->vat_rate ?? 0, 'vat_warning' => self::vatWarning($r->vat_rate, $this->fiscal),
                 'upcoming' => array_map(fn (array $b): array => $this->row($b, $r), $this->reservations->upcoming($r->id)),
                 'waitlist' => $r->typology === Typology::Seasonal ? $this->reservations->waitlist($r->id) : [],
             ],
             'date' => $date,
             'grid' => $grid,
+            // Moneta interna: il nome plurale per il campo del costo, o null se la funzione è spenta.
+            'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
             'categories' => array_map(static fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(ResourceRules::categories()), ResourceRules::categories()),
             'typologies' => array_map(static fn (Typology $t): array => ['value' => $t->value, 'label' => $t->label()], Typology::cases()),
             'incomeCategories' => $this->ledger->incomeCategories(),
@@ -207,6 +211,7 @@ final readonly class ResourcesController
             'fee' => ['nullable', 'string', 'max:20'],
             'nonmember_fee' => ['nullable', 'string', 'max:20'],
             'guests_max' => ['nullable', 'integer', 'between:0,100'],
+            'credit_cost' => ['nullable', 'integer', 'between:0,100000'],
             'guest_fee' => ['nullable', 'string', 'max:20'],
             'rates' => ['nullable', 'string', 'max:2000'],
             'services' => ['nullable', 'string', 'max:2000'],
@@ -240,6 +245,7 @@ final readonly class ResourcesController
             'fee_cents' => self::cents(Input::optionalString($data, 'fee'), 'fee') ?? 0,
             'nonmember_fee_cents' => self::cents(Input::optionalString($data, 'nonmember_fee'), 'nonmember_fee'),
             'guests_max' => Input::raw($data, 'guests_max') ?? 0,
+            'credit_cost' => Input::raw($data, 'credit_cost') ?? 0,
             'guest_fee_cents' => self::cents(Input::optionalString($data, 'guest_fee'), 'guest_fee') ?? 0,
             'rates' => Input::optionalString($data, 'rates') ?? '',
             'services' => Input::optionalString($data, 'services') ?? '',

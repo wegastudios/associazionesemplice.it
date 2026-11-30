@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Crediti\Contracts\CoinName;
 use App\Modules\Crediti\Contracts\CreditError;
@@ -11,6 +12,7 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -30,6 +32,7 @@ beforeEach(function (): void {
     $this->addOperator($this->org, $this->owner, OrgRole::Owner);
     [$this->anna, $this->guest] = $this->orgContext()->run($this->org->id, function (): array {
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com']);
+        app(MembershipService::class)->renewWithPayment($anna->id, Account::query()->sole()->id, 3000);
 
         return [$anna, Person::create(['first_name' => 'Ospite', 'last_name' => 'Prova', 'type' => MemberType::Guest->value, 'phone' => '333 7654321', 'host_person_id' => $anna->id])];
     });

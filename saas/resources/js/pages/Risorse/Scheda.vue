@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     resource: Object, date: String, grid: Array, categories: Array, typologies: Array, incomeCategories: Array, accounts: Array, methods: Array,
-    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object,
+    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null },
 });
 
 const r = props.resource ?? {};
@@ -14,7 +14,7 @@ const form = useForm({
     name: r.name ?? '', category: r.category ?? 'court', typology: r.typology ?? 'hourly', description: r.description ?? '',
     open_time: r.open_time ?? '08:00', close_time: r.close_time ?? '22:00', slot_minutes: r.slot_minutes ?? 60, min_slots: r.min_slots ?? 1,
     max_slots: r.max_slots ?? 2, advance_days: r.advance_days ?? 14, fee: r.fee ?? '', nonmember_fee: r.nonmember_fee ?? '',
-    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
+    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', credit_cost: r.credit_cost ?? 0, with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
 });
 const clean = (d) => ({ ...d, category_id: d.category_id || null, vat_rate: d.with_vat ? d.vat_rate : null });
 const save = () => (props.resource
@@ -243,6 +243,8 @@ const label = 'space-y-1 text-sm';
                     <label :class="label"><span class="font-semibold">Ospiti ammessi</span><input v-model.number="form.guests_max" type="number" min="0" max="100" :class="field" /></label>
                     <label :class="label"><span class="font-semibold">Supplemento per ospite</span><input v-model="form.guest_fee" inputmode="decimal" :class="field" /></label>
                 </template>
+                <label v-if="coins" :class="label"><span class="font-semibold">{{ coins }} {{ hourly ? 'per fascia' : 'per periodo' }}</span><input v-model.number="form.credit_cost" type="number" min="0" max="100000" :class="field" />
+                    <span class="text-muted">0 = non si paga in {{ coins }}. Con un costo il socio può pagare subito dal suo saldo, oltre alle vie scelte sopra; annullando la prenotazione il saldo torna com'era. Vale anche per gli ospiti ammessi: nessun supplemento.</span></label>
                 <label :class="label"><span class="font-semibold">Voce di entrata</span><select v-model="form.category_id" :class="field"><option value="">Altre entrate</option><option v-for="c in incomeCategories" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
                 <p v-if="resource?.vat_warning" class="font-semibold text-danger sm:col-span-3" role="alert">{{ resource.vat_warning }}</p>
                 <div v-if="fiscal?.hasVat" :class="[label, 'sm:col-span-3']">

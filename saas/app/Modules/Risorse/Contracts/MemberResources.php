@@ -9,9 +9,9 @@ namespace App\Modules\Risorse\Contracts;
  * Il socio vede le fasce libere di un giorno, prenota per sé (o per un figlio), annulla le sue prenotazioni future non
  * pagate. Errori per il socio come ResourceError.
  *
- * @phpstan-type MemberResource array{id: string, name: string, typology: string, typology_label: string, description: string|null, fee: int, nonmember_fee: int|null, max_slots: int, guests_max: int}
+ * @phpstan-type MemberResource array{id: string, name: string, typology: string, typology_label: string, description: string|null, fee: int, nonmember_fee: int|null, max_slots: int, guests_max: int, credit_cost: int}
  * @phpstan-type MemberSlot array{start: string, end: string, free: bool, past: bool, price: int}
- * @phpstan-type MemberReservation array{id: string, resource: string, starts_at: string, ends_at: string|null, fee: int, paid: int, cancellable: bool}
+ * @phpstan-type MemberReservation array{id: string, resource: string, starts_at: string, ends_at: string|null, fee: int, paid: int, credits_paid: int, cancellable: bool}
  */
 interface MemberResources
 {
@@ -36,4 +36,10 @@ interface MemberResources
     public function mine(array $personIds): array;
 
     public function cancel(string $reservationId, string $personId): void;
+
+    /**
+     * Paga nella moneta interna una prenotazione appena fatta («Prenota e paga in …»): se il pagamento non riesce la
+     * prenotazione si annulla. Restituisce le unità spese. Errori come ResourceError.
+     */
+    public function payNewWithCredits(string $reservationId, string $personId): int;
 }

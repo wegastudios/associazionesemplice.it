@@ -3,10 +3,11 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ member: Object, resources: Array, chosen: String, date: String, today: String, slots: Array, dayFree: Boolean, mine: Array, online: Boolean });
+const props = defineProps({ member: Object, resources: Array, chosen: String, date: String, today: String, slots: Array, dayFree: Boolean, mine: Array, online: Boolean, coins: { type: Object, default: null } });
 const res = computed(() => props.resources.find((r) => r.id === props.chosen));
 const go = (q) => router.get('/area/risorse', { risorsa: props.chosen, giorno: props.date, ...q }, { preserveScroll: true });
-const form = useForm({ date: props.date, start: '', units: 1, guests: '' });
+const form = useForm({ date: props.date, start: '', units: 1, guests: '', pay_credits: false });
+const payable = computed(() => !!props.coins && (res.value?.credit_cost ?? 0) > 0);
 const book = (start) => {
     if (start && !window.confirm(`Prenotare ${res.value?.name ?? 'la risorsa'} il ${new Date(`${props.date}T00:00`).toLocaleDateString('it-IT')} dalle ${start}?`)) return;
     form.date = props.date;
@@ -51,6 +52,8 @@ const field = 'field w-auto';
                 <span :class="dayFree ? '' : 'text-danger'">{{ dayFree ? 'Libera in questo giorno' : 'Occupata in questo giorno' }}</span>
                 <button v-if="dayFree" type="button" class="btn btn-primary" :disabled="form.processing" @click="book(null)">Prenota il giorno</button>
             </div>
+            <label v-if="payable" class="mt-3 flex items-center gap-2 text-sm"><input v-model="form.pay_credits" type="checkbox" />
+                <span>Prenota e paga in {{ coins.plural }}: {{ res.credit_cost }} {{ res.typology === 'hourly' ? 'per fascia' : 'per periodo' }} (saldo: {{ coins.balance }})</span></label>
             <p class="mt-3 text-xs text-muted"><template v-if="res.typology === 'hourly'">Tocca una fascia libera per prenotarla. </template>Il prezzo è quello dei soci con la tessera valida.</p>
         </section>
         <section class="card p-4" aria-labelledby="m">
@@ -59,7 +62,8 @@ const field = 'field w-auto';
             <ul class="divide-y divide-line text-sm">
                 <li v-for="x in mine" :key="x.id" class="flex flex-wrap items-center gap-3 py-2">
                     <span class="font-semibold">{{ x.resource }}</span><span>{{ x.when }}</span><span class="text-muted">{{ x.fee_label }}</span>
-                    <span v-if="x.due > 0" class="text-xs text-danger">da pagare</span>
+                    <span v-if="x.credits_label" class="text-xs text-muted">{{ x.credits_label }}</span>
+                    <span v-else-if="x.due > 0" class="text-xs text-danger">da pagare</span>
                     <button v-if="x.cancellable" type="button" class="ml-auto text-danger hover:underline" @click="cancel(x)">Annulla prenotazione</button>
                 </li>
             </ul>
