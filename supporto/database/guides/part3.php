@@ -413,13 +413,14 @@ Ricevi un'email. Nell'area soci, in **«Prossime prenotazioni»**, puoi sceglier
 
 Se non vuoi che altri soci prenotino per te, togli la spunta **«Altri soci possono prenotare per me»** in **«Il mio profilo»**. La stessa impostazione vale per le iscrizioni ai corsi.
 
-Chi ha prenotato vede in **«Prenotazioni fatte per altri soci»** i prenotati con il numero di tessera e può usare **«Annulla prenotazione»** finché l'altro socio non conferma.
+Chi ha prenotato vede in **«Prenotazioni fatte per altri soci»** i prenotati con il numero di tessera e può usare **«Annulla prenotazione»** finché l'altro socio non conferma. Chi paga trova il riepilogo con **nome, cognome e numero di tessera** dell'altro socio nell'area soci e nell'email che riceve dopo la prenotazione; la ricevuta porta invece solo il numero di tessera.
 
 ## Per la segreteria
 
 - Nell'elenco dei prenotati, sotto il contributo, compare **«a carico di …»**.
 - Il contributo si incassa da chi ha prenotato: in **«Nuovo incasso»** scegli quella persona e trovi tra i suoi contributi anche le voci prenotate per altri, segnate **«· per Nome Cognome»**, senza altra conferma.
 - Se un socio si toglie e il contributo era già versato, la segreteria riceve un'email: la restituzione è a chi ha pagato.
+- **Cedere il posto a un'altra persona** (scheda dell'evento, **«Cedi il posto a un'altra persona»**): se il posto era stato prenotato e pagato da un altro socio, il cambio fatto dalla segreteria non toglie il pagante. La persona che paga resta la stessa, il residuo da pagare resta a suo carico, nel suo riepilogo compare il nuovo partecipante e la ricevuta già emessa resta sua. Quando invece è il socio a cedere il posto dall'area soci, chi lo riceve risponde del proprio contributo, come prima.
 - Se chi partecipa vuole pagare il suo contributo, in **«Nuovo incasso»** scegli quella persona: il contributo compare in **«+ Contributo evento…»** con **«(a carico di Nome Cognome)»**, non si compila da solo e si aggiunge solo dopo una conferma. In quel caso paga chi partecipa e la parte incassata non è più dovuta da chi ha prenotato.
 - Nella ricevuta di chi paga, un altro socio compare con il numero di tessera.
 
@@ -465,7 +466,7 @@ Dopo l'approvazione:
 
 - l'altro socio riceve un'email e trova il corso nella sua area soci, in **«Le mie attività»**, con la scritta che lo ha iscritto un altro socio e fino a quale mese paga chi l'ha iscritto;
 - se non vuole partecipare preme **«Ritirati dal corso»**: dal mese prossimo non è più iscritto e non deve più nulla. Chi l'aveva iscritto riceve un'email con il suo numero di tessera;
-- chi l'ha iscritto trova il primo mese tra i suoi contributi da pagare, scritto con il numero di tessera dell'altro socio.
+- chi l'ha iscritto trova il primo mese tra i suoi contributi da pagare e, nell'area soci, nella sezione **«Iscrizioni ai corsi fatte per altri soci»** e nell'email dopo la richiesta, il riepilogo con **nome, cognome e numero di tessera** dell'altro socio. La ricevuta porta invece solo il numero di tessera.
 
 Se non vuoi che altri soci ti iscrivano a un corso, togli la spunta **«Altri soci possono prenotare per me»** in **«Il mio profilo»**: è la stessa impostazione degli eventi.
 
@@ -498,6 +499,8 @@ Questa guida spiega due scelte di ogni corso: i **giorni di prova gratuiti** e c
 4. Per togliere una prova registrata per errore premi **«Togli»**.
 
 La prova è sempre gratuita. Si registra solo per sapere chi è venuto e da quando.
+
+**Chi non è socio non è coperto dall'assicurazione dell'associazione.** Se la persona che fa la prova non è socia (un ospite, un nuovo ospite, un genitore o un sostenitore), nel riquadro compare l'avviso e una casella da spuntare: **«La persona (o chi ne è responsabile, per un minore) ne ha preso visione»**. Prima di registrare la prova dillo alla persona (al genitore o al tutore, se è un minore) e spunta la casella: senza la spunta la prova di un non socio non si registra. Il programma ricorda chi ha registrato la presa visione e quando. Per un socio la casella non serve.
 
 In **Bacheca** il riquadro **«Prove fatte, non ancora iscritti»** elenca chi ha fatto una prova negli ultimi 45 giorni e non si è iscritto, con i contatti per richiamarlo.
 
@@ -625,7 +628,7 @@ Vale per i corsi **a lezioni effettive**. Se l'associazione annulla una lezione 
 - Chi aveva **già pagato** ha l'importo a favore, pari a una lezione.
 - Chi **non aveva pagato** deve semplicemente una lezione in meno.
 - Se è il socio a mancare a una lezione che si tiene, non ha niente a favore.
-- La quota dell'istruttore sulla lezione annullata torna all'associazione. Se il fondo è già stato liquidato, la differenza resta scritta sulla lezione.
+- La quota dell'istruttore sulla lezione annullata torna all'associazione. Se il fondo è già stato liquidato, la differenza resta scritta sulla lezione. Nell'elenco dei movimenti del fondo la descrizione comincia con **«Annullo dell'accantonamento: …»**.
 
 L'importo a favore **non è un incasso**: non compare in prima nota e non ha ricevuta.
 
@@ -644,9 +647,9 @@ Accanto a ogni riga leggi lo stato: l'importo a favore con la data di scadenza, 
 ## Fino a quando vale
 
 - **Per i soci**: l'importo a favore vale fino alla **fine del primo mese dell'anno fiscale successivo** a quello della lezione. Il socio riceve un avviso circa un mese prima, uno per ogni lezione.
-- **Per gli ospiti**: nessuna scadenza. L'importo si restituisce a mano.
+- **Per chi non è socio** (ospiti compresi): l'importo a favore scade l'**ultimo giorno dell'anno fiscale della lezione**, con un avviso prima della scadenza. Fino ad allora l'importo si restituisce a mano.
 
-Quando il termine passa, in **Bacheca** compare il riquadro **«Importi a favore scaduti da chiudere»** con l'elenco, il numero di persone e il totale. Spunta la casella di conferma e premi **«Chiudi»**: gli importi restano all'associazione come **contributo per le attività**. Non si scrive niente in prima nota, perché i soldi sono già incassati.
+Quando il termine passa, in **Bacheca** compare il riquadro **«Importi a favore scaduti da chiudere»** con l'elenco, il numero di persone e il totale. Spunta la casella di conferma e premi **«Chiudi»**: gli importi restano all'associazione come **contributo per le attività**. Non si scrive niente in prima nota, perché i soldi sono già incassati. Il contributo versato non è vincolato al corso: se non viene restituito o scalato entro la scadenza, resta all'associazione come contributo per le attività.
 
 ## Mese pagato in moneta
 
@@ -691,6 +694,19 @@ Cosa tenere presente:
 - se una **lezione è annullata**, tornano gli AssoCrediti di quella lezione; se l'**iscrizione è cancellata**, tornano quelli dei mesi non ancora cominciati e i mesi con lezioni già tenute restano pagati; se il **corso è eliminato**, scegli come per gli euro. La moneta torna a chi l'ha spesa, anche al genitore.
 
 > Se un pagamento online arriva comunque per un mese già pagato in moneta, la segreteria lo trova da controllare e chi ha pagato riceve un'email.
+## Le regole dei corsi in AssoCrediti
+
+L'associazione sceglie come usare gli AssoCrediti nei corsi (con il nome che ha dato alla moneta). Ci sono tre regole, tutte accese di partenza:
+
+- **pagare il mese in AssoCrediti**;
+- **restituire in AssoCrediti** per lezioni annullate e cancellazioni;
+- **pagamento del genitore** per il figlio minorenne.
+
+C'è anche una bozza di regolamento da adattare.
+
+## La quota dell'istruttore in AssoCrediti
+
+Per i mesi pagati in AssoCrediti, la quota dell'istruttore si accantona in AssoCrediti. Il fondo dell'istruttore mostra così due saldi, uno in euro e uno in AssoCrediti. Gli AssoCrediti si convertono in euro (la cifra la scrive la segreteria) oppure si accreditano al volontario socio. Se una lezione annullata cade in un mese pagato in anticipo in AssoCrediti, la moneta torna correttamente a chi l'ha spesa.
 MD,
     ],
     [

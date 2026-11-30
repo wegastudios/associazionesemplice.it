@@ -307,6 +307,8 @@ MD,
 
 ## Come entra un socio
 
+Per più sicurezza il socio può aggiungere la verifica in due passaggi: vedi [La verifica in due passaggi](guida:verifica-in-due-passaggi).
+
 I nuovi soci **non hanno un utente WordPress**. Entrano nell'area soci con **email e password**. La password è **obbligatoria**: il socio la sceglie **alla prima entrata** o quando attiva l'accesso dal link; finché non l'ha scelta l'area soci resta chiusa.
 
 La pagina di accesso è **una sola schermata**: il socio sceglie se entrare con la **password** o con un **link** che riceve per email. Con la casella **«Ricordami»** resta collegato per **30 giorni** su quel dispositivo.
@@ -349,6 +351,50 @@ Il sito usa un **cookie tecnico «asem_s»** per tenere aperto l'accesso dei soc
 ## Soci senza utente WordPress
 
 AssoCrediti (o il nome scelto dall'associazione), risorse e notifiche push funzionano anche per i soci senza utente WordPress. Lo staff di un evento con l'incasso abilitato può addebitare AssoCrediti (o il nome scelto dall'associazione) con il QR anche senza utente WordPress.
+MD,
+    ],
+    [
+        'topic' => 'soci-e-tessere', 'section' => 'Area soci', 'slug' => 'verifica-in-due-passaggi',
+        'title' => 'La verifica in due passaggi',
+        'body' => <<<'MD'
+> Disponibile in: Free, {piano_contabile}, {piano_fiscale}
+
+Oltre alla password o al link, all'ingresso serve un codice di 6 cifre che cambia ogni 30 secondi, generato da un'app sul telefono (per esempio Google Authenticator, Microsoft Authenticator o Aegis). Vale per i soci nell'area soci e per gli utenti WordPress: amministratori, segreteria e dipendenti. Di partenza è **spenta**: ognuno la accende per sé.
+
+## Accenderla
+
+- **Il socio**: **«Il mio profilo»** → **«Verifica in due passaggi»**. Inquadra il QR con l'app, oppure copia la chiave; scrivi il primo codice che vedi nell'app; salva i **10 codici di riserva**, che si vedono una volta sola.
+- **L'utente WordPress**: nel menu Associazione Semplice apri la pagina **«Verifica in due passaggi»** (si arriva anche dal profilo WordPress).
+
+Ogni codice di riserva vale una volta sola e serve quando non hai il telefono.
+
+## Se perdi il telefono
+
+- **Il socio** usa un codice di riserva. Se non li ha più, dalla pagina del codice chiede il link via email: vale 15 minuti e una volta sola. La segreteria riceve un avviso e le altre sessioni aperte si chiudono.
+- **L'utente WordPress** usa un codice di riserva. Se non li ha più, l'amministratore la spegne dalla scheda della persona.
+
+## Chiederla a tutti
+
+In **Impostazioni → Limiti e soglie** l'associazione può richiederla, con due scelte separate: **«Richiedi la verifica in due passaggi a dipendenti e segreteria»** e **«Richiedi la verifica in due passaggi ai soci»**. Chi non l'ha accesa viene mandato subito a attivarla al primo ingresso. L'amministratore di WordPress segue le regole di WordPress.
+
+Prima di richiederla agli altri accendila sul tuo utente e conserva i tuoi codici di riserva.
+
+## Cose da sapere
+
+- Con la verifica accesa o richiesta, le **password per le applicazioni** e **XML-RPC** non funzionano: un'app esterna che le usa smette di entrare.
+- Se ripristini una copia di sicurezza, la verifica si spegne per tutti: i soci la riaccendono da **«Il mio profilo»**.
+- Se sul sito c'è già un altro plugin di verifica in due passaggi, per gli utenti WordPress vale quello.
+
+## Se l'unico amministratore si chiude fuori
+
+Usa prima un codice di riserva. Se non ne ha più, chi gestisce il sito può spegnere la verifica da riga di comando (WP-CLI), cancellando i dati dell'utente: sostituisci `<ID>` con il numero dell'utente ed esegui questi quattro comandi, uno dopo l'altro:
+
+- `wp user meta delete <ID> asem_tfa_secret`
+- `wp user meta delete <ID> asem_tfa_on_at`
+- `wp user meta delete <ID> asem_tfa_backup`
+- `wp user meta delete <ID> asem_tfa_last_step`
+
+Poi la riaccende dalla pagina **«Verifica in due passaggi»**.
 MD,
     ],
 ];
