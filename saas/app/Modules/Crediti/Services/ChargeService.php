@@ -84,7 +84,11 @@ final readonly class ChargeService implements LiveCharges
         return preg_match('/^[a-f0-9]{24}$/', $code) === 1 ? self::row($this->connection()->table('app.credit_charges')->where('code', $code)->first()) : null;
     }
 
-    /** Lo stato per chi paga: ok, paid, cancelled, expired. @param  Charge  $c */
+    /**
+     * Lo stato per chi paga: ok, paid, cancelled, expired.
+     *
+     * @param  Charge  $c
+     */
     public static function state(array $c): string
     {
         return match ($c['status']) {
