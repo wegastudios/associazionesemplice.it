@@ -80,7 +80,11 @@ final readonly class CourseMonths
         return $this->fix($a, $month, $source);
     }
 
-    /** Fissa il mese (una volta sola, anche con due richieste insieme) e restituisce le lezioni fissate. @return list<string> */
+    /**
+     * Fissa il mese (una volta sola, anche con due richieste insieme) e restituisce le lezioni fissate.
+     *
+     * @return list<string>
+     */
     public function fix(Activity $a, string $month, string $source): array
     {
         if (! $this->writable($a, $month)) {
