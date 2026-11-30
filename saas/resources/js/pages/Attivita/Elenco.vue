@@ -3,7 +3,9 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ year: String, years: Array, rows: Array, totals: Array, canEdit: Boolean,
-    red: { type: Object, default: () => ({ patron: '', closures: '' }) }, canSettings: Boolean });
+    red: { type: Object, default: () => ({ patron: '', closures: '' }) }, canSettings: Boolean, expired: { type: Array, default: () => [] } });
+const expiredForm = useForm({ confirm: false });
+const closeExpired = () => expiredForm.post('/gestionale/attivita/a-favore/scaduti/chiudi', { preserveScroll: true, onSuccess: () => expiredForm.reset() });
 const red = useForm({ patron: props.red.patron, closures: props.red.closures });
 const saveRed = () => red.put('/gestionale/attivita/giorni-senza-lezioni', { preserveScroll: true });
 const field = 'field';
@@ -73,6 +75,18 @@ const field = 'field';
                 </tfoot>
             </table>
         </div>
+        <section v-if="expired.length" class="mt-6 card p-4 sm:p-5" aria-labelledby="expired-title">
+            <h2 id="expired-title" class="text-lg font-bold">Importi a favore scaduti da chiudere</h2>
+            <p class="mt-1 text-sm text-muted">Lezioni annullate di corsi già pagati: nessuno ha chiesto lo scalo, il recupero o la restituzione entro la scadenza.</p>
+            <ul class="mt-3 space-y-1 text-sm"><li v-for="(e, i) in expired" :key="i">{{ e }}</li></ul>
+            <form class="mt-3 space-y-3 text-sm" @submit.prevent="closeExpired">
+                <label class="flex items-start gap-2"><input v-model="expiredForm.confirm" type="checkbox" class="mt-1" />
+                    <span>Confermo: questi importi restano all'associazione come contributo per le attività dell'associazione. Non si potranno più scalare né restituire.</span></label>
+                <p v-if="expiredForm.errors.confirm" class="font-semibold text-danger" role="alert">{{ expiredForm.errors.confirm }}</p>
+                <p v-if="expiredForm.errors.ledger" class="font-semibold text-danger" role="alert">{{ expiredForm.errors.ledger }}</p>
+                <button type="submit" class="btn btn-secondary" :disabled="expiredForm.processing || !expiredForm.confirm">Chiudi gli importi scaduti</button>
+            </form>
+        </section>
         <section v-if="canSettings" class="mt-6 card p-4 sm:p-5" aria-labelledby="red-title">
             <details><summary id="red-title" class="cursor-pointer text-lg font-bold">Giorni senza lezioni</summary>
                 <form class="mt-3 space-y-3 text-sm" @submit.prevent="saveRed">
