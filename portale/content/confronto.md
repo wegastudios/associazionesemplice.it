@@ -97,6 +97,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Giorni rossi :: Festività nazionali, festa del patrono e chiusure dell'associazione; ogni corso sceglie se saltarli | ✓ | ✓ | ✓ |
 | Lezione annullata già pagata :: Importo a favore che si scala dal rinnovo (per i soci vale fino alla fine del primo mese dell'anno fiscale dopo), recupero della lezione o restituzione con conto e data | ✓ | ✓ | ✓ |
 | Nome della moneta interna :: L'associazione sceglie come chiamare i crediti dei soci (di partenza AssoCredito), in pagine, email e ricevute | — | ✓ | ✓ |
+| AssoCrediti con regole scelte dall'associazione :: Le regole le decide l'associazione, e il fondo dell'istruttore si tiene in AssoCrediti | — | ✓ | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
 
 ## Cassa e conti
@@ -201,6 +202,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Cifratura di certificati, giustificativi e ricevute :: Anche per certificati medici, giustificativi dei rimborsi e PDF delle ricevute | — | ✓ | ✓ |
 | Controllo della cartella dei file riservati :: Controlla che la cartella dei file riservati non sia raggiungibile da internet | ✓ | ✓ | ✓ |
 | Azzeramento dei dati e registro delle azioni | ✓ | ✓ | ✓ |
+| Verifica in due passaggi :: Accesso con un'app di autenticazione e codici di riserva; l'associazione può renderla obbligatoria per dipendenti e soci | ✓ | ✓ | ✓ |
 | Registro azioni con spazio occupato, «Libera spazio» e pulizia automatica | ✓ | ✓ | ✓ |
 
 ## Licenza e prezzo
