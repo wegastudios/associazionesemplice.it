@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Models;
 
 use App\Modules\Audit\Contracts\Audited;
 use App\Modules\Core\Contracts\OrgModel;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Iscrizione di una persona a un'attività: per un corso le mensilità sono dovute da start_month fino a end_month
@@ -27,6 +28,7 @@ use App\Modules\Core\Contracts\OrgModel;
  * @property int|null $trial_total
  * @property string|null $paid_by
  * @property string|null $paid_by_until
+ * @property string|null $cancelled_at
  */
 final class Enrollment extends OrgModel
 {
@@ -36,6 +38,17 @@ final class Enrollment extends OrgModel
 
     /** @var list<string> */
     protected $fillable = ['activity_id', 'person_id', 'start_month', 'end_month', 'fee_note', 'trial_from', 'trial_left', 'trial_total', 'paid_by', 'paid_by_until'];
+
+    /** Le iscrizioni cancellate (passo R2) restano nel database ma per il resto del gestionale non ci sono più. */
+    public const NOT_CANCELLED = 'not_cancelled';
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::addGlobalScope(self::NOT_CANCELLED, static function (Builder $query): void {
+            $query->whereNull($query->getModel()->qualifyColumn('cancelled_at'));
+        });
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

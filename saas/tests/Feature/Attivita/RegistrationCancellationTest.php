@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\MemberActivitiesService;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\RegistrationCancellation;
 use App\Modules\Contabilita\Models\Account;
@@ -53,7 +56,7 @@ it('restituisci: uscita «Restituzione quote» che punta all\'incasso, iscrizion
         $refund = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['t.amount_cents', 't.refund_of', 'c.name']);
         expect($sum['refunds'])->toBe(1)->and($sum['refund_cents'])->toBe(4000)
             ->and($refund->amount_cents)->toBe(4000)->and($refund->refund_of)->toBe($april)->and($refund->name)->toBe('Restituzione quote')
-            ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->exists())->toBeFalse()
+            ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->whereNotNull('cancelled_at')->exists())->toBeTrue()
             ->and(fn () => app(RegistrationCancellation::class)->preview($this->yoga->id, $this->anna->id))->toThrow(ActivityError::class);
         Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n): bool => $n->subject === 'Iscrizione annullata: Yoga'
             && str_contains($n->lines[0], 'Il contributo che avevi versato ti verrà restituito'));
@@ -89,4 +92,22 @@ it('spento, le pagine non ci sono', function (): void {
     $op = $this->createUser('op@example.com', twoFactor: true);
     $this->addOperator($this->org, $op, OrgRole::Owner);
     $this->actingAs($op)->get("/gestionale/attivita/{$this->yoga->id}/iscrizioni/{$this->anna->id}/cancella")->assertNotFound();
+});
+
+it('l\'iscrizione cancellata sparisce da dovuti, elenchi, area soci e presenze, resta nell\'esportazione e si può rifare', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, false, null);
+        $yoga = $this->yoga->fresh();
+        $row = collect(app(ActivityService::class)->forYear($yoga->social_year))->firstWhere('id', $yoga->id);
+        expect(app(ActivityService::class)->status($yoga))->toBe([])
+            ->and(app(MemberActivitiesService::class)->enrollments([$this->anna->id]))->toBe([])
+            ->and(app(AttendanceService::class)->roster($yoga, '2026-03-02'))->toBe([])
+            ->and(collect(app(ActivityDues::class)->dues([$this->anna->id]))->filter(fn (array $d): bool => str_contains($d['key'], $yoga->id))->all())->toBe([]);
+        expect($row['participants'] ?? 0)->toBe(0);
+
+        app(ActivityService::class)->enroll($yoga->id, $this->anna->id, '2026-03');
+        expect(app(ActivityService::class)->status($yoga->fresh()))->toHaveCount(1)
+            ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->count())->toBe(1)
+            ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->value('cancelled_at'))->toBeNull();
+    });
 });

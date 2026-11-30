@@ -292,14 +292,15 @@ final readonly class RegistrationCancellation
         return $total;
     }
 
-    /** Chiude l'iscrizione: i mesi in moneta dopo l'ultimo frequentato seguono la regola della moneta; poi la riga si cancella. */
+    /** Chiude l'iscrizione: i mesi in moneta dopo l'ultimo frequentato seguono la regola della moneta; poi la riga si segna cancellata. */
     private function closeEnrollment(Activity $a, string $personId, ?string $lastFruited): void
     {
         $e = Enrollment::query()->where('activity_id', $a->id)->where('person_id', $personId)->firstOrFail();
         $last = $lastFruited ?? date('Y-m', (int) strtotime($e->start_month.'-01 -1 month'));
         Event::dispatch(new EnrollmentClosed($a->id, $personId, $last));
         $this->connection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('person_id', $personId)->where('month', '>', $last)->delete();
-        $e->delete();
+        $e->cancelled_at = now()->toIso8601String();
+        $e->save();
     }
 
     private function onlineOpen(string $activityId, string $personId, ?SessionBooking $booking): bool
