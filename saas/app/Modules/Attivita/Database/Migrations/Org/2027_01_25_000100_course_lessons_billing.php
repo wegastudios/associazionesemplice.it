@@ -35,7 +35,8 @@ return new class extends Migration
             )
         SQL);
         OrgSchema::isolate('app.course_months');
-        OrgSchema::grant('app.course_months', ['SELECT', 'INSERT', 'DELETE']);
+        // UPDATE serve anche alla rilettura con il blocco (SELECT … FOR UPDATE).
+        OrgSchema::grant('app.course_months', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
         DB::statement(<<<'SQL'
             CREATE TABLE app.course_month_dues (
                 org_id       uuid        NOT NULL REFERENCES app.orgs(id),
