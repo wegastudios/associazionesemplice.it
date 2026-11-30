@@ -168,7 +168,7 @@ MD,
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'l-attestato-vale-come-titolo-formativo',
         'title' => 'L\'attestato vale come titolo formativo?',
         'body' => <<<'MD'
-No. È un attestato di partecipazione rilasciato dall'associazione; la riga in fondo lo dice. Per titoli riconosciuti servono enti e procedure apposite. In fondo all'attestato c'è una riga piccola che lo dice: conviene lasciarla accesa. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
+No. È un attestato di partecipazione rilasciato dall'associazione, non un titolo riconosciuto. Per titoli riconosciuti servono enti e procedure apposite. La riga in fondo all'attestato lo ricorda: conviene lasciarla accesa. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
 ];
