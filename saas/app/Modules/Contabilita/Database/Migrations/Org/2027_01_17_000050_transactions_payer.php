@@ -15,6 +15,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::statement('ALTER TABLE app.transactions ADD COLUMN payer_person_id uuid, ADD CONSTRAINT transactions_payer_fk FOREIGN KEY (org_id, payer_person_id) REFERENCES app.people(org_id, id)');
+        DB::statement('CREATE INDEX transactions_payer ON app.transactions (org_id, payer_person_id) WHERE payer_person_id IS NOT NULL');
     }
 
     public function down(): void

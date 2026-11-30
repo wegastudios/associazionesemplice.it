@@ -332,7 +332,6 @@ final readonly class LedgerService implements Ledger
             'method' => $method->value,
             'category_id' => $line->categoryId,
             'person_id' => $income->personId,
-            'payer_person_id' => $income->payerId !== null && $income->payerId !== $income->personId ? $income->payerId : null,
             'activity_id' => $income->activityId,
             'receipt_id' => $receiptId,
             'competence_month' => $line->competenceMonth,
@@ -340,7 +339,9 @@ final readonly class LedgerService implements Ledger
             'document_ref' => $income->documentRef === null ? null : self::text($income->documentRef, 80),
             'vat_rate' => $line->vatRate,
             'vat_cents' => $line->vatRate === null ? 0 : Vat::split($line->amountCents, $line->vatRate, true)['vat'],
-        ];
+        ]
+            // Chi paga per un'altra persona: la colonna c'è solo quando serve, così le righe importate insieme restano uguali.
+            + ($income->payerId !== null && $income->payerId !== $income->personId ? ['payer_person_id' => $income->payerId] : []);
     }
 
     /** @return array<string, mixed> */

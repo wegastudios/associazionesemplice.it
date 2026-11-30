@@ -39,6 +39,7 @@ return new class extends Migration
         SQL);
         DB::statement("CREATE UNIQUE INDEX enrollment_requests_waiting ON app.enrollment_requests (org_id, activity_id, person_id) WHERE status = 'waiting'");
         DB::statement('CREATE INDEX enrollment_requests_activity ON app.enrollment_requests (org_id, activity_id, status, created_at)');
+        DB::statement('CREATE INDEX enrollment_requests_person ON app.enrollment_requests (org_id, person_id)');
         DB::statement('CREATE INDEX enrollment_requests_booked_by ON app.enrollment_requests (org_id, booked_by) WHERE booked_by IS NOT NULL');
         OrgSchema::isolate('app.enrollment_requests');
         OrgSchema::grant('app.enrollment_requests', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
