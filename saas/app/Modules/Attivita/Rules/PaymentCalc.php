@@ -60,6 +60,15 @@ final class PaymentCalc
         return self::summary($rows, null);
     }
 
+    /**
+     * Quota di un mese in proporzione alle lezioni che restano (dal plugin): $left su $total, arrotondata al centesimo, mai
+     * oltre la quota intera. Senza lezioni nel mese ($total < 1) la quota resta intera.
+     */
+    public static function share(int $fee, int $left, int $total): int
+    {
+        return $total < 1 ? $fee : min($fee, max(0, (int) round($fee * $left / $total)));
+    }
+
     /** Mesi interi da $a a $b («AAAA-MM»), negativi se $b viene prima. */
     public static function monthsBetween(string $a, string $b): int
     {
@@ -94,9 +103,10 @@ final class PaymentCalc
      * @param  list<string>  $yearMonths  i mesi dell'anno sociale
      * @param  array<string, int>  $paidByMonth
      * @param  list<int>  $weekdays
+     * @param  array{month: string, due: int}|null  $firstMonth  il mese pagato in proporzione (prova o iscrizione a mese iniziato)
      * @return Summary
      */
-    public static function compute(int $fee, string $start, ?string $end, string $today, array $yearMonths, array $paidByMonth, array $weekdays = [], ?string $todayDate = null, int $step = 1): array
+    public static function compute(int $fee, string $start, ?string $end, string $today, array $yearMonths, array $paidByMonth, array $weekdays = [], ?string $todayDate = null, int $step = 1, ?array $firstMonth = null): array
     {
         $lastDue = $end === null ? $today : min($end, $today);
         $months = [];
@@ -112,7 +122,7 @@ final class PaymentCalc
             if ($inRange && ! $reached && $upcoming === null) {
                 $upcoming = ['month' => $m, 'date' => $from, 'fee' => $fee];
             }
-            $due = ($inRange && $reached) ? $fee : 0;
+            $due = ($inRange && $reached) ? ($step <= 1 && $firstMonth !== null && $firstMonth['month'] === $m ? $firstMonth['due'] : $fee) : 0;
             $paid = $paidByMonth[$m] ?? 0;
             if ($due === 0 && $paid === 0) {
                 continue;

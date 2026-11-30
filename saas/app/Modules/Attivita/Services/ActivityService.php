@@ -56,6 +56,7 @@ final readonly class ActivityService implements Activities
         private ActivityVat $vat,
         private OrgFiscal $fiscal,
         private MemberFeeOption $memberFees,
+        private TrialService $trials,
     ) {}
 
     public function options(): array
@@ -530,7 +531,16 @@ final readonly class ActivityService implements Activities
             throw new ActivityError($person['name'].' è già tra gli iscritti.');
         }
         $enrollment ??= new Enrollment(['activity_id' => $activity->id, 'person_id' => $person['id']]);
-        $enrollment->fill(['start_month' => $start, 'end_month' => null])->save();
+        // Primo mese in proporzione (corsi mensili che lo prevedono): dal giorno della prova fatta nel mese, altrimenti da oggi
+        // se si parte dal mese in corso. Si fissa adesso; una riattivazione ricalcola dal mese da cui riparte.
+        $fields = $activity->kind === ActivityKind::Course ? $this->trials->enrollmentFields($activity, $person['id'], $start) : ['trial_from' => null, 'trial_left' => null, 'trial_total' => null];
+        if ($fields['trial_from'] !== null) {
+            // Già versato per quel mese (iscrizione riattivata): il dovuto non scende sotto il versato.
+            $fee = $this->vat->gross($activity, Pricing::feeFor($activity->fee_cents, $activity->guest_fee_cents, $person['type'] === MemberType::Guest->value));
+            $paid = $this->ledger->activityPayments($activity->id)[$person['id']][substr($fields['trial_from'], 0, 7)] ?? 0;
+            $fields = TrialService::atLeastPaid($activity, $fields, $fee, $paid);
+        }
+        $enrollment->fill(['start_month' => $start, 'end_month' => null] + $fields)->save();
 
         return $enrollment;
     }
@@ -742,7 +752,7 @@ final readonly class ActivityService implements Activities
             $end = $end === null ? $last : min($end, $last);
         }
 
-        return PaymentCalc::compute($fee, $e->start_month, $end, now()->format('Y-m'), $this->year($activity)['months'], $paid, $activity->weekdays, now()->toDateString(), $activity->billing->step());
+        return PaymentCalc::compute($fee, $e->start_month, $end, now()->format('Y-m'), $this->year($activity)['months'], $paid, $activity->weekdays, now()->toDateString(), $activity->billing->step(), TrialService::firstMonth($activity, $e, $fee));
     }
 
     /** @param  list<string>  $months */
