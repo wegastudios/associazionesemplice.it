@@ -82,6 +82,7 @@ final class ProMenu {
 		ProWallet::register();
 		ProDashboard::register();
 		ProPanels::register();
+		AttestatiPanels::register(); // attestati di partecipazione: scheda dell'attività, impostazioni e firme
 		ProWizard::register();
 		add_filter( 'asem_card_page_title', function () {
 			return 'Impostazioni: tessera, QR e Wallet';
