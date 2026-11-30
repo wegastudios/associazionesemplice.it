@@ -34,7 +34,6 @@ use Throwable;
  */
 final readonly class GroupBookingService implements GroupBookings
 {
-
     public const OTHER_FAIL = 'Non è stato possibile prenotare una delle persone indicate: controlla cognome e numero di tessera. Non è stata prenotata nessuna persona.';
 
     public const TOO_MANY = 'Hai fatto troppe richieste in poco tempo: riprova tra qualche minuto.';
