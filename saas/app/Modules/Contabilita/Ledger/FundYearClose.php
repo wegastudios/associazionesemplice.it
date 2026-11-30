@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\Credits;
 use Illuminate\Database\ConnectionInterface;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  * volta. Un anno non si chiude finché ci sono fondi accantonati fino a quell'anno non rimborsati né liberati (la moneta
  * interna non conta). Alla chiusura i fondi si fotografano.
  */
-final readonly class FundYearClose
+final readonly class FundYearClose implements YearCloseNote
 {
     public function __construct(
         private DatabaseManager $db,
@@ -41,6 +42,12 @@ final readonly class FundYearClose
         $v = $r === null ? [] : get_object_vars($r);
 
         return ['accrued' => is_numeric($v['accrued'] ?? null) ? (int) $v['accrued'] : 0, 'released' => is_numeric($v['released'] ?? null) ? (int) $v['released'] : 0];
+    }
+
+    /** Prima di chiudere l'anno: il blocco dei fondi da rimborsare e l'avviso sulla moneta rimasta (passo E4/E6). */
+    public function notes(int $year, string $startsOn, string $endsOn): array
+    {
+        return array_values(array_filter([$this->blocker($year), $this->coinsNotice()], is_string(...)));
     }
 
     /** Il motivo per cui l'anno non si chiude, o null. */
