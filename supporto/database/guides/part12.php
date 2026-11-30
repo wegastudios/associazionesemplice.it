@@ -162,6 +162,25 @@ Ogni email apre una sola scheda: se due persone hanno la stessa email, entra sol
 
 Nella sua scheda apri **Altro**, sezione «Area soci», e premi **Chiudi i suoi accessi** (serve il permesso di modificare i soci): il socio esce da tutti i dispositivi. I link e i codici già mandati valgono fino alla scadenza; le schede dei figli non cambiano. Il socio può farlo da solo, dal suo profilo, con **Esci da tutti i dispositivi**; **Esci** chiude solo il dispositivo che sta usando.
 
+## La verifica in due passaggi dei soci
+
+Ogni socio può accendere la verifica in due passaggi dal suo **Profilo** nell'area soci. Da quel momento, dopo il link o il codice via email, gli serve anche il codice dell'app sul telefono oppure uno dei suoi codici di riserva. Come si fa lo spiega la pagina [Come entro nell'area soci](guida:gestionale-come-entro-nell-area-soci).
+
+**Chiederla a tutti i soci.** In **Operatori e ruoli → Sicurezza** il titolare o un amministratore accende **«Richiedi la verifica in due passaggi ai soci»**.
+
+- Chi non l'ha ancora la accende al prossimo ingresso: nell'area soci vede solo il profilo, con il messaggio «L'associazione chiede la verifica in due passaggi ai soci: accendila per continuare a usare l'area soci.», finché non la conferma.
+- Con la casella accesa, i soci non la possono spegnere.
+- Serve soprattutto alle associazioni che trattano dati delicati. Per molte basta il codice via email.
+
+**Se un socio ha perso il telefono e i codici di riserva.** Di solito si arrangia da solo: nella pagina del codice c'è **«Hai perso il telefono e i codici di riserva?»**, che gli manda per email un link per spegnerla, valido 15 minuti. Quando la spegne così, alla segreteria arriva un'email di avviso, «Verifica in due passaggi spenta».
+
+Se non riceve l'email, o non ha più accesso alla posta, la spegni tu:
+
+1. apri la sua scheda, scheda **Altro**, sezione **Area soci**;
+2. premi **«Spegni la sua verifica in due passaggi»** e conferma.
+
+Fallo solo dopo esserti accertato che sia davvero lui a chiederlo. La verifica si spegne, i suoi accessi aperti si chiudono e gli arriva un'email di avviso. Al prossimo ingresso la riaccende, con il telefono nuovo. Se l'associazione la chiede ai soci, deve farlo per forza.
+
 ## Se l'indirizzo non si apre
 
 Se il socio vede una pagina «non trovata», controlla che l'associazione sia attiva e che l'indirizzo sia quello giusto. Se il problema continua, scrivi all'supporto di Associazione Semplice.
@@ -187,6 +206,38 @@ Non hai un'email registrata? Chiedi alla segreteria un link d'accesso: te lo man
 
 Dopo il primo ingresso resti collegato su quel telefono o computer: rientri con un nuovo link solo se non lo usi per 30 giorni.
 
+## La verifica in due passaggi
+
+Se vuoi più sicurezza, oltre al link o al codice via email puoi chiedere un codice che cambia ogni 30 secondi, da un'app sul telefono (per esempio Google Authenticator o Microsoft Authenticator). Alcune associazioni la chiedono a tutti i soci: in quel caso, al primo ingresso, vedi solo il profilo finché non la accendi.
+
+**Accenderla:**
+
+1. apri **Profilo** e premi **«Accendi la verifica in due passaggi»**;
+2. apri l'app sul telefono e inquadra il codice QR. Se non riesci, copia a mano la chiave scritta sotto;
+3. scrivi il codice di 6 cifre che vedi nell'app e premi **«Conferma e accendi»**;
+4. compaiono **10 codici di riserva**, scritti come 12345-67890. Scrivili o stampali e tienili in un posto sicuro: li vedi solo adesso. Se perdi il telefono, ognuno ti fa entrare una volta al posto del codice dell'app.
+
+**Ai prossimi ingressi**, dopo il link o il codice via email, scrivi il codice che vedi adesso nell'app, oppure un codice di riserva, e premi **«Entra»**. Hai 10 minuti.
+
+- Se il codice è sbagliato: «Il codice non è corretto o è già stato usato. Scrivi il codice che vedi adesso nell'app, oppure un codice di riserva.»
+- Dopo 5 codici sbagliati devi aspettare 10 minuti: «Troppi codici sbagliati: aspetta 10 minuti e riprova.»
+
+**Dal profilo** puoi anche:
+
+- **«Crea nuovi codici»**, con un codice dell'app: quelli di prima non valgono più;
+- **«Spegni»** la verifica, con un codice dell'app o di riserva. Non si può se l'associazione la chiede ai soci.
+
+### Ho perso il telefono e i codici di riserva
+
+1. Entra come al solito con il link o il codice via email. Arrivi alla pagina del codice.
+2. Apri **«Hai perso il telefono e i codici di riserva?»** e premi **«Mandami il link»**.
+3. Ti arriva l'email «… · Spegni la verifica in due passaggi». Il link vale 15 minuti e si usa una volta sola.
+4. Nella pagina che si apre premi **«Spegni ed entra»**. Aprire il link non basta.
+5. La verifica si spegne, gli altri accessi aperti si chiudono, entri nell'area soci e ti arriva un'email di avviso. Anche la segreteria viene avvisata.
+6. Riaccendila subito dal profilo, con il telefono nuovo.
+
+Non ricevi l'email? Chiedi alla segreteria di spegnere la verifica.
+
 ## Cosa trovi
 
 - **Tessera**: mostra il codice all'ingresso.
@@ -197,7 +248,7 @@ Dopo il primo ingresso resti collegato su quel telefono o computer: rientri con 
 
 ## Se perdi il telefono
 
-Entra da un altro telefono o computer, apri **Profilo** e premi **«Esci da tutti i dispositivi»**: nessuno potrà più usare il tuo accesso già aperto. Se non riesci, chiedi alla segreteria di chiudere i tuoi accessi. Per entrare di nuovo ti basta chiedere un nuovo link.
+Entra da un altro telefono o computer, apri **Profilo** e premi **«Esci da tutti i dispositivi»**: nessuno potrà più usare il tuo accesso già aperto. Se non riesci, chiedi alla segreteria di chiudere i tuoi accessi. Per entrare di nuovo ti basta chiedere un nuovo link. Se avevi la verifica in due passaggi, vedi sopra: «Ho perso il telefono e i codici di riserva».
 
 ## Se sei un genitore
 
@@ -853,7 +904,11 @@ Cose da sapere:
 
 ## La verifica in due passaggi
 
-A ogni accesso, oltre alla password, serve un codice di 6 cifre generato da un'app sul telefono (per esempio Google Authenticator, Microsoft Authenticator o 1Password). Protegge i dati dei soci anche se qualcuno scopre la tua password. Per chi lavora nel gestionale è obbligatoria: una volta attivata non la puoi disattivare. Se perdi il telefono e i codici, usa il ripristino via email (vedi sotto).
+A ogni accesso, oltre alla password, serve un codice di 6 cifre generato da un'app sul telefono (per esempio Google Authenticator, Microsoft Authenticator o 1Password). Protegge i dati dei soci anche se qualcuno scopre la tua password.
+
+È **facoltativa, ma consigliata**: la decidi tu. Diventa obbligatoria quando l'associazione in cui lavori la chiede a tutti (vedi [Operatori e ruoli](guida:gestionale-operatori-e-ruoli), sezione Sicurezza). In quel caso, se non l'hai ancora attivata, al primo accesso a quell'associazione il gestionale ti porta alla pagina della verifica con il messaggio «L'associazione «…» chiede la verifica in due passaggi a chi ci lavora: attivala per continuare.» Finché non la attivi non vedi i dati di quell'associazione. Le altre associazioni in cui lavori, se non la chiedono, restano aperte come prima.
+
+Se perdi il telefono e i codici, usa il ripristino via email (vedi sotto).
 
 **Attivarla:**
 
@@ -867,6 +922,8 @@ A ogni accesso, oltre alla password, serve un codice di 6 cifre generato da un'a
 **Gestirla** (dal profilo, **«Gestisci»**):
 
 - **Genera nuovi codici di recupero**: i vecchi non valgono più.
+
+**Spegnerla.** Dalla pagina della verifica premi **«Disattiva la verifica»** e conferma: da quel momento per entrare basta la password. Se una delle associazioni in cui lavori chiede la verifica, il pulsante non c'è e la pagina dice: «Non puoi disattivarla: l'associazione «…» la chiede a chi ci lavora.»
 
 Conserva i codici di recupero in un posto sicuro: ti evitano di dover fare quello che segue.
 
@@ -914,6 +971,19 @@ Nella sezione **Operatori** scrivi nome ed email, scegli il ruolo e premi **Mand
 - **Ruoli dell'associazione**: con **«Nuovo ruolo»** crei ruoli per segretari, consiglieri, tesorieri… scegliendo i permessi.
 
 Cambi il ruolo di un operatore dal menu accanto al suo nome.
+
+## Sicurezza: la verifica in due passaggi per tutti
+
+In cima a **Operatori e ruoli** c'è la sezione **Sicurezza**. La vedono e la cambiano solo il titolare e gli amministratori. Il gestionale chiede di confermare la password.
+
+- **«Verifica in due passaggi obbligatoria per chi lavora nell'associazione»**: spenta di partenza.
+  - **Per accenderla** devi averla già attiva per te. Se non l'hai, sotto la casella c'è il collegamento **«attivala per te»**.
+  - **Quando la accendi**, chi non l'ha ancora riceve un'email, «… chiede la verifica in due passaggi», e la deve attivare al prossimo accesso, prima di vedere i dati.
+  - **Il messaggio di conferma** dice quante persone non l'hanno ancora. Accanto a ogni operatore, nell'elenco, compare «verifica in due passaggi non attiva» finché non la attiva.
+  - **Spenta**, ognuno sceglie per sé.
+- **«Richiedi la verifica in due passaggi ai soci»** (solo con l'area soci): spenta di partenza. Vedi [Area soci: come entrano i soci e cosa trovano](guida:gestionale-area-soci-per-la-segreteria).
+
+Accensione e spegnimento delle due caselle finiscono nel [registro delle azioni](guida:gestionale-il-registro-delle-azioni).
 MD,
     ],
     [
@@ -930,7 +1000,7 @@ Non c'è una pagina per leggerlo dentro il gestionale: il registro si scarica co
 
 Ogni riga è un'azione. Tra le più comuni:
 
-- **Accessi**: entrata e uscita di operatori e soci, tentativi falliti, password reimpostata, verifica in due passaggi (attivata, codice sbagliato, codice di recupero usato, nuovi codici generati);
+- **Accessi**: entrata e uscita di operatori e soci, tentativi falliti, password reimpostata, verifica in due passaggi degli operatori (attivata, codice sbagliato, codice di recupero usato, nuovi codici generati); verifica in due passaggi dei soci (accesa, spenta e come: dal socio, con il link via email o dalla segreteria; codice sbagliato, codice di riserva usato, nuovi codici di riserva); obbligo della verifica per operatori e soci acceso o spento; staff entrato senza verifica;
 - **Soci**: modifica di una scheda, importazione dell'elenco, tutori collegati o scollegati, tessere assegnate o revocate a mano, domande di adesione;
 - **Prima nota**: incassi, spese, giroconti, movimenti annullati, importazioni;
 - **Ricevute**: emesse, inviate, rifatte o fissate;
