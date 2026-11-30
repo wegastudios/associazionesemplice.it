@@ -69,6 +69,22 @@ final readonly class ContabilitaDataExport implements DataExport
         }
         $files['contabilita/dati-ente.csv'] = Csv::build(['Dato', 'Valore'], $rows);
 
+        // Fondi per i rimborsi ai volontari (passo E1) e le loro voci.
+        $rows = [];
+        foreach ($this->db()->table('app.funds as f')->leftJoin('app.people as p', 'p.id', '=', 'f.person_id')->leftJoin('app.activities as a', 'a.id', '=', 'f.activity_id')
+            ->orderBy('f.created_at')->get(['f.name', 'a.name as activity', 'p.last_name', 'p.first_name', 'f.created_at', 'f.closed_at']) as $f) {
+            $rows[] = [$s($f->name ?? ''), $s($f->activity ?? ''), trim($s($f->last_name ?? '').' '.$s($f->first_name ?? '')), substr($s($f->created_at ?? ''), 0, 10), substr($s($f->closed_at ?? ''), 0, 10)];
+        }
+        $files['contabilita/fondi.csv'] = Csv::build(['Fondo', 'Attività', 'Da rimborsare a', 'Creato il', 'Chiuso il'], $rows);
+        $rows = [];
+        $kinds = ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato'];
+        foreach ($this->db()->table('app.fund_entries as e')->join('app.funds as f', 'f.id', '=', 'e.fund_id')->leftJoin('app.transactions as t', 't.id', '=', 'e.tx_id')
+            ->orderBy('e.entry_date')->orderBy('e.created_at')->get(['f.name', 'e.entry_date', 'e.kind', 'e.cents', 'e.coins', 'e.note', 't.voided_at']) as $e) {
+            $rows[] = [$s($e->name ?? ''), $s($e->entry_date ?? ''), $kinds[$s($e->kind ?? '')] ?? '', $money($e->cents ?? null), $s($e->coins ?? ''), $s($e->note ?? ''),
+                ($e->voided_at ?? null) !== null ? 'incasso annullato' : ''];
+        }
+        $files['contabilita/fondi-voci.csv'] = Csv::build(['Fondo', 'Data', 'Movimento', 'Importo', 'Moneta interna', 'Nota', 'Non conta'], $rows);
+
         // Il rendiconto di ogni esercizio chiuso com'era alla chiusura, tutte le versioni (anche quelle superate da una riapertura).
         $files['contabilita/rendiconti-anni-fiscali-chiusi.json'] = json_encode($this->snapshots->all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
 

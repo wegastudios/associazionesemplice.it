@@ -194,6 +194,11 @@ return [
         'enabled' => filter_var(env('SAAS_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Fondi per i rimborsi ai volontari (passi E1-E6, dal plugin FundService): spenti finché non ci sono tutti.
+    'funds' => [
+        'enabled' => filter_var(env('SAAS_FUNDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Corsi a lezioni effettive (passo C4): spenti finché non ci sono anche l'importo a favore e la scadenza (passi C5 e C6).
     'lessons_billing' => [
         'enabled' => filter_var(env('SAAS_LESSONS_BILLING', false), FILTER_VALIDATE_BOOLEAN),
