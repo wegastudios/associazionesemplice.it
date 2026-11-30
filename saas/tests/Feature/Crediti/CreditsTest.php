@@ -13,6 +13,7 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -32,6 +33,7 @@ beforeEach(function (): void {
     $this->addOperator($this->org, $this->owner, OrgRole::Owner);
     [$this->anna, $this->guest] = $this->orgContext()->run($this->org->id, function (): array {
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com']);
+        app(MembershipService::class)->renewWithPayment($anna->id, Account::query()->sole()->id, 3000);
 
         return [$anna, Person::create(['first_name' => 'Ospite', 'last_name' => 'Prova', 'type' => MemberType::Guest->value, 'phone' => '333 7654321', 'host_person_id' => $anna->id])];
     });
@@ -114,7 +116,7 @@ it('vendita in segreteria: l\'incasso in prima nota come «Altre entrate» e le 
         ->assertSessionHasErrors(['credits' => 'Scegli uno dei pacchetti in vendita.']);
 
     $this->orgContext()->run($this->org->id, function (): void {
-        $tx = DB::table('app.transactions')->where('type', 'income')->where('person_id', $this->anna->id)->sole();
+        $tx = DB::table('app.transactions')->where('type', 'income')->where('person_id', $this->anna->id)->where('description', 'like', 'Acquisto%')->sole();
         expect($tx->amount_cents)->toBe(1000)->and($tx->description)->toBe('Acquisto AssoCrediti: 10')->and($tx->receipt_id)->not->toBeNull()
             ->and(app(CreditService::class)->balance($this->anna->id))->toBe(10)
             ->and(app(CreditService::class)->recent($this->anna->id)[0]['label'])->toBe('Acquisto di 10 AssoCrediti in segreteria');

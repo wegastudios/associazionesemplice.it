@@ -23,6 +23,7 @@ use Carbon\CarbonImmutable;
  * @property list<string> $guests
  * @property list<array{name: string, fee_cents: int}> $services
  * @property int $fee_due_cents
+ * @property int $credits_paid pagato nella moneta interna (0 = no)
  * @property int|null $vat_rate aliquota di quando è stata fatta
  * @property string $status booked|cancelled
  * @property string|null $note
@@ -51,6 +52,7 @@ final class Reservation extends OrgModel
             'guests' => 'array',
             'services' => 'array',
             'fee_due_cents' => 'integer',
+            'credits_paid' => 'integer',
             'cancelled_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];

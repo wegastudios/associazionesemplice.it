@@ -25,7 +25,8 @@ final readonly class ReservationDues implements PayableDues
             return [];
         }
         $rows = Reservation::query()->whereIn('person_id', $personIds)->where('kind', 'booking')->where('status', 'booked')
-            ->where('fee_due_cents', '>', 0)->orderBy('starts_at')->limit(200)->get();
+            // Pagata nella moneta interna: non è più un dovuto in euro.
+            ->where('fee_due_cents', '>', 0)->where('credits_paid', 0)->orderBy('starts_at')->limit(200)->get();
         if ($rows->isEmpty()) {
             return [];
         }

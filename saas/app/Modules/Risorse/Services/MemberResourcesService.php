@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Risorse\Services;
 
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Risorse\Contracts\MemberResources;
@@ -23,6 +24,7 @@ final readonly class MemberResourcesService implements MemberResources
         private Entitlements $entitlements,
         private ReservationService $reservations,
         private ResourceVat $vat,
+        private Credits $credits,
     ) {}
 
     public function available(): array
@@ -36,6 +38,7 @@ final readonly class MemberResourcesService implements MemberResources
             ->map(fn (Resource $r): array => [
                 'id' => $r->id, 'name' => $r->name, 'typology' => $r->typology->value, 'typology_label' => $r->typology->label(), 'description' => $r->description,
                 'fee' => $this->vat->gross($r, $r->fee_cents), 'nonmember_fee' => $r->nonmember_fee_cents === null ? null : $this->vat->gross($r, $r->nonmember_fee_cents), 'max_slots' => $r->max_slots, 'guests_max' => $r->guests_max,
+                'credit_cost' => $this->credits->enabled() ? $r->credit_cost : 0,
             ])->all());
     }
 
@@ -94,7 +97,7 @@ final readonly class MemberResourcesService implements MemberResources
 
         return array_values($rows->map(static fn (Reservation $x): array => [
             'id' => $x->id, 'resource' => is_string($names[$x->resource_id] ?? null) ? $names[$x->resource_id] : '', 'starts_at' => $x->starts_at, 'ends_at' => $x->ends_at,
-            'fee' => $x->fee_due_cents, 'paid' => $paid[$x->id] ?? 0, 'cancellable' => $x->starts_at > $now && ! isset($paid[$x->id]) && $x->ends_at !== null,
+            'fee' => $x->fee_due_cents, 'paid' => $paid[$x->id] ?? 0, 'credits_paid' => $x->credits_paid, 'cancellable' => $x->starts_at > $now && ! isset($paid[$x->id]) && $x->ends_at !== null,
         ])->all());
     }
 
@@ -111,6 +114,18 @@ final readonly class MemberResourcesService implements MemberResources
             throw new ResourceError('La prenotazione è già pagata: per annullarla scrivi alla segreteria.');
         }
         $this->reservations->cancel($x->id);
+    }
+
+    public function payNewWithCredits(string $reservationId, string $personId): int
+    {
+        try {
+            return $this->reservations->payWithCredits($reservationId, $personId);
+        } catch (ResourceError $e) {
+            // Il pagamento non è riuscito: la prenotazione appena fatta non resta in sospeso.
+            $this->reservations->cancel($reservationId);
+
+            throw $e;
+        }
     }
 
     /**

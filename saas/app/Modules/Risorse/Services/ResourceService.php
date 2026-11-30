@@ -105,6 +105,7 @@ final readonly class ResourceService
             'fee_cents' => max(0, self::int($in['fee_cents'] ?? 0)),
             'nonmember_fee_cents' => is_int($in['nonmember_fee_cents'] ?? null) ? max(0, $in['nonmember_fee_cents']) : null,
             'guests_max' => $typology === Typology::Seasonal ? 0 : max(0, min(100, self::int($in['guests_max'] ?? 0))),
+            'credit_cost' => max(0, min(100000, self::int($in['credit_cost'] ?? 0))),
             'guest_fee_cents' => $typology === Typology::Seasonal ? 0 : max(0, self::int($in['guest_fee_cents'] ?? 0)),
             'rates' => $hourly ? ResourceRules::parseRates(self::str($in['rates'] ?? '')) : [],
             'services' => $typology === Typology::Seasonal ? [] : ResourceRules::parseServices(self::str($in['services'] ?? '')),
