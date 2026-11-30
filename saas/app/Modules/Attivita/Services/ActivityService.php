@@ -123,17 +123,23 @@ final readonly class ActivityService implements Activities
     }
 
     /**
-     * I mesi (dovuti fino a oggi e futuri dell'anno) di un corso mensile con prezzo in moneta, con quanto è versato in euro.
+     * I mesi (dovuti fino a oggi e futuri dell'anno) di un corso mensile o a lezioni con prezzo in moneta, con quanto è versato in euro.
      *
      * @param  list<string>|null  $personIds  null = tutti gli iscritti
      * @return list<array{activity_id: string, activity: string, person_id: string, person: string, month: string, due: int, euro_paid: int, fee: int, credit_price: int, payer: string|null}>
      */
     private function coinRows(Activity $a, ?array $personIds): array
     {
-        if ($a->kind !== ActivityKind::Course || $a->billing !== Billing::Monthly || $a->credit_price === null || $a->credit_price < 1) {
+        if ($a->kind !== ActivityKind::Course || ! in_array($a->billing, [Billing::Monthly, Billing::Lessons], true) || $a->credit_price === null || $a->credit_price < 1) {
             return [];
         }
         $euro = $this->ledger->activityPayments($a->id);
+        // Un importo a favore scalato su un mese vale come pagato in euro (Q14): quel mese si completa in euro, non in moneta.
+        if ($a->billing === Billing::Lessons) {
+            foreach (app(LessonCreditService::class)->uses($a->id) as $u) {
+                $euro[$u['person_id']][$u['to']] = ($euro[$u['person_id']][$u['to']] ?? 0) + $u['cents'];
+            }
+        }
         $coins = $this->coins->coveredCents($a->id);
         $enrollments = Enrollment::query()->where('activity_id', $a->id)->get()->keyBy('person_id');
         $out = [];

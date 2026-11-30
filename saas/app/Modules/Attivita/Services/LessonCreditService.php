@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CoinCoverage;
+use App\Modules\Crediti\Contracts\LessonCancelledCoins;
 use App\Modules\Soci\Contracts\MemberType;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -42,6 +43,7 @@ final readonly class LessonCreditService
         private SessionService $sessions,
         private Ledger $ledger,
         private CoinCoverage $coins,
+        private LessonCancelledCoins $lessonCoins,
         private AuditLog $audit,
     ) {}
 
@@ -80,15 +82,26 @@ final readonly class LessonCreditService
             if ($e === null || ($e->trial_from !== null && substr($e->trial_from, 0, 10) > $date && substr($e->trial_from, 0, 7) === $month)) {
                 continue; // per questa persona la lezione non contava
             }
-            if (isset($coins[$personId][$month])) {
-                continue; // mese pagato nella moneta interna: la restituzione è in moneta (passo C7)
+            if (isset($coins[$personId][$month]) && ! $this->connection()->table('app.lesson_credits')->where('activity_id', $a->id)->where('person_id', $personId)->where('lesson_date', $date)->exists()) {
+                // Mese pagato nella moneta interna (C7): con la restituzione in moneta accesa torna la quota in moneta e la riga
+                // nasce già chiusa (toglie la lezione dal dovuto, la lezione non si rimette più); spenta, importo a favore in euro.
+                $note = $this->lessonCoins->lessonCancelled($a->id, $personId, $month, $price, $date);
+                if ($note !== null) {
+                    $this->connection()->table('app.lesson_credits')->insert([
+                        'org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(), 'activity_id' => $a->id, 'person_id' => $personId,
+                        'month' => $month, 'lesson_date' => $date, 'cents' => $price, 'refunded_cents' => $price, 'expires_on' => $this->expiresOn($personId, $date),
+                        'closed_at' => now(), 'note' => $note,
+                    ]);
+
+                    continue;
+                }
             }
             $inserted = $this->connection()->table('app.lesson_credits')->insertOrIgnore([
                 'org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(), 'activity_id' => $a->id, 'person_id' => $personId,
                 'month' => $month, 'lesson_date' => $date, 'cents' => $price, 'expires_on' => $this->expiresOn($personId, $date),
             ]);
             if ($inserted === 1) {
-                $this->mailCancelled($a, $personId, $date, ($paid[$personId][$month] ?? 0) > 0, $price);
+                $this->mailCancelled($a, $personId, $date, ($paid[$personId][$month] ?? 0) > 0 || isset($coins[$personId][$month]), $price);
             }
         }
     }

@@ -17,6 +17,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Contracts\LessonCancelledCoins;
 use App\Modules\Soci\Contracts\People;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -33,7 +34,7 @@ use Throwable;
  * (b) restituire in moneta (passo D6), (c) il genitore paga per il figlio minorenne. Chi può pagare: per sé, per il mese di
  * un altro socio di cui è il pagante, e con (c) per il figlio minorenne (decisione D3 dell'Audit: mai per gli ospiti).
  */
-final readonly class CourseCoinService implements CourseCoins
+final readonly class CourseCoinService implements CourseCoins, LessonCancelledCoins
 {
     public const MONTHS = 'crediti.course_months';
 
@@ -240,6 +241,52 @@ final readonly class CourseCoinService implements CourseCoins
                 ? 'per «'.$activity.'», mese '.$mm.', ti tornano '.$name->n($credits).' (iscrizione cancellata).'
                 : 'per «'.$activity.'», mese '.$mm.', pagato in '.$name->plural.': la moneta non torna sul saldo, ti verranno restituiti '.Money::format($cents).' (iscrizione cancellata). La segreteria ti contatterà.');
         }
+    }
+
+    /**
+     * Lezione annullata in un mese pagato in moneta (C7): con la restituzione in moneta accesa torna la quota della lezione
+     * (unità × prezzo della lezione / dovuto pagato, arrotondato, non oltre le unità rimaste) e il mese pagato scende del
+     * prezzo della lezione; spenta, nulla torna in moneta e Attivita crea l'importo a favore in euro.
+     */
+    public function lessonCancelled(string $activityId, string $personId, string $month, int $priceCents, string $date): ?string
+    {
+        if (! $this->on(self::REFUND_IN_COINS) || $priceCents <= 0) {
+            return null;
+        }
+        $row = $this->paidRow($activityId, $personId, $month);
+        $v = $row === null ? [] : get_object_vars($row);
+        $id = is_string($v['id'] ?? null) ? $v['id'] : '';
+        $payer = is_string($v['payer_id'] ?? null) ? $v['payer_id'] : '';
+        $credits = is_numeric($v['credits'] ?? null) ? (int) $v['credits'] : 0;
+        $cents = is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0;
+        if ($id === '' || $credits <= 0 || $cents <= 0) {
+            return null;
+        }
+        $back = min($credits, (int) round($credits * min($priceCents, $cents) / $cents));
+        $name = $this->credits->coinName();
+        $activity = $this->activityName($activityId);
+        try {
+            $this->connection()->transaction(function () use ($id, $payer, $credits, $cents, $back, $priceCents, $activity, $date): void {
+                $updated = $this->connection()->table('app.course_coin_payments')->where('id', $id)->where('credits', $credits)->where('cents', $cents)
+                    ->update(['credits' => $credits - $back, 'cents' => max(0, $cents - $priceCents)]);
+                if ($updated !== 1) {
+                    throw new CreditError('Il pagamento in moneta è cambiato nel frattempo.');
+                }
+                if ($back > 0) {
+                    $this->credits->refund($payer, $back, $activity.' — lezione annullata del '.date('d/m/Y', (int) strtotime($date)), 'course_month', null);
+                }
+            });
+        } catch (CreditError $e) {
+            report($e);
+
+            return null; // non è tornata in moneta: nasce l'importo a favore in euro
+        }
+        $this->audit->record('credits.refunded', 'app.activities', $activityId, ['person_id' => $personId, 'month' => $month, 'credits' => $back, 'lesson' => $date]);
+        if ($back > 0) {
+            $this->notify($payer, 'Lezione annullata: '.$activity, 'la lezione di «'.$activity.'» del '.date('d/m/Y', (int) strtotime($date)).' è annullata: ti '.($back === 1 ? 'torna ' : 'tornano ').$name->n($back).', la quota di quella lezione nel mese pagato in '.$name->plural.'.');
+        }
+
+        return 'restituit'.($back === 1 ? 'o ' : 'i ').$name->n($back);
     }
 
     /**
