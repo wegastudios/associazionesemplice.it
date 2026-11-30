@@ -22,6 +22,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Risorse\Contracts\ResourceBookings;
 use Closure;
 use Illuminate\Database\DatabaseManager;
@@ -45,6 +46,7 @@ final readonly class ActivitiesController
         private OrgFiscal $fiscal,
         private TrialService $trials,
         private CourseRequestService $courseRequests,
+        private Credits $credits,
     ) {}
 
     /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
@@ -285,6 +287,7 @@ final readonly class ActivitiesController
                 'monthly' => $activity->kind === ActivityKind::Course && $activity->billing !== Billing::Once,
                 // Prova gratuita e primo mese in proporzione (solo corsi).
                 'trial_days' => $activity->trial_days,
+                'credit_price' => $activity->credit_price,
                 'first_month' => $activity->first_month,
                 'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
                 'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
@@ -336,6 +339,8 @@ final readonly class ActivitiesController
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
+            // Moneta interna: il nome plurale per il campo del prezzo, o null se la funzione è spenta.
+            'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
         ]);
     }
 
@@ -365,6 +370,7 @@ final readonly class ActivitiesController
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
             'trial_days' => ['nullable', 'integer', 'between:0,30'],
+            'credit_price' => ['nullable', 'integer', 'between:0,100000'],
             'first_month' => ['nullable', Rule::in(['share', 'full'])],
         ]));
         $vatRate = null;
@@ -410,6 +416,8 @@ final readonly class ActivitiesController
             'vat_rate' => $vatRate,
             // Prova gratuita e primo mese in proporzione: solo per i corsi (per gli altri restano i valori di partenza).
             'trial_days' => Input::string($data, 'kind') === ActivityKind::Course->value && is_numeric($data['trial_days'] ?? null) ? (int) $data['trial_days'] : 0,
+            // Prezzo nella moneta interna: vuoto o 0 = non si paga in moneta.
+            'credit_price' => is_numeric($data['credit_price'] ?? null) && (int) $data['credit_price'] > 0 ? (int) $data['credit_price'] : null,
             // Senza scelta (vecchi moduli) resta il mese intero; il modulo propone «in proporzione» per i corsi nuovi.
             'first_month' => Input::optionalString($data, 'first_month') ?? 'full',
         ];

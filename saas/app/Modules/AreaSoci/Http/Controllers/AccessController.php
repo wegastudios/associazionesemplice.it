@@ -89,6 +89,23 @@ final readonly class AccessController
         return $this->enter($request, $who['person_id'], $who['email']);
     }
 
+    /**
+     * Dove andare dopo l'accesso: la pagina del QR salvata prima del login, solo se è un indirizzo di QR e della stessa
+     * associazione; altrimenti l'area soci. Si usa una volta sola.
+     */
+    private static function returnPath(Request $request): string
+    {
+        $back = $request->session()->pull(AuthenticateMember::RETURN);
+        $org = $request->attributes->get('member_org');
+        $orgId = is_array($org) && is_string($org['id'] ?? null) ? $org['id'] : null;
+        if (! is_array($back) || ! is_string($back['path'] ?? null) || preg_match(AuthenticateMember::RETURN_PATH, $back['path']) !== 1
+            || $orgId === null || ($back['org'] ?? null) !== $orgId) {
+            return '/area';
+        }
+
+        return $back['path'];
+    }
+
     public function logout(Request $request): RedirectResponse
     {
         $this->access->close($this->current->require()['session']);
@@ -138,7 +155,9 @@ final readonly class AccessController
         $request->session()->regenerate();
         $request->session()->forget(AuthenticateMember::ACTIVE);
 
-        return redirect('/area')->withCookie(self::sessionCookie($request, $token, now()->addDays(MemberAccess::MAX_DAYS)));
+        $to = self::returnPath($request);
+
+        return redirect($to)->withCookie(self::sessionCookie($request, $token, now()->addDays(MemberAccess::MAX_DAYS)));
     }
 
     /** Il cookie dell'accesso. Con il prefisso __Host- il percorso deve essere «/» (Core\Contracts\HostCookies); altrimenti resta «/area» come prima. */

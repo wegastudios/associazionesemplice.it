@@ -22,6 +22,11 @@ final readonly class AuthenticateMember
 
     public const ACTIVE = 'member_active_profile';
 
+    /** Dove tornare dopo l'accesso (solo la pagina del QR di un addebito dal vivo). */
+    public const RETURN = 'member_return';
+
+    public const RETURN_PATH = '#^/area/crediti/qr/[a-f0-9]{24}$#';
+
     /** Le sole pagine aperte a chi deve ancora accendere la verifica chiesta dall'associazione (anche col prefisso «custom.»). */
     private const SETUP_ROUTES = ['*member.profile', '*member.tfa.*', '*member.logout', '*member.logout.all'];
 
@@ -50,6 +55,11 @@ final readonly class AuthenticateMember
         $session = is_string($token) ? $this->access->resolve($token) : null;
         $org = $request->attributes->get('member_org');
         if ($session === null || ! is_array($org)) {
+            // Dal QR di un addebito dal vivo: dopo l'accesso si torna alla pagina del QR (solo quel tipo di indirizzo).
+            if ($request->isMethod('GET') && preg_match(self::RETURN_PATH, '/'.$request->path()) === 1) {
+                $request->session()->put(self::RETURN, ['path' => '/'.$request->path(), 'org' => is_array($org) && is_string($org['id'] ?? null) ? $org['id'] : '']);
+            }
+
             return $request->expectsJson() ? response()->json(['error' => 'login'], 401) : redirect('/area/accesso');
         }
         $profiles = $this->profiles->profiles($session['person_id']);
