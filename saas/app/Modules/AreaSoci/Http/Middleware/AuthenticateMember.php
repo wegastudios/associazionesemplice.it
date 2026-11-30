@@ -57,7 +57,7 @@ final readonly class AuthenticateMember
         if ($session === null || ! is_array($org)) {
             // Dal QR di un addebito dal vivo: dopo l'accesso si torna alla pagina del QR (solo quel tipo di indirizzo).
             if ($request->isMethod('GET') && preg_match(self::RETURN_PATH, '/'.$request->path()) === 1) {
-                $request->session()->put(self::RETURN, '/'.$request->path());
+                $request->session()->put(self::RETURN, ['path' => '/'.$request->path(), 'org' => is_array($org) && is_string($org['id'] ?? null) ? $org['id'] : '']);
             }
 
             return $request->expectsJson() ? response()->json(['error' => 'login'], 401) : redirect('/area/accesso');

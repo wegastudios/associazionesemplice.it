@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
+use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Services\ChargeService;
 use App\Modules\Crediti\Services\CreditService;
@@ -12,7 +15,10 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Foundation\Http\Kernel;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -31,6 +37,8 @@ beforeEach(function (): void {
     $this->owner = $this->createUser('own@example.com', twoFactor: true);
     $this->addOperator($this->org, $this->owner, OrgRole::Owner);
     [$this->anna, $this->party] = $this->orgContext()->run($this->org->id, function (): array {
+        app(OrgSettings::class)->set('ente.email', 'segreteria@epsilon.example');
+        app(OrgSettings::class)->set('ente.phone', '06 1234567');
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com']);
         app(MembershipService::class)->renewWithPayment($anna->id, Account::query()->sole()->id, 3000);
         app(CreditService::class)->adjust($anna->id, 10, 'Regalo', null);
@@ -84,4 +92,47 @@ it('la pagina dello staff mostra il QR e lo stato', function (): void {
     $this->actingAs($this->owner)->get('/gestionale/crediti/incasso?addebito='.$id)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Crediti/Incasso')->where('charge.amount', '2 AssoCrediti')->where('charge.state', 'ok'));
     $this->actingAs($this->owner)->getJson('/gestionale/crediti/incasso/'.$id.'/stato')->assertOk()->assertJson(['state' => 'ok']);
+});
+
+/** Il link d'accesso dell'area soci creato dalla segreteria (come in OnlinePaymentsTest), relativo al dominio dell'associazione. */
+function chargeLoginPath(object $test, string $personId): string
+{
+    $link = (string) $test->actingAs($test->owner)->withSession(['auth.password_confirmed_at' => time()])->postJson("/gestionale/soci/{$personId}/area-soci/link")->json('link');
+
+    return substr($link, strlen(StaffLinkController::baseUrl($test->org->slug)));
+}
+
+it('aprire il link del QR non paga: si paga solo con «Conferma e paga» (POST nel gruppo web, con CSRF)', function (): void {
+    $host = 'http://'.$this->org->slug.'.associazionesemplice.it';
+    $code = $this->orgContext()->run($this->org->id, fn (): string => app(ChargeService::class)->create(2, 'Ingresso', null, 'staff')['code']);
+    $cookie = (string) $this->post($host.chargeLoginPath($this, $this->anna->id))->getCookie('as_socio', false)?->getValue();
+    $member = fn () => $this->withUnencryptedCookie('as_socio', $cookie);
+
+    $member()->get($host.'/area/crediti/qr/'.$code)->assertOk()->assertInertia(fn (Assert $page) => $page->component('AreaSoci/PagaQr')->where('charge.state', 'ok'));
+    $member()->get($host.'/area/crediti/qr/'.$code)->assertOk();
+    $this->orgContext()->run($this->org->id, fn () => expect(app(CreditService::class)->balance($this->anna->id))->toBe(10));
+
+    $member()->post($host.'/area/crediti/qr/'.$code)->assertSessionHas('status', 'Pagamento di 2 AssoCrediti riuscito.');
+    $member()->post($host.'/area/crediti/qr/'.$code)->assertSessionHasErrors(['charge' => 'Questo addebito è già stato pagato.']);
+    $this->orgContext()->run($this->org->id, fn () => expect(app(CreditService::class)->balance($this->anna->id))->toBe(8));
+
+    expect(Route::getRoutes()->getByName('member.charge.pay')?->methods())->toBe(['POST'])
+        ->and(Route::getRoutes()->getByName('member.charge.pay')?->gatherMiddleware())->toContain('web')
+        ->and(app(Kernel::class)->getMiddlewareGroups()['web'])->toContain(ValidateCsrfToken::class);
+});
+
+it('senza accesso il QR porta al login e poi torna lì, solo per la stessa associazione; l\'uscita lo dimentica', function (): void {
+    $host = 'http://'.$this->org->slug.'.associazionesemplice.it';
+    $qr = '/area/crediti/qr/'.str_repeat('ab', 12);
+    $this->get($host.$qr)->assertRedirect('/area/accesso')->assertSessionHas(AuthenticateMember::RETURN);
+
+    // Stesso indirizzo salvato da un'altra associazione: dopo l'accesso si va all'area soci.
+    $this->withSession([AuthenticateMember::RETURN => ['path' => $qr, 'org' => (string) Str::uuid()]])
+        ->post($host.chargeLoginPath($this, $this->anna->id))->assertRedirect('/area');
+    // Un indirizzo che non è di un QR non si segue mai.
+    $this->withSession([AuthenticateMember::RETURN => ['path' => '//altro.example/x', 'org' => $this->org->id]])
+        ->post($host.chargeLoginPath($this, $this->anna->id))->assertRedirect('/area');
+    // Della stessa associazione: si torna al QR, una volta sola.
+    $this->withSession([AuthenticateMember::RETURN => ['path' => $qr, 'org' => $this->org->id]])
+        ->post($host.chargeLoginPath($this, $this->anna->id))->assertRedirect($qr)->assertSessionMissing(AuthenticateMember::RETURN);
 });
