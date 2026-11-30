@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -19,6 +19,8 @@
 set -euo pipefail
 ACTION="${1:?azione}"; ARG="${2:-}"
 BASE="${SAAS_BASE:-$HOME/saas}"
+# Le azioni «demo-…» lavorano SOLO sulla demo (~/saas-demo), mai sulla produzione.
+case "$ACTION" in demo-*) BASE="$HOME/saas-demo" ;; esac
 PHP="${SAAS_PHP:-/usr/local/bin/php}"
 ENVFILE="$BASE/shared/.env"
 [ -f "$ENVFILE" ] || { echo "Manca $ENVFILE." >&2; exit 1; }
@@ -1014,6 +1016,24 @@ case "$ACTION" in
     else echo "limite connessioni: ERRORE"; fi
     echo "$ACTION: salvato in $F"
     exit "$rc"
+    ;;
+  demo-accendi-funzioni)
+    # Solo demo (decisione dell'Audit del 30/11/2026, prova della titolare): accende moneta interna, corsi a lezioni,
+    # cancellazioni e rimborsi, fondi dell'istruttore. La produzione resta spenta.
+    [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS; do set_var "$v" true; done
+    refresh
+    F="$(newfile demo-accendi-funzioni)"
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS; do echo "$v: $(onoff "$(get "$v")")"; done > "$F"
+    prune_files demo-accendi-funzioni
+    echo "demo-accendi-funzioni: eseguita."
+    echo "demo-accendi-funzioni: salvato in $F"
+    ;;
+  demo-spegni-funzioni)
+    [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS; do set_var "$v" false; done
+    refresh
+    echo "demo-spegni-funzioni: eseguita."
     ;;
   *) echo "Azione sconosciuta: $ACTION" >&2; exit 1 ;;
 esac
