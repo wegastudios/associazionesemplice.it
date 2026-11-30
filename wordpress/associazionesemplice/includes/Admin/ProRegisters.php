@@ -167,6 +167,9 @@ final class ProRegisters {
 		$last  = ( new \DateTimeImmutable( $first ) )->modify( 'last day of this month' )->format( 'Y-m-d' );
 		$dates = Attendance::lesson_dates( $a, $first, $last );
 		echo '<h2>' . esc_html( $a['name'] ) . ' — ' . esc_html( Ui::month( $ym ) ) . '</h2>';
+		if ( \AssociazioneSemplice\Edition::has( 'attestati' ) && \AssociazioneSemplice\Attestati::enabled( $aid ) ) { // attestati di partecipazione: partecipanti, soglia, scarico e invio per email
+			echo '<p><a class="button asem-attestati-link" href="' . esc_url( AttestatiPage::url( $aid ) ) . '">' . esc_html( \AssociazioneSemplice\Texts::t( 'Attestati di partecipazione' ) ) . '</a></p>';
+		}
 		$view = 'matrix' === Ui::get_str( 'view' ) ? 'matrix' : 'day';
 		echo '<p><a class="button' . ( 'day' === $view ? ' button-primary' : '' ) . '" href="' . esc_url( Ui::url( 'asem-attendance', array( 'activity' => $aid, 'ym' => $ym ) ) ) . '">Per giornata</a> '
 			. '<a class="button' . ( 'matrix' === $view ? ' button-primary' : '' ) . '" href="' . esc_url( Ui::url( 'asem-attendance', array( 'activity' => $aid, 'ym' => $ym, 'view' => 'matrix' ) ) ) . '">A calendario (date in orizzontale)</a></p>';

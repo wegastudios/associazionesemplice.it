@@ -75,7 +75,8 @@ final class AttestatoDownload {
 		self::send_pdf( $r['pdf'], $r['filename'] );
 	}
 
-	private static function send_pdf( string $bytes, string $filename ): void {
+	/** Manda il PDF al browser e chiude la richiesta (lo usa anche lo scarico della segreteria dal pannello degli attestati). */
+	public static function send_pdf( string $bytes, string $filename ): void {
 		while ( ob_get_level() ) {
 			ob_end_clean();
 		}

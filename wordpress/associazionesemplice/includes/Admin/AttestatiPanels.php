@@ -97,6 +97,9 @@ final class AttestatiPanels {
 			foreach ( Attestati::warnings( $activity_id ) as $w ) {
 				$h .= '<div class="notice notice-warning inline"><p>' . esc_html( $w ) . '</p></div>';
 			}
+			if ( ! empty( $s['enabled'] ) ) {
+				$h .= '<p><a href="' . esc_url( AttestatiPage::url( $activity_id ) ) . '">' . esc_html( Texts::t( 'Partecipanti, scarico e invio degli attestati' ) ) . '</a></p>';
+			}
 		}
 		return $h . '</td></tr>';
 	}
@@ -115,7 +118,8 @@ final class AttestatiPanels {
 			return;
 		}
 		$foot_on = ! isset( $s['attestato_footer_on'] ) || ! empty( $s['attestato_footer_on'] );
-		echo '<h2>' . esc_html( Texts::t( 'Attestati di partecipazione' ) ) . '</h2><table class="form-table"><tbody>';
+		// table-layout:fixed: la tabella resta larga quanto la pagina; senza, a 375 px l'anteprima della firma (max-height) la allargava oltre il bordo
+		echo '<h2>' . esc_html( Texts::t( 'Attestati di partecipazione' ) ) . '</h2><table class="form-table" style="table-layout:fixed"><tbody>';
 		echo '<tr><th>' . esc_html( Texts::t( 'Testo di partenza' ) ) . '</th><td><textarea name="attestato_text" rows="4" class="large-text" maxlength="' . (int) AttestatoRules::MAX_TEXT . '" placeholder="' . esc_attr( Texts::t( AttestatoRules::DEFAULT_TEXT ) ) . '">' . esc_textarea( (string) ( $s['attestato_text'] ?? '' ) ) . '</textarea>'
 			. '<p class="description">' . esc_html( Texts::t( 'È il testo di tutti gli attestati, salvo quelli di un\'attività che ne ha uno proprio. Vuoto = il testo di partenza (quello grigio). Segnaposto:' ) ) . ' ' . self::placeholders_html() . '. ' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto
 			. esc_html( Texts::t( 'Se gli incontri non hanno gli orari, la frase sulle ore si toglie da sola.' ) ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- html già protetto
@@ -194,7 +198,7 @@ final class AttestatiPanels {
 			echo '<p class="description">' . esc_html( Texts::t( SignatureActions::OFFICERS_NOTE ) ) . '</p>';
 			return;
 		}
-		echo '<p><input type="file" name="file" form="' . esc_attr( $up ) . '" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required> '
+		echo '<p><input type="file" name="file" form="' . esc_attr( $up ) . '" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="max-width:100%" required> '
 			. '<button class="button" form="' . esc_attr( $up ) . '">' . esc_html( Texts::t( 'Carica e guarda l\'anteprima' ) ) . '</button>';
 		if ( $has ) {
 			echo ' <button class="button-link-delete" form="' . esc_attr( $del ) . '" data-confirm="' . esc_attr( Texts::t( 'Eliminare la firma? Gli attestati futuri usciranno senza.' ) ) . '">' . esc_html( Texts::t( 'Elimina la firma' ) ) . '</button>';
@@ -222,6 +226,6 @@ final class AttestatiPanels {
 		$bg = $white
 			? 'background:#fff'
 			: 'background-color:#fff;background-image:linear-gradient(45deg,#d0d0d0 25%,transparent 25%,transparent 75%,#d0d0d0 75%),linear-gradient(45deg,#d0d0d0 25%,transparent 25%,transparent 75%,#d0d0d0 75%);background-size:16px 16px;background-position:0 0,8px 8px';
-		return '<img alt="' . esc_attr( $alt ) . '" style="display:block;max-width:100%;height:auto;max-height:160px;padding:8px;border:1px solid #c3c4c7;' . esc_attr( $bg ) . '" src="data:image/png;base64,' . esc_attr( base64_encode( $png ) ) . '">'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- immagine incorporata nella pagina, non codice
+		return '<img alt="' . esc_attr( $alt ) . '" style="display:block;box-sizing:border-box;max-width:100%;height:auto;max-height:160px;padding:8px;border:1px solid #c3c4c7;' . esc_attr( $bg ) . '" src="data:image/png;base64,' . esc_attr( base64_encode( $png ) ) . '">'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- immagine incorporata nella pagina, non codice
 	}
 }

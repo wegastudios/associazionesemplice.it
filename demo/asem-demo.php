@@ -101,6 +101,8 @@ $asem_demo_blocked = array(
 );
 // Elenco delle azioni PERMESSE (non solo di quelle vietate): ogni azione con prefisso asem_ che arriva da admin-post.php o admin-ajax.php e non è qui sotto si ferma, quindi un'azione
 // nuova di una versione futura del plugin resta chiusa finché non viene riesaminata e aggiunta. Le azioni vietate hanno ciascuna il proprio messaggio.
+// Attestati di partecipazione: lo scarico dal pannello è permesso; anche «Manda per email» e «Manda a tutti» (asem_attestato_email, asem_attestati_send), ma come le comunicazioni
+// nessuna email esce (pre_wp_mail in cima): l'attestato si segna mandato e basta. Il caricamento delle firme resta bloccato (qui sopra).
 $asem_demo_allowed = array_flip( array(
 		'asem_access', 'asem_access_activities', 'asem_access_approve', 'asem_access_done', 'asem_access_nonce', 'asem_access_requests', 'asem_access_save',
 		'asem_account', 'asem_act_', 'asem_activate', 'asem_activate_', 'asem_activate_go', 'asem_activated_at', 'asem_activity', 'asem_activity_created',
@@ -112,7 +114,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_application_reject', 'asem_apply_go', 'asem_apply_pay', 'asem_area_section', 'asem_areas', 'asem_assembly_', 'asem_assembly_attendance',
 		'asem_assembly_cancel', 'asem_assembly_convene', 'asem_assembly_csv', 'asem_assembly_delete', 'asem_assembly_draft', 'asem_assembly_hold',
 		'asem_assembly_minutes', 'asem_assembly_proxy_add', 'asem_assembly_proxy_revoke', 'asem_assembly_save', 'asem_attachment', 'asem_attachment_',
-		'asem_attachments_added', 'asem_attestato', 'asem_attendance_matrix_save', 'asem_attendance_save', 'asem_audit_log', 'asem_backup', 'asem_backup_documents',
+		'asem_attachments_added', 'asem_attestati_send', 'asem_attestato', 'asem_attestato_email', 'asem_attestato_pdf', 'asem_attendance_matrix_save', 'asem_attendance_save', 'asem_audit_log', 'asem_backup', 'asem_backup_documents',
 		'asem_backup_downloaded', 'asem_backup_last', 'asem_backup_page_after', 'asem_backup_restore_documents', 'asem_backup_saved', 'asem_bad_payload',
 		'asem_bad_signature', 'asem_balance_snaps', 'asem_bank_mail_', 'asem_boh', 'asem_book', 'asem_book_', 'asem_book_for', 'asem_bookdesk_date',
 		'asem_bookdesk_item', 'asem_bookdesk_items', 'asem_booking_errors', 'asem_broadcast_batch', 'asem_broadcast_retry', 'asem_broadcast_send',

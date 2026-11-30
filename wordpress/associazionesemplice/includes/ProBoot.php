@@ -59,6 +59,7 @@ final class ProBoot {
 		'budget'       => array( 'asem-budget' ),
 		'refunds'      => array( 'asem-refunds' ),
 		'assemblies'   => array( 'asem-assemblies' ),
+		'attestati'    => array( 'asem-attestati' ),
 	);
 
 	/** Azioni di amministrazione di ogni funzione: senza la funzione si bloccano. */
@@ -77,7 +78,7 @@ final class ProBoot {
 		'assemblies'   => array( 'asem_assembly_save', 'asem_assembly_delete', 'asem_assembly_convene', 'asem_assembly_hold', 'asem_assembly_cancel', 'asem_assembly_draft', 'asem_assembly_attendance', 'asem_assembly_proxy_add', 'asem_assembly_proxy_revoke', 'asem_assembly_minutes', 'asem_front_proxy', 'asem_front_proxy_revoke' ),
 		'sms'          => array( 'asem_save_sms', 'asem_test_sms', 'asem_sms_retry' ),
 		'newsletter'   => array( 'asem_save_newsletter', 'asem_newsletter_lists', 'asem_test_newsletter', 'asem_newsletter_sync' ),
-		'attestati'    => array( 'asem_signature_preview', 'asem_signature_save', 'asem_signature_delete' ),
+		'attestati'    => array( 'asem_signature_preview', 'asem_signature_save', 'asem_signature_delete', 'asem_attestato_pdf', 'asem_attestato_email', 'asem_attestati_send' ),
 		'texts'      => array( 'asem_save_terms', 'asem_save_texts', 'asem_import_texts', 'asem_reset_texts', 'asem_add_text', 'asem_save_language', 'asem_import_language', 'asem_delete_language' ),
 	);
 
@@ -205,6 +206,7 @@ final class ProBoot {
 		}
 		Frontend\ProViews::register(); // sezioni e viste del sito
 		Frontend\AttestatiFront::register(); // area soci degli attestati: scarico del PDF e «La mia firma»
+		add_filter( 'asem_long_jobs', array( AttestatiMail::class, 'long_jobs' ) ); // «Manda a tutti» gli attestati, a tappe (anche dal cron, se la pagina si chiude)
 		if ( self::handlers_needed( 'asem_front_' ) ) {
 			Frontend\ProActions::register(); // azioni dei moduli del sito: si aggiungono solo quando admin-post.php ne chiede una
 		}
@@ -246,6 +248,7 @@ final class ProBoot {
 		Admin\ProActions::register();
 		Admin\BlockCActions::register();
 		Admin\SignatureActions::register(); // firma per gli attestati: anteprima, conferma, cancellazione
+		Admin\AttestatiPage::register(); // pannello degli attestati: scarico, invio per email, invio a tutti
 		Admin\BlockDProActions::register();
 		Admin\BlockEActions::register();
 		Admin\WatchActions::register();
