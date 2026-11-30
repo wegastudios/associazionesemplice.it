@@ -647,6 +647,16 @@ Se le ricevute di quell'anno sono nell'archivio, prima rimettile con **Rimetti i
 
 La sezione «Rendiconti emessi alla chiusura» elenca i rendiconti definitivi: un anno chiuso si legge sempre da lì, anche se poi voci e conti cambiano. Per ogni versione vedi la data e se è «in uso» o «superata dopo una riapertura».
 
+## Prima di chiudere: cosa ti segnala il gestionale
+
+Sotto il pulsante **Emetti il rendiconto definitivo** possono comparire alcuni avvisi.
+
+- **Fondi da rimborsare** (in rosso). Un anno non si chiude finché ci sono fondi accantonati fino a quell'anno non ancora rimborsati né liberati: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Vedi [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari).
+- **AssoCrediti nei fondi.** «Nei fondi restano … AssoCrediti: non entrano nel rendiconto e non fermano la chiusura.» Convertili in euro o accreditali al volontario dalla pagina dei fondi quando puoi.
+- **Importi a favore aperti.** Se nell'anno ci sono lezioni annullate di corsi a lezioni con un importo ancora a favore di chi aveva pagato, il gestionale lo segnala: non blocca la chiusura. Quelli dei soci valgono fino alla fine del primo mese del nuovo anno fiscale, quelli di chi non è socio scadono con l'ultimo giorno di questo anno. La chiusura non li tocca. Vedi [Lezioni annullate, giorni senza lezioni e corsi a lezioni](guida:gestionale-lezioni-annullate-e-corsi-a-lezioni).
+
+Se nell'anno hai accantonato quote per i rimborsi, sotto l'avanzo leggi anche la frase «Le uscite comprendono i fondi accantonati nell'anno (…)» con la nota per il commercialista, e la tabella **Fondi per anno fiscale**: le quote accantonate contano come uscite nell'anno in cui le accantoni, e il rimborso pagato non si conta una seconda volta. Quando chiudi l'anno, fondi e importi a favore aperti restano registrati con quell'anno; se riapri e richiudi, la registrazione si rifà.
+
 > Chiudi l'anno fiscale solo dopo aver controllato la prima nota e il rendiconto.
 MD,
     ],
@@ -745,13 +755,18 @@ MD,
 In **Corsi ed eventi** trovi i corsi e gli eventi dell'anno delle attività: ognuno raccoglie i suoi incassi e le sue spese.
 
 1. Premi **Nuovo corso o evento** (o **Nuovo → Nuovo corso o evento**).
-2. Compila nome, importo per i soci e importo per gli ospiti. Per un corso scegli i giorni delle lezioni: il mese è dovuto dalla prima lezione del mese.
-3. Facoltativi: il referente (un socio volontario) e un listino (uno per riga: nome e prezzo; per un pacchetto di ingressi aggiungi «x» e il numero di ingressi). Senza listino vale l'importo per i soci o per gli ospiti.
-4. Con il pacchetto **Risorse** puoi indicare dove si svolge; più attività sulla stessa risorsa ne condividono il calendario.
+2. Compila nome, importo per i soci e importo per gli ospiti. Per un corso scegli i giorni delle lezioni e il modo di pagare: **al mese**, **a trimestre**, **una tantum** o **a lezioni effettive**. Il mese è dovuto dalla prima lezione del mese. Con «a lezioni effettive» l'importo indicato (anche per ospiti e varianti) è quello di una lezione: ogni mese si paga in anticipo per le lezioni in calendario, quindi i mesi con più lezioni costano di più. Le lezioni del mese si fissano al primo incasso o il giorno 1. Una volta registrati incassi sul corso, il modo di pagare non cambia più.
+3. Con la casella **«Nessuna lezione nei giorni festivi e di chiusura»** il corso salta le festività nazionali, la festa del patrono e le chiusure dell'associazione. La scelta vale da oggi in poi: le lezioni già passate non cambiano.
+4. Facoltativi: il referente (un socio volontario) e un listino (uno per riga: nome e prezzo; per un pacchetto di ingressi aggiungi «x» e il numero di ingressi). Senza listino vale l'importo per i soci o per gli ospiti.
+5. Con il pacchetto **Risorse** puoi indicare dove si svolge; più attività sulla stessa risorsa ne condividono il calendario.
+
+Se AssoCrediti è attivo (piani {piano_media} e {piano_grande}), nei corsi a lezioni il prezzo in moneta è il prezzo di una lezione: il mese costa questo per le lezioni del mese.
 
 Se l'associazione ha la partita IVA, nella scheda trovi anche la casella **«Con IVA»**: vedi [Impostare l'IVA](guida:gestionale-iva-e-aspetto-fiscale).
 
 Nella scheda vedi gli iscritti, il registro presenze e i pacchetti di ingressi ancora da usare. Con **«Chiudi l'iscrizione»** non si accettano altre iscrizioni. Il **Calendario** mostra tutte le date: vedi [Consultare il calendario e registrare le presenze](guida:gestionale-calendario-e-presenze).
+
+Per annullare o spostare una lezione, impostare patrono e chiusure e capire cosa succede ai pagamenti vedi [Lezioni annullate, giorni senza lezioni e corsi a lezioni](guida:gestionale-lezioni-annullate-e-corsi-a-lezioni).
 MD,
     ],
     [
