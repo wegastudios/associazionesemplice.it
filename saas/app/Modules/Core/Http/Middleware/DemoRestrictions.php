@@ -36,6 +36,8 @@ final class DemoRestrictions
         'gestionale/eventi', 'gestionale/eventi/*',
         'gestionale/domande', 'gestionale/domande/*',
         'gestionale/conti', 'gestionale/conti/*',
+        // Moneta interna e fondi per i rimborsi (prova della titolare, Audit 30/11/2026).
+        'gestionale/crediti', 'gestionale/crediti/*', 'gestionale/fondi', 'gestionale/fondi/*',
         'gestionale/prima-nota', 'gestionale/prima-nota/*',
         'gestionale/ricevute/*',
         // Profilo: niente (nome compreso: gli utenti di prova sono gli stessi per tutti); la configurazione guidata si può rimandare, non salvare.
@@ -43,7 +45,7 @@ final class DemoRestrictions
     ];
 
     /** Scritture spente anche se sotto un percorso permesso: i conti si creano e si muovono, non si chiudono né si riaprono. */
-    public const CLOSED = ['gestionale/conti/*/chiudi', 'gestionale/conti/*/riapri', 'gestionale/conti/*/commissione',
+    public const CLOSED = ['gestionale/conti/*/chiudi', 'gestionale/conti/*/riapri', 'gestionale/conti/*/commissione', 'gestionale/fondi/impostazioni',
         // Il socio d'esempio è uno solo e di tutti: niente cambio dei suoi recapiti o del codice della tessera, e niente «esci da tutti i dispositivi» (chiuderebbe le sessioni altrui).
         'area/profilo', 'area/tessera/rigenera', 'area/esci-ovunque'];
 

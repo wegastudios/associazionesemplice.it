@@ -26,7 +26,7 @@ function demoExemptions(): array
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
-        'gestionale/fondi', 'gestionale/fondi/{fund}/accantona', 'gestionale/fondi/{fund}/libera', 'gestionale/fondi/{fund}/liquida', 'gestionale/fondi/{fund}/converti', 'gestionale/fondi/{fund}/accredita', 'gestionale/fondi/impostazioni',
+        'gestionale/fondi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
