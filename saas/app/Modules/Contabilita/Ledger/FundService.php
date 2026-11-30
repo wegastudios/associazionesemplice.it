@@ -1,0 +1,334 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Ledger;
+
+use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Rules\FundYears;
+use App\Modules\Core\Contracts\OrgContext;
+use Illuminate\Contracts\Auth\Factory as Auth;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
+
+/**
+ * Fondi per i rimborsi ai volontari (dal plugin, FundService, passo E1). Saldo = accantonato − liberato − liquidato, senza
+ * le voci collegate a un incasso stornato. Le voci non si modificano: ogni operazione è una voce nuova, datata, e in un
+ * anno fiscale chiuso non si scrive (lo controlla anche il database). La moneta interna (colonna coins) non entra mai nei
+ * saldi in euro né nella disponibilità reale.
+ *
+ * @phpstan-import-type Row from FundYears
+ *
+ * @phpstan-type Fund array{id: string, name: string, activity_id: string|null, person_id: string|null, created_at: string, closed_at: string|null, cents: int, coins: int}
+ */
+final readonly class FundService implements Funds
+{
+    public function __construct(
+        private DatabaseManager $db,
+        private OrgContext $context,
+        private FiscalYearService $years,
+        private AuditLog $audit,
+        private Auth $auth,
+    ) {}
+
+    public function enabled(): bool
+    {
+        return config('saas.funds.enabled') === true;
+    }
+
+    /**
+     * I fondi, aperti per primi, con i saldi.
+     *
+     * @return list<Fund>
+     */
+    public function all(bool $withClosed = false): array
+    {
+        $q = $this->connection()->table('app.funds');
+        if (! $withClosed) {
+            $q->whereNull('closed_at');
+        }
+        $balances = $this->balances();
+        $out = [];
+        foreach ($q->orderByRaw('closed_at IS NOT NULL')->orderBy('name')->get(['id', 'name', 'activity_id', 'person_id', 'created_at', 'closed_at']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) ? $v[$k] : null;
+            $id = (string) $s('id');
+            $out[] = ['id' => $id, 'name' => (string) $s('name'), 'activity_id' => $s('activity_id'), 'person_id' => $s('person_id'), 'created_at' => (string) $s('created_at'),
+                'closed_at' => $s('closed_at'), 'cents' => $balances[$id]['cents'] ?? 0, 'coins' => $balances[$id]['coins'] ?? 0];
+        }
+
+        return $out;
+    }
+
+    /** @return Fund|null */
+    public function get(string $fundId): ?array
+    {
+        foreach ($this->all(true) as $f) {
+            if ($f['id'] === $fundId) {
+                return $f;
+            }
+        }
+
+        return null;
+    }
+
+    public function openFor(string $activityId, string $name, ?string $personId): string
+    {
+        $open = $this->openId($activityId);
+        if ($open !== null) {
+            return $open;
+        }
+        try {
+            return $this->create($name, $activityId, $personId, 0, null);
+        } catch (UniqueConstraintViolationException) {
+            // Due incassi insieme: l'altro l'ha appena creato.
+            return $this->openId($activityId) ?? throw new LedgerError('Fondo dell\'attività non trovato.');
+        }
+    }
+
+    /** Il fondo aperto dell'attività, se c'è. */
+    public function openId(string $activityId): ?string
+    {
+        $id = $this->connection()->table('app.funds')->where('activity_id', $activityId)->whereNull('closed_at')->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
+    /** Fondo nuovo, con una somma iniziale facoltativa alla data $date (oggi se null). */
+    public function create(string $name, ?string $activityId, ?string $personId, int $initialCents, ?string $date): string
+    {
+        $name = trim(mb_substr($name, 0, 200));
+        if ($name === '') {
+            throw new LedgerError('Dai un nome al fondo.');
+        }
+        if ($initialCents < 0) {
+            throw new LedgerError('L\'importo non può essere negativo.');
+        }
+        if ($personId !== null && ! $this->connection()->table('app.people')->where('id', $personId)->exists()) {
+            throw new LedgerError('Persona non trovata.');
+        }
+
+        return $this->connection()->transaction(function () use ($name, $activityId, $personId, $initialCents, $date): string {
+            $id = Str::uuid7()->toString();
+            $this->connection()->table('app.funds')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'name' => $name,
+                'activity_id' => $activityId, 'person_id' => $personId, 'created_by' => $this->userId()]);
+            if ($initialCents > 0) {
+                $this->entry($id, 'share', $initialCents, 0, $date ?? $this->today(), null, 'Somma iniziale');
+            }
+            $this->audit->record('fund.created', 'app.funds', $id, ['name' => $name, 'cents' => $initialCents]);
+
+            return $id;
+        });
+    }
+
+    public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string
+    {
+        if ($cents <= 0) {
+            return null;
+        }
+        $this->openFund($fundId);
+
+        return $this->entry($fundId, 'share', $cents, 0, $date, $txId, $note);
+    }
+
+    public function takeBack(string $fundId, int $cents, string $date, string $note): int
+    {
+        if ($cents <= 0 || $this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->doesntExist()) {
+            return 0;
+        }
+
+        return $this->connection()->transaction(function () use ($fundId, $cents, $date, $note): int {
+            $this->lock($fundId);
+            $take = min($cents, $this->balance($fundId));
+            if ($take > 0) {
+                $this->entry($fundId, 'release', $take, 0, $date, null, $note);
+            }
+
+            return $take;
+        });
+    }
+
+    /** «Accantona una somma»: aggiunge soldi al fondo. */
+    public function deposit(string $fundId, int $cents, string $date, string $note = 'Somma accantonata'): void
+    {
+        if ($cents <= 0) {
+            throw new LedgerError('Indica un importo maggiore di zero.');
+        }
+        $this->openFund($fundId);
+        $this->entry($fundId, 'share', $cents, 0, $date, null, $note);
+        $this->audit->record('fund.deposited', 'app.funds', $fundId, ['cents' => $cents]);
+    }
+
+    /** «Libera una parte del fondo»: torna nella disponibilità reale, senza muovere conti. */
+    public function release(string $fundId, int $cents, string $date, string $note = 'Somma liberata'): void
+    {
+        $this->openFund($fundId);
+        $this->connection()->transaction(function () use ($fundId, $cents, $date, $note): void {
+            $this->lock($fundId);
+            $balance = $this->balance($fundId);
+            if ($cents <= 0 || $cents > $balance) {
+                throw new LedgerError('Puoi liberare da zero fino a '.Money::format($balance).'.');
+            }
+            $this->entry($fundId, 'release', $cents, 0, $date, null, $note);
+        });
+        $this->audit->record('fund.released', 'app.funds', $fundId, ['cents' => $cents]);
+    }
+
+    public function balance(string $fundId): int
+    {
+        return $this->balances($fundId)[$fundId]['cents'] ?? 0;
+    }
+
+    public function coins(string $fundId): int
+    {
+        return $this->balances($fundId)[$fundId]['coins'] ?? 0;
+    }
+
+    public function total(): int
+    {
+        if (! $this->enabled()) {
+            return 0;
+        }
+        $open = $this->connection()->table('app.funds')->whereNull('closed_at')->pluck('id')->all();
+        $sum = 0;
+        foreach ($this->balances() as $id => $b) {
+            if (in_array($id, $open, true)) {
+                $sum += $b['cents'];
+            }
+        }
+
+        return $sum;
+    }
+
+    /**
+     * Le voci di un fondo, dalla più recente.
+     *
+     * @return list<array{id: string, kind: string, cents: int, coins: int, date: string, note: string, voided: bool}>
+     */
+    public function entries(string $fundId, int $limit = 30): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.fund_entries as e')->leftJoin('app.transactions as t', 't.id', '=', 'e.tx_id')->where('e.fund_id', $fundId)
+            ->orderByDesc('e.entry_date')->orderByDesc('e.created_at')->limit($limit)->get(['e.id', 'e.kind', 'e.cents', 'e.coins', 'e.entry_date', 'e.note', 't.voided_at']) as $r) {
+            $v = get_object_vars($r);
+            $out[] = ['id' => is_string($v['id'] ?? null) ? $v['id'] : '', 'kind' => is_string($v['kind'] ?? null) ? $v['kind'] : '',
+                'cents' => is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0, 'coins' => is_numeric($v['coins'] ?? null) ? (int) $v['coins'] : 0,
+                'date' => substr(is_string($v['entry_date'] ?? null) ? $v['entry_date'] : '', 0, 10), 'note' => is_string($v['note'] ?? null) ? $v['note'] : '',
+                'voided' => ($v['voided_at'] ?? null) !== null];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Per ogni fondo, quanto accantonato per anno fiscale e quanto ancora da rimborsare (solo euro).
+     *
+     * @return array<string, array<int, Row>> fondo => anno => centesimi
+     */
+    public function yearly(): array
+    {
+        $years = [];
+        foreach ($this->connection()->table('app.fiscal_years')->get(['year', 'starts_on', 'ends_on']) as $y) {
+            $v = get_object_vars($y);
+            $years[] = ['year' => is_numeric($v['year'] ?? null) ? (int) $v['year'] : 0, 'from' => substr(is_string($v['starts_on'] ?? null) ? $v['starts_on'] : '', 0, 10),
+                'to' => substr(is_string($v['ends_on'] ?? null) ? $v['ends_on'] : '', 0, 10)];
+        }
+        $per = [];
+        foreach ($this->live()->where('e.cents', '>', 0)->orderBy('e.entry_date')->get(['e.fund_id', 'e.kind', 'e.cents', 'e.entry_date']) as $r) {
+            $v = get_object_vars($r);
+            $date = substr(is_string($v['entry_date'] ?? null) ? $v['entry_date'] : '', 0, 10);
+            $year = (int) substr($date, 0, 4);
+            foreach ($years as $y) {
+                if ($date >= $y['from'] && $date <= $y['to']) {
+                    $year = $y['year'];
+                }
+            }
+            $per[is_string($v['fund_id'] ?? null) ? $v['fund_id'] : ''][] = ['kind' => is_string($v['kind'] ?? null) ? $v['kind'] : '',
+                'cents' => is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0, 'year' => $year];
+        }
+
+        return array_map(FundYears::byYear(...), $per);
+    }
+
+    /** Accantonato e non ancora rimborsato né liberato, negli anni fino a $year compreso (blocco della chiusura). */
+    public function unsettledUntilYear(int $year): int
+    {
+        $sum = 0;
+        foreach (FundYears::totals(array_values($this->yearly())) as $y => $r) {
+            if ($y <= $year) {
+                $sum += $r['unsettled'];
+            }
+        }
+
+        return $sum;
+    }
+
+    /** @return array<string, array{cents: int, coins: int}> */
+    private function balances(?string $fundId = null): array
+    {
+        $q = $this->live();
+        if ($fundId !== null) {
+            $q->where('e.fund_id', $fundId);
+        }
+        $out = [];
+        foreach ($q->groupBy('e.fund_id')->selectRaw("e.fund_id, coalesce(sum(CASE WHEN e.kind = 'share' THEN e.cents ELSE -e.cents END), 0) AS cents, coalesce(sum(CASE WHEN e.kind = 'share' THEN e.coins ELSE -e.coins END), 0) AS coins")->get() as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['fund_id'] ?? null)) {
+                $out[$v['fund_id']] = ['cents' => is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0, 'coins' => is_numeric($v['coins'] ?? null) ? (int) $v['coins'] : 0];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Le voci che contano: senza quelle di un incasso stornato. */
+    private function live(): Builder
+    {
+        return $this->connection()->table('app.fund_entries as e')->leftJoin('app.transactions as t', 't.id', '=', 'e.tx_id')->whereNull('t.voided_at');
+    }
+
+    private function entry(string $fundId, string $kind, int $cents, int $coins, string $date, ?string $txId, string $note): string
+    {
+        $this->years->yearFor($date); // l'anno fiscale della data deve esistere e non essere prima di uno chiuso (lo ricontrolla il database)
+        $id = Str::uuid7()->toString();
+        $this->connection()->table('app.fund_entries')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'fund_id' => $fundId, 'kind' => $kind,
+            'cents' => $cents, 'coins' => $coins, 'tx_id' => $txId, 'entry_date' => $date, 'note' => mb_substr($note, 0, 255), 'created_by' => $this->userId()]);
+
+        return $id;
+    }
+
+    private function openFund(string $fundId): void
+    {
+        if ($this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->doesntExist()) {
+            throw new LedgerError('Fondo non trovato o già chiuso.');
+        }
+    }
+
+    private function lock(string $fundId): void
+    {
+        $this->connection()->table('app.funds')->where('id', $fundId)->lockForUpdate()->value('id');
+    }
+
+    private function today(): string
+    {
+        return now('Europe/Rome')->toDateString();
+    }
+
+    private function userId(): ?string
+    {
+        $id = $this->auth->guard()->id();
+
+        return is_string($id) ? $id : null;
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        return $this->db->connection($this->context->require()->connection);
+    }
+}
