@@ -133,7 +133,7 @@ final readonly class TrialService
     public function ofActivity(string $activityId): array
     {
         $rows = $this->connection()->table('app.trials as t')->join('app.people as p', 'p.id', '=', 't.person_id')
-            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
+            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id')->whereNull('e.cancelled_at'))
             ->where('t.activity_id', $activityId)->whereNull('p.deleted_at')->orderByDesc('t.trial_date')->orderByDesc('t.created_at')
             ->get(['t.id', 't.trial_date', 't.person_id', 't.insurance_ack_at', 'p.first_name', 'p.last_name', 'e.id as enrollment_id']);
         $out = [];
@@ -157,7 +157,7 @@ final readonly class TrialService
     {
         $rows = $this->connection()->table('app.trials as t')->join('app.activities as a', 'a.id', '=', 't.activity_id')
             ->join('app.people as p', 'p.id', '=', 't.person_id')
-            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id'))
+            ->leftJoin('app.enrollments as e', static fn (JoinClause $j): JoinClause => $j->on('e.activity_id', '=', 't.activity_id')->on('e.person_id', '=', 't.person_id')->whereNull('e.cancelled_at'))
             ->whereNull('e.id')->whereNull('a.archived_at')->whereNull('p.deleted_at')->where('t.trial_date', '>=', $since)
             ->groupBy('t.activity_id', 't.person_id', 'a.name', 'p.first_name', 'p.last_name')
             ->orderByRaw('max(t.trial_date) desc')->limit(200)

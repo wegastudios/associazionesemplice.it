@@ -189,6 +189,11 @@ return [
         'keep_hours' => (int) env('SAAS_EXPORT_KEEP_HOURS', 6),
     ],
 
+    // Cancellazioni e rimborsi (passi R1-R3, dal plugin ActivityReset): spenti finché non ci sono tutti.
+    'refunds' => [
+        'enabled' => filter_var(env('SAAS_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Fondi per i rimborsi ai volontari (passi E1-E6, dal plugin FundService): spenti finché non ci sono tutti.
     'funds' => [
         'enabled' => filter_var(env('SAAS_FUNDS', false), FILTER_VALIDATE_BOOLEAN),

@@ -70,7 +70,7 @@ final readonly class AttendanceService
                 ->whereNull('s.cancelled_at')->where('b.status', 'booked');
         } else {
             $ym = substr($date, 0, 7);
-            $q = $c->table('app.people as p')->join('app.enrollments as e', 'e.person_id', '=', 'p.id')->where('e.activity_id', $a->id);
+            $q = $c->table('app.people as p')->join('app.enrollments as e', 'e.person_id', '=', 'p.id')->where('e.activity_id', $a->id)->whereNull('e.cancelled_at');
             if ($a->kind === ActivityKind::Course) {
                 $q->where('e.start_month', '<=', $ym)->where(static fn (Builder $w) => $w->whereNull('e.end_month')->orWhere('e.end_month', '>=', $ym));
             } else {

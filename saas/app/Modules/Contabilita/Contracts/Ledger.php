@@ -71,6 +71,29 @@ interface Ledger
     public function activityMovements(string $activityId): array;
 
     /**
+     * Incassi non stornati di un'attività, uno per riga, con quanto è già stato restituito (uscite con refund_of). Con
+     * $personId solo quelli della persona; con $transactionIds solo quelli.
+     *
+     * @param  list<string>|null  $transactionIds
+     * @return list<array{id: string, date: string, fiscal_year: int, cents: int, refunded: int, person_id: string|null, payer_id: string|null, month: string|null, account_id: string, method: string, vat_rate: int|null, receipt_id: string|null}>
+     */
+    public function activityIncomes(string $activityId, ?string $personId = null, ?array $transactionIds = null): array;
+
+    /**
+     * Uscite non stornate di un'attività, con l'incasso che restituiscono (refund_of) se è una restituzione.
+     *
+     * @return list<array{id: string, fiscal_year: int, cents: int, refund_of: string|null}>
+     */
+    public function activityExpenses(string $activityId): array;
+
+    /**
+     * I movimenti non stornati di una ricevuta (per sapere se annullarne uno annulla anche altri).
+     *
+     * @return list<string>
+     */
+    public function receiptTransactions(string $receiptId): array;
+
+    /**
      * Incassi non stornati di un'attività per persona e mese di competenza (o mese del movimento).
      *
      * @return array<string, array<string, int>> persona => mese «AAAA-MM» => centesimi
