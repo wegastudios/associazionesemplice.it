@@ -549,7 +549,6 @@ final readonly class LessonCreditService
         return $names[(int) substr($month, 5, 2) - 1].' '.substr($month, 0, 4);
     }
 
-
     private function personName(string $personId): string
     {
         $p = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'last_name']);
