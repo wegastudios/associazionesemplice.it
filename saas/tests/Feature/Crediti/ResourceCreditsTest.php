@@ -14,6 +14,7 @@ use App\Modules\Risorse\Services\ReservationService;
 use App\Modules\Risorse\Services\ResourceService;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Support\Facades\DB;
 
 // Risorse pagate in moneta interna (AssoCrediti, passo D3, dal plugin Resources::pay_with_credits). Dati inventati.
 
@@ -55,7 +56,7 @@ it('paga la prenotazione in moneta: costo per fascia × fasce, non è più un do
         app(ReservationService::class)->cancel($id);
         expect(app(CreditService::class)->balance($this->anna->id))->toBe(10)
             ->and(Reservation::query()->whereKey($id)->value('credits_paid'))->toBe(0)
-            ->and(app(CreditService::class)->recent($this->anna->id)[0]['label'])->toStartWith('Annullata la prenotazione del ');
+            ->and(DB::table('app.credit_entries')->where('kind', 'refund')->value('label'))->toStartWith('Annullata la prenotazione del ');
     });
 });
 
