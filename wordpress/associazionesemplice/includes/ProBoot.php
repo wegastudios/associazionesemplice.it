@@ -203,6 +203,7 @@ final class ProBoot {
 			Admin\ProMenu::register(); // pagine, schede e permessi dell'amministrazione: sul sito pubblico non servono e non si caricano
 		}
 		Frontend\ProViews::register(); // sezioni e viste del sito
+		Frontend\AttestatiFront::register(); // area soci degli attestati: scarico del PDF e «La mia firma»
 		if ( self::handlers_needed( 'asem_front_' ) ) {
 			Frontend\ProActions::register(); // azioni dei moduli del sito: si aggiungono solo quando admin-post.php ne chiede una
 		}

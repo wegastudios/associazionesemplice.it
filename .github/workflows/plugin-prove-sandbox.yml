@@ -242,3 +242,33 @@ jobs:
           path: qr-prova/
           retention-days: 14
           if-no-files-found: ignore
+
+      # Attestati di partecipazione nel browser: l'istruttore carica la firma dall'area soci (anteprima, conferma), la socia vede «Scarica l'attestato»
+      # a 1440 e 375 px senza scorrimento orizzontale e lo scarico risponde con un PDF; la prima pagina del PDF diventa un'immagine da guardare.
+      - name: Attestati nel browser
+        if: always()
+        shell: bash
+        working-directory: wordpress/dist
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          wpc() { npx --yes @wordpress/env run cli wp "$@"; }
+          mkdir -p ../../attestati
+          wpc eval-file wp-content/sandbox-scripts/prepara-attestati.php | tr -d '\r' | grep '^{' | tail -1 > ../../attestati/dati.json
+          rc=0
+          node ../../.github/scripts/prove-attestati.cjs http://localhost:8888 ../../attestati || rc=1
+          rm -f ../../attestati/dati.json # accessi di prova: non vanno nell'artefatto
+          if [ -f ../../attestati/attestato.pdf ]; then
+            command -v pdftoppm > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+            pdftoppm -png -r 110 -f 1 -l 1 -singlefile ../../attestati/attestato.pdf ../../attestati/attestato-pagina1 || echo "::warning::pdftoppm non ha reso il PDF dell'attestato"
+          fi
+          cat ../../attestati/esito.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $rc
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attestati
+          path: attestati/
+          retention-days: 14
+          if-no-files-found: ignore

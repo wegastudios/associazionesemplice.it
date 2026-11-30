@@ -150,3 +150,6 @@ Attestati.php
 AttestatoRules.php
 Signatures.php
 SignatureImage.php
+AttestatoPdf.php
+AttestatoDownload.php
+Frontend/AttestatiFront.php
