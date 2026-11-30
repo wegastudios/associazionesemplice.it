@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Ledger\FundService;
@@ -13,6 +14,7 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 
 // Moneta interna nei fondi (passo E6 = D7): la quota del referente di un mese pagato in moneta si accantona in moneta,
@@ -74,7 +76,8 @@ it('chiudendo l\'iscrizione il mese pagato in moneta torna e la quota del refere
         $id = (string) $funds->openId($this->yoga->id);
         expect($funds->coins($id))->toBe(3);
 
-        app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-02');
+        // Iscrizione cancellata prima di marzo (come fa la cancellazione di un'iscrizione non frequentata).
+        Event::dispatch(new EnrollmentClosed($this->yoga->id, $this->anna->id, '2026-02'));
         expect($funds->coins($id))->toBe(0)
             ->and(DB::table('app.fund_entries')->where('kind', 'release')->value('note'))->toBe('Annullo dell\'accantonamento: iscrizione cancellata (mese pagato in AssoCrediti)');
     });
