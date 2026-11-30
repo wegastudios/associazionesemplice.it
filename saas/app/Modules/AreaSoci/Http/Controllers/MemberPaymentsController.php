@@ -11,6 +11,9 @@ use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgDonations;
+use App\Modules\Crediti\Contracts\CourseCoins;
+use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +35,8 @@ final readonly class MemberPaymentsController
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
         private OrgDonations $donations,
+        private CourseCoins $courseCoins,
+        private Credits $credits,
     ) {}
 
     public function index(): Response
@@ -42,6 +47,7 @@ final readonly class MemberPaymentsController
             'providers' => $this->payments->providers(),
             'dues' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->dues($this->current->ids())),
             // Voci da scegliere, non dovute (pacchetti della moneta interna): a parte, non spuntate.
+            'coins' => $this->coins(),
             'choices' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->choices($this->current->ids())),
             'history' => array_map(static fn (array $p): array => [
                 'id' => $p['id'], 'date' => date('d/m/Y', (int) strtotime($p['created_at'])), 'amount' => Money::format($p['amount_cents']),
@@ -49,6 +55,49 @@ final readonly class MemberPaymentsController
                 'items' => implode(', ', array_column($p['items'], 'label')),
             ], array_slice($this->payments->list($this->current->ids()), 0, 20)),
         ]);
+    }
+
+    /**
+     * «Oppure paga in …»: i mesi dei corsi che chi è entrato può pagare nella moneta interna, con il saldo.
+     *
+     * @return array{plural: string, balance: int, balance_label: string, months: list<array<string, mixed>>}|null
+     */
+    private function coins(): ?array
+    {
+        $m = $this->current->require();
+        $months = $this->courseCoins->payable($this->current->ids(), $m['person']);
+        if ($months === []) {
+            return null;
+        }
+        $name = $this->credits->coinName();
+        $balance = $this->credits->balance($m['person']);
+
+        return ['plural' => $name->plural, 'balance' => $balance, 'balance_label' => $name->n($balance), 'months' => array_map(static fn (array $x): array => $x + [
+            'label' => $x['activity'].' — '.ucfirst(self::monthLabel($x['month'])), 'due_label' => Money::format($x['due']), 'credits_label' => $name->n($x['credits']),
+        ], $months)];
+    }
+
+    private static function monthLabel(string $ym): string
+    {
+        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+        return $names[(int) substr($ym, 5, 2) - 1].' '.substr($ym, 0, 4);
+    }
+
+    /** Paga un mese di corso nella moneta interna (dal saldo di chi è entrato). */
+    public function payMonthInCoins(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'activity_id' => ['required', 'uuid'], 'person_id' => ['required', 'uuid'], 'month' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+        ]));
+        // Chi può pagare per chi lo decide il servizio: chi paga è sempre chi è entrato.
+        try {
+            $n = $this->courseCoins->pay(Input::string($data, 'activity_id'), Input::string($data, 'person_id'), Input::string($data, 'month'), $this->current->require()['person'], null);
+        } catch (CreditError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Pagato con '.$this->credits->coinName()->n($n).'.');
     }
 
     public function checkout(Request $request): SymfonyResponse

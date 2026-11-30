@@ -141,3 +141,27 @@ it('ricarica online: i pacchetti sono voci da scegliere, non dovute; all\'incass
         expect($dues->choices([$this->anna->id]))->toBe([]);
     });
 });
+
+it('la moneta c\'è solo nei piani Media e Grande, come i due Pro del plugin', function (): void {
+    $plan = function (?string $plan): void {
+        app()->instance(Entitlements::class, new class($plan) implements Entitlements
+        {
+            public function __construct(private ?string $plan) {}
+
+            public function for(string $orgId): OrgEntitlements
+            {
+                return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null, null, $this->plan);
+            }
+        });
+    };
+    $this->orgContext()->run($this->org->id, function () use ($plan): void {
+        $plan('piccola');
+        expect(app(CreditService::class)->enabled())->toBeFalse();
+        $plan('media');
+        expect(app(CreditService::class)->enabled())->toBeTrue();
+        $plan('grande');
+        expect(app(CreditService::class)->enabled())->toBeTrue();
+        $plan(null);
+        expect(app(CreditService::class)->enabled())->toBeTrue();
+    });
+});

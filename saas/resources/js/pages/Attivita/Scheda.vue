@@ -53,6 +53,7 @@ const removeTrial = (t) => window.confirm(`Togliere la prova del ${t.label} di $
 const approveRequest = (r) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/approva`, {}, { preserveScroll: true });
 const approveGroup = (g) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/gruppo/${g}/approva`, {}, { preserveScroll: true });
 const rejectRequest = (r) => window.confirm(`Rifiutare la richiesta di ${r.name}? Chi l'ha fatta riceve un'email.`) && router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/rifiuta`, {}, { preserveScroll: true });
+const payCoins = (e, c) => router.post('/gestionale/crediti/mese', { activity_id: props.activity.id, person_id: e.person_id, payer_id: e.person_id, month: c.month }, { preserveScroll: true });
 const unenroll = (e) => window.confirm(`Chiudere l'iscrizione di ${e.name ?? 'questa persona'}? I pagamenti già registrati restano in prima nota.`) && router.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${e.person_id}/chiudi`, {}, { preserveScroll: true });
 
 const paying = ref(null);
@@ -228,6 +229,7 @@ const label = 'space-y-1 text-sm';
                             <span :class="['rounded px-2 py-0.5', e.regular ? 'bg-salvia/15' : 'bg-danger/15 text-danger']">{{ e.regular ? 'in regola' : 'da versare ' + e.balance_label.replace('-', '') }}</span>
                             <span class="text-muted">dovuto {{ e.due }} · versato {{ e.paid }}</span>
                             <span v-if="e.paid_by" class="text-muted">· iscritto da un altro socio: {{ e.paid_by }}</span>
+                            <button v-for="c in e.coin_months ?? []" :key="c.month" type="button" class="text-accent hover:underline" @click="payCoins(e, c)">{{ c.label }}</button>
                             <span class="ml-auto flex gap-3">
                                 <button v-if="canEdit && canAccounting && !activity.archived" type="button" class="font-semibold text-accent hover:underline" @click="startPay(e)">Incassa</button>
                                 <button v-if="canEdit && e.active" type="button" class="text-danger hover:underline" @click="unenroll(e)">Chiudi l'iscrizione</button>

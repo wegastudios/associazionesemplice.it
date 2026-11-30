@@ -5,11 +5,14 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean, canSell: Boolean,
-    packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] } });
+    packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] },
+    rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true }) }, rules_draft: { type: String, default: '' } });
 const page = usePage();
 const error = computed(() => page.props.errors?.credits ?? null);
 
 const name = useForm({ singular: props.saved_name.singular, plural: props.saved_name.plural });
+const rules = useForm({ ...props.rules });
+const saveRules = () => rules.put('/gestionale/crediti/regole', { preserveScroll: true });
 const packs = useForm({ packs: props.packs_text });
 const sale = useForm({ person_id: '', credits: '', account_id: props.accounts[0]?.id ?? '', method: '' });
 const sell = () => sale.post('/gestionale/crediti/vendita', { preserveScroll: true, onSuccess: () => sale.reset('person_id', 'credits') });
@@ -28,6 +31,21 @@ const label = 'space-y-1 text-sm';
             <Link v-if="canSell" href="/gestionale/crediti/incasso" class="btn btn-primary">Incasso in {{ coin.plural }}</Link></div>
         <p class="mb-4 text-sm text-muted">Il socio compra pacchetti di {{ coin.plural }} e li spende nelle risorse e nelle attività che li accettano, anche dal vivo con un QR. In circolazione: <span class="font-semibold">{{ outstanding }}</span>. Quando vendi un pacchetto l'incasso entra in prima nota; quando il socio li spende la prima nota non cambia.</p>
         <p v-if="error" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
+
+        <section v-if="canAdmin" class="card mb-6 p-4 sm:p-5" aria-labelledby="rules-title">
+            <h2 id="rules-title" class="mb-2 text-lg font-bold">Regole dei corsi in {{ coin.plural }}</h2>
+            <form class="space-y-2 text-sm" @submit.prevent="saveRules">
+                <label class="flex items-center gap-2"><input v-model="rules.months" type="checkbox" /> Il mese di un corso si può pagare in {{ coin.plural }}</label>
+                <label class="flex items-center gap-2"><input v-model="rules.refund_in_coins" type="checkbox" /> Lezioni annullate e iscrizioni cancellate restituiscono {{ coin.plural }}</label>
+                <label class="flex items-center gap-2"><input v-model="rules.for_minors" type="checkbox" /> Il genitore può pagare in {{ coin.plural }} per il figlio minorenne</label>
+                <p class="text-muted">Spegnere una scelta vale da quel momento: quanto è già stato pagato in {{ coin.plural }} resta com'è. Con la restituzione spenta, per un'iscrizione cancellata la segreteria restituisce gli euro.</p>
+                <button type="submit" class="btn btn-secondary" :disabled="rules.processing">Salva le regole</button>
+            </form>
+            <details class="mt-4"><summary class="cursor-pointer font-semibold">Regolamento {{ coin.plural }} (bozza)</summary>
+                <p class="my-2 text-sm text-muted">Un testo di partenza con il nome della moneta e le scelte di adesso: copialo, adattalo e fallo approvare prima di pubblicarlo. Il programma non lo pubblica da solo.</p>
+                <textarea :value="rules_draft" readonly rows="14" aria-label="Bozza del regolamento" class="field font-mono text-xs"></textarea>
+            </details>
+        </section>
 
         <section v-if="canAdmin" class="card mb-6 p-4 sm:p-5" aria-labelledby="name-title">
             <h2 id="name-title" class="mb-1 text-lg font-bold">Nome della moneta</h2>
