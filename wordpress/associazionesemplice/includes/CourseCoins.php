@@ -141,6 +141,9 @@ final class CourseCoins {
 				$pid = (int) $p['id'];
 				$db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'activities' ) . ' WHERE id = %d FOR UPDATE', $aid ) ); // come gli incassi: prima il corso, poi la persona
 				$acts = Plugin::activities();
+				if ( CourseMonths::applies( $a ) ) { // corso a lezioni: come il primo incasso in euro, il pagamento fissa le lezioni del mese (una lezione annullata dopo si restituisce)
+					CourseMonths::fix( $a, $month, 'payment' );
+				}
 				$due  = $acts->course_month_fee( $a, $p, $month );
 				$left = $acts->enrollment_left( $aid, $pid, $month );
 				if ( null === $left || $due <= 0 ) {

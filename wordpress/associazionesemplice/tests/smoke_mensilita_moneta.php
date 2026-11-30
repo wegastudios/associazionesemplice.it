@@ -284,7 +284,7 @@ $cm_bp = Credits::balance( $cm_kp );
 $cm_bf = $cm_ff();
 \AssociazioneSemplice\LessonExceptions::cancel( $cm_k, '2031-06-10' );
 $cm_er = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d AND lesson_date = %s', $cm_k, $cm_kp, '2031-06-10' ), ARRAY_A );
-asem_ok( $cm_bp === Credits::balance( $cm_kp ) && $cm_er && 1000 === \AssociazioneSemplice\CourseCredits::available( $cm_er ) && $cm_bf === $cm_ff(), 'moneta: (b) spenta, la lezione annullata non restituisce moneta: 10,00 restano a favore in euro' );
+asem_ok( $cm_bp === Credits::balance( $cm_kp ) && $cm_er && 1000 === \AssociazioneSemplice\CourseCredits::available( $cm_er ) && $cm_bf === $cm_ff(), 'moneta: (b) spenta, la lezione annullata non restituisce moneta: 10,00 restano a favore in euro (saldo ' . $cm_bp . ' → ' . Credits::balance( $cm_kp ) . ', riga ' . ( $cm_er ? 'sì, a favore ' . \AssociazioneSemplice\CourseCredits::available( $cm_er ) : 'no' ) . ', fondo ' . wp_json_encode( $cm_bf ) . ' → ' . wp_json_encode( $cm_ff() ) . ')' );
 $cm_b1 = (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' );
 asem_ok( 1000 === \AssociazioneSemplice\CourseCredits::refund( (int) $cm_er['id'], $cm_k, (int) $cm_cash['id'], '', '2031-05-02' ) && $cm_b1 - 1000 === (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' ), 'moneta: la segreteria restituisce i 10,00 in euro, in prima nota' );
 $cm_rq = $cm_man();

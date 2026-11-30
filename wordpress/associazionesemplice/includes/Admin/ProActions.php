@@ -378,7 +378,7 @@ final class ProActions {
 			throw new \InvalidArgumentException( 'Aggiorna Associazione Semplice per usare questa funzione.' );
 		}
 		if ( ! Edition::has( 'credits' ) ) {
-			throw new \InvalidArgumentException( Edition::missing_message( 'credits' ) );
+			throw new \InvalidArgumentException( Edition::missing_message( 'credits' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		$id    = (int) ( $p['id'] ?? 0 );
 		$coins = (int) ( $p['coins'] ?? 0 );
