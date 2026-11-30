@@ -59,8 +59,9 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       const wide = over > 0 ? await page.evaluate(() => { // chi esce dalla pagina: i primi tre elementi, per sapere cosa sistemare
         const cw = document.documentElement.clientWidth;
-        return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > cw + 1).slice(-3)
-          .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right)).join(', ');
+        const out = (e) => e.getBoundingClientRect().right > cw + 1 && getComputedStyle(e).position !== 'fixed' && !e.closest('#wpadminbar');
+        return [...document.querySelectorAll('body *')].filter((e) => out(e) && !(e.parentElement && out(e.parentElement))).slice(0, 4)
+          .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right) + (e.name ? '[name=' + e.name + ']' : '') + ' «' + (e.innerText || e.value || '').trim().slice(0, 40) + '» in ' + ((e.closest('[id]') || {}).id || '?')).join('; ');
       }) : '';
       ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px${wide ? ': ' + wide : ''}`);
       const el = sel ? page.locator(sel).first() : null;
@@ -124,6 +125,12 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     ok('impostazioni: modello del testo, riga in fondo e firma del presidente', settText.includes('Testo di partenza') && settText.includes('Riga in fondo') && settText.includes('Firma del presidente') && (await page.locator(sett + ' img[alt]').count()) >= 1, settText.slice(0, 200));
     await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma');
     ok('scheda della persona: la firma caricata dall\'istruttore, con caricamento e cancellazione', (await page.locator('#asem-firma img').count()) === 1 && (await page.locator('#asem-firma input[type="file"]').count()) === 1);
+    // Misura di confronto (non è un controllo): la scheda di una persona senza il riquadro della firma, a 375 px
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(admin('page=asem-person&id=' + data.mem_id), { waitUntil: 'load' });
+    await page.waitForTimeout(400);
+    lines.push(`- misura: scheda di una persona senza firma a 375px, scorrimento orizzontale ${await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)}px (riquadro della firma: ${(await page.locator('#asem-firma').count()) ? 'sì' : 'no'})`);
+    await page.setViewportSize({ width: 1440, height: 900 });
     const panel = admin('page=asem-attestati&activity_id=' + data.course);
     await page.goto(admin('page=asem-attendance&activity=' + data.course), { waitUntil: 'load' });
     ok('registro presenze: c\'è il pulsante degli attestati', (await page.locator('a.asem-attestati-link').count()) === 1);

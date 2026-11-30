@@ -197,7 +197,7 @@ final class AttestatiPanels {
 			echo '<p class="description">' . esc_html( Texts::t( SignatureActions::OFFICERS_NOTE ) ) . '</p>';
 			return;
 		}
-		echo '<p><input type="file" name="file" form="' . esc_attr( $up ) . '" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required> '
+		echo '<p><input type="file" name="file" form="' . esc_attr( $up ) . '" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="max-width:100%" required> '
 			. '<button class="button" form="' . esc_attr( $up ) . '">' . esc_html( Texts::t( 'Carica e guarda l\'anteprima' ) ) . '</button>';
 		if ( $has ) {
 			echo ' <button class="button-link-delete" form="' . esc_attr( $del ) . '" data-confirm="' . esc_attr( Texts::t( 'Eliminare la firma? Gli attestati futuri usciranno senza.' ) ) . '">' . esc_html( Texts::t( 'Elimina la firma' ) ) . '</button>';

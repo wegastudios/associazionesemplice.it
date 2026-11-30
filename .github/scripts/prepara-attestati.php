@@ -108,6 +108,7 @@ echo wp_json_encode(
 		'ins'       => array( 'login' => 'attestati.istruttore', 'pass' => $pw['ins'] ),
 		'emp'       => array( 'login' => 'attestati.dipendente', 'pass' => $pw['emp'] ),
 		'course'    => $c,
+		'mem_id'    => $mem,
 		'ins_id'    => $ins,
 		'pres_id'   => (int) $pres['id'],
 		'mail_hook' => $mu_ok,
