@@ -36,6 +36,7 @@ use Throwable;
  * all'ultimo mese frequentato (o si segnano cancellate se non è stato frequentato niente).
  *
  * @phpstan-import-type Context from Fruition
+ *
  * @phpstan-type Income array{id: string, date: string, fiscal_year: int, cents: int, refunded: int, person_id: string|null, payer_id: string|null, month: string|null, account_id: string, method: string, vat_rate: int|null, receipt_id: string|null}
  * @phpstan-type Plan array{income: Income, session: string|null, fruited: bool, refund: int}
  * @phpstan-type Preview array{name: string, sessions: int, bookings: int, enrollments: int, refund_count: int, refund_cents: int, partial_count: int, partial_cents: int, void_count: int, void_cents: int, kept_count: int, kept_cents: int, expense_count: int, expense_cents: int, favor_cents: int, can_void: bool, recipients: int, blockers: list<string>}
