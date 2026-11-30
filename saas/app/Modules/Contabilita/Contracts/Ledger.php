@@ -80,6 +80,13 @@ interface Ledger
     public function activityIncomes(string $activityId, ?string $personId = null, ?array $transactionIds = null): array;
 
     /**
+     * Uscite non stornate di un'attività, con l'incasso che restituiscono (refund_of) se è una restituzione.
+     *
+     * @return list<array{id: string, fiscal_year: int, cents: int, refund_of: string|null}>
+     */
+    public function activityExpenses(string $activityId): array;
+
+    /**
      * I movimenti non stornati di una ricevuta (per sapere se annullarne uno annulla anche altri).
      *
      * @return list<string>
