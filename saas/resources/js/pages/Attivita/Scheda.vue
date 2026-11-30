@@ -311,7 +311,7 @@ const label = 'space-y-1 text-sm';
 
             <section v-if="activity.kind === 'course' && activity.lessons_card" class="mt-6 card p-4 sm:p-5" aria-labelledby="lessons-title">
                 <h2 id="lessons-title" class="mb-1 text-lg font-bold">Date delle lezioni</h2>
-                <p v-if="activity.months_card" class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario e le presenze seguono. Nei mesi non ancora fissati il dovuto segue le lezioni; in un mese già fissato chi aveva già pagato ha l'importo della lezione a favore.</p>
+                <p v-if="activity.months_card" class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario e le presenze seguono. Nei mesi non ancora fissati il dovuto segue le lezioni; in un mese già fissato chi aveva già pagato ha a favore l'importo della lezione.</p>
                 <p v-else class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario, le presenze e i promemoria seguono. I contributi non cambiano.</p>
                 <p v-if="!activity.lessons_card.lessons.length" class="text-sm text-muted">Nessuna lezione nei prossimi 60 giorni.</p>
                 <ul class="divide-y divide-line text-sm">
