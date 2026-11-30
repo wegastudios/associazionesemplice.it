@@ -375,7 +375,8 @@ final readonly class ActivitiesController
             'vat_rate' => $vatRate,
             // Prova gratuita e primo mese in proporzione: solo per i corsi (per gli altri restano i valori di partenza).
             'trial_days' => Input::string($data, 'kind') === ActivityKind::Course->value && is_numeric($data['trial_days'] ?? null) ? (int) $data['trial_days'] : 0,
-            'first_month' => Input::optionalString($data, 'first_month') ?? 'share',
+            // Senza scelta (vecchi moduli) resta il mese intero; il modulo propone «in proporzione» per i corsi nuovi.
+            'first_month' => Input::optionalString($data, 'first_month') ?? 'full',
         ];
     }
 
