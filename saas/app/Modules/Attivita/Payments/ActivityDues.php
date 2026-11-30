@@ -11,6 +11,7 @@ use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -67,7 +68,7 @@ final readonly class ActivityDues implements PayableDues
                         if ($m['missing'] > 0 && $mineToPay) {
                             $who = $payer === null ? $s['name'] : $s['name'].', '.$this->activities->otherMemberLabel($s['person_id']);
                             $out[] = ['key' => 'm:'.$a->id.':'.$s['person_id'].':'.$m['month'], 'person_id' => $payer ?? $s['person_id'], 'group' => 'Corsi',
-                                'label' => $a->name.' · '.ActivityService::monthLabel($m['month']).' · '.$who, 'amount_cents' => $m['missing'],
+                                'label' => $a->name.' · '.ActivityService::monthLabel($m['month']).self::lessonsText($a, $e, $m['month'], $s['fee']).' · '.$who, 'amount_cents' => $m['missing'],
                                 'donation' => $this->activities->paysAsDonation($s['person_id'])];
                         }
                     }
@@ -166,6 +167,17 @@ final readonly class ActivityDues implements PayableDues
         } catch (Throwable $e) {
             report($e); // l'incasso è registrato: un errore di posta non lo annulla
         }
+    }
+
+    /** Corsi a lezioni: « (N lezioni)» accanto al mese, come nel plugin. */
+    private static function lessonsText(Activity $a, Enrollment $e, string $month, int $fee): string
+    {
+        if (! CourseMonths::applies($a)) {
+            return '';
+        }
+        $n = app(CourseMonths::class)->due($a, $e, $month, $fee)['lessons'];
+
+        return ' ('.$n.($n === 1 ? ' lezione)' : ' lezioni)');
     }
 
     private static function str(mixed $v): string

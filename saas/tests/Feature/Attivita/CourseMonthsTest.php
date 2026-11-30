@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -71,5 +72,12 @@ it('servono i giorni delle lezioni, e con incassi il modo di pagare non cambia',
         app(ActivityService::class)->collect($this->yoga->id, $this->anna->id, Account::query()->sole()->id, '2026-03-02', ['2026-03'], 1000);
         expect(fn () => app(ActivityService::class)->save($this->yoga->id, $base + ['billing' => 'monthly', 'weekdays' => [1, 3]]))->toThrow(ActivityError::class, 'Ci sono già incassi su questo corso');
         expect(DB::table('app.activities')->where('id', $this->yoga->id)->value('billing'))->toBe('lessons');
+    });
+});
+
+it('nei dovuti il mese di un corso a lezioni dice quante lezioni', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $label = collect(app(ActivityDues::class)->dues([$this->anna->id]))->firstWhere('key', 'm:'.$this->yoga->id.':'.$this->anna->id.':2026-03')['label'] ?? '';
+        expect($label)->toContain('marzo 2026 (9 lezioni)');
     });
 });

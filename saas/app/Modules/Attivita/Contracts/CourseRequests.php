@@ -10,7 +10,7 @@ namespace App\Modules\Attivita\Contracts;
  * altro socio adulto ne paga il primo mese; l'altro socio può ritirarsi. Vedi Attivita\Services\CourseRequestService.
  *
  * @phpstan-type Selection array{me: bool, people: list<string>, new_guests: list<array{first: string, last: string, phone: string, email: string}>, others: list<array{last: string, card: string}>}
- * @phpstan-type Course array{id: string, name: string, fee: string, guest_fee: string, share: bool, people: list<array{id: string, name: string, me: bool, state: string|null}>}
+ * @phpstan-type Course array{id: string, name: string, fee: string, guest_fee: string, lessons_text: string|null, share: bool, people: list<array{id: string, name: string, me: bool, state: string|null}>}
  */
 interface CourseRequests
 {
