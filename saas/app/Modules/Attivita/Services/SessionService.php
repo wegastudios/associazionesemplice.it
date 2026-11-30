@@ -77,6 +77,21 @@ final readonly class SessionService
         return $card === null ? $p['name'] : 'socio con tessera n. '.$card;
     }
 
+    /**
+     * Come si chiama chi partecipa nel riepilogo di chi paga (area soci, quote, email): per un altro socio adulto nome e
+     * cognome e «socio con tessera n. …» (consulenti, 27/11/2026). Le ricevute restano con la sola tessera (participantLabel).
+     */
+    public function payerLabel(SessionBooking $b): string
+    {
+        $p = $this->person($b->person_id);
+        if ($p === null || ! $this->forAnotherMember($b)) {
+            return $this->participantLabel($b);
+        }
+        $card = $this->groupPeople->cardOf($b->person_id);
+
+        return $p['name'].($card === null ? '' : ', socio con tessera n. '.$card);
+    }
+
     /** Prenotata da un altro socio per un socio che non è un suo minore (dal plugin, booked_by_other_member senza la conferma). */
     public function forAnotherMember(SessionBooking $b): bool
     {

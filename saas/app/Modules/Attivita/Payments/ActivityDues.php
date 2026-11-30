@@ -70,7 +70,7 @@ final readonly class ActivityDues implements PayableDues
             $due = $b->fee_due_cents - ($paid[$b->id] ?? 0);
             if ($due > 0) {
                 $date = $b->getAttribute('session_date');
-                $who = $b->booked_by !== null ? $this->sessions->participantLabel($b) : trim(self::str($b->getAttribute('first_name')).' '.self::str($b->getAttribute('last_name')));
+                $who = $b->booked_by !== null ? $this->sessions->payerLabel($b) : trim(self::str($b->getAttribute('first_name')).' '.self::str($b->getAttribute('last_name')));
                 $out[] = ['key' => 'b:'.$b->id, 'person_id' => $b->debtor(), 'group' => 'Eventi',
                     'label' => self::str($b->getAttribute('activity_name')).' · '.(is_string($date) ? date('d/m/Y', (int) strtotime($date)) : '').' · '.$who, 'amount_cents' => $due,
                     'donation' => $this->activities->paysAsDonation($b->person_id)];

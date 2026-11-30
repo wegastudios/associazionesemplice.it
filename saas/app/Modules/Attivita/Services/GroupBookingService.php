@@ -76,7 +76,8 @@ final readonly class GroupBookingService implements GroupBookings
             $lines[] = ['label' => trim($g['first'].' '.$g['last']).' (ospite)', 'cents' => $this->sessions->previewFee($activity, true)];
         }
         foreach ($sel['others'] as $o) {
-            $lines[] = ['label' => 'socio con tessera n. '.trim($o['card']), 'cents' => $this->sessions->previewFee($activity, false)];
+            // Cognome come l'ha scritto chi prenota, mai quello vero: il riepilogo non rivela se la tessera esiste.
+            $lines[] = ['label' => trim($o['last']).' (socio con tessera n. '.trim($o['card']).')', 'cents' => $this->sessions->previewFee($activity, false)];
         }
 
         return ['lines' => $lines, 'total' => (int) array_sum(array_column($lines, 'cents'))];
@@ -239,7 +240,7 @@ final readonly class GroupBookingService implements GroupBookings
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
             $actor = $this->connection()->table('app.people')->where('id', $actorId)->first(['first_name', 'last_name', 'email']);
             $actorName = trim((is_string($actor->first_name ?? null) ? $actor->first_name : '').' '.(is_string($actor->last_name ?? null) ? $actor->last_name : ''));
-            $names = array_map(fn (SessionBooking $b): string => $b->person_id === $actorId ? 'te' : $this->sessions->participantLabel($b), $bookings);
+            $names = array_map(fn (SessionBooking $b): string => $b->person_id === $actorId ? 'te' : $this->sessions->payerLabel($b), $bookings);
             $email = is_string($actor->email ?? null) ? $actor->email : '';
             if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
                 Notification::route('mail', $email)->notify(new GroupBookingNotification('Prenotazione: '.$activity->name, 'Ciao '.(is_string($actor->first_name ?? null) ? $actor->first_name : '').',', [

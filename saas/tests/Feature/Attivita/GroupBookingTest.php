@@ -47,7 +47,7 @@ it('riepilogo e conferma: io, un ospite nuovo e un altro socio, tutti a carico d
         $sel = groupSel(['new_guests' => [['first' => 'Gino', 'last' => 'Verdi', 'phone' => '333 1234567', 'email' => '']], 'others' => [['last' => 'damico', 'card' => '22']]]);
 
         $p = $g->preview($this->sid, $this->anna->id, $sel, '10.0.0.1');
-        expect(array_column($p['lines'], 'label'))->toBe(['Io', 'Gino Verdi (ospite)', 'socio con tessera n. 22'])
+        expect(array_column($p['lines'], 'label'))->toBe(['Io', 'Gino Verdi (ospite)', 'damico (socio con tessera n. 22)'])
             ->and($p['total'])->toBe(1500 + 2000 + 1500);
 
         expect($g->confirm($this->sid, $this->anna->id, $sel, '10.0.0.1', $p['total']))->toBe(3);
@@ -119,7 +119,7 @@ it('l\'altro socio conferma: la prenotazione è sua, il contributo resta a chi l
         $g->confirm($this->sid, $this->anna->id, $sel, '10.0.0.5', 1500);
         $b = SessionBooking::query()->where('person_id', $this->bruno->id)->sole();
         expect($m->bookedForOthers($this->anna->id))->toHaveCount(1)
-            ->and($m->bookedForOthers($this->anna->id)[0]['who'])->toBe('socio con tessera n. 22');
+            ->and($m->bookedForOthers($this->anna->id)[0]['who'])->toBe("D'Àmico Bruno, socio con tessera n. 22");
 
         $m->cancelForOther($b->id, $this->anna->id);
         expect($b->fresh()?->status)->toBe('cancelled');

@@ -239,7 +239,7 @@ final readonly class MemberActivitiesService implements MemberActivities
             $start = $b->getAttribute('start_time');
             $name = $b->getAttribute('activity_name');
             $out[] = ['booking_id' => $b->id, 'activity' => is_string($name) ? $name : '', 'date' => is_string($date) ? substr($date, 0, 10) : '',
-                'start' => is_string($start) && $start !== '' ? substr($start, 0, 5) : null, 'who' => $this->sessions->participantLabel($b), 'fee' => $b->fee_due_cents];
+                'start' => is_string($start) && $start !== '' ? substr($start, 0, 5) : null, 'who' => $this->sessions->payerLabel($b), 'fee' => $b->fee_due_cents];
         }
 
         return $out;
