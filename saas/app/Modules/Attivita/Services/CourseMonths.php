@@ -167,7 +167,7 @@ final readonly class CourseMonths
             $v = get_object_vars($r);
             if (is_string($v['person_id'] ?? null)) {
                 $old[$v['person_id']] = ['price' => is_numeric($v['price_cents'] ?? null) ? (int) $v['price_cents'] : 0,
-                    'lessons' => is_numeric($v['lessons'] ?? null) ? (int) $v['lessons'] : 0, 'due' => is_numeric($v['due_cents'] ?? null) ? (int) $v['due_cents'] : 0];
+                    'due' => (is_numeric($v['due_cents'] ?? null) ? (int) $v['due_cents'] : 0) - app(LessonCreditService::class)->reduction($a->id, $v['person_id'], $month)];
             }
         }
         $after = $this->connection()->transaction(function () use ($a, $month): array {
@@ -185,9 +185,10 @@ final readonly class CourseMonths
         $this->audit->record('course.month_recalculated', 'app.activities', $a->id, ['month' => $month, 'before' => count($before), 'after' => count($after)]);
         foreach (Enrollment::query()->where('activity_id', $a->id)->whereIn('person_id', array_keys($old))->get() as $e) {
             $was = $old[$e->person_id];
-            $now = $this->due($a, $e, $month, $was['price']);
-            if ($now['due'] !== $was['due']) {
-                app(LessonCreditService::class)->mailMonthChanged($a, $e->person_id, $month, $now['due'] - $was['due'], $now['lessons'] - $was['lessons']);
+            // Il dovuto effettivo, tolte le lezioni annullate: chi aveva già avuto l'email dell'annullo non ne riceve un'altra.
+            $now = $this->due($a, $e, $month, $was['price'])['due'] - app(LessonCreditService::class)->reduction($a->id, $e->person_id, $month);
+            if ($now !== $was['due']) {
+                app(LessonCreditService::class)->mailMonthChanged($a, $e->person_id, $month, $now - $was['due'], $was['price'] > 0 ? intdiv($now - $was['due'], $was['price']) : 0);
             }
         }
 
