@@ -57,7 +57,7 @@ $aa_mk = function ( string $first, string $last, array $extra = array() ) use ( 
 	$aa_peo->set_membership( $id, Settings::membership_year()->label(), true );
 	return $id;
 };
-$aa_ins = $aa_mk( 'Ivo', 'Firmatarioarea' ); // un socio ordinario: può avere una carica (la prova del vicepresidente)
+$aa_ins = $aa_mk( 'Ivo', 'Firmatarioarea', array( 'type' => 'volunteer' ) );
 $aa_m   = $aa_mk( 'Marta', 'Sociaattestato' );
 $aa_o   = $aa_mk( 'Otto', 'Altrosocioarea' );
 $aa_g   = $aa_mk( 'Gina', 'Genitorearea', array( 'birth_date' => '1980-01-01' ) );
@@ -210,14 +210,26 @@ if ( SignatureImage::gd_available() ) {
 	$aa_fs = AttestatiFront::section_signature( $aa_peo->get( $aa_ins ) );
 	asem_ok( 2 === substr_count( $aa_fs, 'action=asem_front_signature_image' ) && false === strpos( $aa_fs, 'data:image' ) && false !== strpos( $aa_fs, 'asem_front_signature_delete' ) && false !== strpos( $aa_fs, 'data-confirm=' ) && '' !== AttestatiFront::image_bytes( 'saved' ), 'la mia firma: su fondo bianco e trasparente, «Elimina» con la conferma' );
 	asem_ok( 1 === substr_count( AttestatoPdf::for_record( (int) $aa_rec['id'] )['pdf'], '/SMask' ), 'la mia firma: compare sull\'attestato' );
-	// Stessa regola della scheda della persona: il vicepresidente (o il presidente) cambia la propria firma da «La mia firma»
+	// Stessa regola della scheda della persona: il presidente (in carica) cambia la propria firma da «La mia firma»
 	wp_set_current_user( 1 );
-	$aa_peo->set_board_role( $aa_ins, 'vice_president' );
-	wp_set_current_user( $aa_u[ $aa_ins ] );
-	$aa_tok = AttestatiFront::preview_store( $aa_ins, $aa_prev );
-	asem_ok( \AssociazioneSemplice\Admin\SignatureActions::can_change( $aa_ins ) && false !== strpos( AttestatiFront::do_signature_save( array( 'k' => $aa_tok ) ), 'Firma salvata' ), 'la mia firma: il vicepresidente cambia la propria firma, d\'accordo con la regola della scheda' );
+	$aa_old = Attestati::president();
+	if ( $aa_old ) {
+		$aa_peo->set_board_role( (int) $aa_old['id'], null );
+	}
+	$aa_pr = $aa_mk( 'Pia', 'Presidentearea' );
+	$aa_peo->set_board_role( $aa_pr, 'president' );
+	$aa_upr = (int) $aa_peo->ensure_user( $aa_pr );
+	Attestati::set_settings( $aa_c, array( 'enabled' => 1, 'signers' => 'both', 'min_pct' => 75 ) );
+	wp_set_current_user( $aa_upr );
+	$aa_tok = AttestatiFront::preview_store( $aa_pr, $aa_prev );
+	asem_ok( AttestatiFront::is_signer( $aa_pr ) && \AssociazioneSemplice\Admin\SignatureActions::can_change( $aa_pr ) && false !== strpos( AttestatiFront::do_signature_save( array( 'k' => $aa_tok ) ), 'Firma salvata' ) && Signatures::has( $aa_pr ), 'la mia firma: il presidente cambia la propria firma, d\'accordo con la regola della scheda' );
 	wp_set_current_user( 1 );
-	$aa_peo->set_board_role( $aa_ins, null );
+	Signatures::delete( $aa_pr );
+	$aa_peo->set_board_role( $aa_pr, null );
+	if ( $aa_old ) { // il presidente delle prove di prima torna com'era, senza passare dai controlli della carica
+		$wpdb->update( Db::t( 'people' ), array( 'board_role' => 'president' ), array( 'id' => (int) $aa_old['id'] ) );
+	}
+	Attestati::set_settings( $aa_c, array( 'enabled' => 1, 'signers' => 'staff', 'min_pct' => 75 ) );
 	wp_set_current_user( $aa_u[ $aa_ins ] );
 	asem_ok( false !== strpos( AttestatiFront::do_signature_delete( array() ), 'Firma eliminata' ) && ! Signatures::has( $aa_ins ) && null !== asem_throws( function () { AttestatiFront::do_signature_delete( array() ); } ), 'la mia firma: eliminata (e non due volte)' );
 	asem_ok( in_array( 'signature.deleted', array_column( Audit::recent( 5 ), 'action' ), true ), 'la mia firma: caricamento ed eliminazione nel registro delle azioni' );
