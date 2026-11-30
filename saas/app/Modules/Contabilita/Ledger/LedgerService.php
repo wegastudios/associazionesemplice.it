@@ -8,6 +8,8 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\AccountType;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\FundRules;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -95,6 +97,9 @@ final readonly class LedgerService implements Ledger
                 foreach ($ids as $id) {
                     ReceiptHold::note($id);
                 }
+            }
+            if ($income->activityId !== null) {
+                $this->accrueFunds($income->activityId, $ids, $lines, $income->date);
             }
             $this->audit->record('ledger.income', 'app.transactions', $ids[0], [
                 'lines' => count($ids),
@@ -561,6 +566,31 @@ final readonly class LedgerService implements Ledger
             'receipt_id' => is_string($r->receipt_id ?? null) ? $r->receipt_id : null,
             'voided' => ($r->voided_at ?? null) !== null,
         ])->all());
+    }
+
+    /**
+     * La parte di ogni riga di un incasso dell'attività che va nel fondo del referente (passo E2), nella stessa operazione.
+     * Con i fondi spenti, o senza regola, non scrive niente.
+     *
+     * @param  list<string>  $ids
+     * @param  list<IncomeLine>  $lines
+     */
+    private function accrueFunds(string $activityId, array $ids, array $lines, string $date): void
+    {
+        $funds = app(FundService::class);
+        if (! $funds->enabled() || ! app()->bound(FundRules::class)) {
+            return;
+        }
+        $rule = app(FundRules::class)->ruleFor($activityId);
+        if ($rule === null) {
+            return;
+        }
+        foreach ($lines as $i => $line) {
+            $cents = FundShare::cents($rule['mode'], $rule['value'], $line->amountCents);
+            if ($cents > 0 && isset($ids[$i])) {
+                $funds->shareToFund($funds->openFor($activityId, $rule['name'], $rule['person_id']), $cents, $date, $ids[$i], 'Parte del pagamento');
+            }
+        }
     }
 
     public function activityPayments(string $activityId): array

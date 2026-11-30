@@ -5,14 +5,14 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, funds: Boolean,
 });
 
 const a = props.activity ?? {};
 const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
-    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', weekdays: a.weekdays ?? [],
+    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [],
     starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
@@ -178,6 +178,15 @@ const label = 'space-y-1 text-sm';
                 <div :class="[label, 'sm:col-span-2']"><label for="instructor" class="font-semibold">Referente (socio volontario)</label>
                     <p v-if="activity?.instructor_name && form.instructor_person_id === activity.instructor_person_id" class="text-muted">{{ activity.instructor_name }} <button v-if="canEdit" type="button" class="ml-2 text-danger hover:underline" @click="form.instructor_person_id = ''">togli</button></p>
                     <PersonPicker v-else id="instructor" v-model="form.instructor_person_id" />
+                </div>
+                <div v-if="funds" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Parte per il rimborso</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select v-model="form.fund_mode" :class="field" class="w-auto" aria-label="Parte per il rimborso">
+                            <option value="">Nessun accantonamento</option><option value="fixed">Importo fisso per ogni pagamento</option><option value="percent">Percentuale di ogni pagamento</option>
+                        </select>
+                        <template v-if="form.fund_mode"><input v-model="form.fund_value" :class="field" class="w-28" inputmode="decimal" aria-label="Valore della parte per il rimborso" /><span>{{ form.fund_mode === 'percent' ? '%' : '€' }}</span></template>
+                    </div>
+                    <span class="block text-xs text-muted">Una parte di ogni pagamento ricevuto va nel fondo «Rimborso (volontario) — (attività)». Il pagamento entra comunque nella cassa o nel conto usato: la parte accantonata si sottrae dalla disponibilità reale, finché non chiudi il fondo registrando il rimborso. Serve indicare il referente.</span>
                 </div>
                 <label v-if="isBookable" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Listini</span>
                     <textarea v-model="form.price_lists" rows="2" :class="field" placeholder="Ingresso singolo 10,00&#10;Pacchetto da 5 ingressi 40 x5" />

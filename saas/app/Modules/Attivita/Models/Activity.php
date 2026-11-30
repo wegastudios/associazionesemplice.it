@@ -40,6 +40,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property bool $red_days nessuna lezione nei giorni festivi e di chiusura
  * @property string $red_periods i periodi in cui la scelta è accesa («dal:al,dal:»)
  * @property string $first_month «share» (chi si iscrive a mese iniziato paga in proporzione) o «full»
+ * @property string|null $fund_mode parte per il rimborso del referente: «fixed» o «percent» (passo E2)
+ * @property int|null $fund_value centesimi (fisso) o centesimi di punto (percentuale)
  */
 final class Activity extends OrgModel
 {
@@ -51,7 +53,7 @@ final class Activity extends OrgModel
     protected $fillable = [
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
         'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
-        'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods',
+        'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods', 'fund_mode', 'fund_value',
     ];
 
     /** @return array<string, string> */
@@ -72,6 +74,7 @@ final class Activity extends OrgModel
             'trial_days' => 'integer',
             'credit_price' => 'integer',
             'red_days' => 'boolean',
+            'fund_value' => 'integer',
         ];
     }
 
