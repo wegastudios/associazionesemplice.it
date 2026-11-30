@@ -1,10 +1,29 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-defineProps({ events: Array, member: Object, online: Boolean, justBooked: Boolean });
+const props = defineProps({ events: Array, member: Object, online: Boolean, justBooked: Boolean, group: { type: Object, default: () => ({ people: [], draft: null, forOthers: [] }) } });
 const post = (url) => router.post(url, {}, { preserveScroll: true });
 const cancel = (e) => confirm(`Annullare la prenotazione a ${e.activity} di ${e.label}?`) && post(`/area/prenotazioni/${e.booking_id}/annulla`);
+const decline = (e) => confirm('Togliersi da questa prenotazione? Per questa data nessun altro socio potrà prenotare per te.') && post(`/area/prenotazioni/${e.booking_id}/non-partecipo`);
+const cancelOther = (b) => confirm('Annullare la prenotazione?') && post(`/area/prenotazioni/${b.booking_id}/annulla-per-altri`);
+
+// Prenotare per più persone: un solo modulo aperto alla volta; prima il riepilogo, poi la conferma.
+const page = usePage();
+const groupError = computed(() => page.props.errors?.group ?? null);
+const openFor = ref(props.group.draft?.session ?? null);
+const blankGuest = () => ({ first: '', last: '', phone: '', email: '' });
+const blankOther = () => ({ last: '', card: '' });
+const form = useForm({ me: false, people: [], new_guests: [blankGuest(), blankGuest(), blankGuest()], others: [blankOther(), blankOther(), blankOther()] });
+const openGroup = (e) => { openFor.value = e.session_id; form.reset(); };
+const preview = (e) => form.post(`/area/eventi/${e.session_id}/gruppo`, { preserveScroll: true });
+const confirmGroup = () => router.post(`/area/eventi/${props.group.draft.session}/gruppo/conferma`, { token: props.group.draft.token }, { preserveScroll: true });
+const changeGroup = () => post('/area/eventi/gruppo/annulla');
+const togglePerson = (p, on) => {
+    if (p.me) { form.me = on; return; }
+    form.people = on ? [...form.people, p.id] : form.people.filter((x) => x !== p.id);
+};
 </script>
 
 <template>
@@ -12,6 +31,7 @@ const cancel = (e) => confirm(`Annullare la prenotazione a ${e.activity} di ${e.
     <MemberLayout>
         <h1 class="mb-1 text-2xl font-bold">Eventi</h1>
         <p class="mb-4 text-sm text-muted">Le date dei prossimi due mesi. {{ online ? 'Il contributo si paga in segreteria o online da «Quote».' : 'Il contributo si paga in segreteria.' }}</p>
+        <p v-if="groupError" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ groupError }}</p>
         <p v-if="!events.length" class="card p-5 sm:p-6 text-center text-muted">Nessun evento in programma.</p>
         <ul class="space-y-3">
             <li v-for="e in events" :key="e.session_id" class="card p-4">
@@ -25,18 +45,76 @@ const cancel = (e) => confirm(`Annullare la prenotazione a ${e.activity} di ${e.
                     <div class="flex flex-col items-end gap-2 text-sm">
                         <template v-if="e.booking_id">
                             <span class="rounded-full bg-salvia/15 px-3 py-1 font-semibold">Prenotato</span>
-                            <span v-if="e.due > 0" class="text-xs text-muted">{{ online ? 'da pagare in segreteria o da «Quote»' : 'da pagare in segreteria' }}</span>
-                            <button v-if="e.cancellable" type="button" class="text-danger hover:underline" @click="cancel(e)">Annulla prenotazione</button>
-                            <span v-else class="text-xs text-muted">per annullare scrivi alla segreteria</span>
+                            <template v-if="e.by_other">
+                                <span class="max-w-64 text-right text-xs text-muted">Un altro socio ha prenotato per te: il contributo è a suo carico. Se confermi, la prenotazione diventa tua e chi l'ha fatta non può più annullarla.</span>
+                                <span class="flex gap-3"><button type="button" class="font-semibold text-accent hover:underline" @click="post(`/area/prenotazioni/${e.booking_id}/conferma`)">Conferma</button>
+                                    <button type="button" class="text-danger hover:underline" @click="decline(e)">Non partecipo</button></span>
+                            </template>
+                            <template v-else>
+                                <span v-if="e.owed_by_another" class="text-xs text-muted">a carico di chi ha prenotato</span>
+                                <span v-else-if="e.due > 0" class="text-xs text-muted">{{ online ? 'da pagare in segreteria o da «Quote»' : 'da pagare in segreteria' }}</span>
+                                <button v-if="e.cancellable" type="button" class="text-danger hover:underline" @click="cancel(e)">Annulla prenotazione</button>
+                                <span v-else class="text-xs text-muted">per annullare scrivi alla segreteria</span>
+                            </template>
                         </template>
                         <span v-else-if="e.closed_label" class="max-w-56 text-right text-xs text-muted">{{ e.closed_label }}</span>
                         <span v-else-if="e.waiting" class="rounded-full bg-surface px-3 py-1">In lista d'attesa</span>
                         <button v-else-if="e.free === 0" type="button" class="btn btn-secondary" @click="post(`/area/eventi/${e.session_id}/attesa`)">Mettiti in lista d'attesa</button>
                         <button v-else type="button" class="btn btn-primary" @click="post(`/area/eventi/${e.session_id}/prenota`)">Prenota</button>
+                        <button v-if="!e.closed_label && (e.free === null || e.free >= 2) && openFor !== e.session_id" type="button" class="text-accent hover:underline" @click="openGroup(e)">Prenota per più persone</button>
                     </div>
+                </div>
+
+                <div v-if="openFor === e.session_id" class="mt-4 border-t border-line pt-4 text-sm">
+                    <template v-if="group.draft && group.draft.session === e.session_id">
+                        <h3 class="mb-2 font-bold">Riepilogo della prenotazione</h3>
+                        <ul class="mb-2 divide-y divide-line">
+                            <li v-for="(l, i) in group.draft.lines" :key="i" class="flex justify-between py-1"><span>{{ l.label }}</span><span>{{ l.amount }}</span></li>
+                        </ul>
+                        <p class="mb-1 font-semibold">Totale a tuo carico: {{ group.draft.total }}</p>
+                        <p class="mb-3 text-muted">Si prenotano tutti o nessuno. Il riepilogo vale 10 minuti.</p>
+                        <div class="flex gap-3"><button type="button" class="btn btn-primary" @click="confirmGroup">Conferma e prenota</button>
+                            <button type="button" class="btn btn-secondary" @click="changeGroup">Cambia le persone</button></div>
+                    </template>
+                    <form v-else class="space-y-3" @submit.prevent="preview(e)">
+                        <p class="text-muted">Al massimo {{ e.free === null ? 10 : Math.min(10, e.free) }} persone. Il contributo di tutte è a tuo carico: prima di confermare vedi il totale.</p>
+                        <fieldset><legend class="mb-1 font-semibold">Chi prenoti</legend>
+                            <label v-for="p in group.people" :key="p.id" class="mr-4 inline-flex items-center gap-2"><input type="checkbox" @change="togglePerson(p, $event.target.checked)" /> {{ p.name }}</label>
+                        </fieldset>
+                        <fieldset><legend class="mb-1 font-semibold">Ospiti nuovi</legend>
+                            <div v-for="(g, i) in form.new_guests" :key="'g' + i" class="mb-2 grid gap-2 sm:grid-cols-4">
+                                <input v-model="g.first" :aria-label="`Nome (ospite ${i + 1})`" placeholder="Nome" class="field" maxlength="80" />
+                                <input v-model="g.last" aria-label="Cognome" placeholder="Cognome" class="field" maxlength="80" />
+                                <input v-model="g.phone" aria-label="Cellulare" placeholder="Cellulare" type="tel" class="field" maxlength="40" />
+                                <input v-model="g.email" aria-label="Email (facoltativa)" placeholder="Email (facoltativa)" type="email" class="field" maxlength="190" />
+                            </div>
+                        </fieldset>
+                        <fieldset><legend class="mb-1 font-semibold">Altri soci</legend>
+                            <p class="mb-1 text-muted">Servono cognome e numero di tessera. La persona riceve un'email e può togliersi.</p>
+                            <div v-for="(o, i) in form.others" :key="'o' + i" class="mb-2 grid gap-2 sm:grid-cols-2">
+                                <input v-model="o.last" :aria-label="`Cognome (socio ${i + 1})`" placeholder="Cognome" class="field" maxlength="80" autocomplete="off" />
+                                <input v-model="o.card" aria-label="Numero di tessera" placeholder="Numero di tessera" class="field" maxlength="40" autocomplete="off" />
+                            </div>
+                        </fieldset>
+                        <div class="flex gap-3"><button type="submit" class="btn btn-primary" :disabled="form.processing">Vedi il totale</button>
+                            <button type="button" class="btn btn-secondary" @click="openFor = null">Chiudi</button></div>
+                    </form>
                 </div>
             </li>
         </ul>
+
+        <section v-if="group.forOthers.length" class="mt-6 card p-4 sm:p-5 text-sm" aria-labelledby="for-others">
+            <h2 id="for-others" class="mb-2 text-lg font-bold">Prenotazioni fatte per altri soci</h2>
+            <ul class="divide-y divide-line">
+                <li v-for="b in group.forOthers" :key="b.booking_id" class="flex flex-wrap items-center gap-3 py-2">
+                    <div class="min-w-0 flex-1"><p class="font-semibold">{{ b.activity }}</p>
+                        <p class="text-muted first-letter:uppercase">{{ b.label }}<template v-if="b.start"> · ore {{ b.start }}</template> · {{ b.who }}</p>
+                        <p class="text-muted">Contributo a tuo carico: {{ b.fee_label }}</p></div>
+                    <button type="button" class="text-danger hover:underline" @click="cancelOther(b)">Annulla prenotazione</button>
+                </li>
+            </ul>
+        </section>
+
         <p v-if="justBooked" class="mt-4 text-sm">Vuoi sostenere {{ member.org }}? <Link href="/area/paga" class="font-semibold text-accent hover:underline">Fai una donazione</Link>.</p>
         <p v-else-if="member.invite.event" class="mt-4 text-sm">Non puoi partecipare? <Link href="/area/paga" class="font-semibold text-accent hover:underline">Sostienici con una donazione</Link>.</p>
     </MemberLayout>

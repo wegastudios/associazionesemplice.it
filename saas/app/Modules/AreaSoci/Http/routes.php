@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
+use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
@@ -45,6 +46,14 @@ $memberArea = function (): void {
         Route::post('/eventi/{session}/prenota', [MemberAreaController::class, 'book'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.book');
         Route::post('/eventi/{session}/attesa', [MemberAreaController::class, 'waitlist'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.waitlist');
         Route::post('/prenotazioni/{booking}/annulla', [MemberAreaController::class, 'cancel'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.events.cancel');
+        // Prenotazione per più persone (riepilogo, poi conferma) e prenotazioni fatte da altri soci o per altri soci.
+        Route::post('/eventi/{session}/gruppo', [GroupBookingController::class, 'preview'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.preview');
+        Route::post('/eventi/{session}/gruppo/conferma', [GroupBookingController::class, 'confirm'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.confirm');
+        Route::post('/eventi/gruppo/annulla', [GroupBookingController::class, 'cancelDraft'])->middleware('throttle:member-cancel')->name('member.group.cancel');
+        Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
+        Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
+        Route::post('/prenotazioni/{booking}/annulla-per-altri', [GroupBookingController::class, 'cancelForOther'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.cancel-other');
+        Route::put('/profilo/prenotazioni-altri', [GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
         Route::post('/scheda/{person}', [AccessController::class, 'switch'])->whereUuid('person')->name('member.switch');
         Route::post('/esci', [AccessController::class, 'logout'])->name('member.logout');
         Route::post('/esci-ovunque', [AccessController::class, 'logoutAll'])->name('member.logout.all');

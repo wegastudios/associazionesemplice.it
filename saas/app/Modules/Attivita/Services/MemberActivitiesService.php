@@ -11,8 +11,12 @@ use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\SessionRules;
+use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Facades\Notification;
 
 /** Le attività viste dall'area soci (vedi il contratto). */
 final readonly class MemberActivitiesService implements MemberActivities
@@ -25,6 +29,8 @@ final readonly class MemberActivitiesService implements MemberActivities
         private ActivityService $activities,
         private SessionService $sessions,
         private ActivityVat $vat,
+        private AuditLog $audit,
+        private OrgContacts $contacts,
     ) {}
 
     public function enrollments(array $personIds): array
@@ -92,7 +98,10 @@ final readonly class MemberActivitiesService implements MemberActivities
                 'free' => SessionRules::free($s->capacity, $taken[$s->id] ?? 0), 'booking_id' => $b instanceof SessionBooking ? $b->id : null,
                 'waiting' => in_array($s->id, $waiting, true), 'fee' => $b instanceof SessionBooking ? $b->fee_due_cents : $this->vat->gross($a, $a->fee_cents),
                 'paid' => $b instanceof SessionBooking ? ($paid[$b->id] ?? 0) : 0,
-                'cancellable' => $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
+                // Prenotata da un altro socio e non ancora confermata: si conferma o ci si toglie (il contributo è di chi ha prenotato).
+                'by_other' => $byOther = $b instanceof SessionBooking && $b->confirmed_at === null && $this->sessions->forAnotherMember($b),
+                'owed_by_another' => $b instanceof SessionBooking && $b->booked_by !== null && $b->booked_by !== $personId,
+                'cancellable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
                     && ! isset($paid[$b->id]) && $s->session_date->format('Y-m-d') > $today,
             ];
         }
@@ -126,13 +135,151 @@ final readonly class MemberActivitiesService implements MemberActivities
         return $this->sessions->cancelBooking($b->id);
     }
 
+    /**
+     * L'altro socio si toglie da una prenotazione fatta per lui (dal plugin, decline_booking): si può fino all'inizio, senza le
+     * regole di annullamento; per quella data nessun altro socio potrà più prenotarlo. Avvisa chi aveva prenotato e, se il
+     * contributo era già versato, la segreteria (nessun rimborso automatico).
+     */
+    public function decline(string $bookingId, string $personId): void
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->person_id !== $personId || $b->status !== 'booked' || $b->confirmed_at !== null || ! $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        $s = $this->sessions->session($b->session_id);
+        if ($this->started($s)) {
+            throw new ActivityError('L\'evento è già iniziato.');
+        }
+        $paid = $this->sessions->paid([$b->id])[$b->id] ?? 0;
+        $label = $this->sessions->payerLabel($b);
+        $booker = (string) $b->booked_by;
+        $this->db->connection($this->context->require()->connection)->transaction(function () use ($b): void {
+            SessionBooking::query()->whereKey($b->id)->where('status', 'booked')->whereNull('confirmed_at')->update(['declined_at' => now()]);
+            $this->sessions->cancelBooking($b->id);
+        });
+        $this->audit->record('booking.declined', 'app.activities', $s->activity_id, ['session' => $s->id, 'person_id' => $personId]);
+
+        $a = $this->activities->find($s->activity_id);
+        $what = "«{$a->name}» del ".$s->session_date->format('d/m/Y');
+        $this->notifyPerson($booker, 'Prenotazione annullata: '.$a->name, [
+            "la prenotazione per {$label}, {$what}, è stata annullata dalla persona interessata.",
+            $paid > 0 ? 'Per il contributo già versato scrivi alla segreteria.' : 'Non devi pagare il contributo per questa persona.',
+        ]);
+        if ($paid > 0) {
+            $office = $this->contacts->all()['email'] ?? null;
+            $bookerName = $this->name($booker);
+            if (is_string($office) && filter_var($office, FILTER_VALIDATE_EMAIL) !== false) {
+                ['name' => $org] = $this->sessions->orgForMail();
+                Notification::route('mail', $office)->notify(new GroupBookingNotification('Contributo da verificare: '.$a->name, 'Ciao,', [
+                    "La prenotazione per {$label}, {$what}, è stata annullata dalla persona interessata. Contributo già versato: ".Money::format($paid).". A pagarlo era chi ha prenotato ({$bookerName}).",
+                ], null, $org));
+            }
+        }
+    }
+
+    /** L'altro socio conferma la prenotazione fatta per lui: diventa sua, il contributo resta a chi l'ha fatta. */
+    public function confirmForMe(string $bookingId, string $personId): void
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->person_id !== $personId || $b->status !== 'booked' || $b->confirmed_at !== null || ! $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        $s = $this->sessions->session($b->session_id);
+        if ($this->started($s)) {
+            throw new ActivityError('L\'evento è già iniziato.');
+        }
+        SessionBooking::query()->whereKey($b->id)->where('status', 'booked')->whereNull('confirmed_at')->update(['confirmed_at' => now()]);
+        $this->audit->record('booking.confirmed', 'app.activities', $s->activity_id, ['session' => $s->id, 'person_id' => $personId]);
+    }
+
+    /**
+     * Chi ha prenotato per un altro socio annulla (finché l'altro non ha confermato), con le regole normali di annullamento.
+     * L'altro socio riceve un'email.
+     */
+    public function cancelForOther(string $bookingId, string $bookerId): void
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->booked_by !== $bookerId || $b->status !== 'booked' || $b->confirmed_at !== null || ! $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        if ($this->sessions->paid([$b->id]) !== []) {
+            throw new ActivityError('Questa prenotazione è già pagata: per annullarla scrivi alla segreteria.');
+        }
+        $s = $this->sessions->session($b->session_id);
+        if ($s->session_date->format('Y-m-d') <= now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('Si può annullare fino al giorno prima: per questa data scrivi alla segreteria.');
+        }
+        $this->sessions->cancelBooking($b->id);
+        $a = $this->activities->find($s->activity_id);
+        $this->notifyPerson($b->person_id, 'Prenotazione annullata: '.$a->name, [
+            "la prenotazione fatta per te per «{$a->name}» del ".$s->session_date->format('d/m/Y').' è stata annullata da chi l\'aveva fatta.',
+        ]);
+    }
+
+    /**
+     * Le prenotazioni future fatte da $bookerId per altri soci e non ancora confermate («Prenotazioni fatte per altri soci»).
+     *
+     * @return list<array{booking_id: string, activity: string, date: string, start: string|null, who: string, fee: int}>
+     */
+    public function bookedForOthers(string $bookerId): array
+    {
+        $today = now('Europe/Rome')->toDateString();
+        $out = [];
+        $rows = SessionBooking::query()->join('app.activity_sessions as s', 's.id', '=', 'app.session_bookings.session_id')
+            ->join('app.activities as a', 'a.id', '=', 's.activity_id')
+            ->where('app.session_bookings.booked_by', $bookerId)->where('app.session_bookings.person_id', '<>', $bookerId)
+            ->where('app.session_bookings.status', 'booked')->whereNull('app.session_bookings.confirmed_at')->whereNull('s.cancelled_at')
+            ->where('s.session_date', '>=', $today)->orderBy('s.session_date')->limit(100)
+            ->get(['app.session_bookings.*', 's.session_date', 's.start_time', 'a.name as activity_name']);
+        foreach ($rows as $b) {
+            if (! $this->sessions->forAnotherMember($b)) {
+                continue;
+            }
+            $date = $b->getAttribute('session_date');
+            $start = $b->getAttribute('start_time');
+            $name = $b->getAttribute('activity_name');
+            $out[] = ['booking_id' => $b->id, 'activity' => is_string($name) ? $name : '', 'date' => is_string($date) ? substr($date, 0, 10) : '',
+                'start' => is_string($start) && $start !== '' ? substr($start, 0, 5) : null, 'who' => $this->sessions->payerLabel($b), 'fee' => $b->fee_due_cents];
+        }
+
+        return $out;
+    }
+
+    private function started(ActivitySession $s): bool
+    {
+        $now = now('Europe/Rome');
+        $day = $s->session_date->format('Y-m-d');
+
+        return $day < $now->toDateString()
+            || ($day === $now->toDateString() && (! is_string($s->start_time) || $s->start_time === '' || substr($s->start_time, 0, 5) <= $now->format('H:i')));
+    }
+
+    /** @param  list<string>  $lines */
+    private function notifyPerson(string $personId, string $subject, array $lines): void
+    {
+        $p = $this->db->connection($this->context->require()->connection)->table('app.people')->where('id', $personId)->first(['first_name', 'email']);
+        $email = self::field($p, 'email');
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return;
+        }
+        ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
+        Notification::route('mail', $email)->notify(new GroupBookingNotification($subject, 'Ciao '.self::field($p, 'first_name').',', $lines, $area, $org));
+    }
+
+    private function name(string $personId): string
+    {
+        $p = $this->db->connection($this->context->require()->connection)->table('app.people')->where('id', $personId)->first(['first_name', 'last_name']);
+
+        return trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'));
+    }
+
     public function joinWaitlist(string $sessionId, string $personId): void
     {
         $this->assertBookable($sessionId);
         $this->sessions->waitlistJoin($sessionId, $personId);
     }
 
-    private function assertBookable(string $sessionId): void
+    public function assertBookable(string $sessionId): void
     {
         $s = $this->sessions->session($sessionId);
         $a = $this->activities->find($s->activity_id);
@@ -148,5 +295,13 @@ final readonly class MemberActivitiesService implements MemberActivities
         if ($s->end_date !== null && $day <= $today) {
             throw new ActivityError('Le prenotazioni online si chiudono il giorno prima: per questa data rivolgiti alla segreteria.');
         }
+    }
+
+    /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */
+    private static function field(?object $row, string $key): string
+    {
+        $v = $row === null ? null : (get_object_vars($row)[$key] ?? null);
+
+        return is_string($v) ? $v : '';
     }
 }

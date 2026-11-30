@@ -15,6 +15,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Documenti\Contracts\QrCode;
+use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\PeopleError;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,7 @@ final readonly class MemberAreaController
         private MemberActivities $activities,
         private OnlinePayments $payments,
         private DonationInvites $invites,
+        private GroupPeople $groupPeople,
     ) {}
 
     public function card(Request $request): Response
@@ -69,6 +71,7 @@ final readonly class MemberAreaController
             'details' => $this->profiles->details($id) ?? abort(404),
             // Verifica in due passaggi: della scheda di chi è entrato (non di un minore aperto da un tutore).
             'twoFactor' => $twoFactor->profileData($request, AccessController::org($request)['name']),
+            'bookableByOthers' => $this->groupPeople->bookableByOthers($this->current->require()['person']),
         ]);
     }
 
@@ -130,7 +133,30 @@ final readonly class MemberAreaController
             'events' => array_map(fn (array $e): array => $e + [
                 'label' => $this->rangeLabel($e['date'], $e['end_date']), 'closed_label' => $e['closed'] ? 'Prenotazioni online chiuse: per questa data rivolgiti alla segreteria.' : null, 'fee_label' => Money::format($e['fee']), 'due' => max(0, $e['fee'] - $e['paid']),
             ], $this->activities->upcoming($this->current->active())),
+            // Prenotare per più persone: chi è entrato, le sue schede (minori) e i suoi ospiti; gli ospiti nuovi e gli altri soci si scrivono nel modulo.
+            'group' => [
+                'people' => array_merge(
+                    array_map(static fn (array $p): array => ['id' => $p['id'], 'name' => $p['own'] ? 'Io' : $p['name'], 'me' => $p['own']], $this->profiles->profiles($this->current->require()['person'])),
+                    array_map(static fn (array $g): array => ['id' => $g['id'], 'name' => $g['name'].' (ospite)', 'me' => false], $this->groupPeople->guestsOf($this->current->require()['person'])),
+                ),
+                'draft' => $this->draft(),
+                'forOthers' => array_map(fn (array $b): array => $b + ['label' => $this->rangeLabel($b['date'], null), 'fee_label' => Money::format($b['fee'])],
+                    $this->activities->bookedForOthers($this->current->require()['person'])),
+            ],
         ]);
+    }
+
+    /** @return array{session: string, token: string, lines: list<array{label: string, amount: string}>, total: string}|null */
+    private function draft(): ?array
+    {
+        $d = session()->get(GroupBookingController::DRAFT);
+        if (! is_array($d) || ! is_int($d['until'] ?? null) || $d['until'] < time() || ! is_string($d['session'] ?? null) || ! is_string($d['token'] ?? null) || ! is_array($d['lines'] ?? null) || ! is_int($d['total'] ?? null)) {
+            return null;
+        }
+        /** @var list<array{label: string, amount: string}> $lines */
+        $lines = $d['lines'];
+
+        return ['session' => $d['session'], 'token' => $d['token'], 'lines' => $lines, 'total' => $d['total'] === 0 ? 'gratuito' : Money::format($d['total'])];
     }
 
     public function book(string $session): RedirectResponse

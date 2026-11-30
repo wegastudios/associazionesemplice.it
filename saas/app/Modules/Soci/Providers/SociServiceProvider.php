@@ -14,6 +14,7 @@ use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Soci\Console\PruneApplicationsCommand;
 use App\Modules\Soci\Console\SendRemindersCommand;
+use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MembershipRealignment;
@@ -25,6 +26,7 @@ use App\Modules\Soci\Export\SociReadableExport;
 use App\Modules\Soci\Home\SociHome;
 use App\Modules\Soci\Jobs\SendReminderEmail;
 use App\Modules\Soci\Payments\MembershipDues;
+use App\Modules\Soci\Services\GroupPeopleService;
 use App\Modules\Soci\Services\MemberBookSnapshots;
 use App\Modules\Soci\Services\MemberProfilesService;
 use App\Modules\Soci\Services\MembershipRealigner;
@@ -54,6 +56,7 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->bind(Members::class, MembershipService::class);
         $this->app->bind(MembershipRealignment::class, MembershipRealigner::class);
         $this->app->bind(People::class, PeopleDirectory::class);
+        $this->app->bind(GroupPeople::class, GroupPeopleService::class);
         $this->app->bind(MemberProfiles::class, MemberProfilesService::class);
         $this->app->bind(Supporters::class, SupporterService::class);
     }
