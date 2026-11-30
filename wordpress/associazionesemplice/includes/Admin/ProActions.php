@@ -48,6 +48,8 @@ final class ProActions {
 		'asem_fund_deposit' => array( 'fund_deposit', 'funds', false ),
 		'asem_fund_release' => array( 'fund_release', 'funds', false ),
 		'asem_fund_settle' => array( 'fund_settle', 'funds', false ),
+		'asem_fund_coins_convert' => array( 'fund_coins_convert', 'funds', false ),
+		'asem_fund_coins_credit' => array( 'fund_coins_credit', 'funds', false ),
 		'asem_receipt_email' => array( 'receipt_email', 'receipts', false ),
 		'asem_receipt_replace' => array( 'receipt_replace', 'receipts', false ),
 		'asem_receipt_pdf_complete' => array( 'receipt_pdf_complete', 'receipts', true ),
@@ -354,6 +356,49 @@ final class ProActions {
 		}
 		Plugin::funds()->release( (int) ( $p['id'] ?? 0 ), $cents, (string) ( $p['date'] ?? current_time( 'Y-m-d' ) ) );
 		return array( Ui::url( 'asem-accounts' ), 'Somma liberata: è tornata nella disponibilità reale.' );
+	}
+
+	/** La moneta interna del fondo diventa euro: la segreteria scrive la cifra. */
+	public static function fund_coins_convert( array $p ): array {
+		if ( ! method_exists( Plugin::funds(), 'convert_coins' ) ) {
+			throw new \InvalidArgumentException( 'Aggiorna Associazione Semplice per usare questa funzione.' );
+		}
+		$cents = Money::parse( $p['amount'] ?? '' );
+		if ( null === $cents ) {
+			throw new \InvalidArgumentException( 'Indica in euro quanto vale la conversione.' );
+		}
+		$coins = (int) ( $p['coins'] ?? 0 );
+		Plugin::funds()->convert_coins( (int) ( $p['id'] ?? 0 ), $coins, $cents, (string) ( $p['date'] ?? current_time( 'Y-m-d' ) ) );
+		return array( Ui::url( 'asem-accounts' ), \AssociazioneSemplice\CoinName::n( $coins ) . ' convertiti in ' . Money::format( $cents ) . ': ora si liquidano in euro come sempre.' );
+	}
+
+	/** La moneta interna del fondo va sul saldo del volontario socio, nella stessa operazione. */
+	public static function fund_coins_credit( array $p ): array {
+		if ( ! method_exists( Plugin::funds(), 'coins_paid_out' ) ) {
+			throw new \InvalidArgumentException( 'Aggiorna Associazione Semplice per usare questa funzione.' );
+		}
+		if ( ! Edition::has( 'credits' ) ) {
+			throw new \InvalidArgumentException( Edition::missing_message( 'credits' ) );
+		}
+		$id    = (int) ( $p['id'] ?? 0 );
+		$coins = (int) ( $p['coins'] ?? 0 );
+		$f     = Plugin::funds()->get( $id );
+		if ( ! $f || empty( $f['person_id'] ) ) {
+			throw new \InvalidArgumentException( 'Il fondo non ha un volontario a cui accreditare.' );
+		}
+		$who = Plugin::people()->get( (int) $f['person_id'] );
+		if ( ! $who || ! MemberType::is_member( (string) $who['type'] ) ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\CoinName::plural() . ' si accreditano solo a un volontario socio.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		$date = (string) ( $p['date'] ?? current_time( 'Y-m-d' ) );
+		Plugin::ledger()->in_batch(
+			function () use ( $id, $coins, $date, $f, $who ) {
+				Plugin::funds()->coins_paid_out( $id, $coins, $date, 'Accreditati a ' . trim( $who['first_name'] . ' ' . $who['last_name'] ) );
+				\AssociazioneSemplice\Credits::adjust( (int) $who['id'], $coins, mb_substr( 'Quota del fondo «' . $f['name'] . '»', 0, 190 ) );
+				Audit::log( 'fund.coins_credited', 'fund', $id, array( 'coins' => $coins, 'person_id' => (int) $who['id'] ) );
+			}
+		);
+		return array( Ui::url( 'asem-accounts' ), \AssociazioneSemplice\CoinName::n( $coins ) . ' accreditati a ' . trim( $who['first_name'] . ' ' . $who['last_name'] ) . '.' );
 	}
 
 	public static function fund_settle( array $p ): array {

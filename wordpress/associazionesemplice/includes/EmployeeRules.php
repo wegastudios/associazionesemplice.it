@@ -182,7 +182,7 @@ final class EmployeeRules {
 					$map[ $a ] = $need;
 				}
 			};
-			$add( array( 'asem_save_income', 'asem_walk_in', 'asem_save_group_cash', 'asem_credit_sell', 'asem_check_payments', 'asem_payment_reviewed', 'asem_res_pay', 'asem_receipt_email' ), array( 'all' => array( self::COLLECT ) ) );
+			$add( array( 'asem_save_income', 'asem_walk_in', 'asem_save_group_cash', 'asem_credit_sell', 'asem_check_payments', 'asem_payment_reviewed', 'asem_res_pay', 'asem_receipt_email', 'asem_course_coins_eur' ), array( 'all' => array( self::COLLECT ) ) ); // asem_course_coins_eur: restituzione in euro di un mese pagato in moneta, come la restituzione di un importo a favore
 			$add(
 				array(
 					'asem_access_approve', 'asem_access_done', 'asem_adult_invite', 'asem_invite_done', 'asem_application_approve', 'asem_application_reject', 'asem_consent_set', 'asem_delete_person',
@@ -203,7 +203,7 @@ final class EmployeeRules {
 			$add(
 				array(
 					'asem_save_transfer', 'asem_add_account', 'asem_update_account', 'asem_close_account', 'asem_reopen_account', 'asem_fund_create', 'asem_fund_deposit',
-					'asem_fund_release', 'asem_fund_settle', 'asem_receipt_replace', 'asem_watch_snapshot', 'asem_discrepancy_approve', 'asem_discrepancy_revoke', 'asem_watch_csv', 'asem_cash_count',
+					'asem_fund_release', 'asem_fund_settle', 'asem_fund_coins_convert', 'asem_fund_coins_credit', 'asem_receipt_replace', 'asem_watch_snapshot', 'asem_discrepancy_approve', 'asem_discrepancy_revoke', 'asem_watch_csv', 'asem_cash_count',
 					'asem_void_tx', 'asem_credit_adjust', 'asem_fivepm_add', 'asem_fivepm_settings', 'asem_fivepm_report', 'asem_fivepm_delete', 'asem_statement_notes', 'asem_statement_backfill',
 					'asem_budget_save', 'asem_budget_lines', 'asem_budget_copy', 'asem_budget_approve', 'asem_budget_reopen', 'asem_budget_delete', 'asem_budget_csv',
 				),
