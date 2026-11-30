@@ -15,6 +15,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/calendario', [SessionsController::class, 'calendar'])->name('activities.calendar');
     });
 
+    // Giorni senza lezioni dell'associazione (patrono e chiusure): impostazione dell'associazione.
+    Route::put('/attivita/giorni-senza-lezioni', [ActivitiesController::class, 'saveRedDays'])->middleware('can:org.settings')->name('activities.red-days');
+
     Route::middleware(['can:people.edit', 'can:courses.manage'])->group(function (): void {
         Route::get('/attivita/nuova', [ActivitiesController::class, 'create'])->name('activities.create');
         Route::post('/attivita', [ActivitiesController::class, 'store'])->name('activities.store');
@@ -34,6 +37,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::delete('/attivita/{activity}/prove/{trial}', [ActivitiesController::class, 'removeTrial'])->whereUuid(['activity', 'trial'])->name('activities.trials.remove');
         Route::post('/attivita/{activity}/lezioni/annulla', [ActivitiesController::class, 'cancelLesson'])->whereUuid('activity')->name('activities.lessons.cancel');
         Route::post('/attivita/{activity}/lezioni/sposta', [ActivitiesController::class, 'moveLesson'])->whereUuid('activity')->name('activities.lessons.move');
+        Route::post('/attivita/{activity}/lezioni/tieni', [ActivitiesController::class, 'keepLesson'])->whereUuid('activity')->name('activities.lessons.keep');
         Route::delete('/attivita/{activity}/lezioni/{exception}', [ActivitiesController::class, 'restoreLesson'])->whereUuid(['activity', 'exception'])->name('activities.lessons.restore');
         Route::post('/attivita/{activity}/richieste/{enrollmentRequest}/approva', [ActivitiesController::class, 'approveRequest'])->whereUuid(['activity', 'enrollmentRequest'])->name('activities.requests.approve');
         Route::post('/attivita/{activity}/richieste/gruppo/{group}/approva', [ActivitiesController::class, 'approveGroup'])->whereUuid('activity')->where('group', '[a-f0-9]{16}')->name('activities.requests.approve-group');

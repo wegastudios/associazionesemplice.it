@@ -40,24 +40,26 @@ final readonly class LessonExceptionService
     /**
      * Le lezioni dei prossimi 60 giorni e le lezioni cambiate (da oggi in poi), per la scheda del corso.
      *
-     * @return array{lessons: list<string>, changed: list<array{id: string, date: string, action: string, new_date: string|null, note: string|null}>}
+     * @return array{lessons: list<string>, red: list<array{date: string, reason: string}>, changed: list<array{id: string, date: string, action: string, new_date: string|null, note: string|null}>}
      */
     public function card(Activity $a): array
     {
         if ($a->kind !== ActivityKind::Course) {
-            return ['lessons' => [], 'changed' => []];
+            return ['lessons' => [], 'red' => [], 'changed' => []];
         }
         $today = now('Europe/Rome')->toDateString();
         $year = $this->activities->year($a);
         $to = date('Y-m-d', (int) strtotime($today.' +'.self::DAYS_SHOWN.' days'));
-        $lessons = CourseCalendar::dates($a->weekdays, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $today, $to,
-            LessonException::forActivity($a->id));
-        $changed = array_values(LessonException::query()->where('activity_id', $a->id)->where('action', '<>', 'keep')
+        $courseFrom = $a->starts_on?->format('Y-m-d') ?? $year['start'];
+        $courseTo = $a->ends_on?->format('Y-m-d') ?? $year['end'];
+        $lessons = LessonCalendar::dates($a, $courseFrom, $courseTo, $today, $to);
+        $red = LessonCalendar::skipped($a, $courseFrom, $courseTo, $today, $to);
+        $changed = array_values(LessonException::query()->where('activity_id', $a->id)
             ->where(static fn ($w) => $w->where('lesson_date', '>=', $today)->orWhere('new_date', '>=', $today))->orderBy('lesson_date')->get()
             ->map(static fn (LessonException $e): array => ['id' => $e->id, 'date' => $e->lesson_date->format('Y-m-d'), 'action' => $e->action,
                 'new_date' => $e->new_date?->format('Y-m-d'), 'note' => $e->note])->all());
 
-        return ['lessons' => $lessons, 'changed' => $changed];
+        return ['lessons' => $lessons, 'red' => $red, 'changed' => $changed];
     }
 
     /**
@@ -127,6 +129,20 @@ final readonly class LessonExceptionService
         $text = 'La lezione di '.$a->name.' del '.self::day($date).' è spostata al '.self::day($newDate).($start !== null && $start !== '' ? ' alle '.$start : '').($note !== null ? ' ('.$note.')' : '').'.';
 
         return ['notified' => $notify ? $this->notify($a, $text) : null];
+    }
+
+    /** «Tieni la lezione»: in un giorno festivo o di chiusura la lezione si tiene lo stesso. */
+    public function keep(string $activityId, string $date, ?string $userId): void
+    {
+        $a = $this->course($activityId);
+        $year = $this->activities->year($a);
+        $skipped = array_column(LessonCalendar::skipped($a, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $date, $date), 'date');
+        if (! in_array($date, $skipped, true)) {
+            throw new ActivityError('In quel giorno non c\'è una lezione saltata per festività o chiusura.');
+        }
+        $this->assertYearOpen($date);
+        LessonException::query()->create(['activity_id' => $a->id, 'lesson_date' => $date, 'action' => 'keep', 'created_by' => $userId]);
+        $this->audit->record('lesson.kept', 'app.activities', $a->id, ['date' => $date]);
     }
 
     /** «Ripristina»: toglie l'eccezione, la lezione torna come da calendario. */

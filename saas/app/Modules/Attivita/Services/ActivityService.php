@@ -14,11 +14,11 @@ use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
-use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\ActivityRules;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\Pricing;
+use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
@@ -321,7 +321,14 @@ final readonly class ActivityService implements Activities
                 throw new ActivityError('Risorsa non trovata.');
             }
         }
-        $activity->fill(array_intersect_key($data, array_flip(array_diff($activity->getFillable(), ['resource_block', 'resource_block_label']))));
+        $before = is_string($activity->getOriginal('red_periods')) ? $activity->getOriginal('red_periods') : '';
+        $activity->fill(array_intersect_key($data, array_flip(array_diff($activity->getFillable(), ['resource_block', 'resource_block_label', 'red_periods']))));
+        // «Nessuna lezione nei giorni festivi e di chiusura»: vale da oggi (le date passate non cambiano). Solo per i corsi.
+        if (array_key_exists('red_days', $data)) {
+            $on = $activity->kind === ActivityKind::Course && $data['red_days'] === true;
+            $activity->red_days = $on;
+            $activity->red_periods = RedDays::periodsAfter($before, $on, now('Europe/Rome')->toDateString());
+        }
         $this->applyBlock($activity, $data);
 
         return $this->connection()->transaction(function () use ($activity, $resourceId, $moveConflicts, $id): Activity {
@@ -484,7 +491,9 @@ final readonly class ActivityService implements Activities
             }
         }
         if ($activity->kind === ActivityKind::Course) {
-            foreach (SessionRules::courseDays($activity->weekdays, $activity->starts_on?->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today, 370, $activity->exists ? LessonException::forActivity($activity->id) : []) as $day) {
+            $days = $activity->weekdays === [] || $activity->starts_on === null ? []
+                : LessonCalendar::dates($activity, $activity->starts_on->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today, date('Y-m-d', (int) strtotime($today.' +370 days')));
+            foreach ($days as $day) {
                 [$from, $to] = SessionRules::slot($day, null, null);
                 $out[] = [$from, $to, date('d/m/Y', (int) strtotime($day)).' (giorno intero)'];
             }
