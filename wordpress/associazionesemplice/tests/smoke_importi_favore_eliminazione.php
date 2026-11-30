@@ -137,7 +137,8 @@ $ie_k     = (int) $ie_acts->create( array( 'name' => 'Favore cassa senza importo
 $ie_ka    = $ie_acts->get( $ie_k );
 $ie_kd    = \AssociazioneSemplice\CourseMonths::fix( $ie_ka, $ie_month, 'read' );
 $ie_std   = \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, null );
-asem_ok( count( $ie_kd ) >= 4 && 1500 * count( $ie_kd ) === $ie_std, 'cassa senza importo, nuovo ospite su un corso a lezioni: le lezioni del mese (' . $ie_std . ' per ' . count( $ie_kd ) . ' lezioni), non una sola' );
+$ie_rest  = count( array_filter( $ie_kd, function ( $d ) { return (string) $d >= Db::today(); } ) ); // chi entra oggi paga le lezioni del mese da oggi
+asem_ok( count( $ie_kd ) >= 4 && 1500 * $ie_rest === $ie_std, 'cassa senza importo, nuovo ospite su un corso a lezioni: le lezioni del mese da oggi (' . $ie_std . ' per ' . $ie_rest . ' lezioni su ' . count( $ie_kd ) . '), non il prezzo di una lezione' );
 $ie_kp = $ie_man();
 $ie_acts->enroll( $ie_k, $ie_kp, $ie_month, $ie_month . '-01' );
 $ie_full = \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, Plugin::people()->get( $ie_kp ) );
