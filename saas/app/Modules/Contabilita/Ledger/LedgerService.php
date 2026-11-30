@@ -203,7 +203,11 @@ final readonly class LedgerService implements Ledger
         $method = $this->checkExpense($expense, null);
 
         return $this->transaction(function () use ($expense, $method): string {
-            $id = $this->insert($this->expenseRow($expense, $method, $this->years->yearFor($expense->date)));
+            $row = $this->expenseRow($expense, $method, $this->years->yearFor($expense->date));
+            if ($expense->refundOf !== null) { // solo se c'è: le righe in blocco dell'import hanno tutte le stesse colonne
+                $row['refund_of'] = $expense->refundOf;
+            }
+            $id = $this->insert($row);
             $this->audit->record('ledger.expense', 'app.transactions', $id, ['cents' => $expense->amountCents]);
 
             return $id;
@@ -566,6 +570,48 @@ final readonly class LedgerService implements Ledger
             'receipt_id' => is_string($r->receipt_id ?? null) ? $r->receipt_id : null,
             'voided' => ($r->voided_at ?? null) !== null,
         ])->all());
+    }
+
+    public function activityIncomes(string $activityId, ?string $personId = null, ?array $transactionIds = null): array
+    {
+        $q = $this->connection()->table('app.transactions as t')->where('t.activity_id', $activityId)->where('t.type', TxType::Income->value)->whereNull('t.voided_at');
+        if ($personId !== null) {
+            $q->where('t.person_id', $personId);
+        }
+        if ($transactionIds !== null) {
+            $q->whereIn('t.id', $transactionIds);
+        }
+        $refunded = $this->connection()->table('app.transactions as r')->whereColumn('r.refund_of', 't.id')->whereNull('r.voided_at')->selectRaw('coalesce(sum(r.amount_cents), 0)');
+        $out = [];
+        foreach ($q->orderBy('t.tx_date')->orderBy('t.id')->select(['t.id', 't.tx_date', 't.fiscal_year', 't.amount_cents', 't.person_id', 't.payer_person_id', 't.competence_month', 't.account_id', 't.method', 't.vat_rate', 't.receipt_id'])
+            ->selectSub($refunded, 'refunded')->get() as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) ? $v[$k] : null;
+            $i = static fn (string $k): int => is_numeric($v[$k] ?? null) ? (int) $v[$k] : 0;
+            $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'fiscal_year' => $i('fiscal_year'), 'cents' => $i('amount_cents'), 'refunded' => $i('refunded'),
+                'person_id' => $s('person_id'), 'payer_id' => $s('payer_person_id'), 'month' => $s('competence_month'), 'account_id' => (string) $s('account_id'), 'method' => (string) $s('method'),
+                'vat_rate' => is_numeric($v['vat_rate'] ?? null) ? (int) $v['vat_rate'] : null, 'receipt_id' => $s('receipt_id')];
+        }
+
+        return $out;
+    }
+
+    public function activityExpenses(string $activityId): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.transactions')->where('activity_id', $activityId)->where('type', TxType::Expense->value)->whereNull('voided_at')
+            ->orderBy('tx_date')->get(['id', 'fiscal_year', 'amount_cents', 'refund_of']) as $r) {
+            $v = get_object_vars($r);
+            $out[] = ['id' => is_string($v['id'] ?? null) ? $v['id'] : '', 'fiscal_year' => is_numeric($v['fiscal_year'] ?? null) ? (int) $v['fiscal_year'] : 0,
+                'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0, 'refund_of' => is_string($v['refund_of'] ?? null) ? $v['refund_of'] : null];
+        }
+
+        return $out;
+    }
+
+    public function receiptTransactions(string $receiptId): array
+    {
+        return array_values(array_filter($this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->pluck('id')->all(), is_string(...)));
     }
 
     /**

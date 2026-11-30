@@ -18,5 +18,6 @@ final readonly class Expense
         public ?int $vatRate = null,
         public ?string $activityId = null,
         public bool $reverseCharge = false,
+        public ?string $refundOf = null, // l'incasso che questa uscita restituisce (cancellazioni e rimborsi)
     ) {}
 }

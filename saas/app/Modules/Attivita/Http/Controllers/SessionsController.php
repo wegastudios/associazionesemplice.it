@@ -93,6 +93,7 @@ final readonly class SessionsController
             'today' => now()->toDateString(),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
+            'refunds' => config('saas.refunds.enabled') === true,
         ]);
     }
 
