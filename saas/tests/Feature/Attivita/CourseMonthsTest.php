@@ -93,6 +93,7 @@ it('dal giorno 1 il mese in corso risulta fissato anche senza incassi', function
 
     $this->actingAs($op)->get("/gestionale/attivita/{$pilates->id}")->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('activity.months_card.0.month', '2026-03')->where('activity.months_card.0.fixed', true));
+});
 
 it('senza importo si incassa quanto manca nel mese, non il prezzo di una lezione', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
