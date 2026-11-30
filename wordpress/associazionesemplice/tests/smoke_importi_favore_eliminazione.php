@@ -37,7 +37,7 @@ $ie_credit = function ( int $aid, int $pid ) use ( $wpdb ) {
 	return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d', $aid, $pid ), ARRAY_A );
 };
 $ie_back = function ( string $name, int $pid ) use ( $wpdb ): int { // restituzioni registrate dall'eliminazione, attive
-	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) . " WHERE type = 'expense' AND voided_at IS NULL AND person_id = %d AND description LIKE %s", $pid, $wpdb->esc_like( '[Evento eliminato: ' . $name . '] Restituzione' ) . '%' ) );
+	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) . " WHERE type = 'expense' AND voided_at IS NULL AND person_id = %d AND description LIKE %s", $pid, $wpdb->esc_like( '[Evento eliminato: ' . $name . '] Restituzione di un incasso' ) . '%' ) ); // non la restituzione fatta prima dalla segreteria
 };
 $ie_kept = function ( string $name, int $pid, string $month ) use ( $wpdb ): int { // incassi del mese rimasti in prima nota, non annullati
 	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) . " WHERE type = 'income' AND voided_at IS NULL AND person_id = %d AND competence_month = %s AND description LIKE %s", $pid, $month, $wpdb->esc_like( '[Evento eliminato: ' . $name . ']' ) . '%' ) );
