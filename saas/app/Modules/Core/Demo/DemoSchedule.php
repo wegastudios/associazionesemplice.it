@@ -37,6 +37,7 @@ final class DemoSchedule
         'saas:backup:restore-test' => 'copie di sicurezza',
         'saas:keys:monitor' => 'servizio chiavi: la demo usa la chiave locale',
         'saas:reminders:send' => 'promemoria ai soci: nessuna posta',
+        'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
         'saas:portal:usage' => 'portale: nessun collegamento',
