@@ -100,7 +100,7 @@ In questo caso (per esempio se l'insegnante non può più tenere il corso) si re
 - di un mese pagato per intero ma fatto a metà si restituisce la parte delle **lezioni non ancora tenute**. Esempio: mese da 60 €, 4 lezioni, 2 già tenute: si restituiscono **30 €**;
 - i mesi **già svolti per intero** restano incassati;
 - i mesi **senza lezioni svolte** si rendono per intero;
-- con **«annulla gli incassi»** un mese fatto a metà **resta com'è**: si può rendere solo con la **restituzione**.
+- con **«annulla gli incassi»** un mese fatto a metà si comporta come con la **restituzione**: gli importi a favore delle lezioni non tenute si restituiscono comunque.
 
 ## Annullare o spostare una lezione
 
