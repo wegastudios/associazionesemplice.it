@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Contabilita\Rules\FundShare;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Rules\FundYears;
 
 // Regole pure dei fondi (passo E1), con gli stessi numeri delle prove del plugin (FundShareTest, FundYearsTest).

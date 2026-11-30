@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Contabilita\Rules;
-
-use App\Modules\Contabilita\Contracts\Money;
+namespace App\Modules\Contabilita\Contracts;
 
 /**
  * La parte di un pagamento che va nel fondo del referente (dal plugin, FundShare, passo E1): importo fisso in centesimi

@@ -20,6 +20,8 @@ use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
@@ -56,6 +58,7 @@ final readonly class ActivitiesController
         private LessonExceptionService $lessons,
         private Credits $credits,
         private CourseCoins $courseCoins,
+        private Funds $funds,
     ) {}
 
     /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
@@ -406,6 +409,9 @@ final readonly class ActivitiesController
                 'with_vat' => $activity->vat_rate !== null,
                 'vat_rate' => $activity->vat_rate ?? 0,
                 'instructor_person_id' => $activity->instructor_person_id,
+                'fund_mode' => $activity->fund_mode ?? '',
+                'fund_value' => $activity->fund_value === null ? '' : ($activity->fund_mode === FundShare::PERCENT ? rtrim(rtrim(number_format($activity->fund_value / 100, 2, ',', ''), '0'), ',') : Money::plain($activity->fund_value)),
+                'fund_label' => FundShare::label($activity->fund_mode, $activity->fund_value),
                 'instructor_name' => $instructor === null ? null : trim(self::field($instructor, 'last_name').' '.self::field($instructor, 'first_name')),
                 'weekdays' => $activity->weekdays,
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
@@ -485,6 +491,7 @@ final readonly class ActivitiesController
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
             // Moneta interna: il nome plurale per il campo del prezzo, o null se la funzione è spenta.
             'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
+            'funds' => $this->funds->enabled(),
         ]);
     }
 
@@ -521,6 +528,8 @@ final readonly class ActivitiesController
             'credit_price' => ['nullable', 'integer', 'between:0,100000'],
             'red_days' => ['boolean'],
             'first_month' => ['nullable', Rule::in(['share', 'full'])],
+            'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
+            'fund_value' => ['nullable', 'string', 'max:20'],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -550,6 +559,7 @@ final readonly class ActivitiesController
             'fee_cents' => self::cents(Input::optionalString($data, 'fee'), true, 'fee') ?? 0,
             'guest_fee_cents' => self::cents(Input::optionalString($data, 'guest_fee'), true, 'guest_fee'),
             'instructor_person_id' => Input::optionalString($data, 'instructor_person_id'),
+            ...($this->funds->enabled() ? self::fundFields($data) : []),
             'weekdays' => array_values(array_map('intval', array_filter(is_array($data['weekdays'] ?? null) ? $data['weekdays'] : [], is_numeric(...)))),
             'starts_on' => Input::optionalString($data, 'starts_on'),
             'ends_on' => Input::optionalString($data, 'ends_on'),
@@ -584,6 +594,29 @@ final readonly class ActivitiesController
         }
 
         return $fiscal->allows($rate) ? null : 'L\'aliquota di questa attività non è più nell\'elenco di Aspetto fiscale: scegline un\'altra.';
+    }
+
+    /**
+     * Parte per il rimborso (fondi, passo E2): percentuale scritta «25» o «25,5» (centesimi di punto), importo in euro.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{fund_mode: string|null, fund_value: int|null}
+     */
+    private static function fundFields(array $data): array
+    {
+        $mode = Input::optionalString($data, 'fund_mode');
+        $text = trim(Input::optionalString($data, 'fund_value') ?? '');
+        if ($mode === null || $mode === '') {
+            return ['fund_mode' => null, 'fund_value' => null];
+        }
+        if ($mode === FundShare::PERCENT) {
+            $n = str_replace(',', '.', rtrim($text, '% '));
+            $value = is_numeric($n) ? (int) round((float) $n * 100) : null;
+        } else {
+            $value = Money::parse($text);
+        }
+
+        return ['fund_mode' => $mode, 'fund_value' => $value];
     }
 
     private static function cents(?string $value, bool $optional, string $field = 'amount'): ?int

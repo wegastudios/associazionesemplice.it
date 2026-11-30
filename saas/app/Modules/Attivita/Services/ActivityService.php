@@ -22,6 +22,8 @@ use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -308,6 +310,22 @@ final readonly class ActivityService implements Activities
         $errors = ActivityRules::validate($data, $instructor === null ? null : MemberType::from($instructor['type']));
         if (is_string($data['instructor_person_id'] ?? null) && $instructor === null) {
             $errors[] = 'Referente non trovato.';
+        }
+        // Parte per il rimborso del referente (fondi, passo E2): stesse regole e messaggi del plugin.
+        if (array_key_exists('fund_mode', $data)) {
+            $mode = is_string($data['fund_mode']) && $data['fund_mode'] !== '' ? $data['fund_mode'] : null;
+            $value = $mode === null ? null : (is_int($data['fund_value'] ?? null) ? $data['fund_value'] : null);
+            $errors = [...$errors, ...FundShare::validate($mode, $value, $instructor !== null)];
+            $data['fund_mode'] = $mode;
+            $data['fund_value'] = $value;
+        }
+        // Cambio di referente con il fondo aperto e qualcosa dentro: prima si liquida o si libera (Audit, 30/11/2026).
+        $funds = app(Funds::class);
+        if (is_string($activity->getKey()) && $funds->enabled() && array_key_exists('instructor_person_id', $data) && $data['instructor_person_id'] !== $activity->instructor_person_id) {
+            $open = $funds->openId($activity->id);
+            if ($open !== null && $funds->balance($open) > 0) {
+                $errors[] = 'Il fondo del referente ha ancora '.Money::format($funds->balance($open)).': liquidalo o liberalo prima di cambiare referente.';
+            }
         }
         if ($errors !== []) {
             throw new ActivityError(implode(' ', $errors));
