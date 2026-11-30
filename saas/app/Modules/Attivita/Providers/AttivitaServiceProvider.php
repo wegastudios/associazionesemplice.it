@@ -11,6 +11,7 @@ use App\Modules\Attivita\Contracts\CourseRequests;
 use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Demo\DemoActivities;
+use App\Modules\Attivita\Demo\DemoLessonsAndFunds;
 use App\Modules\Attivita\Export\AttivitaDataExport;
 use App\Modules\Attivita\Funds\ActivityFundRules;
 use App\Modules\Attivita\Home\ActivitiesHome;
@@ -41,7 +42,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->tag([LessonCreditYear::class], YearCloseNote::TAG);
         $this->app->tag([AttivitaDataExport::class], DataExport::TAG);
         $this->app->tag([ActivityDues::class], PayableDues::TAG);
-        $this->app->tag([DemoActivities::class], DemoSeeder::TAG);
+        $this->app->tag([DemoActivities::class, DemoLessonsAndFunds::class], DemoSeeder::TAG);
         $this->app->bind(Activities::class, ActivityService::class);
         $this->app->bind(FundRules::class, ActivityFundRules::class);
         $this->app->bind(ActivityOccupancy::class, ActivityOccupancyService::class);
