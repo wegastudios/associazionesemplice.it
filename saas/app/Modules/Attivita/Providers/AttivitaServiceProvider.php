@@ -21,13 +21,10 @@ use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\LessonCreditYear;
 use App\Modules\Attivita\Services\MemberActivitiesService;
-<<<<<<< HEAD
-use App\Modules\Contabilita\Contracts\FundRules;
-=======
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
+use App\Modules\Contabilita\Contracts\FundRules;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
->>>>>>> origin/main
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\HomeWidget;
