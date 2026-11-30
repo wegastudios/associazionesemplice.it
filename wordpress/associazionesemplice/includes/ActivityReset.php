@@ -9,6 +9,9 @@ defined( 'ABSPATH' ) || exit;
  *  - «refund»: gli incassi restano in prima nota e per ciascuno si registra l'uscita di restituzione (stesso conto e stessa modalità);
  *  - «void»: gli incassi vengono annullati, come se non fossero mai avvenuti (restano consultabili tra gli annullamenti e nel registro azioni).
  *
+ * Con entrambe le scelte gli incassi delle date e dei mesi già svolti restano, e gli importi a favore (la quota versata per lezioni non tenute dei mesi
+ * già cominciati, comprese le lezioni annullate) si restituiscono sempre con un'uscita «Restituzione quote»: senza l'attività nessuno li scalerebbe più.
+ *
  * In entrambi i casi si cancellano date, prenotazioni, iscrizioni, lista d'attesa, staff, presenze, avvisi, fondo di rimborso e collegamenti.
  * I movimenti che restano in prima nota perdono il collegamento con l'evento e riportano nella descrizione «[Evento eliminato: nome]».
  * Tutto avviene in un'unica transazione: o si fa tutto o non si cambia nulla.
@@ -60,7 +63,7 @@ final class ActivityReset {
 			'income_open' => array( 'count' => 0, 'cents' => 0, 'online_cents' => 0 ),
 			'income_void' => array( 'count' => 0, 'cents' => 0, 'online_cents' => 0, 'receipts' => array() ), // da annullare: tutti tranne quelli di date o mesi già svolti
 			'income_fruited' => array( 'count' => 0, 'cents' => 0 ), // date o mesi già svolti: restano così come sono
-			'income_partial' => array( 'count' => 0, 'cents' => 0 ), // tra questi, mesi in parte svolti: con la restituzione si rende la quota non fruita (cents = somma da rendere)
+			'income_partial' => array( 'count' => 0, 'cents' => 0, 'online_cents' => 0 ), // tra questi, mesi in parte svolti: gli importi a favore (la quota delle lezioni non tenute) si restituiscono con qualunque scelta (cents = somma da rendere)
 			'expense'     => array( 'count' => 0, 'cents' => 0, 'ids' => array() ),
 			'refund_exp'  => array( 'count' => 0, 'cents' => 0, 'ids' => array() ),
 			'fund_cents'  => 0,
@@ -72,8 +75,10 @@ final class ActivityReset {
 			'years_refund_exp' => array(),
 			'recipients'  => count( self::recipients( $activity_id, $sessions ) ),
 		);
-		$ctx = self::fruit_context( $a );
-		foreach ( self::movements( $activity_id ) as $m ) {
+		$ctx   = self::fruit_context( $a );
+		$moves = self::movements( $activity_id );
+		$parts = self::favor_parts( $moves, $ctx );
+		foreach ( $moves as $m ) {
 			$is_inc  = 'income' === $m['type'];
 			$k       = $is_inc ? 'income' : ( self::is_refund_expense( $m ) ? 'refund_exp' : 'expense' );
 			$settled = $is_inc && self::is_settled( $m ); // incasso già restituito con la cancellazione di una singola iscrizione
@@ -92,10 +97,11 @@ final class ActivityReset {
 				if ( ! $settled && self::is_fruited( $m, $ctx ) ) {
 					$out['income_fruited']['count']++;
 					$out['income_fruited']['cents'] += (int) $m['amount_cents'];
-					$part = self::refund_cents( $m, $ctx );
-					if ( $part > 0 ) { // mese in parte svolto: con la restituzione si rende la quota delle lezioni non tenute
+					$part = (int) ( $parts[ (int) $m['id'] ] ?? 0 );
+					if ( $part > 0 ) { // mese in parte svolto: si rende la quota delle lezioni non tenute (importo a favore), con qualunque scelta
 						$out['income_partial']['count']++;
-						$out['income_partial']['cents']  += $part;
+						$out['income_partial']['cents']        += $part;
+						$out['income_partial']['online_cents'] += (int) round( $online * $part / max( 1, (int) $m['amount_cents'] ) );
 						$out['income_open']['count']++;
 						$out['income_open']['cents']        += $part;
 						$out['income_open']['online_cents'] += (int) round( $online * $part / max( 1, (int) $m['amount_cents'] ) );
@@ -205,6 +211,87 @@ final class ActivityReset {
 	}
 
 	/**
+	 * Importi a favore che si restituiscono eliminando l'attività, con qualunque scelta sulle somme: per ogni incasso di un mese già cominciato, la quota
+	 * delle lezioni non tenute ({@see refund_cents()}, comprese le lezioni annullate dall'associazione nei mesi già fissati). Senza l'attività nessuno li
+	 * scalerebbe più. Non si restituisce due volte: si tolgono gli importi a favore di quel mese già restituiti, chiusi come scaduti, scalati da un mese
+	 * poi frequentato o recuperati con una lezione già tenuta; niente per chi ha già avuto l'iscrizione cancellata (lì il già fruito resta e l'eventuale
+	 * importo a favore si restituisce a mano) e niente per gli incassi già sistemati con la cancellazione di una singola iscrizione.
+	 *
+	 * @param array[] $movements movimenti dell'attività ({@see movements()})
+	 * @param array   $ctx risultato di fruit_context()
+	 * @return array<int,int> id dell'incasso => centesimi da restituire
+	 */
+	public static function favor_parts( array $movements, array $ctx ): array {
+		$out   = array();
+		$left  = array(); // persona|mese => quanto è già uscito in altro modo e va tolto
+		$gone  = array(); // persona => iscrizione già cancellata
+		$enrol = null;
+		foreach ( $movements as $m ) {
+			if ( 'income' !== $m['type'] || self::is_settled( $m ) || ! self::is_fruited( $m, $ctx ) ) {
+				continue;
+			}
+			$part = self::refund_cents( $m, $ctx );
+			$pid  = (int) ( $m['person_id'] ?? 0 );
+			if ( $part <= 0 ) {
+				continue;
+			}
+			if ( $pid && ! empty( $ctx['course'] ) ) {
+				if ( null === $enrol ) {
+					$enrol = array_flip( array_map( 'intval', self::db()->get_col( self::db()->prepare( 'SELECT person_id FROM ' . Db::t( 'enrollments' ) . ' WHERE activity_id = %d', (int) $ctx['course']['id'] ) ) ?: array() ) );
+				}
+				if ( ! isset( $gone[ $pid ] ) ) {
+					$gone[ $pid ] = ! isset( $enrol[ $pid ] ) && self::registration_was_deleted( (int) $ctx['course']['id'], $pid );
+				}
+				if ( $gone[ $pid ] ) {
+					continue;
+				}
+				$key = $pid . '|' . (string) $m['competence_month'];
+				if ( ! isset( $left[ $key ] ) ) {
+					$left[ $key ] = self::favor_already_out( (int) $ctx['course']['id'], $pid, (string) $m['competence_month'], $ctx );
+				}
+				$cut          = min( $part, $left[ $key ] );
+				$left[ $key ] -= $cut;
+				$part         -= $cut;
+			}
+			if ( $part > 0 ) {
+				$out[ (int) $m['id'] ] = $part;
+			}
+		}
+		return $out;
+	}
+
+	/** L'iscrizione della persona al corso è stata cancellata (dal registro azioni): il suo già fruito è stato sistemato allora. */
+	private static function registration_was_deleted( int $activity_id, int $person_id ): bool {
+		$db = self::db();
+		return (bool) $db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'audit_log' ) . " WHERE action = 'registration.deleted' AND object_type = 'activity' AND object_id = %d AND details LIKE %s LIMIT 1", $activity_id, '%' . $db->esc_like( '"person":' . $person_id . ',' ) . '%' ) );
+	}
+
+	/**
+	 * Di un mese di una persona, quanto degli importi a favore delle lezioni annullate è già uscito in altro modo: restituito dalla segreteria, chiuso
+	 * come scaduto (contributo per le attività), scalato da un mese poi frequentato (la parte non tenuta di quel mese si restituisce da lì) o recuperato
+	 * con una lezione già tenuta.
+	 */
+	private static function favor_already_out( int $activity_id, int $person_id, string $month, array $ctx ): int {
+		$x = 0;
+		foreach ( CourseCredits::rows( $activity_id, $person_id ) as $r ) {
+			if ( (string) $r['month'] !== $month ) {
+				continue;
+			}
+			if ( 'makeup' === (string) $r['status'] ) {
+				$d  = (string) ( $r['makeup_date'] ?? '' );
+				$x += '' !== $d && self::occurred( $d, '', (string) $ctx['today'], (string) $ctx['now'] ) ? (int) $r['cents'] : 0;
+				continue;
+			}
+			$x += (int) $r['refunded_cents'] + (int) $r['expired_cents'];
+			foreach ( (array) $r['uses'] as $u ) {
+				$c  = (int) $u['cents'];
+				$x += $c - self::refund_cents( array( 'amount_cents' => $c, 'competence_month' => (string) $u['month'], 'session_id' => 0, 'person_id' => $person_id ), $ctx );
+			}
+		}
+		return max( 0, $x );
+	}
+
+	/**
 	 * Un incasso è «fruito» se riguarda una data già svolta (collegato a quella data), un mese in cui si è svolta almeno una lezione o,
 	 * senza data né mese, se l'attività è già cominciata. Si usa il criterio uguale per rimborsare e per annullare.
 	 *
@@ -275,6 +362,9 @@ final class ActivityReset {
 			if ( $void_costs ) {
 				$years = array_merge( $years, $p['years_expense'] );
 			}
+			if ( $p['income_partial']['count'] ) { // gli importi a favore si restituiscono anche annullando: l'uscita si registra oggi
+				$years[] = (int) current_time( 'Y' );
+			}
 		}
 		if ( $years ) {
 			foreach ( array_unique( $years ) as $y ) {
@@ -337,7 +427,8 @@ final class ActivityReset {
 	 * Elimina l'attività e tutto ciò che la riguarda.
 	 *
 	 * @param array $opts notify (avvisa chi è prenotato o iscritto), void_costs (solo con «void»: annulla anche le spese collegate)
-	 * @return array riepilogo: sessions, bookings, income_count, income_cents, refunds, voided, expenses_voided, notified
+	 * @return array riepilogo: sessions, bookings, income_count, income_cents, refunds, refund_cents (tutte le restituzioni registrate), favor_cents (di
+	 *               cui importi a favore), voided, expenses_voided, notified
 	 * @throws \InvalidArgumentException
 	 */
 	public static function delete( int $activity_id, string $mode, array $opts = array() ): array {
@@ -355,27 +446,40 @@ final class ActivityReset {
 		$ledger = Plugin::ledger();
 		$sessions = array_map( 'intval', $db->get_col( $db->prepare( 'SELECT id FROM ' . Db::t( 'sessions' ) . ' WHERE activity_id = %d', $activity_id ) ) );
 		$mail_to  = ! empty( $opts['notify'] ) ? self::recipients( $activity_id, $sessions ) : array();
-		$sum      = array( 'sessions' => count( $sessions ), 'bookings' => $p['bookings'], 'income_count' => self::REFUND === $mode ? $p['income_open']['count'] : $p['income_void']['count'], 'income_cents' => self::REFUND === $mode ? $p['income_open']['cents'] : $p['income_void']['cents'], 'kept_count' => $p['income_fruited']['count'], 'kept_cents' => $p['income_fruited']['cents'] - ( self::REFUND === $mode ? $p['income_partial']['cents'] : 0 ), 'refunds' => 0, 'voided' => 0, 'expenses_voided' => 0, 'notified' => 0, 'name' => $name );
+		$sum      = array( 'sessions' => count( $sessions ), 'bookings' => $p['bookings'], 'income_count' => self::REFUND === $mode ? $p['income_open']['count'] : $p['income_void']['count'], 'income_cents' => self::REFUND === $mode ? $p['income_open']['cents'] : $p['income_void']['cents'], 'kept_count' => $p['income_fruited']['count'], 'kept_cents' => $p['income_fruited']['cents'] - $p['income_partial']['cents'], 'refunds' => 0, 'refund_cents' => 0, 'favor_cents' => 0, 'voided' => 0, 'expenses_voided' => 0, 'notified' => 0, 'name' => $name );
+		$favor_to = array(); // persona => importi a favore restituiti (per l'avviso)
 
 		$ledger->in_batch(
-			function () use ( $activity_id, $mode, $opts, $name, $sessions, $ledger, $db, &$sum, $p ) {
+			function () use ( $activity_id, $mode, $opts, $name, $sessions, $ledger, $db, &$sum, &$favor_to, $p ) {
 				$today = current_time( 'Y-m-d' );
-				$cat   = self::REFUND === $mode ? self::refund_category() : 0;
+				$cat   = 0;
+				$catid = function () use ( &$cat ): int { // la voce «Restituzione quote» si crea solo se serve
+					if ( ! $cat ) {
+						$cat = self::refund_category();
+					}
+					return $cat;
+				};
 				$ctx   = self::fruit_context( $p['activity'] );
-				foreach ( self::movements( $activity_id ) as $m ) {
+				$moves = self::movements( $activity_id );
+				$parts = self::favor_parts( $moves, $ctx );
+				foreach ( $moves as $m ) {
 					if ( 'income' === $m['type'] ) {
 						if ( ! self::is_settled( $m ) && self::is_fruited( $m, $ctx ) ) {
-							$part = self::REFUND === $mode ? self::refund_cents( $m, $ctx ) : 0;
-							if ( $part > 0 ) { // mese in parte svolto: si rende solo la quota delle lezioni non tenute
-								$d = array(
-									'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $cat, 'amount_cents' => $part,
-									'person_id' => self::refund_person( $m ), 'description' => mb_substr( '[Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'] . ' (contributo non usato)', 0, 255 ),
+							$part = (int) ( $parts[ (int) $m['id'] ] ?? 0 );
+							if ( $part > 0 ) { // mese in parte svolto: si rende la quota delle lezioni non tenute (importo a favore), anche annullando
+								$who = self::refund_person( $m );
+								$d   = array(
+									'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $catid(), 'amount_cents' => $part,
+									'person_id' => $who, 'description' => mb_substr( '[Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'] . ' (contributo non usato)', 0, 255 ),
 								);
 								if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
 									$d['vat_rate'] = (int) $m['vat_rate'];
 								}
 								$ledger->record_expense( $d );
 								$sum['refunds']++;
+								$sum['refund_cents'] += $part;
+								$sum['favor_cents']  += $part;
+								$favor_to[ $who ]     = (int) ( $favor_to[ $who ] ?? 0 ) + $part;
 							}
 							continue; // data o mese già svolti: il contributo resta (a parte la quota non fruita), non si annulla
 						}
@@ -383,8 +487,9 @@ final class ActivityReset {
 							if ( self::is_settled( $m ) ) {
 								continue; // già restituito con la cancellazione della singola iscrizione: non si restituisce due volte
 							}
+							$sum['refund_cents'] += (int) $m['amount_cents'];
 							$d = array(
-								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $cat, 'amount_cents' => (int) $m['amount_cents'],
+								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $catid(), 'amount_cents' => (int) $m['amount_cents'],
 								'person_id' => self::refund_person( $m ), 'description' => mb_substr( '[Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
 							);
 							if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
@@ -419,6 +524,7 @@ final class ActivityReset {
 					}
 				}
 
+				do_action( 'asem_activity_deleting', $activity_id, $mode ); // prima di cancellare: chi ha bisogno di lezioni fissate, dovuti e importi a favore li trova ancora (la moneta interna)
 				if ( $sessions ) {
 					$in = implode( ',', $sessions );
 					$db->query( 'DELETE FROM ' . Db::t( 'bookings' ) . " WHERE session_id IN ($in)" );
@@ -430,14 +536,16 @@ final class ActivityReset {
 				do_action( 'asem_activity_deleted', $activity_id, $mode ); // le estensioni tolgono i dati collegati (con la scelta sulle somme)
 				$db->delete( Db::t( 'activities' ), array( 'id' => $activity_id ) );
 				self::forget_in_pages( $activity_id );
-				Audit::log( 'activity.deleted', 'activity', $activity_id, array( 'name' => $name, 'mode' => $mode, 'income_cents' => $sum['income_cents'], 'refunds' => $sum['refunds'], 'voided' => $sum['voided'], 'kept_cents' => $sum['kept_cents'] ) );
+				Audit::log( 'activity.deleted', 'activity', $activity_id, array( 'name' => $name, 'mode' => $mode, 'income_cents' => $sum['income_cents'], 'refunds' => $sum['refunds'], 'voided' => $sum['voided'], 'kept_cents' => $sum['kept_cents'], 'favor_cents' => $sum['favor_cents'], 'favor' => $favor_to ) );
 			}
 		);
 
 		$course = ! ActivityKind::uses_sessions( (string) $a['kind'] ); // il corso si chiama corso anche nell'avviso
-		foreach ( $mail_to as $person ) { // l'avviso parte a cose fatte, fuori dalla transazione
-			$text = 'Ciao ' . $person['first_name'] . ",\n\n" . ( $course ? 'il corso «' : 'l\'evento «' ) . $name . '» è stato annullato.'
+		foreach ( $mail_to as $pid => $person ) { // l'avviso parte a cose fatte, fuori dalla transazione
+			$favor = self::VOID === $mode ? (int) ( $favor_to[ (int) $pid ] ?? 0 ) : 0;
+			$text  = 'Ciao ' . $person['first_name'] . ",\n\n" . ( $course ? 'il corso «' : 'l\'evento «' ) . $name . '» è stato annullato.'
 				. ( self::REFUND === $mode ? "\n\nSe avevi versato un contributo ti verrà restituito: la segreteria ti contatterà." : '' )
+				. ( $favor > 0 ? "\n\nTi verranno restituiti " . Money::format( $favor ) . ' che avevi versato per lezioni non tenute: la segreteria ti contatterà.' : '' )
 				. "\n\nCi dispiace per il disagio.";
 			if ( Texts::mail( $person['email'], Texts::subject( ( $course ? 'Corso annullato: ' : 'Evento annullato: ' ) . $name ), $text ) ) {
 				$sum['notified']++;

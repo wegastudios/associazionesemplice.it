@@ -117,7 +117,7 @@ $cm_ad = (string) asem_throws( function () use ( $cm_c, $cm_big, $cm_par ) { Cou
 $cm_pl = array_filter( CourseCoins::payable( $cm_peo->get( $cm_par ) ), function ( $x ) use ( $cm_big ) { return (int) $x['person']['id'] === $cm_big; } );
 asem_ok( '' !== $cm_ad && $cm_b0 === Credits::balance( $cm_par ) && ! $cm_pl, 'moneta: il figlio che compie 18 anni oggi non si paga più dal saldo del genitore, né compare tra i suoi mesi da pagare' );
 
-// ---------- Corso eliminato: con «Restituisci» torna anche la parte non goduta del mese in corso, con «Annulla» solo i mesi non cominciati ----------
+// ---------- Corso eliminato: con «Restituisci» e con «Annulla» torna anche la parte non goduta del mese in corso (importo a favore) ----------
 $cm_del = function ( string $mode ) use ( $cm_acts, $cm_lab, $cm_man ): array {
 	$aid = (int) $cm_acts->create( array( 'name' => 'Corso da eliminare ' . $mode, 'social_year' => $cm_lab, 'kind' => 'course', 'billing' => 'monthly', 'first_month' => 'full', 'fee_cents' => 4000, 'starts_on' => '2031-05-01', 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
 	Credits::set_activity_price( $aid, 40 );
@@ -134,7 +134,7 @@ $cm_del = function ( string $mode ) use ( $cm_acts, $cm_lab, $cm_man ): array {
 $cm_rf = $cm_del( \AssociazioneSemplice\ActivityReset::REFUND );
 $cm_vd = $cm_del( \AssociazioneSemplice\ActivityReset::VOID );
 asem_ok( ! $cm_rf['free'] && 0 === $cm_rf['rows'] && 0 === $cm_vd['rows'], 'moneta: un corso con mesi pagati in moneta chiede la scelta sulle somme e, eliminato, non lascia righe appese' );
-asem_ok( 40 === $cm_vd['back'] && false !== strpos( $cm_vd['line'], '«Annulla» tornano ' . \AssociazioneSemplice\CoinName::n( 40 ) ), 'moneta: corso eliminato con «Annulla»: tornano solo i 40 di giugno, maggio resta pagato (' . $cm_vd['line'] . ')' );
+asem_ok( $cm_vd['back'] === $cm_rf['back'] && $cm_vd['back'] > 40 && false !== strpos( $cm_vd['line'], '«Annulla» tornano ' . \AssociazioneSemplice\CoinName::n( $cm_vd['back'] ) ), 'moneta: corso eliminato con «Annulla»: come con «Restituisci», giugno intero e le lezioni non tenute di maggio (importo a favore) (' . $cm_vd['back'] . ', ' . $cm_vd['line'] . ')' );
 asem_ok( $cm_rf['back'] > 40 && $cm_rf['back'] < 80 && false !== strpos( $cm_rf['line'], '«Restituisci» tornano ' . \AssociazioneSemplice\CoinName::n( $cm_rf['back'] ) ), 'moneta: corso eliminato con «Restituisci»: giugno intero e le lezioni non tenute di maggio (' . $cm_rf['back'] . ', ' . $cm_rf['line'] . ')' );
 
 
@@ -307,6 +307,38 @@ Settings::update( array( 'coin_refund_in_coins' => 1 ) );
 $cm_rd = CourseCoins::rules_draft( array( 'months' => true, 'refund' => false, 'minors' => false ) );
 $cm_rn = CourseCoins::rules_draft( array( 'months' => false ) );
 asem_ok( false !== strpos( $cm_rd, 'Regolamento ' . \AssociazioneSemplice\CoinName::plural() ) && false !== strpos( $cm_rd, 'si pagano in euro' ) && false !== strpos( $cm_rd, 'restituzione in euro' ) && false !== strpos( $cm_rd, 'contributo per le attività dell\'associazione' ) && false !== strpos( $cm_rn, 'non si usano per i corsi' ) && false === strpos( $cm_rn, 'minorenne' ), 'moneta: la bozza del regolamento segue il nome e le tre scelte' );
+
+// ---------- Corso a lezioni pagato in moneta, eliminato a metà maggio: la lezione annullata conta una volta sola ----------
+// Maggio: 6, 13, 20, 27 (10 di moneta a lezione, 40 in tutto); il 27 è annullato, il 6 e il 13 sono tenuti, il 20 no.
+$cm_ld = function ( string $name, bool $coins_back, bool $office_refunds, string $mode ) use ( $cm_acts, $cm_lab, $cm_man, $cm_cash, $wpdb ): array {
+	Settings::update( array( 'coin_refund_in_coins' => $coins_back ? 1 : 0 ) );
+	Db::$today_fake = '2031-05-02';
+	$aid = (int) $cm_acts->create( array( 'name' => $name, 'social_year' => $cm_lab, 'kind' => 'course', 'billing' => 'lessons', 'fee_cents' => 1000, 'starts_on' => '2031-05-01', 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
+	Credits::set_activity_price( $aid, 10 );
+	$pid = $cm_man();
+	Credits::adjust( $pid, 100, 'prova' );
+	$cm_acts->enroll( $aid, $pid, '2031-05', '2031-05-01' );
+	$paid = CourseCoins::pay( $aid, $pid, '2031-05', $pid );
+	\AssociazioneSemplice\LessonExceptions::cancel( $aid, '2031-05-27' );
+	$after = Credits::balance( $pid );
+	if ( $office_refunds ) { // la segreteria ha già restituito in euro l'importo a favore della lezione annullata
+		$cr = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d', $aid, $pid ), ARRAY_A );
+		\AssociazioneSemplice\CourseCredits::refund( (int) $cr['id'], $aid, (int) $cm_cash['id'], '', '2031-05-02' );
+	}
+	Db::$today_fake = '2031-05-14';
+	$line = implode( ' ', \AssociazioneSemplice\ActivityReset::other_payments( $aid, 0, 0, $mode ) );
+	\AssociazioneSemplice\ActivityReset::delete( $aid, $mode );
+	$out = array( 'paid' => $paid, 'cancel' => $after - ( 100 - $paid ), 'back' => Credits::balance( $pid ) - $after, 'line' => $line, 'rows' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'course_credit_payments' ) . ' WHERE activity_id = %d', $aid ) ) );
+	Db::$today_fake = '';
+	Settings::update( array( 'coin_refund_in_coins' => 1 ) );
+	return $out;
+};
+$cm_l1 = $cm_ld( 'Lezioni in moneta, restituzione in moneta', true, false, \AssociazioneSemplice\ActivityReset::VOID );
+asem_ok( 40 === $cm_l1['paid'] && 10 === $cm_l1['cancel'] && 10 === $cm_l1['back'] && 0 === $cm_l1['rows'] && false !== strpos( $cm_l1['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 10 ) ), 'moneta, restituzione in moneta accesa: la lezione annullata è già tornata (10), eliminando il corso torna solo il 20 (10, non 15): ' . wp_json_encode( $cm_l1 ) );
+$cm_l2 = $cm_ld( 'Lezioni in moneta, restituzione in euro', false, false, \AssociazioneSemplice\ActivityReset::REFUND );
+asem_ok( 0 === $cm_l2['cancel'] && 20 === $cm_l2['back'] && false !== strpos( $cm_l2['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 20 ) ), 'moneta, restituzione in moneta spenta, importo a favore aperto: eliminando il corso tornano il 20 e la lezione annullata (20, non 13): ' . wp_json_encode( $cm_l2 ) );
+$cm_l3 = $cm_ld( 'Lezioni in moneta, già restituita in euro', false, true, \AssociazioneSemplice\ActivityReset::VOID );
+asem_ok( 0 === $cm_l3['cancel'] && 10 === $cm_l3['back'] && false !== strpos( $cm_l3['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 10 ) ), 'moneta, restituzione in moneta spenta, importo a favore già restituito in euro: torna solo il 20 (10, non 20): ' . wp_json_encode( $cm_l3 ) );
 
 remove_filter( 'pre_wp_mail', $cm_trap, 10 );
 update_option( Credits::PACKS_OPTION, $cm_packs, false );

@@ -14736,6 +14736,7 @@ require __DIR__ . '/smoke_primo_mese.php'; // primo mese in proporzione per scel
 require __DIR__ . '/smoke_costo_lezioni.php'; // corsi a lezioni effettive: lezioni e importi fissati per mese, prima lezione vera
 require __DIR__ . '/smoke_lezioni_area_soci.php'; // corsi a lezioni nell'area soci: lezioni e importo di questo mese e del prossimo
 require __DIR__ . '/smoke_importo_favore.php'; // corsi a lezioni: lezione annullata già pagata, importo a favore, recupero, quota dell'istruttore
+require __DIR__ . '/smoke_importi_favore_eliminazione.php'; // corso eliminato: gli importi a favore si restituiscono con qualunque scelta sulle somme, mai due volte
 require __DIR__ . '/smoke_fondo_liquidato.php'; // lezione annullata con la quota dell'istruttore già liquidata o in parte liberata: mai sotto zero, differenza scritta
 require __DIR__ . '/smoke_moneta.php'; // moneta interna con il nome scelto (di partenza AssoCredito)
 require __DIR__ . '/smoke_mensilita_moneta.php'; // mensilità dei corsi pagate nella moneta interna: per intero, sotto blocco, rimborsi in moneta

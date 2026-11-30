@@ -489,7 +489,8 @@ final class Actions {
 		$nb   = (int) $s['bookings'];
 		$nr   = (int) $s['refunds'];
 		$msg  = 'Evento «' . $s['name'] . '» eliminato: ' . ( 1 === $ns ? '1 data' : $ns . ' date' ) . ' e ' . ( 1 === $nb ? '1 prenotazione attiva eliminata' : $nb . ' prenotazioni attive eliminate' ) . '.';
-		$msg .= $nr ? ' ' . ( 1 === $nr ? 'Registrata 1 restituzione' : 'Registrate ' . $nr . ' restituzioni' ) . ' in prima nota (' . Money::format( (int) $s['income_cents'] ) . '): il denaro va restituito a chi ha pagato.' : '';
+		$msg .= $nr ? ' ' . ( 1 === $nr ? 'Registrata 1 restituzione' : 'Registrate ' . $nr . ' restituzioni' ) . ' in prima nota (' . Money::format( (int) $s['refund_cents'] ) . '): il denaro va restituito a chi ha pagato.' : '';
+		$msg .= (int) $s['favor_cents'] > 0 ? ' ' . \AssociazioneSemplice\Texts::t( 'Di queste restituzioni, {cents} sono importi a favore: la parte versata per lezioni non tenute (comprese quelle annullate) dei mesi già cominciati.', array( 'cents' => Money::format( (int) $s['favor_cents'] ) ) ) : '';
 		$msg .= $s['voided'] ? ' Annullati ' . (int) $s['voided'] . ' incassi (' . Money::format( (int) $s['income_cents'] ) . '): non risultano più in prima nota.' : '';
 		$msg .= $s['expenses_voided'] ? ' Annullate ' . (int) $s['expenses_voided'] . ' spese.' : '';
 		$msg .= $s['kept_count'] ? ' ' . ( 1 === (int) $s['kept_count'] ? 'Un incasso' : (int) $s['kept_count'] . ' incassi' ) . ' (' . Money::format( (int) $s['kept_cents'] ) . ') di date o mesi già svolti ' . ( 1 === (int) $s['kept_count'] ? 'resta' : 'restano' ) . ' in prima nota, senza restituzione.' : '';

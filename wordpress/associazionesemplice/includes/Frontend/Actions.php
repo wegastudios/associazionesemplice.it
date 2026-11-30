@@ -1344,9 +1344,19 @@ final class Actions {
 			}
 			return Plugin::activities()->fee_for( $a, $type );
 		}
-		$a = Plugin::activities()->get( $ref );
+		$a     = Plugin::activities()->get( $ref );
+		$month = Settings::social_year()->clamp( substr( current_time( 'Y-m-d' ), 0, 7 ) );
+		if ( $a && 'course' === $kind && \AssociazioneSemplice\CourseMonths::applies( $a ) ) { // corso a lezioni: il dovuto del mese, mai il prezzo di una sola lezione
+			if ( $person && in_array( (int) $a['id'], Plugin::activities()->active_activity_ids( (int) $person['id'] ), true ) ) {
+				$left = Plugin::activities()->enrollment_left( (int) $a['id'], (int) $person['id'], $month ); // meno gli importi a favore e quanto già versato
+				if ( null !== $left ) {
+					return $left;
+				}
+			}
+			return Plugin::activities()->course_month_fee( $a, $person ?: array( 'id' => 0, 'type' => $type ), $month ); // non ancora iscritto (anche un ospite nuovo): le lezioni del mese
+		}
 		if ( $a && $person && 'course' === $kind && in_array( (string) ( $a['billing'] ?? 'monthly' ), array( 'monthly', 'lessons' ), true ) ) { // chi ha fatto la prova nel mese paga da quel giorno
-			return Plugin::activities()->course_month_fee( $a, $person, Settings::social_year()->clamp( substr( current_time( 'Y-m-d' ), 0, 7 ) ) );
+			return Plugin::activities()->course_month_fee( $a, $person, $month );
 		}
 		return $a ? Plugin::activities()->fee_for( $a, $type ) : 0;
 	}

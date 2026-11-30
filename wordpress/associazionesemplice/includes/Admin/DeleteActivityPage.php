@@ -4,6 +4,7 @@ namespace AssociazioneSemplice\Admin;
 use AssociazioneSemplice\ActivityReset;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Html;
+use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -115,6 +116,10 @@ final class DeleteActivityPage {
 			if ( $p['income_fruited']['count'] ) {
 				echo '<p class="description"><strong>' . (int) $p['income_fruited']['count'] . ' di questi incassi (' . esc_html( Money::format( (int) $p['income_fruited']['cents'] ) ) . ') riguardano date o mesi già svolti</strong>: restano in prima nota così come sono. Restituzione e annullamento valgono solo per le date e i mesi non ancora svolti.</p>';
 			}
+			if ( $p['income_partial']['cents'] > 0 ) {
+				echo '<p><strong>' . esc_html( Texts::t( 'Importi a favore: {cents}.', array( 'cents' => Money::format( (int) $p['income_partial']['cents'] ) ) ) ) . '</strong> '
+					. esc_html( Texts::t( 'Sono la parte già versata per lezioni non tenute (comprese quelle annullate) dei mesi già cominciati: senza il corso nessuno li scalerebbe più, quindi si restituiscono a chi li ha versati con qualunque scelta sulle somme.' ) ) . '</p>';
+			}
 		}
 
 		foreach ( ActivityReset::other_payments( $id, 0, 0, '' ) as $line ) {
@@ -147,7 +152,8 @@ final class DeleteActivityPage {
 		if ( $p['income']['count'] || ActivityReset::other_payments( $id, 0, 0, '' ) ) {
 			echo '<h3>Cosa fare delle somme incassate</h3>';
 			echo '<p><label><input type="radio" name="mode" value="refund" checked> <strong>Restituisci le somme</strong></label><br><span class="description">Gli incassi restano in prima nota e per ciascuno si registra l\'uscita di restituzione (stesso conto e stessa modalità). Il denaro va restituito davvero a chi ha pagato.</span></p>';
-			echo '<p><label><input type="radio" name="mode" value="void"> <strong>Annulla gli incassi, come se non fossero mai avvenuti</strong></label><br><span class="description">Gli incassi vengono annullati: spariscono da saldi, report e rendiconto (restano nell\'elenco degli annullamenti e nel registro azioni). Nessuna restituzione viene registrata.</span></p>';
+			echo '<p><label><input type="radio" name="mode" value="void"> <strong>Annulla gli incassi, come se non fossero mai avvenuti</strong></label><br><span class="description">Gli incassi vengono annullati: spariscono da saldi, report e rendiconto (restano nell\'elenco degli annullamenti e nel registro azioni). Nessuna restituzione viene registrata'
+				. ( $p['income_partial']['cents'] > 0 ? ', ' . esc_html( Texts::t( 'tranne quella degli importi a favore ({cents}), che si restituiscono comunque.', array( 'cents' => Money::format( (int) $p['income_partial']['cents'] ) ) ) ) : '.' ) . '</span></p>';
 			echo '<p style="margin-left:24px"><label><input type="checkbox" name="void_costs" value="1"> Annulla anche le spese registrate per questo evento <span class="description">(solo con «Annulla gli incassi»; di norma le spese sono costi veri e restano)</span></label></p>';
 		}
 		if ( $p['recipients'] > 0 ) {
@@ -165,21 +171,38 @@ final class DeleteActivityPage {
 		foreach ( ActivityReset::other_payments( $id, 0, 0, $mode ) as $line ) {
 			echo '<p><strong>' . esc_html( $line ) . '</strong></p>';
 		}
+		$favor                    = $p['income_partial']; // importi a favore: si restituiscono con qualunque scelta
 		echo '<div class="notice notice-warning inline" style="padding:12px 16px"><h3 style="margin-top:0">Cosa succede alla prima nota</h3>';
-		if ( ! $inc['count'] && ! ( $void_costs && $p['expense']['count'] ) ) {
+		if ( ! $inc['count'] && ! $favor['count'] && ! ( $void_costs && $p['expense']['count'] ) ) {
 			echo '<p>Nessun movimento da modificare: la prima nota non cambia.</p>';
 		} elseif ( ActivityReset::REFUND === $mode ) {
 			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') restano in prima nota</strong> e viene registrata, a oggi, <strong>un\'uscita di restituzione per ciascuno</strong> (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ' in tutto, sotto la voce «Restituzione quote»), sullo stesso conto e con la stessa modalità. Nei saldi l\'effetto netto è zero.</p>';
+			if ( $favor['cents'] > 0 ) {
+				echo '<p>' . esc_html( Texts::t( 'Di queste restituzioni, {cents} sono importi a favore: la parte versata per lezioni non tenute (comprese quelle annullate) dei mesi già cominciati.', array( 'cents' => Money::format( (int) $favor['cents'] ) ) ) ) . '</p>';
+			}
 			echo '<p><strong>Il gestionale non restituisce il denaro:</strong> va riconsegnato a chi ha pagato' . ( $inc['online_cents'] > 0 ? '; per i pagamenti online (' . esc_html( Money::format( (int) $inc['online_cents'] ) ) . ') il rimborso va fatto a mano dal pannello del fornitore (Stripe, PayPal, negozio)' : '' ) . '.</p>';
 		} else {
-			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') vengono ANNULLATI</strong>: <strong>spariscono da saldi, report, rendiconto e ricevute</strong>, come se non fossero mai avvenuti. Restano consultabili solo tra gli annullamenti e nel registro azioni.</p>';
+			if ( $inc['count'] ) {
+				echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') vengono ANNULLATI</strong>: <strong>spariscono da saldi, report, rendiconto e ricevute</strong>, come se non fossero mai avvenuti. Restano consultabili solo tra gli annullamenti e nel registro azioni.</p>';
+			}
+			if ( $favor['cents'] > 0 ) {
+				echo '<p><strong>' . esc_html( Texts::t( 'Gli importi a favore si restituiscono comunque.' ) ) . '</strong> '
+					. esc_html( Texts::n( (int) $favor['count'], 'Per 1 incasso di un mese già cominciato viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents}, sotto la voce «Restituzione quote». L\'incasso resta in prima nota e il denaro va riconsegnato a chi l\'ha versato.', 'Per {n} incassi di mesi già cominciati viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents} in tutto, sotto la voce «Restituzione quote». Gli incassi restano in prima nota e il denaro va riconsegnato a chi l\'ha versato.', array( 'cents' => Money::format( (int) $favor['cents'] ) ) ) )
+					. ( $favor['online_cents'] > 0 ? ' ' . esc_html( Texts::t( 'Per i pagamenti online ({cents}) il rimborso va fatto a mano dal pannello del fornitore.', array( 'cents' => Money::format( (int) $favor['online_cents'] ) ) ) ) : '' ) . '</p>';
+			}
 			if ( $p['refund_exp']['count'] ) {
 				echo '<p>Vengono annullate anche le <strong>' . (int) $p['refund_exp']['count'] . ' restituzioni</strong> già registrate per singole iscrizioni (' . esc_html( Money::format( (int) $p['refund_exp']['cents'] ) ) . '), perché compensavano incassi che ora si annullano.</p>';
 			}
 			if ( $void_costs && $p['expense']['count'] ) {
 				echo '<p>Vengono annullate anche le <strong>' . (int) $p['expense']['count'] . ' spese</strong> (' . esc_html( Money::format( (int) $p['expense']['cents'] ) ) . ').</p>';
 			}
-			echo '<p><strong>Nessuna restituzione viene registrata e il denaro già incassato non viene restituito:</strong> se va restituito, va gestito a parte' . ( $inc['online_cents'] > 0 ? ' (per i pagamenti online anche dal pannello del fornitore)' : '' ) . '. Il saldo dei conti scende di ' . esc_html( Money::format( (int) $inc['cents'] ) ) . '.</p>';
+			if ( $inc['count'] && $favor['cents'] > 0 ) {
+				echo '<p><strong>' . esc_html( Texts::t( 'Per gli incassi annullati nessuna restituzione viene registrata e il denaro già incassato non viene restituito:' ) ) . '</strong> se va restituito, va gestito a parte' . ( $inc['online_cents'] > 0 ? ' (per i pagamenti online anche dal pannello del fornitore)' : '' ) . '. Il saldo dei conti scende di ' . esc_html( Money::format( (int) $inc['cents'] + (int) $favor['cents'] ) ) . '.</p>';
+			} elseif ( $favor['cents'] > 0 ) {
+				echo '<p>Il saldo dei conti scende di ' . esc_html( Money::format( (int) $favor['cents'] ) ) . '.</p>';
+			} else {
+				echo '<p><strong>Nessuna restituzione viene registrata e il denaro già incassato non viene restituito:</strong> se va restituito, va gestito a parte' . ( $inc['online_cents'] > 0 ? ' (per i pagamenti online anche dal pannello del fornitore)' : '' ) . '. Il saldo dei conti scende di ' . esc_html( Money::format( (int) $inc['cents'] ) ) . '.</p>';
+			}
 		}
 		if ( ! empty( $inc['receipts'] ) ) {
 			echo '<p>Le ricevute già emesse per questo evento (' . count( $inc['receipts'] ) . ') ' . ( ActivityReset::VOID === $mode ? 'non risultano più valide.' : 'restano valide e a esse si affianca la restituzione.' ) . '</p>';
