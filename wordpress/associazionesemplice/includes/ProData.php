@@ -12,6 +12,9 @@ final class ProData {
 	public static function register(): void {
 		add_filter( 'asem_privacy_export', array( __CLASS__, 'export' ), 10, 2 );
 		add_action( 'asem_person_anonymized', array( __CLASS__, 'anonymize' ), 10, 3 );
+		add_action( 'asem_person_anonymized', array( Signatures::class, 'anonymize' ), 25, 1 ); // la firma per gli attestati si cancella (file e riga)
+		add_filter( 'asem_privacy_export', array( Attestati::class, 'privacy_export' ), 25, 2 ); // attestati rilasciati e firma, come immagine leggibile
+		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
 		add_filter( 'asem_activity_delete_blockers', array( __CLASS__, 'delete_blockers' ), 10, 2 );
 		add_action( 'asem_activity_deleted', array( __CLASS__, 'activity_deleted' ) );

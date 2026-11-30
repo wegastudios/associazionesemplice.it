@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class ProSchema {
 
 	const VERSION_OPTION = 'asem_pro_db_version'; // uguale a ProBoot::SCHEMA_OPTION
-	const VERSION        = '20'; // si cambia insieme a ProBoot::SCHEMA_VERSION (che si confronta a ogni richiesta senza caricare questa classe; una prova controlla che siano uguali); dalla 20 il pagamento online tiene il rimborso in corso o non confermato (refund_pending_cents, refund_pending_at); dalla 19 i PDF delle ricevute portano la versione della cifratura (pdf_enc_ver, void_pdf_enc_ver); dalla 18 certificati medici e rimborsi hanno l'impronta del file e la versione della cifratura (file_sha256, enc_ver) e medico e nome del file stanno cifrati (colonne di testo lungo); dalla 17 il PDF della ricevuta si fissa in un file della cartella privata, con la sua impronta (pdf_*, void_pdf_*); dalla 16 il pagamento online conserva il rimborso fatto dal gateway (refunded_cents, refund_id, refunded_at); dalla 15 la ricevuta sostitutiva (replaces_id); dalla 14 il rendiconto chiuso è fotografato (statement_snapshot); dalla 13 la ricevuta emessa conserva i suoi dati (data, content_hash) e l'eventuale annullo (voided_*)
+	const VERSION        = '21'; // si cambia insieme a ProBoot::SCHEMA_VERSION (che si confronta a ogni richiesta senza caricare questa classe; una prova controlla che siano uguali); dalla 21 gli attestati di partecipazione (impostazioni per attività attestato_activities, firme cifrate signatures, registro attestati); dalla 20 il pagamento online tiene il rimborso in corso o non confermato (refund_pending_cents, refund_pending_at); dalla 19 i PDF delle ricevute portano la versione della cifratura (pdf_enc_ver, void_pdf_enc_ver); dalla 18 certificati medici e rimborsi hanno l'impronta del file e la versione della cifratura (file_sha256, enc_ver) e medico e nome del file stanno cifrati (colonne di testo lungo); dalla 17 il PDF della ricevuta si fissa in un file della cartella privata, con la sua impronta (pdf_*, void_pdf_*); dalla 16 il pagamento online conserva il rimborso fatto dal gateway (refunded_cents, refund_id, refunded_at); dalla 15 la ricevuta sostitutiva (replaces_id); dalla 14 il rendiconto chiuso è fotografato (statement_snapshot); dalla 13 la ricevuta emessa conserva i suoi dati (data, content_hash) e l'eventuale annullo (voided_*)
 
 	/** Se lo schema del Pro è cambiato (o è la prima volta) ricrea le tabelle mancanti. */
 	public static function maybe_upgrade(): void {
@@ -588,6 +588,55 @@ final class ProSchema {
   PRIMARY KEY  (id),
   UNIQUE KEY closure_id (closure_id),
   UNIQUE KEY year_number (year,number)
+) $c;";
+
+		// Attestati di partecipazione: impostazioni di ogni attività, una firma per persona (file cifrato nella cartella riservata) e registro di quelli
+		// rilasciati. Stessa attività, persona e periodo = stesso attestato (stesso numero); il numero è progressivo per anno.
+		$tables[] = "CREATE TABLE {$p}attestato_activities (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  activity_id bigint(20) unsigned NOT NULL,
+  enabled tinyint(1) NOT NULL DEFAULT 0,
+  signers varchar(10) NOT NULL DEFAULT 'president',
+  signer_person_id bigint(20) unsigned DEFAULT NULL,
+  min_pct tinyint(3) unsigned NOT NULL DEFAULT 75,
+  custom_text text,
+  updated_by bigint(20) unsigned DEFAULT NULL,
+  updated_at datetime DEFAULT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY activity_id (activity_id)
+) $c;";
+
+		$tables[] = "CREATE TABLE {$p}signatures (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  person_id bigint(20) unsigned NOT NULL,
+  file_stored varchar(80) NOT NULL DEFAULT '',
+  file_sha256 char(64) DEFAULT NULL,
+  enc_ver tinyint(3) unsigned DEFAULT NULL,
+  uploaded_by varchar(20) DEFAULT NULL,
+  uploaded_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY person_id (person_id)
+) $c;";
+
+		$tables[] = "CREATE TABLE {$p}attestati (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  year smallint(5) unsigned NOT NULL,
+  numero int(10) unsigned NOT NULL,
+  activity_id bigint(20) unsigned NOT NULL,
+  person_id bigint(20) unsigned NOT NULL,
+  period_from date NOT NULL,
+  period_to date NOT NULL,
+  presenze int(10) unsigned NOT NULL DEFAULT 0,
+  totale int(10) unsigned NOT NULL DEFAULT 0,
+  minuti int(10) unsigned DEFAULT NULL,
+  firmatari varchar(190) NOT NULL DEFAULT '',
+  issued_at datetime NOT NULL,
+  issued_by varchar(20) DEFAULT NULL,
+  sent_at datetime DEFAULT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY year_numero (year,numero),
+  UNIQUE KEY activity_person_period (activity_id,person_id,period_from,period_to),
+  KEY person_id (person_id)
 ) $c;";
 
 		return $tables;
