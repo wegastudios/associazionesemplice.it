@@ -240,6 +240,7 @@ return [
             'bookings_extra' => 150,
             'activities_extra' => 30,
             'resources_extra' => 20,
+            'funds_extra' => 60,
             'storage_mb' => 300,
         ],
     ],

@@ -46,7 +46,7 @@ final class DemoLimits
             'gestionale/prima-nota/incassi', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
             'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
             'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
-            'gestionale/attivita/*/a-favore/*/restituisci',
+            'gestionale/attivita/*/a-favore/*/restituisci', 'gestionale/fondi/*/liquida',
         ]],
         'receipts' => ['tables' => ['app.receipts'], 'paths' => [
             'gestionale/prima-nota/incassi', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
@@ -58,6 +58,10 @@ final class DemoLimits
         ]],
         'activities' => ['tables' => ['app.activities'], 'paths' => ['gestionale/attivita']],
         'resources' => ['tables' => ['app.resources'], 'paths' => ['gestionale/risorse']],
+        // Fondi per i rimborsi (passi E1-E6): fondi e loro voci.
+        'funds' => ['tables' => ['app.funds', 'app.fund_entries'], 'paths' => [
+            'gestionale/fondi', 'gestionale/fondi/*/accantona', 'gestionale/fondi/*/libera', 'gestionale/fondi/*/converti', 'gestionale/fondi/*/accredita',
+        ]],
     ];
 
     /**
