@@ -45,7 +45,7 @@ final class Enrollment extends OrgModel
     protected static function booted(): void
     {
         parent::booted();
-        static::addGlobalScope(self::NOT_CANCELLED, static function (Builder $query): void {
+        self::addGlobalScope(self::NOT_CANCELLED, static function (Builder $query): void {
             $query->whereNull($query->getModel()->qualifyColumn('cancelled_at'));
         });
     }
