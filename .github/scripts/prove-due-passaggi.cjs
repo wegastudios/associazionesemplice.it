@@ -91,7 +91,9 @@ const wrong = (b32) => { const w = new Set([totp(b32, -30), totp(b32, 0), totp(b
     // 2) Dipendente senza verifica, obbligo acceso
     ({ ctx, page } = await fresh());
     await wpLogin(page, data.emp.login, data.emp.pass);
-    ok('obbligo dipendenti: dopo il login va alla pagina di attivazione', page.url().includes('page=asem-tfa') && (await text(page)).includes('richiede la verifica in due passaggi'), page.url());
+    await page.waitForURL(/page=asem-tfa/, { timeout: 15000 }).catch(() => {}); // dopo il login ci sono due reindirizzamenti: si aspetta l'ultimo
+    await page.waitForSelector('.notice-warning', { timeout: 10000 }).catch(() => {});
+    ok('obbligo dipendenti: dopo il login va alla pagina di attivazione', page.url().includes('page=asem-tfa') && (await text(page)).includes('richiede la verifica in due passaggi'), page.url() + ' ' + (await text(page)).slice(0, 200));
     await shots(page, 'pannello-attivazione');
     await page.goto(base + '/wp-admin/admin.php?page=asem', { waitUntil: 'load' });
     ok('obbligo dipendenti: un\'altra pagina del pannello riporta all\'attivazione', page.url().includes('page=asem-tfa'), page.url());
