@@ -702,11 +702,17 @@ L'associazione sceglie come usare gli AssoCrediti nei corsi (con il nome che ha 
 - **restituire in AssoCrediti** per lezioni annullate e cancellazioni;
 - **pagamento del genitore** per il figlio minorenne.
 
-C'è anche una bozza di regolamento da adattare.
+Le tre spunte stanno nella pagina della moneta (quella con il nome della moneta, di partenza AssoCrediti), nella scheda **«Regole dei corsi in AssoCrediti»** (con il nome scelto dall'associazione). Sotto trovi **«Regolamento AssoCrediti (bozza)»**: una casella di testo di sola lettura che puoi copiare, adattare e far approvare. Il programma non la pubblica da solo.
+
+Con la **restituzione in AssoCrediti spenta**:
+
+- se una **lezione è annullata**, l'importo resta a favore in euro, nella scheda del corso;
+- se l'**iscrizione è cancellata**, compare **«Da restituire in euro»** e la segreteria registra l'uscita;
+- la quota in moneta dell'istruttore si toglie subito.
 
 ## La quota dell'istruttore in AssoCrediti
 
-Per i mesi pagati in AssoCrediti, la quota dell'istruttore si accantona in AssoCrediti. Il fondo dell'istruttore mostra così due saldi, uno in euro e uno in AssoCrediti. Gli AssoCrediti si convertono in euro (la cifra la scrive la segreteria) oppure si accreditano al volontario socio. Se una lezione annullata cade in un mese pagato in anticipo in AssoCrediti, la moneta torna correttamente a chi l'ha spesa.
+Per i mesi pagati in AssoCrediti, la quota dell'istruttore si accantona in AssoCrediti. Il fondo dell'istruttore mostra così due saldi, nella forma «X € · N AssoCrediti». Nei movimenti del fondo c'è anche la colonna della moneta. Gli AssoCrediti si convertono in euro con **«Converti AssoCrediti in euro»** (la cifra la scrive la segreteria) oppure si accreditano al volontario con **«Accredita al volontario»**, solo se è socio. Un fondo con moneta dentro non si può chiudere finché non l'hai convertita o accreditata. Se una lezione annullata cade in un mese pagato in anticipo in AssoCrediti, la moneta torna correttamente a chi l'ha spesa.
 MD,
     ],
     [
