@@ -118,7 +118,8 @@ final class AttestatiPanels {
 			return;
 		}
 		$foot_on = ! isset( $s['attestato_footer_on'] ) || ! empty( $s['attestato_footer_on'] );
-		echo '<h2>' . esc_html( Texts::t( 'Attestati di partecipazione' ) ) . '</h2><table class="form-table"><tbody>';
+		// table-layout:fixed: la tabella resta larga quanto la pagina; senza, a 375 px l'anteprima della firma (max-height) la allargava oltre il bordo
+		echo '<h2>' . esc_html( Texts::t( 'Attestati di partecipazione' ) ) . '</h2><table class="form-table" style="table-layout:fixed"><tbody>';
 		echo '<tr><th>' . esc_html( Texts::t( 'Testo di partenza' ) ) . '</th><td><textarea name="attestato_text" rows="4" class="large-text" maxlength="' . (int) AttestatoRules::MAX_TEXT . '" placeholder="' . esc_attr( Texts::t( AttestatoRules::DEFAULT_TEXT ) ) . '">' . esc_textarea( (string) ( $s['attestato_text'] ?? '' ) ) . '</textarea>'
 			. '<p class="description">' . esc_html( Texts::t( 'È il testo di tutti gli attestati, salvo quelli di un\'attività che ne ha uno proprio. Vuoto = il testo di partenza (quello grigio). Segnaposto:' ) ) . ' ' . self::placeholders_html() . '. ' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto
 			. esc_html( Texts::t( 'Se gli incontri non hanno gli orari, la frase sulle ore si toglie da sola.' ) ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- html già protetto

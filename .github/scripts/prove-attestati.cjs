@@ -51,19 +51,30 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     await page.setViewportSize({ width: 1440, height: 900 });
   };
   /** Come shots(), per le pagine del pannello: con url la pagina si riapre a ogni larghezza, senza url si fotografa quella aperta (l'esito di un invio). */
-  const adminShots = async (name, url, sel) => {
+  // scope: selettore del nostro riquadro. Con scope si misura solo lui (bordo destro suo e dei suoi elementi dentro la finestra, niente scorrimento
+  // interno): la pagina intorno può già scorrere per conto suo (scheda della persona: il campo del certificato medico, uguale su main), e quella
+  // misura si annota soltanto.
+  const adminShots = async (name, url, sel, scope) => {
     for (const w of [1440, 375]) {
       await page.setViewportSize({ width: w, height: 900 });
       if (url) await page.goto(url, { waitUntil: 'load' });
       await page.waitForTimeout(400);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      const wide = over > 0 ? await page.evaluate(() => { // chi esce dalla pagina: i primi tre elementi, per sapere cosa sistemare
+      const pageOver = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = scope ? await page.evaluate((s) => {
+        const box = document.querySelector(s);
+        if (!box) return null;
+        const cw = document.documentElement.clientWidth;
+        const right = Math.max(box.getBoundingClientRect().right, ...[...box.querySelectorAll('*')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().right));
+        return Math.max(Math.ceil(right - cw), box.scrollWidth - box.clientWidth);
+      }, scope) : pageOver;
+      if (scope) lines.push(`- misura: ${name} a ${w}px, pagina intera ${pageOver}px (fuori dal riquadro ${scope}, non è un controllo)`);
+      const wide = over === null ? 'riquadro ' + scope + ' non trovato' : over > 0 ? await page.evaluate((s) => { // chi esce: i primi elementi, per sapere cosa sistemare
         const cw = document.documentElement.clientWidth;
         const out = (e) => e.getBoundingClientRect().right > cw + 1 && getComputedStyle(e).position !== 'fixed' && !e.closest('#wpadminbar');
-        return [...document.querySelectorAll('body *')].filter((e) => out(e) && !(e.parentElement && out(e.parentElement))).slice(0, 4)
-          .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right) + (e.name ? '[name=' + e.name + ']' : '') + ' «' + (e.innerText || e.value || '').trim().slice(0, 40) + '» in ' + ((e.closest('[id]') || {}).id || '?')).join('; ');
-      }) : '';
-      ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px${wide ? ': ' + wide : ''}`);
+        return [...document.querySelectorAll((s ? s + ' ' : 'body ') + '*')].filter((e) => out(e) && !(e.parentElement && out(e.parentElement))).slice(0, 6)
+          .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right) + (e.name ? '[name=' + e.name + ']' : '') + ' «' + (e.innerText || e.value || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '» in ' + ((e.closest('[id]') || {}).id || '?')).join('; ');
+      }, scope || '') : '';
+      ok(`${name} a ${w}px senza scorrimento orizzontale${scope ? ' (riquadro ' + scope + ')' : ''}`, over !== null && over <= 0, `${over}px${wide ? ': ' + wide : ''}`);
       const el = sel ? page.locator(sel).first() : null;
       if (el && (await el.count())) await el.screenshot({ path: path.join(out, `${name}-${w}.png`) });
       else await page.screenshot({ path: path.join(out, `${name}-${w}.png`), fullPage: true });
@@ -120,10 +131,10 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     await adminShots('scheda-attivita', admin('page=asem-activity&id=' + data.course), box);
     ok('scheda del corso: il riquadro dell\'attestato c\'è, acceso, con il collegamento al pannello', (await page.locator(box + ' input[name="attestato_on"]:checked').count()) === 1 && (await page.locator(box + ' a[href*="page=asem-attestati"]').count()) === 1);
     const sett = 'table:has(textarea[name="attestato_footer"])';
-    await adminShots('impostazioni', admin('page=asem-comms'), sett);
+    await adminShots('impostazioni', admin('page=asem-comms'), sett, sett);
     const settText = (await page.locator(sett).innerText()).replace(/\s+/g, ' ');
     ok('impostazioni: modello del testo, riga in fondo e firma del presidente', settText.includes('Testo di partenza') && settText.includes('Riga in fondo') && settText.includes('Firma del presidente') && (await page.locator(sett + ' img[alt]').count()) >= 1, settText.slice(0, 200));
-    await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma');
+    await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma', '#asem-firma');
     ok('scheda della persona: la firma caricata dall\'istruttore, con caricamento e cancellazione', (await page.locator('#asem-firma img').count()) === 1 && (await page.locator('#asem-firma input[type="file"]').count()) === 1);
     // Misura di confronto (non è un controllo): la scheda di una persona senza il riquadro della firma, a 375 px
     await page.setViewportSize({ width: 375, height: 900 });
@@ -153,7 +164,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
 
     // 4) Un dipendente: nella scheda del presidente la nota su chi ne cambia la firma, senza caricamento
     await login(data.emp.login, data.emp.pass);
-    await adminShots('scheda-presidente-dipendente', admin('page=asem-person&id=' + data.pres_id), '#asem-firma');
+    await adminShots('scheda-presidente-dipendente', admin('page=asem-person&id=' + data.pres_id), '#asem-firma', '#asem-firma');
     const note = (await page.locator('#asem-firma').innerText().catch(() => '')).replace(/\s+/g, ' ');
     ok('scheda del presidente vista da un dipendente: la nota, senza caricamento', note.includes('la cambiano solo gli amministratori') && (await page.locator('#asem-firma input[type="file"]').count()) === 0, note.slice(0, 200));
   } catch (e) {

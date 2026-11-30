@@ -78,7 +78,7 @@ foreach ( array( 7, 8, 9, 10, 11 ) as $n ) {
 Attestati::set_settings( $c, array( 'enabled' => 1, 'signers' => 'both', 'min_pct' => 75 ) );
 
 // Un dipendente (senza cariche): nella scheda del presidente vede la nota su chi può cambiarne la firma
-wp_insert_user( array( 'user_login' => 'attestati.dipendente', 'user_email' => 'attestati.dipendente@example.com', 'user_pass' => $pw['emp'], 'first_name' => 'Dipendente', 'role' => Plugin::ROLE_EMPLOYEE ) );
+wp_insert_user( array( 'user_login' => 'attestati.dipendente', 'user_email' => 'attestati.dipendente@example.com', 'user_pass' => $pw['emp'], 'first_name' => 'Dipendente', 'display_name' => 'Dip', 'role' => Plugin::ROLE_EMPLOYEE ) );
 
 // Posta di prova: nessuna email esce, si annota cosa sarebbe partito
 delete_option( 'asem_prova_posta' );
