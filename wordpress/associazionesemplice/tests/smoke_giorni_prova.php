@@ -51,7 +51,7 @@ asem_ok( '' !== (string) asem_throws( function () use ( $pr_c, $pr_a, $pr_today 
 
 // Chi non è socio non è coperto dall'assicurazione: la prova si registra solo con la presa visione, e si ricorda chi e quando
 $pr_ci = $pr_course( 'Corso con avviso assicurazione' );
-$pr_gu = (int) $pr_peo->create( array( 'type' => 'guest', 'host_person_id' => $pr_a, 'first_name' => 'Olga', 'last_name' => 'Ospite' ) );
+$pr_gu = (int) $pr_peo->create( array( 'type' => 'guest', 'host_person_id' => $pr_a, 'first_name' => 'Olga', 'last_name' => 'Ospite', 'phone' => '333 7770001' ) );
 $pr_in = (string) asem_throws( function () use ( $pr_ci, $pr_gu, $pr_today ) { Trials::add( $pr_ci, $pr_gu, $pr_today, false ); } );
 asem_ok( false !== strpos( $pr_in, 'non è socio non è coperto dall\'assicurazione dell\'associazione' ) && false !== strpos( $pr_in, 'ne ha preso visione' ) && array() === Trials::dates( $pr_ci, $pr_gu ), 'prova: un non socio senza la casella non si registra, e il messaggio dice perché' );
 asem_ok( '' === Trials::add( $pr_ci, $pr_gu, $pr_today, true ), 'prova: con la presa visione il non socio si registra' );
@@ -64,7 +64,7 @@ asem_ok( '' === Trials::add( $pr_ci2, $pr_a, $pr_today, false ) && null === $wpd
 $pr_tn2 = new \ReflectionMethod( \AssociazioneSemplice\Admin\Actions::class, 'trial_add' );
 $pr_tn2->setAccessible( true );
 $pr_ci3 = $pr_course( 'Corso con avviso assicurazione, modulo' );
-$pr_f   = array( 'activity_id' => $pr_ci3, 'new_first_name' => 'Pino', 'new_last_name' => 'Modulo', 'new_host_id' => $pr_a, 'trial_date' => $pr_today );
+$pr_f   = array( 'activity_id' => $pr_ci3, 'new_first_name' => 'Pino', 'new_last_name' => 'Modulo', 'new_phone' => '333 7770002', 'new_host_id' => $pr_a, 'trial_date' => $pr_today );
 asem_ok( '' !== (string) asem_throws( function () use ( $pr_tn2, $pr_f ) { $pr_tn2->invoke( null, $pr_f ); } ) && array() === Trials::of_activity( $pr_ci3 ), 'prova: dal modulo un nuovo ospite senza la casella non si registra' );
 $pr_r = $pr_tn2->invoke( null, $pr_f + array( 'insurance_ack' => '1' ) );
 asem_ok( 1 === count( Trials::of_activity( $pr_ci3 ) ) && ! empty( Trials::of_activity( $pr_ci3 )[0]['insurance_ack_at'] ) && false !== strpos( (string) $pr_r[1], 'Prova registrata' ), 'prova: dal modulo, con la casella, il nuovo ospite si registra con la presa visione' );
