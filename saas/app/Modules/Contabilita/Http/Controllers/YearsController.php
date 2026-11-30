@@ -73,6 +73,7 @@ final readonly class YearsController
             'funds' => self::fundsNote($s['funds'] ?? null),
             'fundYears' => $fundYears,
             'fundsBlock' => $s['status'] === 'closed' ? null : $this->fundClose->blocker($s['year']),
+            'fundsCoins' => $s['status'] === 'closed' ? null : $this->fundClose->coinsNotice(),
         ]);
     }
 

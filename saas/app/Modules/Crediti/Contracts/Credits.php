@@ -34,6 +34,9 @@ interface Credits
      */
     public function summary(string $personId): ?array;
 
+    /** Accredita $credits per un motivo dell'ente (per esempio la quota del fondo di un volontario, passo E6). @throws CreditError */
+    public function grant(string $personId, int $credits, string $label): string;
+
     /** Aggiunge $credits comprati (pacchetto). @throws CreditError */
     public function buy(string $personId, int $credits, string $label, string $refType, ?string $refId = null): string;
 }

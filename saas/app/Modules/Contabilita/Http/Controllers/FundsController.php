@@ -11,6 +11,7 @@ use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Crediti\Contracts\Credits;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,6 +52,7 @@ final readonly class FundsController
             'canSettle' => ($user?->can('accounting.refund') ?? false) && ($user?->can('accounting.expense') ?? false),
             'canSettings' => $user?->can('org.settings') ?? false,
             'selfSettle' => $this->settings->get(FundService::SELF_SETTLE) === true,
+            'coinName' => $this->coinName(),
         ]);
     }
 
@@ -93,6 +95,32 @@ final readonly class FundsController
             $paid = $this->funds->settle($fund, Input::string($data, 'account_id'), $method === null ? null : PaymentMethod::from($method), Input::string($data, 'date'),
                 $request->boolean('confirm'), is_string($email) ? $email : null);
         }, fn (): string => $paid > 0 ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.');
+    }
+
+    public function convertCoins(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['coins' => ['required', 'integer', 'min:1', 'max:100000000'], 'amount' => ['nullable', 'string', 'max:20']]));
+        $cents = Money::parse(trim(Input::optionalString($data, 'amount') ?? '')) ?? 0;
+        $coins = is_numeric($data['coins'] ?? null) ? (int) $data['coins'] : 0;
+        $name = $this->coinName();
+
+        return $this->attempt(fn () => $this->funds->convertCoins($fund, $coins, $cents, now('Europe/Rome')->toDateString(), $name),
+            $coins.' '.$name.' convertiti in '.Money::format($cents).': ora si liquida in euro come sempre.');
+    }
+
+    public function creditCoins(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['coins' => ['required', 'integer', 'min:1', 'max:100000000']]));
+        $coins = is_numeric($data['coins'] ?? null) ? (int) $data['coins'] : 0;
+
+        return $this->attempt(fn () => $this->funds->creditCoins($fund, $coins, now('Europe/Rome')->toDateString()), $coins.' '.$this->coinName().' accreditati al volontario.');
+    }
+
+    private function coinName(): string
+    {
+        return app(Credits::class)->coinName()->plural;
     }
 
     public function selfSettle(Request $request): RedirectResponse

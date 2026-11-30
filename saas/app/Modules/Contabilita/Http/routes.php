@@ -39,6 +39,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');
             Route::post('/fondi/{fund}/accantona', [FundsController::class, 'deposit'])->whereUuid('fund')->name('funds.deposit');
             Route::post('/fondi/{fund}/libera', [FundsController::class, 'release'])->whereUuid('fund')->name('funds.release');
+            Route::post('/fondi/{fund}/converti', [FundsController::class, 'convertCoins'])->whereUuid('fund')->name('funds.coins.convert');
+            Route::post('/fondi/{fund}/accredita', [FundsController::class, 'creditCoins'])->whereUuid('fund')->name('funds.coins.credit');
             Route::post('/fondi/{fund}/liquida', [FundsController::class, 'settle'])->whereUuid('fund')->middleware(['can:accounting.refund', 'can:accounting.expense'])->name('funds.settle');
         });
         Route::post('/conti/{account}/commissione', [AccountsController::class, 'fee'])->whereUuid('account')->name('accounts.fee');

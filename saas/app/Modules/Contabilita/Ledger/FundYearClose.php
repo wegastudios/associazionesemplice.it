@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Crediti\Contracts\Credits;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
@@ -48,6 +49,18 @@ final readonly class FundYearClose
         $open = $this->funds->unsettledUntilYear($year);
 
         return $open > 0 ? 'Ci sono fondi accantonati non ancora rimborsati ('.Money::format($open).'): rimborsali o libera le somme prima di chiudere l\'anno fiscale.' : null;
+    }
+
+    /** Avviso (non blocca, Audit decisione 4): moneta interna ancora nei fondi aperti. */
+    public function coinsNotice(): ?string
+    {
+        $coins = array_sum(array_column($this->funds->all(), 'coins'));
+        if ($coins <= 0) {
+            return null;
+        }
+        $name = app()->bound(Credits::class) ? app(Credits::class)->coinName()->plural : 'unità di moneta interna';
+
+        return 'Nei fondi restano '.$coins.' '.$name.': non entrano nel rendiconto e non fermano la chiusura. Convertili in euro o accreditali al volontario dalla pagina dei fondi.';
     }
 
     /** Alla chiusura: blocca se restano fondi da rimborsare, altrimenti fotografa i fondi (nuova versione). */

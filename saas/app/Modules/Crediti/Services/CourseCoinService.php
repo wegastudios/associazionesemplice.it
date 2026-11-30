@@ -9,6 +9,9 @@ use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\FundRules;
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
@@ -178,10 +181,12 @@ final readonly class CourseCoinService implements CourseCoins
             }
             $entry = $this->credits->spend($payerId, $credits, $m['activity'].' — '.$month, 'course_month', $activityId);
             $this->connection()->table('app.course_coin_payments')->where('activity_id', $activityId)->where('person_id', $personId)->where('month', $month)->delete();
+            $paymentId = Str::uuid7()->toString();
             $this->connection()->table('app.course_coin_payments')->insert([
-                'org_id' => $org, 'id' => Str::uuid7()->toString(), 'activity_id' => $activityId, 'person_id' => $personId, 'payer_id' => $payerId,
+                'org_id' => $org, 'id' => $paymentId, 'activity_id' => $activityId, 'person_id' => $personId, 'payer_id' => $payerId,
                 'month' => $month, 'credits' => $credits, 'cents' => $m['due'], 'entry_id' => $entry, 'created_by' => $userId,
             ]);
+            $this->shareToFund($paymentId, $activityId, $credits, $m['due'], $m['activity']);
         });
         $this->audit->record('course.paid_in_coins', 'app.activities', $activityId, ['person_id' => $personId, 'month' => $month, 'credits' => $credits]);
         $this->mail($payerId, $m['activity'], $month, $personId !== $payerId ? $m['person'] : null, $credits);
@@ -321,6 +326,29 @@ final readonly class CourseCoinService implements CourseCoins
 
             return $cents;
         });
+    }
+
+    /**
+     * La quota del referente di un mese pagato in moneta va nel suo fondo in moneta, mai in euro (consulenti 27/11, passo E6):
+     * unità = min(costo, arrotondato(costo × quota in euro del dovuto / dovuto)).
+     */
+    private function shareToFund(string $paymentId, string $activityId, int $credits, int $due, string $activity): void
+    {
+        $funds = app(Funds::class);
+        if (! $funds->enabled() || $due <= 0 || ! app()->bound(FundRules::class)) {
+            return;
+        }
+        $rule = app(FundRules::class)->ruleFor($activityId);
+        if ($rule === null) {
+            return;
+        }
+        $coins = min($credits, (int) round($credits * FundShare::cents($rule['mode'], $rule['value'], $due) / $due));
+        if ($coins <= 0) {
+            return;
+        }
+        $entry = $funds->shareCoins($funds->openFor($activityId, $rule['name'], $rule['person_id']), $coins, now('Europe/Rome')->toDateString(),
+            'Mensilità di «'.$activity.'» pagata in '.$this->credits->coinName()->plural);
+        $this->connection()->table('app.course_coin_payments')->where('id', $paymentId)->update(['fund_entry_id' => $entry, 'fund_coins' => $coins]);
     }
 
     private function activityName(string $id): string

@@ -6,16 +6,18 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     funds: Array, available: Object, accounts: Array, methods: Array, today: String,
-    canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean,
+    canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean, coinName: { type: String, default: 'unità di moneta interna' },
 });
 const field = 'field';
 const forms = reactive({});
-const f = (fund) => (forms[fund.id] ??= { deposit: '', release: '', account_id: props.accounts[0]?.id ?? '', method: '', date: props.today, confirm: false, errors: {} });
+const f = (fund) => (forms[fund.id] ??= { deposit: '', release: '', account_id: props.accounts[0]?.id ?? '', method: '', date: props.today, confirm: false, coins: '', coinsEuro: '', credit: '', errors: {} });
 const post = (fund, path, data, done) => router.post(`/gestionale/fondi/${fund.id}/${path}`, data, { preserveScroll: true, onSuccess: done, onError: (e) => { f(fund).errors = e; } });
 const deposit = (fund) => post(fund, 'accantona', { amount: f(fund).deposit, date: props.today }, () => { f(fund).deposit = ''; });
 const release = (fund) => post(fund, 'libera', { amount: f(fund).release, date: props.today }, () => { f(fund).release = ''; });
 const settle = (fund) => window.confirm('Registrare il rimborso e chiudere il fondo?')
     && post(fund, 'liquida', { account_id: f(fund).account_id, method: f(fund).method || null, date: f(fund).date, confirm: f(fund).confirm });
+const convert = (fund) => post(fund, 'converti', { coins: f(fund).coins, amount: f(fund).coinsEuro }, () => { f(fund).coins = ''; f(fund).coinsEuro = ''; });
+const credit = (fund) => post(fund, 'accredita', { coins: f(fund).credit }, () => { f(fund).credit = ''; });
 const create = useForm({ name: '', initial: '', person_id: '' });
 const submit = () => create.transform((d) => ({ ...d, person_id: d.person_id || null })).post('/gestionale/fondi', { preserveScroll: true, onSuccess: () => create.reset() });
 const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on }, { preserveScroll: true });
@@ -39,7 +41,7 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
         <section v-for="fund in funds" :key="fund.id" class="card mb-6 space-y-3 p-4 sm:p-5" :aria-label="fund.name">
             <div class="flex flex-wrap items-baseline justify-between gap-3">
                 <h2 class="text-lg font-bold">{{ fund.name }}</h2>
-                <p class="text-2xl font-bold tabular-nums">{{ fund.amount }}<span v-if="fund.coins" class="ml-2 text-base font-normal">· {{ fund.coins }} unità di moneta interna</span></p>
+                <p class="text-2xl font-bold tabular-nums">{{ fund.amount }}<span v-if="fund.coins" class="ml-2 text-base font-normal">· {{ fund.coins }} {{ coinName }}</span></p>
             </div>
             <details>
                 <summary class="cursor-pointer text-sm font-semibold">Movimenti</summary>
@@ -62,6 +64,20 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
                     <span class="block font-semibold">Libera una parte del fondo</span>
                     <span class="block text-xs text-muted">Restituisce una parte all'associazione: torna nella disponibilità reale. Non muove contanti né conti.</span>
                     <div class="flex gap-2"><input v-model="f(fund).release" inputmode="decimal" :class="field" class="w-28" aria-label="Importo da liberare" /><button type="submit" class="btn btn-secondary btn-sm">Libera</button></div>
+                </form>
+            </div>
+            <div v-if="canEdit && fund.coins" class="space-y-3 border-t border-line pt-3 text-sm">
+                <p class="text-muted">Quota dei mesi di corso pagati in {{ coinName }}: non è denaro e non entra nei saldi dei conti né nel rendiconto. Convertila in euro per liquidarla, oppure accreditala al volontario socio.</p>
+                <form class="space-y-1" @submit.prevent="convert(fund)">
+                    <span class="block font-semibold">Converti {{ coinName }} in euro</span>
+                    <span class="block text-xs text-muted">Scrivi quanto vale in euro la quota da convertire: entra nel fondo e si liquida come sempre. Restano scritti i due movimenti.</span>
+                    <div class="flex flex-wrap items-center gap-2"><input v-model="f(fund).coins" type="number" min="1" :max="fund.coins" :class="field" class="w-24" :aria-label="coinName" /> {{ coinName }} =
+                        <input v-model="f(fund).coinsEuro" inputmode="decimal" :class="field" class="w-28" aria-label="Importo in euro" /> € <button type="submit" class="btn btn-secondary btn-sm">Converti</button></div>
+                </form>
+                <form v-if="fund.has_person" class="space-y-1" @submit.prevent="credit(fund)">
+                    <span class="block font-semibold">Accredita {{ coinName }} al volontario</span>
+                    <span class="block text-xs text-muted">Vanno sul saldo {{ coinName }} del volontario, se è socio. Il fondo scende della stessa quantità.</span>
+                    <div class="flex items-center gap-2"><input v-model="f(fund).credit" type="number" min="1" :max="fund.coins" :class="field" class="w-24" :aria-label="coinName" /><button type="submit" class="btn btn-secondary btn-sm">Accredita</button></div>
                 </form>
             </div>
             <form v-if="canSettle" class="space-y-2 border-t border-line pt-3 text-sm" @submit.prevent="settle(fund)">
