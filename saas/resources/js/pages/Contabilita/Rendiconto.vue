@@ -2,7 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] },
+const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] }, closeBlocks: { type: Array, default: () => [] },
     funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] } });
 
 const reopen = useForm({ reason: '', confirm_year: '' });
@@ -88,6 +88,7 @@ const field = 'field';
             <h2 class="mb-3 text-lg font-bold">Chiusura dell'anno fiscale</h2>
             <template v-if="statement.status === 'open'">
                 <p class="mb-3 text-sm text-muted">Dopo l'approvazione dell'assemblea, emetti il rendiconto definitivo. Da quel momento non si registrano né si annullano movimenti con date di quell’anno; se serve, si può riaprire.</p>
+                <p v-for="(b, i) in closeBlocks" :key="'b' + i" class="mb-3 rounded border border-danger/40 bg-danger/10 p-3 text-sm font-semibold text-danger" role="alert">{{ b }}</p>
                 <p v-for="(n, i) in closeNotes" :key="i" class="mb-3 rounded border border-warn-ink/30 bg-warn-soft p-3 text-sm text-warn-ink" role="note">{{ n }}</p>
                 <button type="button" class="btn btn-secondary" @click="close">Emetti il rendiconto definitivo {{ statement.year }}</button>
             </template>

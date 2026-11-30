@@ -73,6 +73,7 @@ final readonly class YearsController
             'fundYears' => $fundYears,
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
+            'closeBlocks' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeBlocks($s['year']),
         ]);
     }
 
@@ -93,6 +94,19 @@ final readonly class YearsController
         foreach (app()->tagged(YearCloseNote::TAG) as $n) {
             if ($n instanceof YearCloseNote) {
                 $out = [...$out, ...$n->notes($year, $from, $to)];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> i blocchi dei moduli prima di chiudere l'anno */
+    private static function closeBlocks(int $year): array
+    {
+        $out = [];
+        foreach (app()->tagged(YearCloseNote::TAG) as $n) {
+            if ($n instanceof YearCloseNote) {
+                $out = [...$out, ...$n->blockers($year)];
             }
         }
 
