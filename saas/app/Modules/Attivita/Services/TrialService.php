@@ -9,6 +9,7 @@ use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Rules\CourseCalendar;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
@@ -285,17 +286,7 @@ final readonly class TrialService
      */
     public static function courseDates(Activity $a, string $from, string $to): array
     {
-        $start = $a->starts_on?->format('Y-m-d');
-        $end = $a->ends_on?->format('Y-m-d');
-        $out = [];
-        for ($d = new DateTimeImmutable($from); $d->format('Y-m-d') <= $to; $d = $d->modify('+1 day')) {
-            $s = $d->format('Y-m-d');
-            if (in_array((int) $d->format('N'), $a->weekdays, true) && ($start === null || $s >= $start) && ($end === null || $s <= $end)) {
-                $out[] = $s;
-            }
-        }
-
-        return $out;
+        return CourseCalendar::dates($a->weekdays, $a->starts_on?->format('Y-m-d'), $a->ends_on?->format('Y-m-d'), $from, $to);
     }
 
     /**

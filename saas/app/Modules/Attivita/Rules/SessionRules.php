@@ -50,15 +50,7 @@ final class SessionRules
      */
     public static function lessonDates(array $weekdays, string $courseFrom, string $courseTo, string $from, string $to): array
     {
-        $lo = max($from, $courseFrom);
-        $hi = min($to, $courseTo);
-        $out = [];
-        foreach (array_unique($weekdays) as $w) {
-            array_push($out, ...self::weeklyDates($lo, $hi, $w));
-        }
-        sort($out);
-
-        return $out;
+        return CourseCalendar::dates($weekdays, $courseFrom, $courseTo, $from, $to);
     }
 
     /**
@@ -159,16 +151,8 @@ final class SessionRules
         if ($weekdays === [] || $startsOn === null) {
             return [];
         }
-        $first = max($from, $startsOn);
-        $last = min($endsOn ?? '9999-12-31', date('Y-m-d', (int) strtotime($from.' +'.$horizonDays.' days')));
-        $out = [];
-        for ($t = (int) strtotime($first); $t <= (int) strtotime($last); $t = (int) strtotime(date('Y-m-d', $t).' +1 day')) {
-            if (in_array((int) date('N', $t), $weekdays, true)) {
-                $out[] = date('Y-m-d', $t);
-            }
-        }
 
-        return $out;
+        return CourseCalendar::dates($weekdays, $startsOn, $endsOn, $from, date('Y-m-d', (int) strtotime($from.' +'.$horizonDays.' days')));
     }
 
     /**
