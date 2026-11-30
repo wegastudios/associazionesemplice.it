@@ -23,7 +23,7 @@ final class LessonCalendar
     /** @return list<string> le lezioni tra $from e $to, in ordine */
     public static function dates(Activity $a, ?string $courseFrom, ?string $courseTo, string $from, string $to): array
     {
-        if (! $a->exists) {
+        if (! is_string($a->getKey())) {
             return CourseCalendar::dates($a->weekdays, $courseFrom, $courseTo, $from, $to, [], self::red($a, $from, $to));
         }
 
