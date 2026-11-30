@@ -98,6 +98,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Lezione annullata già pagata :: Importo a favore che si scala dal rinnovo (per i soci vale fino alla fine del primo mese dell'anno fiscale dopo), recupero della lezione o restituzione con conto e data | ✓ | ✓ | ✓ |
 | Nome della moneta interna :: L'associazione sceglie come chiamare i crediti dei soci (di partenza AssoCredito), in pagine, email e ricevute | — | ✓ | ✓ |
 | AssoCrediti con regole scelte dall'associazione :: Le regole le decide l'associazione, e il fondo dell'istruttore si tiene in AssoCrediti | — | ✓ | ✓ |
+| Attestati di partecipazione :: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
 
 ## Cassa e conti
