@@ -19,5 +19,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
         Route::get('/crediti/incasso/{charge}/stato', [ChargesController::class, 'status'])->whereUuid('charge')->name('credits.charge.status');
         Route::post('/crediti/incasso/{charge}/annulla', [ChargesController::class, 'cancel'])->whereUuid('charge')->name('credits.charge.cancel');
     });
+    Route::put('/crediti/regole', [CreditsController::class, 'saveRules'])->middleware('can:org.settings')->name('credits.rules');
+    Route::post('/crediti/mese', [CreditsController::class, 'payMonth'])->middleware('can:accounting.income')->name('credits.month');
     Route::post('/crediti/rettifica', [CreditsController::class, 'adjust'])->middleware('can:people.edit')->name('credits.adjust');
 });

@@ -1,9 +1,10 @@
 <script setup>
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ member: Object, providers: Array, dues: Array, choices: { type: Array, default: () => [] }, history: Array, donation: Object });
+const props = defineProps({ member: Object, providers: Array, dues: Array, choices: { type: Array, default: () => [] }, coins: { type: Object, default: null }, history: Array, donation: Object });
+const payCoins = (m) => router.post('/area/crediti/mese', { activity_id: m.activity_id, person_id: m.person_id, month: m.month }, { preserveScroll: true });
 const form = useForm({ keys: props.dues.map((d) => d.key), provider: '', donation_cents: 0 });
 const give = ref(false);
 const giveEuro = ref(String(props.donation.amount_cents / 100).replace('.', ','));
@@ -63,6 +64,17 @@ const pay = (provider) => {
                 </div>
             </form>
         </template>
+        <section v-if="coins" class="mb-6 card p-4 sm:p-5" aria-labelledby="coins-pay">
+            <h2 id="coins-pay" class="mb-1 text-lg font-bold">Oppure paga in {{ coins.plural }}</h2>
+            <p class="mb-2 text-sm text-muted">Saldo: {{ coins.balance_label }}. Si paga il mese per intero, o in euro o in {{ coins.plural }}.</p>
+            <ul class="divide-y divide-line text-sm">
+                <li v-for="m in coins.months" :key="m.activity_id + m.person_id + m.month" class="flex flex-wrap items-center gap-3 py-2">
+                    <div class="min-w-0 flex-1"><p class="font-semibold">{{ m.label }}</p><p class="text-muted">{{ m.person }} · {{ m.due_label }}</p></div>
+                    <button v-if="coins.balance >= m.credits" type="button" class="btn btn-secondary" @click="payCoins(m)">Paga {{ m.credits_label }}</button>
+                    <span v-else class="text-xs text-muted">Servono {{ m.credits_label }}, saldo {{ coins.balance }}</span>
+                </li>
+            </ul>
+        </section>
         <section v-if="history.length" class="card p-4 sm:p-5" aria-labelledby="h">
             <h2 id="h" class="mb-3 text-lg font-bold">Pagamenti online</h2>
             <ul class="divide-y divide-line text-sm">

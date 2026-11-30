@@ -27,6 +27,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Crediti\Contracts\CoinCoverage;
 use App\Modules\Risorse\Contracts\ResourceBookings;
 use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Soci\Contracts\GroupPeople;
@@ -59,7 +60,90 @@ final readonly class ActivityService implements Activities
         private MemberFeeOption $memberFees,
         private TrialService $trials,
         private GroupPeople $groupPeople,
+        private CoinCoverage $coins,
     ) {}
+
+    /**
+     * Quanto è stato versato per mese da ogni persona: incassi in prima nota più i mesi pagati nella moneta interna.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function paidMap(string $activityId): array
+    {
+        $paid = $this->ledger->activityPayments($activityId);
+        foreach ($this->coins->coveredCents($activityId) as $person => $months) {
+            foreach ($months as $m => $cents) {
+                $paid[$person][$m] = ($paid[$person][$m] ?? 0) + $cents;
+            }
+        }
+
+        return $paid;
+    }
+
+    public function coinMonth(string $activityId, string $personId, string $month): ?array
+    {
+        $a = Str::isUuid($activityId) ? Activity::query()->find($activityId) : null;
+        if (! $a instanceof Activity) {
+            return null;
+        }
+        foreach ($this->coinRows($a, [$personId]) as $r) {
+            if ($r['month'] === $month) {
+                return $r;
+            }
+        }
+
+        return null;
+    }
+
+    public function coinMonths(array $personIds, string $payerId): array
+    {
+        $ids = Enrollment::query()->where(static fn ($w) => $w->whereIn('person_id', $personIds)->orWhere('paid_by', $payerId))->distinct()->pluck('activity_id')->all();
+        $out = [];
+        foreach (Activity::query()->whereIn('id', $ids)->whereNull('archived_at')->whereNotNull('credit_price')->orderBy('name')->get() as $a) {
+            foreach ($this->coinRows($a, null) as $r) {
+                $mine = in_array($r['person_id'], $personIds, true) ? ($r['payer'] === null || in_array($r['payer'], $personIds, true)) : $r['payer'] === $payerId;
+                // Fino al mese in corso, per intero (niente misto con gli euro).
+                if ($mine && $r['due'] > 0 && $r['euro_paid'] === 0 && $r['month'] <= now('Europe/Rome')->format('Y-m')) {
+                    $out[] = $r;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * I mesi (dovuti fino a oggi e futuri dell'anno) di un corso mensile con prezzo in moneta, con quanto è versato in euro.
+     *
+     * @param  list<string>|null  $personIds  null = tutti gli iscritti
+     * @return list<array{activity_id: string, activity: string, person_id: string, person: string, month: string, due: int, euro_paid: int, fee: int, credit_price: int, payer: string|null}>
+     */
+    private function coinRows(Activity $a, ?array $personIds): array
+    {
+        if ($a->kind !== ActivityKind::Course || $a->billing !== Billing::Monthly || $a->credit_price === null || $a->credit_price < 1) {
+            return [];
+        }
+        $euro = $this->ledger->activityPayments($a->id);
+        $coins = $this->coins->coveredCents($a->id);
+        $enrollments = Enrollment::query()->where('activity_id', $a->id)->get()->keyBy('person_id');
+        $out = [];
+        foreach ($this->status($a) as $s) {
+            $e = $enrollments[$s['person_id']] ?? null;
+            if ($e === null || ($personIds !== null && ! in_array($s['person_id'], $personIds, true))) {
+                continue;
+            }
+            foreach ($s['summary']['months'] as $m) {
+                if (isset($coins[$s['person_id']][$m['month']])) {
+                    continue; // già pagato in moneta
+                }
+                $out[] = ['activity_id' => $a->id, 'activity' => $a->name, 'person_id' => $s['person_id'], 'person' => $s['name'], 'month' => $m['month'],
+                    'due' => $m['due'], 'euro_paid' => $euro[$s['person_id']][$m['month']] ?? 0, 'fee' => $s['fee'], 'credit_price' => (int) $a->credit_price,
+                    'payer' => $e->monthPayer($m['month'])];
+            }
+        }
+
+        return $out;
+    }
 
     public function creditPrices(): array
     {
@@ -545,7 +629,7 @@ final readonly class ActivityService implements Activities
         if ($fields['trial_from'] !== null) {
             // Già versato per quel mese (iscrizione riattivata): il dovuto non scende sotto il versato.
             $fee = $this->vat->gross($activity, Pricing::feeFor($activity->fee_cents, $activity->guest_fee_cents, $person['type'] === MemberType::Guest->value));
-            $paid = $this->ledger->activityPayments($activity->id)[$person['id']][substr($fields['trial_from'], 0, 7)] ?? 0;
+            $paid = $this->paidMap($activity->id)[$person['id']][substr($fields['trial_from'], 0, 7)] ?? 0;
             $fields = TrialService::atLeastPaid($activity, $fields, $fee, $paid);
         }
         // Iscrizione ricominciata: i mesi sono di nuovo della persona (chi aveva iscritto un altro socio non paga più).
@@ -605,7 +689,7 @@ final readonly class ActivityService implements Activities
     {
         $enrollments = Enrollment::query()->where('activity_id', $activity->id)->get();
         $people = $this->people(array_values($enrollments->map(static fn (Enrollment $e): string => $e->person_id)->all()));
-        $paid = $this->ledger->activityPayments($activity->id);
+        $paid = $this->paidMap($activity->id);
         $out = [];
         foreach ($enrollments as $e) {
             $p = $people[$e->person_id] ?? null;
@@ -688,7 +772,7 @@ final readonly class ActivityService implements Activities
                 $payer = $payers[0];
                 $for = ' — per '.$this->otherMemberLabel($personId);
             }
-            $byMonth = $this->ledger->activityPayments($activity->id)[$personId] ?? [];
+            $byMonth = $this->paidMap($activity->id)[$personId] ?? [];
             foreach ($months as $m) {
                 if (! in_array($m, $year['months'], true)) {
                     throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) === 1 ? self::monthLabel($m) : $m).' è fuori dall\'anno di questa attività.');

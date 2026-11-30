@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Rules\CreditRules;
+use App\Modules\Crediti\Services\CourseCoinService;
 use App\Modules\Crediti\Services\CreditService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +30,7 @@ final readonly class CreditsController
         private CreditService $credits,
         private OrgSettings $settings,
         private Ledger $ledger,
+        private CourseCoinService $courseCoins,
     ) {}
 
     public function index(Request $request): Response
@@ -50,6 +52,10 @@ final readonly class CreditsController
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             // Vendita in segreteria: i pacchetti con il prezzo, i conti aperti e i metodi di pagamento.
             'canSell' => $request->user()?->can('accounting.income') ?? false,
+            // Le tre scelte dell'associazione sui corsi e la bozza del regolamento.
+            'rules' => ['months' => $this->courseCoins->on(CourseCoinService::MONTHS), 'refund_in_coins' => $this->courseCoins->on(CourseCoinService::REFUND_IN_COINS),
+                'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS)],
+            'rules_draft' => $this->courseCoins->rulesDraft(),
             'packs' => array_map(static fn (array $p): array => $p + ['label' => $name->n($p['credits']).' — '.Money::format($p['price_cents'])], $this->credits->packs()),
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -110,6 +116,35 @@ final readonly class CreditsController
 
             return back()->with('status', 'Pacchetto venduto: '.$this->credits->coinName()->plural.' già sul conto del socio.'.($receipt !== null ? ' Ricevuta '.$receipt.'.' : ''));
         });
+    }
+
+    public function saveRules(Request $request): RedirectResponse
+    {
+        $this->assertEnabled();
+        $data = Input::of($request->validate(['months' => ['boolean'], 'refund_in_coins' => ['boolean'], 'for_minors' => ['boolean']]));
+        $this->courseCoins->saveRules(Input::bool($data, 'months', false), Input::bool($data, 'refund_in_coins', false), Input::bool($data, 'for_minors', false));
+
+        return back()->with('status', 'Regole salvate: valgono da adesso, quanto è già stato pagato non cambia.');
+    }
+
+    /** Dalla scheda del corso: la segreteria paga un mese in moneta per il socio (dal saldo di chi paga quel mese). */
+    public function payMonth(Request $request): RedirectResponse
+    {
+        $this->assertEnabled();
+        $data = Input::of($request->validate([
+            'activity_id' => ['required', 'uuid'], 'person_id' => ['required', 'uuid'], 'payer_id' => ['required', 'uuid'],
+            'month' => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+        ]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        try {
+            $n = $this->courseCoins->pay(Input::string($data, 'activity_id'), Input::string($data, 'person_id'), Input::string($data, 'month'), Input::string($data, 'payer_id'), is_string($user) ? $user : null);
+        } catch (CreditError $e) {
+            // La scheda del corso mostra gli errori come quelli degli incassi.
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Mese pagato con '.$this->credits->coinName()->n($n).'.');
     }
 
     public function adjust(Request $request): RedirectResponse

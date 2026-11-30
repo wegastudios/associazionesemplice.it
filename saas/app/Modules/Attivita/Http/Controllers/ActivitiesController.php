@@ -22,6 +22,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Risorse\Contracts\ResourceBookings;
 use Closure;
@@ -47,6 +48,7 @@ final readonly class ActivitiesController
         private TrialService $trials,
         private CourseRequestService $courseRequests,
         private Credits $credits,
+        private CourseCoins $courseCoins,
     ) {}
 
     /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
@@ -253,6 +255,19 @@ final readonly class ActivitiesController
             $payers[$e->person_id] = trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'))
                 .' paga '.mb_strtolower(ActivityService::monthLabel((string) $e->paid_by_until));
         }
+        // Mesi pagabili nella moneta interna (corsi con un prezzo in moneta): il pulsante della segreteria, dal saldo della persona.
+        $coinMonths = [];
+        if ($activity !== null && $activity->credit_price !== null && $this->credits->enabled() && ($request->user()?->can('accounting.income') ?? false)) {
+            $name = $this->credits->coinName();
+            foreach ($status as $s) {
+                $balance = $this->credits->balance($s['person_id']);
+                foreach ($this->courseCoins->payable([$s['person_id']], $s['person_id']) as $m) {
+                    if ($m['activity_id'] === $activity->id) {
+                        $coinMonths[$s['person_id']][] = ['month' => $m['month'], 'label' => 'Paga '.ActivityService::monthLabel($m['month']).' con '.$name->n($m['credits']).' (saldo '.$balance.')'];
+                    }
+                }
+            }
+        }
         $totals = $activity === null ? ['income' => 0, 'expense' => 0] : ($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
 
         return Inertia::render('Attivita/Scheda', [
@@ -301,6 +316,7 @@ final readonly class ActivitiesController
                 'enrollments' => array_map(static fn (array $s): array => [
                     'person_id' => $s['person_id'],
                     'paid_by' => $payers[$s['person_id']] ?? null,
+                    'coin_months' => $coinMonths[$s['person_id']] ?? [],
                     'name' => $s['name'],
                     'type' => $s['type'],
                     'from' => ActivityService::monthLabel($s['start_month']),
