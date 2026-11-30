@@ -62,6 +62,16 @@ final readonly class AttivitaDataExport implements DataExport
         }
         $files['attivita/presenze.csv'] = Csv::build(['Attività', 'Data', 'Persona', 'Presenza'], $rows);
 
+        // Prove gratuite, con la presa visione dell'avviso sull'assicurazione per chi non era socio.
+        $rows = [];
+        foreach ($c->table('app.trials as t')->join('app.activities as a', 'a.id', '=', 't.activity_id')->join('app.people as p', 'p.id', '=', 't.person_id')
+            ->orderBy('t.trial_date')->orderBy('a.name')->orderBy('p.last_name')->get(['a.name', 't.trial_date', 'p.last_name', 'p.first_name', 't.insurance_ack_at']) as $t) {
+            $ack = $s($t->insurance_ack_at ?? '');
+            $rows[] = [$s($t->name ?? ''), substr($s($t->trial_date ?? ''), 0, 10), trim($s($t->last_name ?? '').' '.$s($t->first_name ?? '')),
+                $ack === '' ? '' : 'presa visione il '.date('d/m/Y H:i', (int) strtotime($ack))];
+        }
+        $files['attivita/prove.csv'] = Csv::build(['Attività', 'Giorno della prova', 'Persona', 'Avviso assicurazione (non soci)'], $rows);
+
         return $files;
     }
 }

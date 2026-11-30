@@ -53,12 +53,54 @@ final class AccountsPage {
 		echo '</div>';
 	}
 
+	/** Gli ultimi movimenti del fondo: importo in euro e, se il fondo ne ha, la colonna della moneta interna. */
+	private static function fund_entries( array $f ): void {
+		if ( ! method_exists( Plugin::funds(), 'entries' ) ) {
+			return;
+		}
+		$rows = Plugin::funds()->entries( (int) $f['id'], 30 );
+		if ( ! $rows ) {
+			return;
+		}
+		$with_coins = false;
+		foreach ( $rows as $r ) {
+			$with_coins = $with_coins || (int) ( $r['coins'] ?? 0 ) > 0;
+		}
+		$kinds = array( 'share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato' );
+		echo '<details><summary>Movimenti</summary><table class="widefat striped"><thead><tr><th>Data</th><th>Movimento</th><th>Importo</th>' . ( $with_coins ? '<th>' . esc_html( \AssociazioneSemplice\CoinName::plural() ) . '</th>' : '' ) . '</tr></thead><tbody>';
+		foreach ( $rows as $r ) {
+			$sign = 'share' === $r['kind'] ? '' : '− ';
+			$c    = (int) ( $r['coins'] ?? 0 );
+			echo '<tr' . ( ! empty( $r['voided'] ) ? ' class="asem-muted"' : '' ) . '><td>' . esc_html( Ui::date( (string) $r['entry_date'] ) ) . '</td><td>' . esc_html( ( $kinds[ $r['kind'] ] ?? $r['kind'] ) . ( '' !== (string) $r['note'] ? ': ' . $r['note'] : '' ) . ( ! empty( $r['voided'] ) ? ' (incasso annullato)' : '' ) ) . '</td>'
+				. '<td>' . ( (int) $r['cents'] ? esc_html( $sign . Money::format( (int) $r['cents'] ) ) : '' ) . '</td>' . ( $with_coins ? '<td>' . ( $c ? esc_html( $sign . $c ) : '' ) . '</td>' : '' ) . '</tr>';
+		}
+		echo '</tbody></table></details>';
+	}
+
 	private static function fund_card( array $f, string $back, string $today ): void {
 		$accounts = array();
 		foreach ( Plugin::ledger()->accounts() as $a ) {
 			$accounts[ $a['id'] ] = $a['name'];
 		}
-		echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . '</h2><p class="asem-big">' . Ui::money( $f['balance'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		$coins = (int) ( $f['coins'] ?? 0 );
+		$coin  = \AssociazioneSemplice\CoinName::class;
+		echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . '</h2><p class="asem-big">' . Ui::money( $f['balance'] ) . ( $coins ? ' <span class="description">· ' . esc_html( $coin::n( $coins ) ) . '</span>' : '' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $coins ) {
+			echo '<p class="description">' . esc_html( 'Quota dei mesi di corso pagati in ' . $coin::plural() . ': non è denaro e non entra nei saldi dei conti né nel rendiconto. Convertila in euro per liquidarla, oppure accreditala al volontario socio.' ) . '</p>';
+			echo '<details><summary>' . esc_html( 'Converti ' . $coin::plural() . ' in euro' ) . '</summary><p class="description">Scrivi quanto vale in euro la quota da convertire: entra nel fondo e si liquida come sempre. Restano scritti i due movimenti.</p>';
+			Ui::form_open( 'asem_fund_coins_convert', $back );
+			echo Ui::hidden( 'id', $f['id'] ) . Ui::hidden( 'date', $today ) . '<p><input type="number" name="coins" min="1" max="' . (int) $coins . '" value="' . (int) $coins . '" style="width:90px" required> ' . esc_html( $coin::plural() ) . ' = <input type="text" name="amount" inputmode="decimal" required placeholder="0,00"> € <button class="button">Converti</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			Ui::form_close();
+			echo '</details>';
+			if ( ! empty( $f['person_id'] ) ) {
+				echo '<details><summary>' . esc_html( 'Accredita ' . $coin::plural() . ' al volontario' ) . '</summary><p class="description">' . esc_html( 'Vanno sul saldo ' . $coin::plural() . ' del volontario, se è socio. Il fondo scende della stessa quantità.' ) . '</p>';
+				Ui::form_open( 'asem_fund_coins_credit', $back );
+				echo Ui::hidden( 'id', $f['id'] ) . Ui::hidden( 'date', $today ) . '<p><input type="number" name="coins" min="1" max="' . (int) $coins . '" value="' . (int) $coins . '" style="width:90px" required> ' . esc_html( $coin::plural() ) . ' <button class="button">Accredita</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				Ui::form_close();
+				echo '</details>';
+			}
+		}
+		self::fund_entries( $f );
 		echo '<details><summary>Accantona una somma</summary><p class="description">Aggiunge soldi al fondo: si sottraggono dalla disponibilità reale.</p>';
 		Ui::form_open( 'asem_fund_deposit', $back );
 		echo Ui::hidden( 'id', $f['id'] ) . Ui::hidden( 'date', $today ) . '<p><input type="text" name="amount" inputmode="decimal" required placeholder="0,00"> € <button class="button">Accantona</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput

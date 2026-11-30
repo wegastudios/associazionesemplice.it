@@ -8,6 +8,8 @@ defined( 'ABSPATH' ) || exit;
  * Il pagamento resta nel conto in cui è entrato (la cassa torna con il contante contato): il fondo è un accantonamento
  * e la disponibilità reale dell'associazione è la somma dei saldi meno i fondi.
  * Saldo di un fondo = quote accantonate dai pagamenti non annullati − quote liberate − rimborsi pagati.
+ * Dalla schema 86 un fondo può tenere anche la moneta interna (colonna «coins» dei movimenti, con cents a zero): la quota dei mesi di corso pagati nella
+ * moneta. Non è denaro: non entra nei saldi dei conti, nella disponibilità reale né nel rendiconto; diventa euro solo con la conversione della segreteria.
  */
 class FundService {
 
@@ -19,23 +21,110 @@ class FundService {
 	}
 
 	private function balance_sql( string $where = '1=1' ): string {
-		$e = Db::t( 'fund_entries' );
-		$t = Db::t( 'transactions' );
-		return "SELECT e.fund_id, SUM(CASE WHEN e.kind = 'share' THEN e.cents ELSE -e.cents END) AS bal FROM $e e "
+		$e     = Db::t( 'fund_entries' );
+		$t     = Db::t( 'transactions' );
+		$coins = Plugin::schema_ready() ? "SUM(CASE WHEN e.kind = 'share' THEN e.coins ELSE -e.coins END)" : '0'; // a schema a metà la colonna può mancare
+		return "SELECT e.fund_id, SUM(CASE WHEN e.kind = 'share' THEN e.cents ELSE -e.cents END) AS bal, $coins AS coins FROM $e e "
 			. "LEFT JOIN $t t ON t.id = e.tx_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) AND $where GROUP BY e.fund_id";
 	}
 
-	/** Fondi con il saldo (di default solo quelli aperti). @return array[] fondo + 'balance' */
+	/** Fondi con il saldo (di default solo quelli aperti). @return array[] fondo + 'balance' (centesimi) + 'coins' (moneta interna accantonata) */
 	public function all( bool $with_closed = false ): array {
 		$funds = $this->db()->get_results( 'SELECT * FROM ' . Db::t( 'funds' ) . ( $with_closed ? '' : ' WHERE closed_at IS NULL' ) . ' ORDER BY name', ARRAY_A ) ?: array();
 		$bal   = array();
+		$coins = array();
 		foreach ( $this->db()->get_results( $this->balance_sql(), ARRAY_A ) ?: array() as $r ) {
-			$bal[ (int) $r['fund_id'] ] = (int) $r['bal'];
+			$bal[ (int) $r['fund_id'] ]   = (int) $r['bal'];
+			$coins[ (int) $r['fund_id'] ] = (int) $r['coins'];
 		}
 		foreach ( $funds as &$f ) {
 			$f['balance'] = $bal[ (int) $f['id'] ] ?? 0;
+			$f['coins']   = $coins[ (int) $f['id'] ] ?? 0;
 		}
 		return $funds;
+	}
+
+	/** Gli ultimi movimenti di un fondo, dal più recente (con «voided» se l'incasso collegato è annullato). @return array[] */
+	public function entries( int $fund_id, int $limit = 30 ): array {
+		$e = Db::t( 'fund_entries' );
+		$t = Db::t( 'transactions' );
+		return $this->db()->get_results( $this->db()->prepare( "SELECT e.*, (t.voided_at IS NOT NULL) AS voided FROM $e e LEFT JOIN $t t ON t.id = e.tx_id WHERE e.fund_id = %d ORDER BY e.entry_date DESC, e.id DESC LIMIT %d", $fund_id, max( 1, $limit ) ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabelle interne
+	}
+
+	/**
+	 * Accantona nel fondo del volontario la quota in moneta interna di un mese di corso pagato nella moneta (nessun incasso in prima nota, nessun euro).
+	 *
+	 * @return int moneta accantonata (0 se il corso non ha un volontario o la quota è zero)
+	 */
+	public function attribute_coins( array $activity, int $coins, string $date, string $note, ?int &$entry_id = null ): int {
+		$entry_id = 0;
+		if ( $coins <= 0 || empty( $activity['instructor_person_id'] ) ) {
+			return 0;
+		}
+		$fund     = $this->open_fund_for( (int) $activity['id'], $activity );
+		$ok       = $this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund, 'kind' => 'share', 'cents' => 0, 'coins' => $coins, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 190 ), 'created_at' => Db::now() ) );
+		$entry_id = $ok ? (int) $this->db()->insert_id : 0;
+		return $ok ? $coins : 0;
+	}
+
+	/** Toglie dal fondo una quota in moneta interna (annullo dell'accantonamento), mai più di quanta ce n'è. @return int moneta tolta */
+	public function take_back_coins( int $fund_id, int $coins, string $date, string $note, ?int &$entry_id = null ): int {
+		$entry_id = 0;
+		$f        = $fund_id > 0 && $coins > 0 ? $this->get( $fund_id ) : null;
+		if ( ! $f || null !== $f['closed_at'] ) {
+			return 0;
+		}
+		$coins = min( $coins, max( 0, (int) $f['coins'] ) );
+		if ( $coins <= 0 ) {
+			return 0;
+		}
+		$ok       = $this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'release', 'cents' => 0, 'coins' => $coins, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 255 ), 'created_at' => Db::now() ) );
+		$entry_id = $ok ? (int) $this->db()->insert_id : 0;
+		return $ok ? $coins : 0;
+	}
+
+	/**
+	 * Converte in euro la moneta interna del fondo: la segreteria decide la cifra. Due movimenti: esce la moneta, entra l'importo in euro, che da lì si
+	 * liquida come sempre. È l'unico punto in cui la moneta del fondo diventa euro.
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public function convert_coins( int $fund_id, int $coins, int $cents, string $date ): void {
+		$f = $this->get( $fund_id );
+		if ( ! $f || null !== $f['closed_at'] ) {
+			throw new \InvalidArgumentException( 'Fondo non trovato o già chiuso.' );
+		}
+		if ( $coins <= 0 || $coins > (int) $f['coins'] ) {
+			throw new \InvalidArgumentException( 'Puoi convertire da 1 fino a ' . CoinName::n( (int) $f['coins'] ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		if ( $cents <= 0 ) {
+			throw new \InvalidArgumentException( 'Indica in euro quanto vale la conversione.' );
+		}
+		YearLock::assert_date_open( $date ); // l'importo in euro entra nel fondo: come un accantonamento, non in un anno fiscale chiuso
+		Plugin::ledger()->in_batch(
+			function () use ( $fund_id, $coins, $cents, $date ) {
+				$note = 'Conversione ' . CoinName::plural() . ': ' . CoinName::n( $coins ) . ' = ' . Money::format( $cents );
+				$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'release', 'cents' => 0, 'coins' => $coins, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 255 ), 'created_at' => Db::now() ) );
+				$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'share', 'cents' => $cents, 'coins' => 0, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 255 ), 'created_at' => Db::now() ) );
+				Audit::log( 'fund.coins_converted', 'fund', $fund_id, array( 'coins' => $coins, 'cents' => $cents ) );
+			}
+		);
+	}
+
+	/**
+	 * Fa uscire dal fondo la moneta interna data al volontario (chi la accredita sul suo saldo è il chiamante, nella stessa operazione).
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public function coins_paid_out( int $fund_id, int $coins, string $date, string $note ): void {
+		$f = $this->get( $fund_id );
+		if ( ! $f || null !== $f['closed_at'] ) {
+			throw new \InvalidArgumentException( 'Fondo non trovato o già chiuso.' );
+		}
+		if ( $coins <= 0 || $coins > (int) $f['coins'] ) {
+			throw new \InvalidArgumentException( 'Puoi accreditare da 1 fino a ' . CoinName::n( (int) $f['coins'] ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'payout', 'cents' => 0, 'coins' => $coins, 'entry_date' => $date, 'note' => mb_substr( $note, 0, 255 ), 'created_at' => Db::now() ) );
 	}
 
 	public function get( int $id ): ?array {
@@ -292,6 +381,9 @@ class FundService {
 						$f = $this->get( $fund_id );
 						if ( ! $f || null !== $f['closed_at'] ) {
 							throw new \InvalidArgumentException( 'Fondo non trovato o già chiuso.' );
+						}
+						if ( (int) ( $f['coins'] ?? 0 ) > 0 ) { // la moneta non si perde chiudendo il fondo
+							throw new \InvalidArgumentException( 'Nel fondo restano ' . CoinName::n( (int) $f['coins'] ) . ': prima convertili in euro o accreditali al volontario, poi chiudi il fondo.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 						}
 						$tx_id = 0;
 						if ( $f['balance'] > 0 ) {

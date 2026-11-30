@@ -844,10 +844,10 @@ final class ActivitiesPage {
 		if ( ! $rows ) {
 			return;
 		}
-		echo '<div class="asem-card" id="asem-credits"><h2>Lezioni annullate</h2><p class="description">La lezione esce dal dovuto del mese. Chi aveva già pagato ha l\'importo a favore: si scala dal rinnovo, oppure si restituisce o si concorda un recupero (allora la lezione resta dovuta). Vale fino alla fine del primo mese dell\'anno fiscale dopo.</p><ul>';
+		echo '<div class="asem-card" id="asem-credits"><h2>Lezioni annullate</h2><p class="description">La lezione esce dal dovuto del mese. Chi aveva già pagato ha l\'importo a favore: si scala dal rinnovo, oppure si restituisce o si concorda un recupero (allora la lezione resta dovuta). Per un socio vale fino alla fine del primo mese dell\'anno fiscale dopo; per chi non è socio fino all\'ultimo giorno dell\'anno fiscale della lezione.</p><ul>';
 		foreach ( array_slice( $rows, 0, 60 ) as $r ) {
 			$avail = \AssociazioneSemplice\CourseCredits::available( $r );
-			$state = 'makeup' === $r['status'] ? 'recupero il ' . Ui::date( (string) $r['makeup_date'] ) : ( $avail > 0 ? Money::format( $avail ) . ' a favore fino al ' . Ui::date( \AssociazioneSemplice\CourseCredits::expires_on( (string) $r['lesson_date'] ) ) : ( (int) $r['refunded_cents'] ? 'restituito' : ( (int) $r['expired_cents'] ? 'chiuso: contributo per le attività' : 'tolta dal dovuto' ) ) );
+			$state = 'makeup' === $r['status'] ? 'recupero il ' . Ui::date( (string) $r['makeup_date'] ) : ( $avail > 0 ? Money::format( $avail ) . ' a favore fino al ' . Ui::date( \AssociazioneSemplice\CourseCredits::expires_for( $r ) ) : ( (int) $r['refunded_cents'] ? 'restituito' : ( (int) $r['expired_cents'] ? 'chiuso: contributo per le attività' : 'tolta dal dovuto' ) ) );
 			echo '<li>' . esc_html( Ui::date( (string) $r['lesson_date'] ) . ' · ' . trim( $r['first_name'] . ' ' . $r['last_name'] ) . ' · ' . Money::format( (int) $r['cents'] ) . ' · ' . $state ) . ( (int) $r['fund_short'] > 0 ? ' <span class="asem-warn">' . esc_html( 'quota istruttore già liquidata: ' . Money::format( (int) $r['fund_short'] ) . ' non ripresi' ) . '</span>' : '' ) . ' ';
 			Ui::form_open( 'asem_course_credit', $back . '#asem-credits', false, 'asem-inline' );
 			echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'credit_id', (int) $r['id'] ), Html::allowed() );

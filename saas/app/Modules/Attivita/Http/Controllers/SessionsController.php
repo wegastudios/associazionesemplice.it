@@ -199,7 +199,10 @@ final readonly class SessionsController
         }
         $today = now('Europe/Rome')->toDateString();
         $month = $request->string('mese')->toString();
-        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1 ? $month : substr($today, 0, 7);
+        $asked = $request->string('giorno')->toString();
+        // Senza mese vale quello del giorno chiesto (un link a un giorno del mese dopo apre quel mese), altrimenti quello in corso.
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1 ? $month
+            : (preg_match('/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/', $asked) === 1 ? substr($asked, 0, 7) : substr($today, 0, 7));
         $first = $month.'-01';
         $last = date('Y-m-t', (int) strtotime($first));
         $dates = $this->attendance->lessonDates($a, $first, $last);

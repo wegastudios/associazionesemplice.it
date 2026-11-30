@@ -96,7 +96,7 @@ $asem_demo_blocked = array(
 	'Nella demo il ripristino di una copia è bloccato.' => array( 'asem_backup_restore' ),
 	'Nella demo l\'importazione da file è bloccata: i dati che vedi sono di esempio.' => array( 'asem_import_preview', 'asem_import_apply', 'asem_import_person', 'asem_import_tx', 'asem_import_undo', 'asem_import_continue', 'asem_import_stop', 'asem_import_language', 'asem_import_texts', 'asem_tec_import' ),
 	'Nella demo i dati non si azzerano da qui: si azzerano da soli ogni notte.' => array( 'asem_reset_all' ),
-	'Nella demo la verifica in due passaggi resta spenta: gli accessi di prova sono condivisi.' => array( 'asem_front_tfa_start', 'asem_front_tfa_confirm' ),
+	'Nella demo la verifica in due passaggi resta spenta: gli accessi di prova sono condivisi.' => array( 'asem_front_tfa_start', 'asem_front_tfa_confirm', 'asem_tfa_wp_start', 'asem_tfa_wp_confirm' ), // anche l'obbligo dell'ente resta spento: sta in Limiti e soglie (asem_save_limits, bloccato qui sopra)
 );
 // Elenco delle azioni PERMESSE (non solo di quelle vietate): ogni azione con prefisso asem_ che arriva da admin-post.php o admin-ajax.php e non è qui sotto si ferma, quindi un'azione
 // nuova di una versione futura del plugin resta chiusa finché non viene riesaminata e aggiunta. Le azioni vietate hanno ciascuna il proprio messaggio.
@@ -124,7 +124,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_close_account', 'asem_close_year', 'asem_collect', 'asem_comms_page_title', 'asem_comms_sections', 'asem_comms_settings',
 		'asem_consent_changed', 'asem_consent_set', 'asem_convention_announce', 'asem_convention_archive', 'asem_convention_categories',
 		'asem_convention_delete', 'asem_convention_save', 'asem_conventions_csv', 'asem_create_pages', 'asem_create_privacy_page', 'asem_create_year',
-		'asem_credit', 'asem_credit_adjust', 'asem_credit_packs', 'asem_credit_sell', 'asem_credit_status', 'asem_credits_', 'asem_dashboard_alerts',
+		'asem_course_coins_eur', 'asem_credit', 'asem_credit_adjust', 'asem_credit_packs', 'asem_credit_rules', 'asem_credit_sell', 'asem_credit_status', 'asem_credits_', 'asem_dashboard_alerts',
 		'asem_dashboard_cards', 'asem_date', 'asem_day', 'asem_db_version', 'asem_delete_activities', 'asem_delete_activity', 'asem_delete_booking',
 		'asem_delete_campaign', 'asem_delete_language', 'asem_delete_person', 'asem_description', 'asem_detach_email', 'asem_detach_phone',
 		'asem_direct_gateways', 'asem_discrepancy_approve', 'asem_discrepancy_revoke', 'asem_dismiss', 'asem_dismiss_notice', 'asem_dismissed_notices',
@@ -149,7 +149,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_front_profile', 'asem_front_proxy', 'asem_front_proxy_revoke', 'asem_front_refund', 'asem_front_refund_cancel', 'asem_front_regen_qr', 'asem_front_request',
 		'asem_front_res_book', 'asem_front_res_cancel', 'asem_front_res_gate', 'asem_front_res_unwait', 'asem_front_res_wait', 'asem_front_tfa_cancel', 'asem_front_tfa_off', 'asem_front_tfa_regen', 'asem_front_transfer_booking',
 		'asem_front_vote', 'asem_front_waitlist_join', 'asem_front_waitlist_leave', 'asem_fund_create', 'asem_fund_deposit', 'asem_fund_release',
-		'asem_fund_settle', 'asem_fund_settle_', 'asem_fy_auto', 'asem_gate_html', 'asem_generate_sessions', 'asem_guide_dismiss', 'asem_guide_dismissed',
+		'asem_fund_coins_convert', 'asem_fund_coins_credit', 'asem_fund_settle', 'asem_fund_settle_', 'asem_fy_auto', 'asem_gate_html', 'asem_generate_sessions', 'asem_guide_dismiss', 'asem_guide_dismissed',
 		'asem_guide_options', 'asem_host', 'asem_ical', 'asem_ical_salt', 'asem_ics', 'asem_import_', 'asem_import_1_', 'asem_import_apply',
 		'asem_import_language', 'asem_import_undo', 'asem_income',
 		'asem_incomplete_card_items', 'asem_install_id', 'asem_install_url', 'asem_insurance_add', 'asem_insurance_delete', 'asem_integrations_list',
@@ -192,7 +192,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_staff', 'asem_statement', 'asem_statement_', 'asem_statement_backfill', 'asem_statement_notes', 'asem_statement_notes_',
 		'asem_statement_snapshot', 'asem_stop_renewal', 'asem_suspend_expired', 'asem_suspend_member', 'asem_suspended', 'asem_tabella_finta',
 		'asem_tax_code', 'asem_tec_import', 'asem_test_gateway', 'asem_test_lock', 'asem_test_newsletter', 'asem_test_sms', 'asem_text_html',
-		'asem_text_plain', 'asem_text_template', 'asem_texts', 'asem_texts_admin_buffer', 'asem_texts_cat_', 'asem_texts_flush', 'asem_ticket', 'asem_todo',
+		'asem_text_plain', 'asem_text_template', 'asem_texts', 'asem_texts_admin_buffer', 'asem_texts_cat_', 'asem_texts_flush', 'asem_tfa_admin_off', 'asem_tfa_wp_cancel', 'asem_tfa_wp_off', 'asem_tfa_wp_regen', 'asem_ticket', 'asem_todo',
 		'asem_transactions', 'asem_transfer_booking', 'asem_treasurer', 'asem_treasurer_sections', 'asem_tx_void_result', 'asem_tx_voided', 'asem_type',
 		'asem_update_account', 'asem_update_api', 'asem_update_check', 'asem_update_hash', 'asem_update_latest', 'asem_update_not_newer',
 		'asem_update_session', 'asem_update_unavailable', 'asem_update_unsigned', 'asem_vapid', 'asem_vat_input', 'asem_vat_row', 'asem_view_activity',

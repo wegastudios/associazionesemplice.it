@@ -113,13 +113,54 @@ wp_set_current_user( 1 );
 require_once ABSPATH . 'wp-admin/includes/user.php';
 wp_delete_user( $cf_emp );
 asem_ok( '' !== $cf_den && false === strpos( $cf_den, 'niente a favore' ), 'importo a favore: senza il permesso Incassi la restituzione si rifiuta (' . $cf_den . ')' );
-// ospite: l'importo a favore non scade, non riceve l'avviso e non finisce nell'elenco degli scaduti
+// ospite (non socio): l'importo scade l'ultimo giorno dell'anno fiscale della lezione, senza proroghe; il socio resta alla fine del primo mese dopo
+$cf_fm = function ( int $m ): callable {
+	return function () use ( $m ) {
+		return $m;
+	};
+};
+$cf_jan = $cf_fm( 1 );
+add_filter( 'asem_fiscal_start_month', $cf_jan, 99 );
+asem_ok( '2031-12-31' === CourseCredits::expires_on_guest( '2031-05-20' ) && '2032-01-31' === CourseCredits::expires_on( '2031-05-20' ), 'importo a favore: anno fiscale solare, lezione di maggio: l\'ospite fino al 31/12, il socio fino al 31/01' );
+remove_filter( 'asem_fiscal_start_month', $cf_jan, 99 );
+$cf_sep = $cf_fm( 9 );
+add_filter( 'asem_fiscal_start_month', $cf_sep, 99 );
+asem_ok( '2031-08-31' === CourseCredits::expires_on_guest( '2031-05-20' ) && '2032-08-31' === CourseCredits::expires_on_guest( '2031-09-02' ) && '2031-09-30' === CourseCredits::expires_on( '2031-05-20' ), 'importo a favore: anno fiscale da settembre, lezione di maggio: l\'ospite fino al 31/08, il socio fino al 30/09' );
+remove_filter( 'asem_fiscal_start_month', $cf_sep, 99 );
 $cf_g = (int) Plugin::people()->create( array( 'type' => 'guest', 'host_person_id' => $cf_p, 'first_name' => 'Ospite', 'last_name' => 'Favore', 'phone' => '333 4440077', 'email' => 'ospite.favore@example.com' ) );
 $cf_acts->enroll( $cf_c, $cf_g, '2031-06', '2031-06-01' );
 $cf_pay( $cf_g, '2031-06', 4000 );
+$cf_mails = array();
 LessonExceptions::cancel( $cf_c, '2031-06-17' );
 $cf_gr = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d', $cf_c, $cf_g ), ARRAY_A );
-asem_ok( $cf_gr && CourseCredits::NEVER === CourseCredits::expires_for( $cf_gr ) && 1000 === CourseCredits::available( $cf_gr ), 'importo a favore: per un ospite non scade' );
+$cf_ge = CourseCredits::expires_for( $cf_gr );
+asem_ok( $cf_gr && \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::year_of( '2031-06-17' ) )[1] === $cf_ge && 1000 === CourseCredits::available( $cf_gr ), 'importo a favore: per un ospite vale fino alla fine dell\'anno fiscale della lezione (' . $cf_ge . ')' );
+$cf_gm = implode( "\n", array_filter( $cf_mails, function ( $m ) { return false !== strpos( $m, 'ospite.favore' ); } ) );
+asem_ok( false !== strpos( $cf_gm, 'Lezione annullata' ) && false !== strpos( $cf_gm, 'vale fino al ' . ( new \DateTimeImmutable( $cf_ge ) )->format( 'd/m/Y' ) ), 'importo a favore: l\'email della lezione annullata dice anche all\'ospite fino a quando vale' );
+// ospite senza email: gli avvisi vanno al socio che lo ospita
+$cf_h  = (int) $cf_acts->create( array( 'name' => 'Martedì sera, ospiti', 'social_year' => $cf_lab, 'kind' => 'course', 'billing' => 'lessons', 'fee_cents' => 1000, 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '20:00', 'end' => '21:00' ) ) ) );
+$cf_g2 = (int) Plugin::people()->create( array( 'type' => 'guest', 'host_person_id' => $cf_p, 'first_name' => 'Ospite', 'last_name' => 'Senzamail', 'phone' => '333 4440078' ) );
+$cf_acts->enroll( $cf_h, $cf_g2, '2031-06', '2031-06-01' );
+Plugin::ledger()->record_receipt( array( 'date' => current_time( 'Y-m-d' ), 'account_id' => (int) $cf_cash['id'], 'method' => 'cash', 'person_id' => $cf_g2, 'check_due' => true, 'lines' => array( array( 'category_id' => Plugin::ledger()->category_id_of_kind( 'activity_fee' ), 'amount_cents' => 4000, 'activity_id' => $cf_h, 'competence_month' => '2031-06' ) ) ) );
+$cf_mails = array();
+LessonExceptions::cancel( $cf_h, '2031-06-10' );
+$cf_g2r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d', $cf_h, $cf_g2 ), ARRAY_A );
+$cf_hm  = implode( "\n", array_filter( $cf_mails, function ( $m ) { return false !== strpos( $m, 'favore.pagato' ); } ) );
+asem_ok( $cf_g2r && 1000 === CourseCredits::available( $cf_g2r ) && false !== strpos( $cf_hm, 'a favore di Ospite Senzamail' ), 'importo a favore: ospite senza email, l\'avviso della lezione annullata va al socio che lo ospita' );
+Db::$today_fake = gmdate( 'Y-m-d', strtotime( $cf_ge . ' -20 days' ) );
+$cf_mails = array();
+$cf_nn    = CourseCredits::expiry_notices( Db::today(), true );
+$cf_to    = function ( string $who, string $needle ) use ( &$cf_mails ): bool {
+	foreach ( $cf_mails as $m ) {
+		if ( false !== strpos( $m, $who ) && false !== strpos( $m, $needle ) ) {
+			return true;
+		}
+	}
+	return false;
+};
+asem_ok( $cf_nn >= 2 && $cf_to( 'ospite.favore', 'Importo a favore in scadenza' ) && $cf_to( 'ospite.favore', 'hai 10,00' ), 'importo a favore: l\'ospite riceve l\'avviso prima della scadenza (' . $cf_nn . ')' );
+asem_ok( $cf_to( 'favore.pagato', 'a favore di Ospite Senzamail fino al' ), 'importo a favore: per l\'ospite senza email l\'avviso di scadenza va al socio che lo ospita' );
+Db::$today_fake = '2031-05-02';
 
 // ---------- Scadenza: fine del primo mese dell'anno fiscale dopo; si chiude dalla Bacheca ----------
 $cf_s = $cf_man();
@@ -137,14 +178,25 @@ asem_ok( false !== strpos( implode( "\n", $cf_mails ), 'in scadenza' ) || '' ===
 Db::$today_fake = gmdate( 'Y-m-d', strtotime( $cf_exp . ' +1 day' ) );
 $cf_list = CourseCredits::expired_open();
 asem_ok( 1 === count( array_filter( $cf_list, function ( $r ) use ( $cf_s ) { return (int) $r['person_id'] === $cf_s; } ) ), 'importo a favore: scaduto, è nell\'elenco da chiudere' );
-asem_ok( array() === array_filter( $cf_list, function ( $r ) use ( $cf_g ) { return (int) $r['person_id'] === $cf_g; } ) && 1000 === CourseCredits::available( $cf_gr ) && false === strpos( implode( "\n", $cf_mails ), 'ospite.favore' ), 'importo a favore: l\'ospite non è tra gli scaduti, non ha avvisi di scadenza e il suo importo resta' );
+asem_ok( 1 === count( array_filter( $cf_list, function ( $r ) use ( $cf_g ) { return (int) $r['person_id'] === $cf_g; } ) ) && 1 === count( array_filter( $cf_list, function ( $r ) use ( $cf_g2 ) { return (int) $r['person_id'] === $cf_g2; } ) ) && ! $cf_to( 'ospite.favore', 'in scadenza' ), 'importo a favore: gli importi degli ospiti, scaduti con l\'anno fiscale della lezione, sono tra gli scaduti da chiudere; nessun avviso dopo la scadenza' );
+// riga vecchia di un anno fiscale già chiuso: compare tra gli scaduti e si chiude dalla Bacheca, la prima nota non cambia e l'anno resta chiuso
+$cf_gy = \AssociazioneSemplice\FiscalYears::year_of( '2031-06-17' );
+\AssociazioneSemplice\FiscalYears::ensure( $cf_gy );
+$wpdb->update( Db::t( 'fiscal_years' ), array( 'status' => 'closed' ), array( 'year' => $cf_gy ) );
+\AssociazioneSemplice\RequestMemo::forget();
+wp_cache_flush();
 $cf_tx0 = (string) wp_json_encode( $wpdb->get_row( 'SELECT COUNT(*) n, SUM(amount_cents) s FROM ' . Db::t( 'transactions' ), ARRAY_A ) );
 asem_render( array( \AssociazioneSemplice\Admin\DashboardPage::class, 'render' ), 'Importi a favore scaduti da chiudere' );
 $cf_x = new \ReflectionMethod( \AssociazioneSemplice\Admin\Actions::class, 'course_credits_expire' );
 $cf_x->setAccessible( true );
 asem_ok( '' !== (string) asem_throws( function () use ( $cf_x ) { $cf_x->invoke( null, array() ); } ), 'importo a favore: senza la conferma non si chiude' );
 $cf_x->invoke( null, array( 'confirm' => 1 ) );
-asem_ok( array() === CourseCredits::expired_open() && 0 === $cf_left( $cf_s, '2031-05' ) && $cf_tx0 === (string) wp_json_encode( $wpdb->get_row( 'SELECT COUNT(*) n, SUM(amount_cents) s FROM ' . Db::t( 'transactions' ), ARRAY_A ) ), 'importo a favore: chiuso come contributo per le attività, il mese risulta pagato e la prima nota non cambia' );
+$cf_closed = 'closed' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . Db::t( 'fiscal_years' ) . ' WHERE year = %d', $cf_gy ) );
+$wpdb->update( Db::t( 'fiscal_years' ), array( 'status' => 'open' ), array( 'year' => $cf_gy ) );
+\AssociazioneSemplice\RequestMemo::forget();
+wp_cache_flush();
+asem_ok( array() === CourseCredits::expired_open() && 0 === $cf_left( $cf_s, '2031-05' ) && $cf_closed && $cf_tx0 === (string) wp_json_encode( $wpdb->get_row( 'SELECT COUNT(*) n, SUM(amount_cents) s FROM ' . Db::t( 'transactions' ), ARRAY_A ) ), 'importo a favore: chiusi come contributo per le attività anche con l\'anno fiscale chiuso: il mese risulta pagato, la prima nota non cambia' );
+asem_ok( 0 === CourseCredits::available( $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE id = %d', (int) $cf_gr['id'] ), ARRAY_A ) ) && 1000 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT expired_cents FROM ' . Db::t( 'course_credits' ) . ' WHERE id = %d', (int) $cf_gr['id'] ) ), 'importo a favore: la riga dell\'ospite è segnata scaduta (10,00), nient\'altro' );
 
 // ---------- Mesi non fissati, chiusura dell'anno, dati scaricati, iscrizione cancellata ----------
 Db::$today_fake = '2031-05-02';

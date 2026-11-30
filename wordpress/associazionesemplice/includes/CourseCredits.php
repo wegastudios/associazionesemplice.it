@@ -7,8 +7,9 @@ defined( 'ABSPATH' ) || exit;
  * Corsi a lezioni: una lezione annullata dall'associazione in un mese già fissato. Per ogni iscritto per cui quella lezione contava nasce una riga
  * (course_credits) che toglie la lezione dal dovuto del mese. Chi aveva già pagato ha la differenza a favore: si scala dal rinnovo dello stesso corso
  * (course_credit_uses), oppure la segreteria la restituisce, oppure segna un recupero concordato (allora la lezione resta dovuta).
- * L'importo a favore vale fino alla fine del primo mese dell'anno fiscale dopo quello della lezione; scaduto, la segreteria lo chiude come contributo per
- * le attività (nessuna scrittura in prima nota: l'incasso c'era già). Per il gruppo il recupero è uno spostamento della lezione (non nasce nulla).
+ * L'importo a favore di un socio vale fino alla fine del primo mese dell'anno fiscale dopo quello della lezione; per chi non è socio (ospite) fino all'ultimo
+ * giorno dell'anno fiscale della lezione, senza proroghe (consulenti, 27/11/2026). Scaduto, la segreteria lo chiude come contributo per le attività
+ * dell'associazione (nessuna scrittura in prima nota: l'incasso c'era già). Per il gruppo il recupero è uno spostamento della lezione (non nasce nulla).
  * Quota dell'istruttore: si riprende dal suo fondo all'annullamento (solo per chi aveva pagato), torna con il recupero, si riattribuisce quando si scala.
  */
 final class CourseCredits {
@@ -22,19 +23,35 @@ final class CourseCredits {
 		add_action( 'asem_person_anonymized', array( __CLASS__, 'anonymized' ), 5, 1 );
 	}
 
-	/** Per un ospite (non socio) l'importo a favore non scade, finché i consulenti non dicono altrimenti. */
-	const NEVER = '9999-12-31';
-
-	/** Fino a quando vale l'importo a favore di una riga (con persona): per i soci la fine del primo mese dell'anno fiscale successivo, per gli ospiti mai. */
+	/**
+	 * Fino a quando vale l'importo a favore di una riga (con persona): per i soci la fine del primo mese dell'anno fiscale successivo, per chi non è socio
+	 * l'ultimo giorno dell'anno fiscale della lezione. La riga può portare il tipo della persona («person_type»), altrimenti si legge dall'anagrafica.
+	 */
 	public static function expires_for( array $row ): string {
-		$p = Plugin::people()->get( (int) $row['person_id'] );
-		return $p && ! MemberType::is_member( (string) $p['type'] ) ? self::NEVER : self::expires_on( (string) $row['lesson_date'] );
+		if ( isset( $row['person_type'] ) ) {
+			$guest = ! MemberType::is_member( (string) $row['person_type'] );
+		} else {
+			$p     = Plugin::people()->get( (int) $row['person_id'] );
+			$guest = $p && ! MemberType::is_member( (string) $p['type'] );
+		}
+		return $guest ? self::expires_on_guest( (string) $row['lesson_date'] ) : self::expires_on( (string) $row['lesson_date'] );
 	}
 
-	/** Fino a quando vale l'importo a favore di una lezione: fine del primo mese dell'anno fiscale successivo. */
+	/** Fino a quando vale l'importo a favore di un socio per una lezione: fine del primo mese dell'anno fiscale successivo. */
 	public static function expires_on( string $lesson_date ): string {
 		$next = FiscalYears::range( FiscalYears::year_of( $lesson_date ) + 1 );
 		return ( new \DateTimeImmutable( (string) $next[0] ) )->format( 'Y-m-t' );
+	}
+
+	/** Fino a quando vale l'importo a favore di chi non è socio: l'ultimo giorno dell'anno fiscale della lezione, senza proroghe. */
+	public static function expires_on_guest( string $lesson_date ): string {
+		return (string) FiscalYears::range( FiscalYears::year_of( $lesson_date ) )[1];
+	}
+
+	/** A chi arriva l'avviso al posto della persona (il socio che ospita, il genitore): il nome della persona, '' se lo riceve lei. */
+	private static function on_behalf( array $p ): string {
+		$to = Reminders::recipient( $p );
+		return $to ? (string) $to['about'] : '';
 	}
 
 	/** Le righe di una persona in un corso. @return array[] */
@@ -95,7 +112,7 @@ final class CourseCredits {
 			$r['avail'] = min( $own, $left[ $m ] );
 			$left[ $m ] -= $r['avail'];
 			$r['moved'] = array();
-			$exp = $guest ? self::NEVER : self::expires_on( (string) $r['lesson_date'] );
+			$exp = $guest ? self::expires_on_guest( (string) $r['lesson_date'] ) : self::expires_on( (string) $r['lesson_date'] );
 			if ( $r['avail'] <= 0 || Db::today() > $exp ) {
 				continue;
 			}
@@ -204,9 +221,12 @@ final class CourseCredits {
 			$id   = (int) self::db()->insert_id;
 			$paid = (int) $d['paid'];
 			$coin = (int) self::db()->get_var( self::db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'course_credit_payments' ) . " WHERE activity_id = %d AND person_id = %d AND month = %s AND status = 'paid'", $activity_id, $pid, $month ) );
-			if ( $coin ) { // mese pagato nella moneta interna: torna la moneta di questa lezione, non nasce un importo a favore in euro
+			if ( $coin ) { // mese pagato nella moneta interna: di norma torna la moneta di questa lezione e non nasce un importo a favore in euro
 				do_action( 'asem_course_coin_lesson', $activity_id, $pid, $month, $price, $date );
-				continue;
+				if ( (bool) apply_filters( 'asem_course_coin_lesson_back_in_coins', true, $activity_id, $pid, $month ) ) {
+					continue;
+				}
+				// l'associazione ha scelto di non restituire in moneta: l'importo resta a favore in euro, come per chi ha pagato in euro
 			}
 			$due  = max( 1, (int) $d['due_cents'] );
 			if ( $paid > 0 ) { // solo chi aveva pagato: la quota dell'istruttore accantonata su quel mese, per questa lezione, torna all'associazione
@@ -218,7 +238,9 @@ final class CourseCredits {
 				}
 				$p = Plugin::people()->get( $pid );
 				if ( $p ) {
-					Reminders::notify( $p, 'course_credit', $activity_id . ':' . $date, 'Lezione annullata: ' . $a['name'], 'la lezione di «' . $a['name'] . '» del ' . ( new \DateTimeImmutable( $date ) )->format( 'd/m/Y' ) . ' è annullata. ' . Money::format( $price ) . ' restano a tuo favore e si scalano dal prossimo rinnovo del corso, oppure puoi concordare con la segreteria il recupero della lezione o la restituzione.' . ( MemberType::is_member( (string) $p['type'] ) ? ' L\'importo vale fino al ' . ( new \DateTimeImmutable( self::expires_on( $date ) ) )->format( 'd/m/Y' ) . '.' : '' ) );
+					$for = self::on_behalf( $p );
+					$exp = self::expires_for( array( 'person_type' => (string) $p['type'], 'lesson_date' => $date ) );
+					Reminders::notify( $p, 'course_credit', $activity_id . ':' . $date, 'Lezione annullata: ' . $a['name'], 'la lezione di «' . $a['name'] . '» del ' . ( new \DateTimeImmutable( $date ) )->format( 'd/m/Y' ) . ' è annullata. ' . Money::format( $price ) . ( '' === $for ? ' restano a tuo favore' : ' restano a favore di ' . $for ) . ' e si scalano dal prossimo rinnovo del corso, oppure si può concordare con la segreteria il recupero della lezione o la restituzione. L\'importo vale fino al ' . ( new \DateTimeImmutable( $exp ) )->format( 'd/m/Y' ) . '.' );
 				}
 			}
 		}
@@ -307,7 +329,7 @@ final class CourseCredits {
 		}
 		$x = 'makeup' === $r['status'] ? 0 : self::available( $r ); // solo ciò che è davvero a favore: lo sconto di chi non aveva pagato resta
 		if ( 'expired' === $how && Db::today() <= self::expires_for( $r ) && 'dati della persona cancellati' !== $note ) {
-			throw new \InvalidArgumentException( self::NEVER === self::expires_for( $r ) ? 'Per un ospite l\'importo a favore non scade.' : 'L\'importo vale ancora fino al ' . ( new \DateTimeImmutable( self::expires_for( $r ) ) )->format( 'd/m/Y' ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+			throw new \InvalidArgumentException( 'L\'importo vale ancora fino al ' . ( new \DateTimeImmutable( self::expires_for( $r ) ) )->format( 'd/m/Y' ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		if ( $x <= 0 ) {
 			throw new \InvalidArgumentException( 'Non resta niente a favore per questa lezione.' );
@@ -335,15 +357,21 @@ final class CourseCredits {
 
 	/** Le righe di un corso, per la sua scheda. @return array[] */
 	public static function of_activity( int $activity_id ): array {
-		return self::db()->get_results( self::db()->prepare( 'SELECT c.*, p.first_name, p.last_name FROM ' . Db::t( 'course_credits' ) . ' c JOIN ' . Db::t( 'people' ) . ' p ON p.id = c.person_id WHERE c.activity_id = %d ORDER BY c.lesson_date DESC, p.last_name', $activity_id ), ARRAY_A ) ?: array();
+		return self::db()->get_results( self::db()->prepare( 'SELECT c.*, p.first_name, p.last_name, p.type AS person_type FROM ' . Db::t( 'course_credits' ) . ' c JOIN ' . Db::t( 'people' ) . ' p ON p.id = c.person_id WHERE c.activity_id = %d ORDER BY c.lesson_date DESC, p.last_name', $activity_id ), ARRAY_A ) ?: array();
 	}
 
-	/** Importi a favore scaduti e non ancora chiusi, per la Bacheca. @return array[] riga + avail */
+	/**
+	 * Importi a favore scaduti e non ancora chiusi, per la Bacheca: dei soci e di chi non è socio, anche di anni fiscali già chiusi (chiuderli segna solo
+	 * la riga, la prima nota non cambia). @return array[] riga + left
+	 */
 	public static function expired_open(): array {
-		$out = array();
-		$y   = FiscalYears::year_of( Db::today() );
-		$cut = FiscalYears::range( Db::today() > self::expires_on( FiscalYears::range( $y - 1 )[0] ) ? $y - 1 : $y - 2 )[1]; // le lezioni fino a questa data hanno l'importo già scaduto
+		$out   = array();
+		$today = Db::today();
+		$cut   = FiscalYears::range( FiscalYears::year_of( $today ) - 1 )[1]; // nessuna lezione dopo la fine dell'anno fiscale scorso è già scaduta
 		foreach ( self::page( 'c.lesson_date <= %s', array( $cut ) ) as $r ) {
+			if ( $today <= self::expires_for( $r ) ) {
+				continue; // un socio con la lezione dell'anno scorso: vale fino alla fine del primo mese di quest'anno
+			}
 			$left = self::available( $r );
 			if ( $left > 0 ) {
 				$r['left'] = $left;
@@ -354,7 +382,7 @@ final class CourseCredits {
 	}
 
 	/**
-	 * Righe aperte dei soci (gli ospiti non scadono) con una condizione sulle date, dalla più vecchia, a pagine: nessuna resta fuori.
+	 * Righe aperte di soci e non soci con una condizione sulle date, dalla più vecchia, a pagine: nessuna resta fuori. Ogni riga porta il tipo della persona.
 	 *
 	 * @param array $args valori per i segnaposto
 	 * @return array[]
@@ -363,10 +391,8 @@ final class CourseCredits {
 		$db    = self::db();
 		$out   = array();
 		$after = 0;
-		$types = MemberType::member_types();
-		$in    = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 		do {
-			$rows = $db->get_results( $db->prepare( 'SELECT c.*, a.name AS activity_name, p.first_name, p.last_name FROM ' . Db::t( 'course_credits' ) . ' c JOIN ' . Db::t( 'activities' ) . ' a ON a.id = c.activity_id JOIN ' . Db::t( 'people' ) . " p ON p.id = c.person_id AND p.type IN ($in) WHERE c.status = 'open' AND c.refunded_cents = 0 AND c.expired_cents = 0 AND c.id > %d AND $where ORDER BY c.id LIMIT 500", array_merge( $types, array( $after ), $args ) ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- tabelle interne, segnaposto generati
+			$rows = $db->get_results( $db->prepare( 'SELECT c.*, a.name AS activity_name, p.first_name, p.last_name, p.type AS person_type FROM ' . Db::t( 'course_credits' ) . ' c JOIN ' . Db::t( 'activities' ) . ' a ON a.id = c.activity_id JOIN ' . Db::t( 'people' ) . " p ON p.id = c.person_id WHERE c.status = 'open' AND c.refunded_cents = 0 AND c.expired_cents = 0 AND c.id > %d AND $where ORDER BY c.id LIMIT 500", array_merge( array( $after ), $args ) ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- tabelle interne, segnaposto generati
 			foreach ( $rows as $r ) {
 				$out[] = $r;
 				$after = (int) $r['id'];
@@ -378,15 +404,21 @@ final class CourseCredits {
 		return $out;
 	}
 
-	/** Avviso al socio 30 giorni prima della scadenza (uno per lezione). @return int avvisi (o da mandare) */
+	/**
+	 * Avviso 30 giorni prima della scadenza (uno per lezione), ai soci e a chi non è socio; l'ospite senza email lo riceve tramite il socio che lo ospita.
+	 * Una riga già scaduta non ha avviso: va tra gli scaduti della Bacheca. @return int avvisi (o da mandare)
+	 */
 	public static function expiry_notices( string $today, bool $send ): int {
-		$n = 0;
+		$n    = 0;
 		$y    = FiscalYears::year_of( $today );
+		$lim  = gmdate( 'Y-m-d', strtotime( $today . ' +30 days' ) );
 		$soon = array();
-		foreach ( array( $y - 2, $y - 1, $y ) as $k ) { // gli anni le cui lezioni scadono nei prossimi 30 giorni
-			$e = self::expires_on( FiscalYears::range( $k )[0] );
-			if ( $e >= $today && $e <= gmdate( 'Y-m-d', strtotime( $today . ' +30 days' ) ) ) {
-				$soon[] = FiscalYears::range( $k );
+		foreach ( array( $y - 2, $y - 1, $y ) as $k ) { // gli anni le cui lezioni scadono nei prossimi 30 giorni: per i soci o per chi non è socio
+			$rg = FiscalYears::range( $k );
+			$e  = self::expires_on( (string) $rg[0] );
+			$g  = (string) $rg[1];
+			if ( ( $e >= $today && $e <= $lim ) || ( $g >= $today && $g <= $lim ) ) {
+				$soon[] = $rg;
 			}
 		}
 		$rows = array();
@@ -394,7 +426,7 @@ final class CourseCredits {
 			$rows = array_merge( $rows, self::page( 'c.lesson_date BETWEEN %s AND %s', array( (string) $rg[0], (string) $rg[1] ) ) );
 		}
 		foreach ( $rows as $r ) {
-			$exp = self::expires_on( (string) $r['lesson_date'] );
+			$exp = self::expires_for( $r );
 			if ( $today > $exp || $today < gmdate( 'Y-m-d', strtotime( $exp . ' -30 days' ) ) || self::available( $r ) <= 0 ) {
 				continue;
 			}
@@ -408,7 +440,8 @@ final class CourseCredits {
 				$n += Reminders::pending( $p, 'course_credit', $ref ) ? 1 : 0;
 				continue;
 			}
-			if ( Reminders::notify( $p, 'course_credit', $ref, 'Importo a favore in scadenza: ' . $a['name'], 'per la lezione di «' . $a['name'] . '» del ' . ( new \DateTimeImmutable( (string) $r['lesson_date'] ) )->format( 'd/m/Y' ) . ' hai ' . Money::format( self::available( $r ) ) . ' a favore fino al ' . ( new \DateTimeImmutable( $exp ) )->format( 'd/m/Y' ) . '. Si scalano dal prossimo rinnovo del corso; se non rinnovi, chiedi alla segreteria la restituzione entro quella data. Dopo, restano all\'associazione come contributo per le attività.' ) ) {
+			$for = self::on_behalf( $p );
+			if ( Reminders::notify( $p, 'course_credit', $ref, 'Importo a favore in scadenza: ' . $a['name'], 'per la lezione di «' . $a['name'] . '» del ' . ( new \DateTimeImmutable( (string) $r['lesson_date'] ) )->format( 'd/m/Y' ) . ( '' === $for ? ' hai ' . Money::format( self::available( $r ) ) . ' a favore' : ' ci sono ' . Money::format( self::available( $r ) ) . ' a favore di ' . $for ) . ' fino al ' . ( new \DateTimeImmutable( $exp ) )->format( 'd/m/Y' ) . '. Si scalano dal prossimo rinnovo del corso; senza rinnovo, si può chiedere alla segreteria la restituzione entro quella data. Dopo, restano all\'associazione come contributo per le attività dell\'associazione.' ) ) {
 				$n++;
 			}
 		}

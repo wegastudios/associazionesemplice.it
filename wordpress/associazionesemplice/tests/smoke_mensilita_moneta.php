@@ -49,7 +49,8 @@ asem_ok( 40 === CourseCoins::price( $cm_acts->get( $cm_c ), $cm_peo->get( $cm_m 
 asem_ok( 40 === CourseCoins::pay( $cm_c, $cm_m, '2031-05', $cm_m ) && 60 === Credits::balance( $cm_m ) && 0 === $cm_left( $cm_m, '2031-05' ), 'moneta: pagato il mese, saldo scalato, niente da pagare in euro' );
 asem_ok( $cm_t0 === $cm_tx(), 'moneta: in prima nota non entra nulla' );
 $cm_fid = Plugin::funds()->instructor_fund_id( $cm_c );
-asem_ok( $cm_fid && 2000 === (int) Plugin::funds()->get( $cm_fid )['balance'], 'moneta: la quota dell\'istruttore si accantona sul valore in euro (20,00)' );
+asem_ok( $cm_fid && 0 === (int) Plugin::funds()->get( $cm_fid )['balance'] && 20 === (int) Plugin::funds()->get( $cm_fid )['coins'], 'moneta: la quota dell\'istruttore si accantona nella moneta (20, metà di 40), non in euro' );
+asem_ok( 20 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT fund_coins FROM ' . Db::t( 'course_credit_payments' ) . ' WHERE activity_id = %d AND person_id = %d AND month = %s', $cm_c, $cm_m, '2031-05' ) ), 'moneta: la quota in moneta resta scritta sul mese' );
 asem_ok( '' !== (string) asem_throws( function () use ( $cm_c, $cm_m ) { CourseCoins::pay( $cm_c, $cm_m, '2031-05', $cm_m ); } ) && 60 === Credits::balance( $cm_m ), 'moneta: lo stesso mese non si paga due volte' );
 $cm_cash = Plugin::ledger()->default_account_for( 'cash' );
 asem_ok( '' !== (string) asem_throws( function () use ( $cm_cash, $cm_c, $cm_m ) { Plugin::ledger()->record_receipt( array( 'date' => current_time( 'Y-m-d' ), 'account_id' => (int) $cm_cash['id'], 'method' => 'cash', 'person_id' => $cm_m, 'check_due' => true, 'lines' => array( array( 'category_id' => Plugin::ledger()->category_id_of_kind( 'activity_fee' ), 'amount_cents' => 4000, 'activity_id' => $cm_c, 'competence_month' => '2031-05' ) ) ) ); } ), 'moneta: un mese pagato in moneta non accetta euro' );
@@ -98,11 +99,11 @@ asem_ok( false !== strpos( $cm_html, 'Paga 40 ' ) && false !== strpos( $cm_html,
 // ---------- Iscrizione cancellata: come in euro, il mese già cominciato resta pagato, torna la moneta dei mesi non cominciati ----------
 Credits::adjust( $cm_par, 40, 'prova' );
 CourseCoins::pay( $cm_c, $cm_kid, '2031-06', $cm_par );
-$cm_fb   = (int) Plugin::funds()->get( $cm_fid )['balance'];
+$cm_fb   = (int) Plugin::funds()->get( $cm_fid )['coins'];
 $cm_line = implode( ' ', \AssociazioneSemplice\ActivityReset::other_payments( $cm_c, $cm_kid, 0, '' ) );
 asem_ok( false !== strpos( $cm_line, '2 mesi pagati' ) && false !== strpos( $cm_line, 'tornano ' . \AssociazioneSemplice\CoinName::n( 40 ) ), 'moneta: la pagina di cancellazione dell\'iscrizione dice cosa torna (' . $cm_line . ')' );
 \AssociazioneSemplice\CourseCoins::registration_deleted( $cm_c, $cm_kid, \AssociazioneSemplice\ActivityReset::REFUND );
-asem_ok( 50 === Credits::balance( $cm_par ) && 2000 === $cm_fb - (int) Plugin::funds()->get( $cm_fid )['balance'] && 0 === $cm_left( $cm_kid, '2031-05' ) && 4000 === $cm_left( $cm_kid, '2031-06' ), 'moneta: iscrizione cancellata a metà maggio: maggio resta pagato, tornano i 40 di giugno e la sua quota esce dal fondo' );
+asem_ok( 50 === Credits::balance( $cm_par ) && 20 === $cm_fb - (int) Plugin::funds()->get( $cm_fid )['coins'] && 0 === $cm_left( $cm_kid, '2031-05' ) && 4000 === $cm_left( $cm_kid, '2031-06' ), 'moneta: iscrizione cancellata a metà maggio: maggio resta pagato, tornano i 40 di giugno e la sua quota esce dal fondo' );
 
 // ---------- Figlio appena maggiorenne: il genitore non paga più per lui ----------
 $cm_big = $cm_man( array( 'birth_date' => '2015-01-01', 'email' => '' ) );
@@ -225,6 +226,88 @@ if ( $cm_ps instanceof \AssociazioneSemplice\PaymentService ) { // pagamento onl
 	$cm_m5 = $cm_mail( (string) $cm_peo->get( $cm_m )['email'], 'Mese già pagato' );
 	asem_ok( $cm_ok_text( $cm_m5 ) && false !== strpos( $cm_m5['text'], 'restituire gli euro' ), 'moneta: chi ha pagato online riceve l\'avviso che il mese era già pagato in moneta' );
 }
+
+// ---------- Quota dell'istruttore in moneta: lezione annullata, conversione in euro, accredito al volontario; fuori da conti e rendiconto ----------
+asem_ok( CourseCoins::months_on() && CourseCoins::refund_in_coins() && CourseCoins::minors_on(), 'moneta: le tre scelte dell\'associazione partono accese' );
+Db::$today_fake = '2031-05-02';
+$cm_k   = (int) $cm_acts->create( array( 'name' => 'Lezioni con istruttore in moneta', 'social_year' => $cm_lab, 'kind' => 'course', 'billing' => 'lessons', 'fee_cents' => 1000, 'instructor_person_id' => $cm_ins, 'fund_mode' => 'percent', 'fund_value' => 5000, 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
+Credits::set_activity_price( $cm_k, 10 );
+$cm_kp  = $cm_man();
+Credits::adjust( $cm_kp, 200, 'prova' );
+$cm_acts->enroll( $cm_k, $cm_kp, '2031-05', '2031-05-01' );
+$cm_acc = function (): int {
+	return (int) array_sum( array_column( Plugin::ledger()->balances( null, true ), 'balance' ) );
+};
+$cm_a0  = $cm_acc();
+$cm_ac0 = Plugin::funds()->accrued_in( '2031-01-01', '2031-12-31' );
+$cm_av0 = Plugin::funds()->available()['funds'];
+CourseCoins::pay( $cm_k, $cm_kp, '2031-05', $cm_kp ); // quattro lezioni da 10: 40, metà all'istruttore
+$cm_kf = Plugin::funds()->instructor_fund_id( $cm_k );
+$cm_ff = function () use ( $cm_kf ): array {
+	$f = Plugin::funds()->get( $cm_kf );
+	return array( (int) $f['balance'], (int) $f['coins'] );
+};
+asem_ok( array( 0, 20 ) === $cm_ff() && $cm_a0 === $cm_acc() && $cm_ac0 === Plugin::funds()->accrued_in( '2031-01-01', '2031-12-31' ) && $cm_av0 === Plugin::funds()->available()['funds'], 'moneta: 20 in moneta nel fondo; saldi dei conti, fondi in euro e accantonato del rendiconto non cambiano' );
+\AssociazioneSemplice\LessonExceptions::cancel( $cm_k, '2031-05-13' );
+asem_ok( array( 0, 15 ) === $cm_ff() && 170 === Credits::balance( $cm_kp ), 'moneta: lezione annullata, tornano 10 al socio e la quota in moneta scende in proporzione (da 20 a 15)' );
+asem_ok( 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'release' AND coins = 5 AND cents = 0 AND note LIKE %s", $cm_kf, 'Annullo dell%' ) ), 'moneta: il movimento del fondo è un annullo dell\'accantonamento in moneta' );
+asem_ok( '' !== (string) asem_throws( function () use ( $cm_kf ) { Plugin::funds()->convert_coins( $cm_kf, 16, 1200, '2031-05-02' ); } ) && '' !== (string) asem_throws( function () use ( $cm_kf ) { Plugin::funds()->convert_coins( $cm_kf, 15, 0, '2031-05-02' ); } ), 'moneta: non si converte più moneta di quella del fondo, né a zero euro' );
+asem_ok( '' !== (string) asem_throws( function () use ( $cm_kf, $cm_cash ) { Plugin::funds()->settle( $cm_kf, (int) $cm_cash['id'], 'cash', '2031-05-02' ); } ), 'moneta: il fondo con moneta dentro non si chiude' );
+Plugin::funds()->convert_coins( $cm_kf, 15, 1200, '2031-05-02' );
+asem_ok( array( 1200, 0 ) === $cm_ff() && $cm_a0 === $cm_acc(), 'moneta: convertiti 15 in 12,00: il fondo ha 12,00 in euro e niente in moneta; i conti non cambiano' );
+asem_ok( 2 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'fund_entries' ) . ' WHERE fund_id = %d AND note LIKE %s', $cm_kf, 'Conversione %' ) ) && 1 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'audit_log' ) . " WHERE action = 'fund.coins_converted'" ), 'moneta: la conversione lascia due movimenti del fondo e una riga nel registro azioni' );
+CourseCoins::pay( $cm_k, $cm_kp, '2031-06', $cm_kp );
+$cm_ib = Credits::balance( $cm_ins );
+$cm_cr2 = \AssociazioneSemplice\Admin\ProActions::fund_coins_credit( array( 'id' => $cm_kf, 'coins' => 20, 'date' => '2031-05-02' ) );
+asem_ok( array( 1200, 0 ) === $cm_ff() && $cm_ib + 20 === Credits::balance( $cm_ins ), 'moneta: 20 accreditati al volontario socio, il fondo resta con i soli euro (' . $cm_cr2[1] . ')' );
+$cm_page = asem_render( array( \AssociazioneSemplice\Admin\AccountsPage::class, 'render' ), 'Movimenti' );
+asem_ok( false !== strpos( $cm_page, 'Conversione' ), 'moneta: nella scheda del fondo i movimenti con la colonna della moneta' );
+
+// ---------- Le tre scelte spente: valgono da lì in poi ----------
+Settings::update( array( 'coin_course_months' => 0 ) );
+$cm_kp2 = $cm_man();
+Credits::adjust( $cm_kp2, 100, 'prova' );
+$cm_acts->enroll( $cm_k, $cm_kp2, '2031-05', '2031-05-01' );
+asem_ok( '' !== (string) asem_throws( function () use ( $cm_k, $cm_kp2 ) { CourseCoins::pay( $cm_k, $cm_kp2, '2031-05', $cm_kp2 ); } ) && array() === CourseCoins::payable( $cm_peo->get( $cm_kp2 ) ) && 100 === Credits::balance( $cm_kp2 ) && 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'course_credit_payments' ) . " WHERE activity_id = %d AND person_id = %d AND month = '2031-06' AND status = 'paid'", $cm_k, $cm_kp ) ), 'moneta: (a) spenta, il mese non si paga in moneta e sparisce dall\'area soci; quanto già pagato resta' );
+Settings::update( array( 'coin_course_months' => 1, 'coin_for_minors' => 0 ) );
+$cm_par2 = $cm_man( array( 'birth_date' => '1979-01-01' ) );
+$cm_kid2 = $cm_man( array( 'birth_date' => gmdate( 'Y-m-d', strtotime( '-9 years' ) ), 'email' => '' ) );
+\AssociazioneSemplice\Guardians::link( $cm_kid2, $cm_par2 );
+$cm_acts->enroll( $cm_c, $cm_kid2, '2031-05' );
+Credits::adjust( $cm_par2, 100, 'prova' );
+asem_ok( '' !== (string) asem_throws( function () use ( $cm_c, $cm_kid2, $cm_par2 ) { CourseCoins::pay( $cm_c, $cm_kid2, '2031-06', $cm_par2 ); } ) && 100 === Credits::balance( $cm_par2 ), 'moneta: (c) spenta, il genitore non paga più in moneta per il figlio' );
+Settings::update( array( 'coin_for_minors' => 1 ) );
+asem_ok( 40 === CourseCoins::pay( $cm_c, $cm_kid2, '2031-06', $cm_par2 ) && 60 === Credits::balance( $cm_par2 ), 'moneta: (c) riaccesa, il genitore paga di nuovo per il figlio' );
+// (b) spenta: la lezione annullata resta a favore in euro, l'iscrizione cancellata lascia euro da restituire
+Settings::update( array( 'coin_refund_in_coins' => 0 ) );
+$cm_bp = Credits::balance( $cm_kp );
+$cm_bf = $cm_ff();
+\AssociazioneSemplice\LessonExceptions::cancel( $cm_k, '2031-06-10' );
+$cm_er = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d AND person_id = %d AND lesson_date = %s', $cm_k, $cm_kp, '2031-06-10' ), ARRAY_A );
+asem_ok( $cm_bp === Credits::balance( $cm_kp ) && $cm_er && 1000 === \AssociazioneSemplice\CourseCredits::available( $cm_er ) && $cm_bf === $cm_ff(), 'moneta: (b) spenta, la lezione annullata non restituisce moneta: 10,00 restano a favore in euro (saldo ' . $cm_bp . ' → ' . Credits::balance( $cm_kp ) . ', riga ' . ( $cm_er ? 'sì, a favore ' . \AssociazioneSemplice\CourseCredits::available( $cm_er ) : 'no' ) . ', fondo ' . wp_json_encode( $cm_bf ) . ' → ' . wp_json_encode( $cm_ff() ) . ')' );
+$cm_b1 = (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' );
+asem_ok( 1000 === \AssociazioneSemplice\CourseCredits::refund( (int) $cm_er['id'], $cm_k, (int) $cm_cash['id'], '', '2031-05-02' ) && $cm_b1 - 1000 === (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' ), 'moneta: la segreteria restituisce i 10,00 in euro, in prima nota' );
+$cm_rq = $cm_man();
+Credits::adjust( $cm_rq, 100, 'prova' );
+$cm_acts->enroll( $cm_c, $cm_rq, '2031-06' );
+Db::$today_fake = '2031-05-13';
+CourseCoins::pay( $cm_c, $cm_rq, '2031-06', $cm_rq );
+$cm_line = implode( ' ', \AssociazioneSemplice\ActivityReset::other_payments( $cm_c, $cm_rq, 0, '' ) );
+CourseCoins::registration_deleted( $cm_c, $cm_rq, \AssociazioneSemplice\ActivityReset::REFUND );
+$cm_pe = array_values( array_filter( CourseCoins::pending_eur( $cm_c ), function ( $r ) use ( $cm_rq ) { return (int) $r['person_id'] === $cm_rq; } ) );
+asem_ok( 60 === Credits::balance( $cm_rq ) && 1 === count( $cm_pe ) && 4000 === CourseCoins::eur_pending( $cm_pe[0] ) && false !== strpos( $cm_line, 'in euro' ), 'moneta: (b) spenta, iscrizione cancellata: la moneta non torna e restano 40,00 da restituire in euro (' . $cm_line . ')' );
+$cm_cp = asem_render( array( \AssociazioneSemplice\Admin\CreditsPage::class, 'render' ), 'Da restituire in euro' );
+asem_ok( false !== strpos( $cm_cp, 'asem_credit_rules' ) && false !== strpos( $cm_cp, '(bozza)' ), 'moneta: nella pagina della moneta le regole, la bozza del regolamento e gli euro da restituire' );
+$cm_b2 = (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' );
+asem_ok( 4000 === CourseCoins::refund_eur( (int) $cm_pe[0]['id'], (int) $cm_cash['id'], '', '2031-05-13' ) && $cm_b2 - 4000 === (int) Plugin::ledger()->expected_balance( (int) $cm_cash['id'], '2099-12-31' ) && ! array_filter( CourseCoins::pending_eur( $cm_c ), function ( $r ) use ( $cm_rq ) { return (int) $r['person_id'] === $cm_rq; } ), 'moneta: restituiti i 40,00 in euro, la riga non è più da restituire' );
+asem_ok( '' !== (string) asem_throws( function () use ( $cm_pe, $cm_cash ) { CourseCoins::refund_eur( (int) $cm_pe[0]['id'], (int) $cm_cash['id'], '', '2031-05-13' ); } ), 'moneta: la restituzione in euro non si registra due volte' );
+Settings::update( array( 'coin_refund_in_coins' => 1 ) );
+
+// ---------- Regolamento della moneta (bozza) con il nome e le scelte ----------
+$cm_rd = CourseCoins::rules_draft( array( 'months' => true, 'refund' => false, 'minors' => false ) );
+$cm_rn = CourseCoins::rules_draft( array( 'months' => false ) );
+asem_ok( false !== strpos( $cm_rd, 'Regolamento ' . \AssociazioneSemplice\CoinName::plural() ) && false !== strpos( $cm_rd, 'si pagano in euro' ) && false !== strpos( $cm_rd, 'restituzione in euro' ) && false !== strpos( $cm_rd, 'contributo per le attività dell\'associazione' ) && false !== strpos( $cm_rn, 'non si usano per i corsi' ) && false === strpos( $cm_rn, 'minorenne' ), 'moneta: la bozza del regolamento segue il nome e le tre scelte' );
+
 remove_filter( 'pre_wp_mail', $cm_trap, 10 );
 update_option( Credits::PACKS_OPTION, $cm_packs, false );
 Settings::update( $cm_keep );
