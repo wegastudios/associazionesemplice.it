@@ -185,7 +185,8 @@ final readonly class TrialService
     /** Chi si iscrive a mese iniziato paga in proporzione? Solo rinnovo mensile dei corsi, e solo se il corso lo prevede. */
     public static function shares(Activity $a): bool
     {
-        return $a->kind === ActivityKind::Course && $a->billing === Billing::Monthly && $a->first_month !== 'full';
+        // A lezioni effettive si pagano sempre le lezioni che restano (CourseMonths conta dal giorno da cui si paga).
+        return $a->kind === ActivityKind::Course && ($a->billing === Billing::Lessons || ($a->billing === Billing::Monthly && $a->first_month !== 'full'));
     }
 
     /**

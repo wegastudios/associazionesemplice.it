@@ -189,6 +189,11 @@ return [
         'keep_hours' => (int) env('SAAS_EXPORT_KEEP_HOURS', 6),
     ],
 
+    // Corsi a lezioni effettive (passo C4): spenti finché non ci sono anche l'importo a favore e la scadenza (passi C5 e C6).
+    'lessons_billing' => [
+        'enabled' => filter_var(env('SAAS_LESSONS_BILLING', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Moneta interna dei soci (AssoCrediti, modulo Crediti): spenta finché tutti i passi non sono pronti (le funzioni escono
     // complete). Accesa vale solo per le associazioni con il pacchetto area soci; il piano definitivo lo decide il titolare.
     'credits' => [
