@@ -434,11 +434,12 @@ final class ActivityReset {
 			}
 		);
 
+		$course = ! ActivityKind::uses_sessions( (string) $a['kind'] ); // il corso si chiama corso anche nell'avviso
 		foreach ( $mail_to as $person ) { // l'avviso parte a cose fatte, fuori dalla transazione
-			$text = 'Ciao ' . $person['first_name'] . ",\n\n" . 'l\'evento «' . $name . '» è stato annullato.'
+			$text = 'Ciao ' . $person['first_name'] . ",\n\n" . ( $course ? 'il corso «' : 'l\'evento «' ) . $name . '» è stato annullato.'
 				. ( self::REFUND === $mode ? "\n\nSe avevi versato un contributo ti verrà restituito: la segreteria ti contatterà." : '' )
 				. "\n\nCi dispiace per il disagio.";
-			if ( Texts::mail( $person['email'], Texts::subject( 'Evento annullato: ' . $name ), $text ) ) {
+			if ( Texts::mail( $person['email'], Texts::subject( ( $course ? 'Corso annullato: ' : 'Evento annullato: ' ) . $name ), $text ) ) {
 				$sum['notified']++;
 			}
 		}
