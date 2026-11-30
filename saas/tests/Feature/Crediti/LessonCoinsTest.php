@@ -17,12 +17,11 @@ use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
-// Corso a lezioni pagato nella moneta interna (passo C7). Lunedì e mercoledì, 10,00 € e 2 unità a lezione; marzo 2026 ha
-// 9 lezioni: 90,00 €, 18 unità. Dati inventati.
+// Corso a lezioni pagato nella moneta interna (passo C7). Lunedì e mercoledì, 10,00 € e 2 unità a lezione. Dati inventati.
 
 beforeEach(function (): void {
-    // Iscrizione dal 1° marzo: marzo intero (nessuna proporzione del primo mese).
-    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
+    // Iscrizione il 18 marzo: il primo mese si paga dalla prima lezione vera (18, 23, 25, 30: 4 lezioni, 40,00 €, 8 unità).
+    $this->travelTo(new DateTimeImmutable('2026-03-18 10:00:00'));
     Notification::fake();
     config(['saas.credits.enabled' => true]);
     app()->instance(Entitlements::class, new class implements Entitlements
@@ -58,17 +57,17 @@ it('il mese a lezioni si paga in moneta; la lezione annullata riaccredita la sua
         $svc = app(CourseCoinService::class);
         $svc->saveRules(true, true, false);
         $mine = $svc->payable([$this->anna->id], $this->anna->id);
-        expect($mine)->toHaveCount(1)->and($mine[0]['due'])->toBe(9000)->and($mine[0]['credits'])->toBe(18)
-            ->and($svc->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null))->toBe(18);
+        expect($mine)->toHaveCount(1)->and($mine[0]['due'])->toBe(4000)->and($mine[0]['credits'])->toBe(8)
+            ->and($svc->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null))->toBe(8);
 
         app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-25', false, null, false, null);
         $m = annaCoinMonth($this, '2026-03');
         $credit = app(LessonCreditService::class)->credits($this->yoga->id)[0];
-        expect(app(CreditService::class)->balance($this->anna->id))->toBe(9)
-            ->and($m['due'])->toBe(8000)->and($m['missing'])->toBe(0)
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(19)
+            ->and($m['due'])->toBe(3000)->and($m['missing'])->toBe(0)
             ->and($credit['refunded_cents'])->toBe(1000)->and($credit['closed'])->toBeTrue()
             ->and(app(LessonCreditService::class)->available($this->yoga->fresh(), $credit))->toBe(0)
-            ->and(DB::table('app.course_coin_payments')->value('credits'))->toBe(16)
+            ->and(DB::table('app.course_coin_payments')->value('credits'))->toBe(6)
             ->and(fn () => app(LessonExceptionService::class)->restore($this->yoga->id, (string) DB::table('app.lesson_exceptions')->value('id')))->toThrow(ActivityError::class);
         Notification::assertSentOnDemand(CoinMail::class, fn (CoinMail $n): bool => $n->subject === 'Lezione annullata: Yoga' && str_contains($n->lines[0], 'ti tornano 2 '));
     });
@@ -82,9 +81,9 @@ it('con la restituzione in moneta spenta la quota resta a favore in euro', funct
 
         app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-25', false, null, false, null);
         $credit = app(LessonCreditService::class)->credits($this->yoga->id)[0];
-        expect(app(CreditService::class)->balance($this->anna->id))->toBe(7)
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(17)
             ->and($credit['closed'])->toBeFalse()
             ->and(app(LessonCreditService::class)->available($this->yoga->fresh(), $credit))->toBe(1000)
-            ->and(DB::table('app.course_coin_payments')->value('credits'))->toBe(18);
+            ->and(DB::table('app.course_coin_payments')->value('credits'))->toBe(8);
     });
 });
