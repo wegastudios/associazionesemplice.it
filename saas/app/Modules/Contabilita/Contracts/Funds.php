@@ -15,6 +15,9 @@ interface Funds
     /** Il fondo aperto dell'attività, creato alla prima quota («Rimborso <Nome Cognome> — <attività>»). */
     public function openFor(string $activityId, string $name, ?string $personId): string;
 
+    /** Il fondo aperto dell'attività, se c'è (senza crearlo). */
+    public function openId(string $activityId): ?string;
+
     /** Accantona $cents nel fondo alla data (anno fiscale aperto). Con $txId la quota sparisce se l'incasso si storna. */
     public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string;
 
