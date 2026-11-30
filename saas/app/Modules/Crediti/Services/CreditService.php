@@ -30,13 +30,16 @@ use Illuminate\Support\Str;
  * blocco della persona (pg_advisory_xact_lock): la spesa e la rettifica in meno rileggono il saldo sotto il blocco.
  *
  * La funzione si accende con l'interruttore della piattaforma (saas.credits.enabled, spento finché tutti i passi non sono
- * pronti) e con il pacchetto area soci; il piano definitivo lo decide il titolare.
+ * pronti), nei piani Media e Grande (come i due Pro del plugin) con il pacchetto area soci.
  */
 final readonly class CreditService implements Credits
 {
     public const NAME_SINGULAR = 'crediti.coin_singular';
 
     public const NAME_PLURAL = 'crediti.coin_plural';
+
+    /** I piani con la moneta interna (i due Pro del plugin). */
+    public const PLANS = ['media', 'grande'];
 
     public function __construct(
         private DatabaseManager $db,
@@ -52,7 +55,17 @@ final readonly class CreditService implements Credits
     {
         $org = $this->context->current();
 
-        return config('saas.credits.enabled') === true && $org !== null && $this->entitlements->for($org->id)->has(Package::MemberArea);
+        if (config('saas.credits.enabled') !== true || $org === null) {
+            return false;
+        }
+        $rights = $this->entitlements->for($org->id);
+        // Come nel plugin (decisione del titolare, 30/11/2026): solo nei piani che corrispondono ai due Pro, Media e Grande.
+        // Diritti senza piano (la demo, i vecchi abbonamenti): vale il pacchetto area soci.
+        if ($rights->plan !== null) {
+            return in_array($rights->plan, self::PLANS, true) && $rights->has(Package::MemberArea);
+        }
+
+        return $rights->has(Package::MemberArea);
     }
 
     public function coinName(): CoinName
