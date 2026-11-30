@@ -42,7 +42,7 @@ $ap_day   = function ( int $n ) use ( $ap_start ): string {
 $ap_mk = function ( string $first, string $last, array $extra = array() ) use ( $ap_peo ): int {
 	return (int) $ap_peo->create( $extra + array( 'type' => 'ordinary', 'first_name' => $first, 'last_name' => $last, 'email' => strtolower( $first . '.' . $last ) . '@example.com' ) );
 };
-$ap_ins   = $ap_mk( 'Irma', 'Istruttriceattestati' );
+$ap_ins   = $ap_mk( 'Irma', 'Istruttriceattestati', array( 'type' => 'volunteer' ) ); // il referente è un volontario o un socio
 $ap_a     = $ap_mk( 'Alba', 'Semprepresente' );
 $ap_b     = $ap_mk( 'Bice', 'Pocopresente' );
 $ap_slots = array();
