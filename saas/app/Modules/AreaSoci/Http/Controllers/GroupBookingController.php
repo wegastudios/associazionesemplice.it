@@ -52,7 +52,7 @@ final readonly class GroupBookingController
     {
         $draft = $request->session()->get(self::DRAFT);
         $token = $request->input('token');
-        if (! is_array($draft) || ($draft['session'] ?? null) !== $session || ! is_string($token) || ! hash_equals((string) ($draft['token'] ?? ''), $token)
+        if (! is_array($draft) || ($draft['session'] ?? null) !== $session || ! is_string($token) || ! ! is_string($draft['token'] ?? null) || ! hash_equals($draft['token'], $token)
             || ! is_int($draft['until'] ?? null) || $draft['until'] < time() || ! is_array($draft['sel'] ?? null) || ! is_int($draft['total'] ?? null)) {
             $request->session()->forget(self::DRAFT);
             throw ValidationException::withMessages(['group' => 'Il riepilogo è scaduto: scegli di nuovo le persone.']);

@@ -637,7 +637,11 @@ final readonly class SessionService
         return SessionRules::free($s->capacity, $this->taken($s->id));
     }
 
-    /** Nome e indirizzo dell'area soci dell'associazione corrente (per le email). @return array{name: string, area: string|null} */
+    /**
+     * Nome e indirizzo dell'area soci dell'associazione corrente (per le email).
+     *
+     * @return array{name: string, area: string|null}
+     */
     public function orgForMail(): array
     {
         $org = $this->db->connection('pgsql')->table('core.orgs')->where('id', $this->context->require()->id)->first(['id', 'name', 'slug']);

@@ -38,6 +38,10 @@ interface GroupPeople
     /** Il numero di tessera (per «socio con tessera n. …»), o null. */
     public function cardOf(string $personId): ?string;
 
-    /** Gli ospiti di $hostId (per sceglierli nel modulo): id e nome. @return list<array{id: string, name: string}> */
+    /**
+     * Gli ospiti di $hostId (per sceglierli nel modulo): id e nome.
+     *
+     * @return list<array{id: string, name: string}>
+     */
     public function guestsOf(string $hostId): array;
 }

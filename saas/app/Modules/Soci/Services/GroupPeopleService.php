@@ -94,6 +94,7 @@ final readonly class GroupPeopleService implements GroupPeople
         return is_string($card) && $card !== '' ? $card : null;
     }
 
+    /** @return list<array{id: string, name: string}> */
     public function guestsOf(string $hostId): array
     {
         return array_values(Person::query()->where('host_person_id', $hostId)->where('type', MemberType::Guest->value)->whereNull('deleted_at')

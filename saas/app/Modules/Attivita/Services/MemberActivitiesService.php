@@ -258,19 +258,19 @@ final readonly class MemberActivitiesService implements MemberActivities
     private function notifyPerson(string $personId, string $subject, array $lines): void
     {
         $p = $this->db->connection($this->context->require()->connection)->table('app.people')->where('id', $personId)->first(['first_name', 'email']);
-        $email = is_string($p->email ?? null) ? $p->email : '';
+        $email = self::field($p, 'email');
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return;
         }
         ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
-        Notification::route('mail', $email)->notify(new GroupBookingNotification($subject, 'Ciao '.(is_string($p->first_name ?? null) ? $p->first_name : '').',', $lines, $area, $org));
+        Notification::route('mail', $email)->notify(new GroupBookingNotification($subject, 'Ciao '.self::field($p, 'first_name').',', $lines, $area, $org));
     }
 
     private function name(string $personId): string
     {
         $p = $this->db->connection($this->context->require()->connection)->table('app.people')->where('id', $personId)->first(['first_name', 'last_name']);
 
-        return trim((is_string($p->first_name ?? null) ? $p->first_name : '').' '.(is_string($p->last_name ?? null) ? $p->last_name : ''));
+        return trim(self::field($p, 'first_name').' '.self::field($p, 'last_name'));
     }
 
     public function joinWaitlist(string $sessionId, string $personId): void
@@ -295,5 +295,13 @@ final readonly class MemberActivitiesService implements MemberActivities
         if ($s->end_date !== null && $day <= $today) {
             throw new ActivityError('Le prenotazioni online si chiudono il giorno prima: per questa data rivolgiti alla segreteria.');
         }
+    }
+
+    /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */
+    private static function field(?object $row, string $key): string
+    {
+        $v = $row === null ? null : (get_object_vars($row)[$key] ?? null);
+
+        return is_string($v) ? $v : '';
     }
 }

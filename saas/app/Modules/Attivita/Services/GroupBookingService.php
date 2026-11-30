@@ -239,11 +239,11 @@ final readonly class GroupBookingService implements GroupBookings
             $when = $s->session_date->format('d/m/Y').(is_string($s->start_time) && $s->start_time !== '' ? ' alle '.substr($s->start_time, 0, 5) : '');
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
             $actor = $this->connection()->table('app.people')->where('id', $actorId)->first(['first_name', 'last_name', 'email']);
-            $actorName = trim((is_string($actor->first_name ?? null) ? $actor->first_name : '').' '.(is_string($actor->last_name ?? null) ? $actor->last_name : ''));
+            $actorName = trim(self::field($actor, 'first_name').' '.self::field($actor, 'last_name'));
             $names = array_map(fn (SessionBooking $b): string => $b->person_id === $actorId ? 'te' : $this->sessions->payerLabel($b), $bookings);
-            $email = is_string($actor->email ?? null) ? $actor->email : '';
+            $email = self::field($actor, 'email');
             if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-                Notification::route('mail', $email)->notify(new GroupBookingNotification('Prenotazione: '.$activity->name, 'Ciao '.(is_string($actor->first_name ?? null) ? $actor->first_name : '').',', [
+                Notification::route('mail', $email)->notify(new GroupBookingNotification('Prenotazione: '.$activity->name, 'Ciao '.self::field($actor, 'first_name').',', [
                     "hai prenotato «{$activity->name}» del {$when} per: ".implode(', ', $names).'.',
                     'Il contributo di tutte le persone prenotate è a tuo carico. Lo trovi in «Quote», nell\'area soci.',
                     'Puoi annullare dall\'area soci.',
@@ -281,5 +281,13 @@ final readonly class GroupBookingService implements GroupBookings
     public static function money(int $cents): string
     {
         return $cents === 0 ? 'gratuito' : Money::format($cents);
+    }
+
+    /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */
+    private static function field(?object $row, string $key): string
+    {
+        $v = $row === null ? null : (get_object_vars($row)[$key] ?? null);
+
+        return is_string($v) ? $v : '';
     }
 }
