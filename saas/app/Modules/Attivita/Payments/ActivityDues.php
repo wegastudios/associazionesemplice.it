@@ -15,6 +15,7 @@ use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\PayableDues;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -58,7 +59,10 @@ final readonly class ActivityDues implements PayableDues
         }
         $bookings = SessionBooking::query()->join('app.activity_sessions as s', 's.id', '=', 'app.session_bookings.session_id')
             ->join('app.activities as a', 'a.id', '=', 's.activity_id')->join('app.people as p', 'p.id', '=', 'app.session_bookings.person_id')
-            ->whereIn('app.session_bookings.person_id', $personIds)->where('app.session_bookings.status', 'booked')->whereNull('s.cancelled_at')
+            // Il contributo è di chi lo deve (dal plugin, debtor_id): chi ha prenotato per un'altra persona, altrimenti la persona.
+            ->whereRaw('((app.session_bookings.booked_by IS NULL AND app.session_bookings.person_id = ANY (CAST(? AS uuid[]))) OR app.session_bookings.booked_by = ANY (CAST(? AS uuid[])))',
+                [$ids = '{'.implode(',', array_filter($personIds, Str::isUuid(...))).'}', $ids])
+            ->where('app.session_bookings.status', 'booked')->whereNull('s.cancelled_at')
             ->where('app.session_bookings.fee_due_cents', '>', 0)->orderBy('s.session_date')
             ->get(['app.session_bookings.*', 's.session_date', 'a.name as activity_name', 'p.first_name', 'p.last_name']);
         $paid = $this->sessions->paid(array_values($bookings->map(static fn (SessionBooking $b): string => $b->id)->all()));
@@ -66,9 +70,9 @@ final readonly class ActivityDues implements PayableDues
             $due = $b->fee_due_cents - ($paid[$b->id] ?? 0);
             if ($due > 0) {
                 $date = $b->getAttribute('session_date');
-                $out[] = ['key' => 'b:'.$b->id, 'person_id' => $b->person_id, 'group' => 'Eventi',
-                    'label' => self::str($b->getAttribute('activity_name')).' · '.(is_string($date) ? date('d/m/Y', (int) strtotime($date)) : '').' · '
-                        .trim(self::str($b->getAttribute('first_name')).' '.self::str($b->getAttribute('last_name'))), 'amount_cents' => $due,
+                $who = $b->booked_by !== null ? $this->sessions->participantLabel($b) : trim(self::str($b->getAttribute('first_name')).' '.self::str($b->getAttribute('last_name')));
+                $out[] = ['key' => 'b:'.$b->id, 'person_id' => $b->debtor(), 'group' => 'Eventi',
+                    'label' => self::str($b->getAttribute('activity_name')).' · '.(is_string($date) ? date('d/m/Y', (int) strtotime($date)) : '').' · '.$who, 'amount_cents' => $due,
                     'donation' => $this->activities->paysAsDonation($b->person_id)];
             }
         }

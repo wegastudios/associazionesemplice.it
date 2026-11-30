@@ -24,6 +24,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Risorse\Contracts\ResourceBookings;
+use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\People;
 use Carbon\CarbonImmutable;
@@ -55,7 +56,45 @@ final readonly class SessionService
         private People $people,
         private MemberFeeOption $memberFees,
         private DonationInvites $invites,
+        private GroupPeople $groupPeople,
     ) {}
+
+    /**
+     * Come si chiama chi partecipa nei documenti di chi paga per lui (dal plugin, participant_name): il nome se non è socio,
+     * se è un minore di chi paga o se paga lui stesso; per un altro socio adulto «socio con tessera n. …».
+     */
+    public function participantLabel(SessionBooking $b): string
+    {
+        $p = $this->person($b->person_id);
+        if ($p === null) {
+            return 'altro partecipante';
+        }
+        if (! $this->forAnotherMember($b)) {
+            return $p['name'];
+        }
+        $card = $this->groupPeople->cardOf($b->person_id);
+
+        return $card === null ? $p['name'] : 'socio con tessera n. '.$card;
+    }
+
+    /** Prenotata da un altro socio per un socio che non è un suo minore (dal plugin, booked_by_other_member senza la conferma). */
+    public function forAnotherMember(SessionBooking $b): bool
+    {
+        if ($b->booked_by === null || $b->booked_by === $b->person_id) {
+            return false;
+        }
+        $p = $this->person($b->person_id);
+        if ($p === null || ! MemberType::from($p['type'])->isMember()) {
+            return false;
+        }
+        foreach ($this->people->guardians($b->person_id) as $g) {
+            if ($g['id'] === $b->booked_by) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /**
      * Rifiuta una data con orario che si sovrappone a una prenotazione della risorsa dell'attività o a una data di
@@ -247,9 +286,14 @@ final readonly class SessionService
      * Prenota una persona a una data. Con $priceList il dovuto è quello del listino (un pacchetto copre più ingressi);
      * con $usePackage si usa un ingresso di un pacchetto già preso; altrimenti il contributo dei soci o degli ospiti.
      */
-    public function book(string $sessionId, string $personId, ?string $priceList = null, bool $usePackage = false, ?string $userId = null): SessionBooking
+    /**
+     * Prenota la persona. Con $bookedBy (un socio che prenota per un'altra persona) il contributo è a suo carico.
+     */
+    public function book(string $sessionId, string $personId, ?string $priceList = null, bool $usePackage = false, ?string $userId = null, ?string $bookedBy = null): SessionBooking
     {
-        return $this->connection()->transaction(function () use ($sessionId, $personId, $priceList, $usePackage, $userId): SessionBooking {
+        $bookedBy = $bookedBy === $personId ? null : $bookedBy;
+
+        return $this->connection()->transaction(function () use ($sessionId, $personId, $priceList, $usePackage, $userId, $bookedBy): SessionBooking {
             // La data bloccata finché la transazione non finisce: due prenotazioni insieme non superano i posti.
             $this->connection()->table('app.activity_sessions')->where('id', $sessionId)->lockForUpdate()->first(['id']);
             $s = $this->session($sessionId);
@@ -276,14 +320,23 @@ final readonly class SessionService
             if ($free === 0) {
                 throw new ActivityError('Posti esauriti per questa data ('.$s->capacity.'): puoi mettere la persona in lista d\'attesa.');
             }
+            if ($existing !== null && $bookedBy !== null && $existing->declined_at !== null) {
+                // Si era tolta da una prenotazione fatta da altri: per questa data nessun altro socio può più prenotarla.
+                throw new ActivityError($person['name'].': per questa data non può essere prenotata da altri.');
+            }
+            if ($existing !== null && ($this->paid([$existing->id])[$existing->id] ?? 0) > 0 && $existing->debtor() !== ($bookedBy ?? $personId)) {
+                throw new ActivityError($person['name'].': Per questa data c\'è una prenotazione precedente da sistemare: scrivi alla segreteria.');
+            }
             $price = $this->price($activity, $person, $priceList, $usePackage);
             $booking = $existing ?? new SessionBooking(['session_id' => $s->id, 'person_id' => $personId]);
-            $booking->fill($price + ['status' => 'booked', 'created_by' => $userId]);
+            $booking->fill($price + ['status' => 'booked', 'created_by' => $userId, 'booked_by' => $bookedBy]);
             $booking->cancelled_at = null;
+            $booking->declined_at = null;
+            $booking->confirmed_at = null;
             $booking->save();
             $this->connection()->table('app.session_waitlist')->where('session_id', $s->id)->where('person_id', $personId)->where('status', 'waiting')
                 ->update(['status' => 'promoted', 'resolved_at' => now()]);
-            $this->audit->record('booking.created', 'app.activities', $activity->id, ['session' => $s->id, 'person_id' => $personId, 'fee' => $booking->fee_due_cents, 'package' => $booking->package_of !== null]);
+            $this->audit->record('booking.created', 'app.activities', $activity->id, ['session' => $s->id, 'person_id' => $personId, 'fee' => $booking->fee_due_cents, 'package' => $booking->package_of !== null, 'booked_by' => $bookedBy]);
 
             return $booking;
         });
@@ -557,6 +610,29 @@ final readonly class SessionService
     }
 
     /** Indirizzo dell'area soci (dominio proprio se verificato), solo se l'associazione ha il pacchetto. */
+    /** Contributo di una persona (socio o ospite) senza listino, per il riepilogo prima di prenotare. */
+    public function previewFee(Activity $activity, bool $guest): int
+    {
+        return $this->vat->gross($activity, Pricing::feeFor($activity->fee_cents, $activity->guest_fee_cents, $guest));
+    }
+
+    /** Posti liberi della data (null = senza limite). */
+    public function freeSeats(ActivitySession $s): ?int
+    {
+        return SessionRules::free($s->capacity, $this->taken($s->id));
+    }
+
+    /** Nome e indirizzo dell'area soci dell'associazione corrente (per le email). @return array{name: string, area: string|null} */
+    public function orgForMail(): array
+    {
+        $org = $this->db->connection('pgsql')->table('core.orgs')->where('id', $this->context->require()->id)->first(['id', 'name', 'slug']);
+        if ($org === null || ! is_string($org->id ?? null)) {
+            return ['name' => '', 'area' => null];
+        }
+
+        return ['name' => is_string($org->name ?? null) ? $org->name : '', 'area' => $this->areaUrl($org->id, is_string($org->slug ?? null) ? $org->slug : '')];
+    }
+
     private function areaUrl(string $orgId, string $slug): ?string
     {
         if ($slug === '' || ! $this->entitlements->for($orgId)->has(Package::MemberArea)) {
@@ -592,9 +668,12 @@ final readonly class SessionService
         // Opzione fiscale (spenta di default): il contributo di un socio si incassa come erogazione liberale, senza IVA.
         ['category' => $category, 'donation' => $donation] = $this->memberFees->category($fee, $this->person($b->person_id)['type'] ?? '');
         $list = $b->price_list === null ? null : SessionRules::findList($activity->price_lists, $b->price_list);
-        $description = mb_substr(MemberFeeOption::description($donation, $activity->kind, $activity->name, $s->session_date->format('d/m/Y')).($list !== null ? ' · '.$list['label'] : ''), 0, 255);
+        // Prenotata da un socio per un'altra persona: la ricevuta è di chi paga, la voce dice per chi.
+        $payer = $b->debtor();
+        $for = $payer !== $b->person_id ? ' — per '.$this->participantLabel($b) : '';
+        $description = mb_substr(MemberFeeOption::description($donation, $activity->kind, $activity->name, $s->session_date->format('d/m/Y')).($list !== null ? ' · '.$list['label'] : '').$for, 0, 255);
 
-        return $this->connection()->transaction(function () use ($b, $s, $activity, $accountId, $date, $cents, $method, $category, $description, $donation, $anyway): ?string {
+        return $this->connection()->transaction(function () use ($b, $s, $activity, $accountId, $date, $cents, $method, $category, $description, $donation, $anyway, $payer): ?string {
             // Con la prenotazione bloccata si ricalcola quanto manca: due incassi insieme sulla stessa voce non passano entrambi.
             $locked = SessionBooking::query()->whereKey($b->id)->lockForUpdate()->first();
             if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
@@ -604,7 +683,7 @@ final readonly class SessionService
             if (! $anyway && $cents > $left) {
                 throw new ActivityError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
             }
-            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $s->session_date->format('Y-m'), $donation ? null : $this->vat->rate($activity))], $method, $b->person_id, true, null, $activity->id));
+            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $s->session_date->format('Y-m'), $donation ? null : $this->vat->rate($activity))], $method, $payer, true, null, $activity->id));
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.booking_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'booking_id' => $b->id]);
             }

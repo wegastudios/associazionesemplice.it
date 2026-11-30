@@ -9,7 +9,7 @@ namespace App\Modules\Attivita\Contracts;
  * prenotazioni, la prenotazione e l'annullamento da parte del socio (al contributo normale, da pagare in segreteria
  * o online quando ci sarà). Errori per il socio come ActivityError.
  *
- * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, cancellable: bool}
+ * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, by_other: bool, owed_by_another: bool, cancellable: bool}
  */
 interface MemberActivities
 {
@@ -36,4 +36,20 @@ interface MemberActivities
     public function cancel(string $bookingId, string $personId): array;
 
     public function joinWaitlist(string $sessionId, string $personId): void;
+
+    /** L'altro socio si toglie da una prenotazione fatta per lui (fino all'inizio). */
+    public function decline(string $bookingId, string $personId): void;
+
+    /** L'altro socio conferma la prenotazione fatta per lui: diventa sua, il contributo resta a chi l'ha fatta. */
+    public function confirmForMe(string $bookingId, string $personId): void;
+
+    /** Chi ha prenotato per un altro socio annulla, finché l'altro non ha confermato. */
+    public function cancelForOther(string $bookingId, string $bookerId): void;
+
+    /**
+     * Prenotazioni future fatte per altri soci e non ancora confermate.
+     *
+     * @return list<array{booking_id: string, activity: string, date: string, start: string|null, who: string, fee: int}>
+     */
+    public function bookedForOthers(string $bookerId): array;
 }

@@ -1,9 +1,10 @@
 <script setup>
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ card: Object, details: Object, member: Object, twoFactor: Object });
+const props = defineProps({ card: Object, details: Object, member: Object, twoFactor: Object, bookableByOthers: { type: Boolean, default: true } });
+const setOthers = (on) => router.put('/area/profilo/prenotazioni-altri', { allowed: on }, { preserveScroll: true });
 const form = useForm({ phone: props.details.phone ?? '', address: props.details.address ?? '' });
 const own = props.member.profiles.find((p) => p.id === props.member.active)?.own ?? true;
 const field = 'field';
@@ -107,6 +108,13 @@ const tfaError = computed(() => usePage().props.errors?.tfa ?? null);
                 <li v-for="m in details.memberships" :key="m.social_year + m.valid_to" class="flex justify-between py-2" :class="m.valid ? '' : 'text-muted line-through'">
                     <span>Tessera {{ m.social_year }}</span><span>fino al {{ m.valid_to }}</span></li>
             </ul>
+        </section>
+        <section v-if="own && card.member" class="mb-6 card p-4 sm:p-5 text-sm" aria-labelledby="others-title">
+            <h2 id="others-title" class="mb-2 text-lg font-bold">Prenotazioni fatte da altri soci</h2>
+            <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" :checked="bookableByOthers" @change="setOthers($event.target.checked)" />
+                <span><span class="font-semibold">Altri soci possono prenotarmi agli eventi e iscrivermi ai corsi</span>
+                    <span class="block text-muted">Serve il tuo cognome e il numero di tessera. Ricevi un'email e puoi toglierti fino all'inizio dell'evento; il contributo è a carico di chi prenota. In un corso chi ti iscrive paga il primo mese, poi paghi tu; puoi ritirarti dalla tua area soci.</span></span>
+            </label>
         </section>
         <section v-if="own" class="card p-4 sm:p-5 text-sm">
             <h2 class="mb-2 text-lg font-bold">Accessi</h2>
