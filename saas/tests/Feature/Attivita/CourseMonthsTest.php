@@ -42,13 +42,14 @@ it('il dovuto del mese è prezzo di una lezione × lezioni del mese, e il mese s
     });
 });
 
-it('a mese fissato annullare una lezione non cambia il dovuto; «Ricalcola» lo rifà finché nessuno ha versato', function (): void {
+it('a mese fissato la lezione annullata esce dal dovuto; «Ricalcola» rifà il mese senza contarla due volte, finché nessuno ha versato', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         annaMarch($this);
         app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
-        expect(annaMarch($this)['due'])->toBe(9000)
+        expect(annaMarch($this)['due'])->toBe(8000)
             ->and(app(CourseMonths::class)->recalc($this->yoga->fresh(), '2026-03'))->toBe(8)
-            ->and(annaMarch($this)['due'])->toBe(8000);
+            ->and(annaMarch($this)['due'])->toBe(8000)
+            ->and(DB::table('app.lesson_credits')->count())->toBe(0);
 
         app(ActivityService::class)->collect($this->yoga->id, $this->anna->id, Account::query()->sole()->id, '2026-03-02', ['2026-03'], 8000);
         expect(fn () => app(CourseMonths::class)->recalc($this->yoga->fresh(), '2026-03'))->toThrow(ActivityError::class, 'Qualcuno ha già versato per questo mese');
