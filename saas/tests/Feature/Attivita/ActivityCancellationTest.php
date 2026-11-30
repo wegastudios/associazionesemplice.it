@@ -49,7 +49,7 @@ it('a metà mese si restituisce la quota delle lezioni non tenute; l\'attività 
             ->and($this->yoga->fresh()->archived_at)->not->toBeNull()
             ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->value('end_month'))->toBe('2026-03')
             ->and(fn () => app(ActivityCancellation::class)->preview($this->yoga->id))->toThrow(ActivityError::class, 'già archiviata');
-        Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n): bool => $n->subject === 'Evento annullato: Yoga'
+        Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n): bool => $n->subject === 'Corso annullato: Yoga' && str_contains($n->lines[0], 'il corso «Yoga» è stato annullato')
             && str_contains($n->lines[0], 'ti verrà restituito'));
     });
 });

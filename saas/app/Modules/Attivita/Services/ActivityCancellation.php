@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
@@ -362,8 +363,9 @@ final readonly class ActivityCancellation
     {
         try {
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
-            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification('Evento annullato: '.$a->name, 'Ciao '.$to['first_name'].',', [
-                'l\'evento «'.$a->name.'» è stato annullato.'.($refund ? ' Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.' : '').' Ci dispiace per il disagio.',
+            $course = $a->kind === ActivityKind::Course;
+            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification(($course ? 'Corso annullato: ' : 'Evento annullato: ').$a->name, 'Ciao '.$to['first_name'].',', [
+                ($course ? 'il corso «' : 'l\'evento «').$a->name.'» è stato annullato.'.($refund ? ' Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.' : '').' Ci dispiace per il disagio.',
             ], $area, $org));
 
             return true;
