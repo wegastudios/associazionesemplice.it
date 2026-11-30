@@ -74,6 +74,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Iscrizione ai corsi per più persone dall'area soci: In un solo modulo il socio chiede l'iscrizione per sé, per i suoi ospiti (anche nuovi), per i minori di cui è tutore e per altri soci (cognome e numero di tessera), al massimo 10 persone. La segreteria approva una per una o con «Approva tutte». Chi iscrive un altro socio paga il primo mese | ✓ | ✓ | ✓ |
 | Verifica in due passaggi: Codice di 6 cifre da un'app e 10 codici di riserva, per soci e utenti WordPress; l'associazione può richiederla a dipendenti e segreteria e ai soci | ✓ | ✓ | ✓ |
 | Regole dei corsi in AssoCrediti: L'associazione sceglie se pagare il mese in AssoCrediti, se restituire in AssoCrediti e il pagamento del genitore per il minorenne; la quota dell'istruttore dei mesi pagati in AssoCrediti si accantona in AssoCrediti | — | ✓ | ✓ |
+| Attestati di partecipazione: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
 | Giorni di prova gratuiti nei corsi: La prova si registra dalla scheda del corso e in Bacheca vedi chi l'ha fatta e non si è ancora iscritto. Chi si iscrive nello stesso mese paga dal giorno della prova | ✓ | ✓ | ✓ |
 | Primo mese in proporzione: Chi si iscrive a mese iniziato paga in proporzione alle lezioni che restano, oppure il mese intero, a scelta del corso | ✓ | ✓ | ✓ |
 | Corsi a lezioni effettive: Il contributo è per lezione e il mese costa le lezioni del calendario, fissate a inizio mese, con «Ricalcola il mese» | ✓ | ✓ | ✓ |
