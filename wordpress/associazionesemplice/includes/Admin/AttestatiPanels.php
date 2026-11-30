@@ -190,6 +190,10 @@ final class AttestatiPanels {
 		} else {
 			echo '<p class="description">' . esc_html( Texts::t( 'Nessuna firma caricata.' ) ) . '</p>';
 		}
+		if ( ! SignatureActions::can_change( $person_id ) ) { // presidente e vicepresidente: la firma la cambiano solo amministratori e cariche
+			echo '<p class="description">' . esc_html( Texts::t( SignatureActions::OFFICERS_NOTE ) ) . '</p>';
+			return;
+		}
 		echo '<p><input type="file" name="file" form="' . esc_attr( $up ) . '" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required> '
 			. '<button class="button" form="' . esc_attr( $up ) . '">' . esc_html( Texts::t( 'Carica e guarda l\'anteprima' ) ) . '</button>';
 		if ( $has ) {

@@ -190,6 +190,28 @@ asem_ok( false !== strpos( $ap_pan, 'Firma per gli attestati' ) && false !== str
 $ap_need = \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_save' );
 asem_ok( array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === $ap_need && array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_preview' ) && array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_delete' ), 'firme: le tre azioni sono dell\'area Anagrafica' );
 asem_ok( null !== \AssociazioneSemplice\EmployeeRules::blocked_by( array( \AssociazioneSemplice\EmployeeRules::PEOPLE ), $ap_need ) && null === \AssociazioneSemplice\EmployeeRules::blocked_by( array( \AssociazioneSemplice\EmployeeRules::COLLECT ), $ap_need ), 'firme: un dipendente senza Anagrafica è rifiutato, uno senza altri permessi no' );
+// Firma di presidente e vicepresidente: solo amministratori e cariche; le altre a chi ha l'area Anagrafica
+$ap_boss = $ap_mk( 'Paola', 'Presidenteattestato' );
+$wpdb->update( Db::t( 'people' ), array( 'board_role' => 'president' ), array( 'id' => $ap_boss ) );
+$ap_emp = (int) wp_insert_user( array( 'user_login' => 'ap.dipendente', 'user_email' => 'ap.dipendente@example.com', 'user_pass' => wp_generate_password( 20 ), 'role' => Plugin::ROLE_EMPLOYEE ) );
+wp_set_current_user( $ap_emp );
+$ap_msg = asem_throws( function () use ( $ap_boss ) { SignatureActions::delete( array( 'person_id' => $ap_boss ) ); } );
+$ap_msg2 = asem_throws( function () use ( $ap_boss ) { SignatureActions::save( array( 'person_id' => $ap_boss, 'png' => 'AAAA' ) ); } );
+ob_start();
+AttestatiPanels::signature_inputs( $ap_boss );
+$ap_ui = (string) ob_get_clean();
+asem_ok( SignatureActions::OFFICERS_NOTE === $ap_msg && SignatureActions::OFFICERS_NOTE === $ap_msg2 && ! SignatureActions::can_change( $ap_boss ) && false !== strpos( $ap_ui, 'solo gli amministratori' ) && false === strpos( $ap_ui, 'type="file"' ), 'firme: un dipendente con Anagrafica è rifiutato sul presidente (server e pulsanti nascosti con la nota)' );
+asem_ok( SignatureActions::can_change( $ap_ins ) && SignatureActions::OFFICERS_NOTE !== (string) asem_throws( function () use ( $ap_ins ) { SignatureActions::delete( array( 'person_id' => $ap_ins ) ); } ), 'firme: lo stesso dipendente può cambiare quella di un volontario' );
+wp_set_current_user( 1 );
+asem_ok( SignatureActions::can_change( $ap_boss ) && SignatureActions::can_change( $ap_ins ) && false !== strpos( (string) ( function () use ( $ap_boss ) { ob_start(); AttestatiPanels::signature_inputs( $ap_boss ); return ob_get_clean(); } )(), 'type="file"' ), 'firme: l\'amministratore può cambiarle entrambe' );
+if ( SignatureImage::gd_available() && isset( $ap_png ) ) {
+	SignatureActions::save( array( 'person_id' => $ap_boss, 'png' => base64_encode( $ap_png ) ) );
+	$ap_aud = Audit::recent( 5, 'signature.saved' );
+	asem_ok( Signatures::has( $ap_boss ) && 1 === (int) $ap_aud[0]['user_id'], 'firme: il salvataggio scrive nel registro chi l\'ha fatto' );
+	SignatureActions::delete( array( 'person_id' => $ap_boss ) );
+	$ap_aud = Audit::recent( 5, 'signature.deleted' );
+	asem_ok( ! Signatures::has( $ap_boss ) && 1 === (int) $ap_aud[0]['user_id'], 'firme: la cancellazione scrive nel registro chi l\'ha fatta' );
+}
 if ( SignatureImage::gd_available() && isset( $ap_png ) ) {
 	$ap_back = admin_url( 'admin.php?page=asem-person&id=' . $ap_ins );
 	$ap_html = SignatureActions::preview_html( $ap_ins, $ap_png, $ap_back );

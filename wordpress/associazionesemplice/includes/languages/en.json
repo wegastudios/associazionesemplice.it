@@ -3,6 +3,7 @@
  "name" : "English",
  "strings" : {
   "Attestati di partecipazione" : "Certificates of attendance",
+  "La firma del presidente e del vicepresidente la cambiano solo gli amministratori, il presidente e il vicepresidente." : "Only administrators, the president and the vice president can change the signature of the president and the vice president.",
   "Rilascia l'attestato" : "Issue the certificate",
   "Chi ha abbastanza presenze nel registro può scaricare l'attestato dalla sua area e la segreteria può mandarlo per email." : "Whoever has enough attendances in the register can download the certificate from their area, and the office can send it by email.",
   "Chi firma" : "Who signs",

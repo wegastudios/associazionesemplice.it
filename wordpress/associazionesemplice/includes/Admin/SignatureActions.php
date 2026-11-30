@@ -1,6 +1,8 @@
 <?php
 namespace AssociazioneSemplice\Admin;
 
+use AssociazioneSemplice\Access;
+use AssociazioneSemplice\BoardRole;
 use AssociazioneSemplice\Edition;
 use AssociazioneSemplice\Plugin;
 use AssociazioneSemplice\SignatureImage;
@@ -45,11 +47,33 @@ final class SignatureActions {
 		return ! empty( $p['_back'] ) ? esc_url_raw( (string) $p['_back'] ) : Ui::url( 'asem-person', array( 'id' => $person_id ) );
 	}
 
+	/** Perché la firma del presidente e del vicepresidente non la cambia chiunque abbia l'area Anagrafica. */
+	const OFFICERS_NOTE = 'La firma del presidente e del vicepresidente la cambiano solo gli amministratori, il presidente e il vicepresidente.';
+
+	/**
+	 * Chi agisce può caricare o togliere la firma di questa persona? Quella del presidente e del vicepresidente: solo un amministratore (di WordPress o
+	 * del plugin) o un presidente o vicepresidente in carica (come li riconosce {@see \AssociazioneSemplice\Access::is_board_operator()}).
+	 * Le altre firme (volontari, istruttori): chiunque abbia l'area Anagrafica (lo decide il controllo delle azioni).
+	 */
+	public static function can_change( int $person_id ): bool {
+		$p = Plugin::people()->get( $person_id );
+		if ( ! $p ) {
+			return false;
+		}
+		if ( ! in_array( (string) ( $p['board_role'] ?? '' ), array( BoardRole::PRESIDENT, BoardRole::VICE_PRESIDENT ), true ) ) {
+			return true;
+		}
+		return current_user_can( Plugin::CAP ) || current_user_can( 'manage_options' ) || Access::is_board_operator( get_current_user_id() );
+	}
+
 	/** La persona della richiesta (deve esistere). */
 	private static function person_id( array $p ): int {
 		$id = (int) ( $p['person_id'] ?? 0 );
 		if ( $id <= 0 || ! Plugin::people()->get( $id ) ) {
 			throw new \InvalidArgumentException( Texts::t( 'Persona non trovata.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		if ( ! self::can_change( $id ) ) { // il controllo vale qui, sul server: nascondere i pulsanti non basta
+			throw new \InvalidArgumentException( Texts::t( self::OFFICERS_NOTE ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		return $id;
 	}
