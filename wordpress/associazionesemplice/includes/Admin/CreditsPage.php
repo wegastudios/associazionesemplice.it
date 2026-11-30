@@ -3,6 +3,7 @@ namespace AssociazioneSemplice\Admin;
 
 use AssociazioneSemplice\CreditRules;
 use AssociazioneSemplice\Credits;
+use AssociazioneSemplice\Html;
 use AssociazioneSemplice\Labels;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Plugin;
@@ -44,6 +45,51 @@ final class CreditsPage {
 		echo '</div>';
 	}
 
+	/** Le tre scelte dell'associazione sui corsi e la bozza del regolamento. Le scelte le cambia solo l'amministratore. */
+	private static function rules_card(): void {
+		$m = \AssociazioneSemplice\CoinName::plural();
+		echo '<div class="asem-card" id="asem-coin-rules"><h2>' . esc_html( 'Regole dei corsi in ' . $m ) . '</h2>';
+		if ( current_user_can( \AssociazioneSemplice\Plugin::CAP ) ) {
+			Ui::form_open( 'asem_credit_rules', Ui::url( 'asem-credits' ) . '#asem-coin-rules' );
+			$box = function ( string $key, bool $on, string $label ): string {
+				return '<p><label><input type="checkbox" name="' . esc_attr( $key ) . '" value="1"' . checked( $on, true, false ) . '> ' . esc_html( $label ) . '</label></p>';
+			};
+			echo $box( 'coin_course_months', \AssociazioneSemplice\CourseCoins::months_on(), 'Il mese di un corso si può pagare in ' . $m ) // phpcs:ignore WordPress.Security.EscapeOutput -- costruito con esc_attr ed esc_html
+				. $box( 'coin_refund_in_coins', \AssociazioneSemplice\CourseCoins::refund_in_coins(), 'Lezioni annullate e iscrizioni cancellate restituiscono ' . $m ) // phpcs:ignore WordPress.Security.EscapeOutput
+				. $box( 'coin_for_minors', \AssociazioneSemplice\CourseCoins::minors_on(), 'Il genitore può pagare in ' . $m . ' per il figlio minorenne' ) // phpcs:ignore WordPress.Security.EscapeOutput
+				. '<p class="description">' . esc_html( 'Spegnere una scelta vale da quel momento: quanto è già stato pagato in ' . $m . ' resta com\'è. Con la restituzione spenta, per una lezione annullata il valore resta a favore in euro (scheda del corso); per un\'iscrizione cancellata la segreteria restituisce gli euro qui sotto.' ) . '</p>'
+				. '<p><button class="button">Salva le regole</button></p>';
+			Ui::form_close();
+		}
+		echo '<details><summary>' . esc_html( 'Regolamento ' . $m . ' (bozza)' ) . '</summary><p class="description">Un testo di partenza con il nome della moneta e le scelte di adesso: copialo, adattalo e fallo approvare prima di pubblicarlo. Il programma non lo pubblica da solo.</p>'
+			. '<p><textarea readonly rows="14" class="large-text" onclick="this.select()">' . esc_textarea( \AssociazioneSemplice\CourseCoins::rules_draft() ) . '</textarea></p></details>';
+		echo '</div>';
+	}
+
+	/** Mesi pagati in moneta da restituire in euro (restituzione in moneta spenta): la segreteria registra l'uscita. */
+	private static function eur_card( string $back ): void {
+		$rows = \AssociazioneSemplice\CourseCoins::pending_eur();
+		if ( ! $rows ) {
+			return;
+		}
+		$accts = array();
+		foreach ( Plugin::ledger()->accounts() as $ac ) {
+			$accts[ (int) $ac['id'] ] = $ac['name'];
+		}
+		$collect = \AssociazioneSemplice\Employees::can( \AssociazioneSemplice\EmployeeRules::COLLECT );
+		echo '<div class="asem-card" id="asem-coin-eur"><h2>Da restituire in euro</h2><p class="description">' . esc_html( 'Mesi di corso pagati in ' . \AssociazioneSemplice\CoinName::plural() . ' e poi cancellati, con la restituzione in moneta spenta: la restituzione entra in prima nota sul conto e alla data scelti.' ) . '</p><ul>';
+		foreach ( $rows as $r ) {
+			echo '<li>' . esc_html( $r['activity_name'] . ' · ' . Ui::month( (string) $r['month'] ) . ' · ' . trim( (string) $r['first_name'] . ' ' . (string) $r['last_name'] ) . ( (int) $r['payer_id'] !== (int) $r['person_id'] ? ' (pagato da ' . trim( (string) $r['payer_first'] . ' ' . (string) $r['payer_last'] ) . ')' : '' ) . ' · ' . Money::format( \AssociazioneSemplice\CourseCoins::eur_pending( $r ) ) ) . ' ';
+			if ( $collect && $accts ) {
+				Ui::form_open( 'asem_course_coins_eur', $back . '#asem-coin-eur', false, 'asem-inline' );
+				echo wp_kses( Ui::hidden( 'id', (int) $r['id'] ) . ' da <select name="account_id">' . Ui::options( $accts ) . '</select> il <input type="date" name="refund_date" value="' . esc_attr( \AssociazioneSemplice\Db::today() ) . '"> <button class="button button-small" data-confirm="Registrare la restituzione in prima nota?">Restituisci</button>', Html::allowed() );
+				Ui::form_close();
+			}
+			echo '</li>';
+		}
+		echo '</ul></div>';
+	}
+
 	public static function render(): void {
 		Ui::header( \AssociazioneSemplice\CoinName::plural() );
 		$back  = Ui::url( 'asem-credits' );
@@ -51,6 +97,8 @@ final class CreditsPage {
 		echo '<p class="description">' . esc_html( 'Il socio compra pacchetti di ' . \AssociazioneSemplice\CoinName::plural() . ' e li spende nelle risorse e nelle attività che li accettano, anche dal vivo con un QR. In circolazione: ' ) . '<strong>' . esc_html( \AssociazioneSemplice\CoinName::n( (int) Credits::outstanding() ) ) . '</strong>. '
 			. 'Quando vendi un pacchetto l\'incasso entra in prima nota; quando il socio li spende la prima nota non cambia.</p>';
 		self::name_card();
+		self::rules_card();
+		self::eur_card( $back );
 
 		echo '<div class="asem-card"><h2>Pacchetti in vendita</h2>';
 		if ( ! current_user_can( \AssociazioneSemplice\Plugin::CAP ) ) { // il listino lo cambia solo l'amministratore

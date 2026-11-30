@@ -106,8 +106,8 @@ final class YearEndCheck {
 				$tot  += $a;
 			}
 		}
-		if ( $open > 0 ) { // solo un avviso: gli importi valgono fino alla fine del primo mese dell'anno dopo e si chiudono dalla Bacheca
-			echo '<p class="description">' . esc_html( $open . ' importi a favore dei corsi a lezioni (' . Money::format( $tot ) . ') valgono ancora fino alla fine del primo mese del nuovo anno fiscale; scaduti, si chiudono dalla Bacheca. La chiusura dell\'anno non li tocca.' ) . '</p>';
+		if ( $open > 0 ) { // solo un avviso: per i soci gli importi valgono fino alla fine del primo mese dell'anno dopo, per chi non è socio fino alla fine dell'anno; si chiudono dalla Bacheca
+			echo '<p class="description">' . esc_html( $open . ' importi a favore dei corsi a lezioni (' . Money::format( $tot ) . ') sono ancora aperti: quelli dei soci valgono fino alla fine del primo mese del nuovo anno fiscale, quelli di chi non è socio scadono con l\'ultimo giorno di questo anno. Scaduti, si chiudono dalla Bacheca. La chiusura dell\'anno non li tocca.' ) . '</p>';
 		}
 		if ( ! Edition::has( 'watch' ) ) {
 			return;

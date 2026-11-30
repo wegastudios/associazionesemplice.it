@@ -15,6 +15,8 @@ final class CreditsActions {
 		'asem_credit_adjust' => 'adjust',
 		'asem_credit_name'   => 'name',
 		'asem_course_coins'  => 'course_coins',
+		'asem_credit_rules'  => 'rules',
+		'asem_course_coins_eur' => 'course_coins_eur',
 	);
 
 	public static function register(): void {
@@ -22,7 +24,7 @@ final class CreditsActions {
 			add_action(
 				'admin_post_' . $action,
 				function () use ( $action, $method ) {
-					if ( ! current_user_can( in_array( $action, array( 'asem_credit_packs', 'asem_credit_name' ), true ) ? Plugin::CAP : Plugin::CAP_OPS ) ) { // il listino dei pacchetti lo cambia solo l'amministratore
+					if ( ! current_user_can( in_array( $action, array( 'asem_credit_packs', 'asem_credit_name', 'asem_credit_rules' ), true ) ? Plugin::CAP : Plugin::CAP_OPS ) ) { // il listino dei pacchetti lo cambia solo l'amministratore
 						wp_die( 'Non hai il permesso per questa operazione: chiedilo a un amministratore.', 403 );
 					}
 					check_admin_referer( $action );
@@ -48,6 +50,30 @@ final class CreditsActions {
 		$pid = (int) ( $p['person_id'] ?? 0 );
 		$n   = \AssociazioneSemplice\CourseCoins::pay( (int) ( $p['activity_id'] ?? 0 ), $pid, (string) ( $p['month'] ?? '' ), $pid );
 		return 'Mese pagato con ' . \AssociazioneSemplice\CoinName::n( $n ) . '.';
+	}
+
+	/** Le tre scelte sui corsi pagati in moneta (solo l'amministratore): valgono da adesso, il già pagato non cambia. */
+	public static function rules( array $p ): string {
+		$v = array();
+		foreach ( array_keys( \AssociazioneSemplice\CourseCoins::SWITCHES ) as $k ) {
+			$v[ $k ] = empty( $p[ $k ] ) ? 0 : 1;
+		}
+		\AssociazioneSemplice\Settings::update( $v );
+		\AssociazioneSemplice\Audit::log( 'credits.rules', 'settings', 0, $v );
+		return 'Regole salvate: valgono da adesso, quanto è già stato pagato non cambia.';
+	}
+
+	/** La segreteria restituisce in euro un mese pagato in moneta. Serve anche il permesso Incassi. */
+	public static function course_coins_eur( array $p ): string {
+		if ( ! \AssociazioneSemplice\Employees::can( \AssociazioneSemplice\EmployeeRules::COLLECT ) ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\EmployeeRules::denied_message( \AssociazioneSemplice\EmployeeRules::COLLECT ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		$date = (string) ( $p['refund_date'] ?? '' );
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			$date = \AssociazioneSemplice\Db::today();
+		}
+		$x = \AssociazioneSemplice\CourseCoins::refund_eur( (int) ( $p['id'] ?? 0 ), (int) ( $p['account_id'] ?? 0 ), '', $date );
+		return 'Restituzione di ' . \AssociazioneSemplice\Money::format( $x ) . ' registrata in prima nota.';
 	}
 
 	public static function name( array $p ): string {
