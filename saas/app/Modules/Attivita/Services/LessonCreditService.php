@@ -376,9 +376,8 @@ final readonly class LessonCreditService
         $n = 0;
         $total = 0;
         foreach ($this->expiredOpen() as $r) {
-            $this->connection()->table('app.lesson_credits')->where('id', $r['id'])->whereNull('closed_at')->update([
-                'expired_cents' => $this->connection()->raw('expired_cents + '.(int) $r['cents']), 'closed_at' => now(), 'closed_by' => $userId,
-                'note' => 'scaduto: contributo per le attività dell\'associazione',
+            $this->connection()->table('app.lesson_credits')->where('id', $r['id'])->whereNull('closed_at')->increment('expired_cents', $r['cents'], [
+                'closed_at' => now(), 'closed_by' => $userId, 'note' => 'scaduto: contributo per le attività dell\'associazione',
             ]);
             $this->audit->record('course.credit_expired', 'app.activities', $r['activity_id'], ['cents' => $r['cents']]);
             $n++;

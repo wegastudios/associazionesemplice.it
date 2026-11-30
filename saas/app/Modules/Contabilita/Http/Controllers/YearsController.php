@@ -61,11 +61,21 @@ final readonly class YearsController
             ], $this->statements->versions($year)),
             'canClose' => $request->user()?->can('accounting.close') ?? false,
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
-            'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : array_values(array_merge(...array_map(
-                static fn (YearCloseNote $n): array => $n->notes($s['year'], $s['starts_on'], $s['ends_on']),
-                iterator_to_array(app()->tagged(YearCloseNote::TAG), false),
-            ))),
+            'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);
+    }
+
+    /** @return list<string> gli avvisi dei moduli prima di chiudere l'anno */
+    private static function closeNotes(int $year, string $from, string $to): array
+    {
+        $out = [];
+        foreach (app()->tagged(YearCloseNote::TAG) as $n) {
+            if ($n instanceof YearCloseNote) {
+                $out = [...$out, ...$n->notes($year, $from, $to)];
+            }
+        }
+
+        return $out;
     }
 
     public function close(int $year): RedirectResponse
