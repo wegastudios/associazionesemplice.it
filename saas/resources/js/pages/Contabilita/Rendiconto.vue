@@ -2,7 +2,8 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] } });
+const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] },
+    funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] }, fundsBlock: { type: String, default: null } });
 
 const reopen = useForm({ reason: '', confirm_year: '' });
 const close = () => window.confirm(`Emettere il rendiconto definitivo dell'anno fiscale ${props.statement.year}? Non potrai più registrare né annullare movimenti con date di quell'anno finché non lo riapri.`) && router.post(`/gestionale/esercizi/${props.statement.year}/chiudi`, {}, { preserveScroll: true });
@@ -50,6 +51,14 @@ const field = 'field';
         </div>
 
         <p class="mt-6 card p-4 sm:p-5 text-lg font-bold">Avanzo (o disavanzo) dell’anno fiscale: <span class="tabular-nums">{{ statement.totals.result }}</span></p>
+        <p v-if="funds" class="mt-3 text-sm text-muted">{{ funds }}</p>
+        <section v-if="fundYears.length" class="mt-6 card p-4 sm:p-5">
+            <h2 class="mb-3 text-lg font-bold">Fondi per anno fiscale</h2>
+            <table class="w-full text-sm">
+                <thead class="text-left text-muted"><tr><th class="py-2">Anno fiscale</th><th class="py-2 text-right">Accantonato</th><th class="py-2 text-right">Già rimborsato o liberato</th><th class="py-2 text-right">Ancora da rimborsare</th></tr></thead>
+                <tbody><tr v-for="r in fundYears" :key="r.year" class="border-t border-line"><td class="py-2">{{ r.year }}</td><td class="py-2 text-right tabular-nums">{{ r.accrued }}</td><td class="py-2 text-right tabular-nums">{{ r.settled }}</td><td class="py-2 text-right tabular-nums">{{ r.unsettled }}</td></tr></tbody>
+            </table>
+        </section>
 
         <section class="mt-6 card p-4 sm:p-5">
             <h2 class="mb-3 text-lg font-bold">Conti</h2>
@@ -79,6 +88,7 @@ const field = 'field';
             <h2 class="mb-3 text-lg font-bold">Chiusura dell'anno fiscale</h2>
             <template v-if="statement.status === 'open'">
                 <p class="mb-3 text-sm text-muted">Dopo l'approvazione dell'assemblea, emetti il rendiconto definitivo. Da quel momento non si registrano né si annullano movimenti con date di quell’anno; se serve, si può riaprire.</p>
+                <p v-if="fundsBlock" class="mb-3 font-semibold text-danger" role="alert">{{ fundsBlock }}</p>
                 <p v-for="(n, i) in closeNotes" :key="i" class="mb-3 rounded border border-warn-ink/30 bg-warn-soft p-3 text-sm text-warn-ink" role="note">{{ n }}</p>
                 <button type="button" class="btn btn-secondary" @click="close">Emetti il rendiconto definitivo {{ statement.year }}</button>
             </template>
