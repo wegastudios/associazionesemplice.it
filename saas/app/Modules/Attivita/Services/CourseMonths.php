@@ -16,6 +16,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CoinCoverage;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 
 /**
@@ -178,7 +179,7 @@ final readonly class CourseMonths
             // Le lezioni annullate che non sono più nel mese ricalcolato non tolgono più nulla dal dovuto (nessuno ha versato:
             // le righe non sono mai state scalate né restituite).
             $this->connection()->table('app.lesson_credits')->where('activity_id', $a->id)->where('month', $month)->whereNotIn('lesson_date', $dates)
-                ->where('refunded_cents', 0)->whereNull('closed_at')->whereNotExists(static fn ($q) => $q->from('app.lesson_credit_uses as u')->whereColumn('u.credit_id', 'app.lesson_credits.id'))->delete();
+                ->where('refunded_cents', 0)->whereNull('closed_at')->whereNotExists(static fn (QueryBuilder $q) => $q->from('app.lesson_credit_uses as u')->whereColumn('u.credit_id', 'app.lesson_credits.id'))->delete();
 
             return $dates;
         });
