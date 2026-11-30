@@ -7,7 +7,6 @@ namespace App\Modules\Attivita\Services;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Models\Activity;
-use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
@@ -58,7 +57,7 @@ final readonly class AttendanceService
         }
         $year = $this->activities->year($a);
 
-        return SessionRules::lessonDates($a->weekdays, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $from, $to, LessonException::forActivity($a->id));
+        return LessonCalendar::dates($a, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $from, $to);
     }
 
     /** @return list<array{id: string, name: string}> chi è atteso a quella data */

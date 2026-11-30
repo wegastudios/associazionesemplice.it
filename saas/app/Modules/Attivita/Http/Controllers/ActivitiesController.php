@@ -11,9 +11,11 @@ use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Rules\PaymentCalc;
+use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
+use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
@@ -23,6 +25,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Risorse\Contracts\ResourceBookings;
@@ -46,6 +49,7 @@ final readonly class ActivitiesController
         private ResourceBookings $resourceList,
         private DatabaseManager $db,
         private OrgFiscal $fiscal,
+        private OrgSettings $settings,
         private TrialService $trials,
         private CourseRequestService $courseRequests,
         private LessonExceptionService $lessons,
@@ -127,6 +131,15 @@ final readonly class ActivitiesController
         });
     }
 
+    public function keepLesson(Request $request, string $activity): RedirectResponse
+    {
+        $data = Input::of($request->validate(['date' => ['required', 'date_format:Y-m-d']]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->lessons->keep($activity, Input::string($data, 'date'), is_string($user) ? $user : null),
+            'Lezione del '.date('d/m/Y', (int) strtotime(Input::string($data, 'date'))).' confermata: è di nuovo in calendario.'));
+    }
+
     public function restoreLesson(string $activity, string $exception): RedirectResponse
     {
         return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->lessons->restore($activity, $exception), 'Lezione ripristinata.'));
@@ -165,7 +178,35 @@ final readonly class ActivitiesController
                 'balance' => Money::format($b['income'] - $b['expense']),
             ], $this->activities->totalsByFiscalYear($year, array_values(array_column($rows, 'id')))),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
+            // Giorni senza lezioni dell'associazione (patrono e chiusure in vigore oggi).
+            'red' => $this->redSettings(),
+            'canSettings' => $request->user()?->can('org.settings') ?? false,
         ]);
+    }
+
+    /** @return array{patron: string, closures: string} */
+    private function redSettings(): array
+    {
+        $history = RedDays::decodeHistory($this->settings->get(LessonCalendar::RED_HISTORY));
+        $last = $history !== [] ? $history[count($history) - 1] : ['since' => '', 'patron' => '', 'closures' => ''];
+
+        return ['patron' => RedDays::patronText($last['patron']), 'closures' => $last['closures']];
+    }
+
+    /** Patrono e chiusure: valgono da oggi, le lezioni già passate non cambiano. */
+    public function saveRedDays(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['patron' => ['nullable', 'string', 'max:10'], 'closures' => ['nullable', 'string', 'max:8000']]));
+
+        return $this->attempt(function () use ($data): RedirectResponse {
+            $patron = RedDays::cleanPatron(Input::optionalString($data, 'patron') ?? '');
+            $text = trim(Input::optionalString($data, 'closures') ?? '');
+            RedDays::parseClosures($text);
+            $history = RedDays::decodeHistory($this->settings->get(LessonCalendar::RED_HISTORY));
+            $this->settings->set(LessonCalendar::RED_HISTORY, (string) json_encode(RedDays::historyAfter($history, $patron, $text, now('Europe/Rome')->toDateString()), JSON_UNESCAPED_UNICODE));
+
+            return back()->with('status', 'Giorni senza lezioni salvati: valgono da oggi.');
+        });
     }
 
     public function create(Request $request): Response
@@ -350,6 +391,7 @@ final readonly class ActivitiesController
                 // Prova gratuita e primo mese in proporzione (solo corsi).
                 'trial_days' => $activity->trial_days,
                 'credit_price' => $activity->credit_price,
+                'red_days' => $activity->red_days,
                 'first_month' => $activity->first_month,
                 'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
                 'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
@@ -435,6 +477,7 @@ final readonly class ActivitiesController
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
             'trial_days' => ['nullable', 'integer', 'between:0,30'],
             'credit_price' => ['nullable', 'integer', 'between:0,100000'],
+            'red_days' => ['boolean'],
             'first_month' => ['nullable', Rule::in(['share', 'full'])],
         ]));
         $vatRate = null;
@@ -480,6 +523,7 @@ final readonly class ActivitiesController
             'vat_rate' => $vatRate,
             // Prova gratuita e primo mese in proporzione: solo per i corsi (per gli altri restano i valori di partenza).
             'trial_days' => Input::string($data, 'kind') === ActivityKind::Course->value && is_numeric($data['trial_days'] ?? null) ? (int) $data['trial_days'] : 0,
+            'red_days' => Input::bool($data, 'red_days', false),
             // Prezzo nella moneta interna: vuoto o 0 = non si paga in moneta.
             'credit_price' => is_numeric($data['credit_price'] ?? null) && (int) $data['credit_price'] > 0 ? (int) $data['credit_price'] : null,
             // Senza scelta (vecchi moduli) resta il mese intero; il modulo propone «in proporzione» per i corsi nuovi.

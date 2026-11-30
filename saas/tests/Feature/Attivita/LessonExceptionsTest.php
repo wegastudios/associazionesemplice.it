@@ -67,3 +67,16 @@ it('controlli: solo date di lezione, nuova data diversa, orari validi, anno fisc
         expect(fn () => $svc->cancel($this->yoga->id, '2026-03-04', false, null, false, null))->toThrow(ActivityError::class, 'è chiuso: le lezioni di quel periodo non si cambiano più');
     });
 });
+
+it('un corso che salta i giorni festivi non ha la lezione di Pasquetta; «Tieni la lezione» la rimette', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $a = app(ActivityService::class)->save($this->yoga->id, ['name' => 'Yoga', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'monthly', 'fee_cents' => 4000, 'weekdays' => [1, 3], 'red_days' => true]);
+        expect(app(AttendanceService::class)->lessonDates($a->fresh(), '2026-04-06', '2026-04-08'))->toBe(['2026-04-08'])
+            ->and(app(LessonExceptionService::class)->card($a->fresh())['red'])->toContain(['date' => '2026-04-06', 'reason' => 'Lunedì dell\'Angelo']);
+
+        app(LessonExceptionService::class)->keep($a->id, '2026-04-06', null);
+        expect(app(AttendanceService::class)->lessonDates($a->fresh(), '2026-04-06', '2026-04-08'))->toBe(['2026-04-06', '2026-04-08'])
+            ->and(fn () => app(LessonExceptionService::class)->keep($a->id, '2026-04-08', null))->toThrow(ActivityError::class, 'In quel giorno non c\'è una lezione saltata');
+    });
+});

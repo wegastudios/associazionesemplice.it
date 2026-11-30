@@ -1,8 +1,11 @@
 <script setup>
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps({ year: String, years: Array, rows: Array, totals: Array, canEdit: Boolean });
+const props = defineProps({ year: String, years: Array, rows: Array, totals: Array, canEdit: Boolean,
+    red: { type: Object, default: () => ({ patron: '', closures: '' }) }, canSettings: Boolean });
+const red = useForm({ patron: props.red.patron, closures: props.red.closures });
+const saveRed = () => red.put('/gestionale/attivita/giorni-senza-lezioni', { preserveScroll: true });
 const field = 'field';
 </script>
 
@@ -70,5 +73,17 @@ const field = 'field';
                 </tfoot>
             </table>
         </div>
+        <section v-if="canSettings" class="mt-6 card p-4 sm:p-5" aria-labelledby="red-title">
+            <details><summary id="red-title" class="cursor-pointer text-lg font-bold">Giorni senza lezioni</summary>
+                <form class="mt-3 space-y-3 text-sm" @submit.prevent="saveRed">
+                    <label class="block space-y-1"><span class="block font-semibold">Festa del patrono</span><input v-model="red.patron" placeholder="29/06" maxlength="10" class="field w-32" /></label>
+                    <label class="block space-y-1"><span class="block font-semibold">Chiusure dell'associazione</span>
+                        <textarea v-model="red.closures" rows="4" :placeholder="'24/12/2026 - 06/01/2027 Vacanze di Natale'" class="field"></textarea></label>
+                    <p class="text-muted">Una chiusura per riga. Con le festività nazionali valgono solo per i corsi che scelgono «Nessuna lezione nei giorni festivi e di chiusura». Un cambiamento vale da oggi: le lezioni già passate non cambiano.</p>
+                    <p v-if="red.errors.ledger" class="font-semibold text-danger" role="alert">{{ red.errors.ledger }}</p>
+                    <button type="submit" class="btn btn-secondary" :disabled="red.processing">Salva</button>
+                </form>
+            </details>
+        </section>
     </AppLayout>
 </template>

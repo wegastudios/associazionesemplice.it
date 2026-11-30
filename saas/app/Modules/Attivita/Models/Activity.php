@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property string|null $resource_block_label
  * @property int $trial_days giorni di prova gratuiti (0 = nessuno)
  * @property int|null $credit_price prezzo nella moneta interna (vuoto = non si paga in moneta)
+ * @property bool $red_days nessuna lezione nei giorni festivi e di chiusura
+ * @property string $red_periods i periodi in cui la scelta è accesa («dal:al,dal:»)
  * @property string $first_month «share» (chi si iscrive a mese iniziato paga in proporzione) o «full»
  */
 final class Activity extends OrgModel
@@ -49,7 +51,7 @@ final class Activity extends OrgModel
     protected $fillable = [
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
         'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
-        'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price',
+        'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods',
     ];
 
     /** @return array<string, string> */
@@ -69,6 +71,7 @@ final class Activity extends OrgModel
             'occupy_on_booking' => 'boolean',
             'trial_days' => 'integer',
             'credit_price' => 'integer',
+            'red_days' => 'boolean',
         ];
     }
 

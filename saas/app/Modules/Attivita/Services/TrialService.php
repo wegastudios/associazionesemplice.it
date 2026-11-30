@@ -9,8 +9,6 @@ use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
-use App\Modules\Attivita\Models\LessonException;
-use App\Modules\Attivita\Rules\CourseCalendar;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
@@ -287,7 +285,7 @@ final readonly class TrialService
      */
     public static function courseDates(Activity $a, string $from, string $to): array
     {
-        return CourseCalendar::dates($a->weekdays, $a->starts_on?->format('Y-m-d'), $a->ends_on?->format('Y-m-d'), $from, $to, LessonException::forActivity($a->id));
+        return LessonCalendar::dates($a, $a->starts_on?->format('Y-m-d'), $a->ends_on?->format('Y-m-d'), $from, $to);
     }
 
     /**
