@@ -167,7 +167,7 @@ final readonly class LessonCreditService
                 continue;
             }
             $origin = $byMonth[$c['month']] ?? null;
-            $over = $origin === null ? 0 : max(0, $origin['paid'] - $origin['due']);
+            $over = $origin === null ? 0 : max(0, $origin['paid'] - ($origin['due'] ?? 0));
             $avail = min($c['cents'] - $c['refunded_cents'] - $c['expired_cents'] - $c['used'], $over);
             $take = min($avail, $left);
             if ($take <= 0) {
