@@ -10,6 +10,7 @@ use App\Modules\Cifratura\Providers\CifraturaServiceProvider;
 use App\Modules\Contabilita\Providers\ContabilitaServiceProvider;
 use App\Modules\Core\Providers\AuthServiceProvider;
 use App\Modules\Core\Providers\CoreServiceProvider;
+use App\Modules\Crediti\Providers\CreditiServiceProvider;
 use App\Modules\Piattaforma\Providers\PiattaformaServiceProvider;
 use App\Modules\Portale\Providers\PortaleServiceProvider;
 use App\Modules\Risorse\Providers\RisorseServiceProvider;
@@ -29,5 +30,6 @@ return [
     SociServiceProvider::class,
     AttivitaServiceProvider::class,
     RisorseServiceProvider::class,
+    CreditiServiceProvider::class,
     AreaSociServiceProvider::class,
 ];

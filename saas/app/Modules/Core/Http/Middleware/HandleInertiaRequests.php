@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgProfile;
 use App\Modules\Core\Models\User;
+use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\LifecyclePolicy;
 use App\Modules\Portale\Contracts\Package;
@@ -53,6 +54,8 @@ final class HandleInertiaRequests extends Middleware
                     // I pacchetti attivi, per le sezioni che ne dipendono (Risorse).
                     'packages' => array_values(array_map(static fn (Package $p): string => $p->value,
                         array_filter(Package::cases(), app(Entitlements::class)->for($operator->orgId)->has(...)))),
+                    // Moneta interna: il nome plurale per la voce di menu, o null se la funzione è spenta.
+                    'coins' => app(OrgContext::class)->current() !== null && app(Credits::class)->enabled() ? app(Credits::class)->coinName()->plural : null,
                 ];
             },
             'flash' => [

@@ -189,6 +189,12 @@ return [
         'keep_hours' => (int) env('SAAS_EXPORT_KEEP_HOURS', 6),
     ],
 
+    // Moneta interna dei soci (AssoCrediti, modulo Crediti): spenta finché tutti i passi non sono pronti (le funzioni escono
+    // complete). Accesa vale solo per le associazioni con il pacchetto area soci; il piano definitivo lo decide il titolare.
+    'credits' => [
+        'enabled' => filter_var(env('SAAS_CREDITS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico
     // punto che lo decide); con qualunque altro ambiente nessun accesso pubblico e nessuna restrizione.
     // `saas:demo:reset` cancella il database e lo ricrea con dati finti; gli accessi sono pubblici per ruolo.
