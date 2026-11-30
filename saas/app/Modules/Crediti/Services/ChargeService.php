@@ -94,7 +94,7 @@ final readonly class ChargeService implements LiveCharges
         return match ($c['status']) {
             'paid' => 'paid',
             'cancelled' => 'cancelled',
-            default => strtotime($c['expires_at']) >= time() ? 'ok' : 'expired',
+            default => strtotime($c['expires_at']) >= now()->getTimestamp() ? 'ok' : 'expired',
         };
     }
 

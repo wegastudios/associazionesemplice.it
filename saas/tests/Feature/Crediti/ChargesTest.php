@@ -16,7 +16,6 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Foundation\Http\Kernel;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -118,7 +117,8 @@ it('aprire il link del QR non paga: si paga solo con «Conferma e paga» (POST n
 
     expect(Route::getRoutes()->getByName('member.charge.pay')?->methods())->toBe(['POST'])
         ->and(Route::getRoutes()->getByName('member.charge.pay')?->gatherMiddleware())->toContain('web')
-        ->and(app(Kernel::class)->getMiddlewareGroups()['web'])->toContain(ValidateCsrfToken::class);
+        // Il controllo CSRF del gruppo web (ValidateCsrfToken o, dalle versioni nuove di Laravel, PreventRequestForgery).
+        ->and(collect(app(Kernel::class)->getMiddlewareGroups()['web'])->contains(static fn (string $m): bool => str_contains($m, 'Csrf') || str_contains($m, 'RequestForgery')))->toBeTrue();
 });
 
 it('senza accesso il QR porta al login e poi torna lì, solo per la stessa associazione; l\'uscita lo dimentica', function (): void {
