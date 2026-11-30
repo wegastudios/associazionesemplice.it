@@ -72,6 +72,7 @@ final class DemoScale
         'bookings_extra' => 150,      // prenotazioni e iscrizioni a date
         'activities_extra' => 30,     // attività
         'resources_extra' => 20,      // risorse prenotabili
+        'funds_extra' => 60,          // fondi per i rimborsi e loro voci
         'storage_mb' => 300,          // spazio totale dei file dell'associazione
     ];
 
