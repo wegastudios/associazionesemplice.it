@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Demo\DemoFiscalYear;
 use App\Modules\Contabilita\Demo\DemoLedger;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
@@ -51,6 +52,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([AccountingHome::class], HomeWidget::TAG);
+        $this->app->tag([FundYearClose::class], YearCloseNote::TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
         $this->app->tag([ContabilitaDataExport::class], DataExport::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);

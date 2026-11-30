@@ -9,7 +9,6 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
-use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\Input;
@@ -26,7 +25,6 @@ final readonly class YearsController
         private FiscalYearService $years,
         private StatementSnapshots $statements,
         private FundService $funds,
-        private FundYearClose $fundClose,
     ) {}
 
     public function statement(Request $request, ?int $year = null): Response
@@ -73,8 +71,6 @@ final readonly class YearsController
             // Fondi per i rimborsi (E4): accantonati nell'anno, nota per il commercialista, fondi per anno, blocco della chiusura.
             'funds' => self::fundsNote($s['funds'] ?? null),
             'fundYears' => $fundYears,
-            'fundsBlock' => $s['status'] === 'closed' ? null : $this->fundClose->blocker($s['year']),
-            'fundsCoins' => $s['status'] === 'closed' ? null : $this->fundClose->coinsNotice(),
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);
