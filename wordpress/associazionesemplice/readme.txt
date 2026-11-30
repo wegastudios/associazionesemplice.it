@@ -4,7 +4,7 @@ Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.41
+Stable tag: 1.3.42
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -130,6 +130,18 @@ The front-end style sheet and script (`assets/frontend.css` and `assets/frontend
 
 == Changelog ==
 
+= 1.3.42 =
+* Sicurezza: verifica in due passaggi, spenta di partenza: ognuno la accende per sé con un'app di codici e riceve 10 codici di riserva. Vale per i soci nell'area soci e per gli utenti WordPress (amministratori, segreteria, dipendenti). Con la verifica accesa, password per le applicazioni e XML-RPC sono rifiutate.
+* Sicurezza: in Limiti e soglie l'associazione può richiederla, con due scelte separate: dipendenti e segreteria, soci. Chi non l'ha accesa la attiva al primo ingresso. L'amministratore la spegne dalla scheda della persona; il socio può spegnerla anche con un codice di riserva o con un link via email.
+* Nuovo: la prova gratuita di chi non è socio si registra solo dopo la presa visione dell'avviso «Chi non è socio non è coperto dall'assicurazione dell'associazione» (per un minore la dà chi ne è responsabile).
+* Nuovo: l'importo a favore di una lezione annullata scade anche per chi non è socio, l'ultimo giorno dell'anno fiscale della lezione, con un avviso prima; per i soci nulla cambia.
+* Altro: chi prenota o iscrive un altro socio vede nome e cognome della persona nel riepilogo e nelle email, dopo la conferma (le ricevute restano con il numero di tessera). Se la segreteria cede il posto a un'altra persona, il pagante resta lo stesso.
+* Altro: nei movimenti del fondo la quota tolta si chiama «Annullo dell'accantonamento».
+Da fare dopo l'aggiornamento:
+* Se usi il Pro, aggiorna anche quello.
+* Se vuoi la verifica in due passaggi per tutti, attivala in Limiti e soglie (prima accendila sul tuo utente e conserva i codici di riserva).
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 = 1.3.41 =
 * Nuovo: dall'area soci si chiede l'iscrizione a un corso per più persone in un solo modulo: per sé, ospiti (anche nuovi), figli minori e altri soci con cognome e numero di tessera. Accanto a ognuno si vede il contributo.
 * Nuovo: la segreteria vede le richieste arrivate insieme e chi le ha mandate, e le approva una per una o tutte con «Approva tutte». Gli ospiti nuovi restano anche se la richiesta non è accolta.
@@ -137,36 +149,6 @@ The front-end style sheet and script (`assets/frontend.css` and `assets/frontend
 * Altro: nel profilo la scelta «Altri soci possono prenotarmi agli eventi e iscrivermi ai corsi» vale anche per i corsi.
 Da fare dopo l'aggiornamento:
 * Se usi il Pro, aggiorna anche quello.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.40 =
-* Nuovo: giorni di prova gratuiti per i corsi. La prova si registra dalla scheda del corso; in Bacheca chi l'ha fatta e non si è ancora iscritto. Chi si iscrive nello stesso mese paga dal giorno della prova.
-* Nuovo: primo mese in proporzione, dalla prima lezione vera dell'iscritto. Vale per tutti i corsi mensili, anche quelli già creati, per chi si iscrive da ora; le iscrizioni già fatte non cambiano.
-* Nuovo: corsi a lezioni. Il contributo è per lezione e il mese costa le lezioni effettive del calendario. Le lezioni del mese si fissano a inizio mese, o prima al primo incasso o al promemoria di quel mese, e si vedono nella scheda del corso; nell'area soci il socio vede lezioni e importo di questo mese e del prossimo.
-* Nuovo: giorni rossi. Festività nazionali (anche il 4 ottobre dal 2026), festa del patrono e chiusure dell'associazione. Il corso sceglie se saltarli; la scelta vale dal giorno in cui si fa, le lezioni passate non cambiano.
-* Nuovo: lezione annullata in un mese già pagato. Chi aveva pagato ha un importo a favore, che si scala dal rinnovo oppure si restituisce dalla scheda del corso, con conto e data. Si può segnare un recupero. Per i soci l'importo vale fino alla fine del primo mese dell'anno fiscale dopo, con un avviso prima; poi si chiude dalla Bacheca come contributo per le attività.
-* Ottimizzazione: un solo calendario per lezioni, presenze, quote e cassa; la quota del mese in corso si conta dalla prima lezione vera, anche nei corsi mensili (gli importi non cambiano).
-* Altro: la quota dell'istruttore su una lezione annullata torna all'associazione; se il fondo è già stato liquidato la differenza resta scritta sulla lezione.
-* Altro: i promemoria dei corsi tengono conto della variante del contributo; i lavori lunghi avanzano dalla pagina e si fermano con «Annulla»; la Bacheca e l'area soci sul telefono restano dentro lo schermo.
-Da fare dopo l'aggiornamento:
-* Se usi il Pro, aggiorna anche quello.
-* Se un corso deve far pagare il mese intero a chi si iscrive a mese iniziato, aprilo e scegli «Paga il mese intero».
-* In Impostazioni, «Giorni senza lezioni», scrivi la festa del patrono e le chiusure; nei corsi che devono saltarli spunta «Nessuna lezione nei giorni festivi e di chiusura».
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.39 =
-* Nuovo: dall'area soci si prenota un evento per più persone in un solo modulo: per sé, ospiti (anche nuovi), minori e altri soci con cognome e numero di tessera. Prima di confermare si vede il totale; si prenotano tutti o nessuno.
-* Nuovo: se un altro socio prenota per te ricevi un'email e puoi confermare o toglierti fino all'inizio; dal profilo scegli se permetterlo. Il contributo è a carico di chi prenota.
-* Sicurezza: i tentativi di prenotare altri soci hanno un limite, modificabile in Limiti e soglie.
-* Altro: in «Nuovo incasso» e negli elenchi si vede a carico di chi è il contributo.
-Da fare dopo l'aggiornamento:
-* Se usi il Pro, aggiorna anche quello: fino ad allora la prenotazione per altri soci non si offre.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.38 =
-* Altro: nelle pagine di segreteria e tesoriere chi non ha fatto l'accesso trova l'accesso dello staff e poi torna alla pagina di partenza.
-* Altro: nel modulo di accesso dei soci c'è il collegamento «Segreteria e staff».
-* Altro: origine della tessera in italiano, «1 partecipante» al singolare, spazio nel pulsante «Dettagli e prenotazione».
 Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 
