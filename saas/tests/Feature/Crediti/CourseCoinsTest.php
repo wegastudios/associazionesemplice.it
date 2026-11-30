@@ -104,6 +104,7 @@ it('iscrizione chiusa: i mesi pagati in moneta dopo l\'ultimo mese dovuto tornan
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(CourseCoinService::class);
         $svc->pay($this->yoga->id, $this->anna->id, '2026-03', $this->anna->id, null);
+        $this->travelTo(new DateTimeImmutable('2026-04-10 10:00:00'));
         $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
         expect(app(CreditService::class)->balance($this->anna->id))->toBe(5);
 
@@ -119,6 +120,7 @@ it('con la restituzione in moneta spenta la moneta non torna e la segreteria res
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(CourseCoinService::class);
         $svc->saveRules(true, false, true);
+        $this->travelTo(new DateTimeImmutable('2026-04-10 10:00:00'));
         $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
         app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
         expect(app(CreditService::class)->balance($this->anna->id))->toBe(15)
@@ -135,6 +137,7 @@ it('con la restituzione in moneta spenta la moneta non torna e la segreteria res
 it('se il riaccredito non riesce il mese resta pagato e la restituzione va in Bacheca finché la segreteria non la sistema', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(CourseCoinService::class);
+        $this->travelTo(new DateTimeImmutable('2026-04-10 10:00:00'));
         $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
         DB::table('app.people')->where('id', $this->anna->id)->update(['type' => 'guest', 'host_person_id' => $this->bruno->id]);
         app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
@@ -150,6 +153,7 @@ it('la restituzione in euro va nella voce «Restituzione quote» tra i costi del
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(CourseCoinService::class);
         $svc->saveRules(true, false, true);
+        $this->travelTo(new DateTimeImmutable('2026-04-10 10:00:00'));
         $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
         app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
         $svc->returnEuro($svc->euroToReturn()[0]['id'], Account::query()->sole()->id, '2026-03-20', null);
