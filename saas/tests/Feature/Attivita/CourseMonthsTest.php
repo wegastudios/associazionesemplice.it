@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Contracts\ActivityError;
-use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\LessonExceptionService;
