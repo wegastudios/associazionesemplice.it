@@ -133,21 +133,21 @@ MD,
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'perche-un-socio-non-vede-scarica-l-attestato',
         'title' => 'Perché un socio non vede «Scarica l\'attestato»?',
         'body' => <<<'MD'
-Controlla tre cose: l'attività ha l'attestato acceso, l'ultimo incontro del periodo è passato e il socio è sopra la soglia. Se è sotto, nella sua area vede quante presenze servono.
+Controlla tre cose: l'attività ha l'attestato acceso, l'ultimo incontro del periodo è passato e il socio è sopra la soglia. Se è sotto, nella sua area vede quante presenze servono. La soglia di partenza è il 75%, la cambi nel riquadro della scheda dell'attività. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
     [
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'le-assenze-non-registrate-contano-per-l-attestato',
         'title' => 'Le assenze non registrate contano per l\'attestato?',
         'body' => <<<'MD'
-No. Contano solo gli incontri con le presenze segnate nel registro. Una data senza registro non pesa né in un senso né nell'altro.
+No. Contano solo gli incontri con le presenze segnate nel registro. Una data senza registro non pesa né in un senso né nell'altro. Se un corso ha date senza registro, compila il registro prima di rilasciare gli attestati. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
     [
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'posso-far-firmare-l-istruttore-invece-del-presidente',
         'title' => 'Posso far firmare l\'istruttore invece del presidente?',
         'body' => <<<'MD'
-Sì. Nella scheda del corso o dell'evento scegli «Responsabile», oppure «Entrambi» per due firme.
+Sì. Nella scheda del corso o dell'evento scegli «Responsabile», oppure «Entrambi» per due firme. Il responsabile è l'istruttore del corso o il referente dell'evento; la sua firma si carica dalla sua scheda o dall'area soci. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
     [
@@ -161,14 +161,14 @@ MD,
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'manda-a-tutti-due-volte-arrivano-due-email',
         'title' => 'Ho premuto «Manda a tutti» due volte: arrivano due email?',
         'body' => <<<'MD'
-No. «Manda a tutti» salta chi l'ha già ricevuto. Per mandarlo di nuovo a una persona usa «Manda per email» sulla sua riga.
+No. «Manda a tutti» salta chi l'ha già ricevuto. Per mandarlo di nuovo a una persona usa «Manda per email» sulla sua riga. Alla fine vedi l'esito, con quante persone sono rimaste senza indirizzo email. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
     [
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'l-attestato-vale-come-titolo-formativo',
         'title' => 'L\'attestato vale come titolo formativo?',
         'body' => <<<'MD'
-No. È un attestato di partecipazione rilasciato dall'associazione; la riga in fondo lo dice. Per titoli riconosciuti servono enti e procedure apposite.
+No. È un attestato di partecipazione rilasciato dall'associazione; la riga in fondo lo dice. Per titoli riconosciuti servono enti e procedure apposite. In fondo all'attestato c'è una riga piccola che lo dice: conviene lasciarla accesa. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
 ];
