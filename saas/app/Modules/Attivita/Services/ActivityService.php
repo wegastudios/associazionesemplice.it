@@ -79,6 +79,13 @@ final readonly class ActivityService implements Activities
                 $paid[$person][$m] = ($paid[$person][$m] ?? 0) + $cents;
             }
         }
+        // Scali degli importi a favore (corsi a lezioni): il versato passa dal mese della lezione al mese di rinnovo.
+        if ($this->connection()->table('app.lesson_credit_uses')->exists()) {
+            foreach (app(LessonCreditService::class)->uses($activityId) as $u) {
+                $paid[$u['person_id']][$u['from']] = ($paid[$u['person_id']][$u['from']] ?? 0) - $u['cents'];
+                $paid[$u['person_id']][$u['to']] = ($paid[$u['person_id']][$u['to']] ?? 0) + $u['cents'];
+            }
+        }
 
         return $paid;
     }
@@ -759,6 +766,12 @@ final readonly class ActivityService implements Activities
     {
         $activity = $this->find($activityId);
         Activity::query()->whereKey($activity->id)->lockForUpdate()->value('id');
+        // Corsi a lezioni: prima del controllo del dovuto si scala l'importo a favore dei mesi precedenti (passo C5).
+        if (CourseMonths::applies($activity)) {
+            foreach (array_values(array_unique($months)) as $m) {
+                app(LessonCreditService::class)->applyToMonth($activity, $personId, $m);
+            }
+        }
         $row = null;
         foreach ($this->status($activity) as $s) {
             if ($s['person_id'] === $personId) {
@@ -924,7 +937,8 @@ final readonly class ActivityService implements Activities
                 if ($m < $e->start_month || $m > $last) {
                     continue;
                 }
-                $dueMap[$m] = $cm->due($activity, $e, $m, $fee)['due'];
+                // Le lezioni annullate in un mese fissato escono dal dovuto (passo C5).
+                $dueMap[$m] = max(0, $cm->due($activity, $e, $m, $fee)['due'] - app(LessonCreditService::class)->reduction($activity->id, $e->person_id, $m));
                 $firstLessons[$m] = $cm->firstLesson($activity, $m) ?? $m.'-01';
             }
 
