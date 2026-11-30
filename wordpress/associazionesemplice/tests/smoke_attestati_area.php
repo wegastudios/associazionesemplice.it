@@ -147,7 +147,7 @@ asem_ok( false !== strpos( $aa_area, 'id="asemf-attestati"' ) && false !== strpo
 // La mia firma, dalla parte del socio
 asem_ok( AttestatiFront::is_signer( $aa_ins ) && ! AttestatiFront::is_signer( $aa_o ), 'la mia firma: solo per chi firma gli attestati di un\'attività' );
 wp_set_current_user( $aa_u[ $aa_o ] );
-asem_ok( '' === AttestatiFront::section_signature( $aa_peo->get( $aa_o ) ) && false !== strpos( (string) asem_throws( function () { AttestatiFront::do_signature_save( array( 'png' => 'eA==' ) ); } ), 'serve solo' ), 'la mia firma: chi non firma non la vede e non la carica' );
+asem_ok( '' === AttestatiFront::section_signature( $aa_peo->get( $aa_o ) ) && false !== strpos( (string) asem_throws( function () { AttestatiFront::do_signature_save( array() ); } ), 'serve solo' ), 'la mia firma: chi non firma non la vede e non la carica' );
 wp_set_current_user( $aa_u[ $aa_ins ] );
 $aa_fs = AttestatiFront::section_signature( $aa_peo->get( $aa_ins ) );
 asem_ok( false !== strpos( $aa_fs, 'La mia firma' ) && false !== strpos( $aa_fs, 'name="asem_signature"' ) && false !== strpos( $aa_fs, 'multipart/form-data' ) && false !== strpos( $aa_fs, 'foglio bianco' ) && false === strpos( $aa_fs, 'data:image/png' ), 'la mia firma: modulo di caricamento con la spiegazione' );
@@ -167,8 +167,11 @@ asem_ok( false !== strpos( AttestatiFront::section_signature( $aa_peo->get( $aa_
 $_POST                     = array();
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $aa_reset();
-// Conferma: il PNG torna nel modulo e il server lo sistema di nuovo
-asem_ok( null !== asem_throws( function () { AttestatiFront::do_signature_save( array( 'png' => '***' ) ); } ) && ! Signatures::has( $aa_ins ), 'la mia firma: un contenuto che non è un\'immagine non si salva' );
+// Conferma: senza anteprima (scaduta) non si salva nulla
+asem_ok( false !== strpos( (string) asem_throws( function () { AttestatiFront::do_signature_save( array() ); } ), 'anteprima è scaduta' ) && ! Signatures::has( $aa_ins ), 'la mia firma: senza anteprima la conferma non salva nulla' );
+// Le immagini vanno al browser solo per chi è collegato, dall'indirizzo con il codice (mai la firma nell'indirizzo)
+$aa_iu = AttestatiFront::image_url( 'preview' );
+asem_ok( false !== strpos( $aa_iu, 'action=asem_front_signature_image' ) && false !== strpos( $aa_iu, '_wpnonce=' ) && false === strpos( $aa_iu, 'base64' ) && '' === AttestatiFront::image_bytes( 'preview' ) && '' === AttestatiFront::image_bytes( 'saved' ), 'la mia firma: indirizzo dell\'immagine senza la firma; senza anteprima né firma non manda nulla' );
 if ( SignatureImage::gd_available() ) {
 	$aa_jpg = function (): string {
 		$im = imagecreatetruecolor( 900, 600 );
@@ -185,11 +188,17 @@ if ( SignatureImage::gd_available() ) {
 		imagedestroy( $im );
 		return (string) ob_get_clean();
 	};
-	$aa_prev = Signatures::process( $aa_jpg() )['png']; // quello che l'anteprima rimanda
-	$aa_msg  = AttestatiFront::do_signature_save( array( 'png' => base64_encode( $aa_prev ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-	asem_ok( false !== strpos( $aa_msg, 'Firma salvata' ) && Signatures::has( $aa_ins ) && 'socio' === Signatures::get( $aa_ins )['uploaded_by'], 'la mia firma: confermata, salvata cifrata come caricata dal socio' );
+	$aa_prev = Signatures::process( $aa_jpg() )['png']; // quello che il primo passo tiene da parte
+	AttestatiFront::preview_store( $aa_ins, $aa_prev );
+	$aa_tr = (string) get_transient( 'asem_sig_preview_' . $aa_ins );
+	asem_ok( '' !== $aa_tr && false === strpos( $aa_tr, base64_encode( substr( $aa_prev, 0, 24 ) ) ) && $aa_prev === AttestatiFront::preview_bytes( $aa_ins ) && $aa_prev === AttestatiFront::image_bytes( 'preview' ) && ! Signatures::has( $aa_ins ), 'la mia firma: l\'anteprima si tiene cifrata, la firma vera non cambia' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+	wp_set_current_user( $aa_u[ $aa_m ] );
+	asem_ok( '' === AttestatiFront::image_bytes( 'preview' ), 'la mia firma: un altro socio non vede l\'anteprima' );
+	wp_set_current_user( $aa_u[ $aa_ins ] );
+	$aa_msg = AttestatiFront::do_signature_save( array() );
+	asem_ok( false !== strpos( $aa_msg, 'Firma salvata' ) && Signatures::has( $aa_ins ) && 'socio' === Signatures::get( $aa_ins )['uploaded_by'] && '' === AttestatiFront::preview_bytes( $aa_ins ), 'la mia firma: confermata, salvata cifrata come caricata dal socio; l\'anteprima non resta' );
 	$aa_fs = AttestatiFront::section_signature( $aa_peo->get( $aa_ins ) );
-	asem_ok( 2 === substr_count( $aa_fs, 'src="data:image/png;base64,' ) && false !== strpos( $aa_fs, 'asem_front_signature_delete' ) && false !== strpos( $aa_fs, 'data-confirm=' ), 'la mia firma: anteprima su fondo bianco e trasparente, «Elimina» con la conferma' );
+	asem_ok( 2 === substr_count( $aa_fs, 'action=asem_front_signature_image' ) && false === strpos( $aa_fs, 'data:image' ) && false !== strpos( $aa_fs, 'asem_front_signature_delete' ) && false !== strpos( $aa_fs, 'data-confirm=' ) && $aa_prev !== '' && '' !== AttestatiFront::image_bytes( 'saved' ), 'la mia firma: su fondo bianco e trasparente, «Elimina» con la conferma' );
 	asem_ok( 1 === substr_count( AttestatoPdf::for_record( (int) $aa_rec['id'] )['pdf'], '/SMask' ), 'la mia firma: compare sull\'attestato' );
 	asem_ok( false !== strpos( AttestatiFront::do_signature_delete( array() ), 'Firma eliminata' ) && ! Signatures::has( $aa_ins ) && null !== asem_throws( function () { AttestatiFront::do_signature_delete( array() ); } ), 'la mia firma: eliminata (e non due volte)' );
 	asem_ok( in_array( 'signature.deleted', array_column( Audit::recent( 5 ), 'action' ), true ), 'la mia firma: caricamento ed eliminazione nel registro delle azioni' );

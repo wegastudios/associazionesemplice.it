@@ -61,8 +61,13 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     await Promise.all([page.waitForLoadState('load'), page.locator('#asemf-firma button', { hasText: 'Carica e guarda' }).click()]);
     fs.unlinkSync(jpg);
     await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-    const prev = await page.locator('#asemf-firma img[src^="data:image/png;base64,"]').count();
-    ok('la mia firma: anteprima su fondo bianco e su fondo trasparente', prev === 2, String(prev) + ' ' + (await page.locator('#asemf-firma').innerText()).slice(0, 200));
+    const imgs = page.locator('#asemf-firma img[src*="action=asem_front_signature_image"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#asemf-firma img')].every((i) => i.complete), null, { timeout: 10000 }).catch(() => {});
+    const loaded = await imgs.evaluateAll((l) => l.filter((i) => i.naturalWidth > 0).length);
+    ok('la mia firma: anteprima su fondo bianco e su fondo trasparente', loaded === 2, String(loaded) + ' ' + (await page.locator('#asemf-firma').innerText()).slice(0, 200));
+    const src = (await imgs.count()) ? await imgs.first().getAttribute('src') : '';
+    const ir = src ? await page.request.get(src) : null;
+    ok('la mia firma: l\'immagine arriva come PNG, solo a chi è collegato', !!ir && ir.status() === 200 && (ir.headers()['content-type'] || '').startsWith('image/png'), ir ? `${ir.status()} ${ir.headers()['content-type']}` : 'nessuna immagine');
     ok('la mia firma: nessuna firma nell\'indirizzo', !page.url().includes('base64') && !page.url().includes('png'), page.url());
     await shots('firma-anteprima', '#asemf-firma', false);
     await Promise.all([page.waitForLoadState('load'), page.locator('#asemf-firma button', { hasText: 'Conferma' }).click()]);
