@@ -2,7 +2,7 @@ name: SaaS · manutenzione server
 
 # Azioni fisse sul server del SaaS (saas/deploy/ops.sh): diagnosi in sola lettura, chiave di firma del catalogo,
 # percorso di pg_dump. Non è una shell remota: l'azione è una scelta, non un comando. Solo da main, a mano.
-# Stessi segreti del rilascio (ambiente production).
+# Stessi segreti del rilascio (ambiente production; ambiente demo per le azioni «demo-…»).
 
 on:
   workflow_dispatch:
@@ -34,7 +34,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: production
+    # Le azioni «demo-…» girano con i segreti dell'ambiente demo (account del server della demo), le altre con quelli della produzione.
+    environment: ${{ startsWith(inputs.action, 'demo-') && 'demo' || 'production' }}
     steps:
       - uses: actions/checkout@v4
         with:
