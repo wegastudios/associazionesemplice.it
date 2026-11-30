@@ -43,7 +43,7 @@ function demoExemptions(): array
         'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli',
         'gestionale/soci/{person}/tutori', 'gestionale/soci/{person}/tutori/{guardian}/operativo',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
-        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/crediti/mese',
+        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
