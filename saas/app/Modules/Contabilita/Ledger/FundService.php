@@ -209,14 +209,21 @@ final readonly class FundService implements Funds
         if ($f['cents'] > 0 && ! $confirmed) {
             throw new LedgerError('Conferma di pagare il rimborso senza documenti di spesa allegati.');
         }
-        if ($f['person_id'] !== null && $operatorEmail !== null && $this->settings->get(self::SELF_SETTLE) !== true) {
+        // Regola provvisoria (Audit, 30/11/2026): l'operatore non paga un rimborso a una persona con la sua stessa email.
+        // Le due email restano nel registro, così un cambio di email per aggirare il controllo resta tracciato.
+        $volunteerEmail = null;
+        if ($f['person_id'] !== null) {
             $mail = $this->connection()->table('app.people')->where('id', $f['person_id'])->value('email');
-            if (is_string($mail) && strcasecmp(trim($mail), trim($operatorEmail)) === 0) {
+            $volunteerEmail = is_string($mail) && trim($mail) !== '' ? mb_strtolower(trim($mail)) : null;
+        }
+        $operatorEmail = $operatorEmail === null ? null : mb_strtolower(trim($operatorEmail));
+        if ($volunteerEmail !== null && $operatorEmail !== null && $this->settings->get(self::SELF_SETTLE) !== true) {
+            if ($volunteerEmail === $operatorEmail) {
                 throw new LedgerError('Non puoi pagare un rimborso a tuo nome: deve farlo un\'altra persona della segreteria o del direttivo. Per permetterlo, attiva l\'opzione nella pagina dei fondi.');
             }
         }
 
-        return $this->connection()->transaction(function () use ($f, $accountId, $method, $date, $confirmed): int {
+        return $this->connection()->transaction(function () use ($f, $accountId, $method, $date, $confirmed, $operatorEmail, $volunteerEmail): int {
             $this->lock($f['id']);
             if ($this->connection()->table('app.funds')->where('id', $f['id'])->whereNull('closed_at')->doesntExist()) {
                 throw new LedgerError('Fondo non trovato o già chiuso.');
@@ -230,7 +237,8 @@ final readonly class FundService implements Funds
                 $this->entry($f['id'], 'payout', $cents, 0, $date, $tx, 'Rimborso pagato');
             }
             $this->connection()->table('app.funds')->where('id', $f['id'])->update(['closed_at' => now()]);
-            $this->audit->record('fund.settled', 'app.funds', $f['id'], ['cents' => $cents, 'without_documents_confirmed' => $confirmed]);
+            $this->audit->record('fund.settled', 'app.funds', $f['id'], ['cents' => $cents, 'without_documents_confirmed' => $confirmed,
+                'operator_email' => $operatorEmail, 'volunteer_email' => $volunteerEmail]);
 
             return $cents;
         });
