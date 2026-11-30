@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Home;
 
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\HomeItem;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\Operator;
 
-/** Home: lezioni ed eventi di oggi; chi ha fatto una prova gratuita negli ultimi 30 giorni e non si è iscritto. */
+/** Home: lezioni ed eventi di oggi; chi ha fatto una prova gratuita negli ultimi 30 giorni e non si è iscritto; importi a favore scaduti. */
 final readonly class ActivitiesHome implements HomeWidget
 {
     /** Prove recenti senza iscrizione mostrate in Bacheca, al massimo. */
@@ -33,6 +34,12 @@ final readonly class ActivitiesHome implements HomeWidget
         foreach (array_slice($this->trials->notEnrolled(now('Europe/Rome')->subDays(30)->toDateString()), 0, self::TRIALS_SHOWN) as $t) {
             $out[] = HomeItem::todo('Prova senza iscrizione: '.$t['name'], '/gestionale/attivita/'.$t['activity_id'], 'info',
                 $t['activity_name'].' · '.TrialService::daysText([$t['last_date']]).($t['count'] > 1 ? ' (prove: '.$t['count'].')' : ''), 70);
+        }
+        if (config('saas.lessons_billing.enabled') === true && $operator->can(Ability::ManageCourses)) {
+            $expired = count(app(LessonCreditService::class)->expiredOpen());
+            if ($expired > 0) {
+                $out[] = HomeItem::todo(($expired === 1 ? '1 importo a favore scaduto' : $expired.' importi a favore scaduti').' da chiudere', '/gestionale/attivita', 'warn', null, 50);
+            }
         }
 
         return $out;

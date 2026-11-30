@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
@@ -74,6 +75,8 @@ final readonly class YearsController
             'fundYears' => $fundYears,
             'fundsBlock' => $s['status'] === 'closed' ? null : $this->fundClose->blocker($s['year']),
             'fundsCoins' => $s['status'] === 'closed' ? null : $this->fundClose->coinsNotice(),
+            // Avvisi informativi dei moduli prima di chiudere (non bloccano).
+            'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);
     }
 
@@ -85,6 +88,19 @@ final readonly class YearsController
         }
 
         return 'Le uscite comprendono i fondi accantonati nell\'anno ('.Money::format($f['accrued']).'), al netto di '.Money::format($f['released']).' liberati, anche se il rimborso non è ancora stato pagato; il pagamento del rimborso non si conta una seconda volta. Nota per il commercialista: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato: trovi il dettaglio nella tabella «Fondi per anno fiscale» qui sotto.';
+    }
+
+    /** @return list<string> gli avvisi dei moduli prima di chiudere l'anno */
+    private static function closeNotes(int $year, string $from, string $to): array
+    {
+        $out = [];
+        foreach (app()->tagged(YearCloseNote::TAG) as $n) {
+            if ($n instanceof YearCloseNote) {
+                $out = [...$out, ...$n->notes($year, $from, $to)];
+            }
+        }
+
+        return $out;
     }
 
     public function close(int $year): RedirectResponse

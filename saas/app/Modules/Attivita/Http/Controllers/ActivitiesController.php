@@ -17,6 +17,7 @@ use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\LessonCalendar;
+use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
@@ -167,6 +168,74 @@ final readonly class ActivitiesController
         return $out;
     }
 
+    /**
+     * «Lezioni annullate» (corsi a lezioni): una riga per persona e lezione, con lo stato dell'importo.
+     *
+     * @return list<array{id: string, label: string, state: string, makeup: bool, refundable: int, refundable_label: string}>
+     */
+    private function creditsCard(Activity $a): array
+    {
+        $svc = app(LessonCreditService::class);
+        $names = [];
+        foreach ($this->activities->status($a) as $s) {
+            $names[$s['person_id']] = $s['name'];
+        }
+        $out = [];
+        foreach ($svc->credits($a->id) as $c) {
+            $avail = $svc->available($a, $c);
+            $state = match (true) {
+                $c['status'] === 'makeup' => 'recupero il '.date('d/m/Y', (int) strtotime((string) $c['makeup_date'])),
+                $c['expired_cents'] > 0 => 'chiuso: contributo per le attività dell\'associazione',
+                $c['refunded_cents'] > 0 && $avail === 0 => 'restituito',
+                $avail > 0 => Money::format($avail).' a favore fino al '.date('d/m/Y', (int) strtotime($c['expires_on'])),
+                default => 'tolta dal dovuto',
+            };
+            $out[] = ['id' => $c['id'], 'label' => date('d/m/Y', (int) strtotime($c['lesson_date'])).' · '.($names[$c['person_id']] ?? '').' · '.Money::format($c['cents']),
+                'state' => $state, 'makeup' => $c['status'] === 'makeup', 'refundable' => $avail, 'refundable_label' => Money::format($avail)];
+        }
+
+        return $out;
+    }
+
+    public function setMakeup(Request $request, string $activity, string $credit): RedirectResponse
+    {
+        $data = Input::of($request->validate(['date' => ['required', 'date_format:Y-m-d']]));
+
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => app(LessonCreditService::class)->setMakeup($activity, $credit, Input::string($data, 'date')),
+            'Recupero segnato: la lezione resta dovuta.'));
+    }
+
+    public function clearMakeup(string $activity, string $credit): RedirectResponse
+    {
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => app(LessonCreditService::class)->clearMakeup($activity, $credit), 'Recupero tolto: torna l\'importo a favore.'));
+    }
+
+    public function refundCredit(Request $request, string $activity, string $credit): RedirectResponse
+    {
+        $data = Input::of($request->validate(['account_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d'],
+            'method' => ['nullable', Rule::in(array_map(static fn (PaymentMethod $m): string => $m->value, PaymentMethod::cases()))]]));
+
+        return $this->attempt(function () use ($activity, $credit, $data): RedirectResponse {
+            $cents = app(LessonCreditService::class)->refund($activity, $credit, Input::string($data, 'account_id'), Input::string($data, 'date'), Input::optionalString($data, 'method'));
+
+            return back()->with('status', 'Restituzione di '.Money::format($cents).' registrata in prima nota.');
+        });
+    }
+
+    /** Chiude gli importi a favore scaduti: restano all'associazione. Serve la spunta di conferma. */
+    public function closeExpiredCredits(Request $request): RedirectResponse
+    {
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Spunta la conferma per chiudere gli importi scaduti.']);
+
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($user): RedirectResponse {
+            [$n, $cents] = app(LessonCreditService::class)->closeExpired(is_string($user) ? $user : null);
+
+            return back()->with('status', $n === 0 ? 'Nessun importo scaduto da chiudere.' : ($n === 1 ? '1 importo scaduto chiuso' : $n.' importi scaduti chiusi').' ('.Money::format($cents).'): restano all\'associazione come contributo per le attività dell\'associazione.');
+        });
+    }
+
     /** «Ricalcola <Mese Anno>»: rifà le lezioni del mese con il calendario di adesso, finché nessuno ha versato. */
     public function recalcMonth(string $activity, string $month): RedirectResponse
     {
@@ -219,6 +288,9 @@ final readonly class ActivitiesController
             // Giorni senza lezioni dell'associazione (patrono e chiusure in vigore oggi).
             'red' => $this->redSettings(),
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            // Importi a favore scaduti da chiudere (C6): solo con i corsi a lezioni accesi e per chi gestisce i corsi.
+            'expired' => config('saas.lessons_billing.enabled') === true && ($request->user()?->can('courses.manage') ?? false)
+                ? array_map(static fn (array $r): string => $r['label'], app(LessonCreditService::class)->expiredOpen()) : [],
         ]);
     }
 
@@ -438,6 +510,7 @@ final readonly class ActivitiesController
                 'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
                 'lessons_card' => $this->lessons->card($activity),
                 'months_card' => CourseMonths::applies($activity) ? $this->monthsCard($activity) : null,
+                'credits_card' => CourseMonths::applies($activity) ? $this->creditsCard($activity) : [],
                 'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => ActivityService::monthLabel($m)], $year['months'] ?? []),
                 'totals' => [
                     'income' => Money::format($totals['income']),

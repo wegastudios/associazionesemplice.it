@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Attivita\Providers;
 
+use App\Modules\Attivita\Console\SendCreditNoticesCommand;
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
 use App\Modules\Attivita\Contracts\CourseRequests;
@@ -18,12 +19,18 @@ use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\GroupBookingService;
+use App\Modules\Attivita\Services\LessonCreditYear;
 use App\Modules\Attivita\Services\MemberActivitiesService;
+use App\Modules\Contabilita\Contracts\FiscalYearClosed;
+use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\FundRules;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableDues;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 final class AttivitaServiceProvider extends ServiceProvider
@@ -31,6 +38,7 @@ final class AttivitaServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([ActivitiesHome::class], HomeWidget::TAG);
+        $this->app->tag([LessonCreditYear::class], YearCloseNote::TAG);
         $this->app->tag([AttivitaDataExport::class], DataExport::TAG);
         $this->app->tag([ActivityDues::class], PayableDues::TAG);
         $this->app->tag([DemoActivities::class], DemoSeeder::TAG);
@@ -45,5 +53,17 @@ final class AttivitaServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+
+        // Chiusura e riapertura di un anno fiscale: gli importi a favore ancora aperti si fotografano (C6, Q13).
+        Event::listen(FiscalYearClosed::class, [LessonCreditYear::class, 'take']);
+        Event::listen(FiscalYearReopened::class, [LessonCreditYear::class, 'supersede']);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendCreditNoticesCommand::class]);
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                // Avvisi degli importi a favore in scadenza: una volta al giorno, dopo i promemoria delle tessere.
+                $schedule->command('saas:course-credits:notify')->dailyAt('10:47')->withoutOverlapping(30);
+            });
+        }
     }
 }

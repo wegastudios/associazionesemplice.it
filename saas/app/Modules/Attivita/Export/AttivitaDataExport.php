@@ -82,6 +82,25 @@ final readonly class AttivitaDataExport implements DataExport
         }
         $files['attivita/lezioni-cambiate.csv'] = Csv::build(['Corso', 'Lezione', 'Cambio', 'Nuova data', 'Dalle', 'Alle', 'Motivo'], $rows);
 
+        // Corsi a lezioni: lezioni fissate per mese e importi a favore delle lezioni annullate (C4-C6).
+        $rows = [];
+        foreach ($c->table('app.course_months as m')->join('app.activities as a', 'a.id', '=', 'm.activity_id')->orderBy('a.name')->orderBy('m.month')
+            ->get(['a.name', 'm.month', 'm.dates', 'm.source']) as $m) {
+            $dates = array_map(static fn (string $d): string => date('d/m/Y', (int) strtotime($d)), array_filter(explode(',', trim($s($m->dates ?? ''), '{}'))));
+            $rows[] = [$s($m->name ?? ''), $s($m->month ?? ''), (string) count($dates), implode(' ', $dates), $s($m->source ?? '')];
+        }
+        $files['attivita/mesi-fissati.csv'] = Csv::build(['Corso', 'Mese', 'Lezioni', 'Date', 'Fissato da'], $rows);
+        $rows = [];
+        foreach ($c->table('app.lesson_credits as k')->join('app.activities as a', 'a.id', '=', 'k.activity_id')->join('app.people as p', 'p.id', '=', 'k.person_id')
+            ->orderBy('k.lesson_date')->orderBy('a.name')->orderBy('p.last_name')
+            ->get(['a.name', 'k.lesson_date', 'p.last_name', 'p.first_name', 'k.cents', 'k.status', 'k.makeup_date', 'k.refunded_cents', 'k.expired_cents', 'k.expires_on', 'k.closed_at', 'k.note']) as $k) {
+            $cents = static fn (mixed $v): string => Money::plain(is_numeric($v) ? (int) $v : 0);
+            $rows[] = [$s($k->name ?? ''), substr($s($k->lesson_date ?? ''), 0, 10), trim($s($k->last_name ?? '').' '.$s($k->first_name ?? '')), $cents($k->cents ?? 0),
+                ($k->status ?? '') === 'makeup' ? 'recupero il '.substr($s($k->makeup_date ?? ''), 0, 10) : '', $cents($k->refunded_cents ?? 0), $cents($k->expired_cents ?? 0),
+                substr($s($k->expires_on ?? ''), 0, 10), substr($s($k->closed_at ?? ''), 0, 10), $s($k->note ?? '')];
+        }
+        $files['attivita/importi-a-favore.csv'] = Csv::build(['Corso', 'Lezione annullata', 'Persona', 'Quota della lezione', 'Recupero', 'Restituito', 'Scaduto', 'Scadenza', 'Chiuso il', 'Nota'], $rows);
+
         // Richieste di iscrizione ai corsi dall'area soci, con chi le ha fatte per altre persone.
         $rows = [];
         $states = ['waiting' => 'in attesa', 'approved' => 'approvata', 'rejected' => 'rifiutata'];
