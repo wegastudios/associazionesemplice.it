@@ -2,6 +2,14 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.28 – 2026-11-30
+- Nuovo: in AssoCrediti l'associazione sceglie le regole dei corsi: pagare il mese in AssoCrediti, restituire in AssoCrediti per lezioni annullate e cancellazioni, pagamento del genitore per il figlio minorenne. Tutte accese come prima. C'è anche una bozza di regolamento da adattare.
+- Nuovo: per i mesi pagati in AssoCrediti la quota dell'istruttore si accantona in AssoCrediti. Il fondo mostra due saldi; gli AssoCrediti si convertono in euro (la cifra la scrive la segreteria) o si accreditano al volontario socio.
+- Altro: nei corsi a lezioni, una lezione annullata in un mese pagato in anticipo in AssoCrediti ora restituisce correttamente la moneta.
+Da fare dopo l'aggiornamento:
+- Aggiorna anche Associazione Semplice alla 1.3.42.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.27 – 2026-11-26
 - Nuovo: con gli AssoCrediti (o il nome scelto per la moneta) si pagano anche i mesi dei propri ospiti e il primo mese di un altro socio che si è iscritto a un corso, quando lo paga chi iscrive.
 Da fare dopo l'aggiornamento:

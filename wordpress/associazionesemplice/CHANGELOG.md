@@ -2,6 +2,18 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.42 – 2026-11-30
+- Sicurezza: verifica in due passaggi, spenta di partenza: ognuno la accende per sé con un'app di codici e riceve 10 codici di riserva. Vale per i soci nell'area soci e per gli utenti WordPress (amministratori, segreteria, dipendenti). Con la verifica accesa, password per le applicazioni e XML-RPC sono rifiutate.
+- Sicurezza: in Limiti e soglie l'associazione può richiederla, con due scelte separate: dipendenti e segreteria, soci. Chi non l'ha accesa la attiva al primo ingresso. L'amministratore la spegne dalla scheda della persona; il socio può spegnerla anche con un codice di riserva o con un link via email.
+- Nuovo: la prova gratuita di chi non è socio si registra solo dopo la presa visione dell'avviso «Chi non è socio non è coperto dall'assicurazione dell'associazione» (per un minore la dà chi ne è responsabile).
+- Nuovo: l'importo a favore di una lezione annullata scade anche per chi non è socio, l'ultimo giorno dell'anno fiscale della lezione, con un avviso prima; per i soci nulla cambia.
+- Altro: chi prenota o iscrive un altro socio vede nome e cognome della persona nel riepilogo e nelle email, dopo la conferma (le ricevute restano con il numero di tessera). Se la segreteria cede il posto a un'altra persona, il pagante resta lo stesso.
+- Altro: nei movimenti del fondo la quota tolta si chiama «Annullo dell'accantonamento».
+Da fare dopo l'aggiornamento:
+- Se usi il Pro, aggiorna anche quello.
+- Se vuoi la verifica in due passaggi per tutti, attivala in Limiti e soglie (prima accendila sul tuo utente e conserva i codici di riserva).
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.41 – 2026-11-26
 - Nuovo: dall'area soci si chiede l'iscrizione a un corso per più persone in un solo modulo: per sé, ospiti (anche nuovi), figli minori e altri soci con cognome e numero di tessera. Accanto a ognuno si vede il contributo.
 - Nuovo: la segreteria vede le richieste arrivate insieme e chi le ha mandate, e le approva una per una o tutte con «Approva tutte». Gli ospiti nuovi restano anche se la richiesta non è accolta.
