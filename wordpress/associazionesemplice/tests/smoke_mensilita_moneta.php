@@ -117,7 +117,7 @@ $cm_ad = (string) asem_throws( function () use ( $cm_c, $cm_big, $cm_par ) { Cou
 $cm_pl = array_filter( CourseCoins::payable( $cm_peo->get( $cm_par ) ), function ( $x ) use ( $cm_big ) { return (int) $x['person']['id'] === $cm_big; } );
 asem_ok( '' !== $cm_ad && $cm_b0 === Credits::balance( $cm_par ) && ! $cm_pl, 'moneta: il figlio che compie 18 anni oggi non si paga più dal saldo del genitore, né compare tra i suoi mesi da pagare' );
 
-// ---------- Corso eliminato: con «Restituisci» torna anche la parte non goduta del mese in corso, con «Annulla» solo i mesi non cominciati ----------
+// ---------- Corso eliminato: con «Restituisci» e con «Annulla» torna anche la parte non goduta del mese in corso (importo a favore) ----------
 $cm_del = function ( string $mode ) use ( $cm_acts, $cm_lab, $cm_man ): array {
 	$aid = (int) $cm_acts->create( array( 'name' => 'Corso da eliminare ' . $mode, 'social_year' => $cm_lab, 'kind' => 'course', 'billing' => 'monthly', 'first_month' => 'full', 'fee_cents' => 4000, 'starts_on' => '2031-05-01', 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
 	Credits::set_activity_price( $aid, 40 );
@@ -134,7 +134,7 @@ $cm_del = function ( string $mode ) use ( $cm_acts, $cm_lab, $cm_man ): array {
 $cm_rf = $cm_del( \AssociazioneSemplice\ActivityReset::REFUND );
 $cm_vd = $cm_del( \AssociazioneSemplice\ActivityReset::VOID );
 asem_ok( ! $cm_rf['free'] && 0 === $cm_rf['rows'] && 0 === $cm_vd['rows'], 'moneta: un corso con mesi pagati in moneta chiede la scelta sulle somme e, eliminato, non lascia righe appese' );
-asem_ok( 40 === $cm_vd['back'] && false !== strpos( $cm_vd['line'], '«Annulla» tornano ' . \AssociazioneSemplice\CoinName::n( 40 ) ), 'moneta: corso eliminato con «Annulla»: tornano solo i 40 di giugno, maggio resta pagato (' . $cm_vd['line'] . ')' );
+asem_ok( $cm_vd['back'] === $cm_rf['back'] && $cm_vd['back'] > 40 && false !== strpos( $cm_vd['line'], '«Annulla» tornano ' . \AssociazioneSemplice\CoinName::n( $cm_vd['back'] ) ), 'moneta: corso eliminato con «Annulla»: come con «Restituisci», giugno intero e le lezioni non tenute di maggio (importo a favore) (' . $cm_vd['back'] . ', ' . $cm_vd['line'] . ')' );
 asem_ok( $cm_rf['back'] > 40 && $cm_rf['back'] < 80 && false !== strpos( $cm_rf['line'], '«Restituisci» tornano ' . \AssociazioneSemplice\CoinName::n( $cm_rf['back'] ) ), 'moneta: corso eliminato con «Restituisci»: giugno intero e le lezioni non tenute di maggio (' . $cm_rf['back'] . ', ' . $cm_rf['line'] . ')' );
 
 

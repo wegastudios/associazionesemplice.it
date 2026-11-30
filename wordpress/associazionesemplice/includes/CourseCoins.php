@@ -322,7 +322,7 @@ final class CourseCoins {
 	}
 
 	/**
-	 * Corso eliminato: mesi non cominciati, tutta la moneta; mesi in corso, con «Restituisci» la parte delle lezioni non tenute, con «Annulla» niente.
+	 * Corso eliminato: mesi non cominciati, tutta la moneta; mesi in corso, la parte delle lezioni non tenute (importo a favore), con qualunque scelta.
 	 * Qui torna sempre la moneta, anche con la restituzione in moneta spenta: senza il corso non resta una riga da restituire in euro. Per lo stesso
 	 * motivo i mesi rimasti da restituire in euro e non ancora restituiti tornano in moneta.
 	 */
@@ -410,7 +410,7 @@ final class CourseCoins {
 			} elseif ( ! ActivityReset::is_fruited( $m, $ctx ) ) {
 				$bc = $cents; // mese non ancora cominciato: torna tutto
 			} else {
-				$bc = $whole && ActivityReset::REFUND === $mode ? min( $cents, ActivityReset::refund_cents( $m, $ctx ) ) : 0;
+				$bc = $whole ? min( $cents, ActivityReset::refund_cents( $m, $ctx ) ) : 0; // corso eliminato: la parte non goduta (importo a favore) torna con qualunque scelta
 			}
 			$full  = $cents <= 0 || $bc >= $cents;
 			$out[] = array(
@@ -515,9 +515,9 @@ final class CourseCoins {
 		if ( ActivityReset::REFUND === $mode ) {
 			$lines[] = $head . ' Con «Restituisci» tornano ' . CoinName::n( $r ) . ' a chi li ha spesi: i mesi non cominciati e le lezioni non tenute dei mesi in corso.';
 		} elseif ( ActivityReset::VOID === $mode ) {
-			$lines[] = $head . ' Con «Annulla» tornano ' . CoinName::n( $v ) . ' a chi li ha spesi: solo i mesi non cominciati; i mesi in corso restano pagati.';
+			$lines[] = $head . ' Con «Annulla» tornano ' . CoinName::n( $v ) . ' a chi li ha spesi: i mesi non cominciati e le lezioni non tenute dei mesi in corso (gli importi a favore si restituiscono comunque).';
 		} else {
-			$lines[] = $head . ' Con «Restituisci» tornano ' . CoinName::n( $r ) . ' (mesi non cominciati e lezioni non tenute dei mesi in corso); con «Annulla» ' . CoinName::n( $v ) . ' (solo i mesi non cominciati).';
+			$lines[] = $head . ' Con «Restituisci» o con «Annulla» tornano ' . CoinName::n( $r ) . ' a chi li ha spesi: i mesi non cominciati e le lezioni non tenute dei mesi in corso.';
 		}
 		return $lines;
 	}
