@@ -52,7 +52,7 @@ beforeEach(function (): void {
 it('lo staff crea l\'addebito, il socio paga una sola volta e il saldo scende', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(ChargeService::class);
-        $c = $svc->create(0, '', $this->party->id, 'staff-1');
+        $c = $svc->create(0, '', $this->party->id, (string) Str::uuid());
         expect($c['credits'])->toBe(3)->and($c['label'])->toBe('Serata')->and(ChargeService::state($c))->toBe('ok')
             ->and($svc->qrUrl($c['code']))->toEndWith('/area/crediti/qr/'.$c['code']);
 
@@ -67,18 +67,18 @@ it('lo staff crea l\'addebito, il socio paga una sola volta e il saldo scende', 
 it('controlli: importo, testo, attività senza prezzo, saldo insufficiente, scaduto, annullato', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(ChargeService::class);
-        expect(fn () => $svc->create(0, 'Bar', null, 's'))->toThrow(CreditError::class, 'Indica la quantità da addebitare.')
-            ->and(fn () => $svc->create(2, ' ', null, 's'))->toThrow(CreditError::class, 'Scrivi per cosa è l\'addebito.')
-            ->and(fn () => $svc->create(2, 'Bar', (string) Str::uuid(), 's'))->toThrow(CreditError::class, 'Questa attività non prevede il pagamento in AssoCrediti.');
+        expect(fn () => $svc->create(0, 'Bar', null, (string) Str::uuid()))->toThrow(CreditError::class, 'Indica la quantità da addebitare.')
+            ->and(fn () => $svc->create(2, ' ', null, (string) Str::uuid()))->toThrow(CreditError::class, 'Scrivi per cosa è l\'addebito.')
+            ->and(fn () => $svc->create(2, 'Bar', (string) Str::uuid(), (string) Str::uuid()))->toThrow(CreditError::class, 'Questa attività non prevede il pagamento in AssoCrediti.');
 
-        $big = $svc->create(50, 'Cena', null, 's');
+        $big = $svc->create(50, 'Cena', null, (string) Str::uuid());
         expect(fn () => $svc->pay($big['code'], $this->anna->id))->toThrow(CreditError::class, 'Saldo insufficiente');
 
-        $old = $svc->create(1, 'Caffè', null, 's');
+        $old = $svc->create(1, 'Caffè', null, (string) Str::uuid());
         $this->travel(6)->minutes();
         expect(fn () => $svc->pay($old['code'], $this->anna->id))->toThrow(CreditError::class, 'Questo QR è scaduto');
 
-        $gone = $svc->create(1, 'Acqua', null, 's');
+        $gone = $svc->create(1, 'Acqua', null, (string) Str::uuid());
         $svc->cancel($gone['id']);
         expect(fn () => $svc->pay($gone['code'], $this->anna->id))->toThrow(CreditError::class, 'Questo addebito è stato annullato.')
             ->and(fn () => $svc->cancel($gone['id']))->toThrow(CreditError::class, 'L\'addebito è già stato pagato o annullato.')
@@ -104,7 +104,7 @@ function chargeLoginPath(object $test, string $personId): string
 
 it('aprire il link del QR non paga: si paga solo con «Conferma e paga» (POST nel gruppo web, con CSRF)', function (): void {
     $host = 'http://'.$this->org->slug.'.associazionesemplice.it';
-    $code = $this->orgContext()->run($this->org->id, fn (): string => app(ChargeService::class)->create(2, 'Ingresso', null, 'staff')['code']);
+    $code = $this->orgContext()->run($this->org->id, fn (): string => app(ChargeService::class)->create(2, 'Ingresso', null, (string) Str::uuid())['code']);
     $cookie = (string) $this->post($host.chargeLoginPath($this, $this->anna->id))->getCookie('as_socio', false)?->getValue();
     $member = fn () => $this->withUnencryptedCookie('as_socio', $cookie);
 
