@@ -28,12 +28,12 @@ final readonly class GroupPeopleService implements GroupPeople
             return null;
         }
         $p = Person::query()->where('card_number', $card)->whereNull('deleted_at')->first();
-        if ($p === null || $p->id === $actorId || self::norm($p->last_name) !== self::norm($lastName) || ! $p->type->isMember()
+        if ($p === null || $p->id === $actorId || self::surname($p->last_name) !== self::surname($lastName) || ! $p->type->isMember()
             || $p->getAttribute('no_booking_by_others') === true) {
             return null;
         }
-        $birth = $p->birth_date;
-        if (Age::isMinor(is_string($birth) ? $birth : null, $date)) {
+        // La data di nascita è cifrata e arriva come data: senza data vale come maggiorenne (come nel plugin).
+        if ($p->birth_date !== null && Age::isMinor($p->birth_date->format('Y-m-d'), $date)) {
             return null;
         }
         $email = is_string($p->email) ? trim($p->email) : '';
@@ -106,5 +106,11 @@ final readonly class GroupPeopleService implements GroupPeople
     private static function norm(string $v): string
     {
         return (string) preg_replace('/\s+/', ' ', mb_strtolower(trim(Str::ascii($v))));
+    }
+
+    /** Il cognome per riconoscere un altro socio (dal plugin, Text::normalize): solo lettere e cifre, «D'Àmico» = «damico». */
+    private static function surname(string $v): string
+    {
+        return (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower(Str::ascii($v)));
     }
 }
