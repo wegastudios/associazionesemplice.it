@@ -154,7 +154,7 @@ MD,
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'se-rilascio-di-nuovo-un-attestato-cambia-il-numero',
         'title' => 'Se rilascio di nuovo un attestato cambia il numero?',
         'body' => <<<'MD'
-No. Per la stessa persona, attività e periodo il numero resta quello già dato. Si aggiornano solo presenze e ore, se nel frattempo hai corretto il registro.
+No. Per la stessa persona, attività e periodo il numero resta quello già dato. Si aggiornano solo presenze e ore, se nel frattempo hai corretto il registro. Il numero è progressivo per anno. Vedi [Attestati di partecipazione](guida:attestati-di-partecipazione).
 MD,
     ],
     [
