@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ member: Object, providers: Array, dues: Array, history: Array, donation: Object });
+const props = defineProps({ member: Object, providers: Array, dues: Array, choices: { type: Array, default: () => [] }, history: Array, donation: Object });
 const form = useForm({ keys: props.dues.map((d) => d.key), provider: '', donation_cents: 0 });
 const give = ref(false);
 const giveEuro = ref(String(props.donation.amount_cents / 100).replace('.', ','));
@@ -16,9 +16,11 @@ const canPay = computed(() => (form.keys.length > 0 || giveCents.value > 0) && g
 const groups = computed(() => {
     const out = {};
     for (const d of props.dues) (out[d.group] ??= []).push(d);
+    // Voci da scegliere (pacchetti della moneta interna): solo con i pagamenti online attivi, non spuntate.
+    if (props.providers.length) for (const d of props.choices) (out[d.group] ??= []).push(d);
     return out;
 });
-const total = computed(() => props.dues.filter((d) => form.keys.includes(d.key)).reduce((s, d) => s + d.amount_cents, 0) + giveCents.value);
+const total = computed(() => [...props.dues, ...props.choices].filter((d) => form.keys.includes(d.key)).reduce((s, d) => s + d.amount_cents, 0) + giveCents.value);
 const euro = (c) => (c / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 const pay = (provider) => {
     form.provider = provider;
@@ -31,7 +33,7 @@ const pay = (provider) => {
     <Head title="Paga online" />
     <MemberLayout>
         <h1 class="mb-4 text-2xl font-bold">Paga online</h1>
-        <p v-if="!dues.length && !donation.enabled" class="mb-6 card p-5 sm:p-6 text-center text-muted">Non hai niente da pagare.</p>
+        <p v-if="!dues.length && !choices.length && !donation.enabled" class="mb-6 card p-5 sm:p-6 text-center text-muted">Non hai niente da pagare.</p>
         <template v-else>
             <p v-if="!providers.length" class="mb-4 field w-auto text-sm">L'associazione non ha ancora attivato i pagamenti online: puoi pagare in segreteria.</p>
             <form class="mb-6 space-y-4" @submit.prevent>

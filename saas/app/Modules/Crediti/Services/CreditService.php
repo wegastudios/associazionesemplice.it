@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Crediti\Services;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Income;
+use App\Modules\Contabilita\Contracts\IncomeLine;
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CoinName;
@@ -38,6 +44,7 @@ final readonly class CreditService implements Credits
         private OrgSettings $settings,
         private Entitlements $entitlements,
         private AuditLog $audit,
+        private Ledger $ledger,
         private Members $members,
     ) {}
 
@@ -137,6 +144,84 @@ final readonly class CreditService implements Credits
         $name = $this->coinName();
 
         return CreditRules::nameWarning($name->singular) !== '' ? CreditRules::nameWarning($name->singular) : CreditRules::nameWarning($name->plural);
+    }
+
+    /**
+     * Vendita di un pacchetto (in segreteria o online): l'entrata in prima nota come «Altre entrate» (senza IVA, decisione
+     * provvisoria dell'Audit del 30/11/2026), poi le unità sul saldo del socio, nella stessa transazione.
+     *
+     * @param  string  $refType  desk (segreteria) o payment (online)
+     * @return string|null il numero di ricevuta
+     */
+    public function sell(string $personId, int $credits, int $cents, string $accountId, string $date, ?string $method, ?string $userId, string $refType): ?string
+    {
+        $this->assertQuantity($credits);
+        $this->assertMember($personId);
+        if ($cents <= 0) {
+            throw new CreditError('Scegli uno dei pacchetti in vendita.');
+        }
+        $category = $this->ledger->categoryFor(CategoryKind::OtherIncome)
+            ?? throw new CreditError('Manca la voce «Altre entrate» in prima nota e non si ricrea da sola: scrivi all\'assistenza.');
+        $name = $this->coinName();
+        $online = $refType === 'payment';
+
+        return $this->connection()->transaction(function () use ($personId, $credits, $cents, $accountId, $date, $method, $userId, $refType, $category, $name, $online): ?string {
+            try {
+                $result = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, 'Acquisto '.$name->plural.': '.$credits)],
+                    $method !== null && $method !== '' ? PaymentMethod::from($method) : null, $personId));
+            } catch (LedgerError $e) {
+                throw new CreditError($e->getMessage(), 0, $e);
+            }
+            $label = $online ? 'Acquisto online di '.$name->n($credits) : 'Acquisto di '.$name->n($credits).' in segreteria';
+            $this->write($personId, $credits, 'buy', $label, $refType, $result['transactions'][0] ?? null, $userId, false);
+            if (! $online) {
+                $this->audit->record('credits.sold', null, null, ['credits' => $credits, 'cents' => $cents]);
+            }
+
+            return $result['receipt'];
+        });
+    }
+
+    /**
+     * Le persone, tra queste, che sono soci (la moneta è solo dei soci): id => nome.
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, string>
+     */
+    public function members(array $personIds): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.people')->whereIn('id', array_values(array_filter($personIds, Str::isUuid(...))))->whereNull('deleted_at')
+            ->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'type']) as $p) {
+            if (MemberType::tryFrom(self::str($p, 'type'))?->isMember() === true) {
+                $out[self::str($p, 'id')] = trim(self::str($p, 'first_name').' '.self::str($p, 'last_name'));
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Gli ultimi movimenti di una persona (area soci).
+     *
+     * @return list<array{date: string, label: string, delta: int}>
+     */
+    public function recent(string $personId, int $limit = 8): array
+    {
+        return array_values($this->connection()->table('app.credit_entries')->where('person_id', $personId)->orderByDesc('created_at')->orderByDesc('id')->limit($limit)
+            ->get(['created_at', 'label', 'delta'])
+            ->map(static fn (object $r): array => ['date' => self::str($r, 'created_at'), 'label' => self::str($r, 'label'), 'delta' => self::int($r, 'delta')])->all());
+    }
+
+    public function summary(string $personId): ?array
+    {
+        if (! $this->enabled() || $this->members([$personId]) === []) {
+            return null;
+        }
+        $name = $this->coinName();
+        $balance = $this->balance($personId);
+
+        return ['plural' => $name->plural, 'balance' => $balance, 'balance_label' => $name->n($balance), 'packs' => $this->packs() !== [], 'recent' => $this->recent($personId)];
     }
 
     /** Quanto è in circolazione: la somma di tutti i saldi. */

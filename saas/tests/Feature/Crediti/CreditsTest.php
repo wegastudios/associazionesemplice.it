@@ -6,6 +6,7 @@ use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Crediti\Contracts\CoinName;
 use App\Modules\Crediti\Contracts\CreditError;
+use App\Modules\Crediti\Payments\CreditPackDues;
 use App\Modules\Crediti\Rules\CreditRules;
 use App\Modules\Crediti\Services\CreditService;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -104,4 +105,39 @@ it('la pagina c\'è solo con l\'interruttore acceso; salva pacchetti e rettifich
 
     config(['saas.credits.enabled' => false]);
     $this->actingAs($this->owner)->get('/gestionale/crediti')->assertNotFound();
+});
+
+it('vendita in segreteria: l\'incasso in prima nota come «Altre entrate» e le unità subito sul saldo', function (): void {
+    $this->actingAs($this->owner)->put('/gestionale/crediti/pacchetti', ['packs' => '10 = 10,00']);
+    $cash = $this->orgContext()->run($this->org->id, fn (): string => Account::query()->sole()->id);
+    $this->actingAs($this->owner)->post('/gestionale/crediti/vendita', ['person_id' => $this->anna->id, 'credits' => 10, 'account_id' => $cash])
+        ->assertSessionHasNoErrors()->assertSessionHas('status');
+    $this->actingAs($this->owner)->post('/gestionale/crediti/vendita', ['person_id' => $this->anna->id, 'credits' => 7, 'account_id' => $cash])
+        ->assertSessionHasErrors(['credits' => 'Scegli uno dei pacchetti in vendita.']);
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        $tx = DB::table('app.transactions')->where('type', 'income')->where('person_id', $this->anna->id)->where('description', 'like', 'Acquisto%')->sole();
+        expect($tx->amount_cents)->toBe(1000)->and($tx->description)->toBe('Acquisto AssoCrediti: 10')->and($tx->receipt_id)->not->toBeNull()
+            ->and(app(CreditService::class)->balance($this->anna->id))->toBe(10)
+            ->and(app(CreditService::class)->recent($this->anna->id)[0]['label'])->toBe('Acquisto di 10 AssoCrediti in segreteria');
+    });
+});
+
+it('ricarica online: i pacchetti sono voci da scegliere, non dovute; all\'incasso entrata e poi unità', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(CreditService::class)->savePacks("10 = 10,00\n50 = 45,00");
+        $dues = app(CreditPackDues::class);
+        expect($dues->dues([$this->anna->id]))->toBe([])
+            ->and(array_column($dues->choices([$this->anna->id, $this->guest->id]), 'key'))->toBe(['c:'.$this->anna->id.':10', 'c:'.$this->anna->id.':50'])
+            ->and($dues->choices([$this->anna->id])[1]['label'])->toBe('50 AssoCrediti');
+
+        $dues->settle('c:'.$this->anna->id.':50', 4500, Account::query()->sole()->id, now()->toDateString(), 'stripe');
+        expect(app(CreditService::class)->balance($this->anna->id))->toBe(50)
+            ->and(app(CreditService::class)->recent($this->anna->id)[0]['label'])->toBe('Acquisto online di 50 AssoCrediti')
+            ->and(app(CreditService::class)->summary($this->anna->id)['balance_label'])->toBe('50 AssoCrediti')
+            ->and(app(CreditService::class)->summary($this->guest->id))->toBeNull();
+
+        config(['saas.credits.enabled' => false]);
+        expect($dues->choices([$this->anna->id]))->toBe([]);
+    });
 });

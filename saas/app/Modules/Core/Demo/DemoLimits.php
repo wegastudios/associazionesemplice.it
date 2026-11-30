@@ -40,20 +40,20 @@ final class DemoLimits
      * @var array<string, array{tables: list<string>, paths: list<string>}>
      */
     private const CAPS = [
-        'people' => ['tables' => ['app.people'], 'paths' => ['gestionale/soci', 'gestionale/domande/*/accogli', 'area/eventi/*/gruppo/conferma']],
+        'people' => ['tables' => ['app.people'], 'paths' => ['gestionale/soci', 'gestionale/domande/*/accogli', 'area/eventi/*/gruppo/conferma', 'area/corsi/*/richiesta']],
         'applications' => ['tables' => ['app.applications'], 'paths' => ['adesione/*']],
         'movements' => ['tables' => ['app.transactions'], 'paths' => [
             'gestionale/prima-nota/incassi', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
             'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
-            'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera',
+            'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
         ]],
         'receipts' => ['tables' => ['app.receipts'], 'paths' => [
             'gestionale/prima-nota/incassi', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
-            'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera',
+            'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
         ]],
-        'bookings' => ['tables' => ['app.reservations', 'app.session_bookings'], 'paths' => [
+        'bookings' => ['tables' => ['app.reservations', 'app.session_bookings', 'app.enrollment_requests'], 'paths' => [
             'gestionale/risorse/*/prenotazioni', 'gestionale/risorse/*/blocchi', 'gestionale/attivita/date/*/prenota',
-            'area/eventi/*/prenota', 'area/eventi/*/gruppo/conferma', 'area/risorse/*/prenota',
+            'area/eventi/*/prenota', 'area/eventi/*/gruppo/conferma', 'area/corsi/*/richiesta', 'area/risorse/*/prenota',
         ]],
         'activities' => ['tables' => ['app.activities'], 'paths' => ['gestionale/attivita']],
         'resources' => ['tables' => ['app.resources'], 'paths' => ['gestionale/risorse']],

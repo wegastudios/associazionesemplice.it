@@ -18,6 +18,7 @@ use App\Modules\Contabilita\Contracts\ReceiptHold;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDonations;
+use App\Modules\Core\Contracts\PayableChoices;
 use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -90,6 +91,24 @@ final readonly class OnlinePayments
     }
 
     /**
+     * Le voci da scegliere (non dovute: per esempio i pacchetti della moneta interna), da tutti i moduli.
+     *
+     * @param  list<string>  $personIds
+     * @return list<Due>
+     */
+    public function choices(array $personIds): array
+    {
+        $out = [];
+        foreach ($this->app->tagged(PayableChoices::CHOICES_TAG) as $m) {
+            if ($m instanceof PayableChoices) {
+                array_push($out, ...$m->choices($personIds));
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Le voci dovute ora, da tutti i moduli.
      *
      * @param  list<string>  $personIds
@@ -122,7 +141,7 @@ final readonly class OnlinePayments
             throw new MemberAccessError('Hai avviato molti pagamenti in poco tempo: riprova tra qualche minuto.');
         }
         $dues = [];
-        foreach ($this->dues($personIds) as $d) {
+        foreach ([...$this->dues($personIds), ...$this->choices($personIds)] as $d) {
             $dues[$d['key']] = $d;
         }
         $items = [];

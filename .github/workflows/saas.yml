@@ -64,7 +64,7 @@ jobs:
 
       # Controllo di stile: non dipende da altro e fallisce subito.
       - name: Pint
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test -v
 
       # Come il pacchetto del server (deploy/build.sh, H21): autoloader «solo mappa». Una classe fuori dalla mappa
       # (cartella non dichiarata in composer.json, file generati) fa fallire i test qui e non in produzione.
