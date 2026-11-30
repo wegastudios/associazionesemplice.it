@@ -104,9 +104,11 @@ final class PaymentCalc
      * @param  array<string, int>  $paidByMonth
      * @param  list<int>  $weekdays
      * @param  array{month: string, due: int}|null  $firstMonth  il mese pagato in proporzione (prova o iscrizione a mese iniziato)
+     * @param  array<string, int>|null  $dueMap  corsi a lezioni: il dovuto di ogni mese al posto della quota fissa
+     * @param  array<string, string>|null  $firstLessons  corsi a lezioni: la prima lezione vera di ogni mese
      * @return Summary
      */
-    public static function compute(int $fee, string $start, ?string $end, string $today, array $yearMonths, array $paidByMonth, array $weekdays = [], ?string $todayDate = null, int $step = 1, ?array $firstMonth = null): array
+    public static function compute(int $fee, string $start, ?string $end, string $today, array $yearMonths, array $paidByMonth, array $weekdays = [], ?string $todayDate = null, int $step = 1, ?array $firstMonth = null, ?array $dueMap = null, ?array $firstLessons = null): array
     {
         $lastDue = $end === null ? $today : min($end, $today);
         $months = [];
@@ -117,12 +119,12 @@ final class PaymentCalc
         $hasDays = array_filter($weekdays, static fn (int $d): bool => $d >= 1 && $d <= 7) !== [];
         foreach ($yearMonths as $m) {
             $inRange = $m >= $start && $m <= $lastDue && ($step <= 1 || self::monthsBetween($start, $m) % $step === 0);
-            $from = self::firstLesson($m, $weekdays);
+            $from = $firstLessons[$m] ?? self::firstLesson($m, $weekdays);
             $reached = $todayDate === null || ! $hasDays || $m < $today || $from <= $todayDate;
             if ($inRange && ! $reached && $upcoming === null) {
-                $upcoming = ['month' => $m, 'date' => $from, 'fee' => $fee];
+                $upcoming = ['month' => $m, 'date' => $from, 'fee' => $dueMap[$m] ?? $fee];
             }
-            $due = ($inRange && $reached) ? ($step <= 1 && $firstMonth !== null && $firstMonth['month'] === $m ? $firstMonth['due'] : $fee) : 0;
+            $due = ($inRange && $reached) ? ($dueMap !== null ? ($dueMap[$m] ?? 0) : ($step <= 1 && $firstMonth !== null && $firstMonth['month'] === $m ? $firstMonth['due'] : $fee)) : 0;
             $paid = $paidByMonth[$m] ?? 0;
             if ($due === 0 && $paid === 0) {
                 continue;

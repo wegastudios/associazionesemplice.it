@@ -439,7 +439,9 @@ final readonly class ActivitiesController
             'resources' => $this->resourceList->options(),
             'blocks' => (object) $this->activities->blocksByResource(),
             'kinds' => array_map(static fn (ActivityKind $k): array => ['value' => $k->value, 'label' => $k->label()], ActivityKind::cases()),
-            'billings' => array_map(static fn (Billing $b): array => ['value' => $b->value, 'label' => $b->label()], Billing::cases()),
+            // «A lezioni effettive» resta nascosto finché non è completo (importo a favore e scadenza): interruttore della piattaforma.
+            'billings' => array_values(array_map(static fn (Billing $b): array => ['value' => $b->value, 'label' => $b === Billing::Lessons ? 'a lezioni effettive' : $b->label()],
+                array_filter(Billing::cases(), static fn (Billing $b): bool => $b !== Billing::Lessons || config('saas.lessons_billing.enabled') === true || $activity?->billing === Billing::Lessons))),
             'years' => $this->activities->years(),
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -457,7 +459,11 @@ final readonly class ActivitiesController
             'name' => ['required', 'string', 'max:160'],
             'kind' => ['required', Rule::enum(ActivityKind::class)],
             'social_year' => ['required', 'regex:/^\d{4}(\/\d{4})?$/'],
-            'billing' => ['nullable', Rule::enum(Billing::class)],
+            'billing' => ['nullable', Rule::enum(Billing::class), static function (string $attr, mixed $value, Closure $fail): void {
+                if ($value === Billing::Lessons->value && config('saas.lessons_billing.enabled') !== true) {
+                    $fail('Il pagamento a lezioni effettive non è ancora disponibile.');
+                }
+            }],
             'fee' => ['nullable', 'string', 'max:20'],
             'guest_fee' => ['nullable', 'string', 'max:20'],
             'instructor_person_id' => ['nullable', 'uuid'],

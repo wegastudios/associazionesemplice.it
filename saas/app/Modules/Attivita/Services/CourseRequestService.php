@@ -501,7 +501,12 @@ final readonly class CourseRequestService implements CourseRequests
     private function fee(Activity $a, bool $guest): string
     {
         $cents = $this->vat->gross($a, Pricing::feeFor($a->fee_cents, $a->guest_fee_cents, $guest));
-        $per = $a->billing === Billing::Monthly ? ' al mese' : ($a->billing === Billing::Quarterly ? ' al trimestre' : '');
+        $per = match ($a->billing) {
+            Billing::Monthly => ' al mese',
+            Billing::Quarterly => ' al trimestre',
+            Billing::Lessons => ' a lezione',
+            Billing::Once => '',
+        };
 
         return $cents === 0 ? 'gratuito' : Money::format($cents).$per;
     }

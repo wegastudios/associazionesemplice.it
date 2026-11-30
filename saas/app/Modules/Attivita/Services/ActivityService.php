@@ -322,12 +322,22 @@ final readonly class ActivityService implements Activities
             }
         }
         $before = (string) $activity->getOriginal('red_periods');
+        $billingBefore = $activity->exists ? $activity->getOriginal('billing') : null;
         $activity->fill(array_intersect_key($data, array_flip(array_diff($activity->getFillable(), ['resource_block', 'resource_block_label', 'red_periods']))));
         // «Nessuna lezione nei giorni festivi e di chiusura»: vale da oggi (le date passate non cambiano). Solo per i corsi.
         if (array_key_exists('red_days', $data)) {
             $on = $activity->kind === ActivityKind::Course && $data['red_days'] === true;
             $activity->red_days = $on;
             $activity->red_periods = RedDays::periodsAfter($before, $on, now('Europe/Rome')->toDateString());
+        }
+        // A lezioni effettive: servono i giorni delle lezioni, e con incassi sul corso il modo di pagare non cambia più.
+        if ($activity->kind === ActivityKind::Course && $activity->billing === Billing::Lessons && $activity->weekdays === []) {
+            throw new ActivityError('Per pagare a lezioni effettive servono i giorni delle lezioni: aggiungili in «Quando».');
+        }
+        $was = $billingBefore instanceof Billing ? $billingBefore : (is_string($billingBefore) ? Billing::tryFrom($billingBefore) : null);
+        if ($was !== null && $was !== $activity->billing && ($was === Billing::Lessons || $activity->billing === Billing::Lessons)
+            && ($this->ledger->activityTotals([$activity->id])[$activity->id]['income'] ?? 0) > 0) {
+            throw new ActivityError('Ci sono già incassi su questo corso: per passare a un costo a lezioni (o toglierlo) archivia questo corso e creane uno nuovo.');
         }
         $this->applyBlock($activity, $data);
 
@@ -902,7 +912,26 @@ final readonly class ActivityService implements Activities
             $end = $end === null ? $last : min($end, $last);
         }
 
-        return PaymentCalc::compute($fee, $e->start_month, $end, now()->format('Y-m'), $this->year($activity)['months'], $paid, $activity->weekdays, now()->toDateString(), $activity->billing->step(), TrialService::firstMonth($activity, $e, $fee));
+        $months = $this->year($activity)['months'];
+        if (CourseMonths::applies($activity)) {
+            // A lezioni effettive: il dovuto di ogni mese è prezzo di una lezione × lezioni del mese, dalla prima lezione vera.
+            $cm = app(CourseMonths::class);
+            $today = now()->format('Y-m');
+            $last = $end === null ? $today : min($end, $today);
+            $dueMap = [];
+            $firstLessons = [];
+            foreach ($months as $m) {
+                if ($m < $e->start_month || $m > $last) {
+                    continue;
+                }
+                $dueMap[$m] = $cm->due($activity, $e, $m, $fee)['due'];
+                $firstLessons[$m] = $cm->firstLesson($activity, $m) ?? $m.'-01';
+            }
+
+            return PaymentCalc::compute($fee, $e->start_month, $end, $today, $months, $paid, $activity->weekdays, now()->toDateString(), 1, null, $dueMap, $firstLessons);
+        }
+
+        return PaymentCalc::compute($fee, $e->start_month, $end, now()->format('Y-m'), $months, $paid, $activity->weekdays, now()->toDateString(), $activity->billing->step(), TrialService::firstMonth($activity, $e, $fee));
     }
 
     /** @param  list<string>  $months */

@@ -10,6 +10,8 @@ enum Billing: string
     case Monthly = 'monthly';
     case Quarterly = 'quarterly';
     case Once = 'once';
+    /** A lezioni effettive (passo C4): il contributo è quello di una lezione, ogni mese si pagano le lezioni fissate. */
+    case Lessons = 'lessons';
 
     public function label(): string
     {
@@ -17,6 +19,7 @@ enum Billing: string
             self::Monthly => 'al mese',
             self::Quarterly => 'a trimestre',
             self::Once => 'una tantum',
+            self::Lessons => 'a lezione',
         };
     }
 
