@@ -62,6 +62,7 @@ final readonly class LessonCreditService
             foreach ($this->connection()->table('app.lesson_credits')->where('activity_id', $a->id)->where('lesson_date', $date)->whereNull('closed_at')
                 ->where('refunded_cents', 0)->pluck('id') as $id) {
                 if (! $this->connection()->table('app.lesson_credit_uses')->where('credit_id', $id)->exists()) {
+                    app(LessonFunds::class)->putBack((string) $id, $a->id, PHP_INT_MAX, 'Lezione rimessa in calendario');
                     $this->connection()->table('app.lesson_credits')->where('id', $id)->delete();
                 }
             }
@@ -96,10 +97,14 @@ final readonly class LessonCreditService
                     continue;
                 }
             }
+            $creditId = Str::uuid7()->toString();
             $inserted = $this->connection()->table('app.lesson_credits')->insertOrIgnore([
-                'org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(), 'activity_id' => $a->id, 'person_id' => $personId,
+                'org_id' => $this->context->require()->id, 'id' => $creditId, 'activity_id' => $a->id, 'person_id' => $personId,
                 'month' => $month, 'lesson_date' => $date, 'cents' => $price, 'expires_on' => $this->expiresOn($personId, $date),
             ]);
+            if ($inserted === 1 && ($paid[$personId][$month] ?? 0) > 0) {
+                app(LessonFunds::class)->takeForCredit($creditId, $a->id, $personId, $month, $price); // quota del referente (E5)
+            }
             if ($inserted === 1) {
                 $this->mailCancelled($a, $personId, $date, ($paid[$personId][$month] ?? 0) > 0 || isset($coins[$personId][$month]), $price);
             }
@@ -189,6 +194,9 @@ final readonly class LessonCreditService
             $this->connection()->table('app.lesson_credit_uses')->insert(['org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(),
                 'credit_id' => $c['id'], 'month' => $month, 'cents' => $take]);
             $this->audit->record('course.credit_used', 'app.activities', $a->id, ['person_id' => $personId, 'month' => $month, 'cents' => $take]);
+            // La quota ripresa per la lezione torna nel fondo in proporzione a quanto si scala (il rinnovo ne accantona meno).
+            $base = $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->value('fund_base');
+            app(LessonFunds::class)->putBack($c['id'], $a->id, (int) round((is_numeric($base) ? (int) $base : 0) * $take / max(1, $c['cents'])), 'Lezione annullata scalata dal rinnovo');
             $left -= $take;
             $used += $take;
             // Il versato del mese della lezione scende: chi viene dopo non riprende la stessa somma.
@@ -265,6 +273,7 @@ final readonly class LessonCreditService
             throw new ActivityError('Il recupero va in un giorno in cui il corso ha lezione.');
         }
         $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->update(['status' => 'makeup', 'makeup_date' => $date]);
+        app(LessonFunds::class)->putBack($c['id'], $a->id, PHP_INT_MAX, 'Lezione recuperata');
         $this->audit->record('course.credit_makeup', 'app.activities', $a->id, ['date' => $c['lesson_date'], 'makeup' => $date]);
     }
 
@@ -273,6 +282,7 @@ final readonly class LessonCreditService
         $a = $this->activities->find($activityId);
         $c = $this->find($a, $creditId);
         $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->update(['status' => 'open', 'makeup_date' => null]);
+        app(LessonFunds::class)->takeAgain($c['id']);
         $this->audit->record('course.credit_makeup', 'app.activities', $a->id, ['date' => $c['lesson_date'], 'makeup' => null]);
     }
 

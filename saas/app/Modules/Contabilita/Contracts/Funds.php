@@ -24,6 +24,17 @@ interface Funds
     /** Riprende fino a $cents dal fondo aperto, mai oltre il saldo. Restituisce quanto ripreso (0 se il fondo è chiuso). */
     public function takeBack(string $fundId, int $cents, string $date, string $note): int;
 
+    /**
+     * Le quote accantonate sugli incassi indicati, per fondo (per riprenderle a una cancellazione o a una lezione annullata).
+     *
+     * @param  list<string>  $txIds
+     * @return array<string, int> fondo => centesimi
+     */
+    public function sharesOf(array $txIds): array;
+
+    /** Il fondo di una voce (per la moneta di un mese pagato in moneta). */
+    public function fundOfEntry(string $entryId): ?string;
+
     /** Saldo in euro del fondo (centesimi). */
     public function balance(string $fundId): int;
 

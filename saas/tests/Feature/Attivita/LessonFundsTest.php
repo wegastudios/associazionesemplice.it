@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\LessonCreditService;
+use App\Modules\Attivita\Services\LessonExceptionService;
+use App\Modules\Attivita\Services\RegistrationCancellation;
+use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Models\Account;
+use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+
+// Quota del referente e lezioni annullate o cancellazioni (passo E5). Corso a lezioni lunedì e mercoledì, 10,00 € a
+// lezione, quota 20%; Anna paga marzo (9 lezioni, 90,00 €: 18,00 € nel fondo). Dati inventati.
+
+beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-02 09:00:00'));
+    Notification::fake();
+    config(['saas.funds.enabled' => true, 'saas.refunds.enabled' => true]);
+    $this->org = $this->createOrg('Circolo Ypsilon');
+    [$this->yoga, $this->anna] = $this->orgContext()->run($this->org->id, function (): array {
+        $cash = Account::query()->sole()->id;
+        $marco = Person::create(['first_name' => 'Marco', 'last_name' => 'Bianchi', 'type' => 'volunteer']);
+        $yoga = app(ActivityService::class)->save(null, ['name' => 'Yoga', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'lessons', 'fee_cents' => 1000, 'weekdays' => [1, 3], 'instructor_person_id' => $marco->id, 'fund_mode' => 'percent', 'fund_value' => 2000]);
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com']);
+        app(MembershipService::class)->renewWithPayment($anna->id, $cash, 3000);
+        app(ActivityService::class)->enroll($yoga->id, $anna->id, '2026-03');
+        app(ActivityService::class)->collect($yoga->id, $anna->id, $cash, '2026-03-02', ['2026-03'], 9000);
+
+        return [$yoga, $anna];
+    });
+});
+
+it('la lezione annullata riprende la sua quota dal fondo; il recupero la rimette, tolto la riprende', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $fund = (string) $funds->openId($this->yoga->id);
+        expect($funds->balance($fund))->toBe(1800);
+
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
+        // 18,00 € × 10,00 / 90,00 = 2,00 €.
+        expect($funds->balance($fund))->toBe(1600)
+            ->and(DB::table('app.fund_entries')->where('kind', 'release')->value('note'))->toBe('Annullo dell\'accantonamento: lezione annullata');
+
+        $credit = app(LessonCreditService::class)->credits($this->yoga->id)[0]['id'];
+        app(LessonCreditService::class)->setMakeup($this->yoga->id, $credit, '2026-03-16');
+        expect($funds->balance($fund))->toBe(1800);
+        app(LessonCreditService::class)->clearMakeup($this->yoga->id, $credit);
+        expect($funds->balance($fund))->toBe(1600);
+    });
+});
+
+it('con il fondo già liquidato la quota non si riprende e la scheda lo dice', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $fund = (string) $funds->openId($this->yoga->id);
+        $funds->settle($fund, Account::query()->sole()->id, null, '2026-03-02', true, null);
+
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
+        $row = DB::table('app.lesson_credits')->first(['fund_base', 'fund_released']);
+        expect($row->fund_base)->toBe(200)->and($row->fund_released)->toBe(0);
+    });
+});
+
+it('cancellando l\'iscrizione con la restituzione cade la quota dell\'incasso restituito', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $fund = (string) $funds->openId($this->yoga->id);
+        app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, false, null);
+        expect($funds->balance($fund))->toBe(0);
+    });
+});
