@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Crediti\Contracts\CoinCoverage;
 use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\Credits;
+use App\Modules\Crediti\Contracts\LessonCancelledCoins;
 use App\Modules\Crediti\Contracts\LiveCharges;
 use App\Modules\Crediti\Home\CreditsHome;
 use App\Modules\Crediti\Payments\CreditPackDues;
@@ -30,6 +31,7 @@ final class CreditiServiceProvider extends ServiceProvider
         $this->app->bind(LiveCharges::class, ChargeService::class);
         $this->app->bind(CoinCoverage::class, CourseCoinCoverage::class);
         $this->app->bind(CourseCoins::class, CourseCoinService::class);
+        $this->app->bind(LessonCancelledCoins::class, CourseCoinService::class);
         $this->app->tag([CreditPackDues::class], PayableDues::TAG);
         $this->app->tag([CreditPackDues::class], PayableChoices::CHOICES_TAG);
     }
