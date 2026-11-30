@@ -165,8 +165,13 @@ final readonly class CourseMonths
             Activity::query()->whereKey($a->id)->lockForUpdate()->value('id');
             $this->connection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('month', $month)->delete();
             $this->connection()->table('app.course_months')->where('activity_id', $a->id)->where('month', $month)->delete();
+            $dates = $this->fix($a, $month, 'recalc');
+            // Le lezioni annullate che non sono più nel mese ricalcolato non tolgono più nulla dal dovuto (nessuno ha versato:
+            // le righe non sono mai state scalate né restituite).
+            $this->connection()->table('app.lesson_credits')->where('activity_id', $a->id)->where('month', $month)->whereNotIn('lesson_date', $dates)
+                ->where('refunded_cents', 0)->whereNull('closed_at')->whereNotExists(static fn ($q) => $q->from('app.lesson_credit_uses as u')->whereColumn('u.credit_id', 'app.lesson_credits.id'))->delete();
 
-            return $this->fix($a, $month, 'recalc');
+            return $dates;
         });
         $this->audit->record('course.month_recalculated', 'app.activities', $a->id, ['month' => $month, 'before' => count($before), 'after' => count($after)]);
 
