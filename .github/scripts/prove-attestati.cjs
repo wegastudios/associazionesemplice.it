@@ -57,7 +57,12 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
       if (url) await page.goto(url, { waitUntil: 'load' });
       await page.waitForTimeout(400);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px`);
+      const wide = over > 0 ? await page.evaluate(() => { // chi esce dalla pagina: i primi tre elementi, per sapere cosa sistemare
+        const cw = document.documentElement.clientWidth;
+        return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > cw + 1).slice(-3)
+          .map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right)).join(', ');
+      }) : '';
+      ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px${wide ? ': ' + wide : ''}`);
       const el = sel ? page.locator(sel).first() : null;
       if (el && (await el.count())) await el.screenshot({ path: path.join(out, `${name}-${w}.png`) });
       else await page.screenshot({ path: path.join(out, `${name}-${w}.png`), fullPage: true });

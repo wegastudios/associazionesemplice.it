@@ -97,7 +97,9 @@ $mu_ok = false !== file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFu
 	. "\tupdate_option( 'asem_prova_posta', \$log, false );\n"
 	. "\treturn true;\n"
 	. "}, 999, 2 );\n"
+	. "add_filter( 'asem_mail_per_hour', function () { return 1000; } ); // i dati di esempio hanno già usato il tetto dell'ora\n"
 );
+\AssociazioneSemplice\MailBudget::reset();
 
 echo wp_json_encode(
 	array(

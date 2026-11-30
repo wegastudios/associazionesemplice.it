@@ -74,7 +74,7 @@ $ps_m  = end( $ps_mail );
 asem_ok( 1 === $ps_r1['sent'] && 1 === count( $ps_mail ) && 'anna.pannellouno@example.com' === $ps_m['to'] && false !== strpos( $ps_m['subject'], 'Attestato di partecipazione: Ceramica per il pannello' ), 'attestati per email: parte alla persona, con l\'oggetto dell\'attività' );
 asem_ok( 1 === count( $ps_m['files'] ) && '%PDF' === $ps_m['files'][0]['head'] && ! file_exists( $ps_m['files'][0]['path'] ) && 'attestato-' === substr( basename( $ps_m['files'][0]['path'] ), 0, 10 ), 'attestati per email: il PDF è allegato e dopo l\'invio non resta sul disco' );
 asem_ok( false !== strpos( $ps_m['message'], 'Ciao Anna' ) && false !== strpos( $ps_m['message'], 'il tuo attestato' ) && false !== strpos( $ps_m['message'], Attestati::number_label( $ps_r1['record'] ) ), 'attestati per email: testo breve con il tu e il numero' );
-asem_ok( ! empty( $ps_r1['record']['sent_at'] ) && false !== strpos( (string) wp_json_encode( Audit::recent( 1, 'attestato.sent' ) ), Attestati::number_label( $ps_r1['record'] ) ), 'attestati per email: segnato come mandato, nel registro delle azioni' );
+asem_ok( ! empty( $ps_r1['record']['sent_at'] ) && (int) ( Audit::recent( 1, 'attestato.sent' )[0]['object_id'] ?? 0 ) === (int) $ps_r1['record']['id'], 'attestati per email: segnato come mandato, nel registro delle azioni' );
 // Il minore: va al genitore
 $ps_r2 = AttestatiMail::send( $ps_c, $ps_k );
 $ps_m  = end( $ps_mail );

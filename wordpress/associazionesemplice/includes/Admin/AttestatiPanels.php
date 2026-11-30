@@ -225,6 +225,6 @@ final class AttestatiPanels {
 		$bg = $white
 			? 'background:#fff'
 			: 'background-color:#fff;background-image:linear-gradient(45deg,#d0d0d0 25%,transparent 25%,transparent 75%,#d0d0d0 75%),linear-gradient(45deg,#d0d0d0 25%,transparent 25%,transparent 75%,#d0d0d0 75%);background-size:16px 16px;background-position:0 0,8px 8px';
-		return '<img alt="' . esc_attr( $alt ) . '" style="display:block;max-width:100%;height:auto;max-height:160px;padding:8px;border:1px solid #c3c4c7;' . esc_attr( $bg ) . '" src="data:image/png;base64,' . esc_attr( base64_encode( $png ) ) . '">'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- immagine incorporata nella pagina, non codice
+		return '<img alt="' . esc_attr( $alt ) . '" style="display:block;box-sizing:border-box;max-width:100%;height:auto;max-height:160px;padding:8px;border:1px solid #c3c4c7;' . esc_attr( $bg ) . '" src="data:image/png;base64,' . esc_attr( base64_encode( $png ) ) . '">'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- immagine incorporata nella pagina, non codice
 	}
 }
