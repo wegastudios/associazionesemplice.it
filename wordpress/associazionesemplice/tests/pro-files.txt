@@ -150,3 +150,5 @@ Attestati.php
 AttestatoRules.php
 Signatures.php
 SignatureImage.php
+Admin/AttestatiPanels.php
+Admin/SignatureActions.php

@@ -4,6 +4,8 @@
  * testo, destinatari, firme cifrate (salvataggio, lettura, cancellazione, anonimizzazione, esportazione). Si carica da smoke.php.
  */
 
+use AssociazioneSemplice\Admin\AttestatiPanels;
+use AssociazioneSemplice\Admin\SignatureActions;
 use AssociazioneSemplice\Attachments;
 use AssociazioneSemplice\AttachmentRules;
 use AssociazioneSemplice\Attestati;
@@ -151,6 +153,60 @@ if ( SignatureImage::gd_available() ) {
 	asem_ok( '' !== (string) asem_throws( function () { Signatures::process( str_repeat( "\xFF", 10 ) ); } ) && '' !== (string) asem_throws( function () use ( $ap_a ) { Signatures::save_png( $ap_a, 'non un png' ); } ), 'firme: un file che non è un\'immagine non si salva' );
 } else {
 	asem_ok( true, 'firme: GD non disponibile sul server di prova, sistemazione non provata qui' );
+}
+
+// Pannello (2/4): riquadro nella scheda dell'attività, impostazioni, firma nella scheda della persona
+$ap_row_html = AttestatiPanels::activity_row( $ap_c );
+asem_ok( false !== strpos( $ap_row_html, 'Attestato di partecipazione' ) && false !== strpos( $ap_row_html, 'name="attestato_present"' ) && false !== strpos( $ap_row_html, 'Rilascia l&#039;attestato' ) && false !== strpos( $ap_row_html, 'name="attestato_signers" value="both"' ) && false !== strpos( $ap_row_html, 'name="attestato_min_pct"' ) && false !== strpos( $ap_row_html, 'name="attestato_text"' ) && false !== strpos( $ap_row_html, '{presenze}' ) && false !== strpos( $ap_row_html, 'modello generale' ) && false !== strpos( $ap_row_html, 'notice-warning' ), 'attestati: riquadro nella scheda del corso, con i segnaposto e gli avvisi' );
+asem_ok( 1 === count( array_filter( apply_filters( 'asem_activity_form_rows', array(), $ap_c ), function ( $r ) {
+	return false !== strpos( (string) $r, 'attestato_present' );
+} ) ) && false !== strpos( AttestatiPanels::activity_row( null ), 'dopo averla salvata', 0 ), 'attestati: il riquadro compare nel modulo dell\'attività (anche in quello nuovo)' );
+apply_filters( 'asem_activity_saved', array(), $ap_c, array( 'attestato_present' => 1, 'attestato_on' => 1, 'attestato_signers' => 'staff', 'attestato_signer_person_id' => (string) $ap_ins, 'attestato_min_pct' => '60', 'attestato_text' => 'Prova {nome}' ) );
+$ap_s = Attestati::settings( $ap_c );
+asem_ok( 1 === $ap_s['enabled'] && 'staff' === $ap_s['signers'] && $ap_ins === $ap_s['signer_person_id'] && 60 === $ap_s['min_pct'] && 'Prova {nome}' === $ap_s['custom_text'], 'attestati: il modulo dell\'attività salva casella, firmatari, responsabile, soglia e testo' );
+apply_filters( 'asem_activity_saved', array(), $ap_c, array( 'attestato_present' => 1, 'attestato_signers' => 'president' ) );
+asem_ok( 0 === Attestati::settings( $ap_c )['enabled'], 'attestati: casella tolta = non rilascia più' );
+apply_filters( 'asem_activity_saved', array(), $ap_c, array( 'name' => 'senza riquadro' ) );
+asem_ok( 'president' === Attestati::settings( $ap_c )['signers'], 'attestati: un modulo senza il riquadro non tocca le impostazioni' );
+$ap_new = (int) $ap_acts->create( array( 'name' => 'Corso senza attestato', 'social_year' => $ap_sy->label() ) );
+apply_filters( 'asem_activity_saved', array(), $ap_new, array( 'attestato_present' => 1 ) );
+asem_ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'attestato_activities' ) . ' WHERE activity_id = %d', $ap_new ) ), 'attestati: un\'attività che non lo vuole non lascia righe' );
+$ap_cs = apply_filters( 'asem_comms_settings', array(), array( 'attestato_text' => 'Attesto che {nome}', 'attestato_footer' => 'Riga mia' ) );
+asem_ok( 0 === $ap_cs['attestato_footer_on'] && 'Attesto che {nome}' === $ap_cs['attestato_text'] && 'Riga mia' === $ap_cs['attestato_footer'], 'attestati: le impostazioni generali (testo, riga in fondo spenta se la casella manca)' );
+Settings::update( $ap_cs );
+asem_ok( 'Attesto che {nome}' === Attestati::template() && '' === Attestati::footer(), 'attestati: modello e riga in fondo salvati nelle impostazioni' );
+Settings::update( array( 'attestato_text' => '', 'attestato_footer_on' => 1, 'attestato_footer' => '' ) );
+ob_start();
+do_action( 'asem_comms_sections', Settings::all() );
+$ap_set = (string) ob_get_clean();
+asem_ok( false !== strpos( $ap_set, 'name="attestato_text"' ) && false !== strpos( $ap_set, 'name="attestato_footer_on"' ) && false !== strpos( $ap_set, 'Firma del presidente' ), 'attestati: modello, riga in fondo e firma del presidente nelle impostazioni' );
+ob_start();
+AttestatiPanels::person_panel( $ap_peo->get( $ap_ins ) );
+$ap_pan = (string) ob_get_clean();
+ob_start();
+AttestatiPanels::person_panel( $ap_peo->get( $ap_a ) );
+$ap_pan2 = (string) ob_get_clean();
+asem_ok( false !== strpos( $ap_pan, 'Firma per gli attestati' ) && false !== strpos( $ap_pan, 'asem_signature_preview' ) && false !== strpos( $ap_pan, 'enctype="multipart/form-data"' ) && false !== strpos( $ap_pan, 'ben illuminata' ) && '' === $ap_pan2, 'attestati: la scheda di un volontario ha il riquadro della firma, quella di un socio qualunque no' );
+$ap_need = \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_save' );
+asem_ok( array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === $ap_need && array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_preview' ) && array( 'all' => array( \AssociazioneSemplice\EmployeeRules::PEOPLE ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_signature_delete' ), 'firme: le tre azioni sono dell\'area Anagrafica' );
+asem_ok( null !== \AssociazioneSemplice\EmployeeRules::blocked_by( array( \AssociazioneSemplice\EmployeeRules::PEOPLE ), $ap_need ) && null === \AssociazioneSemplice\EmployeeRules::blocked_by( array( \AssociazioneSemplice\EmployeeRules::COLLECT ), $ap_need ), 'firme: un dipendente senza Anagrafica è rifiutato, uno senza altri permessi no' );
+if ( SignatureImage::gd_available() && isset( $ap_png ) ) {
+	$ap_back = admin_url( 'admin.php?page=asem-person&id=' . $ap_ins );
+	$ap_html = SignatureActions::preview_html( $ap_ins, $ap_png, $ap_back );
+	asem_ok( false !== strpos( $ap_html, 'data:image/png;base64,' ) && 2 === substr_count( $ap_html, '<img ' ) && false !== strpos( $ap_html, 'background-image:linear-gradient' ) && false !== strpos( $ap_html, 'value="asem_signature_save"' ) && false !== strpos( $ap_html, 'name="png"' ) && false !== strpos( $ap_html, 'Conferma' ), 'firme: anteprima su fondo bianco e a scacchi, con «Conferma» che rimanda l\'immagine' );
+	asem_ok( 0 === strpos( (string) wp_parse_url( $ap_back, PHP_URL_QUERY ), 'page=' ) && false === strpos( $ap_back, 'base64' ), 'firme: nessuna firma né percorso in un indirizzo' );
+	$ap_res = SignatureActions::save( array( 'person_id' => $ap_ins, 'png' => base64_encode( $ap_png ), '_back' => $ap_back ) );
+	asem_ok( $ap_back === $ap_res[0] && 'Firma salvata.' === $ap_res[1] && Signatures::has( $ap_ins ) && '' !== Signatures::bytes( $ap_ins ), 'firme: la conferma ricontrolla e salva (cifrata)' );
+	$ap_enc = Signatures::get( $ap_ins );
+	asem_ok( 1 === (int) $ap_enc['enc_ver'], 'firme: salvata dalla conferma, sempre cifrata' );
+	ob_start();
+	AttestatiPanels::person_panel( $ap_peo->get( $ap_ins ) );
+	$ap_pan = (string) ob_get_clean();
+	asem_ok( false !== strpos( $ap_pan, 'data:image/png;base64,' ) && false !== strpos( $ap_pan, 'Elimina la firma' ) && false !== strpos( $ap_pan, 'data-confirm=' ), 'firme: la scheda mostra la firma e «Elimina» con la conferma' );
+	asem_ok( null !== asem_throws( function () use ( $ap_ins ) { SignatureActions::save( array( 'person_id' => $ap_ins, 'png' => '' ) ); } ) && null !== asem_throws( function () use ( $ap_ins ) { SignatureActions::save( array( 'person_id' => $ap_ins, 'png' => '!!non base64!!' ) ); } ) && null !== asem_throws( function () use ( $ap_ins ) { SignatureActions::save( array( 'person_id' => $ap_ins, 'png' => base64_encode( 'non è un\'immagine' ) ) ); } ) && null !== asem_throws( function () use ( $ap_png ) { SignatureActions::save( array( 'person_id' => 999999, 'png' => base64_encode( $ap_png ) ) ); } ), 'firme: la conferma rifiuta dati vuoti, rovinati, non immagini e persone che non ci sono' );
+	$ap_res = SignatureActions::delete( array( 'person_id' => $ap_ins, '_back' => $ap_back ) );
+	asem_ok( 'Firma eliminata.' === $ap_res[1] && ! Signatures::has( $ap_ins ), 'firme: «Elimina» toglie la firma' );
+	asem_ok( count( Audit::recent( 10, 'signature.saved' ) ) >= 1 && count( Audit::recent( 10, 'signature.deleted' ) ) >= 1, 'firme: caricamento e cancellazione nel registro delle azioni' );
 }
 
 // Eliminata l'attività: le impostazioni vanno via, il registro resta
