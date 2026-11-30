@@ -42,6 +42,7 @@ final readonly class AccountsController
             ])->values(),
             'types' => array_map(static fn (AccountType $t): array => ['value' => $t->value, 'label' => $t->label()], AccountType::cases()),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'funds' => config('saas.funds.enabled') === true,
         ]);
     }
 

@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Http\Controllers;
+
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Core\Contracts\Input;
+use App\Modules\Core\Contracts\OrgSettings;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** «Fondi per i rimborsi» (passo E3, dal plugin, pagina Conti e cassa → Fondi). Spento con SAAS_FUNDS. */
+final readonly class FundsController
+{
+    public function __construct(
+        private FundService $funds,
+        private Ledger $ledger,
+        private OrgSettings $settings,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        $this->enabled();
+        $balances = array_sum($this->ledger->balances());
+        $total = $this->funds->total();
+        $user = $request->user();
+
+        return Inertia::render('Contabilita/Fondi', [
+            'funds' => array_map(fn (array $f): array => [
+                'id' => $f['id'], 'name' => $this->funds->label($f), 'amount' => Money::format($f['cents']), 'cents' => $f['cents'], 'coins' => $f['coins'],
+                'has_person' => $f['person_id'] !== null, 'activity_id' => $f['activity_id'],
+                'entries' => array_map(static fn (array $e): array => ['kind' => ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato'][$e['kind']] ?? $e['kind'],
+                    'date' => date('d/m/Y', (int) strtotime($e['date'])), 'amount' => ($e['kind'] === 'share' ? '' : '− ').Money::format($e['cents']), 'coins' => $e['coins'],
+                    'note' => $e['note'].($e['voided'] ? ' (incasso annullato)' : ''), 'voided' => $e['voided']], $this->funds->entries($f['id'])),
+            ], $this->funds->all()),
+            'available' => ['balances' => Money::format($balances), 'funds' => Money::format($total), 'real' => Money::format($balances - $total)],
+            'accounts' => $this->ledger->openAccounts(),
+            'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
+            'today' => now('Europe/Rome')->toDateString(),
+            'canEdit' => ($user?->can('accounting.edit') ?? false),
+            'canSettle' => ($user?->can('accounting.refund') ?? false) && ($user?->can('accounting.expense') ?? false),
+            'canSettings' => $user?->can('org.settings') ?? false,
+            'selfSettle' => $this->settings->get(FundService::SELF_SETTLE) === true,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['name' => ['required', 'string', 'max:200'], 'initial' => ['nullable', 'string', 'max:20'], 'person_id' => ['nullable', 'uuid']]));
+        $initial = trim(Input::optionalString($data, 'initial') ?? '');
+        $cents = $initial === '' ? 0 : (Money::parse($initial) ?? throw ValidationException::withMessages(['initial' => 'Importo non valido.']));
+
+        return $this->attempt(fn () => $this->funds->create(Input::string($data, 'name'), null, Input::optionalString($data, 'person_id'), $cents, null), 'Fondo creato.');
+    }
+
+    public function deposit(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        [$cents, $date] = $this->amount($request);
+
+        return $this->attempt(fn () => $this->funds->deposit($fund, $cents, $date), 'Somma accantonata nel fondo.');
+    }
+
+    public function release(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        [$cents, $date] = $this->amount($request, 'Indica l\'importo da liberare.');
+
+        return $this->attempt(fn () => $this->funds->release($fund, $cents, $date), 'Somma liberata: è tornata nella disponibilità reale.');
+    }
+
+    public function settle(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['account_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d'],
+            'method' => ['nullable', Rule::in(array_map(static fn (PaymentMethod $m): string => $m->value, PaymentMethod::cases()))], 'confirm' => ['boolean']]));
+        $method = Input::optionalString($data, 'method');
+        $email = $request->user()?->getAttribute('email');
+        $paid = 0;
+
+        return $this->attempt(function () use ($fund, $data, $method, $request, $email, &$paid): void {
+            $paid = $this->funds->settle($fund, Input::string($data, 'account_id'), $method === null ? null : PaymentMethod::from($method), Input::string($data, 'date'),
+                $request->boolean('confirm'), is_string($email) ? $email : null);
+        }, fn (): string => $paid > 0 ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.');
+    }
+
+    public function selfSettle(Request $request): RedirectResponse
+    {
+        $this->enabled();
+        $this->settings->set(FundService::SELF_SETTLE, $request->boolean('on'));
+
+        return back()->with('status', 'Impostazione salvata.');
+    }
+
+    /** @return array{0: int, 1: string} */
+    private function amount(Request $request, string $missing = 'Indica un importo maggiore di zero.'): array
+    {
+        $data = Input::of($request->validate(['amount' => ['nullable', 'string', 'max:20'], 'date' => ['nullable', 'date_format:Y-m-d']]));
+        $text = trim(Input::optionalString($data, 'amount') ?? '');
+        $cents = $text === '' ? null : Money::parse($text);
+        if ($cents === null) {
+            throw ValidationException::withMessages(['ledger' => $missing]);
+        }
+
+        return [$cents, Input::optionalString($data, 'date') ?? now('Europe/Rome')->toDateString()];
+    }
+
+    /**
+     * @param  Closure(): mixed  $action
+     * @param  string|Closure(): string  $message
+     */
+    private function attempt(Closure $action, string|Closure $message): RedirectResponse
+    {
+        try {
+            $action();
+        } catch (LedgerError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', is_string($message) ? $message : $message());
+    }
+
+    private function enabled(): void
+    {
+        abort_unless($this->funds->enabled(), 404);
+    }
+}

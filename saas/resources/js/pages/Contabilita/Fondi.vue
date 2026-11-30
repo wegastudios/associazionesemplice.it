@@ -1,0 +1,101 @@
+<script setup>
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { reactive } from 'vue';
+import AppLayout from '../../layouts/AppLayout.vue';
+import PersonPicker from '../../components/PersonPicker.vue';
+
+const props = defineProps({
+    funds: Array, available: Object, accounts: Array, methods: Array, today: String,
+    canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean,
+});
+const field = 'field';
+const forms = reactive({});
+const f = (fund) => (forms[fund.id] ??= { deposit: '', release: '', account_id: props.accounts[0]?.id ?? '', method: '', date: props.today, confirm: false, errors: {} });
+const post = (fund, path, data, done) => router.post(`/gestionale/fondi/${fund.id}/${path}`, data, { preserveScroll: true, onSuccess: done, onError: (e) => { f(fund).errors = e; } });
+const deposit = (fund) => post(fund, 'accantona', { amount: f(fund).deposit, date: props.today }, () => { f(fund).deposit = ''; });
+const release = (fund) => post(fund, 'libera', { amount: f(fund).release, date: props.today }, () => { f(fund).release = ''; });
+const settle = (fund) => window.confirm('Registrare il rimborso e chiudere il fondo?')
+    && post(fund, 'liquida', { account_id: f(fund).account_id, method: f(fund).method || null, date: f(fund).date, confirm: f(fund).confirm });
+const create = useForm({ name: '', initial: '', person_id: '' });
+const submit = () => create.transform((d) => ({ ...d, person_id: d.person_id || null })).post('/gestionale/fondi', { preserveScroll: true, onSuccess: () => create.reset() });
+const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on }, { preserveScroll: true });
+</script>
+
+<template>
+    <Head title="Fondi per i rimborsi" />
+    <AppLayout>
+        <p class="mb-2 text-sm"><Link href="/gestionale/conti" class="text-accent hover:underline">← Conti</Link></p>
+        <h1 class="mb-1 text-2xl font-bold">Fondi per i rimborsi</h1>
+        <p class="mb-6 text-sm text-muted">Un corso o un evento può destinare una parte di ogni pagamento al rimborso del volontario. Il pagamento resta nel conto in cui è entrato; la parte accantonata sta qui e non fa parte della disponibilità reale finché il fondo non è chiuso o liberato.</p>
+
+        <section class="card mb-6 p-4 sm:p-5" aria-labelledby="real-title">
+            <h2 id="real-title" class="text-lg font-bold">Disponibilità reale dell'associazione</h2>
+            <p class="text-2xl font-bold tabular-nums">{{ available.real }}</p>
+            <p class="text-sm text-muted">Saldi dei conti {{ available.balances }} meno fondi accantonati {{ available.funds }}.</p>
+        </section>
+
+        <p v-if="!funds.length" class="mb-6 text-sm text-muted">Nessun fondo aperto. Si creano da soli quando incassi un corso o un evento con una parte per il rimborso (si imposta nella scheda dell'attività), oppure a mano con «Nuovo fondo» qui sotto.</p>
+
+        <section v-for="fund in funds" :key="fund.id" class="card mb-6 space-y-3 p-4 sm:p-5" :aria-label="fund.name">
+            <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 class="text-lg font-bold">{{ fund.name }}</h2>
+                <p class="text-2xl font-bold tabular-nums">{{ fund.amount }}<span v-if="fund.coins" class="ml-2 text-base font-normal">· {{ fund.coins }} unità di moneta interna</span></p>
+            </div>
+            <details>
+                <summary class="cursor-pointer text-sm font-semibold">Movimenti</summary>
+                <table class="mt-2 w-full text-sm">
+                    <thead class="text-left text-muted"><tr><th class="py-1">Data</th><th class="py-1">Movimento</th><th class="py-1 text-right">Importo</th></tr></thead>
+                    <tbody>
+                        <tr v-for="(e, i) in fund.entries" :key="i" :class="e.voided ? 'text-muted' : ''">
+                            <td class="py-1">{{ e.date }}</td><td class="py-1">{{ e.kind }} · {{ e.note }}</td><td class="py-1 text-right tabular-nums">{{ e.amount }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </details>
+            <div v-if="canEdit" class="grid gap-3 text-sm sm:grid-cols-2">
+                <form class="space-y-1" @submit.prevent="deposit(fund)">
+                    <span class="block font-semibold">Accantona una somma</span>
+                    <span class="block text-xs text-muted">Aggiunge soldi al fondo: si sottraggono dalla disponibilità reale.</span>
+                    <div class="flex gap-2"><input v-model="f(fund).deposit" inputmode="decimal" :class="field" class="w-28" aria-label="Importo da accantonare" /><button type="submit" class="btn btn-secondary btn-sm">Accantona</button></div>
+                </form>
+                <form class="space-y-1" @submit.prevent="release(fund)">
+                    <span class="block font-semibold">Libera una parte del fondo</span>
+                    <span class="block text-xs text-muted">Restituisce una parte all'associazione: torna nella disponibilità reale. Non muove contanti né conti.</span>
+                    <div class="flex gap-2"><input v-model="f(fund).release" inputmode="decimal" :class="field" class="w-28" aria-label="Importo da liberare" /><button type="submit" class="btn btn-secondary btn-sm">Libera</button></div>
+                </form>
+            </div>
+            <form v-if="canSettle" class="space-y-2 border-t border-line pt-3 text-sm" @submit.prevent="settle(fund)">
+                <span class="block font-semibold">Chiudi il fondo e paga il rimborso</span>
+                <span class="block text-xs text-muted">Registra in prima nota l'uscita di {{ fund.amount }} ({{ fund.has_person ? 'rimborso al volontario' : 'spesa generale' }}) e chiude il fondo.</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span>Pagato da</span>
+                    <select v-model="f(fund).account_id" :class="field" class="w-auto" aria-label="Conto"><option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+                    <select v-model="f(fund).method" :class="field" class="w-auto" aria-label="Modalità"><option value="">modalità del conto</option><option v-for="m in methods" :key="m.value" :value="m.value">{{ m.label }}</option></select>
+                    <input v-model="f(fund).date" type="date" :class="field" class="w-auto" aria-label="Data" />
+                </div>
+                <label v-if="fund.cents > 0" class="flex items-start gap-2"><input v-model="f(fund).confirm" type="checkbox" class="mt-1" />
+                    <span>Confermo il rimborso senza documenti di spesa allegati: resta scritto nel registro delle azioni.</span></label>
+                <button type="submit" class="btn btn-secondary btn-sm" :disabled="fund.cents > 0 && !f(fund).confirm">Chiudi il fondo e paga il rimborso</button>
+            </form>
+            <p v-if="f(fund).errors.ledger" class="font-semibold text-danger" role="alert">{{ f(fund).errors.ledger }}</p>
+        </section>
+
+        <section v-if="canEdit" class="card mb-6 p-4 sm:p-5" aria-labelledby="new-title">
+            <h2 id="new-title" class="text-lg font-bold">Nuovo fondo</h2>
+            <p class="mb-3 text-sm text-muted">Per mettere da parte una somma che hai in cassa ma non è tua (una gita, un rimborso, una raccolta…). Si sottrae dalla disponibilità reale finché non lo chiudi.</p>
+            <form class="grid gap-3 text-sm sm:grid-cols-3" @submit.prevent="submit">
+                <label class="space-y-1"><span class="block font-semibold">Nome</span><input v-model="create.name" :class="field" maxlength="200" placeholder="es. Rimborso Mario — Gita" /></label>
+                <label class="space-y-1"><span class="block font-semibold">Somma già accantonata</span><input v-model="create.initial" :class="field" inputmode="decimal" placeholder="0,00" /></label>
+                <div class="space-y-1"><label for="fund-person" class="block font-semibold">Da rimborsare a</label><PersonPicker id="fund-person" v-model="create.person_id" />
+                    <span class="block text-xs text-muted">Facoltativo: il volontario o socio che riceverà il rimborso.</span></div>
+                <p v-if="create.errors.ledger || create.errors.name || create.errors.initial" class="font-semibold text-danger sm:col-span-3" role="alert">{{ create.errors.ledger || create.errors.name || create.errors.initial }}</p>
+                <div class="sm:col-span-3"><button type="submit" class="btn btn-primary" :disabled="create.processing">Crea il fondo</button></div>
+            </form>
+        </section>
+
+        <section v-if="canSettings" class="card p-4 text-sm sm:p-5">
+            <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" :checked="selfSettle" @change="toggleSelf($event.target.checked)" />
+                <span>Permetti di pagare un rimborso a chi è intestatario del fondo (di partenza no: deve farlo un'altra persona della segreteria o del direttivo).</span></label>
+        </section>
+    </AppLayout>
+</template>
