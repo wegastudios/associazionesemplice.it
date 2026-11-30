@@ -161,6 +161,15 @@ final readonly class CourseMonths
         if ($this->paid($a, $month)) {
             throw new ActivityError('Qualcuno ha già versato per questo mese: le lezioni restano quelle fissate.');
         }
+        // Il dovuto di prima di chi l'aveva già fissato: dopo il ricalcolo, una email a chi cambia (Q4 esteso, Audit 30/11).
+        $old = [];
+        foreach ($this->connection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('month', $month)->get(['person_id', 'price_cents', 'lessons', 'due_cents']) as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['person_id'] ?? null)) {
+                $old[$v['person_id']] = ['price' => is_numeric($v['price_cents'] ?? null) ? (int) $v['price_cents'] : 0,
+                    'lessons' => is_numeric($v['lessons'] ?? null) ? (int) $v['lessons'] : 0, 'due' => is_numeric($v['due_cents'] ?? null) ? (int) $v['due_cents'] : 0];
+            }
+        }
         $after = $this->connection()->transaction(function () use ($a, $month): array {
             Activity::query()->whereKey($a->id)->lockForUpdate()->value('id');
             $this->connection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('month', $month)->delete();
@@ -169,6 +178,13 @@ final readonly class CourseMonths
             return $this->fix($a, $month, 'recalc');
         });
         $this->audit->record('course.month_recalculated', 'app.activities', $a->id, ['month' => $month, 'before' => count($before), 'after' => count($after)]);
+        foreach (Enrollment::query()->where('activity_id', $a->id)->whereIn('person_id', array_keys($old))->get() as $e) {
+            $was = $old[$e->person_id];
+            $now = $this->due($a, $e, $month, $was['price']);
+            if ($now['due'] !== $was['due']) {
+                app(LessonCreditService::class)->mailMonthChanged($a, $e->person_id, $month, $now['due'] - $was['due'], $now['lessons'] - $was['lessons']);
+            }
+        }
 
         return count($after);
     }
