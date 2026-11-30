@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
 use Closure;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -47,7 +48,7 @@ final readonly class FundsController
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'today' => now('Europe/Rome')->toDateString(),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
-            'canSettle' => ($request->user()?->can('accounting.refund') ?? false) && ($request->user()?->can('accounting.expense') ?? false),
+            'canSettle' => Gate::allows('accounting.refund') && Gate::allows('accounting.expense'),
             'canSettings' => $request->user()?->can('org.settings') ?? false,
             'selfSettle' => $this->settings->get(FundService::SELF_SETTLE) === true,
         ]);
