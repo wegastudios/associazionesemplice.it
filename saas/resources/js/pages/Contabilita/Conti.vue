@@ -1,9 +1,9 @@
 <script setup>
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ accounts: Array, types: Array, canEdit: Boolean });
+const props = defineProps({ accounts: Array, types: Array, canEdit: Boolean, funds: Boolean });
 
 // Commissione di incasso per conto: quota fissa in euro e percentuale, trattenute a ogni incasso di segreteria o sul posto.
 const fees = reactive({});
@@ -20,6 +20,7 @@ const field = 'field';
     <Head title="Conti" />
     <AppLayout>
         <h1 class="mb-1 text-2xl font-bold">Conti</h1>
+        <p v-if="funds" class="mb-2 text-sm"><Link href="/gestionale/fondi" class="text-accent hover:underline">Fondi per i rimborsi →</Link></p>
         <p class="mb-6 text-sm text-muted">Dove stanno i soldi dell’associazione: la cassa, il conto in banca, il conto PayPal. Ogni incasso e ogni spesa passa da uno di questi.</p>
         <ul class="mb-8 space-y-3 sm:hidden">
             <li v-for="a in accounts" :key="a.id" class="card space-y-3 p-4" :class="a.open ? '' : 'text-muted'">

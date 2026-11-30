@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Ledger;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -35,6 +40,8 @@ final readonly class FundService implements Funds
         private FiscalYearService $years,
         private AuditLog $audit,
         private Auth $auth,
+        private Ledger $ledger,
+        private OrgSettings $settings,
     ) {}
 
     public function enabled(): bool
@@ -178,6 +185,83 @@ final readonly class FundService implements Funds
             $this->entry($fundId, 'release', $cents, 0, $date, null, $note);
         });
         $this->audit->record('fund.released', 'app.funds', $fundId, ['cents' => $cents]);
+    }
+
+    /** Chi liquida un fondo intestato a sé: vietato, salvo questa opzione dell'ente (Audit, decisione 6). */
+    public const SELF_SETTLE = 'contabilita.funds_self_settle';
+
+    /**
+     * «Chiudi il fondo e paga il rimborso»: un'uscita «Rimborso spese socio/volontario» di tutto il saldo (o spesa generale
+     * se il fondo non ha una persona), poi la voce di liquidazione e la chiusura, tutto o niente. Senza documenti di spesa:
+     * serve la conferma esplicita, che resta nel registro. Un fondo a zero si chiude senza uscita.
+     *
+     * @return int i centesimi pagati
+     */
+    public function settle(string $fundId, string $accountId, ?PaymentMethod $method, string $date, bool $confirmed, ?string $operatorEmail): int
+    {
+        $f = $this->get($fundId);
+        if ($f === null || $f['closed_at'] !== null) {
+            throw new LedgerError('Fondo non trovato o già chiuso.');
+        }
+        if ($f['coins'] > 0) {
+            throw new LedgerError('Nel fondo restano moneta interna non convertita: prima convertila in euro o accreditala al volontario, poi chiudi il fondo.');
+        }
+        if ($f['cents'] > 0 && ! $confirmed) {
+            throw new LedgerError('Conferma di pagare il rimborso senza documenti di spesa allegati.');
+        }
+        // Regola provvisoria (Audit, 30/11/2026): l'operatore non paga un rimborso a una persona con la sua stessa email.
+        // Le due email restano nel registro, così un cambio di email per aggirare il controllo resta tracciato.
+        $volunteerEmail = null;
+        if ($f['person_id'] !== null) {
+            $mail = $this->connection()->table('app.people')->where('id', $f['person_id'])->value('email');
+            $volunteerEmail = is_string($mail) && trim($mail) !== '' ? mb_strtolower(trim($mail)) : null;
+        }
+        $operatorEmail = $operatorEmail === null ? null : mb_strtolower(trim($operatorEmail));
+        if ($volunteerEmail !== null && $operatorEmail !== null && $this->settings->get(self::SELF_SETTLE) !== true) {
+            if ($volunteerEmail === $operatorEmail) {
+                throw new LedgerError('Non puoi pagare un rimborso a tuo nome: deve farlo un\'altra persona della segreteria o del direttivo. Per permetterlo, attiva l\'opzione nella pagina dei fondi.');
+            }
+        }
+
+        return $this->connection()->transaction(function () use ($f, $accountId, $method, $date, $confirmed, $operatorEmail, $volunteerEmail): int {
+            $this->lock($f['id']);
+            if ($this->connection()->table('app.funds')->where('id', $f['id'])->whereNull('closed_at')->doesntExist()) {
+                throw new LedgerError('Fondo non trovato o già chiuso.');
+            }
+            $cents = $this->balance($f['id']);
+            if ($cents > 0) {
+                $kind = $f['person_id'] !== null ? CategoryKind::MemberReimbursement : CategoryKind::GeneralCost;
+                $category = $this->ledger->categoryFor($kind) ?? throw new LedgerError('Manca la voce per il rimborso in prima nota.');
+                $tx = $this->ledger->recordExpense(new Expense($date, $accountId, $category, $cents, $method, mb_substr($this->label($f).' (fondo estinto)', 0, 255),
+                    $f['person_id'], null, null, $f['activity_id']));
+                $this->entry($f['id'], 'payout', $cents, 0, $date, $tx, 'Rimborso pagato');
+            }
+            $this->connection()->table('app.funds')->where('id', $f['id'])->update(['closed_at' => now()]);
+            $this->audit->record('fund.settled', 'app.funds', $f['id'], ['cents' => $cents, 'without_documents_confirmed' => $confirmed,
+                'operator_email' => $operatorEmail, 'volunteer_email' => $volunteerEmail]);
+
+            return $cents;
+        });
+    }
+
+    /**
+     * Il nome da mostrare: per il fondo di un'attività «Rimborso <Nome Cognome> — <attività>», col nome di oggi del referente.
+     *
+     * @param  Fund  $f
+     */
+    public function label(array $f): string
+    {
+        if ($f['activity_id'] === null) {
+            return $f['name'];
+        }
+        $who = '';
+        if ($f['person_id'] !== null) {
+            $p = $this->connection()->table('app.people')->where('id', $f['person_id'])->first(['first_name', 'last_name']);
+            $v = $p === null ? [] : get_object_vars($p);
+            $who = trim((is_string($v['first_name'] ?? null) ? $v['first_name'] : '').' '.(is_string($v['last_name'] ?? null) ? $v['last_name'] : ''));
+        }
+
+        return 'Rimborso '.($who !== '' ? $who.' ' : '').'— '.$f['name'];
     }
 
     public function balance(string $fundId): int
