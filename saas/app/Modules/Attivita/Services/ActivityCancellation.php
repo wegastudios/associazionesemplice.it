@@ -31,7 +31,7 @@ use Throwable;
  * archivia). Il già fruito resta in prima nota. Con la restituzione: gli incassi non fruiti si restituiscono per intero e di
  * un mese di corso in parte svolto la quota delle lezioni non tenute (uscite «Restituzione quote» che puntano all'incasso).
  * Con l'annullamento: gli incassi non fruiti si annullano (solo negli anni aperti e con la ricevuta propria), con le
- * restituzioni che li compensavano; le altre spese solo se lo si sceglie. Gli importi a favore aperti si restituiscono, i
+ * restituzioni che li compensavano; le altre spese solo se lo si sceglie. Gli importi a favore aperti si restituiscono sempre, i
  * mesi pagati nella moneta seguono la sua regola. Date future e prenotazioni si annullano, le iscrizioni si chiudono
  * all'ultimo mese frequentato (o si segnano cancellate se non è stato frequentato niente).
  *
@@ -169,9 +169,10 @@ final readonly class ActivityCancellation
             } catch (LedgerError $e) {
                 throw new ActivityError($e->getMessage(), 0, $e);
             }
-            if ($mode === self::REFUND) {
-                $sum['favor_cents'] = $this->refundFavor($a, $today);
-            }
+            // Gli importi a favore si restituiscono sempre, come alla cancellazione di un'iscrizione (Audit, 30/11/2026): sono
+            // soldi versati per lezioni non tenute e, chiusa l'attività, nessuno li scalerebbe più. Dopo gli annullamenti:
+            // quelli dei mesi con l'incasso annullato non restano a favore.
+            $sum['favor_cents'] = $this->refundFavor($a, $today);
             foreach ($this->futureBookings($a, $ctx) as $b) {
                 $b->status = 'cancelled';
                 $b->cancelled_at = now()->toImmutable();
