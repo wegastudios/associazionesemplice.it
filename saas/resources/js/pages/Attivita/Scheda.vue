@@ -188,6 +188,7 @@ const label = 'space-y-1 text-sm';
             <div v-if="canEdit" class="mt-4 flex flex-wrap gap-3">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">{{ activity ? 'Salva' : 'Crea il corso o evento' }}</button>
                 <button v-if="activity" type="button" class="btn btn-secondary" @click="archive(!activity.archived)">{{ activity.archived ? 'Riattiva' : 'Archivia' }}</button>
+                <Link v-if="activity && !activity.archived && refunds && canEdit" :href="`/gestionale/attivita/${activity.id}/annulla-attivita`" class="btn btn-danger">Annulla l'attività</Link>
             </div>
         </form>
 
