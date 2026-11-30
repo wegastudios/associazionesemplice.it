@@ -9,7 +9,10 @@ const go = (q) => router.get('/area/risorse', { risorsa: props.chosen, giorno: p
 const form = useForm({ date: props.date, start: '', units: 1, guests: '', pay_credits: false });
 const payable = computed(() => !!props.coins && (res.value?.credit_cost ?? 0) > 0);
 const book = (start) => {
-    if (start && !window.confirm(`Prenotare ${res.value?.name ?? 'la risorsa'} il ${new Date(`${props.date}T00:00`).toLocaleDateString('it-IT')} dalle ${start}?`)) return;
+    // Con il pagamento in moneta la conferma dice quanto si spende (Audit, 30/11/2026), con il nome scelto dall'ente.
+    const cost = form.pay_credits && payable.value ? (res.value?.credit_cost ?? 0) * (Number(form.units) || 1) : 0;
+    const paying = cost > 0 ? ` pagando ${cost} ${cost === 1 && props.coins.singular ? props.coins.singular : props.coins.plural}` : '';
+    if (start && !window.confirm(`Prenotare ${res.value?.name ?? 'la risorsa'} il ${new Date(`${props.date}T00:00`).toLocaleDateString('it-IT')} dalle ${start}${paying}?`)) return;
     form.date = props.date;
     form.start = start ?? '';
     form.post(`/area/risorse/${props.chosen}/prenota`, { preserveScroll: true, onSuccess: () => form.reset('guests') });

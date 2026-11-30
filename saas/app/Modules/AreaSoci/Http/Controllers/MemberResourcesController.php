@@ -64,7 +64,7 @@ final readonly class MemberResourcesController
                 'credits_label' => $x['credits_paid'] > 0 ? 'pagata con '.$this->credits->coinName()->n($x['credits_paid']) : null,
             ], $this->resources->mine([$this->current->active()])),
             // Moneta interna: nome plurale e saldo, o null se spenta.
-            'coins' => $this->credits->enabled() ? ['plural' => $this->credits->coinName()->plural, 'balance' => $this->credits->coinName()->n($this->credits->balance($this->current->active()))] : null,
+            'coins' => $this->credits->enabled() ? ['plural' => $this->credits->coinName()->plural, 'singular' => $this->credits->coinName()->singular, 'balance' => $this->credits->coinName()->n($this->credits->balance($this->current->active()))] : null,
         ]);
     }
 
