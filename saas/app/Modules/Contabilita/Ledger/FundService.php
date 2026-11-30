@@ -295,7 +295,10 @@ final readonly class FundService implements Funds
 
     private function entry(string $fundId, string $kind, int $cents, int $coins, string $date, ?string $txId, string $note): string
     {
-        $this->years->yearFor($date); // l'anno fiscale della data deve esistere e non essere prima di uno chiuso (lo ricontrolla il database)
+        $year = $this->years->yearFor($date); // l'anno fiscale della data deve esistere (lo ricontrolla il database)
+        if ($this->connection()->table('app.fiscal_years')->where('year', $year)->where('status', 'closed')->exists()) {
+            throw new LedgerError('L\'anno fiscale '.$year.' è chiuso: per modificarlo va riaperto.');
+        }
         $id = Str::uuid7()->toString();
         $this->connection()->table('app.fund_entries')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'fund_id' => $fundId, 'kind' => $kind,
             'cents' => $cents, 'coins' => $coins, 'tx_id' => $txId, 'entry_date' => $date, 'note' => mb_substr($note, 0, 255), 'created_by' => $this->userId()]);

@@ -67,8 +67,8 @@ it('in un anno fiscale chiuso non si scrive, e le voci non si modificano', funct
         $this->travelTo(new DateTimeImmutable('2027-02-10 10:00:00'));
         app(FiscalYearService::class)->close($year);
 
-        expect(fn () => $funds->deposit($id, 100, '2026-03-11'))->toThrow(Throwable::class)
-            ->and(fn () => DB::table('app.fund_entries')->update(['note' => 'cambiata']))->toThrow(Throwable::class);
+        expect(fn () => $funds->deposit($id, 100, '2026-03-11'))->toThrow(LedgerError::class, 'è chiuso')
+            ->and(fn () => DB::transaction(fn () => DB::table('app.fund_entries')->update(['note' => 'cambiata'])))->toThrow(Throwable::class);
         $funds->deposit($id, 100, '2027-02-10');
         expect($funds->unsettledUntilYear($year))->toBe(700)
             ->and(DB::table('app.fund_entries')->count())->toBe(2);
