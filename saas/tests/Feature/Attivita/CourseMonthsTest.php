@@ -71,6 +71,6 @@ it('servono i giorni delle lezioni, e con incassi il modo di pagare non cambia',
 
         app(ActivityService::class)->collect($this->yoga->id, $this->anna->id, Account::query()->sole()->id, '2026-03-02', ['2026-03'], 1000);
         expect(fn () => app(ActivityService::class)->save($this->yoga->id, $base + ['billing' => 'monthly', 'weekdays' => [1, 3]]))->toThrow(ActivityError::class, 'Ci sono già incassi su questo corso');
-        expect(Activity::query()->whereKey($this->yoga->id)->value('billing'))->toBe('lessons');
+        expect(DB::table('app.activities')->where('id', $this->yoga->id)->value('billing'))->toBe('lessons');
     });
 });
