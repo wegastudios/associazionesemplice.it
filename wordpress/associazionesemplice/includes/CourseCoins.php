@@ -644,7 +644,7 @@ final class CourseCoins {
 		$t = array(
 			'Regolamento ' . $m . ' (bozza da adattare)',
 			'',
-			'1. Che cosa sono. ' . $m . ' è la moneta interna dell\'associazione. Si acquistano a pacchetti dall\'area soci o in segreteria; quanto si versa è un contributo per le attività dell\'associazione. ' . $m . ' non sono denaro: non si convertono in euro e non si cedono ad altri.',
+			'1. Che cosa sono. ' . $m . ' è la moneta interna dell\'associazione. Si acquistano a pacchetti dall\'area soci o in segreteria; quanto si versa è un contributo per le attività dell\'associazione. ' . $m . ' non sono denaro: i soci non possono convertirli in euro né cederli ad altri.',
 			'2. Chi li usa. Solo i soci con la tessera valida.',
 			'3. Dove si spendono. Nelle attività e nelle risorse che li accettano, al costo indicato.',
 		);
