@@ -216,6 +216,33 @@ final readonly class TrialService
         return $total < 1 || $left >= $total ? $none : ['trial_from' => $day, 'trial_left' => $left, 'trial_total' => $total];
     }
 
+    /**
+     * La proporzione di chi ha già versato qualcosa per quel mese (per esempio un'iscrizione chiusa e riattivata): se il dovuto
+     * scendesse sotto il versato si torna indietro fino al giorno che lo copre, o al mese intero. Così non restano soldi in più
+     * non segnati (dal plugin, Trials::at_least_paid).
+     *
+     * @param  Fields  $fields
+     * @return Fields
+     */
+    public static function atLeastPaid(Activity $a, array $fields, int $fee, int $paid): array
+    {
+        if ($fields['trial_from'] === null || $paid <= 0 || PaymentCalc::share($fee, (int) $fields['trial_left'], (int) $fields['trial_total']) >= $paid) {
+            return $fields;
+        }
+        $first = substr($fields['trial_from'], 0, 7).'-01';
+        for ($d = new DateTimeImmutable($fields['trial_from']); $d->format('Y-m-d') >= $first; $d = $d->modify('-1 day')) {
+            [$left, $total] = self::ratio($a, $d->format('Y-m-d'));
+            if ($total < 1 || $left >= $total) {
+                break;
+            }
+            if (PaymentCalc::share($fee, $left, $total) >= $paid) {
+                return ['trial_from' => $d->format('Y-m-d'), 'trial_left' => $left, 'trial_total' => $total];
+            }
+        }
+
+        return ['trial_from' => null, 'trial_left' => null, 'trial_total' => null];
+    }
+
     /** La quota del mese pagato in proporzione, se l'iscrizione ne ha uno. @return array{month: string, due: int}|null */
     public static function firstMonth(Activity $a, Enrollment $e, int $fee): ?array
     {

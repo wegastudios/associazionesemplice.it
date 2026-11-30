@@ -534,6 +534,12 @@ final readonly class ActivityService implements Activities
         // Primo mese in proporzione (corsi mensili che lo prevedono): dal giorno della prova fatta nel mese, altrimenti da oggi
         // se si parte dal mese in corso. Si fissa adesso; una riattivazione ricalcola dal mese da cui riparte.
         $fields = $activity->kind === ActivityKind::Course ? $this->trials->enrollmentFields($activity, $person['id'], $start) : ['trial_from' => null, 'trial_left' => null, 'trial_total' => null];
+        if ($fields['trial_from'] !== null) {
+            // Già versato per quel mese (iscrizione riattivata): il dovuto non scende sotto il versato.
+            $fee = $this->vat->gross($activity, Pricing::feeFor($activity->fee_cents, $activity->guest_fee_cents, $person['type'] === MemberType::Guest->value));
+            $paid = $this->ledger->activityPayments($activity->id)[$person['id']][substr($fields['trial_from'], 0, 7)] ?? 0;
+            $fields = TrialService::atLeastPaid($activity, $fields, $fee, $paid);
+        }
         $enrollment->fill(['start_month' => $start, 'end_month' => null] + $fields)->save();
 
         return $enrollment;
