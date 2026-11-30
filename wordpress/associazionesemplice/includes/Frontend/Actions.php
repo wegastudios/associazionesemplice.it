@@ -770,8 +770,8 @@ final class Actions {
 			$lines[] = array( $g[0] . ' ' . $g[1] . ' (ospite)', $acts->preview_cents( $act_row, MemberType::GUEST, $lists[ $k ] ) );
 		}
 		foreach ( $others as $k => $o ) {
-			$m       = self::other_member_base( $o[0], $o[1], $aid ); // chi paga legge nome e cognome con la tessera; se non lo si riconosce resta quanto scritto
-			$lines[] = array( $m ? self::payer_label( $m ) : 'socio con tessera n. ' . $o[1], $acts->preview_cents( $act_row, MemberType::ORDINARY, $lists[ $k ] ) );
+			// in anteprima nessun altro socio viene cercato: il cognome è quello scritto da chi prenota, uguale per tessere vere e finte
+			$lines[] = array( $o[0] . ' (socio con tessera n. ' . $o[1] . ')', $acts->preview_cents( $act_row, MemberType::ORDINARY, $lists[ $k ] ) );
 		}
 		$total = array_sum( array_column( $lines, 1 ) );
 		if ( $preview ) {
