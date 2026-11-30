@@ -33,7 +33,6 @@ final readonly class FundsController
         $this->enabled();
         $balances = array_sum($this->ledger->balances());
         $total = $this->funds->total();
-        $user = $request->user();
 
         return Inertia::render('Contabilita/Fondi', [
             'funds' => array_map(fn (array $f): array => [
@@ -47,9 +46,9 @@ final readonly class FundsController
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'today' => now('Europe/Rome')->toDateString(),
-            'canEdit' => ($user?->can('accounting.edit') ?? false),
-            'canSettle' => ($user?->can('accounting.refund') ?? false) && ($user?->can('accounting.expense') ?? false),
-            'canSettings' => $user?->can('org.settings') ?? false,
+            'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'canSettle' => ($request->user()?->can('accounting.refund') ?? false) && ($request->user()?->can('accounting.expense') ?? false),
+            'canSettings' => $request->user()?->can('org.settings') ?? false,
             'selfSettle' => $this->settings->get(FundService::SELF_SETTLE) === true,
         ]);
     }
@@ -87,12 +86,14 @@ final readonly class FundsController
             'method' => ['nullable', Rule::in(array_map(static fn (PaymentMethod $m): string => $m->value, PaymentMethod::cases()))], 'confirm' => ['boolean']]));
         $method = Input::optionalString($data, 'method');
         $email = $request->user()?->getAttribute('email');
-        $paid = 0;
-
-        return $this->attempt(function () use ($fund, $data, $method, $request, $email, &$paid): void {
+        try {
             $paid = $this->funds->settle($fund, Input::string($data, 'account_id'), $method === null ? null : PaymentMethod::from($method), Input::string($data, 'date'),
                 $request->boolean('confirm'), is_string($email) ? $email : null);
-        }, fn (): string => $paid > 0 ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.');
+        } catch (LedgerError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $paid > 0 ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.');
     }
 
     public function selfSettle(Request $request): RedirectResponse
@@ -118,9 +119,8 @@ final readonly class FundsController
 
     /**
      * @param  Closure(): mixed  $action
-     * @param  string|Closure(): string  $message
      */
-    private function attempt(Closure $action, string|Closure $message): RedirectResponse
+    private function attempt(Closure $action, string $message): RedirectResponse
     {
         try {
             $action();
@@ -128,7 +128,7 @@ final readonly class FundsController
             throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
         }
 
-        return back()->with('status', is_string($message) ? $message : $message());
+        return back()->with('status', $message);
     }
 
     private function enabled(): void
