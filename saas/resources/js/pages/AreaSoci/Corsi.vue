@@ -50,6 +50,7 @@ const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei 
                     <div class="min-w-0 flex-1">
                         <p class="font-bold">{{ c.name }}</p>
                         <p class="text-sm text-muted">Soci {{ c.fee }}<template v-if="c.guest_fee !== c.fee"> · ospiti {{ c.guest_fee }}</template></p>
+                        <p v-if="c.lessons_text" class="text-sm text-muted">{{ c.lessons_text }}</p>
                         <ul class="mt-1 text-sm">
                             <li v-for="p in c.people.filter((x) => x.state)" :key="p.id">
                                 <template v-if="p.state === 'enrolled'">✓ {{ p.name }}: iscritto</template>

@@ -80,7 +80,7 @@ final readonly class CourseRequestService implements CourseRequests
                 $people[] = ['id' => $p['id'], 'name' => $p['id'] === $actorId ? 'Io' : $p['name'], 'me' => $p['id'] === $actorId,
                     'state' => in_array($key, $enrolled, true) ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null)];
             }
-            $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true),
+            $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true), 'lessons_text' => $this->lessonsText($a),
                 'share' => TrialService::shares($a), 'people' => $people];
         }
 
@@ -525,6 +525,23 @@ final readonly class CourseRequestService implements CourseRequests
 
         return ['first_name' => self::field($p, 'first_name'), 'last_name' => self::field($p, 'last_name'),
             'type' => self::field($p, 'type') !== '' ? self::field($p, 'type') : MemberType::Guest->value];
+    }
+
+    /** Corsi a lezioni: «Questo mese: N lezioni, X · Il mese prossimo: M lezioni, Y» (prezzo dei soci, come nel plugin). */
+    private function lessonsText(Activity $a): ?string
+    {
+        if (! CourseMonths::applies($a)) {
+            return null;
+        }
+        $cm = app(CourseMonths::class);
+        $price = $this->vat->gross($a, Pricing::feeFor($a->fee_cents, $a->guest_fee_cents, false));
+        $parts = [];
+        foreach (['Questo mese' => now('Europe/Rome')->format('Y-m'), 'Il mese prossimo' => now('Europe/Rome')->startOfMonth()->addMonth()->format('Y-m')] as $label => $m) {
+            $n = count($cm->fixed($a, $m) ?? $cm->live($a, $m));
+            $parts[] = $label.': '.$n.($n === 1 ? ' lezione, ' : ' lezioni, ').Money::format($n * $price);
+        }
+
+        return implode(' · ', $parts);
     }
 
     private static function month(): string

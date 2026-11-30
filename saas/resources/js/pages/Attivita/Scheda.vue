@@ -61,6 +61,7 @@ const openLesson = (d) => { lessonOpen.value = d; lessonForm.reset(); lessonForm
 const cancelLesson = (following) => { lessonForm.following = following; lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/annulla`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } }); };
 const moveLesson = () => lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/sposta`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } });
 const keepLesson = (r) => router.post(`/gestionale/attivita/${props.activity.id}/lezioni/tieni`, { date: r.date }, { preserveScroll: true });
+const recalcMonth = (m) => confirm('Rifare le lezioni di questo mese con il calendario di adesso? Cambia il dovuto degli iscritti.') && router.post(`/gestionale/attivita/${props.activity.id}/mesi/${m.month}/ricalcola`, {}, { preserveScroll: true });
 const restoreLesson = (c) => router.delete(`/gestionale/attivita/${props.activity.id}/lezioni/${c.id}`, { preserveScroll: true });
 const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT');
@@ -296,9 +297,22 @@ const label = 'space-y-1 text-sm';
                 </ul>
             </section>
 
+            <section v-if="activity.months_card && activity.months_card.length" class="mt-6 card p-4 sm:p-5" aria-labelledby="months-title">
+                <h2 id="months-title" class="mb-1 text-lg font-bold">Lezioni del mese</h2>
+                <p class="mb-3 text-sm text-muted">Importi per chi paga il contributo base per tutto il mese. Si può ricalcolare finché nessuno ha versato per quel mese.</p>
+                <ul class="divide-y divide-line text-sm">
+                    <li v-for="m in activity.months_card" :key="m.month" class="flex flex-wrap items-center gap-3 py-2">
+                        <span class="font-semibold">{{ m.label }}</span><span>{{ m.lessons }} · {{ m.amount }}</span>
+                        <span class="text-muted">{{ m.fixed ? 'fissato' : 'previsto, può cambiare' }}</span>
+                        <button v-if="canEdit && m.recalc" type="button" class="ml-auto text-accent hover:underline" @click="recalcMonth(m)">Ricalcola {{ m.label }}</button>
+                    </li>
+                </ul>
+            </section>
+
             <section v-if="activity.kind === 'course' && activity.lessons_card" class="mt-6 card p-4 sm:p-5" aria-labelledby="lessons-title">
                 <h2 id="lessons-title" class="mb-1 text-lg font-bold">Date delle lezioni</h2>
-                <p class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario, le presenze e i promemoria seguono. I contributi non cambiano.</p>
+                <p v-if="activity.months_card" class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario e le presenze seguono. Nei mesi non ancora fissati il dovuto segue le lezioni; in un mese già fissato chi aveva già pagato ha l'importo della lezione a favore.</p>
+                <p v-else class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario, le presenze e i promemoria seguono. I contributi non cambiano.</p>
                 <p v-if="!activity.lessons_card.lessons.length" class="text-sm text-muted">Nessuna lezione nei prossimi 60 giorni.</p>
                 <ul class="divide-y divide-line text-sm">
                     <li v-for="d in activity.lessons_card.lessons" :key="d" class="py-2">

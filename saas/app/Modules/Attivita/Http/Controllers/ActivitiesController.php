@@ -14,6 +14,7 @@ use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -138,6 +139,40 @@ final readonly class ActivitiesController
 
         return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->lessons->keep($activity, Input::string($data, 'date'), is_string($user) ? $user : null),
             'Lezione del '.date('d/m/Y', (int) strtotime(Input::string($data, 'date'))).' confermata: è di nuovo in calendario.'));
+    }
+
+    /**
+     * «Lezioni del mese» (corsi a lezioni): il mese in corso e il prossimo, con le lezioni fissate o previste.
+     *
+     * @return list<array{month: string, label: string, lessons: string, amount: string, fixed: bool, recalc: bool}>
+     */
+    private function monthsCard(Activity $a): array
+    {
+        $cm = app(CourseMonths::class);
+        $out = [];
+        foreach ([now('Europe/Rome')->format('Y-m'), now('Europe/Rome')->startOfMonth()->addMonth()->format('Y-m')] as $m) {
+            if (! in_array($m, $this->activities->year($a)['months'], true)) {
+                continue;
+            }
+            $fixed = $cm->fixed($a, $m);
+            $n = count($fixed ?? $cm->live($a, $m));
+            $out[] = ['month' => $m, 'label' => ucfirst(ActivityService::monthLabel($m)), 'lessons' => $n.($n === 1 ? ' lezione' : ' lezioni'),
+                'amount' => Money::format($n * $a->fee_cents).' ('.$n.' × '.Money::format($a->fee_cents).')', 'fixed' => $fixed !== null,
+                'recalc' => $fixed !== null && $cm->writable($a, $m) && ! $cm->paid($a, $m)];
+        }
+
+        return $out;
+    }
+
+    /** «Ricalcola <Mese Anno>»: rifà le lezioni del mese con il calendario di adesso, finché nessuno ha versato. */
+    public function recalcMonth(string $activity, string $month): RedirectResponse
+    {
+        return $this->attempt(function () use ($activity, $month): RedirectResponse {
+            $a = $this->activities->find($activity);
+            $n = app(CourseMonths::class)->recalc($a, $month);
+
+            return back()->with('status', ucfirst(ActivityService::monthLabel($month)).': '.$n.($n === 1 ? ' lezione.' : ' lezioni.'));
+        });
     }
 
     public function restoreLesson(string $activity, string $exception): RedirectResponse
@@ -396,6 +431,7 @@ final readonly class ActivitiesController
                 'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
                 'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
                 'lessons_card' => $this->lessons->card($activity),
+                'months_card' => CourseMonths::applies($activity) ? $this->monthsCard($activity) : null,
                 'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => ActivityService::monthLabel($m)], $year['months'] ?? []),
                 'totals' => [
                     'income' => Money::format($totals['income']),
