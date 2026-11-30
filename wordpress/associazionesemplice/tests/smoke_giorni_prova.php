@@ -68,6 +68,12 @@ $pr_f   = array( 'activity_id' => $pr_ci3, 'new_first_name' => 'Pino', 'new_last
 asem_ok( '' !== (string) asem_throws( function () use ( $pr_tn2, $pr_f ) { $pr_tn2->invoke( null, $pr_f ); } ) && array() === Trials::of_activity( $pr_ci3 ), 'prova: dal modulo un nuovo ospite senza la casella non si registra' );
 $pr_r = $pr_tn2->invoke( null, $pr_f + array( 'insurance_ack' => '1' ) );
 asem_ok( 1 === count( Trials::of_activity( $pr_ci3 ) ) && ! empty( Trials::of_activity( $pr_ci3 )[0]['insurance_ack_at'] ) && false !== strpos( (string) $pr_r[1], 'Prova registrata' ), 'prova: dal modulo, con la casella, il nuovo ospite si registra con la presa visione' );
+$pr_tc = new \ReflectionMethod( \AssociazioneSemplice\Admin\ActivitiesPage::class, 'trials_card' );
+$pr_tc->setAccessible( true );
+ob_start();
+$pr_tc->invoke( null, $pr_acts->get( $pr_ci3 ), '' );
+$pr_card = html_entity_decode( (string) ob_get_clean(), ENT_QUOTES, 'UTF-8' );
+asem_ok( false !== strpos( $pr_card, 'Se la persona non è socia (anche un nuovo ospite):</strong> chi non è socio non è coperto dall\'assicurazione dell\'associazione.' ) && false !== strpos( $pr_card, 'name="insurance_ack"' ) && false !== strpos( $pr_card, 'La persona (o chi ne è responsabile, per un minore) ne ha preso visione' ), 'prova: nel modulo l\'avviso (minuscola dopo i due punti) e la casella di presa visione' );
 
 // Iscritta nello stesso mese: paga dal giorno della prova, anche se quel mese in parte è passato
 asem_ok( $pr_due === $pr_acts->course_month_fee( $pr_acts->get( $pr_c ), $pr_peo->get( $pr_a ), $pr_month ), 'prova: la quota prevista, prima di iscriversi, è dal giorno della prova' );

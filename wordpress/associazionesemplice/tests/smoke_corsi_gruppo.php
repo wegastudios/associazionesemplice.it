@@ -120,7 +120,15 @@ asem_ok( null !== asem_throws( function () use ( $cg_c ) {
 wp_set_current_user( $cg_ouid );
 $cg_so = \AssociazioneSemplice\Frontend\Views::section_activities( $cg_peo->get( $cg_other ) );
 asem_ok( false !== strpos( $cg_so, 'Ti ha iscritto un altro socio' ) && false !== strpos( $cg_so, 'asem_front_course_leave' ), 'corsi di gruppo: l\'altro socio vede chi paga e può ritirarsi' );
+$cg_ml  = array();
+$cg_cap = function ( $null, $atts ) use ( &$cg_ml ) {
+	$cg_ml[] = implode( ',', (array) $atts['to'] ) . '|' . (string) $atts['message'];
+	return true;
+};
+add_filter( 'pre_wp_mail', $cg_cap, 10, 2 );
 $cg_lv = Actions::do_course_leave( array( 'activity_id' => $cg_c ) );
+remove_filter( 'pre_wp_mail', $cg_cap, 10 );
+asem_ok( 1 === count( array_filter( $cg_ml, function ( $m ) { return false !== strpos( $m, 'Gino Iscritto (socio con tessera n. 8102) si è ritirato' ); } ) ), 'corsi di gruppo: a chi paga la email di ritiro dice nome, cognome e tessera' );
 $cg_e2 = $cg_acts->enrollment_row( $cg_c, $cg_other );
 asem_ok( '2031-05' === (string) $cg_e2['end_month'] && false !== strpos( $cg_lv, 'maggio 2031' ), 'corsi di gruppo: ritirato, resta fino al mese in corso (' . $cg_lv . ')' );
 wp_set_current_user( $cg_buid );

@@ -254,7 +254,7 @@ final class Actions {
 			\AssociazioneSemplice\Texts::mail(
 				$to['email'],
 				\AssociazioneSemplice\Texts::subject( 'Ritiro dal corso: ' . $a['name'] ),
-				'Ciao ' . $to['name'] . ",\n\nil socio con tessera n. " . (string) $actor['card_number'] . ' si è ritirato dal corso «' . $a['name'] . '», che avevi chiesto per lui. Il mese a tuo carico resta dovuto come prima; per un contributo già versato scrivi alla segreteria.' . self::mail_sign()
+				'Ciao ' . $to['name'] . ",\n\n" . self::payer_label( $actor ) . ' si è ritirato dal corso «' . $a['name'] . '», che avevi chiesto per lui. Il mese a tuo carico resta dovuto come prima; per un contributo già versato scrivi alla segreteria.' . self::mail_sign()
 			);
 		}
 		$m = \AssociazioneSemplice\Admin\Ui::month( $last );
@@ -442,6 +442,11 @@ final class Actions {
 			\AssociazioneSemplice\MemberThrottle::add( $k[0], $k[2], $n ); // sempre, anche oltre il limite: tanti tentativi in un solo invio non devono passare senza contare
 		}
 		\AssociazioneSemplice\Audit::log( 'booking.other_member_failed', 'person', $actor_id, array( 'attempts' => $n ) );
+	}
+
+	/** Come chi paga legge un altro socio nei riepiloghi e nelle email: nome, cognome e tessera. Le ricevute hanno la sola tessera ({@see \AssociazioneSemplice\ActivityService::participant_name()}). */
+	private static function payer_label( array $member ): string {
+		return trim( $member['first_name'] . ' ' . $member['last_name'] ) . ' (socio con tessera n. ' . (string) $member['card_number'] . ')';
 	}
 
 	/** Un altro socio per cognome e tessera, o null per QUALUNQUE motivo per cui non si può prenotare (la ragione non si distingue mai). */
@@ -762,7 +767,8 @@ final class Actions {
 			$lines[] = array( $g[0] . ' ' . $g[1] . ' (ospite)', $acts->preview_cents( $act_row, MemberType::GUEST, $lists[ $k ] ) );
 		}
 		foreach ( $others as $k => $o ) {
-			$lines[] = array( 'socio con tessera n. ' . $o[1], $acts->preview_cents( $act_row, MemberType::ORDINARY, $lists[ $k ] ) );
+			$m       = self::other_member_base( $o[0], $o[1], $aid ); // chi paga legge nome e cognome con la tessera; se non lo si riconosce resta quanto scritto
+			$lines[] = array( $m ? self::payer_label( $m ) : 'socio con tessera n. ' . $o[1], $acts->preview_cents( $act_row, MemberType::ORDINARY, $lists[ $k ] ) );
 		}
 		$total = array_sum( array_column( $lines, 1 ) );
 		if ( $preview ) {
@@ -837,7 +843,7 @@ final class Actions {
 		}
 		foreach ( $other_ids as $oid ) {
 			$o       = Plugin::people()->get( (int) $oid );
-			$names[] = ( $o ? trim( $o['first_name'] . ' ' . $o['last_name'] ) . ' (' : '' ) . 'socio con tessera n. ' . ( $other_cards[ (int) $oid ] ?? '' ) . ( $o ? ')' : '' ); // chi paga ha il riepilogo con nome e cognome; le ricevute restano con la sola tessera
+			$names[] = $o ? self::payer_label( $o ) : 'socio con tessera n. ' . ( $other_cards[ (int) $oid ] ?? '' ); // chi paga ha il riepilogo con nome e cognome; le ricevute restano con la sola tessera
 		}
 		$sign = '' !== $assoc ? "\n\n—\n" . $assoc : '';
 		$to   = \AssociazioneSemplice\Reminders::recipient( $actor );
@@ -992,7 +998,7 @@ final class Actions {
 		$what = self::booking_words( $session );
 		$who  = Plugin::people()->get( (int) $b['booked_by'] );
 		$to   = $who ? \AssociazioneSemplice\Reminders::recipient( $who ) : null;
-		$ref  = 'la prenotazione per il socio con tessera n. ' . (string) $actor['card_number'] . ', «' . $what[0] . '» del ' . $what[1];
+		$ref  = 'la prenotazione per ' . self::payer_label( $actor ) . ', «' . $what[0] . '» del ' . $what[1];
 		if ( $to ) {
 			\AssociazioneSemplice\Texts::mail(
 				$to['email'],
