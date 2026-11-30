@@ -8,9 +8,11 @@ use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 
 // Corsi a lezioni effettive (passo C4, dal plugin CourseMonths). Lunedì e mercoledì, 10,00 € a lezione. Dati inventati.
 
@@ -81,6 +83,16 @@ it('nei dovuti il mese di un corso a lezioni dice quante lezioni', function (): 
         $label = collect(app(ActivityDues::class)->dues([$this->anna->id]))->firstWhere('key', 'm:'.$this->yoga->id.':'.$this->anna->id.':2026-03')['label'] ?? '';
         expect($label)->toContain('marzo 2026 (9 lezioni)');
     });
+});
+
+it('dal giorno 1 il mese in corso risulta fissato anche senza incassi', function (): void {
+    $pilates = $this->orgContext()->run($this->org->id, fn () => app(ActivityService::class)->save(null, ['name' => 'Pilates', 'kind' => 'course',
+        'social_year' => app(MembershipService::class)->socialYearLabel(), 'billing' => 'lessons', 'fee_cents' => 1000, 'weekdays' => [2, 4]]));
+    $op = $this->createUser('op@example.com', twoFactor: true);
+    $this->addOperator($this->org, $op, OrgRole::Owner);
+
+    $this->actingAs($op)->get("/gestionale/attivita/{$pilates->id}")->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('activity.months_card.0.month', '2026-03')->where('activity.months_card.0.fixed', true));
 });
 
 it('senza importo si incassa quanto manca nel mese, non il prezzo di una lezione', function (): void {

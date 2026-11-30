@@ -12,6 +12,9 @@ interface YearCloseNote
 {
     public const TAG = 'contabilita.year_close_notes';
 
-    /** @return list<string> */
+    /** @return list<string> avvisi informativi (in giallo) */
     public function notes(int $year, string $startsOn, string $endsOn): array;
+
+    /** @return list<string> i motivi per cui l'anno non si chiude (in rosso; il blocco vero resta il listener di FiscalYearClosed) */
+    public function blockers(int $year): array;
 }

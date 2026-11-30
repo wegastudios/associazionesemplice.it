@@ -158,6 +158,11 @@ final readonly class ActivitiesController
             if (! in_array($m, $this->activities->year($a)['months'], true)) {
                 continue;
             }
+            // Dal giorno 1 il mese in corso è fissato (regola: «le lezioni del mese si fissano al primo incasso o il giorno 1»),
+            // anche se nessuno ha ancora pagato: alla prima lettura del mese si fissa.
+            if ($m === now('Europe/Rome')->format('Y-m') && is_string($a->getKey())) {
+                $cm->dates($a, $m);
+            }
             $fixed = $cm->fixed($a, $m);
             $n = count($fixed ?? $cm->live($a, $m));
             $out[] = ['month' => $m, 'label' => ucfirst(ActivityService::monthLabel($m)), 'lessons' => $n.($n === 1 ? ' lezione' : ' lezioni'),
@@ -472,7 +477,8 @@ final readonly class ActivitiesController
                 $balance = $this->credits->balance($s['person_id']);
                 foreach ($this->courseCoins->payable([$s['person_id']], $s['person_id']) as $m) {
                     if ($m['activity_id'] === $activity->id) {
-                        $coinMonths[$s['person_id']][] = ['month' => $m['month'], 'label' => 'Paga '.ActivityService::monthLabel($m['month']).' con '.$name->n($m['credits']).' (saldo '.$balance.')'];
+                        $coinMonths[$s['person_id']][] = ['month' => $m['month'], 'label' => 'Paga '.ActivityService::monthLabel($m['month']).' con '.$name->n($m['credits']).' (saldo '.$balance.')',
+                            'confirm' => 'Pagare '.ActivityService::monthLabel($m['month']).' di '.$s['name'].' con '.$name->n($m['credits']).'?'];
                     }
                 }
             }

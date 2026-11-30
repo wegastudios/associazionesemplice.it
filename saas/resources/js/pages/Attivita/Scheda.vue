@@ -53,7 +53,7 @@ const removeTrial = (t) => window.confirm(`Togliere la prova del ${t.label} di $
 const approveRequest = (r) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/approva`, {}, { preserveScroll: true });
 const approveGroup = (g) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/gruppo/${g}/approva`, {}, { preserveScroll: true });
 const rejectRequest = (r) => window.confirm(`Rifiutare la richiesta di ${r.name}? Chi l'ha fatta riceve un'email.`) && router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/rifiuta`, {}, { preserveScroll: true });
-const payCoins = (e, c) => router.post('/gestionale/crediti/mese', { activity_id: props.activity.id, person_id: e.person_id, payer_id: e.person_id, month: c.month }, { preserveScroll: true });
+const payCoins = (e, c) => window.confirm(c.confirm) && router.post('/gestionale/crediti/mese', { activity_id: props.activity.id, person_id: e.person_id, payer_id: e.person_id, month: c.month }, { preserveScroll: true });
 // Date delle lezioni: una lezione aperta alla volta, con motivo e avviso agli iscritti.
 const lessonOpen = ref(null);
 const lessonForm = useForm({ date: '', note: '', notify: true, following: false, new_date: '', new_start: '', new_end: '' });

@@ -47,7 +47,16 @@ final readonly class FundYearClose implements YearCloseNote
     /** Prima di chiudere l'anno: il blocco dei fondi da rimborsare e l'avviso sulla moneta rimasta (passo E4/E6). */
     public function notes(int $year, string $startsOn, string $endsOn): array
     {
-        return array_values(array_filter([$this->blocker($year), $this->coinsNotice()], is_string(...)));
+        $coins = $this->coinsNotice();
+
+        return $coins === null ? [] : [$coins];
+    }
+
+    public function blockers(int $year): array
+    {
+        $why = $this->blocker($year);
+
+        return $why === null ? [] : [$why];
     }
 
     /** Il motivo per cui l'anno non si chiude, o null. */

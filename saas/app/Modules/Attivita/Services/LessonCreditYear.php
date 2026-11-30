@@ -40,6 +40,11 @@ final readonly class LessonCreditYear implements YearCloseNote
             .': quelli dei soci valgono fino alla fine del primo mese del nuovo anno fiscale, quelli di chi non è socio scadono con l\'ultimo giorno di questo anno. Scaduti, si chiudono dall\'elenco delle attività. La chiusura dell\'anno non li tocca: l\'elenco degli importi aperti entra nella fotografia dell\'anno.'];
     }
 
+    public function blockers(int $year): array
+    {
+        return []; // gli importi a favore aperti non fermano la chiusura (Q13)
+    }
+
     /** Alla chiusura: fotografa gli importi aperti delle lezioni fino all'ultimo giorno dell'anno (nuova versione). */
     public function take(FiscalYearClosed $event): void
     {
