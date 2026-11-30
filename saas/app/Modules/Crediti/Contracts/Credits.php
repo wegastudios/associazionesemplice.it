@@ -27,6 +27,13 @@ interface Credits
     /** Rimette $credits sul saldo (chi chiama garantisce di non restituire più di quanto speso). @throws CreditError */
     public function refund(string $personId, int $credits, string $label, string $refType, ?string $refId = null): string;
 
+    /**
+     * Per l'area soci: saldo, pacchetti in vendita e ultimi movimenti di un socio; null se la funzione è spenta o non è socio.
+     *
+     * @return array{plural: string, balance: int, balance_label: string, packs: bool, recent: list<array{date: string, label: string, delta: int}>}|null
+     */
+    public function summary(string $personId): ?array;
+
     /** Aggiunge $credits comprati (pacchetto). @throws CreditError */
     public function buy(string $personId, int $credits, string $label, string $refType, ?string $refId = null): string;
 }

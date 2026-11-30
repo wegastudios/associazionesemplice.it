@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-defineProps({ details: Object, enrollments: Array, receipts: Array, member: Object });
+defineProps({ details: Object, enrollments: Array, receipts: Array, member: Object, coins: { type: Object, default: null } });
 </script>
 
 <template>
@@ -23,6 +23,16 @@ defineProps({ details: Object, enrollments: Array, receipts: Array, member: Obje
                     </div>
                     <p class="mt-1 text-xs text-muted">Dovuto finora {{ e.due_label }} · versato {{ e.paid_label }}</p>
                 </li>
+            </ul>
+        </section>
+        <section v-if="coins" class="mb-6 card p-4 sm:p-5" aria-labelledby="coins">
+            <h2 id="coins" class="mb-1 text-lg font-bold">{{ coins.plural }}</h2>
+            <p class="mb-2">Saldo: <span class="text-2xl font-bold tabular-nums">{{ coins.balance_label }}</span></p>
+            <p v-if="coins.can_buy" class="mb-2"><Link href="/area/paga" class="btn btn-secondary">Ricarica</Link></p>
+            <p v-else class="mb-2 text-sm text-muted">Per ricaricare rivolgiti alla segreteria.</p>
+            <p class="mb-2 text-sm text-muted">{{ coins.plural }}: si spendono nelle attività e nelle risorse che li accettano. Dal vivo inquadra con il telefono il QR che ti mostra lo staff, poi conferma.</p>
+            <ul v-if="coins.recent.length" class="divide-y divide-line text-sm">
+                <li v-for="(m, i) in coins.recent" :key="i" class="flex justify-between gap-3 py-1"><span>{{ m.day }} · {{ m.label }}</span><span class="tabular-nums" :class="m.delta < 0 ? 'text-danger' : ''">{{ m.delta_label }}</span></li>
             </ul>
         </section>
         <section class="card p-4 sm:p-5" aria-labelledby="r">
