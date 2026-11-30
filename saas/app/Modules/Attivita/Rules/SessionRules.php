@@ -151,6 +151,7 @@ final class SessionRules
         if ($weekdays === [] || $startsOn === null) {
             return [];
         }
+
         return CourseCalendar::dates($weekdays, $startsOn, $endsOn, $from, date('Y-m-d', (int) strtotime($from.' +'.$horizonDays.' days')));
     }
 
