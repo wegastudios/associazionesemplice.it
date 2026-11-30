@@ -3,7 +3,7 @@ Contributors: wegastudios
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.28
+Stable tag: 1.3.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,18 @@ The Apple Wallet pass is built on your server and downloaded by the member: the 
 The plugin includes a copy of the Public Suffix List (https://publicsuffix.org, Mozilla Public License 2.0) to tell which domain a license covers.
 
 == Changelog ==
+
+= 1.3.29 =
+* Nuovo: attestati di partecipazione per corsi ed eventi, dal registro presenze. Hanno una soglia di presenze, le ore, una o due firme (presidente e/o responsabile), un testo con segnaposto e una riga in fondo.
+* Nuovo: firme per gli attestati, caricate dalla scheda della persona, dalle impostazioni o dall'area soci. Si sistemano da sole (margini, sfondo trasparente) e si vede l'anteprima.
+* Nuovo: «Scarica l'attestato» nell'area soci, anche per il genitore del minore.
+* Nuovo: pannello degli attestati nel registro presenze, con scarico, invio per email e «Manda a tutti quelli sopra la soglia».
+* Sicurezza: le firme sono cifrate, non compaiono mai in un indirizzo e si cancellano con l'anonimizzazione della persona. La firma del presidente e del vicepresidente la cambiano solo gli amministratori, il presidente e il vicepresidente.
+* Altro: eliminando un corso a lezioni pagato in AssoCrediti, la lezione annullata si conta una volta sola. Non si ridà la moneta già tornata né l'importo già restituito in euro, e non si perde quello ancora a favore.
+Da fare dopo l'aggiornamento:
+* Aggiorna anche Associazione Semplice alla 1.3.43.
+* Per usare gli attestati: accendili nella scheda del corso o dell'evento e carica le firme.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.3.28 =
 * Nuovo: in AssoCrediti l'associazione sceglie le regole dei corsi: pagare il mese in AssoCrediti, restituire in AssoCrediti per lezioni annullate e cancellazioni, pagamento del genitore per il figlio minorenne. Tutte accese come prima. C'è anche una bozza di regolamento da adattare.

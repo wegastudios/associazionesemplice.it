@@ -4,7 +4,7 @@ Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.42
+Stable tag: 1.3.43
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,6 +129,15 @@ The interface uses the Montserrat typeface (SIL Open Font License 1.1, copy in `
 The front-end style sheet and script (`assets/frontend.css` and `assets/frontend.js`) are shipped minified to load faster. The readable sources are in the public repository: https://github.com/wegastudios/associazionesemplice.it (folder `wordpress/associazionesemplice/assets`); the minification step is `wordpress/build.sh` with `wordpress/minify-assets.pl`.
 
 == Changelog ==
+
+= 1.3.43 =
+* Altro: eliminando un corso con «Annulla gli incassi», gli importi a favore (lezioni pagate e non tenute, comprese quelle annullate) si restituiscono come con «Restituisci».
+* Altro: nella cassa per più persone dell'area soci, un corso a lezioni lasciato senza importo propone il dovuto del mese (al netto delle lezioni annullate e di quanto già versato), non il prezzo di una lezione.
+* Altro: eliminando un corso, l'email agli iscritti dice «Corso annullato» e «il corso … è stato annullato».
+* Ottimizzazione: nel pannello da telefono la scheda della persona e le impostazioni delle comunicazioni non scorrono più di lato.
+Da fare dopo l'aggiornamento:
+* Se usi il Pro, aggiorna anche quello.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.3.42 =
 * Sicurezza: verifica in due passaggi, spenta di partenza: ognuno la accende per sé con un'app di codici e riceve 10 codici di riserva. Vale per i soci nell'area soci e per gli utenti WordPress (amministratori, segreteria, dipendenti). Con la verifica accesa, password per le applicazioni e XML-RPC sono rifiutate.

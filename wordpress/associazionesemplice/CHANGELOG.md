@@ -2,6 +2,15 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.43 – 2026-11-30
+- Altro: eliminando un corso con «Annulla gli incassi», gli importi a favore (lezioni pagate e non tenute, comprese quelle annullate) si restituiscono come con «Restituisci».
+- Altro: nella cassa per più persone dell'area soci, un corso a lezioni lasciato senza importo propone il dovuto del mese (al netto delle lezioni annullate e di quanto già versato), non il prezzo di una lezione.
+- Altro: eliminando un corso, l'email agli iscritti dice «Corso annullato» e «il corso … è stato annullato».
+- Ottimizzazione: nel pannello da telefono la scheda della persona e le impostazioni delle comunicazioni non scorrono più di lato.
+Da fare dopo l'aggiornamento:
+- Se usi il Pro, aggiorna anche quello.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.42 – 2026-11-30
 - Sicurezza: verifica in due passaggi, spenta di partenza: ognuno la accende per sé con un'app di codici e riceve 10 codici di riserva. Vale per i soci nell'area soci e per gli utenti WordPress (amministratori, segreteria, dipendenti). Con la verifica accesa, password per le applicazioni e XML-RPC sono rifiutate.
 - Sicurezza: in Limiti e soglie l'associazione può richiederla, con due scelte separate: dipendenti e segreteria, soci. Chi non l'ha accesa la attiva al primo ingresso. L'amministratore la spegne dalla scheda della persona; il socio può spegnerla anche con un codice di riserva o con un link via email.

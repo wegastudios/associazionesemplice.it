@@ -2,6 +2,18 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.29 – 2026-11-30
+- Nuovo: attestati di partecipazione per corsi ed eventi, dal registro presenze. Hanno una soglia di presenze, le ore, una o due firme (presidente e/o responsabile), un testo con segnaposto e una riga in fondo.
+- Nuovo: firme per gli attestati, caricate dalla scheda della persona, dalle impostazioni o dall'area soci. Si sistemano da sole (margini, sfondo trasparente) e si vede l'anteprima.
+- Nuovo: «Scarica l'attestato» nell'area soci, anche per il genitore del minore.
+- Nuovo: pannello degli attestati nel registro presenze, con scarico, invio per email e «Manda a tutti quelli sopra la soglia».
+- Sicurezza: le firme sono cifrate, non compaiono mai in un indirizzo e si cancellano con l'anonimizzazione della persona. La firma del presidente e del vicepresidente la cambiano solo gli amministratori, il presidente e il vicepresidente.
+- Altro: eliminando un corso a lezioni pagato in AssoCrediti, la lezione annullata si conta una volta sola. Non si ridà la moneta già tornata né l'importo già restituito in euro, e non si perde quello ancora a favore.
+Da fare dopo l'aggiornamento:
+- Aggiorna anche Associazione Semplice alla 1.3.43.
+- Per usare gli attestati: accendili nella scheda del corso o dell'evento e carica le firme.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.28 – 2026-11-30
 - Nuovo: in AssoCrediti l'associazione sceglie le regole dei corsi: pagare il mese in AssoCrediti, restituire in AssoCrediti per lezioni annullate e cancellazioni, pagamento del genitore per il figlio minorenne. Tutte accese come prima. C'è anche una bozza di regolamento da adattare.
 - Nuovo: per i mesi pagati in AssoCrediti la quota dell'istruttore si accantona in AssoCrediti. Il fondo mostra due saldi; gli AssoCrediti si convertono in euro (la cifra la scrive la segreteria) o si accreditano al volontario socio.
