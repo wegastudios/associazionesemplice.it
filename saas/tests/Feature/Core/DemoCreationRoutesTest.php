@@ -46,7 +46,7 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/crediti/mese',
     ];
     $children = [
-        'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
+        'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
         'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso',
     ];

@@ -14,6 +14,7 @@ use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
+use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -47,6 +48,7 @@ final readonly class ActivitiesController
         private OrgFiscal $fiscal,
         private TrialService $trials,
         private CourseRequestService $courseRequests,
+        private LessonExceptionService $lessons,
         private Credits $credits,
         private CourseCoins $courseCoins,
     ) {}
@@ -88,6 +90,51 @@ final readonly class ActivitiesController
 
             return back()->with('status', $warning === '' ? 'Prova registrata.' : 'Prova registrata. '.$warning);
         });
+    }
+
+    /** «Annulla solo questa lezione» / «Annulla questa lezione e le successive». */
+    public function cancelLesson(Request $request, string $activity): RedirectResponse
+    {
+        $data = Input::of($request->validate(['date' => ['required', 'date_format:Y-m-d'], 'following' => ['boolean'], 'note' => ['nullable', 'string', 'max:190'], 'notify' => ['boolean']]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($activity, $data, $user): RedirectResponse {
+            $following = Input::bool($data, 'following', false);
+            $r = $this->lessons->cancel($activity, Input::string($data, 'date'), $following, Input::optionalString($data, 'note'), Input::bool($data, 'notify', false), is_string($user) ? $user : null);
+            $msg = $following
+                ? $r['cancelled'].($r['cancelled'] === 1 ? ' lezione annullata' : ' lezioni annullate').' (questa e le successive; le passate restano).'
+                : 'Lezione annullata.';
+
+            return back()->with('status', $msg.self::noticeText($r['notified']));
+        });
+    }
+
+    /** «Sposta a … dalle … alle …». */
+    public function moveLesson(Request $request, string $activity): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'date' => ['required', 'date_format:Y-m-d'], 'new_date' => ['nullable', 'string', 'max:10'], 'new_start' => ['nullable', 'string', 'max:5'],
+            'new_end' => ['nullable', 'string', 'max:5'], 'note' => ['nullable', 'string', 'max:190'], 'notify' => ['boolean'],
+        ]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($activity, $data, $user): RedirectResponse {
+            $new = Input::optionalString($data, 'new_date') ?? '';
+            $r = $this->lessons->move($activity, Input::string($data, 'date'), $new, Input::optionalString($data, 'new_start'), Input::optionalString($data, 'new_end'),
+                Input::optionalString($data, 'note'), Input::bool($data, 'notify', false), is_string($user) ? $user : null);
+
+            return back()->with('status', 'Lezione spostata al '.date('d/m/Y', (int) strtotime($new)).'.'.self::noticeText($r['notified']));
+        });
+    }
+
+    public function restoreLesson(string $activity, string $exception): RedirectResponse
+    {
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->lessons->restore($activity, $exception), 'Lezione ripristinata.'));
+    }
+
+    private static function noticeText(?int $notified): string
+    {
+        return $notified === null ? '' : ' Avviso inviato agli iscritti ('.$notified.').';
     }
 
     public function removeTrial(string $activity, string $trial): RedirectResponse
@@ -306,6 +353,7 @@ final readonly class ActivitiesController
                 'first_month' => $activity->first_month,
                 'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
                 'requests' => $activity->kind === ActivityKind::Course ? $this->courseRequests->waiting($activity->id) : [],
+                'lessons_card' => $this->lessons->card($activity),
                 'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => ActivityService::monthLabel($m)], $year['months'] ?? []),
                 'totals' => [
                     'income' => Money::format($totals['income']),

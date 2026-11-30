@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
+use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\ConnectionInterface;
@@ -163,7 +164,7 @@ final readonly class ActivityOccupancyService implements ActivityOccupancy
         foreach ($q->get(['id', 'name', 'weekdays', 'starts_on', 'ends_on']) as $a) {
             $weekdays = array_values(array_map('intval', array_filter(explode(',', trim(self::text($a->weekdays), '{}')), 'is_numeric')));
             $ends = $a->ends_on === null ? null : substr(self::text($a->ends_on), 0, 10);
-            foreach (SessionRules::courseDays($weekdays, substr(self::text($a->starts_on), 0, 10), $ends, $first, self::COURSE_HORIZON_DAYS) as $day) {
+            foreach (SessionRules::courseDays($weekdays, substr(self::text($a->starts_on), 0, 10), $ends, $first, self::COURSE_HORIZON_DAYS, LessonException::forActivity(self::text($a->id))) as $day) {
                 if ($day <= $last) {
                     [$f, $t] = SessionRules::slot($day, null, null);
                     $out[] = ['id' => self::text($a->id), 'activity_id' => self::text($a->id), 'from' => $f, 'to' => $t, 'label' => self::text($a->name)];

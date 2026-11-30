@@ -54,6 +54,15 @@ const approveRequest = (r) => router.post(`/gestionale/attivita/${props.activity
 const approveGroup = (g) => router.post(`/gestionale/attivita/${props.activity.id}/richieste/gruppo/${g}/approva`, {}, { preserveScroll: true });
 const rejectRequest = (r) => window.confirm(`Rifiutare la richiesta di ${r.name}? Chi l'ha fatta riceve un'email.`) && router.post(`/gestionale/attivita/${props.activity.id}/richieste/${r.id}/rifiuta`, {}, { preserveScroll: true });
 const payCoins = (e, c) => router.post('/gestionale/crediti/mese', { activity_id: props.activity.id, person_id: e.person_id, payer_id: e.person_id, month: c.month }, { preserveScroll: true });
+// Date delle lezioni: una lezione aperta alla volta, con motivo e avviso agli iscritti.
+const lessonOpen = ref(null);
+const lessonForm = useForm({ date: '', note: '', notify: true, following: false, new_date: '', new_start: '', new_end: '' });
+const openLesson = (d) => { lessonOpen.value = d; lessonForm.reset(); lessonForm.date = d; };
+const cancelLesson = (following) => { lessonForm.following = following; lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/annulla`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } }); };
+const moveLesson = () => lessonForm.post(`/gestionale/attivita/${props.activity.id}/lezioni/sposta`, { preserveScroll: true, onSuccess: () => { lessonOpen.value = null; } });
+const restoreLesson = (c) => router.delete(`/gestionale/attivita/${props.activity.id}/lezioni/${c.id}`, { preserveScroll: true });
+const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT');
 const unenroll = (e) => window.confirm(`Chiudere l'iscrizione di ${e.name ?? 'questa persona'}? I pagamenti già registrati restano in prima nota.`) && router.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${e.person_id}/chiudi`, {}, { preserveScroll: true });
 
 const paying = ref(null);
@@ -281,6 +290,42 @@ const label = 'space-y-1 text-sm';
                         </li>
                     </template>
                 </ul>
+            </section>
+
+            <section v-if="activity.kind === 'course' && activity.lessons_card" class="mt-6 card p-4 sm:p-5" aria-labelledby="lessons-title">
+                <h2 id="lessons-title" class="mb-1 text-lg font-bold">Date delle lezioni</h2>
+                <p class="mb-3 text-sm text-muted">Annulla una lezione (festività, maltempo) o spostala a un altro giorno: il calendario, le presenze e i promemoria seguono. I contributi non cambiano.</p>
+                <p v-if="!activity.lessons_card.lessons.length" class="text-sm text-muted">Nessuna lezione nei prossimi 60 giorni.</p>
+                <ul class="divide-y divide-line text-sm">
+                    <li v-for="d in activity.lessons_card.lessons" :key="d" class="py-2">
+                        <div class="flex flex-wrap items-center gap-3"><span class="font-semibold first-letter:uppercase">{{ dayLabel(d) }}</span>
+                            <button v-if="canEdit && lessonOpen !== d" type="button" class="ml-auto text-accent hover:underline" @click="openLesson(d)">Annulla o sposta</button></div>
+                        <div v-if="lessonOpen === d" class="mt-2 grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-2">
+                            <label :class="label"><span class="font-semibold">Motivo (facoltativo)</span><input v-model="lessonForm.note" maxlength="190" :class="field" /></label>
+                            <label class="flex items-center gap-2 self-end"><input v-model="lessonForm.notify" type="checkbox" /> avvisa gli iscritti</label>
+                            <div class="flex flex-wrap gap-2 sm:col-span-2">
+                                <button type="button" class="btn btn-secondary" :disabled="lessonForm.processing" @click="cancelLesson(false)">Annulla solo questa lezione</button>
+                                <button type="button" class="btn btn-secondary" :disabled="lessonForm.processing" @click="cancelLesson(true)">Annulla questa lezione e le successive</button>
+                            </div>
+                            <div class="flex flex-wrap items-end gap-2 sm:col-span-2">
+                                <label :class="label"><span class="font-semibold">Sposta a</span><input v-model="lessonForm.new_date" type="date" :class="field" /></label>
+                                <label :class="label"><span class="font-semibold">dalle</span><input v-model="lessonForm.new_start" type="time" :class="field" /></label>
+                                <label :class="label"><span class="font-semibold">alle</span><input v-model="lessonForm.new_end" type="time" :class="field" /></label>
+                                <button type="button" class="btn btn-secondary" :disabled="!lessonForm.new_date || lessonForm.processing" @click="moveLesson">Sposta</button>
+                                <button type="button" class="btn btn-ghost" @click="lessonOpen = null">Chiudi</button>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+                <template v-if="activity.lessons_card.changed.length">
+                    <h3 class="mt-4 mb-1 font-bold">Lezioni cambiate</h3>
+                    <ul class="divide-y divide-line text-sm">
+                        <li v-for="c in activity.lessons_card.changed" :key="c.id" class="flex flex-wrap items-center gap-3 py-2">
+                            <span>{{ shortDay(c.date) }}<template v-if="c.action === 'move'"> → spostata al {{ shortDay(c.new_date) }}</template><template v-else> — annullata</template><template v-if="c.note"> ({{ c.note }})</template></span>
+                            <button v-if="canEdit" type="button" class="ml-auto text-accent hover:underline" @click="restoreLesson(c)">Ripristina</button>
+                        </li>
+                    </ul>
+                </template>
             </section>
 
             <section v-if="activity.kind === 'course' && (activity.trial_days > 0 || activity.trials.length)" class="mt-6 card p-4 sm:p-5" aria-labelledby="trials-title">

@@ -46,11 +46,12 @@ final class SessionRules
      * Le lezioni di un corso tra $from e $to: i giorni della settimana del corso, dentro il periodo del corso.
      *
      * @param  list<int>  $weekdays
+     * @param  list<array{date: string, action: string, new_date: string|null}>  $exceptions
      * @return list<string> in ordine
      */
-    public static function lessonDates(array $weekdays, string $courseFrom, string $courseTo, string $from, string $to): array
+    public static function lessonDates(array $weekdays, string $courseFrom, string $courseTo, string $from, string $to, array $exceptions = []): array
     {
-        return CourseCalendar::dates($weekdays, $courseFrom, $courseTo, $from, $to);
+        return CourseCalendar::dates($weekdays, $courseFrom, $courseTo, $from, $to, $exceptions);
     }
 
     /**
@@ -144,15 +145,16 @@ final class SessionRules
      * fine del corso, da $from per al massimo $horizonDays giorni. Un corso senza data di inizio non occupa niente.
      *
      * @param  list<int>  $weekdays  1 = lunedì … 7 = domenica
+     * @param  list<array{date: string, action: string, new_date: string|null}>  $exceptions
      * @return list<string>
      */
-    public static function courseDays(array $weekdays, ?string $startsOn, ?string $endsOn, string $from, int $horizonDays = 370): array
+    public static function courseDays(array $weekdays, ?string $startsOn, ?string $endsOn, string $from, int $horizonDays = 370, array $exceptions = []): array
     {
         if ($weekdays === [] || $startsOn === null) {
             return [];
         }
 
-        return CourseCalendar::dates($weekdays, $startsOn, $endsOn, $from, date('Y-m-d', (int) strtotime($from.' +'.$horizonDays.' days')));
+        return CourseCalendar::dates($weekdays, $startsOn, $endsOn, $from, date('Y-m-d', (int) strtotime($from.' +'.$horizonDays.' days')), $exceptions);
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\ActivityRules;
 use App\Modules\Attivita\Rules\PaymentCalc;
@@ -481,7 +482,7 @@ final readonly class ActivityService implements Activities
             }
         }
         if ($activity->kind === ActivityKind::Course) {
-            foreach (SessionRules::courseDays($activity->weekdays, $activity->starts_on?->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today) as $day) {
+            foreach (SessionRules::courseDays($activity->weekdays, $activity->starts_on?->format('Y-m-d'), $activity->ends_on?->format('Y-m-d'), $today, 370, LessonException::forActivity($activity->id)) as $day) {
                 [$from, $to] = SessionRules::slot($day, null, null);
                 $out[] = [$from, $to, date('d/m/Y', (int) strtotime($day)).' (giorno intero)'];
             }
