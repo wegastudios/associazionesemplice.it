@@ -113,7 +113,7 @@ Db::$today_fake = '2031-05-13';
 // ---------- Area soci: chi è iscritto da un altro socio e chi ha iscritto ----------
 wp_set_current_user( $cg_buid );
 $cg_sb = \AssociazioneSemplice\Frontend\Views::section_activities( $cg_peo->get( $cg_booker ) );
-asem_ok( false !== strpos( $cg_sb, 'Iscrizioni ai corsi fatte per altri soci' ) && false !== strpos( $cg_sb, 'socio con tessera n. 8102' ) && false === strpos( $cg_sb, 'Gino' ), 'corsi di gruppo: chi ha iscritto vede l\'iscrizione fatta per l\'altro socio, senza il nome' );
+asem_ok( false !== strpos( $cg_sb, 'Iscrizioni ai corsi fatte per altri soci' ) && false !== strpos( $cg_sb, 'Gino Iscritto (socio con tessera n. 8102)' ), 'corsi di gruppo: chi ha iscritto vede l\'iscrizione fatta per l\'altro socio, con nome, cognome e tessera' );
 asem_ok( null !== asem_throws( function () use ( $cg_c ) {
 	Actions::do_course_leave( array( 'activity_id' => $cg_c ) );
 } ), 'corsi di gruppo: chi si è iscritto da sé non si ritira dall\'area soci (lo fa la segreteria)' );

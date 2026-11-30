@@ -823,7 +823,7 @@ final class Actions {
 		return count( $ids ) > 1 ? 'Prenotazioni registrate per ' . count( $ids ) . ' persone.' : 'Prenotazione registrata.';
 	}
 
-	/** Email dopo una prenotazione di gruppo: riepilogo a chi prenota (gli altri soci solo con il numero di tessera) e avviso a ogni altro socio prenotato. */
+	/** Email dopo una prenotazione di gruppo: riepilogo a chi prenota (gli altri soci con nome, cognome e numero di tessera) e avviso a ogni altro socio prenotato. */
 	private static function book_group_mails( array $actor, array $session, ?array $activity, array $own_ids, array $other_ids, array $other_cards ): void {
 		$assoc = (string) \AssociazioneSemplice\Settings::get( 'association_name' );
 		$title = $activity ? (string) $activity['name'] : 'evento';
@@ -836,7 +836,8 @@ final class Actions {
 			}
 		}
 		foreach ( $other_ids as $oid ) {
-			$names[] = 'socio con tessera n. ' . ( $other_cards[ (int) $oid ] ?? '' ); // mai nome e cognome dal database
+			$o       = Plugin::people()->get( (int) $oid );
+			$names[] = ( $o ? trim( $o['first_name'] . ' ' . $o['last_name'] ) . ' (' : '' ) . 'socio con tessera n. ' . ( $other_cards[ (int) $oid ] ?? '' ) . ( $o ? ')' : '' ); // chi paga ha il riepilogo con nome e cognome; le ricevute restano con la sola tessera
 		}
 		$sign = '' !== $assoc ? "\n\n—\n" . $assoc : '';
 		$to   = \AssociazioneSemplice\Reminders::recipient( $actor );
