@@ -72,6 +72,16 @@ final readonly class AttivitaDataExport implements DataExport
         }
         $files['attivita/prove.csv'] = Csv::build(['Attività', 'Giorno della prova', 'Persona', 'Avviso assicurazione (non soci)'], $rows);
 
+        // Lezioni dei corsi annullate o spostate.
+        $rows = [];
+        $actions = ['cancel' => 'annullata', 'move' => 'spostata', 'keep' => 'tenuta nonostante il giorno festivo'];
+        foreach ($c->table('app.lesson_exceptions as e')->join('app.activities as a', 'a.id', '=', 'e.activity_id')->orderBy('e.lesson_date')->orderBy('a.name')
+            ->get(['a.name', 'e.lesson_date', 'e.action', 'e.new_date', 'e.new_start', 'e.new_end', 'e.note']) as $e) {
+            $rows[] = [$s($e->name ?? ''), substr($s($e->lesson_date ?? ''), 0, 10), $actions[$s($e->action ?? '')] ?? '', substr($s($e->new_date ?? ''), 0, 10),
+                substr($s($e->new_start ?? ''), 0, 5), substr($s($e->new_end ?? ''), 0, 5), $s($e->note ?? '')];
+        }
+        $files['attivita/lezioni-cambiate.csv'] = Csv::build(['Corso', 'Lezione', 'Cambio', 'Nuova data', 'Dalle', 'Alle', 'Motivo'], $rows);
+
         // Richieste di iscrizione ai corsi dall'area soci, con chi le ha fatte per altre persone.
         $rows = [];
         $states = ['waiting' => 'in attesa', 'approved' => 'approvata', 'rejected' => 'rifiutata'];
