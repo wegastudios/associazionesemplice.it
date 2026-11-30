@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Core\Contracts\Input;
@@ -59,7 +60,22 @@ final readonly class YearsController
                 'version' => $v['version'], 'date' => date('d/m/Y H:i', (int) strtotime($v['created_at'])), 'superseded' => $v['superseded'],
             ], $this->statements->versions($year)),
             'canClose' => $request->user()?->can('accounting.close') ?? false,
+            // Avvisi informativi dei moduli prima di chiudere (non bloccano).
+            'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);
+    }
+
+    /** @return list<string> gli avvisi dei moduli prima di chiudere l'anno */
+    private static function closeNotes(int $year, string $from, string $to): array
+    {
+        $out = [];
+        foreach (app()->tagged(YearCloseNote::TAG) as $n) {
+            if ($n instanceof YearCloseNote) {
+                $out = [...$out, ...$n->notes($year, $from, $to)];
+            }
+        }
+
+        return $out;
     }
 
     public function close(int $year): RedirectResponse

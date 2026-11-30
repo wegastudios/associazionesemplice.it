@@ -219,6 +219,20 @@ final readonly class ActivitiesController
         });
     }
 
+    /** Chiude gli importi a favore scaduti: restano all'associazione. Serve la spunta di conferma. */
+    public function closeExpiredCredits(Request $request): RedirectResponse
+    {
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Spunta la conferma per chiudere gli importi scaduti.']);
+
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($user): RedirectResponse {
+            [$n, $cents] = app(LessonCreditService::class)->closeExpired(is_string($user) ? $user : null);
+
+            return back()->with('status', $n === 0 ? 'Nessun importo scaduto da chiudere.' : ($n === 1 ? '1 importo scaduto chiuso' : $n.' importi scaduti chiusi').' ('.Money::format($cents).'): restano all\'associazione come contributo per le attività dell\'associazione.');
+        });
+    }
+
     /** «Ricalcola <Mese Anno>»: rifà le lezioni del mese con il calendario di adesso, finché nessuno ha versato. */
     public function recalcMonth(string $activity, string $month): RedirectResponse
     {
@@ -271,6 +285,9 @@ final readonly class ActivitiesController
             // Giorni senza lezioni dell'associazione (patrono e chiusure in vigore oggi).
             'red' => $this->redSettings(),
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            // Importi a favore scaduti da chiudere (C6): solo con i corsi a lezioni accesi e per chi gestisce i corsi.
+            'expired' => config('saas.lessons_billing.enabled') === true && ($request->user()?->can('courses.manage') ?? false)
+                ? array_map(static fn (array $r): string => $r['label'], app(LessonCreditService::class)->expiredOpen()) : [],
         ]);
     }
 

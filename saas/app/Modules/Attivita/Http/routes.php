@@ -39,6 +39,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/{activity}/lezioni/sposta', [ActivitiesController::class, 'moveLesson'])->whereUuid('activity')->name('activities.lessons.move');
         Route::post('/attivita/{activity}/a-favore/{credit}/recupero', [ActivitiesController::class, 'setMakeup'])->whereUuid(['activity', 'credit'])->name('activities.credits.makeup');
         Route::delete('/attivita/{activity}/a-favore/{credit}/recupero', [ActivitiesController::class, 'clearMakeup'])->whereUuid(['activity', 'credit'])->name('activities.credits.makeup.clear');
+        Route::post('/attivita/a-favore/scaduti/chiudi', [ActivitiesController::class, 'closeExpiredCredits'])->name('activities.credits.close-expired');
         Route::post('/attivita/{activity}/mesi/{month}/ricalcola', [ActivitiesController::class, 'recalcMonth'])->whereUuid('activity')->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('activities.months.recalc');
         Route::post('/attivita/{activity}/lezioni/tieni', [ActivitiesController::class, 'keepLesson'])->whereUuid('activity')->name('activities.lessons.keep');
         Route::delete('/attivita/{activity}/lezioni/{exception}', [ActivitiesController::class, 'restoreLesson'])->whereUuid(['activity', 'exception'])->name('activities.lessons.restore');

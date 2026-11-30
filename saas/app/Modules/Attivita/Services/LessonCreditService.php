@@ -46,8 +46,8 @@ final readonly class LessonCreditService
     ) {}
 
     /**
-     * Dopo un cambio della lezione del $date: se è annullata in un mese fissato nascono le righe (e l'email a chi aveva
-     * pagato); se è stata rimessa, spostata o tenuta, le righe aperte e mai usate di quella data si tolgono.
+     * Dopo un cambio della lezione del $date: se è annullata in un mese fissato nascono le righe e un'email a ogni iscritto
+     * per cui la lezione contava (Q4: anche a chi non ha ancora pagato); se è stata rimessa, spostata o tenuta, le righe aperte e mai usate di quella data si tolgono.
      */
     public function sync(Activity $a, string $date): void
     {
@@ -87,8 +87,8 @@ final readonly class LessonCreditService
                 'org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(), 'activity_id' => $a->id, 'person_id' => $personId,
                 'month' => $month, 'lesson_date' => $date, 'cents' => $price, 'expires_on' => $this->expiresOn($personId, $date),
             ]);
-            if ($inserted === 1 && ($paid[$personId][$month] ?? 0) > 0) {
-                $this->mailCancelled($a, $personId, $date, $month);
+            if ($inserted === 1) {
+                $this->mailCancelled($a, $personId, $date, ($paid[$personId][$month] ?? 0) > 0, $price);
             }
         }
     }
@@ -290,6 +290,163 @@ final readonly class LessonCreditService
         });
     }
 
+    /**
+     * Gli importi a favore scaduti e ancora aperti, di tutti i corsi (anche di anni già chiusi), con quanto resta.
+     *
+     * @return list<array{id: string, activity_id: string, label: string, person_id: string, cents: int}>
+     */
+    public function expiredOpen(): array
+    {
+        $today = now('Europe/Rome')->toDateString();
+        $out = [];
+        foreach ($this->connection()->table('app.lesson_credits as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')->join('app.people as p', 'p.id', '=', 'c.person_id')
+            ->whereNull('c.closed_at')->where('c.status', 'open')->where('c.expires_on', '<', $today)->orderBy('c.lesson_date')
+            ->get(['c.id', 'c.activity_id', 'c.person_id', 'c.lesson_date', 'a.name', 'p.first_name', 'p.last_name']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): string => is_string($v[$k] ?? null) ? $v[$k] : '';
+            $a = Activity::query()->find($s('activity_id'));
+            if (! $a instanceof Activity) {
+                continue;
+            }
+            $c = null;
+            foreach ($this->credits($a->id, $s('person_id')) as $x) {
+                if ($x['id'] === $s('id')) {
+                    $c = $x;
+                }
+            }
+            $left = $c === null ? 0 : $this->available($a, $c);
+            if ($left <= 0) {
+                continue; // nessun versamento in più: la lezione è solo uscita dal dovuto, non c'è niente da chiudere
+            }
+            $out[] = ['id' => $s('id'), 'activity_id' => $a->id, 'person_id' => $s('person_id'), 'cents' => $left,
+                'label' => trim($s('first_name').' '.$s('last_name')).' · '.$s('name').' · lezione del '.date('d/m/Y', (int) strtotime($s('lesson_date'))).' · '.Money::format($left)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Gli importi ancora aperti (non chiusi, con qualcosa a favore) delle lezioni fino a $until: per la chiusura dell'anno.
+     *
+     * @return list<array{credit_id: string, activity_id: string, person_id: string, lesson_date: string, cents: int, expires_on: string, member: bool}>
+     */
+    public function openUntil(string $until): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.lesson_credits')->whereNull('closed_at')->where('status', 'open')->where('lesson_date', '<=', $until)
+            ->distinct()->pluck('activity_id') as $id) {
+            $a = Activity::query()->find(is_string($id) ? $id : '');
+            if (! $a instanceof Activity) {
+                continue;
+            }
+            foreach ($this->credits($a->id) as $c) {
+                $left = $c['closed'] || $c['status'] !== 'open' || $c['lesson_date'] > $until ? 0 : $this->available($a, $c);
+                if ($left > 0) {
+                    $type = $this->connection()->table('app.people')->where('id', $c['person_id'])->value('type');
+                    $out[] = ['credit_id' => $c['id'], 'activity_id' => $a->id, 'person_id' => $c['person_id'], 'lesson_date' => $c['lesson_date'], 'cents' => $left,
+                        'expires_on' => $c['expires_on'], 'member' => is_string($type) && MemberType::tryFrom($type)?->isMember() === true];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Chiude gli importi scaduti: restano all'associazione come contributo per le attività. Nessuna scrittura in prima nota
+     * (l'incasso c'era già): si segna solo quanto è scaduto. Restituisce [righe, centesimi].
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function closeExpired(?string $userId): array
+    {
+        $n = 0;
+        $total = 0;
+        foreach ($this->expiredOpen() as $r) {
+            $this->connection()->table('app.lesson_credits')->where('id', $r['id'])->whereNull('closed_at')->increment('expired_cents', $r['cents'], [
+                'closed_at' => now(), 'closed_by' => $userId, 'note' => 'scaduto: contributo per le attività dell\'associazione',
+            ]);
+            $this->audit->record('course.credit_expired', 'app.activities', $r['activity_id'], ['cents' => $r['cents']]);
+            $n++;
+            $total += $r['cents'];
+        }
+
+        return [$n, $total];
+    }
+
+    /** Avviso 30 giorni prima della scadenza, una volta sola per riga, a chi ha ancora qualcosa a favore. Restituisce gli avvisi. */
+    public function expiryNotices(string $today, bool $send = true): int
+    {
+        $limit = date('Y-m-d', (int) strtotime($today.' +30 days'));
+        $n = 0;
+        foreach ($this->connection()->table('app.lesson_credits')->whereNull('closed_at')->whereNull('notified_at')->where('status', 'open')
+            ->where('expires_on', '>=', $today)->where('expires_on', '<=', $limit)->get(['id', 'activity_id', 'person_id']) as $r) {
+            $v = get_object_vars($r);
+            $a = Activity::query()->find(is_string($v['activity_id'] ?? null) ? $v['activity_id'] : '');
+            if (! $a instanceof Activity) {
+                continue;
+            }
+            $c = null;
+            foreach ($this->credits($a->id, is_string($v['person_id'] ?? null) ? $v['person_id'] : '') as $x) {
+                if ($x['id'] === ($v['id'] ?? null)) {
+                    $c = $x;
+                }
+            }
+            $left = $c === null ? 0 : $this->available($a, $c);
+            if ($c === null || $left <= 0) {
+                continue;
+            }
+            if ($send) {
+                [$to, $for] = $this->recipient($c['person_id']);
+                if ($to !== null) {
+                    $who = $for === null ? 'hai '.Money::format($left).' a favore' : 'ci sono '.Money::format($left).' a favore di '.$for;
+                    $this->notify($to, 'Importo a favore in scadenza: '.$a->name, 'per la lezione di «'.$a->name.'» del '.date('d/m/Y', (int) strtotime($c['lesson_date'])).' '.$who
+                        .' fino al '.date('d/m/Y', (int) strtotime($c['expires_on'])).'. Si scalano dal prossimo rinnovo del corso; senza rinnovo, si può chiedere alla segreteria la restituzione entro quella data. Dopo, restano all\'associazione come contributo per le attività dell\'associazione.');
+                }
+                $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->update(['notified_at' => now()]);
+            }
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /**
+     * A chi scrivere per una persona: la sua email; senza, il tutore (minore) o il socio ospitante (ospite), con il nome.
+     *
+     * @return array{0: array{email: string, first_name: string}|null, 1: string|null}
+     */
+    private function recipient(string $personId): array
+    {
+        $p = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'last_name', 'email', 'host_person_id']);
+        $v = $p === null ? [] : get_object_vars($p);
+        $s = static fn (array $x, string $k): string => is_string($x[$k] ?? null) ? $x[$k] : '';
+        if (filter_var($s($v, 'email'), FILTER_VALIDATE_EMAIL) !== false) {
+            return [['email' => $s($v, 'email'), 'first_name' => $s($v, 'first_name')], null];
+        }
+        $name = trim($s($v, 'first_name').' '.$s($v, 'last_name'));
+        $guardian = $this->connection()->table('app.guardians')->where('person_id', $personId)->orderByDesc('is_operative')->value('guardian_person_id');
+        $other = is_string($guardian) ? $guardian : ($s($v, 'host_person_id') !== '' ? $s($v, 'host_person_id') : null);
+        if ($other === null) {
+            return [null, null];
+        }
+        $g = $this->connection()->table('app.people')->where('id', $other)->first(['first_name', 'email']);
+        $gv = $g === null ? [] : get_object_vars($g);
+
+        return filter_var($s($gv, 'email'), FILTER_VALIDATE_EMAIL) !== false ? [['email' => $s($gv, 'email'), 'first_name' => $s($gv, 'first_name')], $name] : [null, null];
+    }
+
+    /** @param  array{email: string, first_name: string}  $to */
+    private function notify(array $to, string $subject, string $line): void
+    {
+        try {
+            ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
+            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification($subject, 'Ciao '.$to['first_name'].',', [$line], $area, $org));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /** @return Credit */
     private function find(Activity $a, string $creditId): array
     {
@@ -319,13 +476,15 @@ final readonly class LessonCreditService
         return date('Y-m-t', (int) strtotime($end.' +1 day'));
     }
 
-    private function mailCancelled(Activity $a, string $personId, string $date, string $month): void
+    /**
+     * L'email della lezione annullata in un mese fissato (Q4): una per persona e lezione, anche a chi non ha pagato. Senza
+     * email della persona, al tutore o al socio ospitante.
+     */
+    private function mailCancelled(Activity $a, string $personId, string $date, bool $paid, int $price): void
     {
         try {
-            $p = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'email']);
-            $v = $p === null ? [] : get_object_vars($p);
-            $email = is_string($v['email'] ?? null) ? $v['email'] : '';
-            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            [$to, $for] = $this->recipient($personId);
+            if ($to === null) {
                 return;
             }
             $c = null;
@@ -334,17 +493,46 @@ final readonly class LessonCreditService
                     $c = $x;
                 }
             }
-            $amount = $c === null ? 0 : $this->available($a, $c);
-            if ($c === null || $amount <= 0) {
+            if ($c === null) {
                 return;
             }
-            ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
-            Notification::route('mail', $email)->notify(new GroupBookingNotification('Lezione annullata: '.$a->name, 'Ciao '.(is_string($v['first_name'] ?? null) ? $v['first_name'] : '').',', [
-                'la lezione di «'.$a->name.'» del '.date('d/m/Y', (int) strtotime($date)).' è annullata. '.Money::format($amount).' restano a tuo favore e si scalano dal prossimo rinnovo del corso, oppure si può concordare con la segreteria il recupero della lezione o la restituzione. L\'importo vale fino al '.date('d/m/Y', (int) strtotime($c['expires_on'])).'.',
-            ], $area, $org));
+            $amount = $this->available($a, $c);
+            $lesson = 'la lezione di «'.$a->name.'» del '.date('d/m/Y', (int) strtotime($date)).' è annullata'.($for === null ? '' : ' (per '.$for.')').'. ';
+            if ($paid && $amount > 0) {
+                $line = $lesson.Money::format($amount).' restano a '.($for === null ? 'tuo favore' : 'suo favore').' e si scalano dal prossimo rinnovo del corso, oppure si può concordare con la segreteria il recupero della lezione o la restituzione. L\'importo vale fino al '.date('d/m/Y', (int) strtotime($c['expires_on'])).'.';
+            } elseif (! $paid) {
+                $line = $lesson.'Il contributo di '.self::monthName($c['month']).' scende di '.Money::format($price).': si paga una lezione in meno.';
+            } else {
+                return;
+            }
+            $this->notify($to, 'Lezione annullata: '.$a->name, $line);
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /** «Ricalcola il mese» ha cambiato il dovuto di una persona: una email (Q4 esteso al ricalcolo, Audit 30/11/2026). */
+    public function mailMonthChanged(Activity $a, string $personId, string $month, int $diffCents, int $diffLessons): void
+    {
+        try {
+            [$to, $for] = $this->recipient($personId);
+            if ($to === null || $diffCents === 0) {
+                return;
+            }
+            $n = abs($diffLessons);
+            $lessons = $n === 1 ? 'una lezione' : $n.' lezioni';
+            $this->notify($to, 'Lezioni del mese cambiate: '.$a->name, 'le lezioni di «'.$a->name.'» di '.self::monthName($month).' sono state ricalcolate'.($for === null ? '' : ' (per '.$for.')').'. Il contributo di '
+                .self::monthName($month).($diffCents < 0 ? ' scende di ' : ' sale di ').Money::format(abs($diffCents)).($n > 0 ? ': si paga'.($n === 1 ? ' ' : 'no ').$lessons.($diffLessons < 0 ? ' in meno.' : ' in più.') : '.'));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    private static function monthName(string $month): string
+    {
+        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+        return $names[(int) substr($month, 5, 2) - 1].' '.substr($month, 0, 4);
     }
 
     private function personName(string $personId): string
