@@ -91,6 +91,12 @@ interface Ledger
     /** @return array<string, int> id del conto => saldo in centesimi */
     public function balances(): array;
 
+    /**
+     * La categoria attiva con questo nome e questa natura; se manca si crea (come il plugin per «Restituzione quote»),
+     * nello stesso raggruppamento fiscale della prima categoria di quella natura.
+     */
+    public function namedCategory(string $name, CategoryKind $kind): string;
+
     /** Prima categoria attiva di quella natura (per esempio la quota associativa), o null. */
     public function categoryFor(CategoryKind $kind): ?string;
 

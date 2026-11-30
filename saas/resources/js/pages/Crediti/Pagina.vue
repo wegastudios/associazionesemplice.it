@@ -1,12 +1,16 @@
 <script setup>
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean, canSell: Boolean,
     packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] },
-    rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true }) }, rules_draft: { type: String, default: '' } });
+    rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true }) }, rules_draft: { type: String, default: '' },
+    euro_to_return: { type: Array, default: () => [] }, failed_refunds: { type: Array, default: () => [] } });
+const handled = (r) => router.post(`/gestionale/crediti/restituzioni/${r.id}/sistemata`, {}, { preserveScroll: true });
+const back = useForm({ account_id: props.accounts[0]?.id ?? '', date: new Date().toISOString().slice(0, 10), method: '' });
+const returnEuro = (r) => confirm('Registrare la restituzione in prima nota?') && back.post(`/gestionale/crediti/restituzioni/${r.id}`, { preserveScroll: true });
 const page = usePage();
 const error = computed(() => page.props.errors?.credits ?? null);
 
@@ -31,6 +35,29 @@ const label = 'space-y-1 text-sm';
             <Link v-if="canSell" href="/gestionale/crediti/incasso" class="btn btn-primary">Incasso in {{ coin.plural }}</Link></div>
         <p class="mb-4 text-sm text-muted">Il socio compra pacchetti di {{ coin.plural }} e li spende nelle risorse e nelle attività che li accettano, anche dal vivo con un QR. In circolazione: <span class="font-semibold">{{ outstanding }}</span>. Quando vendi un pacchetto l'incasso entra in prima nota; quando il socio li spende la prima nota non cambia.</p>
         <p v-if="error" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
+
+        <section v-if="failed_refunds.length" class="card mb-6 border-danger/40 p-4 sm:p-5" aria-labelledby="failed-title">
+            <h2 id="failed-title" class="mb-1 text-lg font-bold">Restituzioni non riuscite</h2>
+            <p class="mb-3 text-sm text-muted">Iscrizioni chiuse in cui {{ coin.plural }} non sono tornati sul saldo (per esempio la persona non è più socia): il mese resta pagato. Sistemale con una rettifica a mano, poi segnale come sistemate.</p>
+            <ul class="divide-y divide-line text-sm">
+                <li v-for="r in failed_refunds" :key="r.id" class="flex flex-wrap items-center gap-3 py-2"><span class="min-w-0 flex-1">{{ r.label }}</span>
+                    <button type="button" class="btn btn-secondary" @click="handled(r)">Sistemata</button></li>
+            </ul>
+        </section>
+
+        <section v-if="euro_to_return.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="eur-title">
+            <h2 id="eur-title" class="mb-1 text-lg font-bold">Da restituire in euro</h2>
+            <p class="mb-3 text-sm text-muted">Mesi di corso pagati in {{ coin.plural }} e poi cancellati, con la restituzione in moneta spenta: la restituzione entra in prima nota sul conto e alla data scelti.</p>
+            <div class="mb-3 grid gap-3 text-sm sm:grid-cols-3">
+                <label class="space-y-1"><span class="block font-semibold">Conto</span><select v-model="back.account_id" :class="field"><option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.name }}</option></select></label>
+                <label class="space-y-1"><span class="block font-semibold">Data</span><input v-model="back.date" type="date" :class="field" /></label>
+                <label class="space-y-1"><span class="block font-semibold">Modalità</span><select v-model="back.method" :class="field"><option value="">Quella del conto</option><option v-for="m in methods" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
+            </div>
+            <ul class="divide-y divide-line text-sm">
+                <li v-for="r in euro_to_return" :key="r.id" class="flex flex-wrap items-center gap-3 py-2"><span class="min-w-0 flex-1">{{ r.label }}</span>
+                    <button type="button" class="btn btn-secondary" :disabled="back.processing" @click="returnEuro(r)">Restituisci</button></li>
+            </ul>
+        </section>
 
         <section v-if="canAdmin" class="card mb-6 p-4 sm:p-5" aria-labelledby="rules-title">
             <h2 id="rules-title" class="mb-2 text-lg font-bold">Regole dei corsi in {{ coin.plural }}</h2>

@@ -9,6 +9,7 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
 use App\Modules\Attivita\Contracts\Billing;
+use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
@@ -37,6 +38,7 @@ use App\Modules\Soci\Contracts\MemberType;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 /**
@@ -688,6 +690,8 @@ final readonly class ActivityService implements Activities
         }
         $enrollment->end_month = max($last, $enrollment->start_month);
         $enrollment->save();
+        // Chi aveva pagato in anticipo i mesi dopo (per esempio nella moneta interna) va rimborsato.
+        Event::dispatch(new EnrollmentClosed($activity->id, $enrollment->person_id, $enrollment->end_month));
     }
 
     /**
