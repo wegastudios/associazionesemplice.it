@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Notification;
 // 9 lezioni: 90,00 €, 18 unità. Dati inventati.
 
 beforeEach(function (): void {
-    $this->travelTo(new DateTimeImmutable('2026-03-18 10:00:00'));
+    // Iscrizione dal 1° marzo: marzo intero (nessuna proporzione del primo mese).
+    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
     Notification::fake();
     config(['saas.credits.enabled' => true]);
     app()->instance(Entitlements::class, new class implements Entitlements
