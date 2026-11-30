@@ -106,4 +106,46 @@ Db::$today_fake = '2031-05-28';
 $ie_b1  = $ie_bal();
 $ie_rf  = ActivityReset::delete( $ie_c, ActivityReset::REFUND );
 asem_ok( 1 === (int) $ie_rf['refunds'] && 1000 === $ie_back( $ie_cn, $ie_q ) && 4000 === $ie_kept( $ie_cn, $ie_q, '2031-05' ) && 3000 === (int) $ie_rf['kept_cents'] && $ie_bal() === $ie_b1 - 1000, 'eliminazione con «Restituisci»: come prima, si restituisce l\'importo a favore e maggio resta (' . wp_json_encode( $ie_rf ) . ')' );
+// La lezione annullata è già un importo a favore: non si conta una seconda volta come «lezione non tenuta». Con la lezione del 20 ancora da tenere
+// si restituiscono 20,00 (lezione del 20 + importo a favore del 27), non 30,00.
+Db::$today_fake = '2031-05-02';
+$ie_dn = 'Favore senza doppioni';
+$ie_d  = $ie_course( $ie_dn );
+$ie_dq = $ie_man();
+$ie_acts->enroll( $ie_d, $ie_dq, '2031-05', '2031-05-01' );
+$ie_pay( $ie_d, $ie_dq, '2031-05', 4000 );
+LessonExceptions::cancel( $ie_d, '2031-05-27' );
+Db::$today_fake = '2031-05-14';
+$ie_dv = ActivityReset::delete( $ie_d, ActivityReset::VOID );
+asem_ok( 2000 === $ie_back( $ie_dn, $ie_dq ) && 2000 === (int) $ie_dv['favor_cents'], 'eliminazione a metà mese: lezione non tenuta e importo a favore insieme una volta sola (20,00 e non 30,00: ' . $ie_back( $ie_dn, $ie_dq ) . ')' );
+// Corso a mese (in proporzione): la lezione annullata non diventa importo a favore e non si conta tra quelle non tenute; si rende la lezione del 20
+Db::$today_fake = '2031-05-02';
+$ie_mn = 'Favore corso a mese';
+$ie_m  = (int) $ie_acts->create( array( 'name' => $ie_mn, 'social_year' => $ie_lab, 'kind' => 'course', 'billing' => 'monthly', 'fee_cents' => 4000, 'starts_on' => '2031-05-01', 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
+$ie_mq = $ie_man();
+$ie_acts->enroll( $ie_m, $ie_mq, '2031-05', '2031-05-01' );
+$ie_pay( $ie_m, $ie_mq, '2031-05', 4000 );
+LessonExceptions::cancel( $ie_m, '2031-05-27' );
+Db::$today_fake = '2031-05-14';
+ActivityReset::delete( $ie_m, ActivityReset::VOID );
+asem_ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'course_credits' ) . ' WHERE activity_id = %d', $ie_m ) ) && (int) round( 4000 / 3 ) === $ie_back( $ie_mn, $ie_mq ), 'corso a mese eliminato a metà mese: si rende 1 lezione su 3 (la annullata non conta due volte: ' . $ie_back( $ie_mn, $ie_mq ) . ')' );
 Db::$today_fake = '';
+
+// ---------- Incasso senza importo (cassa per più persone dell'area soci) su un corso a lezioni: il dovuto del mese, non una lezione ----------
+$ie_month = Settings::social_year()->clamp( substr( current_time( 'Y-m-d' ), 0, 7 ) ); // lo stesso mese che usa la cassa
+$ie_k     = (int) $ie_acts->create( array( 'name' => 'Favore cassa senza importo', 'social_year' => Settings::social_year()->label(), 'kind' => 'course', 'billing' => 'lessons', 'fee_cents' => 1000, 'guest_fee_cents' => 1500, 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 2, 'start' => '18:00', 'end' => '19:00' ) ) ) );
+$ie_ka    = $ie_acts->get( $ie_k );
+$ie_kd    = \AssociazioneSemplice\CourseMonths::fix( $ie_ka, $ie_month, 'read' );
+$ie_std   = \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, null );
+asem_ok( count( $ie_kd ) >= 4 && 1500 * count( $ie_kd ) === $ie_std, 'cassa senza importo, nuovo ospite su un corso a lezioni: le lezioni del mese (' . $ie_std . ' per ' . count( $ie_kd ) . ' lezioni), non una sola' );
+$ie_kp = $ie_man();
+$ie_acts->enroll( $ie_k, $ie_kp, $ie_month, $ie_month . '-01' );
+$ie_full = \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, Plugin::people()->get( $ie_kp ) );
+Db::$today_fake = $ie_month . '-01';
+LessonExceptions::cancel( $ie_k, (string) end( $ie_kd ) ); // l'ultima lezione del mese è annullata: esce dal dovuto
+Db::$today_fake = '';
+$ie_net = \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, Plugin::people()->get( $ie_kp ) );
+asem_ok( 1000 * count( $ie_kd ) === $ie_full && $ie_full - 1000 === $ie_net && $ie_net === (int) $ie_acts->enrollment_left( $ie_k, $ie_kp, $ie_month ), 'cassa senza importo, iscritto a un corso a lezioni: il dovuto del mese al netto della lezione annullata (' . $ie_full . ' → ' . $ie_net . ')' );
+$ie_pay( $ie_k, $ie_kp, $ie_month, $ie_net );
+asem_ok( 0 === \AssociazioneSemplice\Frontend\Actions::standard_cents( 'course', $ie_k, Plugin::people()->get( $ie_kp ) ), 'cassa senza importo: mese già pagato, non propone di pagarlo di nuovo' );
+ActivityReset::delete( $ie_k, ActivityReset::REFUND );
