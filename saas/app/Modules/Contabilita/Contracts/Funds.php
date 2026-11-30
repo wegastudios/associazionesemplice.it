@@ -21,6 +21,12 @@ interface Funds
     /** Accantona $cents nel fondo alla data (anno fiscale aperto). Con $txId la quota sparisce se l'incasso si storna. */
     public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string;
 
+    /** Accantona moneta interna nel fondo (mesi di corso pagati in moneta, passo E6): non entra nei saldi in euro. */
+    public function shareCoins(string $fundId, int $coins, string $date, string $note): ?string;
+
+    /** Riprende fino a $coins unità di moneta dal fondo aperto, mai oltre quelle che ci sono. */
+    public function takeBackCoins(string $fundId, int $coins, string $date, string $note): int;
+
     /** Riprende fino a $cents dal fondo aperto, mai oltre il saldo. Restituisce quanto ripreso (0 se il fondo è chiuso). */
     public function takeBack(string $fundId, int $cents, string $date, string $note): int;
 

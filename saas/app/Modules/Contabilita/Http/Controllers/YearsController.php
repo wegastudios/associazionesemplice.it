@@ -74,6 +74,7 @@ final readonly class YearsController
             'funds' => self::fundsNote($s['funds'] ?? null),
             'fundYears' => $fundYears,
             'fundsBlock' => $s['status'] === 'closed' ? null : $this->fundClose->blocker($s['year']),
+            'fundsCoins' => $s['status'] === 'closed' ? null : $this->fundClose->coinsNotice(),
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
         ]);

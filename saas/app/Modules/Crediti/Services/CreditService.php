@@ -112,6 +112,15 @@ final readonly class CreditService implements Credits
     }
 
     /** Rettifica a mano: si aggiunge o si toglie una quantità con il motivo; il saldo non scende sotto zero. */
+    public function grant(string $personId, int $credits, string $label): string
+    {
+        if ($credits <= 0) {
+            throw new CreditError('Indica la quantità da aggiungere o togliere.');
+        }
+
+        return $this->adjust($personId, $credits, $label, null);
+    }
+
     public function adjust(string $personId, int $delta, string $note, ?string $userId): string
     {
         $note = trim($note);
