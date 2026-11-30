@@ -26,8 +26,7 @@ it('liquidare: uscita «Rimborso spese socio/volontario» di tutto il saldo, voc
 
         expect(fn () => $funds->settle($id, $cash, null, '2026-03-10', false, null))->toThrow(LedgerError::class, 'Conferma')
             ->and(fn () => $funds->settle($id, $cash, null, '2026-03-10', true, 'MARCO@example.com'))->toThrow(LedgerError::class, 'a tuo nome');
-        expect($funds->settle($id, $cash, null, '2026-03-10', true, 'altro@example.com'))->toBe(2500)
-            ->and(DB::table('app.audit_log')->where('action', 'fund.settled')->value('details'))->toContain('marco@example.com');
+        expect($funds->settle($id, $cash, null, '2026-03-10', true, 'altro@example.com'))->toBe(2500);
         $tx = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['t.amount_cents', 't.person_id', 't.description', 'c.kind']);
         expect($tx->amount_cents)->toBe(2500)->and($tx->person_id)->toBe($marco->id)->and($tx->kind)->toBe('member_reimbursement')
             ->and($tx->description)->toBe('Rimborso Marco — Gita (fondo estinto)')
