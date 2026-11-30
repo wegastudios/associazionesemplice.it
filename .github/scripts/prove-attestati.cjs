@@ -2,6 +2,10 @@
  * Attestati di partecipazione in un browser vero (workflow «Prove in sandbox»), con i dati di prepara-attestati.php (dati.json nella cartella):
  *  1) l'istruttore carica la firma dall'area soci: anteprima su fondo bianco e trasparente, «Conferma», firma salvata (schermate del riquadro);
  *  2) la socia vede «Scarica l'attestato» nell'area soci (1440 e 375 px, senza scorrimento orizzontale) e lo scarico risponde con un PDF.
+ *  3) la segreteria: riquadro nella scheda del corso, impostazioni (modello, riga in fondo, firma del presidente), firma nella scheda della persona,
+ *     pannello degli attestati (tabella, «Scarica», conferma di «Manda a tutti») e l'avviso con l'esito dell'invio;
+ *  4) un dipendente: nella scheda del presidente la nota su chi ne cambia la firma.
+ *  Ogni pagina a 1440 e 375 px con lo scorrimento orizzontale a 0. Le email le annota il mu-plugin di prova: le controlla il passo del workflow.
  * Il PDF scaricato resta nella cartella (attestato.pdf) per la schermata della prima pagina.
  * Uso: NODE_PATH=<playwright> node prove-attestati.cjs <sito> <cartella>. Esce con 1 se un controllo non riesce.
  */
@@ -38,6 +42,20 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
       if (reload) await page.goto(data.area, { waitUntil: 'load' });
       await page.waitForTimeout(400);
       await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px`);
+      const el = sel ? page.locator(sel).first() : null;
+      if (el && (await el.count())) await el.screenshot({ path: path.join(out, `${name}-${w}.png`) });
+      else await page.screenshot({ path: path.join(out, `${name}-${w}.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  /** Come shots(), per le pagine del pannello: con url la pagina si riapre a ogni larghezza, senza url si fotografa quella aperta (l'esito di un invio). */
+  const adminShots = async (name, url, sel) => {
+    for (const w of [1440, 375]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      if (url) await page.goto(url, { waitUntil: 'load' });
+      await page.waitForTimeout(400);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       ok(`${name} a ${w}px senza scorrimento orizzontale`, over <= 0, `${over}px`);
       const el = sel ? page.locator(sel).first() : null;
@@ -88,6 +106,44 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     ok('scarico: risponde con un PDF', res.status() === 200 && type.startsWith('application/pdf') && body.slice(0, 4).toString() === '%PDF', `${res.status()} ${type}`);
     ok('scarico: due firme nel PDF (presidente e istruttore)', (body.toString('latin1').match(/\/SMask/g) || []).length === 2);
     fs.writeFileSync(path.join(out, 'attestato.pdf'), body);
+
+    // 3) La segreteria (amministratore di wp-env): riquadro nella scheda del corso, impostazioni, firma nella scheda, pannello e «Manda a tutti»
+    const admin = (q) => base + '/wp-admin/admin.php?' + q;
+    await login('admin', 'password'); // utente di prova di wp-env, nessun dato vero
+    const box = 'tr:has(input[name="attestato_present"])';
+    await adminShots('scheda-attivita', admin('page=asem-activity&id=' + data.course), box);
+    ok('scheda del corso: il riquadro dell\'attestato c\'è, acceso, con il collegamento al pannello', (await page.locator(box + ' input[name="attestato_on"]:checked').count()) === 1 && (await page.locator(box + ' a[href*="page=asem-attestati"]').count()) === 1);
+    const sett = 'table:has(textarea[name="attestato_footer"])';
+    await adminShots('impostazioni', admin('page=asem-comms'), sett);
+    const settText = (await page.locator(sett).innerText()).replace(/\s+/g, ' ');
+    ok('impostazioni: modello del testo, riga in fondo e firma del presidente', settText.includes('Testo di partenza') && settText.includes('Riga in fondo') && settText.includes('Firma del presidente') && (await page.locator(sett + ' img[alt]').count()) >= 1, settText.slice(0, 200));
+    await adminShots('scheda-persona-firma', admin('page=asem-person&id=' + data.ins_id), '#asem-firma');
+    ok('scheda della persona: la firma caricata dall\'istruttore, con caricamento e cancellazione', (await page.locator('#asem-firma img').count()) === 1 && (await page.locator('#asem-firma input[type="file"]').count()) === 1);
+    const panel = admin('page=asem-attestati&activity_id=' + data.course);
+    await page.goto(admin('page=asem-attendance&activity=' + data.course), { waitUntil: 'load' });
+    ok('registro presenze: c\'è il pulsante degli attestati', (await page.locator('a.asem-attestati-link').count()) === 1);
+    await adminShots('pannello', panel, null);
+    await adminShots('pannello-tabella', panel, '.asem-attestati-tabella');
+    const table = (await page.locator('.asem-attestati-tabella').innerText()).replace(/\s+/g, ' ');
+    ok('pannello: partecipanti con presenze, ore, % e soglia', table.includes('Partecipante Marta') && table.includes('5/5') && table.includes('Pocopresente Bruno') && table.includes('servono') && table.includes('7,5') && table.includes('100%'), table.slice(0, 300));
+    ok('pannello: «Scarica» e «Manda per email» per chi raggiunge la soglia', (await page.locator('.asem-attestati-tabella a', { hasText: 'Scarica' }).count()) === 2 && (await page.locator('.asem-attestati-tabella button', { hasText: 'Manda per email' }).count()) === 2);
+    const pdfHref = await page.locator('.asem-attestati-tabella a', { hasText: 'Scarica' }).first().getAttribute('href');
+    const pr = await page.request.get(pdfHref);
+    ok('pannello: «Scarica» risponde con un PDF', pr.status() === 200 && (pr.headers()['content-type'] || '').startsWith('application/pdf'), String(pr.status()));
+    const all = page.locator('button.asem-attestati-tutti');
+    const conf = (await all.count()) ? await all.getAttribute('data-confirm') : '';
+    ok('pannello: «Manda a tutti» chiede conferma dicendo quanti', /alle 2 persone/.test(conf || ''), conf || 'nessun pulsante');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), all.click()]);
+    await page.waitForSelector('.notice-success', { timeout: 30000 }).catch(() => {});
+    const notice = (await page.locator('.notice-success').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+    ok('manda a tutti: l\'esito dice quanti e quanti senza indirizzo', notice.includes('Attestato mandato a 1 persona') && notice.includes('1 senza indirizzo email'), notice || (await text()).slice(0, 300));
+    await adminShots('manda-a-tutti-esito', null, null);
+
+    // 4) Un dipendente: nella scheda del presidente la nota su chi ne cambia la firma, senza caricamento
+    await login(data.emp.login, data.emp.pass);
+    await adminShots('scheda-presidente-dipendente', admin('page=asem-person&id=' + data.pres_id), '#asem-firma');
+    const note = (await page.locator('#asem-firma').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    ok('scheda del presidente vista da un dipendente: la nota, senza caricamento', note.includes('la cambiano solo gli amministratori') && (await page.locator('#asem-firma input[type="file"]').count()) === 0, note.slice(0, 200));
   } catch (e) {
     bad++;
     lines.push('- ERRORE: ' + String(e.message || e).split('\n')[0]);

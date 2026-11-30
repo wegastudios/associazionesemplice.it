@@ -155,3 +155,5 @@ AttestatoDownload.php
 Frontend/AttestatiFront.php
 Admin/AttestatiPanels.php
 Admin/SignatureActions.php
+AttestatiMail.php
+Admin/AttestatiPage.php

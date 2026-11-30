@@ -45,6 +45,7 @@ final class ProMenu {
 		array( 'asem-statement', 'Rendiconto', array( ProRegisters::class, 'render_statement' ) ),
 		array( 'asem-volunteers', 'Assicurazioni', array( ProRegisters::class, 'render_volunteers' ) ),
 		array( 'asem-attendance', 'Presenze', array( ProRegisters::class, 'render_attendance' ) ),
+		array( 'asem-attestati', 'Attestati di partecipazione', array( AttestatiPage::class, 'render' ) ),
 		array( 'asem-app', 'App e notifiche', array( AppPage::class, 'render' ) ),
 		array( 'asem-acct', 'Opzioni contabili', array( ProRegisters::class, 'render_accounting' ) ),
 		array( 'asem-fivepm', '5 per mille', array( FivePmPage::class, 'render' ) ),
@@ -117,7 +118,7 @@ final class ProMenu {
 	}
 
 	public static function parents( array $parents ): array {
-		return $parents + array( 'asem-resource' => 'asem-resources' );
+		return $parents + array( 'asem-resource' => 'asem-resources', 'asem-attestati' => 'asem-book' );
 	}
 
 	/** Voci di menu: Risorse e Crediti dopo Corsi ed eventi, Contabilità dopo Cassa. */

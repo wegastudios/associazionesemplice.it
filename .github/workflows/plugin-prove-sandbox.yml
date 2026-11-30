@@ -258,6 +258,17 @@ jobs:
           rc=0
           node ../../.github/scripts/prove-attestati.cjs http://localhost:8888 ../../attestati || rc=1
           rm -f ../../attestati/dati.json # accessi di prova: non vanno nell'artefatto
+          # Le email di «Manda a tutti» annotate dal mu-plugin di prova: almeno una con il PDF allegato. Poi il mu-plugin si toglie.
+          posta=$(wpc eval 'echo wp_json_encode( (array) get_option( "asem_prova_posta", array() ) );' | tr -d '\r' | grep '^\[' | tail -1)
+          conpdf=$(printf '%s' "$posta" | grep -o '"pdf":true' | wc -l)
+          oggetto=$(printf '%s' "$posta" | grep -c 'Attestato di partecipazione' || true)
+          if [ "$conpdf" -ge 1 ] && [ "$oggetto" -ge 1 ]; then
+            echo "- ok: posta di prova: $conpdf email con il PDF dell'attestato allegato" | tee -a ../../attestati/esito.md
+          else
+            echo "- ERRORE: posta di prova: nessuna email con il PDF dell'attestato ($posta)" | tee -a ../../attestati/esito.md
+            rc=1
+          fi
+          wpc eval 'wp_delete_file( WP_CONTENT_DIR . "/mu-plugins/asem-prova-posta.php" ); delete_option( "asem_prova_posta" );' || true
           if [ -f ../../attestati/attestato.pdf ]; then
             command -v pdftoppm > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
             pdftoppm -png -r 110 -f 1 -l 1 -singlefile ../../attestati/attestato.pdf ../../attestati/attestato-pagina1 || echo "::warning::pdftoppm non ha reso il PDF dell'attestato"

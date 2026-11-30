@@ -97,6 +97,9 @@ final class AttestatiPanels {
 			foreach ( Attestati::warnings( $activity_id ) as $w ) {
 				$h .= '<div class="notice notice-warning inline"><p>' . esc_html( $w ) . '</p></div>';
 			}
+			if ( ! empty( $s['enabled'] ) ) {
+				$h .= '<p><a href="' . esc_url( AttestatiPage::url( $activity_id ) ) . '">' . esc_html( Texts::t( 'Partecipanti, scarico e invio degli attestati' ) ) . '</a></p>';
+			}
 		}
 		return $h . '</td></tr>';
 	}
