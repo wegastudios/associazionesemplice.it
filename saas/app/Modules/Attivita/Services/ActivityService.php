@@ -321,7 +321,7 @@ final readonly class ActivityService implements Activities
                 throw new ActivityError('Risorsa non trovata.');
             }
         }
-        $before = (string) $activity->getOriginal('red_periods');
+        $before = is_string($activity->getOriginal('red_periods')) ? $activity->getOriginal('red_periods') : '';
         $billingBefore = $activity->exists ? $activity->getOriginal('billing') : null;
         $activity->fill(array_intersect_key($data, array_flip(array_diff($activity->getFillable(), ['resource_block', 'resource_block_label', 'red_periods']))));
         // «Nessuna lezione nei giorni festivi e di chiusura»: vale da oggi (le date passate non cambiano). Solo per i corsi.
