@@ -17,6 +17,7 @@ const form = useForm({
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
+    trial_days: a.trial_days ?? 0, first_month: a.first_month ?? 'share',
 });
 // Cambio di risorsa con sovrapposizioni: o si lascia tutto com'è, o si spostano gli slot occupati sulla risorsa che si libera.
 const keepResource = () => { form.resource = a.resource ?? ''; form.clearErrors(); };
@@ -45,6 +46,10 @@ const longDays = computed(() => {
 const enroll = useForm({ person_id: '', start_month: '' });
 const submitEnroll = () => enroll.transform((d) => ({ ...d, start_month: d.start_month || null }))
     .post(`/gestionale/attivita/${props.activity.id}/iscrizioni`, { preserveScroll: true, onSuccess: () => enroll.reset() });
+// Prova gratuita: la registra la segreteria a prova fatta; per chi non è socio serve la presa visione dell'avviso sull'assicurazione.
+const trial = useForm({ person_id: '', date: today, insurance_ack: false });
+const submitTrial = () => trial.post(`/gestionale/attivita/${props.activity.id}/prove`, { preserveScroll: true, onSuccess: () => trial.reset() });
+const removeTrial = (t) => window.confirm(`Togliere la prova del ${t.label} di ${t.name}?`) && router.delete(`/gestionale/attivita/${props.activity.id}/prove/${t.id}`, { preserveScroll: true });
 const unenroll = (e) => window.confirm(`Chiudere l'iscrizione di ${e.name ?? 'questa persona'}? I pagamenti già registrati restano in prima nota.`) && router.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${e.person_id}/chiudi`, {}, { preserveScroll: true });
 
 const paying = ref(null);
@@ -91,6 +96,9 @@ const label = 'space-y-1 text-sm';
                 <label v-if="isCourse" :class="label"><span class="font-semibold">Contributo</span><select v-model="form.billing" :class="field"><option v-for="b in billings" :key="b.value" :value="b.value">{{ b.label }}</option></select></label>
                 <label :class="label"><span class="font-semibold">Importo per i soci</span><input v-model="form.fee" inputmode="decimal" placeholder="0 = gratuita" :class="field" /></label>
                 <label :class="label"><span class="font-semibold">Importo per gli ospiti</span><input v-model="form.guest_fee" inputmode="decimal" placeholder="vuoto = come i soci" :class="field" /></label>
+                <label v-if="isCourse" :class="label"><span class="font-semibold">Giorni di prova gratuiti</span><input v-model.number="form.trial_days" type="number" min="0" max="30" :class="field" /><span class="block text-xs text-muted">0 = nessuna prova</span></label>
+                <label v-if="isCourse && form.billing === 'monthly'" :class="[label, 'sm:col-span-2']"><span class="font-semibold">Chi si iscrive a mese iniziato</span>
+                    <select v-model="form.first_month" :class="field"><option value="share">paga in proporzione alle lezioni che restano</option><option value="full">paga il mese intero</option></select></label>
                 <p v-if="activity?.vat_warning" class="font-semibold text-danger sm:col-span-3" role="alert">{{ activity.vat_warning }}</p>
                 <div v-if="fiscal?.hasVat" :class="[label, 'sm:col-span-3']">
                     <label class="flex items-center gap-2"><input v-model="form.with_vat" type="checkbox" /> <span class="font-semibold">Con IVA</span></label>
@@ -243,6 +251,29 @@ const label = 'space-y-1 text-sm';
                     <label v-if="activity.monthly" class="space-y-1 text-sm"><span class="block font-semibold">Dal mese</span>
                         <select v-model="enroll.start_month" :class="field"><option value="">questo mese</option><option v-for="m in activity.months" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
                     <button type="submit" class="btn btn-secondary" :disabled="!enroll.person_id || enroll.processing">Iscrivi</button>
+                </form>
+            </section>
+
+            <section v-if="activity.kind === 'course' && (activity.trial_days > 0 || activity.trials.length)" class="mt-6 card p-4 sm:p-5" aria-labelledby="trials-title">
+                <h2 id="trials-title" class="mb-1 text-lg font-bold">Prove gratuite</h2>
+                <p class="mb-3 text-sm text-muted">Il corso prevede {{ activity.trial_days === 1 ? '1 giorno' : `${activity.trial_days} giorni` }} di prova. La prova non è un'iscrizione e non crea debiti: si registra a prova fatta.<template v-if="activity.first_month === 'share' && activity.monthly"> Chi poi si iscrive nello stesso mese paga dal giorno della prova.</template></p>
+                <ul v-if="activity.trials.length" class="mb-3 divide-y divide-line text-sm">
+                    <li v-for="t in activity.trials" :key="t.id" class="flex flex-wrap items-center gap-3 py-2">
+                        <span>{{ t.label }}</span>
+                        <Link :href="`/gestionale/soci/${t.person_id}`" class="font-semibold text-accent hover:underline">{{ t.name }}</Link>
+                        <span v-if="t.insurance_ack" class="text-muted">non socio: presa visione dell'avviso sull'assicurazione</span>
+                        <span v-if="t.enrolled" class="text-muted">· iscritto</span>
+                        <button v-if="canEdit" type="button" class="ml-auto text-danger hover:underline" @click="removeTrial(t)">Togli</button>
+                    </li>
+                </ul>
+                <form v-if="canEdit && !activity.archived && activity.trial_days > 0" class="grid gap-3 text-sm sm:grid-cols-[2fr_1fr_auto]" @submit.prevent="submitTrial">
+                    <div class="space-y-1"><label for="trial-person" class="font-semibold">Chi ha fatto la prova</label><PersonPicker id="trial-person" v-model="trial.person_id" /></div>
+                    <label class="space-y-1"><span class="block font-semibold">Giorno</span><input v-model="trial.date" type="date" :max="today" :class="field" required /></label>
+                    <button type="submit" class="self-end btn btn-secondary" :disabled="!trial.person_id || trial.processing">Registra la prova</button>
+                    <div class="rounded-lg border border-giallo bg-giallo/15 p-3 sm:col-span-3">
+                        <p class="font-semibold">Chi non è socio non è coperto dall'assicurazione dell'associazione.</p>
+                        <label class="mt-1 flex items-start gap-2"><input v-model="trial.insurance_ack" type="checkbox" class="mt-1" /> <span>Se la persona non è socia: lei, o chi ne è responsabile, ne ha preso visione.</span></label>
+                    </div>
                 </form>
             </section>
 

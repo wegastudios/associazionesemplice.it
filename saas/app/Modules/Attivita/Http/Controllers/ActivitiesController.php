@@ -13,6 +13,7 @@ use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\SessionService;
+use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
@@ -40,7 +41,30 @@ final readonly class ActivitiesController
         private ResourceBookings $resourceList,
         private DatabaseManager $db,
         private OrgFiscal $fiscal,
+        private TrialService $trials,
     ) {}
+
+    /** Registra un giorno di prova gratuita; per chi non è socio serve la presa visione dell'avviso sull'assicurazione. */
+    public function addTrial(Request $request, string $activity): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'person_id' => ['required', 'uuid'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'insurance_ack' => ['boolean'],
+        ]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($activity, $data, $user): RedirectResponse {
+            $warning = $this->trials->add($activity, Input::string($data, 'person_id'), Input::string($data, 'date'), Input::bool($data, 'insurance_ack', false), is_string($user) ? $user : null);
+
+            return back()->with('status', $warning === '' ? 'Prova registrata.' : 'Prova registrata. '.$warning);
+        });
+    }
+
+    public function removeTrial(string $activity, string $trial): RedirectResponse
+    {
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->trials->remove($trial, $activity), 'Prova tolta.'));
+    }
 
     public function index(Request $request): Response
     {
@@ -126,7 +150,13 @@ final readonly class ActivitiesController
             'start_month' => ['nullable', 'date_format:Y-m'],
         ]));
 
-        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->activities->enroll($activity, Input::string($data, 'person_id'), Input::optionalString($data, 'start_month')), 'Iscrizione registrata.'));
+        return $this->attempt(function () use ($activity, $data): RedirectResponse {
+            $e = $this->activities->enroll($activity, Input::string($data, 'person_id'), Input::optionalString($data, 'start_month'));
+            $note = $this->trials->note($e->activity_id, $e->person_id);
+            $share = $e->trial_from === null ? '' : ' Il primo mese si paga in proporzione: '.$e->trial_left.' su '.$e->trial_total.', dal '.date('d/m/Y', (int) strtotime($e->trial_from)).'.';
+
+            return back()->with('status', 'Iscrizione registrata.'.($note === '' ? '' : ' '.$note).$share);
+        });
     }
 
     public function unenroll(Request $request, string $activity, string $person): RedirectResponse
@@ -220,6 +250,10 @@ final readonly class ActivitiesController
                 'sessions' => $activity->kind->usesSessions() ? array_map(static fn (array $x): array => $x + ['label' => SessionsController::rangeLabel($x['date'], $x['end_date'])], $this->sessions->sessions($activity)) : [],
                 'packages' => $activity->kind->usesSessions() ? $this->sessions->paidPackages($activity->id) : [],
                 'monthly' => $activity->kind === ActivityKind::Course && $activity->billing !== Billing::Once,
+                // Prova gratuita e primo mese in proporzione (solo corsi).
+                'trial_days' => $activity->trial_days,
+                'first_month' => $activity->first_month,
+                'trials' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $t): array => $t + ['label' => date('d/m/Y', (int) strtotime($t['date']))], $this->trials->ofActivity($activity->id)) : [],
                 'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => ActivityService::monthLabel($m)], $year['months'] ?? []),
                 'totals' => [
                     'income' => Money::format($totals['income']),
@@ -295,6 +329,8 @@ final readonly class ActivitiesController
             'block_name' => ['nullable', 'string', 'max:120'],
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'trial_days' => ['nullable', 'integer', 'between:0,30'],
+            'first_month' => ['nullable', Rule::in(['share', 'full'])],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -337,6 +373,9 @@ final readonly class ActivitiesController
             'block_with' => Input::optionalString($data, 'block_with'),
             'block_name' => Input::optionalString($data, 'block_name'),
             'vat_rate' => $vatRate,
+            // Prova gratuita e primo mese in proporzione: solo per i corsi (per gli altri restano i valori di partenza).
+            'trial_days' => Input::string($data, 'kind') === ActivityKind::Course->value && is_numeric($data['trial_days'] ?? null) ? (int) $data['trial_days'] : 0,
+            'first_month' => Input::optionalString($data, 'first_month') ?? 'share',
         ];
     }
 
