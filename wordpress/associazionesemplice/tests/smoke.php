@@ -2528,6 +2528,7 @@ asem_ok( 'update' === $plan[0]['action'] && 'create' === $plan[1]['action'] && '
 
 // ---------- Eliminazione ----------
 $people->delete( asem_ready_to_delete( $guest ) );
+->update( Db::t( 'people' ), array( 'wp_user_id' => null ), array( 'id' => $ord ) ); // l'utente di prova $u_ord serve ancora alle prove dopo: staccato, l'anonimizzazione non lo cancella
 $people->delete( asem_ready_to_delete( $ord ) );
 $again = $people->create( array( 'type' => 'ordinary', 'card_number' => '3', 'first_name' => 'Nuovo', 'last_name' => 'Titolare', 'email' => 'omar@example.com' ) );
 asem_ok( $again > 0, 'eliminando un socio si libera tessera ed email' );
