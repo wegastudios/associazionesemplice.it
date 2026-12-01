@@ -121,8 +121,8 @@ final class ExpenseFunds {
 	 */
 	public static function auto( int $tx_id ): array {
 		$tx = self::tx( $tx_id );
-		if ( ! $tx || 'expense' !== $tx['type'] || $tx['voided_at'] || self::has_rows( $tx_id ) || self::is_payout( $tx_id ) || ! self::documented( $tx_id ) ) {
-			return array();
+		if ( ! $tx || 'expense' !== $tx['type'] || $tx['voided_at'] || self::has_rows( $tx_id ) || self::is_payout( $tx_id ) || ! self::documented( $tx_id ) || null !== YearLock::closed_year_of( (string) $tx['tx_date'] ) ) {
+			return array(); // anche in automatico: niente attribuzioni in un anno fiscale chiuso
 		}
 		return (array) Db::with_lock(
 			'asem_expense_funds_' . $tx_id,
@@ -231,6 +231,7 @@ final class ExpenseFunds {
 		if ( ! $tx || 'expense' !== $tx['type'] || $tx['voided_at'] ) {
 			throw new \InvalidArgumentException( 'Spesa non trovata o annullata.' );
 		}
+		YearLock::assert_tx_open( $tx_id ); // il chiuso è chiuso: in un anno fiscale chiuso non si attribuisce nulla (come nel gestionale)
 		$fund = null;
 		foreach ( self::coverage() as $f ) {
 			if ( (int) $f['id'] === $fund_id ) {
@@ -255,6 +256,7 @@ final class ExpenseFunds {
 
 	/** «Nessun fondo»: la spesa non si attribuisce, nemmeno quando arrivano i documenti. */
 	public static function mark_none( int $tx_id ): void {
+		YearLock::assert_tx_open( $tx_id );
 		if ( self::has_rows( $tx_id ) ) {
 			return;
 		}
@@ -264,6 +266,7 @@ final class ExpenseFunds {
 
 	/** Annulla le attribuzioni di una spesa (automatiche o a mano): la spesa non viene riattribuita da sola. @return int attribuzioni annullate */
 	public static function undo( int $tx_id ): int {
+		YearLock::assert_tx_open( $tx_id ); // in un anno fiscale chiuso le attribuzioni restano come sono
 		$db = self::db();
 		$n  = (int) $db->query( $db->prepare( 'UPDATE ' . Db::t( 'expense_funds' ) . ' SET undone_at = %s, undone_by = %d WHERE tx_id = %d AND undone_at IS NULL AND fund_id > 0', Db::now(), get_current_user_id(), $tx_id ) );
 		if ( $n > 0 ) { // le righe annullate restano: dicono che la spesa è già stata trattata e non va riattribuita da sola
