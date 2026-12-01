@@ -134,8 +134,15 @@ final readonly class CourseMonths
         $count = count($from === null ? $dates : array_filter($dates, static fn (string $d): bool => $d >= $from));
         $due = $price * $count;
         if ($isFixed && $this->fixed($a, $month) !== null) {
-            $this->connection()->statement('INSERT INTO app.course_month_dues (org_id, id, activity_id, person_id, month, price_cents, lessons, due_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (org_id, activity_id, person_id, month) DO NOTHING',
+            $new = $this->connection()->affectingStatement('INSERT INTO app.course_month_dues (org_id, id, activity_id, person_id, month, price_cents, lessons, due_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (org_id, activity_id, person_id, month) DO NOTHING',
                 [$this->context->require()->id, Str::uuid7()->toString(), $a->id, $e->person_id, $month, $price, $count, $due]);
+            if ($new === 1 && $price > 0) {
+                // Le lezioni del mese fissato già annullate prima di questa fotografia escono dal dovuto come per gli altri
+                // iscritti (giro sulla demo, 1/12/2026: chi non aveva ancora il dovuto fotografato pagava anche l'annullata).
+                $cancelled = array_column(array_filter(LessonException::forActivity($a->id), static fn (array $x): bool => $x['action'] === 'cancel'), 'date');
+                app(LessonCreditService::class)->lateCancelled($a, $e->person_id, $month, $price,
+                    array_values(array_filter(array_intersect($dates, $cancelled), static fn (string $d): bool => $from === null || $d >= $from)));
+            }
 
             return ['due' => $due, 'lessons' => $count, 'fixed' => true];
         }
