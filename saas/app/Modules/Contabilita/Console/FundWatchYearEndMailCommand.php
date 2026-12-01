@@ -6,6 +6,8 @@ namespace App\Modules\Contabilita\Console;
 
 use App\Modules\Cifratura\Contracts\OrgBatch;
 use App\Modules\Contabilita\Watch\YearEndCheck;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use Illuminate\Console\Command;
@@ -23,13 +25,14 @@ final class FundWatchYearEndMailCommand extends Command
 
     protected $description = 'Ricorda alla segreteria le discrepanze dei fondi da verificare prima della fine dell\'anno fiscale';
 
-    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace): int
+    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace, Features $features): int
     {
-        if (config('saas.fund_watch.enabled') !== true || config('saas.funds.enabled') !== true) {
-            return self::SUCCESS;
-        }
         $failed = 0;
         foreach ($pace->paced($directory->activeIds()) as $orgId) {
+            // Solo le associazioni con le spese ai fondi accese (e quindi i fondi): le altre si saltano.
+            if (! $features->enabled(Feature::FundWatch, $orgId)) {
+                continue;
+            }
             try {
                 $n = $context->run($orgId, static fn (): int => app(YearEndCheck::class)->mailJob());
             } catch (Throwable $e) {

@@ -189,6 +189,9 @@ return [
         'keep_hours' => (int) env('SAAS_EXPORT_KEEP_HOURS', 6),
     ],
 
+    // Interruttori delle funzioni (refunds, funds, person_delete, volunteer_refunds, ledger_attachments, fund_watch,
+    // lessons_billing, credits): questi sono i valori globali, di partenza per tutte le associazioni. Ogni associazione può
+    // averne uno suo dal pannello «Gestisci SaaS» (core.org_features); si leggono solo da Core\Contracts\Features.
     // Cancellazioni e rimborsi (passi R1-R3, dal plugin ActivityReset): spenti finché non ci sono tutti.
     'refunds' => [
         'enabled' => filter_var(env('SAAS_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),

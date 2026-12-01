@@ -10,6 +10,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Rules\FundWatchRules;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Documenti\Contracts\Csv;
 use Illuminate\Contracts\Auth\Factory as Auth;
@@ -46,11 +48,12 @@ final readonly class ExpenseFundService
         private Auth $auth,
         private FundService $funds,
         private WatchSettings $settings,
+        private Features $features,
     ) {}
 
     public function enabled(): bool
     {
-        return config('saas.fund_watch.enabled') === true && $this->funds->enabled();
+        return $this->features->enabled(Feature::FundWatch);
     }
 
     /** Attribuzione automatica accesa: interruttore e impostazione dell'associazione. */

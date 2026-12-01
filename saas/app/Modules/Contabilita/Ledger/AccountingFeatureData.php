@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Ledger;
+
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FeatureData;
+use App\Modules\Core\Contracts\OrgContext;
+use Illuminate\Database\DatabaseManager;
+
+/** Quanti dati ha l'associazione corrente per fondi, rimborsi ai volontari, allegati e spese ai fondi (vedi FeatureData). */
+final readonly class AccountingFeatureData implements FeatureData
+{
+    public function __construct(private DatabaseManager $db, private OrgContext $context) {}
+
+    public function counts(): array
+    {
+        $c = $this->db->connection($this->context->require()->connection);
+
+        return [
+            Feature::Funds->value => $c->table('app.funds')->count(),
+            Feature::VolunteerRefunds->value => $c->table('app.volunteer_refunds')->count(),
+            Feature::LedgerAttachments->value => $c->table('app.transaction_attachments')->whereNull('removed_at')->count(),
+            Feature::FundWatch->value => $c->table('app.expense_funds')->whereNull('undone_at')->count(),
+        ];
+    }
+}

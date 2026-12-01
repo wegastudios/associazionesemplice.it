@@ -24,6 +24,7 @@ use App\Modules\Core\Console\WebRefreshCommand;
 use App\Modules\Core\Contracts\DatabaseNames;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoScale;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\JobQueues;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
@@ -41,6 +42,7 @@ use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
 use App\Modules\Core\Org\DatabaseOrgDirectory;
 use App\Modules\Core\Org\DatabaseOrgPurger;
+use App\Modules\Core\Org\OrgFeatures;
 use App\Modules\Core\Platform\PlatformConfig;
 use App\Modules\Core\Platform\PlatformSettings;
 use Illuminate\Console\Scheduling\Schedule;
@@ -82,6 +84,8 @@ final class CoreServiceProvider extends ServiceProvider
             long: $this->app->runningInConsole() && ! $this->app->runningUnitTests(),
         ));
         $this->app->scoped(OrgSettings::class);
+        // Interruttori per associazione: una lettura per richiesta o lavoro e per associazione, mai condivisa tra lavori.
+        $this->app->scoped(Features::class, OrgFeatures::class);
         $this->app->bind(StaffCount::class, EmployeeCounter::class);
     }
 

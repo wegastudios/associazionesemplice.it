@@ -10,7 +10,12 @@
                 <tr>
                     <td>{{ \Illuminate\Support\Carbon::parse($row->created_at)->timezone('Europe/Rome')->format('d/m/Y H:i') }}</td>
                     <td>{{ $row->email ?? '—' }}</td>
-                    <td>{{ $row->action }}</td>
+                    @php
+                        // Interruttori per associazione: funzione, prima e dopo; «anche fuori piano» in rosso.
+                        $change = $row->action === 'org_features.changed' && is_string($row->details ?? null) ? json_decode($row->details, true) : null;
+                        $red = is_array($change) && in_array('on_any_plan', [$change['before'] ?? null, $change['after'] ?? null], true);
+                    @endphp
+                    <td>{{ $row->action }}@if (is_array($change))<br><span class="{{ $red ? 'error' : 'muted' }} small">{{ $change['feature'] ?? '' }}: {{ $change['before'] ?? '' }} → {{ $change['after'] ?? '' }}</span>@endif</td>
                     <td>{{ $row->subject ?? '—' }}</td>
                     <td>{{ $row->ip ?? '—' }}</td>
                 </tr>

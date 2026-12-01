@@ -49,7 +49,7 @@ final readonly class AdminConsoleController
         $rows = $this->db->connection('pgsql')->table('core.platform_audit as a')
             ->leftJoin('core.platform_staff as s', 's.id', '=', 'a.staff_id')
             ->orderByDesc('a.created_at')->limit(200)
-            ->get(['a.created_at', 'a.action', 'a.subject', 'a.ip', 's.email']);
+            ->get(['a.created_at', 'a.action', 'a.subject', 'a.details', 'a.ip', 's.email']);
 
         return view('admin.audit', ['rows' => $rows]);
     }

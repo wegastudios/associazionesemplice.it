@@ -8,6 +8,8 @@ use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -22,11 +24,12 @@ final readonly class LessonCreditYear implements YearCloseNote
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
+        private Features $features,
     ) {}
 
     public function notes(int $year, string $startsOn, string $endsOn): array
     {
-        if (config('saas.lessons_billing.enabled') !== true) {
+        if (! $this->features->enabled(Feature::LessonsBilling)) {
             return [];
         }
         $open = app(LessonCreditService::class)->openUntil($endsOn);

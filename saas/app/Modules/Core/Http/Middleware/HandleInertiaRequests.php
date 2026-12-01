@@ -7,6 +7,8 @@ namespace App\Modules\Core\Http\Middleware;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\DemoScale;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgProfile;
@@ -56,8 +58,11 @@ final class HandleInertiaRequests extends Middleware
                         array_filter(Package::cases(), app(Entitlements::class)->for($operator->orgId)->has(...)))),
                     // Moneta interna: il nome plurale per la voce di menu, o null se la funzione è spenta.
                     'coins' => app(OrgContext::class)->current() !== null && app(Credits::class)->enabled() ? app(Credits::class)->coinName()->plural : null,
-                    // Rimborsi ai volontari (E8): la voce di menu solo con l'interruttore acceso.
-                    'volunteer_refunds' => config('saas.volunteer_refunds.enabled') === true,
+                    // Rimborsi ai volontari (E8): la voce di menu solo con l'interruttore acceso per questa associazione.
+                    'volunteer_refunds' => app(Features::class)->enabled(Feature::VolunteerRefunds, $operator->orgId),
+                    // Le funzioni accese per questa associazione (interruttori per associazione), per le voci che ne dipendono.
+                    'features' => array_values(array_map(static fn (Feature $f): string => $f->value,
+                        array_filter(Feature::cases(), static fn (Feature $f): bool => app(Features::class)->enabled($f, $operator->orgId)))),
                 ];
             },
             'flash' => [

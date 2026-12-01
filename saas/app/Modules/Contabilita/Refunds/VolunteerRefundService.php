@@ -19,6 +19,8 @@ use App\Modules\Contabilita\Contracts\VolunteerRefunds;
 use App\Modules\Contabilita\Models\VolunteerRefund;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Contabilita\Watch\ExpenseFundService;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Documenti\Contracts\Csv;
@@ -76,11 +78,12 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
         private EncryptedFiles $files,
         private StorageQuota $quota,
         private RefundNotices $notices,
+        private Features $features,
     ) {}
 
     public function enabled(): bool
     {
-        return config('saas.volunteer_refunds.enabled') === true;
+        return $this->features->enabled(Feature::VolunteerRefunds);
     }
 
     public function kmRate(): int

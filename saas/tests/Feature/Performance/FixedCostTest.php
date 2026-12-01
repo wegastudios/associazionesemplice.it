@@ -38,7 +38,7 @@ it('misura le istruzioni di una pagina del gestionale', function (string $url, i
     $sql = sqlOf(fn () => $this->get($url)->assertOk());
 
     expect(count($sql))->toBeLessThanOrEqual($limit, count($sql)." istruzioni:\n".implode("\n", $sql));
-})->with([['/gestionale', 17], ['/gestionale/soci', 11]]);
+})->with([['/gestionale', 18], ['/gestionale/soci', 12]]); // +1: gli interruttori dell'associazione (core.org_features), letti una volta per richiesta
 
 it('legge le impostazioni della piattaforma dal database una volta sola e le rilegge dopo un salvataggio', function (): void {
     $reads = static fn (array $sql): int => count(array_filter($sql, static fn (string $s): bool => str_contains($s, 'platform_settings') && str_starts_with(ltrim($s), 'select')));

@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
+use App\Modules\Core\Contracts\FeatureData;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Core\Contracts\ReadableExport;
@@ -33,6 +34,7 @@ use App\Modules\Soci\Services\MemberProfilesService;
 use App\Modules\Soci\Services\MembershipRealigner;
 use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleDirectory;
+use App\Modules\Soci\Services\PersonDeleteFeatureData;
 use App\Modules\Soci\Services\SupporterService;
 use App\Modules\Soci\Setup\ApplicationsStep;
 use App\Modules\Soci\Setup\MembershipStep;
@@ -50,6 +52,7 @@ final class SociServiceProvider extends ServiceProvider
     {
         $this->app->tag([SociHome::class], HomeWidget::TAG);
         $this->app->tag([SociDataExport::class], DataExport::TAG);
+        $this->app->tag([PersonDeleteFeatureData::class], FeatureData::TAG);
         $this->app->tag([SociReadableExport::class], ReadableExport::TAG);
         $this->app->tag([MembershipDues::class], PayableDues::TAG);
         $this->app->tag([DemoMembers::class], DemoSeeder::TAG);

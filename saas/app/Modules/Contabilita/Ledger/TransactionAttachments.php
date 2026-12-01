@@ -15,6 +15,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\TxType;
 use App\Modules\Contabilita\Models\TransactionAttachment;
 use App\Modules\Contabilita\Rules\AttachmentRules;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use Closure;
 use Illuminate\Contracts\Auth\Factory as Auth;
@@ -47,11 +49,12 @@ final readonly class TransactionAttachments
         private Auth $auth,
         private EncryptedFiles $files,
         private StorageQuota $quota,
+        private Features $features,
     ) {}
 
     public function enabled(): bool
     {
-        return config('saas.ledger_attachments.enabled') === true;
+        return $this->features->enabled(Feature::LedgerAttachments);
     }
 
     /**

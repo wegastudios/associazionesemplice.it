@@ -6,6 +6,7 @@ namespace App\Modules\Crediti\Providers;
 
 use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\FeatureData;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableChoices;
 use App\Modules\Core\Contracts\PayableDues;
@@ -20,6 +21,7 @@ use App\Modules\Crediti\Payments\CreditPackDues;
 use App\Modules\Crediti\Services\ChargeService;
 use App\Modules\Crediti\Services\CourseCoinCoverage;
 use App\Modules\Crediti\Services\CourseCoinService;
+use App\Modules\Crediti\Services\CreditFeatureData;
 use App\Modules\Crediti\Services\CreditService;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +33,7 @@ final class CreditiServiceProvider extends ServiceProvider
         $this->app->bind(Credits::class, CreditService::class);
         $this->app->tag([CreditsHome::class], HomeWidget::TAG);
         $this->app->tag([CreditiDataExport::class], DataExport::TAG);
+        $this->app->tag([CreditFeatureData::class], FeatureData::TAG);
         $this->app->bind(LiveCharges::class, ChargeService::class);
         $this->app->bind(CoinCoverage::class, CourseCoinCoverage::class);
         $this->app->bind(CourseCoins::class, CourseCoinService::class);
