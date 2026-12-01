@@ -211,6 +211,16 @@ Fatto in `app/Modules/Contabilita` (migrazione `create_accounting_tables`); le r
 - Il ruolo dell'applicazione ha **solo `INSERT` e `SELECT`** su `app.transactions`, più `UPDATE` sulla sola colonna
   `activity_id`: il centro di costo è un dato di analisi e si può correggere (incassi e spese non stornati, esercizio
   aperto, con traccia nel registro). Il trigger rifiuta ogni altra modifica insieme a quella.
+- `UPDATE` anche sulla sola colonna `description` (D2, sì del titolare del 1/12/2026, migrazione
+  `transaction_descriptions_anonymized`). La usa solo «Elimina persona» (e la sua rete notturna `saas:people:purge`),
+  per sostituire il nome con «[anonimizzato]» come il plugin (`Ledger::anonymizeDescriptions`). La guardia
+  `app.transaction_guard()` lo ammette solo se: l'anno fiscale del movimento è aperto (controllo che vale per ogni
+  modifica); nella stessa transazione è impostato `app.anonymizing` (`set_config(…, true)`) con l'id della persona del
+  movimento (`person_id` o `payer_person_id`); il movimento non ha una ricevuta emessa; tutto il resto della riga è
+  identico (`to_jsonb(NEW) - 'description' = to_jsonb(OLD) - 'description'`). Vale anche per i movimenti annullati. Ogni
+  altro cambio di descrizione è rifiutato anche se il permesso SQL c'è. I movimenti con una ricevuta emessa tengono la
+  loro descrizione, perché il PDF della ricevuta si costruisce da lì: il nome resta nella ricevuta, documento fiscale
+  emesso, e la nota dopo l'eliminazione lo dice insieme agli anni chiusi.
 - Lo storno passa da `app.void_transaction()` (`SECURITY DEFINER`), che scrive soltanto `voided_at`, `void_reason` e
   `voided_by`, e storna insieme il gruppo: le due righe di un giroconto, tutte le voci e la ricevuta di un incasso.
   Un trigger rifiuta qualunque altra modifica e qualunque cancellazione.

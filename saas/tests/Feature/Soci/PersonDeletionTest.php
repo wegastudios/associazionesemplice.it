@@ -203,8 +203,9 @@ it('chiude gli importi a favore aperti dei corsi con la nota del plugin', functi
         $credit = DB::table('app.lesson_credits')->where('person_id', $this->anna->id)->first();
         expect($credit->note)->toBe('dati della persona cancellati')->and($credit->closed_at)->not->toBeNull()->and((int) $credit->expired_cents)->toBe(1000)
             ->and(DB::table('app.transactions')->count())->toBe($transactions)
-            // Quota e corso hanno la descrizione: nel gestionale non si riscrive, la nota lo dice.
-            ->and($message)->toContain('della persona ha')->toContain('una descrizione, che non si modifica: se contiene il nome della persona, resta.');
+            // Quota e corso hanno la descrizione e la ricevuta: la descrizione resta, la nota lo dice.
+            ->and($message)->toContain(' con ricevuta emessa ha')->toContain(' una descrizione che non si può più modificare: se contiene il nome della persona, resta.')
+            ->not->toContain('riaprire');
     });
 });
 
