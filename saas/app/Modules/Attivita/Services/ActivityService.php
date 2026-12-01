@@ -374,7 +374,7 @@ final readonly class ActivityService implements Activities
         }
         $was = $billingBefore instanceof Billing ? $billingBefore : (is_string($billingBefore) ? Billing::tryFrom($billingBefore) : null);
         if ($was !== null && $was !== $activity->billing && ($was === Billing::Lessons || $activity->billing === Billing::Lessons)
-            && ($this->ledger->activityTotals([$activity->id])[$activity->id]['income'] ?? 0) > 0) {
+            && $this->ledger->activityIncomes($activity->id) !== []) { // anche se poi restituiti: gli storni non tolgono gli incassi
             throw new ActivityError('Ci sono già incassi su questo corso: per passare a un costo a lezioni (o toglierlo) archivia questo corso e creane uno nuovo.');
         }
         $this->applyBlock($activity, $data);
