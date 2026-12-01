@@ -95,7 +95,7 @@ final class FundWatchRules
             } elseif (-$diff > max(0, $tolerance)) {
                 $status = self::RECON_UNPAID;
             }
-            $rows[] = ['person_id' => $pid,'reimbursed' => $r, 'documented' => $d, 'diff' => $diff, 'status' => $status];
+            $rows[] = ['person_id' => $pid, 'reimbursed' => $r, 'documented' => $d, 'diff' => $diff, 'status' => $status];
         }
         usort($rows, static fn (array $a, array $b): int => abs($b['diff']) <=> abs($a['diff']) ?: $a['person_id'] <=> $b['person_id']);
 

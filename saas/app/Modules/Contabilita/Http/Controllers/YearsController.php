@@ -136,7 +136,7 @@ final readonly class YearsController
     {
         $confirmed = $request->boolean('confirm_gaps');
 
-        return $this->attempt(fn () => $this->years->close($year, $confirmed),"Anno fiscale {$year} chiuso: rendiconto e libro soci definitivi.");
+        return $this->attempt(fn () => $this->years->close($year, $confirmed), "Anno fiscale {$year} chiuso: rendiconto e libro soci definitivi.");
     }
 
     public function reopen(Request $request, int $year): RedirectResponse
