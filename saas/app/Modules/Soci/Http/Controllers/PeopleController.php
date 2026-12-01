@@ -25,6 +25,7 @@ use App\Modules\Soci\Services\GuardianService;
 use App\Modules\Soci\Services\MemberLimit;
 use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleService;
+use App\Modules\Soci\Services\PersonDeletion;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -48,6 +49,7 @@ final readonly class PeopleController
         private ConsentService $consents,
         private MemberLimit $limit,
         private AuditLog $audit,
+        private PersonDeletion $deletion,
     ) {}
 
     /** @return array{state: string, message: string}|null avviso sul limite di soci, solo da quando serve */
@@ -202,6 +204,16 @@ final readonly class PeopleController
         return back()->with('status', $channel->label().': '.($granted ? 'consenso registrato.' : 'consenso revocato.'));
     }
 
+    /** «Elimina»: la persona diventa anonima (PersonDeletion). Spento con SAAS_PERSON_DELETE (404). */
+    public function destroy(string $person): RedirectResponse
+    {
+        if (! $this->deletion->enabled()) {
+            abort(404);
+        }
+
+        return $this->attempt(fn (): RedirectResponse => redirect()->route('people')->with('status', $this->deletion->delete($person)));
+    }
+
     public function leave(Request $request, string $person): RedirectResponse
     {
         $data = Input::of($request->validate([
@@ -245,6 +257,7 @@ final readonly class PeopleController
             'start_month' => ['required', 'integer', 'between:1,12'],
             'fee' => ['nullable', 'string', 'max:20'],
             'warn_days' => ['nullable', 'integer', 'between:1,365'],
+            'keep_months' => ['nullable', 'integer', 'between:1,120'],
         ]));
         $fee = Input::optionalString($data, 'fee');
         $cents = $fee === null ? 0 : Money::parse($fee);
@@ -254,6 +267,10 @@ final readonly class PeopleController
         $this->settings->set(MembershipService::START_MONTH, (int) $request->integer('start_month'));
         $this->settings->set(MembershipService::DEFAULT_FEE, $cents);
         $this->settings->set(CertificateService::WARN_DAYS, $request->integer('warn_days', 30));
+        // «Certificati scaduti»: mesi dopo la scadenza in cui si cancellano (solo con la conservazione accesa).
+        if ($this->deletion->enabled() && $request->filled('keep_months')) {
+            $this->settings->set(CertificateService::KEEP_MONTHS, $request->integer('keep_months', CertificateService::DEFAULT_KEEP_MONTHS));
+        }
 
         return back()->with('status', 'Impostazioni della quota associativa salvate.');
     }
@@ -312,12 +329,14 @@ final readonly class PeopleController
                 'start_month' => $this->memberships->activityStartMonth(),
                 'fee' => Money::plain($this->settings->int(MembershipService::DEFAULT_FEE, 0)),
                 'warn_days' => $this->certificates->warnDays(),
+                'keep_months' => $this->deletion->enabled() ? $this->certificates->keepMonths() : null,
             ],
             'consentChannels' => array_map(static fn (ConsentChannel $c): array => ['value' => $c->value, 'label' => $c->label()], ConsentChannel::cases()),
             'consentSources' => array_map(static fn (ConsentSource $c): array => ['value' => $c->value, 'label' => $c->label()], [ConsentSource::Paper, ConsentSource::Oral, ConsentSource::Admin]),
             'certificateKinds' => array_map(static fn (CertificateKind $k): array => ['value' => $k->value, 'label' => $k->label()], CertificateKind::cases()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            'canDelete' => $person !== null && $this->deletion->enabled() && ($request->user()?->can('people.edit') ?? false),
         ]);
     }
 

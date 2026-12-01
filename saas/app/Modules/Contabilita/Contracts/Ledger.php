@@ -125,4 +125,10 @@ interface Ledger
 
     /** @return list<array{id: string, name: string}> conti aperti, nell'ordine scelto dall'associazione */
     public function openAccounts(): array;
+
+    /**
+     * Quanti movimenti della persona (intestati a lei o pagati da lei) hanno una descrizione: le descrizioni non si
+     * riscrivono, quindi a una persona eliminata un nome scritto lì può restare (nota dopo l'eliminazione).
+     */
+    public function describedMovementsOf(string $personId): int;
 }

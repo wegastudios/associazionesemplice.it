@@ -55,6 +55,7 @@ use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
+use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -94,6 +95,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Spese ai fondi (E9b-E9c): documenti arrivati, attribuzione automatica; alla chiusura, rimborsi non documentati.
         Event::listen(AttachmentsAdded::class, [ExpenseFundService::class, 'onAttachments']);
         Event::listen(FiscalYearClosed::class, [FundWatchYearClose::class, 'take']);
+        // Persona eliminata: il suo nome esce dal nome dei fondi a lei intestati.
+        Event::listen(PersonDeleted::class, [FundService::class, 'onPersonDeleted']);
         if ($this->app->runningInConsole()) {
             $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.

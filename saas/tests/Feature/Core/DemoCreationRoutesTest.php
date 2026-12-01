@@ -33,6 +33,8 @@ function demoExemptions(): array
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
+        // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
+        'gestionale/soci/{person}/elimina',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
@@ -46,7 +48,7 @@ function demoExemptions(): array
         'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
         'gestionale/soci/{person}/area-soci/link', 'gestionale/soci/{person}/area-soci/esci', 'gestionale/soci/{person}/area-soci/verifica-spegni',
-        'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli',
+        'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli', 'gestionale/certificati/{certificate}/tieni',
         'gestionale/soci/{person}/tutori', 'gestionale/soci/{person}/tutori/{guardian}/operativo',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',

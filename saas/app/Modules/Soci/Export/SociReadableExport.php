@@ -72,7 +72,7 @@ final readonly class SociReadableExport implements ReadableExport
                 $ext = in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true) ? $ext : match ($c->file_mime) {
                     'image/jpeg' => 'jpg', 'image/png' => 'png', default => 'pdf',
                 };
-                $base = ZipName::clean($who.' - '.$c->kindLabel().' - scade '.$c->expires_on->toDateString());
+                $base = ZipName::clean($who.' - '.$c->kindLabel().' - scade '.$c->expires_on?->toDateString());
                 $name = $base;
                 for ($n = 2; isset($names[strtolower($name.'.'.$ext)]); $n++) {
                     $name = $base.' ('.$n.')';

@@ -15,7 +15,9 @@ use App\Modules\Risorse\Export\RisorseDataExport;
 use App\Modules\Risorse\Home\ResourcesHome;
 use App\Modules\Risorse\Payments\ReservationDues;
 use App\Modules\Risorse\Services\MemberResourcesService;
+use App\Modules\Risorse\Services\ReservationDeletionBlocks;
 use App\Modules\Risorse\Services\ResourceBookingsService;
+use App\Modules\Soci\Contracts\PersonDeletionCheck;
 use Illuminate\Support\ServiceProvider;
 
 final class RisorseServiceProvider extends ServiceProvider
@@ -25,6 +27,7 @@ final class RisorseServiceProvider extends ServiceProvider
         $this->app->tag([ResourcesHome::class], HomeWidget::TAG);
         $this->app->tag([RisorseDataExport::class], DataExport::TAG);
         $this->app->tag([ReservationDues::class], PayableDues::TAG);
+        $this->app->tag([ReservationDeletionBlocks::class], PersonDeletionCheck::TAG);
         $this->app->tag([DemoResources::class], DemoSeeder::TAG);
         $this->app->bind(MemberResources::class, MemberResourcesService::class);
         $this->app->bind(ResourceBookings::class, ResourceBookingsService::class);

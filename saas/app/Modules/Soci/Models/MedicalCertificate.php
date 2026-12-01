@@ -15,22 +15,38 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Certificato medico: dato sanitario. Tipo, medico e nome del file sono cifrati e marcati «health»: ogni lettura
  * finisce nel registro delle azioni.
  *
+ * Un certificato cancellato (a mano, per conservazione o con la persona) resta solo come traccia vuota: file, tipo,
+ * medico e date azzerati, con il perché in $purge_reason (decisione D1 di Audit). Le righe cancellate sono fuori da
+ * ogni lettura del modello (SoftDeletes): tipo e date sono vuoti solo lì.
+ *
  * @property string $id
  * @property string $person_id
- * @property string $kind
+ * @property string|null $kind
  * @property string|null $doctor
- * @property CarbonImmutable $issued_on
- * @property CarbonImmutable $expires_on
+ * @property CarbonImmutable|null $issued_on
+ * @property CarbonImmutable|null $expires_on
  * @property string|null $file_path
  * @property string|null $file_name
  * @property string|null $file_mime
  * @property int|null $file_size
  * @property string|null $file_sha256
+ * @property string|null $purge_reason
+ * @property CarbonImmutable|null $keep_until
+ * @property CarbonImmutable|null $deleted_at
  */
 final class MedicalCertificate extends OrgModel
 {
     use Audited;
     use SoftDeletes;
+
+    /** Perché un certificato è stato cancellato (purge_reason). */
+    public const PURGE_PERSON = 'person_deleted';
+
+    public const PURGE_REPLACED = 'replaced';
+
+    public const PURGE_EXPIRED = 'expired';
+
+    public const PURGE_MANUAL = 'manual';
 
     protected $table = 'app.medical_certs';
 
@@ -49,12 +65,17 @@ final class MedicalCertificate extends OrgModel
             'file_name' => Encrypted::class.':health',
             'issued_on' => 'immutable_date',
             'expires_on' => 'immutable_date',
+            'keep_until' => 'immutable_date',
             'file_size' => 'integer',
         ];
     }
 
     public function kindLabel(): string
     {
+        if ($this->kind === null) {
+            return '';
+        }
+
         return CertificateKind::tryFrom($this->kind)?->label() ?? $this->kind;
     }
 }

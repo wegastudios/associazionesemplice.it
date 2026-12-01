@@ -29,6 +29,11 @@ final readonly class CertificateService
 {
     public const WARN_DAYS = 'soci.cert_warn_days';
 
+    /** Mesi dopo la scadenza in cui un certificato scaduto e senza seguito si cancella (impostazione, tra 1 e 120). */
+    public const KEEP_MONTHS = 'soci.cert_keep_months';
+
+    public const DEFAULT_KEEP_MONTHS = 12;
+
     /** Tipi di file ammessi: PDF e foto. */
     public const MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -89,19 +94,44 @@ final readonly class CertificateService
         return $cert;
     }
 
+    /** «Togli» dalla scheda: il certificato e il suo file si cancellano per sempre (resta la traccia vuota). */
     public function delete(string $id): void
     {
         $cert = MedicalCertificate::query()->findOrFail($id);
+        $this->purge($cert, MedicalCertificate::PURGE_MANUAL);
+        $this->audit->record('medical.purged', 'app.medical_certs', $cert->id, ['reason' => MedicalCertificate::PURGE_MANUAL]);
+    }
+
+    /**
+     * Cancella un certificato lasciando solo la traccia vuota (decisione D1 di Audit): file tolto dal disco, tipo, medico,
+     * nome del file e date azzerati; restano id, persona, data della cancellazione e il perché. Il registro lo annota chi
+     * chiama, solo con il perché. Il file si toglie dal disco a transazione conclusa: se l'operazione si annulla, resta.
+     */
+    public function purge(MedicalCertificate $cert, string $reason): void
+    {
         $file = $cert->file_path !== null && $cert->file_sha256 !== null
-            ? new StoredFile($cert->file_path, (string) ($cert->file_name ?? 'certificato'), (string) $cert->file_mime, (int) $cert->file_size, $cert->file_sha256)
+            ? new StoredFile($cert->file_path, 'certificato', (string) $cert->file_mime, (int) $cert->file_size, $cert->file_sha256)
             : null;
 
-        // Togliere un certificato toglie anche il file: dal disco e dal riferimento (la riga resta solo come traccia).
-        $cert->forceFill(['file_path' => null, 'file_name' => null, 'file_mime' => null, 'file_size' => null, 'file_sha256' => null])->save();
-        $cert->delete();
+        MedicalCertificate::withoutAudit(static function () use ($cert, $reason): void {
+            $cert->forceFill([
+                'kind' => null, 'doctor' => null, 'file_name' => null, 'file_path' => null, 'file_mime' => null, 'file_size' => null, 'file_sha256' => null,
+                'issued_on' => null, 'expires_on' => null, 'keep_until' => null, 'purge_reason' => $reason, 'deleted_at' => now(),
+            ])->save();
+        });
         if ($file !== null) {
-            $this->files->delete($this->context->require()->id, $file);
+            $orgId = $this->context->require()->id;
+            $cert->getConnection()->afterCommit(fn () => $this->files->delete($orgId, $file));
         }
+    }
+
+    /** Mesi dopo la scadenza (impostazione «Certificati scaduti»), tra 1 e 120, altrimenti 12. */
+    public function keepMonths(): int
+    {
+        $n = $this->settings->get(self::KEEP_MONTHS, self::DEFAULT_KEEP_MONTHS);
+        $n = is_numeric($n) ? (int) $n : 0;
+
+        return $n >= 1 && $n <= 120 ? $n : self::DEFAULT_KEEP_MONTHS;
     }
 
     public function download(string $id): StreamedResponse
@@ -131,7 +161,7 @@ final readonly class CertificateService
         $certs = MedicalCertificate::query()->where('person_id', $personId)->orderBy('created_at')->get();
         $today = now()->toDateString();
         $rows = array_values($certs->map(static fn (MedicalCertificate $c): array => [
-            'id' => $c->id, 'issued_on' => $c->issued_on->toDateString(), 'expires_on' => $c->expires_on->toDateString(),
+            'id' => $c->id, 'issued_on' => (string) $c->issued_on?->toDateString(), 'expires_on' => (string) $c->expires_on?->toDateString(),
         ])->all());
         $current = CertificateRules::current($rows, $today);
         $status = CertificateRules::status($rows, $today, $this->warnDays());
@@ -143,8 +173,8 @@ final readonly class CertificateService
                 'id' => $c->id,
                 'kind' => $c->kindLabel(),
                 'doctor' => $c->doctor,
-                'issued_on' => $c->issued_on->format('d/m/Y'),
-                'expires_on' => $c->expires_on->format('d/m/Y'),
+                'issued_on' => (string) $c->issued_on?->format('d/m/Y'),
+                'expires_on' => (string) $c->expires_on?->format('d/m/Y'),
                 'has_file' => $c->file_path !== null,
                 'current' => $current !== null && $current['id'] === $c->id,
             ])->all()),

@@ -20,8 +20,11 @@ use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\GroupBookingService;
+use AppModulesAttivitaServicesessoncreditservice;
+use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonCreditYear;
 use App\Modules\Attivita\Services\MemberActivitiesService;
+use App\Modules\Attivita\Services\PersonDeletionBlocks;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\FundRules;
@@ -30,6 +33,8 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Soci\Contracts\PersonDeleted;
+use App\Modules\Soci\Contracts\PersonDeletionCheck;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -42,6 +47,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->tag([LessonCreditYear::class], YearCloseNote::TAG);
         $this->app->tag([AttivitaDataExport::class], DataExport::TAG);
         $this->app->tag([ActivityDues::class], PayableDues::TAG);
+        $this->app->tag([PersonDeletionBlocks::class], PersonDeletionCheck::TAG);
         $this->app->tag([DemoActivities::class, DemoLessonsAndFunds::class], DemoSeeder::TAG);
         $this->app->bind(Activities::class, ActivityService::class);
         $this->app->bind(FundRules::class, ActivityFundRules::class);
@@ -58,6 +64,8 @@ final class AttivitaServiceProvider extends ServiceProvider
         // Chiusura e riapertura di un anno fiscale: gli importi a favore ancora aperti si fotografano (C6, Q13).
         Event::listen(FiscalYearClosed::class, [LessonCreditYear::class, 'take']);
         Event::listen(FiscalYearReopened::class, [LessonCreditYear::class, 'supersede']);
+        // Persona eliminata: quello che ha ancora a favore nei corsi si chiude.
+        Event::listen(PersonDeleted::class, [LessonCreditService::class, 'onPersonDeleted']);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendCreditNoticesCommand::class]);

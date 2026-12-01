@@ -199,6 +199,12 @@ return [
         'enabled' => filter_var(env('SAAS_FUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // «Elimina persona» = anonimizza, con la conservazione dei certificati medici (dal plugin: PeopleService::delete,
+    // Privacy::anonymize, CertificateRetention). Spento: niente pulsante né rotta, niente pulizia notturna né avviso.
+    'person_delete' => [
+        'enabled' => filter_var(env('SAAS_PERSON_DELETE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Rimborsi spese dei volontari (passi E8a-E8b, dal plugin Refunds): spenti finché non ci sono tutti.
     'volunteer_refunds' => [
         'enabled' => filter_var(env('SAAS_VOLUNTEER_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
