@@ -78,6 +78,7 @@ final class ActivityReset {
 		$ctx   = self::fruit_context( $a );
 		$moves = self::movements( $activity_id );
 		$parts = self::favor_parts( $moves, $ctx );
+		$cut_left = array();
 		foreach ( $moves as $m ) {
 			$is_inc  = 'income' === $m['type'];
 			$k       = $is_inc ? 'income' : ( self::is_refund_expense( $m ) ? 'refund_exp' : 'expense' );
@@ -118,7 +119,7 @@ final class ActivityReset {
 				}
 				if ( ! $settled ) {
 					$out['income_open']['count']++;
-					$out['income_open']['cents']        += (int) $m['amount_cents'];
+					$out['income_open']['cents']        += (int) $m['amount_cents'] - self::unfruited_cut( $cut_left, $m, $ctx, $activity_id, (int) ( $m['person_id'] ?? 0 ) ); // al netto dell'importo a favore già uscito
 					$out['income_open']['online_cents'] += $online;
 					$out['years_income_open'][ $y ]      = true;
 				}
@@ -271,6 +272,26 @@ final class ActivityReset {
 	 * come scaduto (contributo per le attività), scalato da un mese poi frequentato (la parte non tenuta di quel mese si restituisce da lì) o recuperato
 	 * con una lezione già tenuta.
 	 */
+	/**
+	 * Mese non ancora cominciato (incasso da restituire per intero): quanto dell'importo a favore di quel mese è già uscito (restituito in denaro,
+	 * scalato da un altro mese) si toglie, una volta sola per persona e mese. Senza, la lezione annullata si restituirebbe due volte.
+	 *
+	 * @param array<string,int> $left persona|mese => quanto resta da togliere (si aggiorna)
+	 */
+	private static function unfruited_cut( array &$left, array $m, array $ctx, int $activity_id, int $person_id ): int {
+		$month = (string) ( $m['competence_month'] ?? '' );
+		if ( empty( $ctx['course'] ) || '' === $month || $person_id <= 0 ) {
+			return 0;
+		}
+		$key = $person_id . '|' . $month;
+		if ( ! isset( $left[ $key ] ) ) {
+			$left[ $key ] = self::favor_already_out( $activity_id, $person_id, $month, $ctx );
+		}
+		$cut          = min( (int) $m['amount_cents'], $left[ $key ] );
+		$left[ $key ] -= $cut;
+		return $cut;
+	}
+
 	private static function favor_already_out( int $activity_id, int $person_id, string $month, array $ctx ): int {
 		$x = 0;
 		foreach ( CourseCredits::rows( $activity_id, $person_id ) as $r ) {
@@ -537,6 +558,7 @@ final class ActivityReset {
 				$ctx   = self::fruit_context( $p['activity'] );
 				$moves = self::movements( $activity_id );
 				$parts = self::favor_parts( $moves, $ctx );
+				$cut_left = array();
 				foreach ( $moves as $m ) {
 					if ( 'income' === $m['type'] ) {
 						if ( ! self::is_settled( $m ) && self::is_fruited( $m, $ctx ) ) {
@@ -558,13 +580,18 @@ final class ActivityReset {
 							}
 							continue; // data o mese già svolti: il contributo resta (a parte la quota non fruita), non si annulla
 						}
-						if ( self::REFUND === $mode ) {
+						$cut = self::is_settled( $m ) ? 0 : self::unfruited_cut( $cut_left, $m, $ctx, $activity_id, (int) ( $m['person_id'] ?? 0 ) ); // importo a favore del mese già uscito
+						if ( self::REFUND === $mode || $cut > 0 ) { // con una parte già uscita l'incasso non si annulla: si restituisce solo il resto
 							if ( self::is_settled( $m ) ) {
 								continue; // già restituito con la cancellazione della singola iscrizione: non si restituisce due volte
 							}
-							$sum['refund_cents'] += (int) $m['amount_cents'];
+							$rest = (int) $m['amount_cents'] - $cut;
+							if ( $rest <= 0 ) {
+								continue;
+							}
+							$sum['refund_cents'] += $rest;
 							$d = array(
-								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => (int) $m['amount_cents'],
+								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => $rest,
 								'person_id' => self::refund_person( $m ), 'description' => mb_substr( 'Storno: [Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
 							);
 							if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
@@ -909,14 +936,19 @@ final class ActivityReset {
 			function () use ( $activity_id, $person_id, $sid, $mode, $a, $who, $ledger, $db, &$sum, $p, &$back ) {
 				$today = current_time( 'Y-m-d' );
 				$ctx   = self::fruit_context( $a );
+				$cut_left = array();
 				foreach ( self::registration_incomes( $activity_id, $person_id, $sid ) as $m ) {
 					$back[ self::refund_person( array( 'person_id' => $person_id, 'session_id' => $sid ) + $m ) ] = true;
 					if ( self::is_fruited( $m, $ctx ) ) {
 						continue; // già fruito: resta in prima nota
 					}
-					if ( self::REFUND === $mode ) {
+					$cut = self::unfruited_cut( $cut_left, $m, $ctx, $activity_id, $person_id ); // importo a favore del mese già uscito: non si restituisce due volte
+					if ( self::REFUND === $mode || $cut > 0 ) { // con una parte già uscita l'incasso non si annulla: si restituisce solo il resto
+						if ( (int) $m['amount_cents'] - $cut <= 0 ) {
+							continue;
+						}
 						$d = array(
-							'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => (int) $m['amount_cents'],
+							'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => (int) $m['amount_cents'] - $cut,
 							'activity_id' => $activity_id, 'person_id' => self::refund_person( array( 'person_id' => $person_id, 'session_id' => $sid ) + $m ),
 							'description' => mb_substr( 'Storno: [Iscrizione cancellata: ' . $who . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
 						);
