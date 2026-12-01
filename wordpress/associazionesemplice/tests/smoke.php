@@ -2636,7 +2636,7 @@ $pev   = $mkev( 'Cena online', 500, 800 );
 $pev_s = $first_session( $pev );
 $acts->book( $pev_s, $pm );
 $acts->book( $pev_s, $pg );
-$k_q   = "q:$pm:" . Settings::membership_year()->label();
+$k_q   = "q:$pm:" . $people->membership_plan( $pm, Db::today() )['year']; // nel periodo di rinnovo (fine anno della tessera) chi non ha la tessera paga l'anno dopo
 $k_mon = "m:$pcourse:$pm:$month";
 $k_ev  = "b:$pev_s:$pm";
 $k_gm  = "m:$pcourse:$pg:$month";
@@ -2826,7 +2826,7 @@ $html = $as( $uq, '[associazionesemplice_pagamenti]' );
 asem_ok( false !== strpos( $html, 'asem_front_pay' ) && false !== strpos( $html, 'Paga con carta' ) && false !== strpos( $html, 'data-cents' ), 'area soci: elenco da pagare con il pulsante "Paga con carta"' );
 asem_ok( false !== strpos( $as( $uq, '[associazionesemplice_area_soci]' ), 'asemf-pay' ), 'l\'area soci completa include la sezione pagamenti' );
 wp_set_current_user( $uq );
-$redirect = \AssociazioneSemplice\Frontend\ProActions::do_pay( array( 'items' => array( "q:$q:" . Settings::membership_year()->label() ) ) );
+$redirect = \AssociazioneSemplice\Frontend\ProActions::do_pay( array( 'items' => array( "q:$q:" . $people->membership_plan( $q, Db::today() )['year'] ) ) );
 asem_ok( 0 === strpos( $redirect, 'https://checkout.stripe.com/' ), 'azione dal sito: porta alla pagina di pagamento ospitata' );
 $open = $latest();
 
@@ -7765,7 +7765,9 @@ asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Iscritti e 
 asem_render( array( Admin\IncomePage::class, 'render' ), 'asem-income-data' );
 asem_render( array( Admin\ExpensePage::class, 'render' ), 'Registra spesa' );
 asem_render( array( Admin\TransferPage::class, 'render' ), 'Registra giroconto' );
-asem_render( array( Admin\LedgerPage::class, 'render' ), 'Rimborso istruttrice' );
+$rb_tx  = (array) $wpdb->get_row( 'SELECT id, tx_date FROM ' . Db::t( 'transactions' ) . " WHERE description = 'Rimborso istruttrice'", ARRAY_A );
+$rb_pos = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE tx_date BETWEEN %s AND %s AND ( tx_date > %s OR ( tx_date = %s AND id > %d ) )', ...array_merge( \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::current() ), array( (string) $rb_tx['tx_date'], (string) $rb_tx['tx_date'], (int) $rb_tx['id'] ) ) ) ); // i movimenti più recenti: a inizio mese quelli del «primo del mese» hanno la stessa data e lo spingono avanti
+asem_render( array( Admin\LedgerPage::class, 'render' ), 'Rimborso istruttrice', array( 'paged' => (string) ( intdiv( $rb_pos, Admin\LedgerPage::PER_PAGE ) + 1 ) ) );
 asem_render( array( Admin\AccountsPage::class, 'render' ), 'Verifica saldo' );
 asem_render( array( Admin\ReportsPage::class, 'render' ), 'Saldi dei conti' );
 asem_render( array( Admin\ReportsPage::class, 'render' ), 'Soci iscritti', array( 'mode' => 'social' ) );
@@ -14744,6 +14746,8 @@ require __DIR__ . '/smoke_corsi_gruppo.php'; // iscrizione ai corsi per più per
 require __DIR__ . '/smoke_attestati.php'; // attestati di partecipazione: schema Pro 21, presenze e ore, soglia, numero senza doppioni, firme cifrate
 require __DIR__ . '/smoke_attestati_area.php'; // attestati: PDF, scarico dall'area soci (persona e genitore), «La mia firma» dal socio
 require __DIR__ . '/smoke_attestati_pannello.php'; // attestati: pannello della segreteria, invio per email con il PDF, «Manda a tutti» a tappe, permessi per area
+require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certificati medici e firma cancellati subito, spazzata giornaliera, anche le eliminate in passato
+require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

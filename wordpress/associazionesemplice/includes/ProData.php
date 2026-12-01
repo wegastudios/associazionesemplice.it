@@ -15,6 +15,8 @@ final class ProData {
 		add_action( 'asem_person_anonymized', array( Signatures::class, 'anonymize' ), 25, 1 ); // la firma per gli attestati si cancella (file e riga)
 		add_filter( 'asem_privacy_export', array( Attestati::class, 'privacy_export' ), 25, 2 ); // attestati rilasciati e firma, come immagine leggibile
 		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
+		add_action( 'asem_person_deleted', array( __CLASS__, 'person_deleted' ), 10, 1 ); // persona eliminata: certificati medici e firma si cancellano subito
+		add_filter( 'asem_person_deleted_note', array( __CLASS__, 'person_deleted_note' ), 10, 2 );
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
 		add_filter( 'asem_activity_delete_blockers', array( __CLASS__, 'delete_blockers' ), 10, 2 );
 		add_action( 'asem_activity_deleted', array( __CLASS__, 'activity_deleted' ) );
@@ -61,6 +63,70 @@ final class ProData {
 	}
 
 	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
+	// ---------- Persona eliminata: certificati medici e firma ----------
+
+	/** @var array<int,array{certs:int,signature:bool}> cosa è stato cancellato nella richiesta, per il messaggio */
+	private static $purged = array();
+
+	/** Azione `asem_person_deleted` del gratuito. @param int|string $person_id */
+	public static function person_deleted( $person_id ): void {
+		self::purge_person( (int) $person_id );
+	}
+
+	/** @param string     $note
+	 *  @param int|string $person_id */
+	public static function person_deleted_note( $note, $person_id ): string {
+		$r = self::$purged[ (int) $person_id ] ?? null;
+		if ( ! $r || ( ! $r['certs'] && ! $r['signature'] ) ) {
+			return (string) $note;
+		}
+		$what = $r['certs'] && $r['signature'] ? 'Certificati medici e firma per gli attestati cancellati.' : ( $r['certs'] ? 'Certificati medici cancellati.' : 'Firma per gli attestati cancellata.' );
+		return (string) $note . ' ' . Texts::t( $what );
+	}
+
+	/**
+	 * Cancella davvero certificati medici (righe e file) e firma per gli attestati di una persona eliminata, e la toglie dai firmatari delle attività.
+	 * Il registro degli attestati rilasciati resta.
+	 *
+	 * @return array{certs:int,signature:bool}
+	 */
+	public static function purge_person( int $person_id ): array {
+		$db    = Db::db();
+		$certs = (int) $db->get_var( $db->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'medical_certs' ) . ' WHERE person_id = %d', $person_id ) );
+		$sig   = Signatures::has( $person_id );
+		if ( $certs > 0 ) {
+			Certificates::anonymize( $person_id );
+		}
+		if ( $sig ) {
+			Signatures::anonymize( $person_id );
+		}
+		$db->update( Db::t( Attestati::TABLE_ACTIVITIES ), array( 'signer_person_id' => null ), array( 'signer_person_id' => $person_id ) );
+		if ( $certs > 0 || $sig ) {
+			Audit::log( 'person.deleted_sensitive', 'person', $person_id, array( 'certs' => $certs, 'signature' => $sig ? 1 : 0 ) );
+		}
+		return self::$purged[ $person_id ] = array( 'certs' => $certs, 'signature' => $sig );
+	}
+
+	/**
+	 * Persone eliminate che hanno ancora certificati medici o firma, comprese quelle eliminate prima di questo aggiornamento (decisione del titolare,
+	 * 1/12/2026). Copre il Pro su un gratuito che non lancia `asem_person_deleted` e le domande di adesione respinte.
+	 *
+	 * @return int[]
+	 */
+	public static function deleted_with_data( int $limit = 200 ): array {
+		$db  = Db::db();
+		$sql = 'SELECT p.id FROM ' . Db::t( 'people' ) . ' p WHERE p.deleted_at IS NOT NULL'
+			. ' AND ( EXISTS ( SELECT 1 FROM ' . Db::t( 'medical_certs' ) . ' c WHERE c.person_id = p.id ) OR EXISTS ( SELECT 1 FROM ' . Db::t( Signatures::TABLE ) . ' s WHERE s.person_id = p.id ) )';
+		return array_map( 'intval', $db->get_col( $sql . $db->prepare( ' ORDER BY p.id LIMIT %d', $limit ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella del plugin, i valori passano da prepare
+	}
+
+	/** Lavoro giornaliero: pulisce le persone eliminate rimaste con certificati o firma (a lotti di 200). */
+	public static function purge_deleted_job(): void {
+		foreach ( self::deleted_with_data() as $id ) {
+			self::purge_person( $id );
+		}
+	}
+
 	public static function anonymize( int $person_id, int $uid, string $name = '' ): void {
 		$db = Db::db();
 		$db->delete( Db::t( 'insurance' ), array( 'person_id' => $person_id ) ); // numeri di polizza e note
@@ -285,6 +351,7 @@ final class ProData {
 			'asem_broadcast_batch'        => array( '', 0, 'Broadcasts', 'process_all', 'broadcasts' ),
 			'asem_check_pending_payments' => array( 'hourly', 300, 'PaymentService', 'check_pending_job', 'payments' ),
 			'asem_purge_broadcast_rcpt'   => array( 'daily', 3900, 'Broadcasts', 'purge_recipients', 'broadcasts' ), // destinatari delle comunicazioni finite da oltre 24 mesi
+			'asem_purge_deleted_people'   => array( 'daily', 4200, 'ProData', 'purge_deleted_job', '' ), // certificati medici e firme delle persone eliminate
 		);
 	}
 

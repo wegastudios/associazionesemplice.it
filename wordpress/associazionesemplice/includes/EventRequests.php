@@ -1251,9 +1251,8 @@ final class EventRequests {
 			$aid   = (int) $e['activity_id'];
 			$pid   = (int) $e['person_id'];
 			$month = (string) $e['month'];
-			$first = $svc->first_unpaid_month( $aid, $pid );
-			if ( null === $first || $first > $month ) {
-				continue; // il mese di partenza è pagato: l'iscrizione resta
+			if ( $svc->month_settled( $aid, $pid, $month ) ) {
+				continue; // il mese di partenza è pagato: l'iscrizione resta (anche prima della sua prima lezione)
 			}
 			$db->delete( Db::t( 'enrollments' ), array( 'activity_id' => $aid, 'person_id' => $pid ) );
 			Audit::log( 'activity.unenrolled', 'activity', $aid, array( 'person_id' => $pid, 'reason' => 'payment_deadline' ) );

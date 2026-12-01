@@ -1056,6 +1056,7 @@ class PeopleService {
 		MemberSession::forget_person( $id ); // sessioni, password e codici di accesso proprio
 		Frontend\Actions::forget_group_draft( $id );
 		Audit::log( 'person.deleted', 'person', $id, array( 'type' => $p['type'] ) );
+		do_action( 'asem_person_deleted', $id, $p ); // le estensioni cancellano i dati che non servono più (per esempio dati sanitari e firme)
 	}
 
 	// ---------- Utenti WordPress ----------
