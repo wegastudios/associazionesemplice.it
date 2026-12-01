@@ -204,6 +204,12 @@ return [
         'enabled' => filter_var(env('SAAS_VOLUNTEER_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Allegati ai movimenti di prima nota (passo E9a, dal plugin Attachments): spenti finché non ci sono tutti. Spenti, niente
+    // pagine né rotte; i file già caricati restano e finiscono comunque nella copia di sicurezza.
+    'ledger_attachments' => [
+        'enabled' => filter_var(env('SAAS_LEDGER_ATTACHMENTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Corsi a lezioni effettive (passo C4): spenti finché non ci sono anche l'importo a favore e la scadenza (passi C5 e C6).
     'lessons_billing' => [
         'enabled' => filter_var(env('SAAS_LESSONS_BILLING', false), FILTER_VALIDATE_BOOLEAN),

@@ -154,7 +154,7 @@ final readonly class FullExport
             'Servono per riportare i dati nel plugin o nel gestionale Associazione Semplice: la prima nota e l\'anagrafica si ricaricano dalle pagine «Importa».',
             '',
             '«'.self::READABLE.'»',
-            'Una cartella per ogni anno fiscale con il rendiconto, la prima nota, il libro soci e le ricevute di quell\'anno. Gli anni chiusi sono com\'erano alla chiusura.',
+            'Una cartella per ogni anno fiscale con il rendiconto, la prima nota, il libro soci, le ricevute e gli allegati dei movimenti (scontrini e fatture) di quell\'anno. Gli anni chiusi sono com\'erano alla chiusura.',
             'Servono per leggere, stampare e consegnare i documenti senza alcun programma (a un revisore, al commercialista, ai soci).',
             '',
             $withCertificates

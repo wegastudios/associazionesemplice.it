@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import Sheet from '../../components/ui/Sheet.vue';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Download, Ellipsis, FileText, ListFilter, Upload, Wallet } from '../../components/ui/icons.js';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Download, Ellipsis, FileText, ListFilter, Paperclip, Upload, Wallet } from '../../components/ui/icons.js';
 
 const props = defineProps({
     fiscal: Object,
@@ -23,6 +23,8 @@ const props = defineProps({
     prev: String,
     balances: { type: Object, default: null },
     canEdit: Boolean,
+    attachmentsOn: Boolean,
+    attachAccept: String,
 });
 
 const today = new Date().toISOString().slice(0, 10);
@@ -39,7 +41,9 @@ const showExpense = open('expense');
 const showTransfer = open('transfer');
 const showFilters = ref(false);
 const showTools = ref(false);
-const detail = ref(null);
+// Il dettaglio segue la riga per id: dopo un'azione (allegato aggiunto o tolto) mostra i dati appena ricaricati.
+const detailId = ref(null);
+const detail = computed(() => props.rows.find((r) => r.id === detailId.value) ?? null);
 
 const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0));
 // I filtri chiedono al server solo i movimenti: conti, categorie, attività, saldi e impostazioni restano quelli della pagina.
@@ -88,6 +92,7 @@ const expense = useForm({
     document_ref: '',
     vat_rate: defaultRate,
     activity_id: '',
+    files: [],
 });
 const transfer = useForm({
     submission: newToken(),
@@ -103,17 +108,32 @@ const done = (form) => ({ preserveScroll: true, onSuccess: () => { form.reset();
 const sheetError = (form) => usePage().props.errors?.ledger ?? Object.values(form.errors)[0] ?? null;
 const noEmpty = (d) => ({ ...d, activity_id: d.activity_id || null });
 const submitIncome = () => income.transform(noEmpty).post('/gestionale/prima-nota/incassi', done(income));
-const submitExpense = () => expense.transform(noEmpty).post('/gestionale/prima-nota/spese', done(expense));
+// Il campo file si ricrea dopo l'invio (un campo file non si svuota da codice).
+const fileKey = ref(0);
+const submitExpense = () => expense.transform(noEmpty).post('/gestionale/prima-nota/spese', {
+    ...done(expense),
+    onSuccess: () => { expense.reset(); expense.submission = newToken(); fileKey.value++; mode.value = null; },
+});
 const submitTransfer = () => transfer.post('/gestionale/prima-nota/giroconti', done(transfer));
+
+// Allegati di un movimento (scontrini e fatture): aggiunta e «Togli», solo con la funzione accesa.
+const attach = useForm({ files: [] });
+const attachable = (r) => props.attachmentsOn && (r.type === 'income' || r.type === 'expense');
+const submitAttach = (id) => attach.post(`/gestionale/prima-nota/${id}/allegati`, {
+    preserveScroll: true, forceFormData: true,
+    onSuccess: () => { attach.reset(); fileKey.value++; },
+});
+const removeAttachment = (a) => window.confirm(`Togliere «${a.name}» dall'elenco? Resta nel registro delle azioni.`)
+    && router.post(`/gestionale/prima-nota/allegati/${a.id}/togli`, {}, { preserveScroll: true });
 
 const voidReason = ref('');
 const confirmVoid = ref(false);
 const submitVoid = (id) =>
     router.post(`/gestionale/prima-nota/${id}/storno`, { reason: voidReason.value }, {
         preserveScroll: true,
-        onSuccess: () => { detail.value = null; confirmVoid.value = false; voidReason.value = ''; },
+        onSuccess: () => { detailId.value = null; confirmVoid.value = false; voidReason.value = ''; },
     });
-const showDetail = computed({ get: () => detail.value !== null, set: (v) => { if (!v) { detail.value = null; confirmVoid.value = false; voidReason.value = ''; } } });
+const showDetail = computed({ get: () => detail.value !== null, set: (v) => { if (!v) { detailId.value = null; confirmVoid.value = false; voidReason.value = ''; attach.reset(); attach.clearErrors(); } } });
 
 // I movimenti, raggruppati per giorno (arrivano già dal più recente).
 const days = computed(() => {
@@ -163,7 +183,7 @@ const label = 'block space-y-1.5 text-sm';
                 <h2 class="caption mb-1.5 px-1 font-semibold">{{ d.date }}</h2>
                 <ul class="list-group">
                     <li v-for="r in d.rows" :key="r.id">
-                        <button type="button" class="list-row" :class="r.voided ? 'opacity-60' : ''" @click="detail = r">
+                        <button type="button" class="list-row" :class="r.voided ? 'opacity-60' : ''" @click="detailId = r.id">
                             <span :class="['grid size-10 shrink-0 place-items-center rounded-full', tints[kind(r)]]"><component :is="icons[kind(r)]" class="size-5" aria-hidden="true" /></span>
                             <span class="min-w-0 flex-1">
                                 <span class="line-clamp-2 font-semibold" :class="r.voided ? 'line-through' : ''">{{ r.description || r.type_label }}</span>
@@ -173,6 +193,7 @@ const label = 'block space-y-1.5 text-sm';
                                 <span class="block font-bold tabular-nums" :class="[kind(r) === 'in' ? 'text-ok-ink' : '', r.voided ? 'line-through' : '']">{{ r.amount }}</span>
                                 <span v-if="r.voided" class="badge badge-neutral">Annullato</span>
                                 <span v-else-if="r.receipt" class="caption block">ricevuta {{ r.receipt }}</span>
+                                <span v-if="attachmentsOn && r.attachments?.length" class="caption inline-flex items-center gap-0.5" :aria-label="`${r.attachments.length} allegati`"><Paperclip class="size-3.5" aria-hidden="true" />{{ r.attachments.length }}</span>
                             </span>
                         </button>
                     </li>
@@ -236,6 +257,27 @@ const label = 'block space-y-1.5 text-sm';
                     <a :href="`/gestionale/ricevute/${detail.receipt_id}.pdf`" target="_blank" class="btn btn-secondary flex-1"><FileText class="size-5" aria-hidden="true" />Ricevuta {{ detail.receipt }}</a>
                     <button v-if="canEdit" type="button" class="btn btn-secondary flex-1" @click="sendReceipt(detail)">Invia per email</button>
                 </div>
+                <section v-if="attachable(detail)" class="mb-4 space-y-2" aria-labelledby="allegati-titolo">
+                    <h3 id="allegati-titolo" class="text-sm font-semibold">Allegati</h3>
+                    <ul v-if="detail.attachments.length" class="list-group">
+                        <li v-for="a in detail.attachments" :key="a.id" class="flex items-center gap-3 px-4 py-2.5">
+                            <Paperclip class="size-4 shrink-0 text-muted" aria-hidden="true" />
+                            <span class="min-w-0 flex-1">
+                                <a :href="`/gestionale/prima-nota/allegati/${a.id}`" class="block truncate font-semibold underline-offset-2 hover:underline">{{ a.name }}</a>
+                                <span class="caption">{{ a.size }} · aggiunto il {{ a.date }}</span>
+                            </span>
+                            <button v-if="canEdit" type="button" class="text-sm font-semibold text-danger" @click="removeAttachment(a)">Togli</button>
+                        </li>
+                    </ul>
+                    <p v-else class="caption">Nessun allegato.</p>
+                    <form v-if="canEdit && !detail.voided" class="space-y-2" @submit.prevent="submitAttach(detail.id)">
+                        <input :key="fileKey" type="file" multiple :accept="attachAccept" class="block w-full text-sm" aria-label="File da allegare (PDF o foto)" :disabled="$page.props.demo_uploads_off" @input="attach.files = Array.from($event.target.files ?? [])" />
+                        <p v-if="$page.props.demo_uploads_off" class="text-sm font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</p>
+                        <p class="caption">PDF e foto (JPG, PNG, WebP, HEIC), fino a 10 MB ciascuno, al massimo 10 per movimento.</p>
+                        <p v-if="sheetError(attach)" class="text-sm font-semibold text-danger" role="alert">{{ sheetError(attach) }}</p>
+                        <button type="submit" class="btn btn-secondary btn-block" :disabled="attach.processing || !attach.files.length">Allega</button>
+                    </form>
+                </section>
                 <label v-if="canEdit && !detail.voided && (detail.type === 'income' || detail.type === 'expense') && activities.length" :class="[label, 'mb-4']"><span class="font-semibold">Corso o evento del movimento</span>
                     <select class="field" :value="detail.activity_id ?? ''" @change="setActivity(detail, $event.target.value)">
                         <option value="">Nessun corso o evento</option><option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }}</option>
@@ -306,6 +348,9 @@ const label = 'block space-y-1.5 text-sm';
                 <label :class="label"><span class="font-semibold">Da quale conto</span>
                     <select v-model="expense.account_id" class="field"><option v-for="a in openAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select></label>
                 <label :class="label"><span class="font-semibold">Descrizione <span class="font-medium text-muted">(facoltativa)</span></span><input v-model="expense.description" class="field" /></label>
+                <label v-if="attachmentsOn" :class="label"><span class="font-semibold">Scontrino o fattura <span class="font-medium text-muted">(facoltativo, PDF o foto)</span></span>
+                    <input :key="fileKey" type="file" multiple :accept="attachAccept" class="block w-full text-sm" :disabled="$page.props.demo_uploads_off" @input="expense.files = Array.from($event.target.files ?? [])" />
+                    <span v-if="$page.props.demo_uploads_off" class="block text-sm font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</span></label>
                 <details class="rounded-xl border border-line px-4 py-3 text-sm">
                     <summary class="cursor-pointer font-semibold">Altre opzioni</summary>
                     <div class="mt-3 space-y-4">

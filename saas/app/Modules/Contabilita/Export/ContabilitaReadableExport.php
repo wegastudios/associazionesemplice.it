@@ -8,8 +8,10 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Import\LedgerExport;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
+use App\Modules\Contabilita\Ledger\TransactionAttachments;
 use App\Modules\Contabilita\Receipts\ReceiptFileProblem;
 use App\Modules\Contabilita\Receipts\ReceiptFiles;
+use App\Modules\Contabilita\Rules\AttachmentRules;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
@@ -21,6 +23,7 @@ use Illuminate\Database\DatabaseManager;
 /**
  * Per ogni anno fiscale: rendiconto in PDF (per gli anni chiusi, dalla fotografia alla chiusura), prima nota in CSV e
  * le ricevute in PDF (i file fissati all'emissione). Le ricevute che non si riesce a leggere si elencano in un file.
+ * Gli allegati attivi dei movimenti dell'anno vanno in «Allegati della prima nota», in chiaro.
  */
 final readonly class ContabilitaReadableExport implements ReadableExport
 {
@@ -32,6 +35,7 @@ final readonly class ContabilitaReadableExport implements ReadableExport
         private StatementPdf $statementPdf,
         private LedgerExport $ledger,
         private ReceiptFiles $receipts,
+        private TransactionAttachments $attachments,
     ) {}
 
     public function weight(Operator $operator, bool $withCertificates, ?int $year = null): int
@@ -41,7 +45,8 @@ final readonly class ContabilitaReadableExport implements ReadableExport
         }
 
         return (int) $this->db->connection($this->context->require()->connection)->table('app.receipts')->whereNull('voided_at')
-            ->when($year !== null, static fn ($q) => $q->where('year', $year))->count();
+            ->when($year !== null, static fn ($q) => $q->where('year', $year))->count()
+            + $this->attachments->activeCount($year);
     }
 
     public function files(Operator $operator, bool $withCertificates, ?int $only = null): array
@@ -75,6 +80,21 @@ final readonly class ContabilitaReadableExport implements ReadableExport
                         return null;
                     }
                 };
+            }
+            // Allegati dei movimenti dell'anno (passo E9a), in chiaro: data, descrizione del movimento e nome del file.
+            $names = [];
+            foreach ($this->attachments->exportRows($year) as $r) {
+                $a = $r['attachment'];
+                $file = AttachmentRules::displayName($a->file_name);
+                $ext = AttachmentRules::extension($file);
+                $base = ZipName::clean($r['date'].' - '.mb_substr($r['description'], 0, 60).' - '.($ext !== '' ? mb_substr($file, 0, -mb_strlen($ext) - 1) : $file));
+                $ext = preg_match('/^[a-z0-9]{1,5}$/', $ext) === 1 ? '.'.$ext : '';
+                $name = $base;
+                for ($n = 2; isset($names[mb_strtolower($name.$ext)]); $n++) {
+                    $name = $base.' ('.$n.')';
+                }
+                $names[mb_strtolower($name.$ext)] = true;
+                $files[$dir.'Allegati della prima nota/'.$name.$ext] = fn (): ?string => $this->attachments->readForBackup($a);
             }
             // Ultimo file dell'anno: elenca le ricevute che non è stato possibile mettere nella copia.
             $files[$dir.'Ricevute/Ricevute non incluse.txt'] = static fn (): ?string => count($problems) === 0 ? null : implode("\r\n", [
