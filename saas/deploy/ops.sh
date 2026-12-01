@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -1034,6 +1034,28 @@ case "$ACTION" in
     for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH SAAS_PERSON_DELETE; do set_var "$v" false; done
     refresh
     echo "demo-spegni-funzioni: eseguita."
+    ;;
+  prova-crea-associazione)
+    # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
+    # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
+    # L'email dell'invito è il primo indirizzo di SAAS_STAFF_SUPER_ADMINS sul server: non passa dal workflow, il cui log
+    # è pubblico. Il risultato va su file, non nel log.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OWNER="$(get SAAS_STAFF_SUPER_ADMINS | cut -d, -f1 | tr -d ' ')"
+    [ -n "$OWNER" ] || { echo "SAAS_STAFF_SUPER_ADMINS è vuota: nessun indirizzo per l'invito." >&2; exit 1; }
+    F="$(newfile prova-crea-associazione)"
+    EXISTS="$(cd "$BASE/current" && "$PHP" artisan tinker --execute='echo DB::connection("pgsql")->table("core.orgs")->where("slug", "prova-non-cliente")->exists() ? "si" : "no";' 2>/dev/null | tail -1)"
+    if [ "$EXISTS" = "no" ]; then
+      # Il sottodominio è comunque unico (core.orgs.slug): due lanci insieme non creano due associazioni.
+      (cd "$BASE/current" && "$PHP" artisan saas:org:create "PROVA – non cliente" prova-non-cliente "$OWNER" "Titolare") >"$F" 2>&1 \
+        && echo "prova-crea-associazione: creata, invito mandato al primo super amministratore." \
+        || { echo "prova-crea-associazione: non riuscita, dettagli in $F" >&2; exit 1; }
+    elif [ "$EXISTS" = "si" ]; then
+      echo "prova-crea-associazione: l'associazione prova-non-cliente esiste già, nulla da fare."
+    else
+      echo "prova-crea-associazione: non sono riuscito a controllare se esiste già: nulla fatto." >&2; exit 1
+    fi
+    prune_files prova-crea-associazione
     ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.
