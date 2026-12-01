@@ -63,7 +63,11 @@ function refundsMemberCookie(object $test, string $personId): string
     $link = (string) $test->actingAs($test->owner)->withSession(['auth.password_confirmed_at' => time()])->postJson("/gestionale/soci/{$personId}/area-soci/link")->json('link');
     $path = substr($link, strlen(StaffLinkController::baseUrl($test->org->slug)));
 
-    return (string) $test->post($test->host.$path)->getCookie('as_socio', false)?->getValue();
+    $cookie = (string) $test->post($test->host.$path)->getCookie('as_socio', false)?->getValue();
+    // Da qui in poi agisce solo il socio: nessun operatore collegato (come sull'indirizzo dell'area soci).
+    auth()->forgetGuards();
+
+    return $cookie;
 }
 
 function refundsAdmin(object $test): Operator

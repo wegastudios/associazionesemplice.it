@@ -108,9 +108,10 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
      *
      * @param  string|null  $amount  l'importo scritto (non per il chilometrico)
      * @param  int|null  $km  i chilometri (solo per il chilometrico)
+     * @param  bool  $byMember  chiesta dal volontario dall'area soci: nessun operatore in requested_by
      * @return array{id: string, number: int}
      */
-    public function request(string $personId, string $kind, string $expenseDate, string $description, ?string $amount, ?int $km, ?UploadedFile $file): array
+    public function request(string $personId, string $kind, string $expenseDate, string $description, ?string $amount, ?int $km, ?UploadedFile $file, bool $byMember = false): array
     {
         $person = Str::isUuid($personId) ? $this->connection()->table('app.people')->where('id', $personId)->first(['type', 'anonymized_at']) : null;
         $type = $person === null ? null : ($person->type ?? null);
@@ -150,7 +151,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
         $orgId = $this->context->require()->id;
         $stored = $file === null ? null : $this->store($orgId, $file);
         try {
-            $refund = $this->connection()->transaction(function () use ($personId, $kind, $expenseDate, $description, $cents, $km, $stored): VolunteerRefund {
+            $refund = $this->connection()->transaction(function () use ($personId, $kind, $expenseDate, $description, $cents, $km, $stored, $byMember): VolunteerRefund {
                 // Totali, controllo e inserimento sotto lo stesso blocco per persona: il limite vale anche con più richieste insieme.
                 $this->lockPerson($personId);
                 if ($kind === RefundRules::SELFCERT) {
@@ -163,7 +164,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
                 $number = $this->nextNumber();
                 $refund = new VolunteerRefund([
                     'number' => $number, 'person_id' => $personId, 'kind' => $kind, 'expense_date' => $expenseDate, 'description' => $description,
-                    'km' => $km, 'amount_cents' => $cents, 'status' => RefundRules::REQUESTED, 'requested_by' => $this->userId(),
+                    'km' => $km, 'amount_cents' => $cents, 'status' => RefundRules::REQUESTED, 'requested_by' => $byMember ? null : $this->userId(),
                     'file_path' => $stored?->path, 'file_name' => $stored?->originalName, 'file_mime' => $stored?->mime, 'file_size' => $stored?->size, 'file_sha256' => $stored?->sha256,
                 ]);
                 $refund->save();
@@ -305,7 +306,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
             throw new LedgerError(self::VOLUNTEERS_ONLY);
         }
 
-        return $this->request($personId, $kind, $expenseDate, $description, $amount, $km, $file);
+        return $this->request($personId, $kind, $expenseDate, $description, $amount, $km, $file, true);
     }
 
     public function withdraw(string $refundId, string $personId): void
