@@ -28,6 +28,7 @@ asem_ok( null === $ea_peo->get( $ea_a ) && 'È già stata resa anonima.' === Pri
 
 // 2. Stessi blocchi dell'anonimizzazione: con una carica nel direttivo non si elimina
 $ea_b = $ea_mk( 'Bruno' );
+$ea_peo->set_membership( $ea_b, \AssociazioneSemplice\Settings::membership_year()->label(), true ); // una carica vuole la tessera valida
 $ea_peo->set_board_role( $ea_b, 'councillor' );
 asem_ok( false !== strpos( (string) asem_throws( function () use ( $ea_peo, $ea_b ) { $ea_peo->delete( $ea_b ); } ), 'carica' ) && null !== $ea_peo->get( $ea_b ) && 'Bruno' === $ea_raw( $ea_b )['first_name'], 'elimina: con una carica si ferma e dice perché, nulla cambia' );
 $ea_peo->set_board_role( $ea_b, null );
