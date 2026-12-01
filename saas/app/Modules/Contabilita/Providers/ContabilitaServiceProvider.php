@@ -31,11 +31,13 @@ use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Export\RefundsDataExport;
 use App\Modules\Contabilita\Home\AccountingHome;
 use App\Modules\Contabilita\Home\RefundsHome;
+use App\Modules\Contabilita\Http\Middleware\FlashOverdraft;
 use App\Modules\Contabilita\Ledger\AccountingFeatureData;
 use App\Modules\Contabilita\Ledger\BalanceVerifier;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\LedgerService;
+use App\Modules\Contabilita\Ledger\OverdraftNotices;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Contabilita\Listeners\FixReceiptFile;
 use App\Modules\Contabilita\Listeners\SeedAccounting;
@@ -59,6 +61,7 @@ use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -79,6 +82,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->bind(Funds::class, FundService::class);
         $this->app->bind(VolunteerRefunds::class, VolunteerRefundService::class);
         $this->app->scoped(ArchivedReceipts::class);
+        $this->app->scoped(OverdraftNotices::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
@@ -86,6 +90,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Conto sotto zero dopo un'uscita: solo un avviso dopo il salvataggio (titolare, 1/12/2026), da qualunque modulo.
+        $this->app->make(Router::class)->pushMiddlewareToGroup('web', FlashOverdraft::class);
         Event::listen(OrgCreated::class, SeedAccounting::class);
         Event::listen(ReceiptIssued::class, FixReceiptFile::class);
         // Fondi (E4): prima il blocco con fondi da rimborsare, poi la fotografia; il rendiconto li conta già.
