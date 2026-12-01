@@ -5369,6 +5369,9 @@ asem_ok( $yl_c1 && $yl_v0 + 1 === (int) $yl_c1['version'] && 'current' === $yl_c
 // anno chiuso: ogni azione bloccata, con il messaggio unico
 asem_ok( $yl_msg( $yl_y ) === asem_throws( function () use ( $yl_tx, $yl_png ) { Attachments::add( $yl_tx, $yl_png( 'yl-chiuso.png' ) ); } ), 'anno chiuso: non si aggiungono allegati' );
 asem_ok( $yl_msg( $yl_y ) === asem_throws( function () use ( $yl_att ) { Attachments::remove( (int) $yl_att[0]['id'] ); } ) && 1 === count( Attachments::list_for( $yl_tx ) ), 'anno chiuso: non si tolgono allegati' );
+if ( class_exists( '\AssociazioneSemplice\ExpenseFunds' ) ) { // Pro Fiscale: attribuzioni delle spese ai fondi ferme negli anni chiusi, come nel gestionale
+	asem_ok( $yl_msg( $yl_y ) === asem_throws( function () use ( $yl_tx ) { \AssociazioneSemplice\ExpenseFunds::undo( $yl_tx ); } ) && $yl_msg( $yl_y ) === asem_throws( function () use ( $yl_tx ) { \AssociazioneSemplice\ExpenseFunds::mark_none( $yl_tx ); } ), 'anno chiuso: le attribuzioni delle spese ai fondi non si toccano' );
+}
 asem_ok( null !== asem_throws( function () use ( $ledger, $yl_acc ) { $ledger->update_account( $yl_acc, 'Conto anno chiuso', 'other', 900 ); } ) && 700 === (int) $ledger->account_any( $yl_acc )['opening_cents'], 'anno chiuso: non si cambia il saldo iniziale di un conto' );
 $ledger->update_account( $yl_acc, 'Conto rinominato in anno chiuso', 'other', 700 );
 asem_ok( 'Conto rinominato in anno chiuso' === $ledger->account_any( $yl_acc )['name'], 'anno chiuso: il nome del conto, a saldo iniziale invariato, si cambia' );
