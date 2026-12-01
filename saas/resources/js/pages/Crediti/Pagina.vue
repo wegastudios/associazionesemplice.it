@@ -7,7 +7,8 @@ import PersonPicker from '../../components/PersonPicker.vue';
 const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean, canSell: Boolean,
     packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] },
     rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true }) }, rules_draft: { type: String, default: '' },
-    euro_to_return: { type: Array, default: () => [] }, failed_refunds: { type: Array, default: () => [] } });
+    euro_to_return: { type: Array, default: () => [] }, failed_refunds: { type: Array, default: () => [] },
+    packs_vat: { type: Object, default: () => ({ rate: null, has_vat: false, rates: [] }) } });
 const handled = (r) => router.post(`/gestionale/crediti/restituzioni/${r.id}/sistemata`, {}, { preserveScroll: true });
 const back = useForm({ account_id: props.accounts[0]?.id ?? '', date: new Date().toISOString().slice(0, 10), method: '' });
 const returnEuro = (r) => confirm('Registrare la restituzione in prima nota?') && back.post(`/gestionale/crediti/restituzioni/${r.id}`, { preserveScroll: true });
@@ -17,6 +18,8 @@ const error = computed(() => page.props.errors?.credits ?? null);
 const name = useForm({ singular: props.saved_name.singular, plural: props.saved_name.plural });
 const rules = useForm({ ...props.rules });
 const saveRules = () => rules.put('/gestionale/crediti/regole', { preserveScroll: true });
+const vat = useForm({ with_vat: props.packs_vat.rate !== null, rate: props.packs_vat.rate ?? props.packs_vat.rates[0]?.value ?? null });
+const saveVat = () => vat.put('/gestionale/crediti/iva-pacchetti', { preserveScroll: true });
 const packs = useForm({ packs: props.packs_text });
 const sale = useForm({ person_id: '', credits: '', account_id: props.accounts[0]?.id ?? '', method: '' });
 const sell = () => sale.post('/gestionale/crediti/vendita', { preserveScroll: true, onSuccess: () => sale.reset('person_id', 'credits') });
@@ -67,6 +70,17 @@ const label = 'space-y-1 text-sm';
                 <label class="flex items-center gap-2"><input v-model="rules.for_minors" type="checkbox" /> Il genitore può pagare in {{ coin.plural }} per il figlio minorenne</label>
                 <p class="text-muted">Spegnere una scelta vale da quel momento: quanto è già stato pagato in {{ coin.plural }} resta com'è. Con la restituzione spenta, per un'iscrizione cancellata la segreteria restituisce gli euro.</p>
                 <button type="submit" class="btn btn-secondary" :disabled="rules.processing">Salva le regole</button>
+            </form>
+            <form class="mt-4 space-y-2 border-t border-line pt-4 text-sm" aria-labelledby="packs-vat-title" @submit.prevent="saveVat">
+                <h3 id="packs-vat-title" class="font-semibold">IVA dei pacchetti</h3>
+                <label class="flex items-center gap-2"><input v-model="vat.with_vat" type="radio" :value="false" name="packs_vat" /> Pacchetti senza IVA (di partenza)</label>
+                <label class="flex flex-wrap items-center gap-2"><input v-model="vat.with_vat" type="radio" :value="true" name="packs_vat" :disabled="!packs_vat.has_vat" /> Pacchetti con IVA
+                    <select v-if="packs_vat.has_vat" v-model="vat.rate" :disabled="!vat.with_vat" aria-label="Aliquota IVA dei pacchetti" class="field w-auto">
+                        <option v-for="r in packs_vat.rates" :key="r.value" :value="r.value">{{ r.label }}</option></select></label>
+                <p v-if="!packs_vat.has_vat" class="text-muted">Senza partita IVA l'IVA non si applica.</p>
+                <p class="text-muted">Il prezzo dei pacchetti è quello che il socio paga: con IVA l'IVA è compresa e compare sulla ricevuta. La scelta vale dagli acquisti successivi, quelli già registrati non cambiano.</p>
+                <p class="text-muted">La parte fiscale e contrattuale è dell'associazione: il gestionale registra la scelta, non dà consigli fiscali.</p>
+                <button type="submit" class="btn btn-secondary" :disabled="vat.processing">Salva l'IVA dei pacchetti</button>
             </form>
             <details class="mt-4"><summary class="cursor-pointer font-semibold">Regolamento {{ coin.plural }} (bozza)</summary>
                 <p class="my-2 text-sm text-muted">Un testo di partenza con il nome della moneta e le scelte di adesso: copialo, adattalo e fallo approvare prima di pubblicarlo. Il programma non lo pubblica da solo.</p>
