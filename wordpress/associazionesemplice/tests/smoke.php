@@ -14744,6 +14744,7 @@ require __DIR__ . '/smoke_corsi_gruppo.php'; // iscrizione ai corsi per più per
 require __DIR__ . '/smoke_attestati.php'; // attestati di partecipazione: schema Pro 21, presenze e ore, soglia, numero senza doppioni, firme cifrate
 require __DIR__ . '/smoke_attestati_area.php'; // attestati: PDF, scarico dall'area soci (persona e genitore), «La mia firma» dal socio
 require __DIR__ . '/smoke_attestati_pannello.php'; // attestati: pannello della segreteria, invio per email con il PDF, «Manda a tutti» a tappe, permessi per area
+require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certificati medici e firma cancellati subito, spazzata giornaliera, pregresso dietro interruttore
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

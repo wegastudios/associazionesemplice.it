@@ -2,6 +2,9 @@
  "code" : "en",
  "name" : "English",
  "strings" : {
+  "Certificati medici e firma per gli attestati cancellati." : "Medical certificates and signature for the certificates deleted.",
+  "Certificati medici cancellati." : "Medical certificates deleted.",
+  "Firma per gli attestati cancellata." : "Signature for the certificates deleted.",
   "Email non inviata: l'attestato non si può preparare. Controlla i permessi della cartella dei file riservati." : "Email not sent: the certificate cannot be prepared. Check the permissions of the private files folder.",
   "Attestato di partecipazione: {attivita}" : "Certificate of attendance: {attivita}",
   "Ciao {nome},\n\nin allegato trovi il tuo attestato di partecipazione a «{attivita}» (n. {numero}).\n\nGrazie per aver partecipato!" : "Hi {nome},\n\nattached is your certificate of attendance for \"{attivita}\" (no. {numero}).\n\nThank you for taking part!",

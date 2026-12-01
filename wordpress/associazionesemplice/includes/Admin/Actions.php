@@ -291,7 +291,8 @@ final class Actions {
 
 	private static function delete_person( array $p ): array {
 		Plugin::people()->delete( (int) $p['id'] );
-		return array( Ui::url( 'asem-people' ), 'Persona eliminata. L\'eventuale utente WordPress collegato non viene rimosso.' . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) );
+		$more = (string) apply_filters( 'asem_person_deleted_note', '', (int) $p['id'] ); // un'estensione dice cosa ha cancellato con la persona
+		return array( Ui::url( 'asem-people' ), 'Persona eliminata. L\'eventuale utente WordPress collegato non viene rimosso.' . $more . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) );
 	}
 
 	private static function set_membership( array $p ): array {
