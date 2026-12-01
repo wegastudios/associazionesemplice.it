@@ -478,7 +478,7 @@ final readonly class ActivitiesController
                 foreach ($this->courseCoins->payable([$s['person_id']], $s['person_id']) as $m) {
                     if ($m['activity_id'] === $activity->id) {
                         $coinMonths[$s['person_id']][] = ['month' => $m['month'], 'label' => 'Paga '.ActivityService::monthLabel($m['month']).' con '.$name->n($m['credits']).' (saldo '.$balance.')',
-                            'confirm' => 'Pagare '.ActivityService::monthLabel($m['month']).' di '.$s['name'].' con '.$name->n($m['credits']).'?'];
+                            'confirm' => 'Pagare '.ActivityService::monthLabel($m['month']).' di '.$s['name'].' con '.$name->n($m['credits']).'?', 'short' => $balance < $m['credits']];
                     }
                 }
             }
