@@ -3873,14 +3873,16 @@ $ledger->record_expense( array( 'date' => $today, 'account_id' => (int) $cash['i
 asem_ok( '3339990000' === $wpdb->get_var( 'SELECT phone FROM ' . Db::t( 'people' ) . " WHERE card_number = '900'" ) && $balances()[ $cash_name ] === $bal_u0[ $cash_name ] - 100, 'prima dell\'annullamento: scheda aggiornata e saldo attuale invariato dall\'import' );
 asem_ok( false !== strpos( asem_render( array( Admin\ImportPage::class, 'render' ), 'Import già fatti' ), 'Annulla questo import' ), 'pagina di import: elenco degli import con il pulsante di annullamento' );
 
+$uma_id  = (int) $wpdb->get_var( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE email = 'uma.annullabile@example.com'" ); // eliminare ora anonimizza: dopo l'annullamento nome ed email non ci sono più
+$osp_id  = (int) $wpdb->get_var( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE first_name = 'Ugo' AND last_name = 'Ospite'" );
 $ru_undo = ImportService::undo( $bid );
 asem_ok( 0 === $tx_of( $bid ) && $ru_undo['voided'] >= 3, 'annullamento: tutti i movimenti dell\'import sono annullati (giroconto compreso)' );
 asem_ok( $balances()[ $cash_name ] === $bal_u0[ $cash_name ] - 100 && (int) $ledger->account( (int) $cash['id'] )['opening_cents'] === (int) $cash_row0['opening_cents'], 'annullamento: il saldo iniziale della cassa torna com\'era e il saldo attuale non cambia' );
 asem_ok( ! array_key_exists( 'Conto Annullabile', $balances() ) && 1 === $ru_undo['accounts_removed'], 'annullamento: il conto creato dall\'import, rimasto vuoto, viene tolto' );
 asem_ok( $ida_before['phone'] === $wpdb->get_var( 'SELECT phone FROM ' . Db::t( 'people' ) . " WHERE email = 'ida.storica@example.com'" ) && 1 === $ru_undo['people_restored'], 'annullamento: i dati del socio aggiornato tornano quelli di prima' );
 asem_ok( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = ' . (int) $ida_before['id'] . ' AND social_year = \'' . esc_sql( Settings::membership_year()->label() ) . '\' AND deleted_at IS NULL' ), 'annullamento: l\'iscrizione segnata dall\'import viene tolta' );
-$uma_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE email = 'uma.annullabile@example.com'" );
-$osp_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE first_name = 'Ugo' AND last_name = 'Ospite'" );
+$uma_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . ' WHERE anonymized_at IS NOT NULL AND id = ' . $uma_id );
+$osp_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . ' WHERE anonymized_at IS NOT NULL AND id = ' . $osp_id );
 asem_ok( $uma_del && $osp_del && 2 === $ru_undo['people_removed'], 'annullamento: socio e ospite creati e mai usati vengono rimossi (prima l\'ospite, poi il socio)' );
 asem_ok( false === get_user_by( 'email', 'uma.annullabile@example.com' ) && $ru_undo['users_removed'] >= 1, 'annullamento: l\'utente WordPress nato con l\'import viene tolto' );
 asem_ok( null === $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE card_number = '951'" ) && 1 === count( $ru_undo['people_kept'] ) && false !== strpos( $ru_undo['people_kept'][0], 'Ugo Usato' ), 'annullamento: chi è già stato usato (qui ha un movimento) resta e viene segnalato' );
