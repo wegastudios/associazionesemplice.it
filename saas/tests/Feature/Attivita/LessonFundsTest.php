@@ -95,3 +95,24 @@ it('l\'anteprima della cancellazione non chiede di restituire a mano quanto è g
         expect($p['favor_cents'])->toBe(1000)->and($p['credit_cents'])->toBe(0);
     });
 });
+
+it('a mese non ancora iniziato la lezione annullata non si restituisce due volte', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
+        // Pagate 9 lezioni (90,00 €), l'11 annullata con 10,00 € a favore: dall'incasso si restituiscono 80,00 €, in tutto 90,00 €
+        // (giro sulla demo, 1/12/2026: si restituivano 90,00 € più i 10,00 € a favore).
+        expect(app(RegistrationCancellation::class)->preview($this->yoga->id, $this->anna->id)['open_cents'])->toBe(8000);
+        $done = app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, false, null);
+        expect($done['refund_cents'] + $done['favor_cents'])->toBe(9000);
+    });
+});
+
+it('annullando l\'attività a mese non iniziato la lezione annullata non si restituisce due volte', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-01 10:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
+        $p = app(ActivityCancellation::class)->preview($this->yoga->id);
+        expect($p['refund_cents'])->toBe(8000)->and($p['favor_cents'])->toBe(1000);
+    });
+});

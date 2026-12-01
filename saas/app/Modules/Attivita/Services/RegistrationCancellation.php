@@ -92,8 +92,14 @@ final readonly class RegistrationCancellation
                 continue;
             }
             $voidable = $m['refunded'] === 0 && $this->yearOpen($m['fiscal_year']) && $this->receiptOnly($m, []);
-            $open[] = ['id' => $m['id'], 'date' => $m['date'], 'cents' => $left, 'voidable' => $voidable];
-            $openCents += $left;
+            // Corsi a lezioni: la lezione annullata già a favore si restituisce a parte, non anche con l'incasso (giro sulla demo, 1/12/2026).
+            $refundable = $left;
+            if (CourseMonths::applies($a) && $m['month'] !== null && preg_match('/^\d{4}-\d{2}$/', $m['month']) === 1) {
+                [$base] = $this->fruition->withoutCancelled($a, $m['cents'], $this->fruition->monthDates($a, $m['month']), $m['person_id'], $m['month']);
+                $refundable = max(0, min($left, $base - $m['refunded']));
+            }
+            $open[] = ['id' => $m['id'], 'date' => $m['date'], 'cents' => $refundable, 'voidable' => $voidable];
+            $openCents += $refundable;
             $canVoid = $canVoid && $voidable;
         }
         $openIds = array_column($open, 'id');
@@ -145,6 +151,7 @@ final readonly class RegistrationCancellation
         $lastFruited = null;
         $this->connection()->transaction(function () use ($a, $booking, $personId, $p, $mode, $today, $who, &$sum, &$lastFruited): void {
             $openIds = array_column($p['open'], 'id');
+            $refundOf = array_column($p['open'], 'cents', 'id');
             foreach ($this->incomes($a, $personId, $booking) as $m) {
                 if (! in_array($m['id'], $openIds, true)) {
                     $lastFruited = max($lastFruited ?? '', $m['month'] ?? substr($m['date'], 0, 7));
@@ -153,7 +160,10 @@ final readonly class RegistrationCancellation
                 }
                 try {
                     if ($mode === self::REFUND) {
-                        $cents = $m['cents'] - $m['refunded'];
+                        $cents = $refundOf[$m['id']] ?? 0;
+                        if ($cents <= 0) {
+                            continue;
+                        }
                         // Storno dell'entrata, sulla voce dell'incasso restituito (decisione del titolare 1/12/2026).
                         $this->ledger->recordExpense(new Expense($today, $m['account_id'], $this->ledger->reversalCategory($m['id']), $cents, PaymentMethod::tryFrom($m['method']),
                             mb_substr('Storno: restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).' — iscrizione cancellata: '.$a->name.' ('.$who.')', 0, 255),
