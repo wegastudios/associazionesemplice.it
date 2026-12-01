@@ -258,13 +258,14 @@ final readonly class LessonCreditService
      * Quanto resta a favore di una riga: la sua quota, meno scalato, restituito e scaduto, e non oltre il versato in più del mese.
      *
      * @param  Credit  $c
+     * @param  bool  $withDeleted  anche se la persona è già eliminata (rete di sicurezza notturna)
      */
-    public function available(Activity $a, array $c): int
+    public function available(Activity $a, array $c, bool $withDeleted = false): int
     {
         if ($c['closed'] || $c['status'] !== 'open') {
             return 0;
         }
-        foreach ($this->activities->status($a) as $s) {
+        foreach ($this->activities->status($a, $withDeleted) as $s) {
             if ($s['person_id'] !== $c['person_id']) {
                 continue;
             }
@@ -419,7 +420,8 @@ final readonly class LessonCreditService
 
     /**
      * Persona eliminata (dal plugin, CourseCredits::anonymized): quello che ha ancora a favore si chiude come scaduto, con
-     * la nota «dati della persona cancellati». Nessuna scrittura in prima nota (l'incasso c'era già).
+     * la nota «dati della persona cancellati». Nessuna scrittura in prima nota (l'incasso c'era già). Vale anche per chi era
+     * già eliminato e passa dalla rete di sicurezza notturna: la situazione del corso si legge anche per le persone eliminate.
      */
     public function onPersonDeleted(PersonDeleted $event): void
     {
@@ -430,7 +432,7 @@ final readonly class LessonCreditService
                 continue;
             }
             foreach ($this->credits($a->id, $event->personId) as $c) {
-                $left = $this->available($a, $c);
+                $left = $this->available($a, $c, true);
                 if ($left <= 0) {
                     continue;
                 }
