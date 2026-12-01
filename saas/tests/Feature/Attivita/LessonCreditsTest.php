@@ -81,3 +81,20 @@ it('recupero: la lezione resta dovuta; restituzione: uscita «Restituzione quote
             ->and(fn () => app(LessonExceptionService::class)->restore($this->yoga->id, (string) DB::table('app.lesson_exceptions')->value('id')))->toThrow(ActivityError::class, 'già stato scalato');
     });
 });
+
+it('chi ha il dovuto fotografato dopo l\'annullo non paga la lezione annullata; ripristinata, torna dovuta', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $bea = Person::create(['first_name' => 'Bea', 'last_name' => 'Neri', 'email' => 'bea@example.com']);
+        app(MembershipService::class)->renewWithPayment($bea->id, Account::query()->sole()->id, 3000);
+        app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
+        DB::table('app.course_month_dues')->where('person_id', $bea->id)->delete();
+        app(ActivityService::class)->enroll($this->yoga->id, $bea->id, '2026-03');
+        $bm = fn (): array => collect(collect(app(ActivityService::class)->status($this->yoga->fresh()))->firstWhere('person_id', $bea->id)['summary']['months'])->firstWhere('month', '2026-03');
+        // Giro sulla demo, 1/12/2026: Bea pagava 9 lezioni (90,00 €) invece di 8.
+        expect($bm()['due'])->toBe(8000)
+            ->and(DB::table('app.lesson_credits')->where('person_id', $bea->id)->value('lesson_date'))->toStartWith('2026-03-11');
+
+        app(LessonExceptionService::class)->restore($this->yoga->id, (string) DB::table('app.lesson_exceptions')->value('id'));
+        expect($bm()['due'])->toBe(9000);
+    });
+});
