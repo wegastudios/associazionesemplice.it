@@ -17,16 +17,16 @@ const page = usePage();
 const error = computed(() => page.props.errors?.credits ?? null);
 
 const name = useForm({ singular: props.saved_name.singular, plural: props.saved_name.plural });
-const rules = useForm({ ...props.rules });
-const saveRules = () => rules.put('/gestionale/crediti/regole', { preserveScroll: true });
+const rulesForm = useForm({ ...props.rules });
+const saveRules = () => rulesForm.put('/gestionale/crediti/regole', { preserveScroll: true });
 const vat = useForm({ with_vat: props.packs_vat.rate !== null, rate: props.packs_vat.rate ?? props.packs_vat.rates[0]?.value ?? null });
 const saveVat = () => vat.put('/gestionale/crediti/iva-pacchetti', { preserveScroll: true });
-const packs = useForm({ packs: props.packs_text });
+const packsForm = useForm({ packs: props.packs_text });
 const sale = useForm({ person_id: '', credits: '', account_id: props.accounts[0]?.id ?? '', method: '' });
 const sell = () => sale.post('/gestionale/crediti/vendita', { preserveScroll: true, onSuccess: () => sale.reset('person_id', 'credits') });
 const adjust = useForm({ person_id: '', delta: '', note: '' });
 const saveName = () => name.put('/gestionale/crediti/nome', { preserveScroll: true });
-const savePacks = () => packs.put('/gestionale/crediti/pacchetti', { preserveScroll: true });
+const savePacks = () => packsForm.put('/gestionale/crediti/pacchetti', { preserveScroll: true });
 const applyAdjust = () => adjust.post('/gestionale/crediti/rettifica', { preserveScroll: true, onSuccess: () => adjust.reset() });
 // «Riattiva» per ogni scadenza: quantità (di partenza tutta) e motivo obbligatorio.
 const reviveForms = reactive({});
@@ -89,17 +89,17 @@ const label = 'space-y-1 text-sm';
         <section v-if="canAdmin" class="card mb-6 p-4 sm:p-5" aria-labelledby="rules-title">
             <h2 id="rules-title" class="mb-2 text-lg font-bold">Regole dei corsi in {{ coin.plural }}</h2>
             <form class="space-y-2 text-sm" @submit.prevent="saveRules">
-                <label class="flex items-center gap-2"><input v-model="rules.months" type="checkbox" /> Il mese di un corso si può pagare in {{ coin.plural }}</label>
-                <label class="flex items-center gap-2"><input v-model="rules.refund_in_coins" type="checkbox" /> Lezioni annullate e iscrizioni cancellate restituiscono {{ coin.plural }}</label>
-                <label class="flex items-center gap-2"><input v-model="rules.for_minors" type="checkbox" /> Il genitore può pagare in {{ coin.plural }} per il figlio minorenne</label>
+                <label class="flex items-center gap-2"><input v-model="rulesForm.months" type="checkbox" /> Il mese di un corso si può pagare in {{ coin.plural }}</label>
+                <label class="flex items-center gap-2"><input v-model="rulesForm.refund_in_coins" type="checkbox" /> Lezioni annullate e iscrizioni cancellate restituiscono {{ coin.plural }}</label>
+                <label class="flex items-center gap-2"><input v-model="rulesForm.for_minors" type="checkbox" /> Il genitore può pagare in {{ coin.plural }} per il figlio minorenne</label>
                 <p class="text-muted">Spegnere una scelta vale da quel momento: quanto è già stato pagato in {{ coin.plural }} resta com'è. Con la restituzione spenta, per un'iscrizione cancellata la segreteria restituisce gli euro.</p>
                 <fieldset class="space-y-1 pt-2">
                     <legend class="font-semibold">A fine anno sociale</legend>
-                    <label class="flex items-center gap-2"><input v-model="rules.year_end" type="radio" value="keep" name="year_end" /> La moneta resta valida (di partenza)</label>
-                    <label class="flex items-center gap-2"><input v-model="rules.year_end" type="radio" value="expire" name="year_end" /> La moneta non usata scade</label>
+                    <label class="flex items-center gap-2"><input v-model="rulesForm.year_end" type="radio" value="keep" name="year_end" /> La moneta resta valida (di partenza)</label>
+                    <label class="flex items-center gap-2"><input v-model="rulesForm.year_end" type="radio" value="expire" name="year_end" /> La moneta non usata scade</label>
                 </fieldset>
                 <p class="text-muted">Vale per i saldi dei soci e per la parte in {{ coin.plural }} dei fondi degli istruttori. Se scade, il saldo rimasto si azzera il primo giorno del nuovo anno sociale, a partire dalla prossima fine d'anno: i saldi degli anni passati non scadono. Nei movimenti resta la voce «Scaduti» e la segreteria può riattivarli. Un mese prima i soci con un saldo ricevono un'email, una sola. La parte fiscale e contrattuale è dell'associazione: il gestionale registra la scelta, non dà consigli fiscali.</p>
-                <button type="submit" class="btn btn-secondary" :disabled="rules.processing">Salva le regole</button>
+                <button type="submit" class="btn btn-secondary" :disabled="rulesForm.processing">Salva le regole</button>
             </form>
             <form class="mt-4 space-y-2 border-t border-line pt-4 text-sm" aria-labelledby="packs-vat-title" @submit.prevent="saveVat">
                 <h3 id="packs-vat-title" class="font-semibold">IVA dei pacchetti</h3>
@@ -133,9 +133,9 @@ const label = 'space-y-1 text-sm';
             <p v-if="!canAdmin" class="text-sm text-muted">Il listino dei pacchetti lo modifica un amministratore.</p>
             <pre v-if="!canAdmin && packs_text" class="mt-2 text-sm">{{ packs_text }}</pre>
             <form v-if="canAdmin" class="space-y-3" @submit.prevent="savePacks">
-                <textarea v-model="packs.packs" rows="5" :placeholder="'10 = 10,00\n50 = 45,00'" aria-label="Pacchetti in vendita" :class="field"></textarea>
+                <textarea v-model="packsForm.packs" rows="5" :placeholder="'10 = 10,00\n50 = 45,00'" aria-label="Pacchetti in vendita" :class="field"></textarea>
                 <p class="text-sm text-muted">Una riga per pacchetto: quantità = prezzo in euro (al massimo 12). Il socio li compra online dalla sua area; in segreteria si vendono qui sotto.</p>
-                <button type="submit" class="btn btn-secondary" :disabled="packs.processing">Salva i pacchetti</button>
+                <button type="submit" class="btn btn-secondary" :disabled="packsForm.processing">Salva i pacchetti</button>
             </form>
         </section>
 
