@@ -87,6 +87,7 @@ AffiliationRules.php
 MemberQuery.php
 StaffReminders.php
 Certificates.php
+CertificateRetention.php
 Affiliations.php
 ProBlockC.php
 Admin/CertificatesPage.php
