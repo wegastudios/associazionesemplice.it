@@ -56,6 +56,8 @@ final class HandleInertiaRequests extends Middleware
                         array_filter(Package::cases(), app(Entitlements::class)->for($operator->orgId)->has(...)))),
                     // Moneta interna: il nome plurale per la voce di menu, o null se la funzione è spenta.
                     'coins' => app(OrgContext::class)->current() !== null && app(Credits::class)->enabled() ? app(Credits::class)->coinName()->plural : null,
+                    // Rimborsi ai volontari (E8): la voce di menu solo con l'interruttore acceso.
+                    'volunteer_refunds' => config('saas.volunteer_refunds.enabled') === true,
                 ];
             },
             'flash' => [

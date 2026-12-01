@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
+use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Demo\DemoFiscalYear;
 use App\Modules\Contabilita\Demo\DemoLedger;
@@ -32,6 +33,7 @@ use App\Modules\Contabilita\Listeners\FixReceiptFile;
 use App\Modules\Contabilita\Listeners\SeedAccounting;
 use App\Modules\Contabilita\Payments\DonationDues;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
+use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Setup\AccountsStep;
 use App\Modules\Contabilita\Setup\EntityStep;
 use App\Modules\Contabilita\Setup\FiscalYearStep;
@@ -75,6 +77,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
         Event::listen(FiscalYearReopened::class, [FundYearClose::class, 'supersede']);
         Event::listen(FiscalYearClosed::class, [StatementSnapshots::class, 'take']);
         Event::listen(FiscalYearReopened::class, [StatementSnapshots::class, 'supersede']);
+        // Rimborsi ai volontari (E8a): stornato il movimento del pagamento, il rimborso torna da pagare.
+        Event::listen(TransactionVoided::class, [VolunteerRefundService::class, 'onVoided']);
         if ($this->app->runningInConsole()) {
             $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
