@@ -356,6 +356,7 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
     public function returnEuro(string $id, string $accountId, string $date, ?string $method): int
     {
         $name = $this->credits->coinName();
+
         return $this->connection()->transaction(function () use ($id, $accountId, $date, $method, $name): int {
             $row = $this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')
                 ->join('app.people as p', 'p.id', '=', 'c.person_id')->where('c.id', $id)->where('c.eur_due', '>', 0)->whereNull('c.eur_tx')
