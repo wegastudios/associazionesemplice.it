@@ -13,7 +13,7 @@ use InvalidArgumentException;
 /**
  * Pacchetti della moneta interna comprati online (dal plugin, PaymentItems::CREDITS e Credits::granted_online), chiave
  * c:{persona}:{quantità}. Non sono un dovuto ma una scelta: si propongono ai soci con la tessera, solo a funzione accesa.
- * All'incasso prima l'entrata in prima nota («Altre entrate», senza IVA), poi le unità sul saldo.
+ * All'incasso prima l'entrata in prima nota («Altre entrate», con l'IVA dei pacchetti scelta dall'associazione, di partenza senza), poi le unità sul saldo.
  */
 final readonly class CreditPackDues implements PayableChoices, PayableDues
 {

@@ -20,6 +20,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
         Route::post('/crediti/incasso/{charge}/annulla', [ChargesController::class, 'cancel'])->whereUuid('charge')->name('credits.charge.cancel');
     });
     Route::put('/crediti/regole', [CreditsController::class, 'saveRules'])->middleware('can:org.settings')->name('credits.rules');
+    Route::put('/crediti/iva-pacchetti', [CreditsController::class, 'savePacksVat'])->middleware('can:org.settings')->name('credits.packs_vat');
     Route::post('/crediti/mese', [CreditsController::class, 'payMonth'])->middleware('can:accounting.income')->name('credits.month');
     Route::post('/crediti/restituzioni/{refund}', [CreditsController::class, 'returnEuro'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.return');
     Route::post('/crediti/restituzioni/{refund}/sistemata', [CreditsController::class, 'refundHandled'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.refund.handled');

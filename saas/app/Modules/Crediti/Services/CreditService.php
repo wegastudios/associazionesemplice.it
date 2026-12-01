@@ -14,6 +14,7 @@ use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CoinName;
 use App\Modules\Crediti\Contracts\CreditError;
@@ -40,6 +41,9 @@ final readonly class CreditService implements Credits
 
     public const NAME_PLURAL = 'crediti.coin_plural';
 
+    /** IVA dei pacchetti (decisione del titolare 1/12/2026): null = senza IVA, di partenza anche con la partita IVA; altrimenti l'aliquota. */
+    public const PACKS_VAT = 'crediti.packs_vat';
+
     /** I piani con la moneta interna (i due Pro del plugin). */
     public const PLANS = ['media', 'grande'];
 
@@ -52,6 +56,7 @@ final readonly class CreditService implements Credits
         private Ledger $ledger,
         private Members $members,
         private Features $features,
+        private OrgFiscal $fiscal,
     ) {}
 
     public function enabled(): bool
@@ -162,6 +167,38 @@ final readonly class CreditService implements Credits
         $this->audit->record('credits.packs', null, null, ['packs' => count($packs)]);
     }
 
+    /**
+     * L'aliquota IVA dei pacchetti: null = senza IVA. Senza partita IVA, o con un'aliquota tolta dall'elenco di Aspetto
+     * fiscale, i pacchetti tornano senza IVA (come ResourceVat::usable).
+     */
+    public function packsVat(): ?int
+    {
+        $rate = $this->settings->get(self::PACKS_VAT);
+        if (! is_int($rate) || ! $this->fiscal->hasVat() || ! $this->fiscal->allows($rate)) {
+            return null;
+        }
+
+        return $rate;
+    }
+
+    /**
+     * Pacchetti senza IVA (null) o con IVA all'aliquota scelta: vale dagli acquisti successivi, quelli registrati non cambiano.
+     * La parte fiscale e contrattuale è dell'associazione: il gestionale registra la scelta.
+     *
+     * @throws CreditError
+     */
+    public function savePacksVat(?int $rate): void
+    {
+        if ($rate !== null && ! $this->fiscal->hasVat()) {
+            throw new CreditError('Senza partita IVA l\'IVA non si applica.');
+        }
+        if (! $this->fiscal->allows($rate)) {
+            throw new CreditError('L\'aliquota IVA '.$rate.'% non è tra quelle scelte in Aspetto fiscale.');
+        }
+        $this->settings->set(self::PACKS_VAT, $rate);
+        $this->audit->record('credits.packs_vat', null, null, ['rate' => $rate]);
+    }
+
     /** Salva il nome della moneta e restituisce l'avviso se somiglia a una valuta ('' se no). */
     public function saveName(string $singular, string $plural): string
     {
@@ -176,8 +213,9 @@ final readonly class CreditService implements Credits
     }
 
     /**
-     * Vendita di un pacchetto (in segreteria o online): l'entrata in prima nota come «Altre entrate» (senza IVA, decisione
-     * provvisoria dell'Audit del 30/11/2026), poi le unità sul saldo del socio, nella stessa transazione.
+     * Vendita di un pacchetto (in segreteria o online): l'entrata in prima nota come «Altre entrate», poi le unità sul saldo
+     * del socio, nella stessa transazione. La riga porta l'aliquota dei pacchetti scelta in quel momento (packsVat, di partenza
+     * senza IVA): il prezzo è quello che il socio paga, con l'IVA contenuta.
      *
      * @param  string  $refType  desk (segreteria) o payment (online)
      * @return string|null il numero di ricevuta
@@ -193,10 +231,11 @@ final readonly class CreditService implements Credits
             ?? throw new CreditError('Manca la voce «Altre entrate» in prima nota e non si ricrea da sola: scrivi all\'assistenza.');
         $name = $this->coinName();
         $online = $refType === 'payment';
+        $vatRate = $this->packsVat();
 
-        return $this->connection()->transaction(function () use ($personId, $credits, $cents, $accountId, $date, $method, $userId, $refType, $category, $name, $online): ?string {
+        return $this->connection()->transaction(function () use ($personId, $credits, $cents, $accountId, $date, $method, $userId, $refType, $category, $name, $online, $vatRate): ?string {
             try {
-                $result = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, 'Acquisto '.$name->plural.': '.$credits)],
+                $result = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, 'Acquisto '.$name->plural.': '.$credits, null, $vatRate)],
                     $method !== null && $method !== '' ? PaymentMethod::from($method) : null, $personId));
             } catch (LedgerError $e) {
                 throw new CreditError($e->getMessage(), 0, $e);
@@ -204,7 +243,7 @@ final readonly class CreditService implements Credits
             $label = $online ? 'Acquisto online di '.$name->n($credits) : 'Acquisto di '.$name->n($credits).' in segreteria';
             $this->write($personId, $credits, 'buy', $label, $refType, $result['transactions'][0] ?? null, $userId, false);
             if (! $online) {
-                $this->audit->record('credits.sold', null, null, ['credits' => $credits, 'cents' => $cents]);
+                $this->audit->record('credits.sold', null, null, ['credits' => $credits, 'cents' => $cents, 'vat_rate' => $vatRate]);
             }
 
             return $result['receipt'];

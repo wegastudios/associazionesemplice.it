@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
+use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Rules\CreditRules;
@@ -31,6 +32,7 @@ final readonly class CreditsController
         private OrgSettings $settings,
         private Ledger $ledger,
         private CourseCoinService $courseCoins,
+        private OrgFiscal $fiscal,
     ) {}
 
     public function index(Request $request): Response
@@ -56,6 +58,9 @@ final readonly class CreditsController
             'rules' => ['months' => $this->courseCoins->on(CourseCoinService::MONTHS), 'refund_in_coins' => $this->courseCoins->on(CourseCoinService::REFUND_IN_COINS),
                 'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS)],
             'rules_draft' => $this->courseCoins->rulesDraft(),
+            // IVA dei pacchetti: di partenza senza; con IVA l'aliquota dall'elenco di Aspetto fiscale (lo 0 è «IVA esente»).
+            'packs_vat' => ['rate' => $this->credits->packsVat(), 'has_vat' => $this->fiscal->hasVat(),
+                'rates' => array_map(static fn (int $r): array => ['value' => $r, 'label' => OrgFiscal::label($r)], [...$this->fiscal->rates(), ...($this->fiscal->hasVat() ? [0] : [])])],
             'euro_to_return' => ($request->user()?->can('accounting.refund') ?? false) ? $this->courseCoins->euroToReturn() : [],
             'failed_refunds' => ($request->user()?->can('accounting.refund') ?? false) ? $this->courseCoins->failedRefunds() : [],
             'packs' => array_map(static fn (array $p): array => $p + ['label' => $name->n($p['credits']).' — '.Money::format($p['price_cents'])], $this->credits->packs()),
@@ -127,6 +132,21 @@ final readonly class CreditsController
         $this->courseCoins->saveRules(Input::bool($data, 'months', false), Input::bool($data, 'refund_in_coins', false), Input::bool($data, 'for_minors', false));
 
         return back()->with('status', 'Regole salvate: valgono da adesso, quanto è già stato pagato non cambia.');
+    }
+
+    /** IVA dei pacchetti: senza (di partenza) o con l'aliquota scelta; vale dagli acquisti successivi. */
+    public function savePacksVat(Request $request): RedirectResponse
+    {
+        $this->assertEnabled();
+        $data = Input::of($request->validate(['with_vat' => ['boolean'], 'rate' => ['nullable', 'required_if_accepted:with_vat', 'integer', 'between:0,30']]));
+
+        return $this->attempt(function () use ($data): RedirectResponse {
+            $r = Input::raw($data, 'rate');
+            $rate = Input::bool($data, 'with_vat', false) && is_numeric($r) ? (int) $r : null;
+            $this->credits->savePacksVat($rate);
+
+            return back()->with('status', ($rate === null ? 'Pacchetti senza IVA' : 'Pacchetti con '.OrgFiscal::label($rate)).': vale dagli acquisti successivi, quelli già registrati non cambiano.');
+        });
     }
 
     /** Dalla scheda del corso: la segreteria paga un mese in moneta per il socio (dal saldo di chi paga quel mese). */
