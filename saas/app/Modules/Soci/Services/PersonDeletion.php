@@ -93,7 +93,7 @@ final readonly class PersonDeletion
         }
         // Prima di azzerare la matricola: in quanti libri degli anni chiusi resta.
         $books = $person->matricola !== null ? $this->snapshots->countWithMatricola($person->matricola) : 0;
-        $described = $this->ledger->describedMovementsOf($person->id);
+        $locked = $this->ledger->lockedDescriptionsOf($person->id);
 
         $purged = $person->getConnection()->transaction(function () use ($person): array {
             $purged = $this->anonymize($person);
@@ -105,7 +105,7 @@ final readonly class PersonDeletion
         return self::DELETED
             .($purged['certs'] > 0 ? ' Certificati medici cancellati.' : '')
             .self::booksNote($books)
-            .self::descriptionsNote($described);
+            .self::descriptionsNote($locked['closed'], $locked['receipts']);
     }
 
     /**
@@ -143,6 +143,8 @@ final readonly class PersonDeletion
         // Prima gli altri moduli, con la scheda ancora negli elenchi (per esempio la situazione dei corsi, da cui si
         // calcola quanto resta a favore): tutto è nella stessa transazione, quindi si annulla insieme.
         $this->events->dispatch(new PersonDeleted($person->id, $person->fullName()));
+        // Il nome nelle descrizioni dei suoi movimenti degli anni aperti, finché la scheda lo ha ancora.
+        $this->ledger->anonymizeDescriptions($person->id, $person->first_name, $person->last_name);
 
         Person::withoutAudit(static function () use ($person): void {
             $person->forceFill([
@@ -178,12 +180,24 @@ final readonly class PersonDeletion
     }
 
     /**
-     * Dal plugin (Privacy::closed_descriptions_note), adattata: nel gestionale le descrizioni dei movimenti non si
-     * riscrivono mai (decisione D2 di Audit, per ora), quindi un nome scritto lì resta in ogni anno.
+     * Dal plugin (Privacy::closed_descriptions_note): le descrizioni che l'eliminazione non ha potuto cambiare, negli anni
+     * fiscali chiusi e, nel gestionale, anche negli anni aperti quando il movimento ha una ricevuta emessa (la ricevuta si
+     * costruisce dalle descrizioni e non cambia).
      */
-    private static function descriptionsNote(int $n): string
+    private static function descriptionsNote(int $closed, int $receipts): string
     {
-        return $n === 0 ? '' : ' Attenzione: '.$n.($n === 1 ? ' movimento della persona ha' : ' movimenti della persona hanno')
-            .' una descrizione, che non si modifica: se contiene il nome della persona, resta.';
+        $n = $closed + $receipts;
+        if ($n === 0) {
+            return '';
+        }
+        $where = match (true) {
+            $receipts === 0 => 'di anni fiscali già chiusi',
+            $closed === 0 => 'con ricevuta emessa',
+            default => 'di anni fiscali già chiusi o con ricevuta emessa',
+        };
+
+        return ' Attenzione: '.$n.($n === 1 ? ' movimento ' : ' movimenti ').$where.($n === 1 ? ' ha' : ' hanno')
+            .' una descrizione che non si può più modificare: se contiene il nome della persona, resta.'
+            .($closed > 0 ? ' Per toglierlo devi riaprire l\'anno fiscale.' : '');
     }
 }

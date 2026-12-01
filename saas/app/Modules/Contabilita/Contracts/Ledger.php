@@ -141,8 +141,19 @@ interface Ledger
     public function openAccounts(): array;
 
     /**
-     * Quanti movimenti della persona (intestati a lei o pagati da lei) hanno una descrizione: le descrizioni non si
-     * riscrivono, quindi a una persona eliminata un nome scritto lì può restare (nota dopo l'eliminazione).
+     * Movimenti della persona (intestati a lei o pagati da lei) con una descrizione che {@see anonymizeDescriptions} non
+     * può cambiare: quelli degli anni fiscali chiusi e, negli anni aperti, quelli con una ricevuta emessa (nota dopo
+     * l'eliminazione, dal plugin: Privacy::closed_descriptions_note).
+     *
+     * @return array{closed: int, receipts: int}
      */
-    public function describedMovementsOf(string $personId): int;
+    public function lockedDescriptionsOf(string $personId): array;
+
+    /**
+     * Persona eliminata (dal plugin, Privacy::anonymize): nelle descrizioni dei suoi movimenti (intestati a lei o pagati
+     * da lei) degli anni fiscali aperti e senza ricevuta emessa, il nome («Nome Cognome» o «Cognome Nome», senza
+     * distinguere maiuscole e minuscole) diventa «[anonimizzato]». Va chiamato dentro la transazione dell'eliminazione,
+     * prima che la scheda perda il nome. Nel registro solo il conteggio. @return int movimenti cambiati
+     */
+    public function anonymizeDescriptions(string $personId, string $firstName, string $lastName): int;
 }

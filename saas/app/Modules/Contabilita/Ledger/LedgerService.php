@@ -901,11 +901,71 @@ final readonly class LedgerService implements Ledger
         }
     }
 
-    public function describedMovementsOf(string $personId): int
+    public function lockedDescriptionsOf(string $personId): array
     {
-        return $this->connection()->table('app.transactions')
-            ->whereRaw('(person_id = ? OR payer_person_id = ?)', [$personId, $personId])
-            ->where('description', '<>', '')->count();
+        $row = $this->connection()->selectOne(<<<'SQL'
+            SELECT count(*) FILTER (WHERE f.status <> 'open') AS closed,
+                   count(*) FILTER (WHERE f.status = 'open' AND t.receipt_id IS NOT NULL) AS receipts
+            FROM app.transactions t JOIN app.fiscal_years f ON f.org_id = t.org_id AND f.year = t.fiscal_year
+            WHERE (t.person_id = ? OR t.payer_person_id = ?) AND t.description <> ''
+        SQL, [$personId, $personId]);
+        $v = is_object($row) ? get_object_vars($row) : [];
+
+        return ['closed' => is_numeric($v['closed'] ?? null) ? (int) $v['closed'] : 0, 'receipts' => is_numeric($v['receipts'] ?? null) ? (int) $v['receipts'] : 0];
+    }
+
+    public function anonymizeDescriptions(string $personId, string $firstName, string $lastName): int
+    {
+        $first = preg_split('/\s+/u', trim($firstName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $last = preg_split('/\s+/u', trim($lastName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($first === [] && $last === []) {
+            return 0;
+        }
+        // «Nome Cognome» e «Cognome Nome», con qualunque spazio in mezzo.
+        $pattern = '/'.self::words([...$first, ...$last]).'|'.self::words([...$last, ...$first]).'/iu';
+
+        $connection = $this->connection();
+        $rows = $connection->table('app.transactions as t')
+            ->join('app.fiscal_years as f', static function (JoinClause $j): void {
+                $j->on('f.org_id', '=', 't.org_id')->on('f.year', '=', 't.fiscal_year');
+            })
+            ->where('f.status', 'open')->whereNull('t.receipt_id')->where('t.description', '<>', '')
+            ->whereRaw('(t.person_id = ? OR t.payer_person_id = ?)', [$personId, $personId])
+            ->orderBy('t.id')->get(['t.id', 't.description']);
+
+        $n = 0;
+        // Solo dentro questa transazione (true = locale): la guardia ammette il cambio della sola descrizione dei
+        // movimenti di questa persona. Un errore annulla tutta la transazione, impostazione compresa.
+        $connection->select("SELECT set_config('app.anonymizing', ?, true)", [$personId]);
+        foreach ($rows as $r) {
+            $v = get_object_vars($r);
+            if (! is_string($v['id'] ?? null) || ! is_string($v['description'] ?? null)) {
+                continue;
+            }
+            $clean = preg_replace($pattern, '[anonimizzato]', $v['description']);
+            if (! is_string($clean) || $clean === $v['description']) {
+                continue;
+            }
+            $connection->update('UPDATE app.transactions SET description = ? WHERE id = ?', [mb_substr($clean, 0, 255), $v['id']]);
+            $n++;
+        }
+        $connection->select("SELECT set_config('app.anonymizing', '', true)");
+
+        if ($n > 0) {
+            $this->audit->record('ledger.descriptions_anonymized', 'app.people', $personId, ['count' => $n]);
+        }
+
+        return $n;
+    }
+
+    /**
+     * Le parole del nome, nell'ordine dato, come espressione regolare: separate da qualunque spazio.
+     *
+     * @param  list<string>  $words
+     */
+    private static function words(array $words): string
+    {
+        return implode('\s+', array_map(static fn (string $w): string => preg_quote($w, '/'), $words));
     }
 
     private function connection(): ConnectionInterface
