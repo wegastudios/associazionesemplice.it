@@ -649,6 +649,10 @@ final class CourseCoins {
 		if ( $cost <= 0 || (int) $summary['unpaid_months'][0]['paid'] > 0 ) {
 			return (string) $html;
 		}
+		$bal = Credits::balance( (int) $p['id'] );
+		if ( $bal < $cost ) { // come nel gestionale: il pulsante c'è ma è spento, e dice perché
+			return (string) $html . ' <button type="button" class="button button-small" disabled>' . esc_html( 'Paga ' . Admin\Ui::month( $m ) . ' con ' . CoinName::n( $cost ) . ' — Saldo insufficiente (' . CoinName::n( $bal ) . ')' ) . '</button>';
+		}
 		return (string) $html . ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="asem-inline">' . wp_nonce_field( 'asem_course_coins', '_wpnonce', true, false )
 			. '<input type="hidden" name="action" value="asem_course_coins"><input type="hidden" name="activity_id" value="' . (int) $activity['id'] . '"><input type="hidden" name="person_id" value="' . (int) $p['id'] . '"><input type="hidden" name="month" value="' . esc_attr( $m ) . '">'
 			. '<button class="button button-small">' . esc_html( 'Paga ' . Admin\Ui::month( $m ) . ' con ' . CoinName::n( $cost ) . ' (saldo ' . CoinName::n( Credits::balance( (int) $p['id'] ) ) . ')' ) . '</button></form>';
