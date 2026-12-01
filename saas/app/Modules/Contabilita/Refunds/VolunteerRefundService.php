@@ -86,6 +86,28 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
         return $this->features->enabled(Feature::VolunteerRefunds);
     }
 
+    /**
+     * Rimborsi pagati con i movimenti dati (prima nota): lo scontrino sta nel rimborso, non tra gli allegati del movimento,
+     * e la scheda del movimento rimanda lì. Vuoto con la funzione spenta.
+     *
+     * @param  list<string>  $txIds
+     * @return array<string, array{id: string, number: int, has_file: bool}>
+     */
+    public function byTransactions(array $txIds): array
+    {
+        if ($txIds === [] || ! $this->enabled()) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->connection()->table('app.volunteer_refunds')->whereIn('tx_id', $txIds)->get(['id', 'tx_id', 'number', 'file_path']) as $row) {
+            if (is_string($row->tx_id) && is_string($row->id)) {
+                $out[$row->tx_id] = ['id' => $row->id, 'number' => (int) $row->number, 'has_file' => $row->file_path !== null];
+            }
+        }
+
+        return $out;
+    }
+
     public function kmRate(): int
     {
         return max(0, $this->settings->int(self::KM_RATE, 0));
