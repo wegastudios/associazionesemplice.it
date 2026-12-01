@@ -256,10 +256,10 @@ final class ExpenseFunds {
 
 	/** «Nessun fondo»: la spesa non si attribuisce, nemmeno quando arrivano i documenti. */
 	public static function mark_none( int $tx_id ): void {
+		YearLock::assert_tx_open( $tx_id );
 		if ( self::has_rows( $tx_id ) ) {
 			return;
 		}
-		YearLock::assert_tx_open( $tx_id );
 		self::insert( $tx_id, 0, 0, self::MANUAL );
 		Audit::log( 'expense_fund.none', 'transaction', $tx_id );
 	}
