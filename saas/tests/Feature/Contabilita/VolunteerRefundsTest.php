@@ -136,7 +136,7 @@ it('spesa documentata: il file è obbligatorio, cifrato, e ogni download va nel 
     });
 
     $this->actingAs($op)->get("/gestionale/rimborsi/{$id}/file")->assertOk();
-    expect(DB::table('audit.log')->where('action', 'refund.file_read')->count())->toBe(1);
+    expect($this->orgContext()->run($this->org->id, fn (): int => DB::table('audit.log')->where('action', 'refund.file_read')->count()))->toBe(1);
 });
 
 it('chilometrico: km × tariffa, rifiutato senza tariffa', function (): void {
@@ -237,16 +237,16 @@ it('la pagina: elenco, scheda, richiesta, approvazione, pagamento ed esportazion
 
     $this->actingAs($op)->post('/gestionale/rimborsi', ['person_id' => $person, 'kind' => 'selfcert', 'expense_date' => '2026-03-05', 'description' => 'Spese di trasporto', 'amount' => '7,50'])
         ->assertRedirect()->assertSessionHasNoErrors();
-    $id = (string) DB::table('app.volunteer_refunds')->value('id');
+    $id = (string) $this->orgContext()->run($this->org->id, fn (): mixed => DB::table('app.volunteer_refunds')->value('id'));
     $this->actingAs($op)->get("/gestionale/rimborsi/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('detail.number', 1)->where('detail.status', 'requested')->where('detail.amount', '7,50 €')->etc());
     $this->actingAs($op)->post("/gestionale/rimborsi/{$id}/approva")->assertSessionHasNoErrors();
     $this->actingAs($op)->post("/gestionale/rimborsi/{$id}/paga", ['account_id' => $cash, 'paid_on' => '2026-03-31'])->assertSessionHasNoErrors();
-    expect(DB::table('app.volunteer_refunds')->value('status'))->toBe('paid');
+    expect($this->orgContext()->run($this->org->id, fn (): mixed => DB::table('app.volunteer_refunds')->value('status')))->toBe('paid');
 
     $csv = $this->actingAs($op)->get('/gestionale/rimborsi/esporta')->assertOk()->getContent();
     expect($csv)->toContain('N.;Volontario;"Data spesa";Tipo;Descrizione;Km;Importo;Stato;"Pagato il";"Movimento di prima nota"')
         ->toContain('Marco Bianchi')->toContain('Pagato')
-        ->and(DB::table('audit.log')->where('action', 'refund.exported')->count())->toBe(1);
+        ->and($this->orgContext()->run($this->org->id, fn (): int => DB::table('audit.log')->where('action', 'refund.exported')->count()))->toBe(1);
 
     $this->actingAs($op)->post('/gestionale/rimborsi/impostazioni', ['km_rate' => '0,35', 'self_approve' => true])->assertSessionHasNoErrors();
     $this->orgContext()->run($this->org->id, function (): void {
