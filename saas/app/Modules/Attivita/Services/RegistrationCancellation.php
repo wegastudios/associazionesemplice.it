@@ -94,7 +94,7 @@ final readonly class RegistrationCancellation
             $voidable = $m['refunded'] === 0 && $this->yearOpen($m['fiscal_year']) && $this->receiptOnly($m, []);
             // Corsi a lezioni: la lezione annullata già a favore si restituisce a parte, non anche con l'incasso (giro sulla demo, 1/12/2026).
             $refundable = $left;
-            if (CourseMonths::applies($a) && $m['month'] !== null && preg_match('/^d{4}-d{2}$/', $m['month']) === 1) {
+            if (CourseMonths::applies($a) && $m['month'] !== null && preg_match('/^\d{4}-\d{2}$/', $m['month']) === 1) {
                 [$base] = $this->fruition->withoutCancelled($a, $m['cents'], $this->fruition->monthDates($a, $m['month']), $m['person_id'], $m['month']);
                 $refundable = max(0, min($left, $base - $m['refunded']));
             }

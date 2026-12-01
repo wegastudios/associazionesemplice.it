@@ -221,7 +221,7 @@ it('crea la scheda del genitore se non c\'è e respinge con un motivo', function
 
         expect(fn () => $s->reject($second->id, ' '))->toThrow(App\Modules\Soci\Contracts\PeopleError::class);
         $s->reject($second->id, 'Già iscritto con un\'altra scheda');
-        expect($s->pending())->toBe([])->and(array_column($s->decided(), 'status', 'id'))->toBe([$first->id => 'approved', $second->id => 'rejected'] + array_column($s->decided(), 'status', 'id'))
+        expect($s->pending())->toBe([])->and(array_column($s->decided(), 'status', 'id'))->toEqual([$first->id => 'approved', $second->id => 'rejected'] + array_column($s->decided(), 'status', 'id'))
             ->and(DB::table('audit.log')->where('action', 'application.rejected')->exists())->toBeTrue();
     });
 });
