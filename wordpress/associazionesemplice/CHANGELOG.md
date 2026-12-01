@@ -2,6 +2,10 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.45 – 2026-12-01
+- Altro: prima della prima lezione del mese, cancellando l'iscrizione o eliminando il corso, una lezione annullata già restituita non si restituisce di nuovo
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.44 – 2026-12-01
 - Sicurezza: «Elimina persona» cancella davvero i dati personali (nome, contatti, codice fiscale, indirizzo, note, accessi); i movimenti restano, e negli anni aperti il nome sparisce da tutte le descrizioni, anche dei movimenti intestati ad altri. Non si elimina chi ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future: il pannello dice cosa sistemare. Le persone eliminate con le versioni precedenti si anonimizzano da sole, un po' ogni notte.
 - Sicurezza: «Togli» un allegato di prima nota cancella davvero il file e il suo nome; resta la traccia. Anche gli allegati tolti in passato si ripuliscono da soli.
