@@ -61,7 +61,7 @@ final readonly class Discrepancies
             foreach ($this->connection()->select(<<<'SQL'
                 SELECT t.id, t.tx_date, t.description, t.amount_cents
                 FROM app.transactions t
-                WHERE t.voided_at IS NULL AND t.type = 'expense' AND t.person_id IS NOT NULL AND t.tx_date BETWEEN ? AND ?
+                WHERE t.voided_at IS NULL AND t.type = 'expense' AND NOT t.reversal AND t.person_id IS NOT NULL AND t.tx_date BETWEEN ? AND ?
                   AND NOT EXISTS (SELECT 1 FROM app.fund_entries e WHERE e.org_id = t.org_id AND e.tx_id = t.id AND e.kind = 'payout')
                   AND NOT EXISTS (SELECT 1 FROM app.expense_funds n WHERE n.org_id = t.org_id AND n.tx_id = t.id)
                 ORDER BY t.tx_date, t.id

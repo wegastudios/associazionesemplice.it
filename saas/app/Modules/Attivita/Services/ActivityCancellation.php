@@ -13,7 +13,6 @@ use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\Fruition;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -29,7 +28,7 @@ use Throwable;
 /**
  * «Annulla l'attività» (dal plugin, ActivityReset::delete, passo R3; nel gestionale nessuna riga si cancella: l'attività si
  * archivia). Il già fruito resta in prima nota. Con la restituzione: gli incassi non fruiti si restituiscono per intero e di
- * un mese di corso in parte svolto la quota delle lezioni non tenute (uscite «Restituzione quote» che puntano all'incasso).
+ * un mese di corso in parte svolto la quota delle lezioni non tenute (storni dell'entrata, sulla voce dell'incasso a cui puntano).
  * Con l'annullamento: gli incassi non fruiti si annullano (solo negli anni aperti e con la ricevuta propria), con le
  * restituzioni che li compensavano; le altre spese solo se lo si sceglie. Gli importi a favore aperti si restituiscono sempre, i
  * mesi pagati nella moneta seguono la sua regola. Date future e prenotazioni si annullano, le iscrizioni si chiudono
@@ -98,7 +97,7 @@ final readonly class ActivityCancellation
             }
         }
         foreach ($this->ledger->activityExpenses($a->id) as $x) {
-            if ($x['refund_of'] === null) {
+            if ($x['refund_of'] === null && ! $x['reversal']) { // le restituzioni non sono spese dell'attività
                 $out['expense_count']++;
                 $out['expense_cents'] += $x['cents'];
             }
@@ -137,15 +136,15 @@ final readonly class ActivityCancellation
         $this->connection()->transaction(function () use ($a, $ctx, $mode, $voidCosts, $today, &$sum): void {
             Activity::query()->whereKey($a->id)->lockForUpdate()->value('id');
             $plan = $this->plan($a, $ctx);
-            $category = $mode === self::REFUND ? $this->ledger->namedCategory('Restituzione quote', CategoryKind::ActivityCost) : null;
             $voided = [];
             try {
                 foreach ($plan as $x) {
                     $m = $x['income'];
-                    if ($mode === self::REFUND && $category !== null && $x['refund'] > 0) {
-                        $this->ledger->recordExpense(new Expense($today, $m['account_id'], $category, $x['refund'], PaymentMethod::tryFrom($m['method']),
-                            mb_substr('Restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).($x['fruited'] ? ' (contributo non usato)' : '').' — attività annullata: '.$a->name, 0, 255),
-                            $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id']));
+                    if ($mode === self::REFUND && $x['refund'] > 0) {
+                        // Storno dell'entrata, sulla voce dell'incasso restituito (decisione del titolare 1/12/2026).
+                        $this->ledger->recordExpense(new Expense($today, $m['account_id'], $this->ledger->reversalCategory($m['id']), $x['refund'], PaymentMethod::tryFrom($m['method']),
+                            mb_substr('Storno: restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).($x['fruited'] ? ' (contributo non usato)' : '').' — attività annullata: '.$a->name, 0, 255),
+                            $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id'], reversal: true));
                         // Cade la quota del referente per la parte restituita; quella del già svolto resta (Audit, decisione 8).
                         app(LessonFunds::class)->takeForIncomes([$m['id'] => $m['cents'] > 0 ? $x['refund'] / $m['cents'] : 1.0], 'attività annullata');
                         $sum['refunds']++;
@@ -160,7 +159,7 @@ final readonly class ActivityCancellation
                     foreach ($this->ledger->activityExpenses($a->id) as $e) {
                         if ($e['refund_of'] !== null && in_array($e['refund_of'], $voided, true)) {
                             $this->ledger->void($e['id'], 'Attività annullata: '.$a->name.' (restituzione annullata insieme all\'incasso)');
-                        } elseif ($voidCosts && $e['refund_of'] === null && $this->yearOpen($e['fiscal_year'])) {
+                        } elseif ($voidCosts && $e['refund_of'] === null && ! $e['reversal'] && $this->yearOpen($e['fiscal_year'])) {
                             $this->ledger->void($e['id'], 'Attività annullata: '.$a->name.' (spesa annullata)');
                             $sum['expenses_voided']++;
                         }

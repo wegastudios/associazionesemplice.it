@@ -68,6 +68,11 @@ final readonly class LedgerController
         if ($activity !== '' && Str::isUuid($activity)) {
             $query->where('activity_id', $activity);
         }
+        // Per voce: su una voce d'entrata compaiono anche i suoi storni, con il segno meno.
+        $category = $request->string('voce')->toString();
+        if ($category !== '' && Str::isUuid($category)) {
+            $query->where('category_id', $category);
+        }
         $page = $query->cursorPaginate(50)->withQueryString();
 
         $accounts = Account::query()->orderBy('sort_order')->get(['id', 'name', 'type', 'closed_at']);
@@ -85,6 +90,7 @@ final readonly class LedgerController
             'years' => $years,
             'account' => $account,
             'activity' => $activity,
+            'category' => $category,
             'activities' => fn (): array => $this->activities->options(),
             'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null])->values()->all(),
             'categories' => fn (): array => $categories->map(fn (Category $c): array => [
@@ -99,6 +105,7 @@ final readonly class LedgerController
                 'amount' => Money::format($t->type->sign() * $t->amount_cents),
                 'account' => $accounts->firstWhere('id', $t->account_id)?->name,
                 'category' => $categories->firstWhere('id', $t->category_id)?->name,
+                'reversal' => $t->reversal, // storno dell'entrata: «storno» accanto alla voce
                 'method' => $t->method->label(),
                 'description' => $t->description,
                 'receipt' => $t->receipt_id !== null && isset($receipts[$t->receipt_id]) ? $receipts[$t->receipt_id]->label() : null,

@@ -184,13 +184,14 @@ final readonly class ExpenseFundService
         if (! Str::isUuid($txId)) {
             return null;
         }
-        $r = $this->connection()->table('app.transactions')->where('id', $txId)->first(['id', 'type', 'amount_cents', 'person_id', 'activity_id', 'fiscal_year', 'voided_at']);
+        $r = $this->connection()->table('app.transactions')->where('id', $txId)->first(['id', 'type', 'amount_cents', 'person_id', 'activity_id', 'fiscal_year', 'voided_at', 'reversal']);
         if ($r === null) {
             return null;
         }
         $v = Row::of($r);
 
-        return ['id' => Row::text($v, 'id'), 'type' => Row::text($v, 'type'), 'amount_cents' => Row::int($v, 'amount_cents'), 'person_id' => Row::str($v, 'person_id'),
+        // Lo storno dell'entrata (restituzione di un incasso) non è una spesa da coprire con un fondo: tipo «reversal».
+        return ['id' => Row::text($v, 'id'), 'type' => in_array($v['reversal'] ?? false, [true, 1, 't', '1'], true) ? 'reversal' : Row::text($v, 'type'), 'amount_cents' => Row::int($v, 'amount_cents'), 'person_id' => Row::str($v, 'person_id'),
             'activity_id' => Row::str($v, 'activity_id'), 'fiscal_year' => Row::int($v, 'fiscal_year'), 'voided' => ($v['voided_at'] ?? null) !== null];
     }
 
@@ -380,7 +381,7 @@ final readonly class ExpenseFundService
                    coalesce((SELECT sum(x.cents) FROM app.expense_funds x WHERE x.org_id = t.org_id AND x.tx_id = t.id AND x.undone_at IS NULL AND x.fund_id IS NOT NULL), 0) AS attributed
             FROM app.transactions t
             LEFT JOIN app.people p ON p.org_id = t.org_id AND p.id = t.person_id
-            WHERE t.voided_at IS NULL AND t.type = 'expense' AND t.person_id IS NOT NULL AND t.tx_date >= ?
+            WHERE t.voided_at IS NULL AND t.type = 'expense' AND NOT t.reversal AND t.person_id IS NOT NULL AND t.tx_date >= ?
               AND NOT EXISTS (SELECT 1 FROM app.fund_entries e WHERE e.org_id = t.org_id AND e.tx_id = t.id AND e.kind = 'payout')
               AND NOT EXISTS (SELECT 1 FROM app.expense_funds n WHERE n.org_id = t.org_id AND n.tx_id = t.id AND n.fund_id IS NULL)
               AND (EXISTS (SELECT 1 FROM app.transaction_attachments a WHERE a.org_id = t.org_id AND a.transaction_id = t.id AND a.removed_at IS NULL)
@@ -416,7 +417,7 @@ final readonly class ExpenseFundService
         $rows = $this->connection()->select(<<<'SQL'
             SELECT t.id, t.tx_date, t.description, t.amount_cents
             FROM app.transactions t
-            WHERE t.voided_at IS NULL AND t.type = 'expense' AND t.person_id IS NULL AND t.tx_date >= ?
+            WHERE t.voided_at IS NULL AND t.type = 'expense' AND NOT t.reversal AND t.person_id IS NULL AND t.tx_date >= ?
               AND NOT EXISTS (SELECT 1 FROM app.fund_entries e WHERE e.org_id = t.org_id AND e.tx_id = t.id AND e.kind = 'payout')
               AND NOT EXISTS (SELECT 1 FROM app.expense_funds x WHERE x.org_id = t.org_id AND x.tx_id = t.id)
               AND EXISTS (SELECT 1 FROM app.transaction_attachments a WHERE a.org_id = t.org_id AND a.transaction_id = t.id AND a.removed_at IS NULL)

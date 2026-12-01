@@ -19,5 +19,7 @@ final readonly class Expense
         public ?string $activityId = null,
         public bool $reverseCharge = false,
         public ?string $refundOf = null, // l'incasso che questa uscita restituisce (cancellazioni e rimborsi)
+        // Storno dell'entrata: la restituzione di un incasso, sulla voce d'entrata dell'incasso (nel rendiconto si sottrae dall'entrata).
+        public bool $reversal = false,
     ) {}
 }

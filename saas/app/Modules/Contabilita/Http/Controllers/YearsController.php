@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\YearCloseConfirm;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
+use App\Modules\Contabilita\Export\StatementPdf;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
@@ -58,6 +59,7 @@ final readonly class YearsController
                 'status' => $s['status'],
                 'income' => $money($s['income']),
                 'expense' => $money($s['expense']),
+                'net_note' => ($s['net_of_reversals'] ?? false) ? StatementPdf::NET_OF_REVERSALS : null, // sotto le entrate, come nel PDF
                 'totals' => array_map(Money::format(...), $s['totals']),
                 'accounts' => array_map(static fn (array $a): array => [
                     'name' => $a['name'], 'opening' => Money::format($a['opening']), 'closing' => Money::format($a['closing']),

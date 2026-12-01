@@ -40,6 +40,12 @@ enum CategoryKind: string
         return in_array($this, [self::MemberReimbursement, self::ActivityCost, self::GeneralCost, self::Adjustment], true);
     }
 
+    /** Voce d'entrata su cui può stare lo storno di un incasso (non la rettifica di cassa). */
+    public function takesReversal(): bool
+    {
+        return $this->isIncome() && $this !== self::Adjustment;
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

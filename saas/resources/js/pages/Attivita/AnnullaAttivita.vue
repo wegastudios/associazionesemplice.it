@@ -30,7 +30,7 @@ const money = props.refund.count > 0 || props.toVoid.count > 0 || props.favor !=
                 <fieldset v-if="money" class="space-y-1">
                     <legend class="font-semibold">Cosa fare delle somme incassate</legend>
                     <label class="flex items-start gap-2"><input v-model="form.mode" type="radio" value="refund" class="mt-1" />
-                        <span>Restituisci ({{ refund.amount }}): in prima nota restano gli incassi e si registrano oggi le uscite «Restituzione quote», con lo stesso conto e lo stesso modo di pagamento.</span></label>
+                        <span>Restituisci ({{ refund.amount }}): in prima nota restano gli incassi e si registrano oggi le restituzioni come storni, sulla stessa voce degli incassi, con lo stesso conto e lo stesso modo di pagamento.</span></label>
                     <label class="flex items-start gap-2" :class="{ 'opacity-50': !canVoid }"><input v-model="form.mode" type="radio" value="void" class="mt-1" :disabled="!canVoid" />
                         <span>Annulla gli incassi non fruiti ({{ toVoid.amount }}): come se non fossero mai avvenuti. Il già svolto resta com'è.<template v-if="!canVoid"> Non si può: anno fiscale chiuso o ricevuta con altri incassi.</template></span></label>
                 </fieldset>

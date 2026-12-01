@@ -51,6 +51,7 @@ const field = 'field';
                     </tbody>
                 </table>
                 <p class="mt-3 flex justify-between border-t border-line pt-3 font-bold"><span>Totale</span><span class="tabular-nums">{{ side[2] }}</span></p>
+                <p v-if="side[0] === 'Entrate' && statement.net_note" class="mt-2 text-xs text-muted">{{ statement.net_note }}</p>
             </section>
         </div>
 

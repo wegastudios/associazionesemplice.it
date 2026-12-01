@@ -31,7 +31,7 @@ const what = props.booking ? 'la prenotazione' : 'l\'iscrizione';
                 <fieldset v-if="open.length" class="space-y-1">
                     <legend class="font-semibold">Cosa fare delle somme incassate</legend>
                     <label class="flex items-start gap-2"><input v-model="form.mode" type="radio" value="refund" class="mt-1" />
-                        <span>Restituisci: in prima nota resta l'incasso e si registra oggi l'uscita «Restituzione quote», con lo stesso conto e lo stesso modo di pagamento.</span></label>
+                        <span>Restituisci: in prima nota resta l'incasso e si registra oggi la restituzione come storno, sulla stessa voce dell'incasso, con lo stesso conto e lo stesso modo di pagamento.</span></label>
                     <label class="flex items-start gap-2" :class="{ 'opacity-50': !canVoid }"><input v-model="form.mode" type="radio" value="void" class="mt-1" :disabled="!canVoid" />
                         <span>Annulla gli incassi: come se non fossero mai avvenuti (restano tra gli annullamenti e nel registro delle azioni).<template v-if="!canVoid"> Non si può: anno fiscale chiuso, incasso già in parte restituito o ricevuta con altri incassi.</template></span></label>
                 </fieldset>

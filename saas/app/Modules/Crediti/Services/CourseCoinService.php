@@ -7,7 +7,6 @@ namespace App\Modules\Crediti\Services;
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\EnrollmentClosed;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\FundRules;
 use App\Modules\Contabilita\Contracts\Funds;
@@ -357,13 +356,10 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
     public function returnEuro(string $id, string $accountId, string $date, ?string $method): int
     {
         $name = $this->credits->coinName();
-        // Come nel plugin: la voce «Restituzione quote» tra i costi delle attività (si crea se manca).
-        $cost = $this->ledger->namedCategory('Restituzione quote', CategoryKind::ActivityCost);
-
-        return $this->connection()->transaction(function () use ($id, $accountId, $date, $method, $name, $cost): int {
+        return $this->connection()->transaction(function () use ($id, $accountId, $date, $method, $name): int {
             $row = $this->connection()->table('app.course_coin_payments as c')->join('app.activities as a', 'a.id', '=', 'c.activity_id')
                 ->join('app.people as p', 'p.id', '=', 'c.person_id')->where('c.id', $id)->where('c.eur_due', '>', 0)->whereNull('c.eur_tx')
-                ->lockForUpdate()->first(['c.activity_id', 'c.month', 'c.payer_id', 'c.eur_due', 'a.name', 'p.first_name', 'p.last_name']);
+                ->lockForUpdate()->first(['c.activity_id', 'c.month', 'c.person_id', 'c.payer_id', 'c.eur_due', 'a.name', 'p.first_name', 'p.last_name']);
             if ($row === null) {
                 throw new CreditError('Per questo mese non resta niente da restituire in euro.');
             }
@@ -371,9 +367,12 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
             $s = static fn (string $k): string => is_string($v[$k] ?? null) ? $v[$k] : '';
             $cents = is_numeric($v['eur_due'] ?? null) ? (int) $v['eur_due'] : 0;
             $mm = substr($s('month'), 5, 2).'/'.substr($s('month'), 0, 4);
+            // Storno dell'entrata (decisione del titolare 1/12/2026), come nel plugin: la voce dell'ultimo incasso della persona
+            // per il corso, nel mese o in generale; senza incassi in euro «Contributo attività / corso».
+            $category = $this->ledger->reversalCategoryFor($s('activity_id'), $s('person_id'), $s('month'));
             try {
-                $tx = $this->ledger->recordExpense(new Expense($date, $accountId, $cost, $cents, $method !== null && $method !== '' ? PaymentMethod::from($method) : null,
-                    'Restituzione: mese '.$mm.' di '.$s('name').' pagato in '.$name->plural.' ('.trim($s('first_name').' '.$s('last_name')).')', $s('payer_id'), null, null, $s('activity_id')));
+                $tx = $this->ledger->recordExpense(new Expense($date, $accountId, $category, $cents, $method !== null && $method !== '' ? PaymentMethod::from($method) : null,
+                    'Storno: mese '.$mm.' di '.$s('name').' pagato in '.$name->plural.' ('.trim($s('first_name').' '.$s('last_name')).')', $s('payer_id'), null, null, $s('activity_id'), reversal: true));
             } catch (LedgerError $e) {
                 throw new CreditError($e->getMessage(), 0, $e);
             }

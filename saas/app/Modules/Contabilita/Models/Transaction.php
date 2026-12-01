@@ -30,6 +30,7 @@ use Carbon\CarbonImmutable;
  * @property int|null $vat_rate
  * @property int $vat_cents
  * @property bool $vat_reverse_charge
+ * @property bool $reversal storno dell'entrata: uscita sulla voce d'entrata dell'incasso restituito
  * @property CarbonImmutable|null $voided_at
  * @property string|null $void_reason
  * @property CarbonImmutable|null $created_at
@@ -55,6 +56,7 @@ final class Transaction extends OrgModel
             'vat_rate' => 'integer',
             'vat_cents' => 'integer',
             'voided_at' => 'immutable_datetime',
+            'reversal' => 'boolean',
         ];
     }
 }

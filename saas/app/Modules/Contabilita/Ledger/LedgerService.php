@@ -29,6 +29,7 @@ use Closure;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Event;
@@ -42,6 +43,9 @@ use Illuminate\Support\Str;
  */
 final readonly class LedgerService implements Ledger
 {
+    /** Inizio della descrizione di ogni storno dell'entrata. */
+    public const REVERSAL_PREFIX = 'Storno: ';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
@@ -227,7 +231,7 @@ final readonly class LedgerService implements Ledger
                 if ($entry instanceof Income) {
                     [$method, $lines] = $this->checkIncome($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
-                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'import_id' => $importId], $lines);
+                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'reversal' => false, 'import_id' => $importId], $lines);
                 } else {
                     $method = $this->checkExpense($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
@@ -312,7 +316,11 @@ final readonly class LedgerService implements Ledger
     {
         $method = $this->method($expense->accountId, $expense->method, $known);
         $kind = $this->categoryKind($expense->categoryId, $known);
-        if ($kind === null || ! $kind->isExpense() || $kind === CategoryKind::Adjustment) {
+        // Lo storno di un incasso sta sulla voce d'entrata dell'incasso; ogni altra spesa su una voce d'uscita.
+        if ($expense->reversal && ($kind === null || ! $kind->takesReversal())) {
+            throw new LedgerError('Lo storno di un incasso va sulla voce d\'entrata dell\'incasso.');
+        }
+        if (! $expense->reversal && ($kind === null || ! $kind->isExpense() || $kind === CategoryKind::Adjustment)) {
             throw new LedgerError('Voce non valida per una spesa.');
         }
         if ($expense->amountCents <= 0) {
@@ -368,7 +376,8 @@ final readonly class LedgerService implements Ledger
             'category_id' => $expense->categoryId,
             'person_id' => $expense->personId,
             'activity_id' => $expense->activityId,
-            'description' => self::text($expense->description, 255),
+            'description' => self::text($expense->reversal && ! str_starts_with($expense->description, self::REVERSAL_PREFIX) ? self::REVERSAL_PREFIX.$expense->description : $expense->description, 255),
+            'reversal' => $expense->reversal,
             'document_ref' => $expense->documentRef === null ? null : self::text($expense->documentRef, 80),
             'vat_rate' => $expense->vatRate,
             'vat_cents' => $expense->vatRate === null ? 0 : Vat::split($expense->amountCents, $expense->vatRate, true)['vat'],
@@ -517,7 +526,8 @@ final readonly class LedgerService implements Ledger
         $out = [];
         $rows = $this->connection()->table('app.transactions')->whereIn('activity_id', $activityIds)->whereNull('voided_at')
             ->groupBy('activity_id')
-            ->selectRaw("activity_id, coalesce(sum(amount_cents) FILTER (WHERE type = 'income'), 0) AS income, coalesce(sum(amount_cents) FILTER (WHERE type = 'expense'), 0) AS expense")
+            // Gli storni si sottraggono dagli incassi e non sono spese (incasso netto).
+            ->selectRaw("activity_id, coalesce(sum(amount_cents) FILTER (WHERE type = 'income'), 0) - coalesce(sum(amount_cents) FILTER (WHERE reversal), 0) AS income, coalesce(sum(amount_cents) FILTER (WHERE type = 'expense' AND NOT reversal), 0) AS expense")
             ->get();
         foreach ($rows as $r) {
             if (is_string($r->activity_id ?? null)) {
@@ -536,7 +546,7 @@ final readonly class LedgerService implements Ledger
         $out = [];
         $rows = $this->connection()->table('app.transactions as t')->join('app.fiscal_years as f', static fn (JoinClause $j) => $j->on('f.org_id', '=', 't.org_id')->on('f.year', '=', 't.fiscal_year'))
             ->whereIn('t.activity_id', $activityIds)->whereNull('t.voided_at')->groupBy('f.year', 'f.starts_on', 'f.ends_on')->orderBy('f.starts_on')
-            ->selectRaw("f.year, f.starts_on, f.ends_on, coalesce(sum(t.amount_cents) FILTER (WHERE t.type = 'income'), 0) AS income, coalesce(sum(t.amount_cents) FILTER (WHERE t.type = 'expense'), 0) AS expense")
+            ->selectRaw("f.year, f.starts_on, f.ends_on, coalesce(sum(t.amount_cents) FILTER (WHERE t.type = 'income'), 0) - coalesce(sum(t.amount_cents) FILTER (WHERE t.reversal), 0) AS income, coalesce(sum(t.amount_cents) FILTER (WHERE t.type = 'expense' AND NOT t.reversal), 0) AS expense")
             ->get();
         foreach ($rows as $r) {
             $out[] = [
@@ -603,10 +613,11 @@ final readonly class LedgerService implements Ledger
     {
         $out = [];
         foreach ($this->connection()->table('app.transactions')->where('activity_id', $activityId)->where('type', TxType::Expense->value)->whereNull('voided_at')
-            ->orderBy('tx_date')->get(['id', 'fiscal_year', 'amount_cents', 'refund_of']) as $r) {
+            ->orderBy('tx_date')->get(['id', 'fiscal_year', 'amount_cents', 'refund_of', 'reversal']) as $r) {
             $v = get_object_vars($r);
             $out[] = ['id' => is_string($v['id'] ?? null) ? $v['id'] : '', 'fiscal_year' => is_numeric($v['fiscal_year'] ?? null) ? (int) $v['fiscal_year'] : 0,
-                'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0, 'refund_of' => is_string($v['refund_of'] ?? null) ? $v['refund_of'] : null];
+                'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0, 'refund_of' => is_string($v['refund_of'] ?? null) ? $v['refund_of'] : null,
+                'reversal' => in_array($v['reversal'] ?? false, [true, 1, 't', '1'], true)];
         }
 
         return $out;
@@ -720,6 +731,47 @@ final readonly class LedgerService implements Ledger
             ->orderBy('sort_order')->value('id');
 
         return is_string($id) ? $id : null;
+    }
+
+    public function reversalCategory(string $incomeId): string
+    {
+        $id = Str::isUuid($incomeId) ? $this->connection()->table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')
+            ->where('t.id', $incomeId)->where('t.type', TxType::Income->value)->whereNull('c.deleted_at')->whereIn('c.kind', self::reversalKinds())
+            ->value('c.id') : null;
+
+        return is_string($id) ? $id : $this->activityFeeCategory();
+    }
+
+    public function reversalCategoryFor(string $activityId, ?string $personId, ?string $month = null): string
+    {
+        if ($personId === null || ! Str::isUuid($personId) || ! Str::isUuid($activityId)) {
+            return $this->activityFeeCategory();
+        }
+        // L'ultimo incasso della persona per il corso: prima nel mese, poi in generale.
+        foreach ($month !== null ? [$month, null] : [null] as $m) {
+            $id = $this->connection()->table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')
+                ->where('t.activity_id', $activityId)->where('t.person_id', $personId)->where('t.type', TxType::Income->value)->whereNull('t.voided_at')
+                ->whereNull('c.deleted_at')->whereIn('c.kind', self::reversalKinds())
+                ->when($m !== null, static fn (Builder $q) => $q->whereRaw("coalesce(t.competence_month, to_char(t.tx_date, 'YYYY-MM')) = ?", [$m]))
+                ->orderByDesc('t.tx_date')->orderByDesc('t.created_at')->orderByDesc('t.id')->value('c.id');
+            if (is_string($id)) {
+                return $id;
+            }
+        }
+
+        return $this->activityFeeCategory();
+    }
+
+    /** «Contributo attività / corso»: la prima voce di quella natura, creata se manca. */
+    private function activityFeeCategory(): string
+    {
+        return $this->categoryFor(CategoryKind::ActivityFee) ?? $this->namedCategory(CategoryKind::ActivityFee->label(), CategoryKind::ActivityFee);
+    }
+
+    /** @return list<string> le nature delle voci su cui può stare uno storno */
+    private static function reversalKinds(): array
+    {
+        return array_values(array_map(static fn (CategoryKind $k): string => $k->value, array_filter(CategoryKind::cases(), static fn (CategoryKind $k): bool => $k->takesReversal())));
     }
 
     public function openAccounts(): array

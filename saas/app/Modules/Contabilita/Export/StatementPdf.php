@@ -16,6 +16,9 @@ use DateTimeImmutable;
  */
 final class StatementPdf
 {
+    /** Sotto le entrate del rendiconto (pagina e PDF), come nel plugin. */
+    public const NET_OF_REVERSALS = 'Le entrate sono al netto degli storni: restituzioni di quote e contributi già incassati.';
+
     /** @param  Statement  $s */
     public function render(array $s, string $orgName): string
     {
@@ -30,9 +33,13 @@ final class StatementPdf
         $pdf->line(50, $y + 8, $w - 50, $y + 8, 1.0);
         $y += 30;
 
-        foreach ([['Entrate', $s['income'], $s['totals']['income']], ['Uscite', $s['expense'], $s['totals']['expense']]] as [$title, $lines, $total]) {
-            $y = $this->section($pdf, $y, $title, $lines, $total);
+        $y = $this->section($pdf, $y, 'Entrate', $s['income'], $s['totals']['income']);
+        if ($s['net_of_reversals'] ?? false) {
+            $y = $this->need($pdf, $y - 14, 20);
+            $pdf->text(56, $y, self::NET_OF_REVERSALS, 8);
+            $y += 24;
         }
+        $y = $this->section($pdf, $y, 'Uscite', $s['expense'], $s['totals']['expense']);
         $y = $this->need($pdf, $y, 40);
         $pdf->rect(50, $y - 12, $w - 100, 22);
         $pdf->text(56, $y + 3, 'Avanzo (o disavanzo) dell\'anno fiscale', 11, true);

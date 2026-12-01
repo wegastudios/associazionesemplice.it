@@ -64,7 +64,7 @@ it('l\'importo a favore si scala dal rinnovo: si incassa solo la differenza', fu
     });
 });
 
-it('recupero: la lezione resta dovuta; restituzione: uscita «Restituzione quote» e niente più a favore', function (): void {
+it('recupero: la lezione resta dovuta; restituzione: storno sulla voce dell\'incasso del mese e niente più a favore', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(LessonCreditService::class);
         app(LessonExceptionService::class)->cancel($this->yoga->id, '2026-03-11', false, null, false, null);
@@ -77,7 +77,9 @@ it('recupero: la lezione resta dovuta; restituzione: uscita «Restituzione quote
 
         expect($svc->refund($this->yoga->id, $id, Account::query()->sole()->id, '2026-03-12', null))->toBe(1000)
             ->and(fn () => $svc->refund($this->yoga->id, $id, Account::query()->sole()->id, '2026-03-12', null))->toThrow(ActivityError::class, 'Non resta niente a favore')
-            ->and(DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->value('c.name'))->toBe('Restituzione quote')
+            ->and(DB::table('app.transactions')->where('type', 'expense')->value('category_id'))->toBe(DB::table('app.transactions')->where('competence_month', '2026-03')->value('category_id'))
+            ->and(DB::table('app.transactions')->where('type', 'expense')->value('reversal'))->toBeTrue()
+            ->and(DB::table('app.transactions')->where('type', 'expense')->value('description'))->toStartWith('Storno: lezione annullata del 11/03/2026 di Yoga')
             ->and(fn () => app(LessonExceptionService::class)->restore($this->yoga->id, (string) DB::table('app.lesson_exceptions')->value('id')))->toThrow(ActivityError::class, 'già stato scalato');
     });
 });
