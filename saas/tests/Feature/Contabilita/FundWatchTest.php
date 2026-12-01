@@ -313,6 +313,9 @@ it('pagina, azioni, esportazioni e modulo della spesa; conferma della chiusura d
     });
     $this->travelTo(new DateTimeImmutable('2027-02-10 10:00:00'));
     $year = $this->orgContext()->run($this->org->id, fn (): int => app(FiscalYearService::class)->yearFor('2026-03-10'));
+    // Undici mesi dopo la sessione di prima è scaduta: se ne apre una nuova.
+    $this->flushSession();
+    $this->app['auth']->forgetGuards();
     $this->actingAs($op)->get("/gestionale/rendiconto/{$year}")->assertOk()->assertInertia(fn (Assert $page) => $page->has('closeConfirms', 1)
         ->where('closeConfirms.0.label', 'Chiudo anche se qualcuno ha rimborsi non documentati.')->etc());
     $this->actingAs($op)->post("/gestionale/esercizi/{$year}/chiudi")->assertSessionHasErrors('ledger');
