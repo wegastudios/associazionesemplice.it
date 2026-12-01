@@ -18,12 +18,16 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
+use App\Modules\Contabilita\Contracts\VolunteerRefunds;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Demo\DemoFiscalYear;
 use App\Modules\Contabilita\Demo\DemoLedger;
+use App\Modules\Contabilita\Demo\DemoVolunteerRefunds;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
+use App\Modules\Contabilita\Export\RefundsDataExport;
 use App\Modules\Contabilita\Home\AccountingHome;
+use App\Modules\Contabilita\Home\RefundsHome;
 use App\Modules\Contabilita\Ledger\BalanceVerifier;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
@@ -53,15 +57,16 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class], YearCloseNote::TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class], DataExport::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class], DataExport::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
-        $this->app->tag([DemoFiscalYear::class, DemoLedger::class], DemoSeeder::TAG);
+        $this->app->tag([DemoFiscalYear::class, DemoLedger::class, DemoVolunteerRefunds::class], DemoSeeder::TAG);
         $this->app->tag([FiscalYearStep::class, EntityStep::class, AccountsStep::class], SetupStep::TAG);
         $this->app->bind(Ledger::class, LedgerService::class);
         $this->app->bind(Funds::class, FundService::class);
+        $this->app->bind(VolunteerRefunds::class, VolunteerRefundService::class);
         $this->app->scoped(ArchivedReceipts::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
