@@ -36,8 +36,10 @@ it('entra solo dopo la password e il codice, con un cookie proprio', function ()
 
     $response = $this->post('/saas/admin/verifica', ['code' => staffCode($staff)])->assertRedirect('/saas/admin');
     $this->get('/saas/admin')->assertOk()->assertSee('Riepilogo');
-    // L'admin gestisce solo la vendita: associazioni e utenti stanno nell'app.
-    $this->get('/saas/admin/associazioni')->assertNotFound();
+    // Delle associazioni l'admin vede solo l'elenco con gli interruttori delle funzioni (decisione del titolare, 1/12/2026);
+    // gli utenti stanno nell'app.
+    $this->get('/saas/admin/associazioni')->assertOk();
+    $this->get('/saas/admin/utenti')->assertNotFound();
     $this->get('/saas/admin/registro')->assertOk()->assertSee('staff.login');
 
     // Cookie con nome e percorso propri: non quello del gestionale.

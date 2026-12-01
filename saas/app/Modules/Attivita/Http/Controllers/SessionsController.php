@@ -14,6 +14,8 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +36,7 @@ final readonly class SessionsController
         private AttendanceService $attendance,
         private Ledger $ledger,
         private ActivityVat $vat,
+        private Features $features,
     ) {}
 
     public function addDates(Request $request, string $activity): RedirectResponse
@@ -93,7 +96,7 @@ final readonly class SessionsController
             'today' => now()->toDateString(),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
-            'refunds' => config('saas.refunds.enabled') === true,
+            'refunds' => $this->features->enabled(Feature::Refunds),
         ]);
     }
 

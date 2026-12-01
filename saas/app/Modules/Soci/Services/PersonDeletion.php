@@ -7,6 +7,8 @@ namespace App\Modules\Soci\Services;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\VolunteerRefunds;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Contracts\PersonDeletionCheck;
@@ -46,12 +48,13 @@ final readonly class PersonDeletion
         private Ledger $ledger,
         private AuditLog $audit,
         private Dispatcher $events,
+        private Features $features,
     ) {}
 
-    /** Interruttore SAAS_PERSON_DELETE. */
+    /** Interruttore per l'associazione corrente (Feature::PersonDelete). */
     public function enabled(): bool
     {
-        return config('saas.person_delete.enabled') === true;
+        return $this->features->enabled(Feature::PersonDelete);
     }
 
     /** @return list<string> perché la persona non si può eliminare ora (vuoto = si può), con i testi del plugin */

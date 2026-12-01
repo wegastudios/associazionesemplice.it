@@ -11,6 +11,8 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\DemoSeeder;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\Credits;
@@ -30,6 +32,7 @@ final readonly class DemoLessonsAndFunds implements DemoSeeder
         private Ledger $ledger,
         private DatabaseManager $db,
         private OrgContext $context,
+        private Features $features,
     ) {}
 
     public function order(): int
@@ -39,7 +42,7 @@ final readonly class DemoLessonsAndFunds implements DemoSeeder
 
     public function seed(string $orgId): void
     {
-        if (config('saas.lessons_billing.enabled') !== true) {
+        if (! $this->features->enabled(Feature::LessonsBilling, $orgId)) {
             return;
         }
         $cash = $this->ledger->openAccounts()[0]['id'] ?? null;
@@ -51,7 +54,7 @@ final readonly class DemoLessonsAndFunds implements DemoSeeder
         }
         $year = DemoScale::currentYear();
         $month = now('Europe/Rome')->format('Y-m');
-        $funds = config('saas.funds.enabled') === true && is_string($volunteer);
+        $funds = $this->features->enabled(Feature::Funds, $orgId) && is_string($volunteer);
         $coins = app()->bound(Credits::class) && app(Credits::class)->enabled();
         $acqua = $this->activities->save(null, [
             'name' => 'Acquagym (a lezioni)', 'kind' => 'course', 'social_year' => $year.'/'.($year + 1), 'billing' => 'lessons', 'fee_cents' => 900,

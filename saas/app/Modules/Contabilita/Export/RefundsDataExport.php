@@ -8,6 +8,8 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Documenti\Contracts\Csv;
@@ -24,6 +26,7 @@ final readonly class RefundsDataExport implements DataExport
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
+        private Features $features,
     ) {}
 
     public function files(Operator $operator): array
@@ -32,7 +35,7 @@ final readonly class RefundsDataExport implements DataExport
             return [];
         }
         $c = $this->db->connection($this->context->require()->connection);
-        if (config('saas.volunteer_refunds.enabled') !== true && ! $c->table('app.volunteer_refunds')->exists()) {
+        if (! $this->features->enabled(Feature::VolunteerRefunds) && ! $c->table('app.volunteer_refunds')->exists()) {
             return [];
         }
         $s = static fn (mixed $v): string => is_scalar($v) ? (string) $v : '';

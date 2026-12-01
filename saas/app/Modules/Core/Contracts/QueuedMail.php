@@ -34,6 +34,11 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
     /** Errori veri dopo i quali il lavoro si arrende; le attese (tetti, server di posta fermo) non contano. */
     public int $maxExceptions = 3;
 
+    /** La funzione a cui appartiene il messaggio e la sua associazione: spenta quando parte, il messaggio non si manda. */
+    private ?Feature $feature = null;
+
+    private ?string $featureOrg = null;
+
     /**
      * @param  list<string>|string|null  $to
      * @param  array{subject: string, body: string}|null  $raw
@@ -65,6 +70,18 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
         return (new self($until->getTimestamp(), to: $to, raw: ['subject' => $subject, 'body' => $body]))->onQueue($queue);
     }
 
+    /**
+     * Il messaggio parte solo se la funzione è ancora accesa per l'associazione quando il lavoro gira (anche dopo ore in
+     * coda): spenta nel frattempo, non si manda (decisione dell'Audit: nessuna email automatica a funzione spenta).
+     */
+    public function forFeature(Feature $feature, string $orgId): self
+    {
+        $this->feature = $feature;
+        $this->featureOrg = $orgId;
+
+        return $this;
+    }
+
     /** @return list<object> */
     public function middleware(): array
     {
@@ -84,6 +101,9 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
 
     public function handle(): void
     {
+        if ($this->feature !== null && $this->featureOrg !== null && ! app(Features::class)->enabled($this->feature, $this->featureOrg)) {
+            return;
+        }
         if ($this->mailable !== null && $this->to !== null) {
             Mail::to($this->to)->send($this->mailable);
         } elseif ($this->notifiable !== null && $this->notification !== null) {

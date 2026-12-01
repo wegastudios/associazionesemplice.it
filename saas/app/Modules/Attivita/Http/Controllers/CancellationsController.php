@@ -10,6 +10,8 @@ use App\Modules\Attivita\Services\RegistrationCancellation;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,13 +20,14 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Cancellare un'iscrizione o una prenotazione (R2) o annullare un'attività (R3), con la sorte degli incassi. Spento con SAAS_REFUNDS. */
+/** Cancellare un'iscrizione o una prenotazione (R2) o annullare un'attività (R3), con la sorte degli incassi. Spento per l'associazione con Feature::Refunds. */
 final readonly class CancellationsController
 {
     public function __construct(
         private RegistrationCancellation $cancellations,
         private SessionService $sessions,
         private ActivityCancellation $activityCancellation,
+        private Features $features,
     ) {}
 
     public function show(Request $request, string $activity, string $person): Response
@@ -174,6 +177,6 @@ final readonly class CancellationsController
 
     private function enabled(): void
     {
-        abort_unless(config('saas.refunds.enabled') === true, 404);
+        abort_unless($this->features->enabled(Feature::Refunds), 404);
     }
 }

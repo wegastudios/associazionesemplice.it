@@ -11,6 +11,8 @@ use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CoinName;
@@ -29,8 +31,8 @@ use Illuminate\Support\Str;
  * Vedi Credits (dal plugin, Credits). Il saldo è la somma dei movimenti; ogni scrittura prende, dentro la sua transazione, un
  * blocco della persona (pg_advisory_xact_lock): la spesa e la rettifica in meno rileggono il saldo sotto il blocco.
  *
- * La funzione si accende con l'interruttore della piattaforma (saas.credits.enabled, spento finché tutti i passi non sono
- * pronti), nei piani Media e Grande (come i due Pro del plugin) con il pacchetto area soci.
+ * La funzione si accende con l'interruttore della piattaforma per l'associazione (Features, Feature::Credits), nei piani
+ * Media e Grande (come i due Pro del plugin) con il pacchetto area soci; «accesa anche fuori piano» salta il piano.
  */
 final readonly class CreditService implements Credits
 {
@@ -49,14 +51,19 @@ final readonly class CreditService implements Credits
         private AuditLog $audit,
         private Ledger $ledger,
         private Members $members,
+        private Features $features,
     ) {}
 
     public function enabled(): bool
     {
         $org = $this->context->current();
 
-        if (config('saas.credits.enabled') !== true || $org === null) {
+        if ($org === null || ! $this->features->enabled(Feature::Credits, $org->id)) {
             return false;
+        }
+        // «Accesa anche fuori piano» (solo l'associazione di prova interna): il piano non si controlla.
+        if ($this->features->ignoresPlan(Feature::Credits, $org->id)) {
+            return true;
         }
         $rights = $this->entitlements->for($org->id);
         // Come nel plugin (decisione del titolare, 30/11/2026): solo nei piani che corrispondono ai due Pro, Media e Grande.

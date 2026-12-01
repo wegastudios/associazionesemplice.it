@@ -15,7 +15,10 @@
             'condizioni' => [route('platform.terms'), 'Condizioni'],
             'catalogo' => [route('platform.catalog'), 'Catalogo'],
         ]],
-        'clienti' => ['Clienti', ['abbonamenti' => [route('platform.subscriptions'), 'Abbonamenti']]],
+        'clienti' => ['Clienti', [
+            'abbonamenti' => [route('platform.subscriptions'), 'Abbonamenti'],
+            'associazioni' => [route('platform.orgs'), 'Associazioni'],
+        ]],
         'impostazioni' => ['Impostazioni', [
             'generali' => [route('platform.settings'), 'Generali'],
             'registro' => [route('platform.audit'), 'Registro'],
@@ -28,6 +31,7 @@
         str_starts_with($route, 'platform.terms') => 'condizioni',
         str_starts_with($route, 'platform.catalog') => 'catalogo',
         $route === 'platform.subscriptions' => 'abbonamenti',
+        str_starts_with($route, 'platform.orgs') => 'associazioni',
         str_starts_with($route, 'platform.settings') => 'generali',
         $route === 'platform.audit' => 'registro',
         default => 'cruscotto',

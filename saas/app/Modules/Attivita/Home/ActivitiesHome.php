@@ -8,6 +8,8 @@ use App\Modules\Attivita\Services\AttendanceService;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Core\Contracts\Ability;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\HomeItem;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\Operator;
@@ -18,7 +20,7 @@ final readonly class ActivitiesHome implements HomeWidget
     /** Prove recenti senza iscrizione mostrate in Bacheca, al massimo. */
     private const TRIALS_SHOWN = 10;
 
-    public function __construct(private AttendanceService $attendance, private TrialService $trials) {}
+    public function __construct(private AttendanceService $attendance, private TrialService $trials, private Features $features) {}
 
     public function items(Operator $operator): array
     {
@@ -35,7 +37,7 @@ final readonly class ActivitiesHome implements HomeWidget
             $out[] = HomeItem::todo('Prova senza iscrizione: '.$t['name'], '/gestionale/attivita/'.$t['activity_id'], 'info',
                 $t['activity_name'].' · '.TrialService::daysText([$t['last_date']]).($t['count'] > 1 ? ' (prove: '.$t['count'].')' : ''), 70);
         }
-        if (config('saas.lessons_billing.enabled') === true && $operator->can(Ability::ManageCourses)) {
+        if ($this->features->enabled(Feature::LessonsBilling) && $operator->can(Ability::ManageCourses)) {
             $expired = count(app(LessonCreditService::class)->expiredOpen());
             if ($expired > 0) {
                 $out[] = HomeItem::todo(($expired === 1 ? '1 importo a favore scaduto' : $expired.' importi a favore scaduti').' da chiudere', '/gestionale/attivita', 'warn', null, 50);

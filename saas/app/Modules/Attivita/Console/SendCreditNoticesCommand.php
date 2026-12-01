@@ -6,6 +6,8 @@ namespace App\Modules\Attivita\Console;
 
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Cifratura\Contracts\OrgBatch;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use Illuminate\Console\Command;
@@ -20,15 +22,16 @@ final class SendCreditNoticesCommand extends Command
 
     protected $description = 'Avvisa chi ha un importo a favore di un corso in scadenza entro 30 giorni';
 
-    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace): int
+    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace, Features $features): int
     {
-        if (config('saas.lessons_billing.enabled') !== true) {
-            return self::SUCCESS;
-        }
         $today = now('Europe/Rome')->toDateString();
         $send = $this->option('dry-run') !== true;
         $failed = 0;
         foreach ($pace->paced($directory->activeIds()) as $orgId) {
+            // Solo le associazioni con i corsi a lezioni accesi: le altre si saltano.
+            if (! $features->enabled(Feature::LessonsBilling, $orgId)) {
+                continue;
+            }
             try {
                 $n = $context->run($orgId, static fn (): int => app(LessonCreditService::class)->expiryNotices($today, $send));
             } catch (Throwable $e) {

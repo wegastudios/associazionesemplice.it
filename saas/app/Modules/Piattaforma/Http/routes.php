@@ -6,6 +6,7 @@ use App\Modules\Piattaforma\Http\Controllers\AdminCatalogController;
 use App\Modules\Piattaforma\Http\Controllers\AdminCatalogEditorController;
 use App\Modules\Piattaforma\Http\Controllers\AdminConsoleController;
 use App\Modules\Piattaforma\Http\Controllers\AdminLoginController;
+use App\Modules\Piattaforma\Http\Controllers\AdminOrgsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSettingsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSubscriptionsController;
 use App\Modules\Piattaforma\Http\Controllers\StaffSsoController;
@@ -62,6 +63,12 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
             Route::post('catalogo/condizioni', [AdminCatalogEditorController::class, 'termsSave'])->name('platform.terms.save');
         });
         Route::get('abbonamenti', [AdminSubscriptionsController::class, 'index'])->name('platform.subscriptions');
+        // Associazioni e, nella scheda, gli interruttori delle funzioni per singola associazione.
+        Route::get('associazioni', [AdminOrgsController::class, 'index'])->name('platform.orgs');
+        Route::get('associazioni/funzioni.csv', [AdminOrgsController::class, 'export'])->name('platform.orgs.export');
+        Route::get('associazioni/{org}', [AdminOrgsController::class, 'show'])->whereUuid('org')->name('platform.orgs.show');
+        Route::post('associazioni/{org}/funzioni', [AdminOrgsController::class, 'saveFeatures'])->whereUuid('org')
+            ->middleware(['platform.staff:write', 'throttle:30,1'])->name('platform.orgs.features');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');

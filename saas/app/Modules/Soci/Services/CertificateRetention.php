@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Soci\Models\MedicalCertificate;
 use App\Modules\Soci\Models\Person;
 use DateTimeImmutable;
@@ -32,11 +34,11 @@ final readonly class CertificateRetention
     /** «Tienilo ancora»: mesi fissi, come il plugin. */
     public const KEEP_FOR_MONTHS = 12;
 
-    public function __construct(private CertificateService $certificates, private AuditLog $audit) {}
+    public function __construct(private CertificateService $certificates, private AuditLog $audit, private Features $features) {}
 
     public function enabled(): bool
     {
-        return config('saas.person_delete.enabled') === true;
+        return $this->features->enabled(Feature::PersonDelete);
     }
 
     /**

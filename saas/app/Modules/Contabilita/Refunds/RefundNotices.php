@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Refunds;
 
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\QueuedMail;
@@ -59,7 +60,7 @@ final readonly class RefundNotices
         try {
             ['name' => $org, 'area' => $area] = $this->org();
             MailQueue::sendNowOrQueue(QueuedMail::notification(Notification::route('mail', $to['email']), new RefundMail($subject, 'Ciao '.$to['name'].',', $body, $org, $area),
-                MailQueue::BULK, now()->addHours(MailQueue::BULK_RETRY_HOURS)));
+                MailQueue::BULK, now()->addHours(MailQueue::BULK_RETRY_HOURS))->forFeature(Feature::VolunteerRefunds, $this->context->require()->id));
         } catch (Throwable $e) {
             // Non è partita: si toglie la prenotazione, così un passaggio successivo dello stesso tipo può riprovare.
             $this->connection()->table('app.reminders')->where('person_id', $personId)->where('kind', $kind)->where('ref', $refundId)->delete();

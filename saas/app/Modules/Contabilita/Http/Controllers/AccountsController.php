@@ -10,6 +10,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Ledger\AccountService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ final readonly class AccountsController
     public function __construct(
         private AccountService $accounts,
         private Ledger $ledger,
+        private Features $features,
     ) {}
 
     public function index(Request $request): Response
@@ -42,7 +45,7 @@ final readonly class AccountsController
             ])->values(),
             'types' => array_map(static fn (AccountType $t): array => ['value' => $t->value, 'label' => $t->label()], AccountType::cases()),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
-            'funds' => config('saas.funds.enabled') === true,
+            'funds' => $this->features->enabled(Feature::Funds),
         ]);
     }
 
