@@ -16,6 +16,7 @@ const ACCESS_WRITERS = [
     'app/Modules/Core/Org/DatabaseOrgPurger.php' => 'chiusura dopo la cancellazione: emette OrgAccessChanged',
     'app/Modules/Core/Demo/DemoEnvironment.php' => 'pacchetti della demo: emette OrgAccessChanged',
     'app/Modules/Core/Org/OrgProvisioner.php' => 'nascita dell\'associazione: non c\'è ancora nessuna copia',
+    'app/Modules/Portale/Console/TrialMemberAreaCommand.php' => 'Area soci all\'associazione di prova: emette OrgAccessChanged',
     'app/Modules/Core/Console/SelfTestPurgeCommand.php' => 'associazione di prova cancellata con setStatus prima',
 ];
 
