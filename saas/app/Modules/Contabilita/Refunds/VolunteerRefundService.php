@@ -262,7 +262,7 @@ final readonly class VolunteerRefundService
     }
 
     /**
-     * @param  array<string, mixed>  $v
+     * @param  array<mixed>  $v
      * @return Refund
      */
     private static function row(array $v): array
