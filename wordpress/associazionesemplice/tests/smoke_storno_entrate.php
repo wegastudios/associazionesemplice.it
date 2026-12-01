@@ -54,7 +54,13 @@ $st_m1 = $wpdb->get_row( $wpdb->prepare( 'SELECT category_id, description, amoun
 $st_m2 = $wpdb->get_row( $wpdb->prepare( 'SELECT category_id, description FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $st_old2 ), ARRAY_A );
 asem_ok( $st_fee === (int) $st_m1['category_id'] && 0 === strpos( (string) $st_m1['description'], 'Storno: [Evento eliminato' ) && $st_before === array_intersect_key( $st_m1, $st_before ), 'storno: la restituzione già registrata passa alla voce dell\'incasso, con «Storno:»; importo, data, conto e IVA non cambiano' );
 asem_ok( $st_fee === (int) $st_m2['category_id'] && 0 === strpos( (string) $st_m2['description'], 'Storno: ' ), 'storno: senza attività e persona, nel dubbio «Contributo attività / corso»' );
-$st_log = wp_json_encode( \AssociazioneSemplice\Audit::recent( 20, 'ledger.refund_to_reversal' ) );
-asem_ok( false !== strpos( $st_log, '"from_category":' . $st_oldcat ) && false === strpos( $st_log, 'Sara' ), 'storno: il registro tiene la voce di prima di ogni movimento, senza dati personali' );
+$st_rows = \AssociazioneSemplice\Audit::recent( 20, 'ledger.refund_to_reversal' );
+$st_log  = wp_json_encode( $st_rows );
+$st_has  = false;
+foreach ( $st_rows as $st_r ) {
+	$st_d   = isset( $st_r['details'] ) ? ( is_array( $st_r['details'] ) ? $st_r['details'] : json_decode( (string) $st_r['details'], true ) ) : null;
+	$st_has = $st_has || ( is_array( $st_d ) && $st_oldcat === (int) ( $st_d['from_category'] ?? 0 ) && $st_fee === (int) ( $st_d['to_category'] ?? 0 ) );
+}
+asem_ok( $st_has && false === strpos( $st_log, 'Sara' ), 'storno: il registro tiene la voce di prima di ogni movimento, senza dati personali' );
 asem_ok( 0 === ActivityReset::migrate_refunds() && isset( Plugin::jobs()['asem_migrate_refunds'] ), 'storno: l\'aggiornamento una tantum non riparte' );
 unset( $st_cost );
