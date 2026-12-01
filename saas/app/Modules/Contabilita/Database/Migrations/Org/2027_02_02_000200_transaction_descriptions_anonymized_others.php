@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\DB;
  * descrizione; il movimento non ha una ricevuta emessa; sono impostati `app.anonymizing` (id della persona, non vuoto) e
  * `app.anonymizing_name` (le forme del nome come array JSON di stringhe, per esempio ["Anna Verdi","Verdi Anna"]); ogni
  * forma è fatta di parole separate da un solo spazio ed è lunga almeno 5 caratteri (come il plugin: un nome più corto
- * si cerca solo nei movimenti della persona, primo caso); la nuova descrizione è ESATTAMENTE quella che la guardia
+ * si cerca solo nei movimenti della persona, primo caso) e uguale, senza distinguere maiuscole e minuscole, a «Nome
+ * Cognome» o «Cognome Nome» della persona di `app.anonymizing` letta da app.people (stessa associazione, spazi ridotti a
+ * uno: l'eliminazione cambia le descrizioni prima di togliere il nome dalla scheda); la nuova descrizione è ESATTAMENTE quella che la guardia
  * calcola dalla vecchia: ogni forma, nell'ordine, sostituita con «[anonimizzato]» (senza distinguere maiuscole e
  * minuscole, con qualunque spazio tra le parole), poi tagliata a 255 caratteri. Gli anni chiusi restano rifiutati dal
  * controllo iniziale. Il resto della funzione è identico a quello della migrazione precedente
@@ -49,13 +51,27 @@ return new class extends Migration
                         names jsonb := current_setting('app.anonymizing_name', true)::jsonb;
                         form jsonb;
                         expected text := OLD.description;
+                        direct text;
+                        reversed text;
                     BEGIN
-                        IF jsonb_array_length(names) = 0 THEN
+                        -- Le due forme del nome della persona (app.anonymizing), lette dalla sua scheda, con gli spazi
+                        -- ridotti a uno: il nome c'è ancora, perché l'eliminazione cambia le descrizioni prima della scheda.
+                        SELECT lower(regexp_replace(regexp_replace(p.first_name || ' ' || p.last_name, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g')),
+                               lower(regexp_replace(regexp_replace(p.last_name || ' ' || p.first_name, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g'))
+                          INTO direct, reversed
+                          FROM app.people p
+                         WHERE p.org_id = NEW.org_id
+                           AND p.id = CASE WHEN current_setting('app.anonymizing', true) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                                           THEN current_setting('app.anonymizing', true)::uuid END;
+                        IF NOT FOUND OR jsonb_array_length(names) = 0 THEN
                             expected := NULL;
                         END IF;
                         FOR form IN SELECT x.e FROM jsonb_array_elements(names) WITH ORDINALITY AS x(e, n) ORDER BY x.n LOOP
-                            -- Parole separate da un solo spazio, almeno 5 caratteri (un nome più corto: solo i suoi movimenti).
-                            IF jsonb_typeof(form) <> 'string' OR (form #>> '{}') !~ '^\S+( \S+)*$' OR char_length(form #>> '{}') < 5 THEN
+                            EXIT WHEN expected IS NULL;
+                            -- Parole separate da un solo spazio, almeno 5 caratteri (un nome più corto: solo i suoi movimenti),
+                            -- uguale (senza distinguere maiuscole e minuscole) a «Nome Cognome» o «Cognome Nome» della persona.
+                            IF jsonb_typeof(form) <> 'string' OR (form #>> '{}') !~ '^\S+( \S+)*$' OR char_length(form #>> '{}') < 5
+                               OR lower(form #>> '{}') NOT IN (direct, reversed) THEN
                                 expected := NULL;
                                 EXIT;
                             END IF;

@@ -89,6 +89,19 @@ it('toglie il nome dai movimenti di altre persone e la guardia ammette solo il v
             ->and(fn () => othersUpdate($receipt, $anna, $names, ['description' => 'Offerta per [anonimizzato]']))->toThrow(QueryException::class, 'non si modificano')
             ->and(othersDescription($id))->toBe('Rimborso a Bruno per Anna Maria Verdi');
 
+        // Le forme devono essere il nome della persona di app.anonymizing, letto dalla sua scheda.
+        $giulia = othersExpense('Rimborso per Giulia Rossi', $this->bruno->id);
+        $nobody = othersExpense('Materiale per Anna Maria Verdi', null);
+        $nobodyOk = ['description' => 'Materiale per [anonimizzato]'];
+        expect(fn () => othersUpdate($giulia, $anna, json_encode(['Giulia Rossi']), ['description' => 'Rimborso per [anonimizzato]']))->toThrow(QueryException::class, 'non si modificano')
+            ->and(fn () => othersUpdate($nobody, $this->bruno->id, $names, $nobodyOk))->toThrow(QueryException::class, 'non si modificano')
+            ->and(fn () => othersUpdate($nobody, 'abc', $names, $nobodyOk))->toThrow(QueryException::class, 'non si modificano')
+            ->and(fn () => othersUpdate($nobody, (string) Str::uuid7(), $names, $nobodyOk))->toThrow(QueryException::class, 'non si modificano')
+            ->and(othersDescription($giulia))->toBe('Rimborso per Giulia Rossi')
+            ->and(othersDescription($nobody))->toBe('Materiale per Anna Maria Verdi');
+        othersUpdate($nobody, $anna, json_encode(['anna maria verdi']), $nobodyOk);
+        expect(othersDescription($nobody))->toBe('Materiale per [anonimizzato]');
+
         othersUpdate($id, $anna, $names, $ok);
         expect(othersDescription($id))->toBe('Rimborso a Bruno per [anonimizzato]');
 

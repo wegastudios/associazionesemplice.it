@@ -969,8 +969,15 @@ final readonly class LedgerService implements Ledger
         // Nei movimenti di altre persone (dal plugin, PR 1413): solo un nome di almeno 5 caratteri, una forma alla volta.
         // La guardia ricalcola il valore atteso con la stessa espressione e lo stesso motore (PostgreSQL), quindi il
         // risultato è identico byte per byte: un preg_replace qui potrebbe differire su maiuscole accentate e spazi Unicode.
+        // Le due forme si costruiscono con la stessa espressione con cui la guardia le legge dalla scheda (spazi ridotti a
+        // uno secondo PostgreSQL), così un nome con spazi particolari non fa rifiutare l'aggiornamento.
+        $row = $connection->selectOne(<<<'SQL'
+            SELECT regexp_replace(regexp_replace(?::text || ' ' || ?::text, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g') AS direct,
+                   regexp_replace(regexp_replace(?::text || ' ' || ?::text, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g') AS reversed
+            SQL, [$firstName, $lastName, $lastName, $firstName]);
+        $forms = is_object($row) ? array_filter(get_object_vars($row), is_string(...)) : [];
         $others = [];
-        foreach (array_unique([implode(' ', [...$first, ...$last]), implode(' ', [...$last, ...$first])]) as $form) {
+        foreach (array_unique(array_values($forms)) as $form) {
             if (mb_strlen($form) < 5) {
                 continue;
             }

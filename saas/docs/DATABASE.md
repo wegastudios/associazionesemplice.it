@@ -227,7 +227,11 @@ Fatto in `app/Modules/Contabilita` (migrazione `create_accounting_tables`); le r
   emessa; tutto il resto della riga identico; `app.anonymizing` non vuoto e `app.anonymizing_name` impostato con le forme
   del nome come array JSON di stringhe (`["Anna Verdi"]`; JSON perché un nome può contenere qualunque carattere e non
   serve un separatore); ogni forma fatta di parole separate da un solo spazio e lunga almeno 5 caratteri (regola del
-  plugin: un nome più corto si cerca solo nei movimenti della persona, primo caso); e la nuova descrizione è
+  plugin: un nome più corto si cerca solo nei movimenti della persona, primo caso); ogni forma uguale, senza distinguere
+  maiuscole e minuscole e con gli spazi ridotti a uno, a «Nome Cognome» o «Cognome Nome» della persona di
+  `app.anonymizing` letta da `app.people` della stessa associazione (la guardia è `SECURITY DEFINER`; il nome c'è
+  ancora perché l'eliminazione cambia le descrizioni prima di togliere il nome dalla scheda, nella stessa transazione;
+  per una persona già anonima vale solo il primo caso); e la nuova descrizione è
   **esattamente** quella che la guardia calcola dalla vecchia: per ogni forma, nell'ordine,
   `regexp_replace(descrizione, forma con i caratteri speciali presi alla lettera e lo spazio come \s+, '[anonimizzato]', 'gi')`,
   poi `left(…, 255)`. Il gestionale aggiorna con la stessa espressione SQL (`LedgerService::OTHERS_SQL`, una forma per
