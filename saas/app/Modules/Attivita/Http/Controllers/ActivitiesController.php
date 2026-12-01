@@ -557,7 +557,9 @@ final readonly class ActivitiesController
                     'id' => $m['id'],
                     'date' => date('d/m/Y', (int) strtotime($m['date'])),
                     'amount' => Money::format($m['type'] === 'expense' ? -$m['cents'] : $m['cents']),
-                    'income' => $m['type'] === 'income',
+                    // Lo storno dell'entrata sta dalla parte delle entrate, col meno (come in prima nota), con «(storno)» accanto alla voce.
+                    'income' => $m['type'] === 'income' || $m['reversal'],
+                    'reversal' => $m['reversal'],
                     'category' => $m['category'],
                     'person' => $m['person_id'] === null ? null : ($names[$m['person_id']] ?? null),
                     'description' => $m['description'],

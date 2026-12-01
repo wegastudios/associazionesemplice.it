@@ -15,10 +15,12 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Export\StatementPdf;
 use App\Modules\Contabilita\Import\LedgerExport;
+use App\Modules\Contabilita\Import\LedgerImportService;
 use App\Modules\Contabilita\Ledger\StatementService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
@@ -187,4 +189,76 @@ it('esportazioni: colonna «Storno» nel CSV della prima nota, tipo «Storno» n
         $readable = $rows(app(LedgerExport::class)->csv(2026, true, readable: true)['csv']);
         expect(array_column($readable, 1))->toContain('Storno');
     });
+});
+
+/** Nel circolo: cancella l'iscrizione di Anna con la restituzione; il CSV della prima nota e il rendiconto 2026. */
+function stornoExport(object $test): array
+{
+    app(RegistrationCancellation::class)->cancel($test->yoga->id, $test->anna->id, null, RegistrationCancellation::REFUND, false, null);
+
+    return [app(LedgerExport::class)->csv(2026)['csv'], app(StatementService::class)->forYear(2026)];
+}
+
+/** Nell'associazione nuova: importa il CSV; esito dell'import, storni registrati, rendiconto 2026 e esiti di un secondo import. */
+function stornoImportCsv(string $csv): array
+{
+    $path = (string) tempnam(sys_get_temp_dir(), 'pn');
+    file_put_contents($path, $csv);
+    $s = app(LedgerImportService::class);
+    $result = $s->apply($s->preview($path, 'prima-nota.csv', null)['plan'] ?? []);
+    $again = array_values(array_unique(array_column($s->preview($path, 'prima-nota.csv', null)['plan'] ?? [], 'action')));
+
+    return [$result, DB::table('app.transactions')->where('reversal', true)->get(['description', 'amount_cents'])->all(), app(StatementService::class)->forYear(2026), $again];
+}
+
+it('export e import in un\'associazione nuova: lo storno torna storno, stessi totali e stesso avanzo, e il secondo import è tutto doppioni', function (): void {
+    [$csv, $statement] = $this->orgContext()->run($this->org->id, fn (): array => stornoExport($this));
+    $copyOrg = $this->createOrg('Circolo Copia');
+    [$result, $reversals, $copy, $again] = $this->orgContext()->run($copyOrg->id, fn (): array => stornoImportCsv($csv));
+
+    expect($result['failed'])->toBe([])->and($result['expense'])->toBe(1)
+        ->and($reversals)->toHaveCount(1)->and($reversals[0]->amount_cents)->toBe(4000)->and($reversals[0]->description)->toStartWith('Storno: ')->not->toStartWith('Storno: Storno: ')
+        ->and($copy['totals'])->toBe($statement['totals'])->and($copy['income'])->toBe($statement['income'])->and($copy['expense'])->toBe($statement['expense'])
+        ->and($copy['net_of_reversals'] ?? false)->toBeTrue()
+        ->and($again)->toBe(['duplicate']);
+});
+
+it('un CSV esportato prima della colonna «Storno»: l\'uscita su una voce d\'entrata che comincia con «Storno: » è uno storno', function (): void {
+    [$csv, $statement] = $this->orgContext()->run($this->org->id, fn (): array => stornoExport($this));
+    $rows = array_map(static fn (string $l): array => str_getcsv($l, ';', '"', ''), array_values(array_filter(explode("\r\n", ltrim($csv, "\xEF\xBB\xBF")), static fn (string $l): bool => $l !== '')));
+    expect(end($rows[0]))->toBe('Storno');
+    $old = Csv::build(array_slice($rows[0], 0, -1), array_map(static fn (array $r): array => array_slice($r, 0, -1), array_slice($rows, 1)));
+    $copyOrg = $this->createOrg('Circolo Copia');
+    [$result, $reversals, $copy] = $this->orgContext()->run($copyOrg->id, fn (): array => stornoImportCsv($old));
+
+    expect($result['failed'])->toBe([])->and($reversals)->toHaveCount(1)
+        ->and($copy['totals'])->toBe($statement['totals'])->and($copy['net_of_reversals'] ?? false)->toBeTrue();
+});
+
+it('import: uno storno su una voce d\'uscita si rifiuta con il suo messaggio', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $cost = (string) Category::query()->where('kind', CategoryKind::GeneralCost)->value('name');
+        $path = (string) tempnam(sys_get_temp_dir(), 'pn');
+        file_put_contents($path, "Data;Tipo;Conto;Voce;Uscita;Descrizione;Storno\n02/03/2026;Uscita;Cassa;{$cost};10,00;Restituzione;sì\n");
+        $plan = app(LedgerImportService::class)->preview($path, 'storni.csv', null)['plan'] ?? [];
+
+        expect(array_column($plan, 'action'))->toBe(['error'])
+            ->and($plan[0]['message'])->toBe("Uno storno va su una voce d'entrata: «{$cost}» è una voce d'uscita.");
+    });
+});
+
+it('pagina del corso: lo storno nei movimenti è segnato, dalla parte delle entrate e col meno', function (): void {
+    $user = $this->createUser('seg@example.com', twoFactor: true);
+    $this->addOperator($this->org, $user, OrgRole::Operator);
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, false, null);
+        $moves = app(Ledger::class)->activityMovements($this->yoga->id);
+        expect(collect($moves)->where('reversal', true)->pluck('cents')->all())->toBe([4000])
+            ->and(collect($moves)->where('reversal', false)->pluck('type')->unique()->values()->all())->toBe(['income']);
+    });
+
+    $this->actingAs($user)->get("/gestionale/attivita/{$this->yoga->id}")->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Attivita/Scheda')
+            ->where('activity.movements', fn ($moves): bool => collect($moves)->where('reversal', true)->map(fn (array $m): array => [$m['amount'], $m['income']])->values()->all() === [['-40,00 €', true]]
+                && collect($moves)->where('reversal', false)->pluck('amount')->all() === ['40,00 €', '40,00 €']));
 });

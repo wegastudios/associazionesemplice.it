@@ -279,15 +279,20 @@ final class Privacy {
 		if ( '' !== trim( $name ) ) { // il nome scritto a mano nelle descrizioni dei movimenti
 			// I movimenti di un esercizio chiuso non si toccano (il rendiconto è fotografato e la prima nota chiusa non cambia): lì la descrizione resta com'è.
 			// È un'eccezione al dovere di anonimizzare, spiegata a chi esegue la richiesta con {@see Privacy::closed_descriptions_note()}.
-			$db->query(
-				$db->prepare(
-					'UPDATE ' . Db::t( 'transactions' ) . ' SET description = REPLACE(description, %s, %s) WHERE (person_id = %d OR payer_person_id = %d) AND NOT ' . YearLock::in_closed_sql( 'tx_date' ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- la condizione sugli anni fiscali chiusi è già preparata (date) e non contiene segnaposto
-					$name,
-					'[anonimizzato]',
-					$person_id,
-					$person_id
-				)
-			);
+			// Il nome può stare anche nei movimenti di un'altra persona (la restituzione a chi ha pagato per lui, il mese del figlio pagato dal genitore)
+			// e scritto «Cognome Nome» a mano: si cerca in tutti i movimenti degli anni aperti. Un nome troppo corto resta limitato ai suoi movimenti.
+			$variants = array_unique( array_filter( array( trim( $name ), trim( (string) $p['last_name'] . ' ' . (string) $p['first_name'] ) ) ) );
+			foreach ( $variants as $v ) {
+				$own = mb_strlen( $v ) < 5 ? $db->prepare( ' AND (person_id = %d OR payer_person_id = %d)', $person_id, $person_id ) : '';
+				$db->query(
+					$db->prepare(
+						'UPDATE ' . Db::t( 'transactions' ) . ' SET description = REPLACE(description, %s, %s) WHERE description LIKE %s AND NOT ' . YearLock::in_closed_sql( 'tx_date' ) . $own, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- la condizione sugli anni fiscali chiusi e quella sulla persona sono già preparate
+						$v,
+						'[anonimizzato]',
+						'%' . $db->esc_like( $v ) . '%'
+					)
+				);
+			}
 		}
 		if ( $uid > 0 ) {
 			$user = get_userdata( $uid );

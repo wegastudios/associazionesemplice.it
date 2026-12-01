@@ -6,15 +6,20 @@ namespace App\Modules\Contabilita\Import;
 
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Ledger\LedgerService;
 use App\Modules\Documenti\Contracts\SheetReader;
 use App\Modules\Documenti\Contracts\Text;
 
 /**
  * Import della prima nota da Excel o CSV (dal LedgerImport del plugin): lettura delle righe e piano di importazione
  * (crea, giroconto, doppione, salta, errore). Codice puro: non scrive nel database. Riconosce anche il file che esporta
- * il gestionale (Data, Tipo, Conto, … Entrata, Uscita).
+ * il gestionale (Data, Tipo, Conto, … Entrata, Uscita, Storno).
  *
- * @phpstan-type Row array{line: int, sheet: string, errors: list<string>, date: string|null, type: string|null, cents: int, account: string, method: string, category: string, desc: string, ref: string, card: string, person: string, activity: string, month: string}
+ * Storno dell'entrata (la restituzione di un incasso, sulla voce d'entrata): la colonna «Storno» (sì/no) lo dice; senza
+ * la colonna, o con la cella vuota, è uno storno l'uscita su una voce d'entrata con la descrizione che comincia con
+ * «Storno: » (i CSV esportati prima della colonna). Row.reversal: true, false o null (non detto).
+ *
+ * @phpstan-type Row array{line: int, sheet: string, errors: list<string>, date: string|null, type: string|null, cents: int, account: string, method: string, category: string, desc: string, ref: string, card: string, person: string, activity: string, month: string, reversal: bool|null}
  * @phpstan-type Plan array{row: Row, action: string, message: string, warnings: list<string>, data: array<string, mixed>|null}
  */
 final class LedgerSheet
@@ -34,7 +39,11 @@ final class LedgerSheet
         'person' => ['persona', 'socio', 'nominativo', 'beneficiario', 'intestatario'],
         'activity' => ['attivita', 'corso', 'evento'],
         'month' => ['competenza', 'mesecompetenza', 'mese'],
+        'reversal' => ['storno', 'stornoentrata', 'stornodellentrata'],
     ];
+
+    /** Valori della colonna «Storno» che dicono sì (normalizzati); ogni altro valore non vuoto dice no. */
+    private const YES = ['si', 'x', '1', 'true', 'vero', 'yes'];
 
     private const MONTH_NAMES = [
         'gennaio' => 1, 'febbraio' => 2, 'marzo' => 3, 'aprile' => 4, 'maggio' => 5, 'giugno' => 6,
@@ -82,6 +91,7 @@ final class LedgerSheet
                 'account' => $cell('account'), 'method' => $cell('method'), 'category' => $cell('category'),
                 'desc' => $cell('desc'), 'ref' => $cell('ref'), 'card' => $cell('card'),
                 'person' => $cell('person'), 'activity' => $cell('activity'), 'month' => $cell('month'),
+                'reversal' => $cell('reversal') === '' ? null : in_array(Text::normalize($cell('reversal')), self::YES, true),
             ];
             $r['date'] = self::parseDate($cell('date'));
             if ($r['date'] === null) {
@@ -89,6 +99,11 @@ final class LedgerSheet
             }
             $typeText = Text::normalize($cell('type'));
             $type = $typeText === '' ? null : self::typeFromText($typeText);
+            // Il tipo «Storno» della copia leggibile: un'uscita che storna un'entrata.
+            if (str_starts_with($typeText, 'storn')) {
+                $type = 'expense';
+                $r['reversal'] ??= true;
+            }
             $in = $cell('income') !== '' ? self::parseAmount($cell('income')) : null;
             $out = $cell('expense') !== '' ? self::parseAmount($cell('expense')) : null;
             $amount = $cell('amount') !== '' ? self::parseAmount($cell('amount')) : null;
@@ -315,10 +330,22 @@ final class LedgerSheet
             }
 
             $income = $r['type'] === 'income';
-            $cat = self::resolveCategory($r['category'], $income, $catsByName, $catsByKind);
-            $desc = $r['desc'];
+            $reversal = self::isReversal($r, $catsByName);
+            if ($reversal && $income) {
+                $plans[] = $fail('Uno storno è un\'uscita: l\'importo va in «Uscita».');
+
+                continue;
+            }
+            if ($reversal && self::onlyExpenseCategory($r['category'], $catsByName)) {
+                $plans[] = $fail('Uno storno va su una voce d\'entrata: «'.$r['category'].'» è una voce d\'uscita.');
+
+                continue;
+            }
+            // Lo storno sta sulla voce d'entrata dell'incasso restituito: si cerca tra le voci d'entrata.
+            $cat = self::resolveCategory($r['category'], $income || $reversal, $catsByName, $catsByKind);
+            $desc = $reversal && str_starts_with($r['desc'], LedgerService::REVERSAL_PREFIX) ? substr($r['desc'], strlen(LedgerService::REVERSAL_PREFIX)) : $r['desc'];
             if ($cat === null) {
-                $fallback = $income ? 'other_income' : 'general_cost';
+                $fallback = $income || $reversal ? 'other_income' : 'general_cost';
                 $catRow = $catsByKind[$fallback][0] ?? null;
                 if ($catRow === null) {
                     $plans[] = $fail('Voce «'.$r['category'].'» non trovata e manca una voce generica');
@@ -332,6 +359,10 @@ final class LedgerSheet
                 } else {
                     $warn[] = 'Senza voce: usata «'.$catRow['name'].'»';
                 }
+            }
+            if ($reversal) {
+                // Come la registra la prima nota: così il doppione si riconosce anche al secondo import.
+                $desc = LedgerService::REVERSAL_PREFIX.$desc;
             }
 
             $personId = null;
@@ -372,6 +403,7 @@ final class LedgerSheet
                 'date' => $r['date'], 'type' => $r['type'], 'cents' => $r['cents'], 'account_id' => $accId, 'new_account' => $newName,
                 'new_account_type' => $newName !== null ? $accType : null, 'account_ref' => $accRef, 'method' => $method, 'category_id' => $cat['id'],
                 'category_kind' => $cat['kind'], 'person_id' => $personId, 'activity_id' => $activityId, 'description' => $desc, 'ref' => $r['ref'], 'month' => $month,
+                'reversal' => $reversal,
             ];
             $key = self::key((string) $r['date'], $accRef, (string) $r['type'], $r['cents'], $desc, $r['ref']);
             $seen[$key] = ($seen[$key] ?? 0) + 1;
@@ -553,6 +585,47 @@ final class LedgerSheet
         }
 
         return null;
+    }
+
+    /**
+     * Storno dell'entrata: lo dice la colonna «Storno»; se non lo dice (colonna assente o cella vuota), lo è l'uscita su
+     * una voce d'entrata con la descrizione che comincia con «Storno: » (CSV esportati prima della colonna).
+     *
+     * @param  Row  $r
+     * @param  array<string, list<array{id: string, name: string, kind: string}>>  $byName
+     */
+    private static function isReversal(array $r, array $byName): bool
+    {
+        if ($r['reversal'] !== null) {
+            return $r['reversal'];
+        }
+        if ($r['type'] !== 'expense' || ! str_starts_with($r['desc'], LedgerService::REVERSAL_PREFIX)) {
+            return false;
+        }
+        foreach ($byName[Text::normalize($r['category'])] ?? [] as $c) {
+            if (CategoryKind::tryFrom($c['kind'])?->takesReversal() === true) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * La voce indicata esiste solo come voce d'uscita (nessuna voce d'entrata con quel nome).
+     *
+     * @param  array<string, list<array{id: string, name: string, kind: string}>>  $byName
+     */
+    private static function onlyExpenseCategory(string $text, array $byName): bool
+    {
+        $found = $byName[Text::normalize($text)] ?? [];
+        foreach ($found as $c) {
+            if (CategoryKind::tryFrom($c['kind'])?->takesReversal() === true) {
+                return false;
+            }
+        }
+
+        return $found !== [];
     }
 
     private static function cleanCard(string $raw): string

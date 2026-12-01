@@ -22,7 +22,7 @@ final readonly class LedgerExport
     ) {}
 
     /**
-     * @param  bool  $readable  per la copia leggibile: il tipo dello storno dell'entrata si scrive «Storno» (l'import lo legge solo come «Uscita»)
+     * @param  bool  $readable  per la copia leggibile: il tipo dello storno dell'entrata si scrive «Storno» (l'import legge «Storno» come l'uscita di uno storno, e la colonna «Storno» in tutti e due i file)
      * @return array{csv: string, rows: int} con $year solo quell'esercizio, altrimenti tutto; gli annullati con $withVoided
      */
     public function csv(?int $year = null, bool $withVoided = false, bool $readable = false): array

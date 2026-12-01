@@ -64,9 +64,9 @@ interface Ledger
     public function activityTotalsByFiscalYear(array $activityIds): array;
 
     /**
-     * Movimenti di un'attività, dal più recente.
+     * Movimenti di un'attività, dal più recente. reversal: storno dell'entrata (uscita sulla voce d'entrata dell'incasso).
      *
-     * @return list<array{id: string, date: string, type: string, cents: int, category: string, person_id: string|null, description: string, receipt: string|null, receipt_id: string|null, voided: bool}>
+     * @return list<array{id: string, date: string, type: string, cents: int, category: string, person_id: string|null, description: string, receipt: string|null, receipt_id: string|null, voided: bool, reversal: bool}>
      */
     public function activityMovements(string $activityId): array;
 
