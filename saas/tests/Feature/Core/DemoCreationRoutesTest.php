@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 const DEMO_OFF = 'spenta nella demo: non è in DemoRestrictions::ALLOWED';
 const DEMO_ACTION = 'azione su un dato già esistente: non aggiunge righe che pesano';
 const DEMO_CHILD = 'aggiunge poche righe figlie di un dato già contato (e limitato) dal suo tetto';
+const DEMO_FILES = 'carica file: nella demo lo ferma DemoFileBarrier (DemoScale::uploadsOff), quindi non aggiunge righe';
 
 /** @return array<string, string> uri => motivo */
 function demoExemptions(): array
@@ -39,7 +40,7 @@ function demoExemptions(): array
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
         'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/prenotazioni/{reservation}/annulla',
         'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi',
-        'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno',
+        'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/risorse/{resource}/preventivo',
         'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
@@ -55,7 +56,10 @@ function demoExemptions(): array
         'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso',
     ];
 
-    return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD);
+    // Allegati della prima nota (E9a).
+    $files = ['gestionale/prima-nota/{transaction}/allegati'];
+
+    return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD) + array_fill_keys($files, DEMO_FILES);
 }
 
 /** @return list<string> uri delle rotte POST del gestionale */

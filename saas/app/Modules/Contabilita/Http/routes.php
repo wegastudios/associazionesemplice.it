@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
+use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
@@ -17,6 +18,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/prima-nota', [LedgerController::class, 'index'])->name('ledger');
         Route::get('/prima-nota/esporta', [LedgerTransferController::class, 'export'])->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('ledger.export');
+        // Allegati dei movimenti (E9a): per aprirli basta vedere la contabilità; ogni apertura va nel registro delle azioni.
+        Route::get('/prima-nota/allegati/{attachment}', [LedgerAttachmentsController::class, 'download'])->whereUuid('attachment')->name('ledger.attachments.download');
         Route::get('/conti', [AccountsController::class, 'index'])->middleware('can:accounting.funds')->name('accounts');
         Route::get('/fondi', [FundsController::class, 'index'])->middleware('can:accounting.funds')->name('funds');
         // Rimborsi ai volontari (E8a): vedere basta la contabilità; decidere, pagare ed esportare chiedono i rimborsi.
@@ -39,6 +42,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/ricevute/{receipt}/invia', [ReceiptsController::class, 'send'])->whereUuid('receipt')->middleware('throttle:20,1')->name('receipts.send');
         Route::post('/prima-nota/{transaction}/attivita', [LedgerController::class, 'activity'])->whereUuid('transaction')->name('ledger.activity');
         Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');
+        Route::post('/prima-nota/{transaction}/allegati', [LedgerAttachmentsController::class, 'store'])->whereUuid('transaction')->middleware('throttle:30,1')->name('ledger.attachments.store');
+        Route::post('/prima-nota/allegati/{attachment}/togli', [LedgerAttachmentsController::class, 'remove'])->whereUuid('attachment')->name('ledger.attachments.remove');
         Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
         // Fondi per i rimborsi (E3): accantona, libera, nuovo fondo; liquidare chiede anche rimborsi e spese.
         Route::middleware('can:accounting.funds')->group(function (): void {

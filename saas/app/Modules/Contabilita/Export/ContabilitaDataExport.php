@@ -8,6 +8,8 @@ use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Import\LedgerExport;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
+use App\Modules\Contabilita\Ledger\TransactionAttachments;
+use App\Modules\Contabilita\Rules\AttachmentRules;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
@@ -24,6 +26,7 @@ final readonly class ContabilitaDataExport implements DataExport
         private OrgContext $context,
         private LedgerExport $ledger,
         private StatementSnapshots $snapshots,
+        private TransactionAttachments $attachments,
     ) {}
 
     public function files(Operator $operator): array
@@ -91,6 +94,20 @@ final readonly class ContabilitaDataExport implements DataExport
                 'rows' => json_decode($s($x->rows ?? '[]'), true)];
         }
         $files['contabilita/fondi-anni-fiscali-chiusi.json'] = json_encode($snaps, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
+        // Allegati dei movimenti (passo E9a), anche quelli tolti e anche con la funzione spenta: c'è il file solo se ce ne sono.
+        if ($this->attachments->any()) {
+            $files['contabilita/allegati-prima-nota.csv'] = function () use ($money): string {
+                $rows = [];
+                foreach ($this->attachments->exportRows() as $r) {
+                    $a = $r['attachment'];
+                    $rows[] = [$r['date'], $r['description'], $money($r['cents']), AttachmentRules::displayName($a->file_name), (string) $a->file_size, $a->file_sha256,
+                        $a->created_at?->setTimezone('Europe/Rome')->format('Y-m-d H:i') ?? '', $a->removed_at?->setTimezone('Europe/Rome')->format('Y-m-d H:i') ?? ''];
+                }
+
+                return Csv::build(['Data movimento', 'Descrizione movimento', 'Importo', 'File', 'Dimensione (byte)', 'Impronta SHA-256', 'Aggiunto il', 'Tolto il'], $rows);
+            };
+        }
 
         // Il rendiconto di ogni esercizio chiuso com'era alla chiusura, tutte le versioni (anche quelle superate da una riapertura).
         $files['contabilita/rendiconti-anni-fiscali-chiusi.json'] = json_encode($this->snapshots->all(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';

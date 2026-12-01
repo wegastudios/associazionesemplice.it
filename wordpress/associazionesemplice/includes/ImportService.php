@@ -731,10 +731,11 @@ final class ImportService {
 				continue;
 			}
 			try {
-				$people->delete( $id );
-				$res['people_removed']++;
 				$uid = (int) ( $data['wp_users_created'][ $id ] ?? 0 );
-				if ( $uid && self::remove_import_user( $uid ) ) {
+				$had = $uid && get_userdata( $uid );
+				$people->delete( $id ); // anonimizza: l'utente che serviva solo per l'area soci se ne va già qui
+				$res['people_removed']++;
+				if ( $uid && ( ( $had && ! get_userdata( $uid ) ) || self::remove_import_user( $uid ) ) ) {
 					$res['users_removed']++;
 				}
 			} catch ( \InvalidArgumentException $e ) {
