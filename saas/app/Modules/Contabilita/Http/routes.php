@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
+use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/prima-nota/esporta', [LedgerTransferController::class, 'export'])->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('ledger.export');
         Route::get('/conti', [AccountsController::class, 'index'])->middleware('can:accounting.funds')->name('accounts');
         Route::get('/fondi', [FundsController::class, 'index'])->middleware('can:accounting.funds')->name('funds');
+        // Rimborsi ai volontari (E8a): vedere basta la contabilità; decidere, pagare ed esportare chiedono i rimborsi.
+        Route::get('/rimborsi', [VolunteerRefundsController::class, 'index'])->name('refunds');
+        Route::get('/rimborsi/esporta', [VolunteerRefundsController::class, 'export'])->middleware(['can:accounting.refund', 'exports.allowed', 'throttle:10,1'])->name('refunds.export');
+        Route::get('/rimborsi/{refund}', [VolunteerRefundsController::class, 'show'])->whereUuid('refund')->name('refunds.show');
+        Route::get('/rimborsi/{refund}/file', [VolunteerRefundsController::class, 'file'])->whereUuid('refund')->name('refunds.file');
         Route::get('/ricevute/{receipt}.pdf', [ReceiptsController::class, 'pdf'])->whereUuid('receipt')->name('receipts.pdf');
         Route::get('/rendiconto/{year?}', [YearsController::class, 'statement'])->whereNumber('year')->middleware('db.long')->name('statement');
     });
@@ -42,6 +48,14 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
             Route::post('/fondi/{fund}/converti', [FundsController::class, 'convertCoins'])->whereUuid('fund')->name('funds.coins.convert');
             Route::post('/fondi/{fund}/accredita', [FundsController::class, 'creditCoins'])->whereUuid('fund')->name('funds.coins.credit');
             Route::post('/fondi/{fund}/liquida', [FundsController::class, 'settle'])->whereUuid('fund')->middleware(['can:accounting.refund', 'can:accounting.expense'])->name('funds.settle');
+        });
+        Route::middleware('can:accounting.refund')->group(function (): void {
+            Route::post('/rimborsi', [VolunteerRefundsController::class, 'store'])->name('refunds.store');
+            Route::post('/rimborsi/impostazioni', [VolunteerRefundsController::class, 'settings'])->name('refunds.settings');
+            Route::post('/rimborsi/{refund}/approva', [VolunteerRefundsController::class, 'approve'])->whereUuid('refund')->name('refunds.approve');
+            Route::post('/rimborsi/{refund}/rifiuta', [VolunteerRefundsController::class, 'reject'])->whereUuid('refund')->name('refunds.reject');
+            Route::post('/rimborsi/{refund}/annulla', [VolunteerRefundsController::class, 'cancel'])->whereUuid('refund')->name('refunds.cancel');
+            Route::post('/rimborsi/{refund}/paga', [VolunteerRefundsController::class, 'pay'])->whereUuid('refund')->middleware('can:accounting.expense')->name('refunds.pay');
         });
         Route::post('/conti/{account}/commissione', [AccountsController::class, 'fee'])->whereUuid('account')->name('accounts.fee');
         Route::post('/conti/{account}/chiudi', [AccountsController::class, 'close'])->whereUuid('account')->name('accounts.close');

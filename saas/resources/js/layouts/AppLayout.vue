@@ -14,7 +14,7 @@ const org = computed(() => page.props.org);
 const user = computed(() => page.props.auth?.user);
 const can = (a) => !a || (org.value?.can ?? []).includes(a);
 const has = (p) => !p || (org.value?.packages ?? []).includes(p);
-const allowed = (i) => can(i.can) && has(i.pkg) && (!i.coins || !!org.value?.coins);
+const allowed = (i) => can(i.can) && has(i.pkg) && (!i.coins || !!org.value?.coins) && (!i.flag || !!org.value?.[i.flag]);
 
 // Tutte le sezioni, raggruppate come nel foglio «Altro» e nella barra laterale (docs/DESIGN.md §5).
 const groups = [
@@ -31,6 +31,7 @@ const groups = [
         { href: '/gestionale/prima-nota', label: 'Prima nota', icon: Wallet, can: 'accounting.view' },
         { href: '/gestionale/conti', label: 'Conti', icon: Landmark, can: 'accounting.view' },
         { href: '/gestionale/rendiconto', label: 'Rendiconto', icon: ChartColumn, can: 'accounting.view' },
+        { href: '/gestionale/rimborsi', label: 'Rimborsi ai volontari', icon: Receipt, can: 'accounting.view', flag: 'volunteer_refunds' },
         { href: '/gestionale/pagamenti-online', label: 'Pagamenti online', icon: CreditCard, can: 'accounting.view', pkg: 'member_area' },
         { href: '/gestionale/crediti', label: 'AssoCrediti', icon: Coins, can: 'people.view', coins: true },
     ] },

@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Contracts\ReceiptHold;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
+use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\TxType;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
@@ -479,6 +480,8 @@ final readonly class LedgerService implements Ledger
         return $this->transaction(function () use ($transactionId, $reason): int {
             $count = $this->connection()->scalar('SELECT app.void_transaction(?, ?, ?)', [$transactionId, $reason, $this->userId()]);
             $this->audit->record('ledger.voided', 'app.transactions', $transactionId, ['rows' => is_numeric($count) ? (int) $count : 0]);
+            // Nella stessa transazione: chi ha dati legati al movimento (i rimborsi ai volontari pagati) li riallinea.
+            Event::dispatch(new TransactionVoided($transactionId));
 
             return is_numeric($count) ? (int) $count : 0;
         });
