@@ -63,7 +63,6 @@ final class ProData {
 		return $data;
 	}
 
-	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
 	// ---------- Persona eliminata: certificati medici e firma ----------
 
 	/** @var array<int,array{certs:int,signature:bool}> cosa è stato cancellato nella richiesta, per il messaggio */
@@ -130,6 +129,7 @@ final class ProData {
 		}
 	}
 
+	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
 	public static function anonymize( int $person_id, int $uid, string $name = '' ): void {
 		$db = Db::db();
 		$db->delete( Db::t( 'insurance' ), array( 'person_id' => $person_id ) ); // numeri di polizza e note
