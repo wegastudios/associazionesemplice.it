@@ -238,7 +238,30 @@ final class CoinExpiry {
 	}
 
 	private static function fund_revived( array $e ): bool {
-		return (int) self::db()->get_var( self::db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'share' AND note LIKE %s", (int) $e['fund_id'], '%[scadenza ' . (int) $e['id'] . ']%' ) ) > 0;
+		return (int) self::db()->get_var( self::db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'fund_entries' ) . " WHERE kind = 'share' AND note LIKE %s", '%[scadenza ' . (int) $e['id'] . ']%' ) ) > 0; // in qualunque fondo: un fondo liquidato riattiva in un altro
+	}
+
+	/**
+	 * Dove torna la moneta riattivata di un fondo (come nel gestionale): nel fondo stesso se è ancora aperto; se è stato liquidato, nel fondo aperto
+	 * dello stesso referente e attività; se non c'è, in un fondo nuovo con lo stesso nome.
+	 */
+	private static function fund_for_revive( int $fund_id ): int {
+		$db = self::db();
+		$f  = $db->get_row( $db->prepare( 'SELECT * FROM ' . Db::t( 'funds' ) . ' WHERE id = %d', $fund_id ), ARRAY_A );
+		if ( ! $f ) {
+			throw new \InvalidArgumentException( 'Fondo non trovato.' );
+		}
+		if ( null === $f['closed_at'] ) {
+			return $fund_id;
+		}
+		$open = (int) $db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'funds' ) . ' WHERE closed_at IS NULL AND activity_id <=> %s AND person_id <=> %s ORDER BY id LIMIT 1', $f['activity_id'], $f['person_id'] ) );
+		if ( $open ) {
+			return $open;
+		}
+		$db->insert( Db::t( 'funds' ), array( 'name' => $f['name'], 'activity_id' => $f['activity_id'], 'person_id' => $f['person_id'], 'created_at' => Db::now() ) );
+		$id = (int) $db->insert_id;
+		Audit::log( 'fund.created', 'fund', $id, array( 'from_revive' => $fund_id ) );
+		return $id;
 	}
 
 	/** «Riattiva» per un fondo: la parte in moneta torna nel fondo, una volta sola, tutta o in parte. @throws \InvalidArgumentException */
@@ -258,7 +281,8 @@ final class CoinExpiry {
 		if ( $qty < 1 || $qty > (int) $e['coins'] ) {
 			throw new \InvalidArgumentException( 'Puoi riattivare al massimo ' . CoinName::n( (int) $e['coins'] ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
-		$db->insert( Db::t( 'fund_entries' ), array( 'fund_id' => (int) $e['fund_id'], 'kind' => 'share', 'cents' => 0, 'coins' => $qty, 'entry_date' => Db::today(), 'note' => mb_substr( 'Riattivati da «' . $e['note'] . '» [scadenza ' . $entry_id . '] — motivo: ' . $reason, 0, 190 ), 'created_at' => Db::now() ) );
-		Audit::log( 'credits.fund_revived', 'fund', (int) $e['fund_id'], array( 'entry' => $entry_id, 'qty' => $qty ) );
+		$to = self::fund_for_revive( (int) $e['fund_id'] ); // fondo liquidato: nel fondo aperto dello stesso referente e attività, o in uno nuovo
+		$db->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $to, 'kind' => 'share', 'cents' => 0, 'coins' => $qty, 'entry_date' => Db::today(), 'note' => mb_substr( 'Riattivati da «' . $e['note'] . '» [scadenza ' . $entry_id . '] — motivo: ' . $reason, 0, 190 ), 'created_at' => Db::now() ) );
+		Audit::log( 'credits.fund_revived', 'fund', $to, array( 'entry' => $entry_id, 'qty' => $qty, 'from_fund' => (int) $e['fund_id'] ) );
 	}
 }

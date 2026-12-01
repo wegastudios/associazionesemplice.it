@@ -82,6 +82,23 @@ asem_ok( false !== strpos( (string) asem_throws( function () use ( $ce_eid ) { C
 asem_ok( false !== strpos( \AssociazioneSemplice\CourseCoins::rules_draft(), 'scadono alla fine dell\'anno sociale' ) && false !== strpos( \AssociazioneSemplice\CourseCoins::rules_draft( array( 'expiry' => false ) ), 'non scadono' ), 'moneta scadenza: il regolamento di esempio segue la scelta' );
 asem_ok( array( 'all' => array( \AssociazioneSemplice\EmployeeRules::FUNDS ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_coin_revive' ), 'moneta scadenza: «Riattiva» è dell\'area Conti e fondi' );
 
+// fondo dell'istruttore liquidato nel frattempo: la moneta riattivata va nel fondo aperto dello stesso referente e attività, o in uno nuovo
+$ce_fund = function ( ?string $closed ) use ( $wpdb, $ce_a ): int {
+	$wpdb->insert( Db::t( 'funds' ), array( 'name' => 'Rimborso prova scadenza', 'activity_id' => 999777, 'person_id' => $ce_a, 'created_at' => Db::now(), 'closed_at' => $closed ) );
+	return (int) $wpdb->insert_id;
+};
+$ce_f1 = $ce_fund( Db::now() );
+$wpdb->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $ce_f1, 'kind' => CoinExpiry::KIND, 'cents' => 0, 'coins' => 12, 'entry_date' => Db::today(), 'note' => CoinExpiry::label( $ce_y ), 'created_at' => Db::now() ) );
+$ce_x1 = (int) $wpdb->insert_id;
+CoinExpiry::revive_fund( $ce_x1, 12, 'fondo liquidato' );
+$ce_nf = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT fund_id FROM ' . Db::t( 'fund_entries' ) . " WHERE kind = 'share' AND note LIKE %s", '%[scadenza ' . $ce_x1 . ']%' ) );
+asem_ok( $ce_nf > 0 && $ce_nf !== $ce_f1 && null === $wpdb->get_var( $wpdb->prepare( 'SELECT closed_at FROM ' . Db::t( 'funds' ) . ' WHERE id = %d', $ce_nf ) ) && 999777 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT activity_id FROM ' . Db::t( 'funds' ) . ' WHERE id = %d', $ce_nf ) ), 'moneta scadenza: fondo liquidato, la moneta riattivata va in un fondo nuovo dello stesso referente e attività' );
+asem_ok( false !== strpos( (string) asem_throws( function () use ( $ce_x1 ) { CoinExpiry::revive_fund( $ce_x1, 1, 'ancora' ); } ), 'già stata riattivata' ), 'moneta scadenza: anche nel fondo nuovo, una volta sola' );
+$ce_f2 = $ce_fund( Db::now() );
+$wpdb->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $ce_f2, 'kind' => CoinExpiry::KIND, 'cents' => 0, 'coins' => 5, 'entry_date' => Db::today(), 'note' => CoinExpiry::label( $ce_y ), 'created_at' => Db::now() ) );
+$ce_x2 = (int) $wpdb->insert_id;
+CoinExpiry::revive_fund( $ce_x2, 5, 'secondo fondo liquidato' );
+asem_ok( $ce_nf === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT fund_id FROM ' . Db::t( 'fund_entries' ) . " WHERE kind = 'share' AND note LIKE %s", '%[scadenza ' . $ce_x2 . ']%' ) ), 'moneta scadenza: con un fondo aperto dello stesso referente e attività, la moneta va lì' );
 Db::$today_fake = '';
 Settings::update( array( CoinExpiry::SETTING => 0 ) );
 delete_option( 'asem_' . CoinExpiry::FROM );
