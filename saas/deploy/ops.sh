@@ -1021,17 +1021,17 @@ case "$ACTION" in
     # Solo demo (decisione dell'Audit del 30/11/2026, prova della titolare): accende moneta interna, corsi a lezioni,
     # cancellazioni e rimborsi, fondi dell'istruttore, rimborsi spese dei volontari (E8b). La produzione resta spenta.
     [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
-    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH; do set_var "$v" true; done
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH SAAS_PERSON_DELETE; do set_var "$v" true; done
     refresh
     F="$(newfile demo-accendi-funzioni)"
-    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH; do echo "$v: $(onoff "$(get "$v")")"; done > "$F"
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH SAAS_PERSON_DELETE; do echo "$v: $(onoff "$(get "$v")")"; done > "$F"
     prune_files demo-accendi-funzioni
     echo "demo-accendi-funzioni: eseguita."
     echo "demo-accendi-funzioni: salvato in $F"
     ;;
   demo-spegni-funzioni)
     [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
-    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH; do set_var "$v" false; done
+    for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH SAAS_PERSON_DELETE; do set_var "$v" false; done
     refresh
     echo "demo-spegni-funzioni: eseguita."
     ;;
