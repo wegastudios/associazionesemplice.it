@@ -46,4 +46,16 @@ interface Funds
 
     /** Somma dei saldi dei fondi aperti (si toglie dalla disponibilità reale). */
     public function total(): int;
+
+    /**
+     * I fondi aperti con il saldo, per sceglierne uno (risorse con fondo, passo E7).
+     *
+     * @return list<array{id: string, name: string, cents: int}>
+     */
+    public function openList(): array;
+
+    /** Fondo nuovo senza attività, con il nome dato (risorse con fondo). */
+    public function createNamed(string $name): string;
+
+    public function isOpen(string $fundId): bool;
 }

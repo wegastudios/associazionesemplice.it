@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Risorse\Http\Controllers;
 
+use App\Modules\Contabilita\Contracts\FundShare;
+use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
@@ -35,6 +37,7 @@ final readonly class ResourcesController
         private OrgFiscal $fiscal,
         private ResourceVat $vat,
         private Credits $credits,
+        private Funds $funds,
     ) {}
 
     public function index(Request $request): Response
@@ -153,6 +156,9 @@ final readonly class ResourcesController
                 'guests_max' => $r->guests_max, 'guest_fee' => Money::plain($r->guest_fee_cents), 'rates' => ResourceRules::ratesText($r->rates),
                 'services' => ResourceRules::servicesText($r->services), 'service_list' => array_map(static fn (array $s): array => ['name' => $s['name'], 'label' => $s['name'].' ('.Money::format($s['fee_cents']).')'], $r->services),
                 'category_id' => $r->category_id, 'archived' => $r->archived_at !== null, 'credit_cost' => $r->credit_cost,
+                'fund_mode' => $r->fund_mode ?? '', 'fund_id' => $r->fund_id ?? '',
+                'fund_value' => $r->fund_value === null ? '' : ($r->fund_mode === FundShare::PERCENT ? rtrim(rtrim(number_format($r->fund_value / 100, 2, ',', ''), '0'), ',') : Money::plain($r->fund_value)),
+                'fund_closed' => $r->fund_id !== null && ! $this->funds->isOpen($r->fund_id),
                 'with_vat' => $r->vat_rate !== null, 'vat_rate' => $r->vat_rate ?? 0, 'vat_warning' => self::vatWarning($r->vat_rate, $this->fiscal),
                 'upcoming' => array_map(fn (array $b): array => $this->row($b, $r), $this->reservations->upcoming($r->id)),
                 'waitlist' => $r->typology === Typology::Seasonal ? $this->reservations->waitlist($r->id) : [],
@@ -161,6 +167,8 @@ final readonly class ResourcesController
             'grid' => $grid,
             // Moneta interna: il nome plurale per il campo del costo, o null se la funzione è spenta.
             'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
+            // Fondi (passo E7): quelli aperti tra cui scegliere, o null con la funzione spenta.
+            'funds' => $this->funds->enabled() ? array_map(static fn (array $f): array => ['id' => $f['id'], 'label' => $f['name'].' ('.Money::format($f['cents']).')'], $this->funds->openList()) : null,
             'categories' => array_map(static fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(ResourceRules::categories()), ResourceRules::categories()),
             'typologies' => array_map(static fn (Typology $t): array => ['value' => $t->value, 'label' => $t->label()], Typology::cases()),
             'incomeCategories' => $this->ledger->incomeCategories(),
@@ -218,6 +226,9 @@ final readonly class ResourcesController
             'category_id' => ['nullable', 'uuid'],
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
+            'fund_value' => ['nullable', 'string', 'max:20'],
+            'fund_id' => ['nullable', 'string', 'max:40'],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -250,7 +261,29 @@ final readonly class ResourcesController
             'rates' => Input::optionalString($data, 'rates') ?? '',
             'services' => Input::optionalString($data, 'services') ?? '',
             'category_id' => Input::optionalString($data, 'category_id'),
+            ...($this->funds->enabled() ? self::fundFields($data) : []),
         ];
+    }
+
+    /**
+     * Parte per un fondo (passo E7): percentuale scritta «25» o «25,5» (centesimi di punto), importo in euro; il fondo è
+     * uno degli aperti o «new».
+     *
+     * @param  array<mixed>  $data
+     * @return array{fund_mode: string, fund_value: int|null, fund_id: string}
+     */
+    private static function fundFields(array $data): array
+    {
+        $mode = Input::optionalString($data, 'fund_mode') ?? '';
+        $text = trim(Input::optionalString($data, 'fund_value') ?? '');
+        if ($mode === FundShare::PERCENT) {
+            $n = str_replace(',', '.', rtrim($text, '% '));
+            $value = is_numeric($n) ? (int) round((float) $n * 100) : null;
+        } else {
+            $value = $text === '' ? null : Money::parse($text);
+        }
+
+        return ['fund_mode' => $mode, 'fund_value' => $value, 'fund_id' => Input::optionalString($data, 'fund_id') ?? ''];
     }
 
     /** Una risorsa con IVA che non si può più applicare non deve incassare in silenzio senza IVA: la scheda lo dice. */
