@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Risorse\Services;
 
-use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;

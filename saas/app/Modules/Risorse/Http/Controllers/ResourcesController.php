@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Risorse\Http\Controllers;
 
-use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
