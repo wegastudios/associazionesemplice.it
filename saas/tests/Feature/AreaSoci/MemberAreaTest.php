@@ -34,6 +34,7 @@ function memberArea(bool $on): void
 }
 
 beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00')); // fuori dal rinnovo anticipato di dicembre (dal 1/12 la tessera è dell'anno dopo)
     memberArea(true);
     $this->org = $this->createOrg('Polisportiva Alfa');
     $this->base = 'http://'.$this->org->slug.'.associazionesemplice.it/area';
