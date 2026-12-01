@@ -14769,6 +14769,7 @@ require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certific
 require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonimizzare: stessi blocchi, persone eliminate in passato anonimizzate di notte
 require __DIR__ . '/smoke_certificati_conservazione.php'; // certificati medici: sostituiti dopo 30 giorni, scaduti senza seguito dopo 12 mesi, avviso e «Tienilo»
 require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
+require __DIR__ . '/smoke_rimborso_annullato.php'; // rimborso pagato con l'uscita annullata: torna «Approvato, da pagare»
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente

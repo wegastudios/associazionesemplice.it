@@ -297,6 +297,22 @@ final class Refunds {
 		);
 	}
 
+	/**
+	 * Azione `asem_tx_voided`: se in prima nota si annulla l'uscita di un rimborso pagato, il rimborso torna «Approvato, da pagare» (allineato al
+	 * gestionale, 1/12/2026): si può pagare di nuovo. Nel registro restano il movimento annullato e la data del pagamento di prima.
+	 *
+	 * @param int|string $tx_id
+	 */
+	public static function on_tx_voided( $tx_id ): void {
+		$db = self::db();
+		$r  = $db->get_row( $db->prepare( 'SELECT * FROM ' . Db::t( 'refunds' ) . ' WHERE tx_id = %d AND status = %s', (int) $tx_id, RefundRules::PAID ), ARRAY_A );
+		if ( ! $r ) {
+			return;
+		}
+		$db->update( Db::t( 'refunds' ), array( 'status' => RefundRules::APPROVED, 'paid_on' => null, 'paid_by' => null, 'account_id' => null, 'tx_id' => null, 'updated_at' => Db::now() ), array( 'id' => (int) $r['id'] ) );
+		Audit::log( 'refund.payment_voided', 'refund', (int) $r['id'], array( 'tx' => (int) $tx_id, 'paid_on' => (string) $r['paid_on'] ) );
+	}
+
 	// ---------- File ----------
 
 	public static function file_url( int $id ): string {
