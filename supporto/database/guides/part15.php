@@ -312,6 +312,22 @@ Da quel momento, a ogni incasso della quota la parte indicata va nel fondo **«R
 
 Non puoi cambiare referente finché il fondo ha dentro dei soldi: «Il fondo del referente ha ancora …: liquidalo o liberalo prima di cambiare referente.»
 
+## Una parte degli incassi di una risorsa
+
+Una risorsa (un campo, una sala, un posto barca) può mettere da parte una quota di ogni incasso delle sue prenotazioni. Serve quando la risorsa è data in gestione a terzi, oppure quando i suoi incassi sono destinati a qualcosa di preciso.
+
+1. Apri **Risorse** e la scheda della risorsa.
+2. In **Parte per un fondo** scegli «Importo fisso per ogni pagamento» o «Percentuale di ogni pagamento» e scrivi il valore.
+3. In **nel fondo** scegli uno dei fondi aperti, oppure «+ Nuovo fondo». Il fondo nuovo prende il nome «Accantonamento «nome della risorsa»».
+4. Salva.
+
+Da quel momento, a ogni incasso di una prenotazione la quota entra nel fondo, nella stessa operazione dell'incasso. Se in prima nota annulli l'incasso, la quota sparisce con lui.
+
+Cose da sapere:
+- Le prenotazioni pagate in AssoCrediti non mettono da parte nessuna quota.
+- Se il fondo scelto viene chiuso, la scheda della risorsa lo segnala in rosso e gli incassi smettono di accantonare. Per ricominciare scegli un altro fondo o creane uno nuovo.
+- Senza la funzione dei fondi il campo non compare. La regola già salvata resta com'è.
+
 ## Cosa vedi in ogni fondo
 
 Ogni fondo ha il nome, la somma e, aprendo **Movimenti**, la lista con data, tipo e importo: **Accantonato**, **Liberato** o **Liquidato**. Le voci non si modificano: ogni operazione è una voce nuova. Se un incasso viene annullato, la sua quota esce da sola dal fondo e la voce compare come «(incasso annullato)».
@@ -344,6 +360,7 @@ Per pagare servono i permessi dei rimborsi e delle spese.
 
 ## I fondi e l'anno fiscale
 
+- La quota accantonata è un costo dell'anno in cui la metti da parte (competenza), anche se il rimborso lo paghi l'anno dopo.
 - **Un anno non si chiude finché ci sono fondi da rimborsare.** Il gestionale ti dice: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Sono i fondi accantonati fino a quell'anno.
 - In un anno fiscale chiuso non si scrive nei fondi: «L'anno fiscale … è chiuso: per modificarlo va riaperto.»
 - Nel **Rendiconto** la quota accantonata conta come uscita nell'anno in cui la accantoni (accantonato meno liberato). Il rimborso pagato non si conta una seconda volta. Sotto l'avanzo leggi la frase «Le uscite comprendono i fondi accantonati nell'anno (…)» con la **nota per il commercialista**: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato.
@@ -373,6 +390,51 @@ Finché nel fondo c'è moneta non puoi chiuderlo: «Nel fondo restano … AssoCr
 
 Se un mese pagato in moneta viene restituito (iscrizione cancellata o lezione annullata), la quota in moneta del fondo si riprende in proporzione, mai oltre quella presente.
 
+MD,
+    ],
+    [
+        'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-rimborsi-spese-dei-volontari',
+        'title' => 'Rimborsi spese dei volontari',
+        'body' => <<<'MD'
+> Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
+
+Un volontario che anticipa una spesa per l'associazione può chiederne il rimborso. La segreteria la approva o la rifiuta e poi la paga. Il pagamento si registra da solo in prima nota.
+
+## Chi può chiedere il rimborso
+- Dall'**area soci**: i soci volontari («Socio e volontario»), nella sezione **Rimborsi spese**.
+- Dalla **segreteria**: qualunque socio, con «Registra una richiesta per un volontario».
+
+## I tre tipi di rimborso
+- **Spesa documentata.** Lo scontrino o la fattura (PDF o foto) è obbligatorio.
+- **Autocertificazione.** È senza documenti e ha i limiti di legge, che non si possono cambiare: 10 € al giorno e 150 € al mese per volontario. Il giorno e il mese sono quelli della spesa, non della richiesta. Contano le richieste da approvare, approvate e pagate. Oltre il limite il gestionale rifiuta la richiesta con il messaggio «L'autocertificazione vale fino a 10 € al giorno per volontario: con questa richiesta si supera il limite.» (o il messaggio uguale per i 150 € al mese).
+- **Rimborso chilometrico.** C'è solo se l'associazione ha impostato una tariffa al chilometro. L'importo è chilometri × tariffa.
+
+## Gli stati
+«Da approvare» → «Approvato, da pagare» → «Pagato».
+Una richiesta può anche finire «Rifiutato» (il motivo è obbligatorio) o «Annullato». Si annulla solo finché è da approvare; il volontario può ritirare soltanto le sue richieste.
+
+## Approvare, rifiutare, pagare
+1. Apri **Contabilità → Rimborsi ai volontari**. I filtri in alto mostrano quante richieste ci sono in ogni stato.
+2. Apri la richiesta. Da qui puoi scaricare lo scontrino; ogni apertura del file resta scritta nel registro delle azioni.
+3. **Approva** o **Rifiuta** (con il motivo). Per l'autocertificazione i limiti si ricontrollano anche al momento dell'approvazione.
+4. Per pagare scegli il conto e la data, poi **Segna come pagato e registra in prima nota**. In prima nota nasce un'uscita «Rimborso spese socio/volontario», con descrizione «Rimborso n. N: …» e riferimento «RIMB-N». Non si emette nessuna ricevuta.
+
+Il volontario riceve un'email quando il rimborso è approvato, rifiutato (con il motivo) e pagato. Se è minorenne l'email va al genitore o tutore.
+
+## Nessuno si rimborsa da solo
+Chi è collegato al gestionale con la stessa email del volontario non può approvare, rifiutare né pagare il suo rimborso: deve farlo un'altra persona della segreteria o del direttivo. Il confronto tra le email non tiene conto di maiuscole e minuscole. L'associazione può permetterlo con l'opzione nelle impostazioni dei rimborsi, che di partenza è spenta.
+
+## Se annulli il pagamento in prima nota
+Se annulli in prima nota l'uscita di un rimborso pagato, il rimborso torna «Approvato, da pagare» e il passaggio resta nel registro delle azioni. Così non resta mai un «Pagato» senza il suo movimento.
+
+## Impostazioni
+- **Tariffa al chilometro.** 0 vuol dire niente rimborso chilometrico.
+- **Permetti di approvare o pagare un rimborso a proprio nome.** Di partenza è spenta.
+
+## Esportazioni e Bacheca
+- Il pulsante **Esporta (CSV)** scarica le colonne N., Volontario, Data spesa, Tipo, Descrizione, Km, Importo, Stato, Pagato il, Movimento di prima nota.
+- I rimborsi sono anche nelle **Copie dei dati** (esportazione completa).
+- In Bacheca: «Rimborsi ai volontari: N da approvare e M da pagare.»
 MD,
     ],
 ];
