@@ -159,7 +159,7 @@ it('avvisa una volta sola dal trentesimo giorno prima della fine, al tutore per 
     Notification::assertSentOnDemandTimes(CoinMail::class, 2);
     Notification::assertSentOnDemand(CoinMail::class, fn (CoinMail $n, array $c, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'anna@example.com'
         && $n->subject === 'I tuoi AssoCrediti scadono il 31/12/2026'
-        && str_contains($n->lines[0], 'hai ancora 30 AssoCrediti da usare. Come stabilito dall\'associazione, AssoCrediti non usati scadono alla fine dell\'anno sociale, il 31/12/2026.'));
+        && str_contains($n->lines[0], 'hai ancora 30 AssoCrediti da usare. Come stabilito da Circolo Sigma, AssoCrediti non usati scadono alla fine dell\'anno sociale, il 31/12/2026.'));
     Notification::assertSentOnDemand(CoinMail::class, fn (CoinMail $n, array $c, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'marta@example.com'
         && $n->greeting === 'Ciao Marta,' && str_starts_with($n->lines[0], 'per Luca hai ancora 10 AssoCrediti'));
 });
