@@ -20,7 +20,6 @@ use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\GroupBookingService;
-use AppModulesAttivitaServicesessoncreditservice;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonCreditYear;
 use App\Modules\Attivita\Services\MemberActivitiesService;
