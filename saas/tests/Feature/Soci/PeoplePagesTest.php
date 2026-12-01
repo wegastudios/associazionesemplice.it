@@ -18,6 +18,7 @@ function sociOperator(OrgRole $role): array
 }
 
 it('crea una scheda dal gestionale, la cerca e rinnova la tessera', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00')); // fuori dal rinnovo anticipato di dicembre
     [$org, $user] = sociOperator(OrgRole::Operator);
     $cash = $this->orgContext()->run($org->id, fn () => Account::query()->sole()->id);
 

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\RateLimiter;
 
 // Dati di prova inventati.
 beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00')); // fuori dal rinnovo anticipato di dicembre (dal 1/12 la tessera è dell'anno dopo)
     $this->org = $this->createOrg('Polisportiva Alfa');
     $this->user = $this->createUser('seg@example.com', twoFactor: true);
     $this->addOperator($this->org, $this->user, OrgRole::Operator);

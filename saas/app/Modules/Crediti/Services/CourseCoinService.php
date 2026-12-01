@@ -180,7 +180,7 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
             if ($this->paidRow($activityId, $personId, $month) !== null) {
                 throw new CreditError('Questo mese è già pagato in '.$this->credits->coinName()->plural.'.');
             }
-            $entry = $this->credits->spend($payerId, $credits, $m['activity'].' — '.$month, 'course_month', $activityId);
+            $entry = $this->credits->spend($payerId, $credits, $m['activity'].' — '.self::monthLabel($month), 'course_month', $activityId);
             $this->connection()->table('app.course_coin_payments')->where('activity_id', $activityId)->where('person_id', $personId)->where('month', $month)->delete();
             $paymentId = Str::uuid7()->toString();
             $this->connection()->table('app.course_coin_payments')->insert([
@@ -529,5 +529,13 @@ final readonly class CourseCoinService implements CourseCoins, LessonCancelledCo
     private function connection(): ConnectionInterface
     {
         return $this->db->connection($this->context->require()->connection);
+    }
+
+    /** «dicembre 2026» per le note dei movimenti (giro sulla demo, 1/12/2026: si leggeva «2026-12»). */
+    private static function monthLabel(string $ym): string
+    {
+        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+        return $names[(int) substr($ym, 5, 2) - 1].' '.substr($ym, 0, 4);
     }
 }
