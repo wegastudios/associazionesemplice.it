@@ -1996,7 +1996,7 @@ asem_ok( null === $acts->get( $ev_a ) && 0 === count( $acts->sessions( $ev_a ) )
 asem_ok( $ev_bal() === $ev_b1 - 1500 && 8 === count( $ev_left ) && 3 === count( array_filter( $ev_left, function ( $r ) { return 'expense' === $r['type'] && false !== strpos( $r['description'], 'Restituzione' ); } ) ) && ! array_filter( $ev_left, function ( $r ) { return null !== $r['activity_id']; } ), 'evento eliminato con restituzione: incassi e restituzioni restano in prima nota, senza più il collegamento all\'evento (la spesa dell\'affitto resta)' );
 asem_ok( false !== strpos( implode( ' ', array_column( Audit::recent( 80 ), 'action' ) ), 'activity.deleted' ) && false !== strpos( $ev_res[1], 'restituzioni' ) && false !== strpos( $ev_res[1], 'il denaro va restituito', 0 ), 'evento eliminato: registrato nel registro azioni e messaggio sulle restituzioni' );
 $vt_catrows = Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'categories' ) . " WHERE name = 'Restituzione quote'" );
-asem_ok( 1 === (int) $vt_catrows, 'evento eliminato: la voce «Restituzione quote» si crea una sola volta' );
+asem_ok( (int) $vt_catrows <= 1, 'evento eliminato: la voce «Restituzione quote» non si moltiplica (le restituzioni sono storni sulla voce dell'incasso)' );
 // eliminazione con annullamento degli incassi (e delle spese)
 $ev_a2 = $acts->create( array( 'name' => 'Seconda serata', 'social_year' => $ev_sy, 'kind' => 'event', 'fee_cents' => 1000, 'session' => array( 'session_date' => $today ) ) );
 $ev_s2 = (int) $acts->sessions( $ev_a2 )[0]['id'];
