@@ -198,6 +198,7 @@ final class Plugin {
 			'asem_purge_audit'            => array( 'daily', 1800, 'Audit', 'purge_old', '' ),
 			'asem_purge_member_sessions'  => array( 'daily', 2400, 'MemberSession', 'purge_expired', '' ),
 			'asem_purge_applications'     => array( 'daily', 3300, 'Applications', 'purge', '' ), // domande mai confermate (30 giorni) e respinte con quota pagata (90 giorni dalla risposta)
+			'asem_migrate_refunds'        => array( 'daily', 700, 'ActivityReset', 'migrate_refunds', '' ), // una tantum: restituzioni degli anni aperti diventano storni dell'entrata
 			'asem_anonymize_deleted'      => array( 'daily', 3500, 'Privacy', 'anonymize_deleted_job', '' ), // persone eliminate prima che eliminare volesse dire anonimizzare (a lotti)
 			'asem_long_job_tick'          => array( '', 0, 'LongJob', 'tick', '' ), // rete di sicurezza dei lavori lunghi: una tappa quando la pagina è chiusa (si programma da sola, un evento per volta)
 			'asem_mail_retry'             => array( '', 0, 'MailRetry', 'run', '' ), // nuovo tentativo delle email singole rifiutate dal server di posta (si programma da solo, pochi minuti dopo)

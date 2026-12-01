@@ -280,6 +280,9 @@ final class ProRegisters {
 			echo '<tr><td><strong>Totale</strong></td><td style="text-align:right"><strong>' . Ui::money( $total['prev'] ) . '</strong></td><td style="text-align:right"><strong>' . Ui::money( $total['cur'] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		};
 		$show( 'Entrate', $s['income'], $s['total_income'] );
+		if ( ! empty( $s['net_of_reversals'] ) ) {
+			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Le entrate sono al netto degli storni: restituzioni di quote e contributi già incassati.' ) ) . '</p>';
+		}
 		$show( 'Uscite', $s['expenses'], $s['total_expense'] );
 		echo '<p><strong>' . ( $s['result']['cur'] >= 0 ? 'Avanzo' : 'Disavanzo' ) . ' di gestione ' . esc_html( $col_cur ) . ':</strong> ' . Ui::money( $s['result']['cur'] ) . ' <span class="description">(' . esc_html( $col_prv ) . ': ' . esc_html( Money::format( $s['result']['prev'] ) ) . ')</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<h2>Cassa e conti</h2><table class="widefat striped asem-fullw"><thead><tr><th></th><th style="text-align:right">Iniziale</th><th style="text-align:right">Finale</th></tr></thead><tbody>';

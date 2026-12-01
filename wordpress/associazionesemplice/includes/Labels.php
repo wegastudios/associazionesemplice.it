@@ -33,6 +33,18 @@ final class Labels {
 		);
 	}
 
+	/** Voci d'entrata su cui un'uscita è uno storno (restituzione di un incasso, dall'1/12/2026): nel rendiconto si sottrae dall'entrata. @return string[] */
+	public static function reversal_kinds(): array {
+		return array_keys(
+			array_filter(
+				self::category_kinds(),
+				function ( $k ) {
+					return $k[1] && ! $k[2];
+				}
+			)
+		);
+	}
+
 	public static function tx_types(): array {
 		return array( 'income' => 'Entrata', 'expense' => 'Uscita', 'transfer_in' => 'Giroconto in entrata', 'transfer_out' => 'Giroconto in uscita' );
 	}

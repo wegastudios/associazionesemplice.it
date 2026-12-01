@@ -2,6 +2,7 @@
  "code" : "en",
  "name" : "English",
  "strings" : {
+  "Le entrate sono al netto degli storni: restituzioni di quote e contributi già incassati." : "Income is net of reversals: refunds of fees and contributions already collected.",
   "%d certificato si cancella entro 30 giorni" : "%d certificate will be deleted within 30 days",
   "%d certificati si cancellano entro 30 giorni" : "%d certificates will be deleted within 30 days",
   "Un certificato si cancella da solo, con il suo file, 30 giorni dopo che ne è iniziato uno più recente, oppure %d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi»." : "A certificate is deleted automatically, with its file, 30 days after a newer one has started, or %d months after it expires if the person is no longer enrolled in activities that require it. If you still need it, press «Keep it 12 more months».",

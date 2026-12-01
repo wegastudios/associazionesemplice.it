@@ -368,10 +368,13 @@ final class CourseCoins {
 				}
 				$a  = Plugin::activities()->get( (int) $r['activity_id'] );
 				$p  = Plugin::people()->get( (int) $r['person_id'] );
+				$rv = method_exists( ActivityReset::class, 'reversal_args' ) // storno dell'entrata (gratuito dalla 1.3.44); con un gratuito più vecchio la voce «Restituzione quote» di prima
+					? ActivityReset::reversal_args( (int) $r['activity_id'], (int) $r['payer_id'], (string) $r['month'] )
+					: array( 'category_id' => ActivityReset::refund_category_id() );
 				$tx = Plugin::ledger()->record_expense(
-					array(
-						'date' => $date, 'account_id' => $account_id, 'method' => $method, 'category_id' => ActivityReset::refund_category_id(), 'amount_cents' => $x, 'activity_id' => (int) $r['activity_id'], 'person_id' => (int) $r['payer_id'],
-						'description' => mb_substr( 'Restituzione: mese ' . self::month_text( (string) $r['month'] ) . ' di ' . ( $a ? $a['name'] : 'corso' ) . ' pagato in ' . CoinName::plural() . ( $p ? ' (' . trim( $p['first_name'] . ' ' . $p['last_name'] ) . ')' : '' ), 0, 255 ),
+					$rv + array(
+						'date' => $date, 'account_id' => $account_id, 'method' => $method, 'amount_cents' => $x, 'activity_id' => (int) $r['activity_id'], 'person_id' => (int) $r['payer_id'],
+						'description' => mb_substr( ( isset( $rv['reversal'] ) ? 'Storno: mese ' : 'Restituzione: mese ' ) . self::month_text( (string) $r['month'] ) . ' di ' . ( $a ? $a['name'] : 'corso' ) . ' pagato in ' . CoinName::plural() . ( $p ? ' (' . trim( $p['first_name'] . ' ' . $p['last_name'] ) . ')' : '' ), 0, 255 ),
 					)
 				);
 				$db->update( Db::t( 'course_credit_payments' ), array( 'eur_tx' => (int) $tx ), array( 'id' => $id ) );
