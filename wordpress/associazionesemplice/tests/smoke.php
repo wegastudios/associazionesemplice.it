@@ -1991,12 +1991,12 @@ $ev_del->setAccessible( true );
 asem_ok( null !== asem_throws( function () use ( $ev_del, $ev_a ) { $ev_del->invoke( null, array( 'id' => $ev_a, 'mode' => 'refund', 'confirm' => '1', 'typed' => 'Un altro evento' ) ); } ) && null !== asem_throws( function () use ( $ev_del, $ev_a ) { $ev_del->invoke( null, array( 'id' => $ev_a, 'mode' => 'refund', 'typed' => 'Serata di prova' ) ); } ) && null !== asem_throws( function () use ( $ev_del, $ev_a ) { $ev_del->invoke( null, array( 'id' => $ev_a, 'mode' => 'boh', 'confirm' => '1', 'typed' => 'Serata di prova' ) ); } ) && null !== $acts->get( $ev_a ), 'evento: senza conferma, con il nome sbagliato o senza la scelta sui soldi non si elimina' );
 $ev_b1 = $ev_bal();
 $ev_res = $ev_del->invoke( null, array( 'id' => $ev_a, 'mode' => 'refund', 'confirm' => '1', 'typed' => ' serata di PROVA ', 'notify' => '1' ) );
-$ev_left = Db::db()->get_results( 'SELECT * FROM ' . Db::t( 'transactions' ) . " WHERE description LIKE '[Evento eliminato: Serata di prova]%' ORDER BY id", ARRAY_A );
+$ev_left = Db::db()->get_results( 'SELECT * FROM ' . Db::t( 'transactions' ) . " WHERE description LIKE '%[Evento eliminato: Serata di prova]%' ORDER BY id", ARRAY_A );
 asem_ok( null === $acts->get( $ev_a ) && 0 === count( $acts->sessions( $ev_a ) ) && 0 === (int) Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'bookings' ) . ' WHERE session_id = ' . (int) $ev_s ) && 0 === (int) Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'activity_staff' ) . ' WHERE activity_id = ' . (int) $ev_a ), 'evento eliminato: date, prenotazioni e staff cancellati' );
 asem_ok( $ev_bal() === $ev_b1 - 1500 && 8 === count( $ev_left ) && 3 === count( array_filter( $ev_left, function ( $r ) { return 'expense' === $r['type'] && false !== strpos( $r['description'], 'Restituzione' ); } ) ) && ! array_filter( $ev_left, function ( $r ) { return null !== $r['activity_id']; } ), 'evento eliminato con restituzione: incassi e restituzioni restano in prima nota, senza più il collegamento all\'evento (la spesa dell\'affitto resta)' );
 asem_ok( false !== strpos( implode( ' ', array_column( Audit::recent( 80 ), 'action' ) ), 'activity.deleted' ) && false !== strpos( $ev_res[1], 'restituzioni' ) && false !== strpos( $ev_res[1], 'il denaro va restituito', 0 ), 'evento eliminato: registrato nel registro azioni e messaggio sulle restituzioni' );
 $vt_catrows = Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'categories' ) . " WHERE name = 'Restituzione quote'" );
-asem_ok( 1 === (int) $vt_catrows, 'evento eliminato: la voce «Restituzione quote» si crea una sola volta' );
+asem_ok( (int) $vt_catrows <= 1, 'evento eliminato: la voce «Restituzione quote» non si moltiplica (le restituzioni sono storni sulla voce dell\'incasso)' );
 // eliminazione con annullamento degli incassi (e delle spese)
 $ev_a2 = $acts->create( array( 'name' => 'Seconda serata', 'social_year' => $ev_sy, 'kind' => 'event', 'fee_cents' => 1000, 'session' => array( 'session_date' => $today ) ) );
 $ev_s2 = (int) $acts->sessions( $ev_a2 )[0]['id'];
@@ -2013,7 +2013,7 @@ $ev_pre2 = \AssociazioneSemplice\ActivityReset::preview( $ev_a2 );
 asem_ok( 2 === $ev_pre2['income']['count'] && 1 === $ev_pre2['income_open']['count'] && 900 === $ev_pre2['income_open']['cents'] && 1 === $ev_pre2['refund_exp']['count'], 'evento: le restituzioni già fatte per singole iscrizioni si riconoscono' );
 $ev_res2 = \AssociazioneSemplice\ActivityReset::delete( $ev_a2, 'void', array( 'void_costs' => true ) );
 asem_ok( null === $acts->get( $ev_a2 ) && 2 === $ev_res2['voided'] && 1 === $ev_res2['expenses_voided'] && $ev_bal() === $ev_b2 - 900 + 200, 'evento eliminato con annullamento: incassi, restituzioni compensative e spesa annullati, il saldo torna come prima' );
-$ev_open = (int) Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . " WHERE description LIKE '[Evento eliminato: Seconda serata]%' AND voided_at IS NULL" );
+$ev_open = (int) Db::db()->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . " WHERE description LIKE '%[Evento eliminato: Seconda serata]%' AND voided_at IS NULL" );
 asem_ok( 0 === $ev_open, 'evento eliminato con annullamento: nessun movimento attivo resta in prima nota' );
 // anno chiuso: non si procede
 $ev_a3 = $acts->create( array( 'name' => 'Terza serata', 'social_year' => $ev_sy, 'kind' => 'event', 'fee_cents' => 100, 'session' => array( 'session_date' => $today ) ) );
@@ -2054,7 +2054,7 @@ Admin\DeleteActivityPage::render();
 $dp3 = (string) ob_get_clean();
 asem_ok( false !== strpos( $dp1, 'Restituisci le somme' ) && false !== strpos( $dp1, 'Annulla gli incassi' ) && false === strpos( $dp1, 'Elimina definitivamente' ), 'pagina di eliminazione: primo passaggio, scelta sulle somme e nessun pulsante finale' );
 asem_ok( false !== strpos( $dp2, 'ANNULLATI' ) && false !== strpos( $dp2, 'spariscono da saldi, report, rendiconto' ) && false !== strpos( $dp2, 'Elimina definitivamente' ) && false !== strpos( $dp2, 'name="typed"' ) && false !== strpos( $dp2, 'name="confirm"' ), 'pagina di eliminazione: secondo passaggio con il messaggio chiaro sulla prima nota e la doppia conferma' );
-asem_ok( false !== strpos( $dp3, 'restano in prima nota' ) && false !== strpos( $dp3, 'Restituzione quote' ) && false !== strpos( $dp3, 'non restituisce il denaro' ), 'pagina di eliminazione: con la restituzione dice che il denaro va restituito a mano' );
+asem_ok( false !== strpos( $dp3, 'restano in prima nota' ) && false !== strpos( $dp3, 'come storno' ) && false !== strpos( $dp3, 'non restituisce il denaro' ), 'pagina di eliminazione: con la restituzione dice che il denaro va restituito a mano' );
 $_GET = array( 'activity' => (string) $ev_a4, 'person' => (string) $ev_p6, 'session' => (string) $ev_s4, 'step' => '2', 'mode' => 'void' );
 ob_start();
 Admin\DeleteBookingPage::render();
@@ -14769,6 +14769,7 @@ require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certific
 require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonimizzare: stessi blocchi, persone eliminate in passato anonimizzate di notte
 require __DIR__ . '/smoke_certificati_conservazione.php'; // certificati medici: sostituiti dopo 30 giorni, scaduti senza seguito dopo 12 mesi, avviso e «Tienilo»
 require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
+require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti

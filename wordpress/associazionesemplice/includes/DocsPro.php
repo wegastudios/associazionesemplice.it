@@ -203,6 +203,11 @@ final class DocsPro {
 			$y += 24;
 		};
 		$section( 'ENTRATE', $s['income'], $s['total_income'] );
+		if ( ! empty( $s['net_of_reversals'] ) ) {
+			$ensure( 14 );
+			$pdf->text( Docs::LEFT + 3, $y - 12, Texts::t( 'Le entrate sono al netto degli storni: restituzioni di quote e contributi già incassati.' ), 8 );
+			$y += 6;
+		}
 		$section( 'USCITE', $s['expenses'], $s['total_expense'] );
 		$ensure( 40 );
 		$pdf->rect( Docs::LEFT, $y - 11, Docs::RIGHT - Docs::LEFT, 19, 0.9 );

@@ -311,9 +311,9 @@ final class CourseCredits {
 					throw new \InvalidArgumentException( 'Non resta niente a favore per questa lezione.' );
 				}
 				Plugin::ledger()->record_expense(
-					array(
-						'date' => $date, 'account_id' => $account_id, 'method' => $method, 'category_id' => ActivityReset::refund_category_id(), 'amount_cents' => $x, 'activity_id' => $activity_id, 'person_id' => (int) $r['person_id'],
-						'description' => mb_substr( 'Restituzione: lezione annullata del ' . ( new \DateTimeImmutable( (string) $r['lesson_date'] ) )->format( 'd/m/Y' ) . ' di ' . ( $a ? $a['name'] : 'corso' ) . ( $p ? ' (' . trim( $p['first_name'] . ' ' . $p['last_name'] ) . ')' : '' ), 0, 255 ),
+					ActivityReset::reversal_args( $activity_id, (int) $r['person_id'], substr( (string) $r['lesson_date'], 0, 7 ) ) + array(
+						'date' => $date, 'account_id' => $account_id, 'method' => $method, 'amount_cents' => $x, 'activity_id' => $activity_id, 'person_id' => (int) $r['person_id'],
+						'description' => mb_substr( 'Storno: lezione annullata del ' . ( new \DateTimeImmutable( (string) $r['lesson_date'] ) )->format( 'd/m/Y' ) . ' di ' . ( $a ? $a['name'] : 'corso' ) . ( $p ? ' (' . trim( $p['first_name'] . ' ' . $p['last_name'] ) . ')' : '' ), 0, 255 ),
 					)
 				);
 				self::close( $id, $activity_id, 'refunded', 'restituito in denaro' );

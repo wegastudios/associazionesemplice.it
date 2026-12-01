@@ -406,8 +406,90 @@ final class ActivityReset {
 		return $out;
 	}
 
-	/** Categoria per le restituzioni: si crea la prima volta (è un costo dell'attività). */
-	/** La voce «Restituzione quote» (creata se manca). */
+	/**
+	 * Voce dello storno (decisione del titolare 1/12/2026, «storno dell'entrata, intera o parziale»): la stessa voce d'entrata dell'incasso
+	 * restituito; se quella non è una voce d'entrata, «Contributo attività / corso».
+	 */
+	public static function reversal_category( int $income_category_id ): int {
+		$cat = Plugin::ledger()->category( $income_category_id );
+		if ( $cat && in_array( (string) $cat['kind'], Labels::reversal_kinds(), true ) ) {
+			return (int) $cat['id'];
+		}
+		return (int) Plugin::ledger()->category_id_of_kind( 'activity_fee' );
+	}
+
+	/**
+	 * Voce dello storno quando l'incasso restituito non è uno solo (lezioni annullate, importi a favore, mesi pagati in moneta): la voce
+	 * dell'ultimo incasso di quella persona per quel corso (nel mese, se indicato); senza incassi in euro, «Contributo attività / corso».
+	 */
+	public static function reversal_category_for( int $activity_id, int $person_id, string $month = '' ): int {
+		$db  = self::db();
+		$sql = 'SELECT category_id FROM ' . Db::t( 'transactions' ) . " WHERE type = 'income' AND voided_at IS NULL AND activity_id = %d AND person_id = %d";
+		$arg = array( $activity_id, $person_id );
+		if ( '' !== $month ) {
+			$sql  .= " AND COALESCE(competence_month, DATE_FORMAT(tx_date, '%%Y-%%m')) = %s";
+			$arg[] = $month;
+		}
+		$id = (int) $db->get_var( $db->prepare( $sql . ' ORDER BY tx_date DESC, id DESC LIMIT 1', ...$arg ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella del plugin, valori preparati
+		if ( ! $id && '' !== $month ) {
+			return self::reversal_category_for( $activity_id, $person_id );
+		}
+		return self::reversal_category( $id );
+	}
+
+	/** Segnale: le restituzioni già registrate su «Restituzione quote» negli anni aperti sono diventate storni. */
+	const REVERSAL_MIGRATED = 'asem_reversal_migrated';
+
+	/**
+	 * Aggiornamento una tantum (lavoro giornaliero, a lotti): le uscite su «Restituzione quote» degli anni fiscali aperti passano alla voce
+	 * d'entrata dell'incasso d'origine, solo se c'è un incasso della stessa attività e persona; altrimenti «Contributo attività / corso».
+	 * Importo, data, conto e IVA non cambiano: solo voce e «Storno: » davanti al testo. Il registro tiene, per ogni movimento, la voce di prima.
+	 *
+	 * @return int movimenti spostati in questo giro
+	 */
+	public static function migrate_refunds( int $limit = 200 ): int {
+		if ( get_option( self::REVERSAL_MIGRATED ) ) {
+			return 0;
+		}
+		$db  = self::db();
+		$old = (int) $db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'categories' ) . " WHERE name = %s AND kind = 'activity_cost' LIMIT 1", 'Restituzione quote' ) );
+		if ( ! $old ) {
+			update_option( self::REVERSAL_MIGRATED, Db::now(), false );
+			return 0;
+		}
+		$rows = $db->get_results( $db->prepare( 'SELECT id, tx_date, activity_id, person_id, description FROM ' . Db::t( 'transactions' ) . " WHERE category_id = %d AND type = 'expense' AND id > %d ORDER BY id LIMIT %d", $old, (int) get_option( self::REVERSAL_MIGRATED . '_cursor', 0 ), $limit ), ARRAY_A ) ?: array();
+		$n    = 0;
+		foreach ( $rows as $r ) {
+			update_option( self::REVERSAL_MIGRATED . '_cursor', (int) $r['id'], false );
+			if ( null !== YearLock::closed_year_of( (string) $r['tx_date'] ) ) {
+				continue; // anno fiscale chiuso: resta com'è (fotografia)
+			}
+			$src = 0;
+			if ( (int) $r['activity_id'] > 0 && (int) $r['person_id'] > 0 ) {
+				$src = (int) $db->get_var( $db->prepare( 'SELECT category_id FROM ' . Db::t( 'transactions' ) . " WHERE type = 'income' AND activity_id = %d AND person_id = %d AND tx_date <= %s ORDER BY tx_date DESC, id DESC LIMIT 1", (int) $r['activity_id'], (int) $r['person_id'], (string) $r['tx_date'] ) );
+			}
+			$new  = self::reversal_category( $src ); // nel dubbio «Contributo attività / corso»: non si indovina
+			$desc = 0 === strpos( (string) $r['description'], 'Storno: ' ) ? (string) $r['description'] : mb_substr( 'Storno: ' . $r['description'], 0, 255 );
+			if ( $new <= 0 ) {
+				continue;
+			}
+			$db->update( Db::t( 'transactions' ), array( 'category_id' => $new, 'description' => $desc ), array( 'id' => (int) $r['id'] ) );
+			Audit::log( 'ledger.refund_to_reversal', 'transaction', (int) $r['id'], array( 'from_category' => $old, 'to_category' => $new ) ); // per annullarlo: la voce di prima
+			++$n;
+		}
+		if ( count( $rows ) < $limit ) {
+			update_option( self::REVERSAL_MIGRATED, Db::now(), false );
+			delete_option( self::REVERSAL_MIGRATED . '_cursor' );
+		}
+		return $n;
+	}
+
+	/** Campi dell'uscita di storno per {@see LedgerService::record_expense()} (anche per il Pro): voce d'entrata e segno di storno. */
+	public static function reversal_args( int $activity_id, int $person_id, string $month = '' ): array {
+		return array( 'category_id' => self::reversal_category_for( $activity_id, $person_id, $month ), 'reversal' => true );
+	}
+
+	/** La voce «Restituzione quote» (creata se manca): solo per lo storico e per le versioni del Pro che non registrano ancora lo storno. */
 	public static function refund_category_id(): int {
 		return self::refund_category();
 	}
@@ -452,13 +534,6 @@ final class ActivityReset {
 		$ledger->in_batch(
 			function () use ( $activity_id, $mode, $opts, $name, $sessions, $ledger, $db, &$sum, &$favor_to, $p ) {
 				$today = current_time( 'Y-m-d' );
-				$cat   = 0;
-				$catid = function () use ( &$cat ): int { // la voce «Restituzione quote» si crea solo se serve
-					if ( ! $cat ) {
-						$cat = self::refund_category();
-					}
-					return $cat;
-				};
 				$ctx   = self::fruit_context( $p['activity'] );
 				$moves = self::movements( $activity_id );
 				$parts = self::favor_parts( $moves, $ctx );
@@ -469,8 +544,8 @@ final class ActivityReset {
 							if ( $part > 0 ) { // mese in parte svolto: si rende la quota delle lezioni non tenute (importo a favore), anche annullando
 								$who = self::refund_person( $m );
 								$d   = array(
-									'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $catid(), 'amount_cents' => $part,
-									'person_id' => $who, 'description' => mb_substr( '[Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'] . ' (contributo non usato)', 0, 255 ),
+									'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => $part,
+									'person_id' => $who, 'description' => mb_substr( 'Storno: [Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'] . ' (contributo non usato)', 0, 255 ),
 								);
 								if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
 									$d['vat_rate'] = (int) $m['vat_rate'];
@@ -489,8 +564,8 @@ final class ActivityReset {
 							}
 							$sum['refund_cents'] += (int) $m['amount_cents'];
 							$d = array(
-								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $catid(), 'amount_cents' => (int) $m['amount_cents'],
-								'person_id' => self::refund_person( $m ), 'description' => mb_substr( '[Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
+								'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => (int) $m['amount_cents'],
+								'person_id' => self::refund_person( $m ), 'description' => mb_substr( 'Storno: [Evento eliminato: ' . $name . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
 							);
 							if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
 								$d['vat_rate'] = (int) $m['vat_rate']; // la restituzione storna anche l'IVA contenuta
@@ -833,7 +908,6 @@ final class ActivityReset {
 		$ledger->in_batch(
 			function () use ( $activity_id, $person_id, $sid, $mode, $a, $who, $ledger, $db, &$sum, $p, &$back ) {
 				$today = current_time( 'Y-m-d' );
-				$cat   = self::REFUND === $mode ? self::refund_category() : 0;
 				$ctx   = self::fruit_context( $a );
 				foreach ( self::registration_incomes( $activity_id, $person_id, $sid ) as $m ) {
 					$back[ self::refund_person( array( 'person_id' => $person_id, 'session_id' => $sid ) + $m ) ] = true;
@@ -842,9 +916,9 @@ final class ActivityReset {
 					}
 					if ( self::REFUND === $mode ) {
 						$d = array(
-							'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => $cat, 'amount_cents' => (int) $m['amount_cents'],
+							'date' => $today, 'account_id' => (int) $m['account_id'], 'method' => (string) $m['method'], 'category_id' => self::reversal_category( (int) $m['category_id'] ), 'reversal' => true, 'amount_cents' => (int) $m['amount_cents'],
 							'activity_id' => $activity_id, 'person_id' => self::refund_person( array( 'person_id' => $person_id, 'session_id' => $sid ) + $m ),
-							'description' => mb_substr( '[Iscrizione cancellata: ' . $who . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
+							'description' => mb_substr( 'Storno: [Iscrizione cancellata: ' . $who . '] Restituzione di un incasso del ' . $m['tx_date'], 0, 255 ),
 						);
 						if ( null !== $m['vat_rate'] && '' !== $m['vat_rate'] ) {
 							$d['vat_rate'] = (int) $m['vat_rate'];

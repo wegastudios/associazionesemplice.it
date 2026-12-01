@@ -194,7 +194,7 @@ class LedgerService {
 		return $this->db()->get_results( 'SELECT * FROM ' . Db::t( 'categories' ) . ' WHERE deleted_at IS NULL ORDER BY name', ARRAY_A ) ?: array();
 	}
 
-	private function category( int $id ): ?array {
+	public function category( int $id ): ?array {
 		if ( null !== $this->bulk && isset( $this->bulk['cat'][ $id ] ) ) {
 			return $this->bulk['cat'][ $id ];
 		}
@@ -786,8 +786,9 @@ class LedgerService {
 		$this->assert_date( $date );
 		FiscalYears::assert_open_for_date( $date );
 		$d['method'] = $this->assert_account_method( (int) ( $d['account_id'] ?? 0 ), (string) ( $d['method'] ?? '' ) );
-		$cat = $this->category( (int) ( $d['category_id'] ?? 0 ) );
-		if ( ! $cat || ! Labels::category_kinds()[ $cat['kind'] ][2] || 'adjustment' === $cat['kind'] ) {
+		$cat      = $this->category( (int) ( $d['category_id'] ?? 0 ) );
+		$reversal = ! empty( $d['reversal'] ) && $cat && in_array( $cat['kind'], Labels::reversal_kinds(), true ); // storno: restituzione di un incasso sulla sua stessa voce d'entrata
+		if ( ! $cat || ( ! $reversal && ( ! Labels::category_kinds()[ $cat['kind'] ][2] || 'adjustment' === $cat['kind'] ) ) ) {
 			throw new \InvalidArgumentException( 'Categoria non valida per una spesa.' );
 		}
 		if ( (int) ( $d['amount_cents'] ?? 0 ) <= 0 ) {
@@ -929,7 +930,7 @@ class LedgerService {
 	 * @param array{0:string,1:int}|null $after
 	 */
 	public function rows( string $from, string $to, ?int $account_id = null, bool $asc = false, int $limit = 0, int $offset = 0, ?array $after = null ): array {
-		$sql  = 'SELECT t.*, a.name AS account_name, c.name AS category_name, CONCAT(p.first_name, " ", p.last_name) AS person_name, '
+		$sql  = 'SELECT t.*, a.name AS account_name, c.name AS category_name, c.kind AS category_kind, CONCAT(p.first_name, " ", p.last_name) AS person_name, '
 			. 'p.card_number AS person_card, act.name AS activity_name, CONCAT(pp.first_name, " ", pp.last_name) AS payer_name FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id '
 			. 'JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id '

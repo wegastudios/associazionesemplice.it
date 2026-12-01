@@ -107,6 +107,7 @@ final class Statement {
 			'funds_total'   => (int) $cur['funds_total'],
 			'available'     => (int) $cur['available'],
 			'notes'         => self::notes( $year ),
+			'net_of_reversals' => true, // dall'1/12/2026 le entrate sono al netto degli storni (restituzioni sulla voce dell'incasso); le fotografie più vecchie non lo hanno
 		);
 	}
 }

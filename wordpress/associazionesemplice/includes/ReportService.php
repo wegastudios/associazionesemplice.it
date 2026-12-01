@@ -96,9 +96,13 @@ class ReportService {
 	 * @return array[] elenco di array( 'name' => , 'cents' => )
 	 */
 	private function category_totals( string $from, string $to, string $type, bool $general_only = false, array $exclude_ids = array() ): array {
-		$sql = 'SELECT t.category_id, c.name, SUM(t.amount_cents) AS s, MIN(CONCAT(t.tx_date, \' \', LPAD(t.id, 20, \'0\'))) AS first_row FROM ' . Db::t( 'transactions' ) . ' t '
+		// Storni (dall'1/12/2026): un'uscita su una voce d'entrata è la restituzione di un incasso; si sottrae dalla sua entrata e non è un costo.
+		$rev = "c.kind IN ('" . implode( "','", array_map( 'esc_sql', Labels::reversal_kinds() ) ) . "')";
+		$sum = 'income' === $type ? "SUM(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE -t.amount_cents END)" : 'SUM(t.amount_cents)';
+		$sql = 'SELECT t.category_id, c.name, ' . $sum . ' AS s, MIN(CONCAT(t.tx_date, \' \', LPAD(t.id, 20, \'0\'))) AS first_row FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id '
-			. 'WHERE t.voided_at IS NULL AND t.tx_date BETWEEN %s AND %s AND t.type = %s';
+			. 'WHERE t.voided_at IS NULL AND t.tx_date BETWEEN %s AND %s AND '
+			. ( 'income' === $type ? "( t.type = %s OR ( t.type = 'expense' AND $rev ) )" : ( 'expense' === $type ? "t.type = %s AND NOT $rev" : 't.type = %s' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tipi di voce fissi del plugin
 		if ( $general_only ) {
 			$sql .= ' AND (t.activity_id IS NULL OR t.activity_id = 0)';
 		}
@@ -157,8 +161,9 @@ class ReportService {
 		$ids        = array_map( 'intval', array_column( $activities, 'id' ) );
 		$by_activity = array();
 		if ( $ids ) {
-			$sql  = "SELECT activity_id, type, SUM(amount_cents) AS s FROM " . Db::t( 'transactions' )
-				. ' WHERE voided_at IS NULL AND activity_id IN (' . implode( ',', $ids ) . ') GROUP BY activity_id, type';
+			$rev  = "c.kind IN ('" . implode( "','", array_map( 'esc_sql', Labels::reversal_kinds() ) ) . "')";
+			$sql  = "SELECT t.activity_id, CASE WHEN t.type = 'expense' AND $rev THEN 'reversal' ELSE t.type END AS type, SUM(t.amount_cents) AS s FROM " . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id'
+				. ' WHERE t.voided_at IS NULL AND t.activity_id IN (' . implode( ',', $ids ) . ') GROUP BY t.activity_id, 2'; // gli storni si sottraggono dagli incassi dell'attività
 			foreach ( $this->db()->get_results( $sql, ARRAY_A ) ?: array() as $r ) {
 				$by_activity[ (int) $r['activity_id'] ][ $r['type'] ] = (int) $r['s'];
 			}
@@ -166,7 +171,7 @@ class ReportService {
 		$summaries    = array();
 		$participants = Plugin::activities()->active_participants_many( $activities ); // un solo conteggio per gli eventi e uno per i corsi
 		foreach ( $activities as $a ) {
-			$income      = $by_activity[ (int) $a['id'] ]['income'] ?? 0;
+			$income      = ( $by_activity[ (int) $a['id'] ]['income'] ?? 0 ) - ( $by_activity[ (int) $a['id'] ]['reversal'] ?? 0 );
 			$cost        = $by_activity[ (int) $a['id'] ]['expense'] ?? 0;
 			$summaries[] = array(
 				'activity' => $a, 'participants' => $participants[ (int) $a['id'] ] ?? 0,
