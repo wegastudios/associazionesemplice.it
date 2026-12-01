@@ -77,7 +77,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Attestati di partecipazione: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
 | Eliminare = cancellare i dati personali | ✓ | ✓ | ✓ |
 | Certificati medici cancellati quando non servono più | — | ✓ | ✓ |
-| AssoCrediti: scadenza a fine anno e IVA dei pacchetti | — | ✓ | ✓ |
+| AssoCrediti: scadenza a fine anno sociale | — | ✓ | ✓ |
+| IVA dei pacchetti AssoCrediti | — | — | ✓ |
 | Giorni di prova gratuiti nei corsi: La prova si registra dalla scheda del corso e in Bacheca vedi chi l'ha fatta e non si è ancora iscritto. Chi si iscrive nello stesso mese paga dal giorno della prova | ✓ | ✓ | ✓ |
 | Primo mese in proporzione: Chi si iscrive a mese iniziato paga in proporzione alle lezioni che restano, oppure il mese intero, a scelta del corso | ✓ | ✓ | ✓ |
 | Corsi a lezioni effettive: Il contributo è per lezione e il mese costa le lezioni del calendario, fissate a inizio mese, con «Ricalcola il mese» | ✓ | ✓ | ✓ |

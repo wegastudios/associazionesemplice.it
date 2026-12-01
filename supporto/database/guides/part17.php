@@ -92,9 +92,9 @@ MD,
         'topic' => 'plugin-pro', 'section' => 'Contabilità e adempimenti', 'slug' => 'iva-dei-pacchetti-assocrediti',
         'title' => 'IVA dei pacchetti AssoCrediti',
         'body' => <<<'MD'
-> Disponibile in: {piano_contabile}, {piano_fiscale}
+> Disponibile in: {piano_fiscale}
 
-Il riquadro dell'IVA compare solo se l'associazione ha acceso la gestione dell'IVA, nelle impostazioni dell'ente.
+Serve il piano {piano_fiscale}: senza la gestione dell'IVA i pacchetti restano senza IVA. Il riquadro dell'IVA compare solo se l'associazione ha acceso la gestione dell'IVA, nelle impostazioni dell'ente.
 
 1. Apri **AssoCrediti** e vai a **Pacchetti in vendita**.
 2. Scegli **Senza IVA** (di partenza) oppure **Con IVA** e l'aliquota.
