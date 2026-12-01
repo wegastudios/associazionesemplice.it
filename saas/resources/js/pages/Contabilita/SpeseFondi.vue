@@ -11,7 +11,7 @@ const props = defineProps({
 const field = 'field';
 const choice = reactive({});
 const notes = reactive({});
-const values = reactive({ ...props.values });
+const valuesForm = reactive({ ...props.values });
 const opts = { preserveScroll: true };
 const attach = (r) => choice[r.id] && router.post('/gestionale/fondi/spese/attribuisci', { tx_id: r.id, fund_id: choice[r.id] }, opts);
 const undo = (r) => window.confirm('Annullare l\'attribuzione di questa spesa ai fondi?') && router.post(`/gestionale/fondi/spese/${r.tx_id}/annulla`, {}, opts);
@@ -20,7 +20,7 @@ const approve = (d) => window.confirm('Approvare questa discrepanza e portarla a
     && router.post('/gestionale/fondi/spese/approvazioni', { kind: d.kind, ref: d.ref, cents: d.cents, note: notes[key(d)] ?? '', year: props.discrepancyYear }, opts);
 const revoke = (d) => router.post(`/gestionale/fondi/spese/approvazioni/${d.approval.id}/togli`, {}, opts);
 const goYear = (y) => router.get('/gestionale/fondi/spese', { anno: y }, { preserveScroll: true, preserveState: true, only: ['recon'] });
-const saveSettings = () => router.post('/gestionale/fondi/spese/impostazioni', { ...values }, opts);
+const saveSettings = () => router.post('/gestionale/fondi/spese/impostazioni', { ...valuesForm }, opts);
 const closeModes = [{ value: 3, label: '3 — si ferma e mostra l\'elenco' }, { value: 2, label: '2 — chiede una conferma' }, { value: 1, label: '1 — chiude comunque (resta l\'avviso)' }, { value: 0, label: '0 — nessun controllo' }];
 </script>
 
@@ -188,13 +188,13 @@ const closeModes = [{ value: 3, label: '3 — si ferma e mostra l\'elenco' }, { 
             <h2 class="mb-3 text-lg font-bold">Impostazioni</h2>
             <form class="space-y-4" @submit.prevent="saveSettings">
                 <div v-for="s in settings" :key="s.key" class="space-y-1">
-                    <label v-if="s.unit === 'flag'" class="flex items-start gap-2"><input type="checkbox" class="mt-1" :checked="values[s.key] === 1" @change="values[s.key] = $event.target.checked ? 1 : 0" />
+                    <label v-if="s.unit === 'flag'" class="flex items-start gap-2"><input type="checkbox" class="mt-1" :checked="valuesForm[s.key] === 1" @change="valuesForm[s.key] = $event.target.checked ? 1 : 0" />
                         <span><span class="font-semibold">{{ s.label }}</span><span class="block text-muted">{{ s.what }}</span></span></label>
                     <label v-else-if="s.key === 'watch_close_mode'" class="block space-y-1"><span class="block font-semibold">{{ s.label }}</span>
-                        <select v-model.number="values[s.key]" :class="field" class="w-auto"><option v-for="m in closeModes" :key="m.value" :value="m.value">{{ m.label }}</option></select>
+                        <select v-model.number="valuesForm[s.key]" :class="field" class="w-auto"><option v-for="m in closeModes" :key="m.value" :value="m.value">{{ m.label }}</option></select>
                         <span class="block text-muted">{{ s.what }}</span></label>
                     <label v-else class="block space-y-1"><span class="block font-semibold">{{ s.label }} ({{ s.unit }}, da {{ s.min }} a {{ s.max }})</span>
-                        <input v-model.number="values[s.key]" type="number" :min="s.min" :max="s.max" :class="field" class="w-32" />
+                        <input v-model.number="valuesForm[s.key]" type="number" :min="s.min" :max="s.max" :class="field" class="w-32" />
                         <span class="block text-muted">{{ s.what }}</span></label>
                 </div>
                 <button type="submit" class="btn btn-primary">Salva le impostazioni</button>
