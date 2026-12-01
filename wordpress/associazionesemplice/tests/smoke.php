@@ -14756,6 +14756,7 @@ require __DIR__ . '/smoke_attestati_area.php'; // attestati: PDF, scarico dall'a
 require __DIR__ . '/smoke_attestati_pannello.php'; // attestati: pannello della segreteria, invio per email con il PDF, «Manda a tutti» a tappe, permessi per area
 require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certificati medici e firma cancellati subito, spazzata giornaliera, anche le eliminate in passato
 require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonimizzare: stessi blocchi, persone eliminate in passato anonimizzate di notte
+require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR
