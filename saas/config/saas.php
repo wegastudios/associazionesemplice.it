@@ -210,6 +210,13 @@ return [
         'enabled' => filter_var(env('SAAS_LEDGER_ATTACHMENTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Spese attribuite ai fondi e quadratura per persona (passi E9b-E9c, dal plugin ExpenseFunds e FundReconciliation, nel
+    // plugin parte di Pro Fiscale): spente finché il piano con la contabilità avanzata non c'è. Spente, niente pagine, rotte,
+    // avvisi né controlli alla chiusura dell'anno; le righe già scritte restano. Servono anche i fondi (SAAS_FUNDS).
+    'fund_watch' => [
+        'enabled' => filter_var(env('SAAS_FUND_WATCH', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Corsi a lezioni effettive (passo C4): spenti finché non ci sono anche l'importo a favore e la scadenza (passi C5 e C6).
     'lessons_billing' => [
         'enabled' => filter_var(env('SAAS_LESSONS_BILLING', false), FILTER_VALIDATE_BOOLEAN),

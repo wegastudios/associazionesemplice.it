@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Models\VolunteerRefund;
 use App\Modules\Contabilita\Rules\RefundRules;
+use App\Modules\Contabilita\Watch\ExpenseFundService;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Documenti\Contracts\Csv;
@@ -360,6 +361,8 @@ final readonly class VolunteerRefundService
                 mb_substr('Rimborso n. '.$r['number'].': '.$r['description'], 0, 255), $r['person_id'], 'RIMB-'.$r['number'], null, $r['activity_id']));
             $this->update($r['id'], ['status' => RefundRules::PAID, 'paid_on' => $date, 'paid_by' => $this->userId(), 'account_id' => $accountId, 'tx_id' => $tx]);
             $this->audit->record('refund.paid', 'app.volunteer_refunds', $r['id'], ['number' => $r['number'], 'tx' => $tx, 'cents' => $r['amount_cents']] + $this->emails($r, $operatorEmail));
+            // Il file della richiesta è il documento della spesa: attribuzione ai fondi del volontario (E9b, come nel plugin).
+            app(ExpenseFundService::class)->onDocumented($tx);
 
             return $tx;
         });

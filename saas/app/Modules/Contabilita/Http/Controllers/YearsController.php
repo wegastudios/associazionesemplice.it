@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\YearCloseConfirm;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
@@ -74,6 +75,8 @@ final readonly class YearsController
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
             'closeBlocks' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeBlocks($s['year']),
+            // Cose da confermare con una spunta per chiudere comunque (E9c: rimborsi non documentati).
+            'closeConfirms' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeConfirms($s['year']),
         ]);
     }
 
@@ -113,9 +116,27 @@ final readonly class YearsController
         return $out;
     }
 
-    public function close(int $year): RedirectResponse
+    /** @return list<array{items: list<string>, label: string}> le conferme dei moduli prima di chiudere l'anno */
+    private static function closeConfirms(int $year): array
     {
-        return $this->attempt(fn () => $this->years->close($year), "Anno fiscale {$year} chiuso: rendiconto e libro soci definitivi.");
+        $out = [];
+        foreach (app()->tagged(YearCloseConfirm::TAG) as $c) {
+            if ($c instanceof YearCloseConfirm) {
+                $items = $c->confirmations($year);
+                if ($items !== []) {
+                    $out[] = ['items' => $items, 'label' => $c->confirmLabel()];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    public function close(Request $request, int $year): RedirectResponse
+    {
+        $confirmed = $request->boolean('confirm_gaps');
+
+        return $this->attempt(fn () => $this->years->close($year, $confirmed),"Anno fiscale {$year} chiuso: rendiconto e libro soci definitivi.");
     }
 
     public function reopen(Request $request, int $year): RedirectResponse

@@ -27,7 +27,7 @@ function demoExemptions(): array
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
-        'gestionale/fondi/impostazioni',
+        'gestionale/fondi/impostazioni', 'gestionale/fondi/spese/impostazioni',
         // Rimborsi ai volontari (E8a): la demo arriva con E8b.
         'gestionale/rimborsi', 'gestionale/rimborsi/impostazioni', 'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta',
         'gestionale/rimborsi/{refund}/annulla', 'gestionale/rimborsi/{refund}/paga',
@@ -42,6 +42,8 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi',
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/risorse/{resource}/preventivo',
+        // Spese ai fondi (E9b-E9c): annullare un'attribuzione, togliere un'approvazione.
+        'gestionale/fondi/spese/{transaction}/annulla', 'gestionale/fondi/spese/approvazioni/{approval}/togli',
         'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
         'gestionale/soci/{person}/area-soci/link', 'gestionale/soci/{person}/area-soci/esci', 'gestionale/soci/{person}/area-soci/verifica-spegni',
@@ -54,6 +56,8 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
         'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso',
+        // Spese ai fondi (E9b-E9c): righe di attribuzione di una spesa già contata; approvazione di una discrepanza.
+        'gestionale/fondi/spese/attribuisci', 'gestionale/fondi/spese/approvazioni',
     ];
 
     // Allegati della prima nota (E9a).

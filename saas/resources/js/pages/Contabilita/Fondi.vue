@@ -7,6 +7,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 const props = defineProps({
     funds: Array, available: Object, accounts: Array, methods: Array, today: String,
     canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean, coinName: { type: String, default: 'unità di moneta interna' },
+    fundWatch: Boolean,
 });
 const field = 'field';
 const forms = reactive({});
@@ -29,6 +30,8 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
         <p class="mb-2 text-sm"><Link href="/gestionale/conti" class="text-accent hover:underline">← Conti</Link></p>
         <h1 class="mb-1 text-2xl font-bold">Fondi per i rimborsi</h1>
         <p class="mb-6 text-sm text-muted">Un corso o un evento può destinare una parte di ogni pagamento al rimborso del volontario. Il pagamento resta nel conto in cui è entrato; la parte accantonata sta qui e non fa parte della disponibilità reale finché il fondo non è chiuso o liberato.</p>
+        <p v-if="fundWatch" class="mb-6 text-sm"><Link href="/gestionale/fondi/spese" class="font-semibold text-accent hover:underline">Spese e fondi →</Link>
+            <span class="text-muted"> spese documentate attribuite ai fondi, rimborsi per persona e verifiche di fine anno.</span></p>
 
         <section class="card mb-6 p-4 sm:p-5" aria-labelledby="real-title">
             <h2 id="real-title" class="text-lg font-bold">Disponibilità reale dell'associazione</h2>

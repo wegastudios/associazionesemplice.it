@@ -25,6 +25,7 @@ const props = defineProps({
     canEdit: Boolean,
     attachmentsOn: Boolean,
     attachAccept: String,
+    fundWatch: { type: Object, default: null },
 });
 
 const today = new Date().toISOString().slice(0, 10);
@@ -93,6 +94,10 @@ const expense = useForm({
     vat_rate: defaultRate,
     activity_id: '',
     files: [],
+    // Spese ai fondi: con la spunta accesa il gestionale sceglie da solo; spenta, si scelgono chi ha anticipato e il fondo.
+    fund_auto: props.fundWatch ? props.fundWatch.autoDefault : true,
+    person_id: '',
+    fund_choice: '',
 });
 const transfer = useForm({
     submission: newToken(),
@@ -110,7 +115,16 @@ const noEmpty = (d) => ({ ...d, activity_id: d.activity_id || null });
 const submitIncome = () => income.transform(noEmpty).post('/gestionale/prima-nota/incassi', done(income));
 // Il campo file si ricrea dopo l'invio (un campo file non si svuota da codice).
 const fileKey = ref(0);
-const submitExpense = () => expense.transform(noEmpty).post('/gestionale/prima-nota/spese', {
+const expenseData = (d) => {
+    const out = { ...noEmpty(d), person_id: d.person_id || null, fund_choice: d.fund_choice || null };
+    if (!props.fundWatch) {
+        delete out.fund_auto;
+        delete out.person_id;
+        delete out.fund_choice;
+    }
+    return out;
+};
+const submitExpense = () => expense.transform(expenseData).post('/gestionale/prima-nota/spese', {
     ...done(expense),
     onSuccess: () => { expense.reset(); expense.submission = newToken(); fileKey.value++; mode.value = null; },
 });
@@ -351,6 +365,22 @@ const label = 'block space-y-1.5 text-sm';
                 <label v-if="attachmentsOn" :class="label"><span class="font-semibold">Scontrino o fattura <span class="font-medium text-muted">(facoltativo, PDF o foto)</span></span>
                     <input :key="fileKey" type="file" multiple :accept="attachAccept" class="block w-full text-sm" :disabled="$page.props.demo_uploads_off" @input="expense.files = Array.from($event.target.files ?? [])" />
                     <span v-if="$page.props.demo_uploads_off" class="block text-sm font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</span></label>
+                <div v-if="fundWatch" class="space-y-3 rounded-xl border border-line px-4 py-3 text-sm">
+                    <label class="flex items-start gap-2"><input v-model="expense.fund_auto" type="checkbox" class="mt-1" />
+                        <span><span class="font-semibold">Attribuzione automatica:</span> il gestionale sceglie da solo a quali fondi va la spesa
+                            <span class="block text-muted">Acceso: la spesa si distribuisce tra i fondi con più documentazione da coprire. Spento: scegli tu chi ha anticipato la spesa (anche un socio non volontario) e il fondo: automatico, uno in particolare o «Nessun fondo» per un semplice rimborso. Un volontario resta sempre sui propri fondi.</span></span></label>
+                    <template v-if="!expense.fund_auto">
+                        <div :class="label"><label for="expense-person" class="block font-semibold">Chi ha anticipato la spesa <span class="font-medium text-muted">(facoltativo)</span></label>
+                            <PersonPicker id="expense-person" v-model="expense.person_id" /></div>
+                        <label :class="label"><span class="font-semibold">Fondo da coprire</span>
+                            <select v-model="expense.fund_choice" class="field">
+                                <option value="">Automatico (dai documenti allegati)</option>
+                                <option value="none">Nessun fondo</option>
+                                <option v-for="f in fundWatch.funds" :key="f.id" :value="f.id">{{ f.label }}</option>
+                            </select>
+                            <span class="block text-muted">I fondi accantonano i pagamenti dei corsi per rimborsare il volontario. Una spesa documentata di norma si attribuisce da sola, anche ai fondi già liquidati. Qui puoi scegliere il fondo a mano o escludere la spesa.</span></label>
+                    </template>
+                </div>
                 <details class="rounded-xl border border-line px-4 py-3 text-sm">
                     <summary class="cursor-pointer font-semibold">Altre opzioni</summary>
                     <div class="mt-3 space-y-4">

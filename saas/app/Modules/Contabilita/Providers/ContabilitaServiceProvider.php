@@ -7,9 +7,11 @@ namespace App\Modules\Contabilita\Providers;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
+use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
 use App\Modules\Contabilita\Console\VerifyBalancesCommand;
 use App\Modules\Contabilita\Console\VerifyReceiptsCommand;
+use App\Modules\Contabilita\Contracts\AttachmentsAdded;
 use App\Modules\Contabilita\Contracts\BalanceCheck;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
@@ -18,6 +20,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
+use App\Modules\Contabilita\Contracts\YearCloseConfirm;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Demo\DemoFiscalYear;
 use App\Modules\Contabilita\Demo\DemoLedger;
@@ -37,6 +40,9 @@ use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Setup\AccountsStep;
 use App\Modules\Contabilita\Setup\EntityStep;
 use App\Modules\Contabilita\Setup\FiscalYearStep;
+use App\Modules\Contabilita\Watch\ExpenseFundService;
+use App\Modules\Contabilita\Watch\FundWatchHome;
+use App\Modules\Contabilita\Watch\FundWatchYearClose;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\HomeWidget;
@@ -53,8 +59,9 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class], HomeWidget::TAG);
-        $this->app->tag([FundYearClose::class], YearCloseNote::TAG);
+        $this->app->tag([AccountingHome::class, FundWatchHome::class], HomeWidget::TAG);
+        $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
+        $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
         $this->app->tag([ContabilitaDataExport::class], DataExport::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
@@ -79,11 +86,16 @@ final class ContabilitaServiceProvider extends ServiceProvider
         Event::listen(FiscalYearReopened::class, [StatementSnapshots::class, 'supersede']);
         // Rimborsi ai volontari (E8a): stornato il movimento del pagamento, il rimborso torna da pagare.
         Event::listen(TransactionVoided::class, [VolunteerRefundService::class, 'onVoided']);
+        // Spese ai fondi (E9b-E9c): documenti arrivati, attribuzione automatica; alla chiusura, rimborsi non documentati.
+        Event::listen(AttachmentsAdded::class, [ExpenseFundService::class, 'onAttachments']);
+        Event::listen(FiscalYearClosed::class, [FundWatchYearClose::class, 'take']);
         if ($this->app->runningInConsole()) {
-            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class]);
+            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:receipts:fix')->hourlyAt(23)->withoutOverlapping(50);
+                // Promemoria delle verifiche di fine anno dei fondi (spento di partenza in ogni associazione).
+                $schedule->command('saas:fund-watch:yearend-mail')->dailyAt('10:53')->withoutOverlapping(30);
                 // Verifica dei PDF (un blocco per associazione), dei saldi e, la domenica, degli archivi: dentro
                 // `saas:night` (Core), uno dopo l'altro.
             });

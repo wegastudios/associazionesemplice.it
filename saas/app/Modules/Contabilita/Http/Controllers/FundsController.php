@@ -53,6 +53,8 @@ final readonly class FundsController
             'canSettings' => $request->user()?->can('org.settings') ?? false,
             'selfSettle' => $this->settings->get(FundService::SELF_SETTLE) === true,
             'coinName' => $this->coinName(),
+            // Spese ai fondi e quadratura (E9b-E9c): il collegamento alla pagina solo con l'interruttore acceso.
+            'fundWatch' => config('saas.fund_watch.enabled') === true,
         ]);
     }
 

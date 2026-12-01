@@ -162,7 +162,8 @@ final readonly class FiscalYearService
         return $year;
     }
 
-    public function close(int $year): void
+    /** $confirmed: chi chiude ha spuntato la conferma delle cose da confermare (YearCloseConfirm, passo E9c). */
+    public function close(int $year, bool $confirmed = false): void
     {
         // Gli esercizi si chiudono in ordine: ogni esercizio precedente ancora aperto, con o senza movimenti, va chiuso prima.
         $starts = $this->connection()->table('app.fiscal_years')->where('year', $year)->value('starts_on');
@@ -172,7 +173,7 @@ final readonly class FiscalYearService
             throw new LedgerError("Prima di chiudere il {$year} chiudi il {$earlier}.");
         }
 
-        $this->connection()->transaction(function () use ($year): void {
+        $this->connection()->transaction(function () use ($year, $confirmed): void {
             $updated = $this->connection()->table('app.fiscal_years')->where('year', $year)->where('status', 'open')
                 ->update(['status' => 'closed', 'closed_at' => now(), 'closed_by' => $this->userId()]);
             if ($updated !== 1) {
@@ -182,7 +183,7 @@ final readonly class FiscalYearService
             $fy = $this->connection()->table('app.fiscal_years')->where('year', $year)->first(['starts_on', 'ends_on']);
             $start = $fy?->starts_on;
             $end = $fy?->ends_on;
-            $this->events->dispatch(new FiscalYearClosed($year, is_string($start) ? $start : '', is_string($end) ? $end : ''));
+            $this->events->dispatch(new FiscalYearClosed($year, is_string($start) ? $start : '', is_string($end) ? $end : '', $confirmed));
             $this->audit->record('fiscal_year.closed', 'app.fiscal_years', null, ['year' => $year]);
         });
     }
