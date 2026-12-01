@@ -18,6 +18,7 @@ use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Soci\Contracts\MemberType;
+use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -88,6 +89,19 @@ final readonly class FundService implements Funds
         return null;
     }
 
+    /**
+     * Persona eliminata (dal plugin, Privacy::scrub_copies): nel nome dei fondi a lei intestati il suo nome diventa
+     * «[anonimizzato]». Il fondo, i saldi e le voci restano.
+     */
+    public function onPersonDeleted(PersonDeleted $event): void
+    {
+        $parts = preg_split('/\s+/u', trim($event->fullName)) ?: [];
+        $names = array_values(array_unique(array_filter([implode(' ', $parts), implode(' ', array_reverse($parts))], static fn (string $n): bool => $n !== '')));
+        foreach ($names as $name) {
+            $this->connection()->update("UPDATE app.funds SET name = replace(name, ?, '[anonimizzato]') WHERE person_id = ? AND strpos(name, ?) > 0", [$name, $event->personId, $name]);
+        }
+    }
+
     public function openFor(string $activityId, string $name, ?string $personId): string
     {
         $open = $this->openId($activityId);
@@ -146,7 +160,8 @@ final readonly class FundService implements Funds
             if ($initialCents > 0) {
                 $this->entry($id, 'share', $initialCents, 0, $date ?? $this->today(), null, 'Somma iniziale');
             }
-            $this->audit->record('fund.created', 'app.funds', $id, ['name' => $name, 'cents' => $initialCents]);
+            // Senza il nome: può contenere quello di una persona, e il registro non si modifica (decisione D4 di Audit).
+            $this->audit->record('fund.created', 'app.funds', $id, ['cents' => $initialCents]);
 
             return $id;
         });

@@ -900,6 +900,13 @@ final readonly class LedgerService implements Ledger
         }
     }
 
+    public function describedMovementsOf(string $personId): int
+    {
+        return $this->connection()->table('app.transactions')
+            ->whereRaw('(person_id = ? OR payer_person_id = ?)', [$personId, $personId])
+            ->where('description', '<>', '')->count();
+    }
+
     private function connection(): ConnectionInterface
     {
         return $this->db->connection($this->context->require()->connection);

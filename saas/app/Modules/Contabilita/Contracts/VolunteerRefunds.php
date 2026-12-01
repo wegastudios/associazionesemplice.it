@@ -48,4 +48,11 @@ interface VolunteerRefunds
 
     /** Il giustificativo, solo se la richiesta è della persona. @throws LedgerError */
     public function memberFile(string $refundId, string $personId): StreamedResponse;
+
+    /**
+     * Persona eliminata (dal plugin, Refunds::anonymize): i giustificativi si cancellano (file e riferimento) e la
+     * descrizione diventa «Dato cancellato»; richieste, importi e stati restano, collegati alla prima nota. Vale anche
+     * con i rimborsi spenti. Restituisce quante richieste aveva la persona.
+     */
+    public function forgetPerson(string $personId): int;
 }

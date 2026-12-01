@@ -25,6 +25,7 @@ use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Soci\Contracts\MemberType;
 use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Factory as Auth;
+use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
@@ -559,6 +560,42 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
             (int) $refund->file_size,
             $refund->file_sha256,
         ));
+    }
+
+    public function forgetPerson(string $personId): int
+    {
+        $orgId = $this->context->require()->id;
+        $files = [];
+        $rows = $this->connection()->table('app.volunteer_refunds')->where('person_id', $personId)->get(['id', 'file_path', 'file_mime', 'file_size', 'file_sha256']);
+        foreach ($rows as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['file_path'] ?? null) && is_string($v['file_sha256'] ?? null)) {
+                $files[] = new StoredFile($v['file_path'], 'giustificativo', is_string($v['file_mime'] ?? null) ? $v['file_mime'] : '', is_numeric($v['file_size'] ?? null) ? (int) $v['file_size'] : 0, $v['file_sha256']);
+            }
+        }
+        if ($rows->isEmpty()) {
+            return 0;
+        }
+        $this->connection()->table('app.volunteer_refunds')->where('person_id', $personId)->update([
+            'file_path' => null, 'file_name_enc' => null, 'file_mime' => null, 'file_size' => null, 'file_sha256' => null,
+            'description' => 'Dato cancellato', 'updated_at' => now(),
+        ]);
+        // I file si tolgono dal disco a transazione conclusa: se l'eliminazione si annulla, restano.
+        if ($files !== []) {
+            $delete = function () use ($orgId, $files): void {
+                foreach ($files as $file) {
+                    $this->files->delete($orgId, $file);
+                }
+            };
+            $connection = $this->connection();
+            if ($connection instanceof Connection) {
+                $connection->afterCommit($delete);
+            } else {
+                $delete();
+            }
+        }
+
+        return $rows->count();
     }
 
     /** CSV con le colonne del plugin; $status vuoto = tutte. */

@@ -10,15 +10,18 @@ use App\Modules\AreaSoci\Home\PaymentsHome;
 use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
 use App\Modules\AreaSoci\Http\Middleware\IdentifyMemberOrg;
 use App\Modules\AreaSoci\Services\CurrentMember;
+use App\Modules\AreaSoci\Services\ForgetDeletedMember;
 use App\Modules\AreaSoci\Services\MemberDonationInvites;
 use App\Modules\AreaSoci\Setup\MemberAreaAddressStep;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\SetupStep;
+use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -37,6 +40,9 @@ final class AreaSociServiceProvider extends ServiceProvider
         $router->aliasMiddleware('member-org', IdentifyMemberOrg::class);
         $router->aliasMiddleware('member', AuthenticateMember::class);
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+
+        // Persona eliminata: accessi all'area soci cancellati, nome tolto dalle voci dei pagamenti online.
+        Event::listen(PersonDeleted::class, [ForgetDeletedMember::class, 'handle']);
 
         // Azioni dei soci collegati, ogni 10 minuti: per socio (dal cookie di sessione, in impronta) e per indirizzo IP.
         //   member-book: prenota (eventi, risorse) e lista d'attesa; member-cancel: annulla; member-profile: recapiti;

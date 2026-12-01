@@ -11,6 +11,7 @@ use App\Modules\Soci\Contracts\CertificateKind;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Rules\ExpiryRules;
+use App\Modules\Soci\Services\CertificateRetention;
 use App\Modules\Soci\Services\CertificateService;
 use App\Modules\Soci\Services\GuardianService;
 use App\Modules\Soci\Services\LevelService;
@@ -31,6 +32,7 @@ final readonly class SociExtrasController
         private GuardianService $guardians,
         private CertificateService $certificates,
         private LevelService $levels,
+        private CertificateRetention $retention,
     ) {}
 
     public function linkGuardian(Request $request, string $person): RedirectResponse
@@ -96,7 +98,23 @@ final readonly class SociExtrasController
             'filter' => $filter,
             'rows' => $this->certificates->overview($filter),
             'warnDays' => $this->certificates->warnDays(),
+            // Certificati che si cancellano entro 30 giorni (conservazione): solo al caricamento intero della pagina, non
+            // a ogni filtro. Aprire il tipo è una lettura di dati sanitari e va nel registro.
+            'retention' => fn (): array => $this->retention->enabled() ? $this->retention->notice(now()->toDateString()) : [],
+            'keepMonths' => $this->retention->enabled() ? $this->certificates->keepMonths() : null,
+            'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
+    }
+
+    /** «Tienilo ancora 12 mesi»: la cancellazione del certificato si rimanda. */
+    public function keepCertificate(string $certificate): RedirectResponse
+    {
+        if (! $this->retention->enabled()) {
+            abort(404);
+        }
+        $until = $this->retention->keep($certificate, now()->toDateString());
+
+        return back()->with('status', 'Il certificato resta fino al '.date('d/m/Y', (int) strtotime($until)).'.');
     }
 
     public function levels(Request $request): Response

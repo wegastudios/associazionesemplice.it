@@ -34,6 +34,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/soci', [PeopleController::class, 'store'])->name('people.store');
         Route::put('/soci/{person}', [PeopleController::class, 'update'])->whereUuid('person')->name('people.update');
         Route::post('/soci/{person}/uscita', [PeopleController::class, 'leave'])->whereUuid('person')->name('people.leave');
+        // «Elimina» = anonimizza: spento con SAAS_PERSON_DELETE (404).
+        Route::post('/soci/{person}/elimina', [PeopleController::class, 'destroy'])->whereUuid('person')->name('people.destroy');
         Route::post('/soci/{person}/tessera-manuale', [PeopleController::class, 'grant'])->whereUuid('person')->name('people.grant');
         Route::post('/tessere/{membership}/togli', [PeopleController::class, 'revoke'])->whereUuid('membership')->name('memberships.revoke');
         Route::post('/soci/{person}/consensi', [PeopleController::class, 'consent'])->whereUuid('person')->name('people.consent');
@@ -58,6 +60,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::middleware('can:people.edit')->group(function (): void {
             Route::post('/soci/{person}/certificati', [SociExtrasController::class, 'addCertificate'])->whereUuid('person')->name('certificates.add');
             Route::delete('/certificati/{certificate}', [SociExtrasController::class, 'deleteCertificate'])->whereUuid('certificate')->name('certificates.delete');
+            Route::post('/certificati/{certificate}/tieni', [SociExtrasController::class, 'keepCertificate'])->whereUuid('certificate')->name('certificates.keep');
         });
     });
 

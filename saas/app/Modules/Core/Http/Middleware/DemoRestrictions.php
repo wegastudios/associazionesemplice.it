@@ -49,6 +49,8 @@ final class DemoRestrictions
     /** Scritture spente anche se sotto un percorso permesso: i conti si creano e si muovono, non si chiudono né si riaprono. */
     public const CLOSED = ['gestionale/conti/*/chiudi', 'gestionale/conti/*/riapri', 'gestionale/conti/*/commissione', 'gestionale/fondi/impostazioni', 'gestionale/rimborsi/impostazioni',
         'gestionale/fondi/spese/impostazioni',
+        // «Elimina persona» rende anonimi per sempre: nella demo i dati sono di tutti (anche il socio d'esempio).
+        'gestionale/soci/*/elimina',
         // Il socio d'esempio è uno solo e di tutti: niente cambio dei suoi recapiti o del codice della tessera, e niente «esci da tutti i dispositivi» (chiuderebbe le sessioni altrui).
         'area/profilo', 'area/tessera/rigenera', 'area/esci-ovunque'];
 

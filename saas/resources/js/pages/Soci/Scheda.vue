@@ -8,7 +8,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     person: Object, firstFreeCard: String, types: Array, levels: Array, accounts: Array,
-    socialYear: Object, renewal: Object, settings: Object, certificateKinds: Array, consentChannels: Array, consentSources: Array, canEdit: Boolean, canSettings: Boolean,
+    socialYear: Object, renewal: Object, settings: Object, certificateKinds: Array, consentChannels: Array, consentSources: Array, canEdit: Boolean, canSettings: Boolean, canDelete: Boolean,
 });
 
 const p = props.person ?? {};
@@ -37,7 +37,7 @@ const tabs = computed(() => {
     if (p.certificates) list.push({ key: 'salute', label: 'Certificato' });
     if (p.minor || p.guardians.length || p.dependents.length) list.push({ key: 'famiglia', label: 'Famiglia' });
     list.push({ key: 'consensi', label: 'Consensi' });
-    if ((props.canEdit && memberArea.value) || (props.canEdit && !p.left_on)) list.push({ key: 'altro', label: 'Altro' });
+    if ((props.canEdit && memberArea.value) || (props.canEdit && !p.left_on) || props.canDelete) list.push({ key: 'altro', label: 'Altro' });
     return list;
 });
 
@@ -74,7 +74,10 @@ const submitGrant = () => grant.post(`/gestionale/soci/${props.person.id}/tesser
 const revoke = (id) => window.confirm('Togliere la tessera di questo anno fiscale? Da quel momento non risulta più valida.') && router.post(`/gestionale/tessere/${id}/togli`, {}, { preserveScroll: true });
 const leave = useForm({ date: today, reason: '' });
 const submitLeave = () => window.confirm(`Registrare l'uscita di ${props.person.first_name} ${props.person.last_name} dall'associazione? Da quel momento non risulta più tra i soci attivi; la scheda e lo storico restano.`) && leave.post(`/gestionale/soci/${props.person.id}/uscita`, { preserveScroll: true });
-const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, warn_days: props.settings.warn_days });
+const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
+// «Elimina» = anonimizza (testo di conferma del plugin): i blocchi li dice il server.
+const destroyForm = useForm({});
+const submitDestroy = () => window.confirm('Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.') && destroyForm.post(`/gestionale/soci/${props.person.id}/elimina`);
 
 const guardianForm = useForm({ guardian_id: '' });
 const linkGuardian = () => guardianForm.post(`/gestionale/soci/${props.person.id}/tutori`, { preserveScroll: true, onSuccess: () => guardianForm.reset() });
@@ -306,6 +309,12 @@ const label = 'space-y-1 text-sm';
                     <button type="submit" class="btn btn-secondary">Registra l'uscita</button>
                 </form>
             </section>
+
+            <section v-if="canDelete" v-show="tab === 'altro'" class="mt-4 card p-4 sm:p-5" aria-labelledby="delete-title">
+                <h2 id="delete-title" class="mb-2 text-lg font-bold">Elimina persona</h2>
+                <p class="mb-3 text-sm text-muted">Nome, contatti, dati personali, accessi all'area soci e certificati medici si cancellano per sempre. Movimenti e ricevute restano, senza il nome; il libro soci degli anni fiscali già chiusi resta com'è, per legge.</p>
+                <button type="button" class="btn btn-danger" :disabled="destroyForm.processing" @click="submitDestroy">Elimina</button>
+            </section>
         </template>
 
         <section v-if="canSettings && !person" class="mt-6 card p-4 sm:p-5">
@@ -315,6 +324,8 @@ const label = 'space-y-1 text-sm';
                     <select v-model="settingsForm.start_month" :class="field"><option v-for="(m, i) in months" :key="m" :value="i + 1">{{ m }}</option></select><span class="block text-sm text-muted">La tessera, le quote e gli incassi seguono invece l'anno fiscale.</span></label>
                 <label :class="label"><span class="font-semibold">Quota associativa</span><input v-model="settingsForm.fee" inputmode="decimal" :class="field" /></label>
                 <label :class="label"><span class="font-semibold">Preavviso certificati (giorni)</span><input v-model="settingsForm.warn_days" type="number" min="1" max="365" :class="field" /></label>
+                <label v-if="settings.keep_months !== null" :class="label"><span class="font-semibold">Certificati scaduti (mesi)</span><input v-model="settingsForm.keep_months" type="number" min="1" max="120" :class="field" />
+                    <span class="block max-w-md text-sm text-muted">Mesi dopo la scadenza in cui un certificato si cancella, con il suo file. Uno sostituito da uno più recente si cancella 30 giorni dopo l'inizio del nuovo. Trenta giorni prima compaiono in cima alla pagina dei certificati, dove puoi tenerli ancora 12 mesi.</span></label>
                 <button type="submit" class="btn btn-secondary">Salva</button>
             </form>
         </section>

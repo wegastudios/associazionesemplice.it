@@ -18,6 +18,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CoinCoverage;
 use App\Modules\Crediti\Contracts\LessonCancelledCoins;
 use App\Modules\Soci\Contracts\MemberType;
+use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -414,6 +415,31 @@ final readonly class LessonCreditService
         }
 
         return [$n, $total];
+    }
+
+    /**
+     * Persona eliminata (dal plugin, CourseCredits::anonymized): quello che ha ancora a favore si chiude come scaduto, con
+     * la nota «dati della persona cancellati». Nessuna scrittura in prima nota (l'incasso c'era già).
+     */
+    public function onPersonDeleted(PersonDeleted $event): void
+    {
+        foreach ($this->connection()->table('app.lesson_credits')->where('person_id', $event->personId)->whereNull('closed_at')->where('status', 'open')
+            ->distinct()->pluck('activity_id') as $id) {
+            $a = is_string($id) ? Activity::query()->find($id) : null;
+            if (! $a instanceof Activity) {
+                continue;
+            }
+            foreach ($this->credits($a->id, $event->personId) as $c) {
+                $left = $this->available($a, $c);
+                if ($left <= 0) {
+                    continue;
+                }
+                $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->whereNull('closed_at')->increment('expired_cents', $left, [
+                    'closed_at' => now(), 'closed_by' => null, 'note' => 'dati della persona cancellati',
+                ]);
+                $this->audit->record('course.credit_expired', 'app.activities', $a->id, ['cents' => $left]);
+            }
+        }
     }
 
     /** Avviso 30 giorni prima della scadenza, una volta sola per riga, a chi ha ancora qualcosa a favore. Restituisce gli avvisi. */

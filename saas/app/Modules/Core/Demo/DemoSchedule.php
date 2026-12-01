@@ -24,6 +24,7 @@ final class DemoSchedule
         'saas:audit:prune-security',       // pulizia del registro di sicurezza del suo database
         'saas:receipts:fix',               // ricevute del suo database
         'saas:applications:prune',         // domande di adesione scadute
+        'saas:people:purge',               // persone eliminate e certificati scaduti: solo il suo database e i suoi file, dopo l'azzeramento
         'saas:member-access:prune',        // link e sessioni scaduti dell'area soci
         'saas:files:usage',                // contatore dello spazio sul suo disco
         'saas:crypt:upgrade-format:prune', // copie d'appoggio interne

@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Soci\Console\PruneApplicationsCommand;
+use App\Modules\Soci\Console\PurgePeopleCommand;
 use App\Modules\Soci\Console\SendRemindersCommand;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
@@ -90,13 +91,16 @@ final class SociServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendRemindersCommand::class, PruneApplicationsCommand::class]);
+            $this->commands([SendRemindersCommand::class, PruneApplicationsCommand::class, PurgePeopleCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Il comando si limita ad accodare: se si inchioda, il blocco di sovrapposizione si libera dopo 30 minuti.
                 // Alle 10, fuori dalle ore in cui portale e gestionale mandano gli altri avvisi del mattino.
                 $schedule->command('saas:reminders:send')->dailyAt('10:23')->withoutOverlapping(30);
                 // Domande mai confermate (30 giorni) o respinte (90 giorni): si cancellano ogni notte.
                 $schedule->command('saas:applications:prune')->dailyAt('03:41')->withoutOverlapping(30);
+                // Persone eliminate ancora da anonimizzare e certificati medici da non conservare più (SAAS_PERSON_DELETE): dopo la
+                // finestra dell'azzeramento della demo (03:30-04:00).
+                $schedule->command('saas:people:purge')->dailyAt('04:37')->withoutOverlapping(60);
             });
         }
     }

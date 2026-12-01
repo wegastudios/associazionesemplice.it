@@ -10,7 +10,6 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Documenti\Contracts\Csv;
-use App\Modules\Soci\Contracts\CertificateKind;
 use App\Modules\Soci\Models\Application;
 use App\Modules\Soci\Models\MedicalCertificate;
 use App\Modules\Soci\Services\MemberBookService;
@@ -81,8 +80,8 @@ final readonly class SociDataExport implements DataExport
         if ($operator->can(Ability::ViewHealth)) {
             $rows = [];
             foreach (MedicalCertificate::query()->orderBy('expires_on')->get() as $c) {
-                $rows[] = [$name($c->person_id), CertificateKind::tryFrom($c->kind)?->label() ?? $c->kind, (string) $c->doctor,
-                    $c->issued_on->format('d/m/Y'), $c->expires_on->format('d/m/Y'), (string) $c->file_name];
+                $rows[] = [$name($c->person_id), $c->kindLabel(), (string) $c->doctor,
+                    (string) $c->issued_on?->format('d/m/Y'), (string) $c->expires_on?->format('d/m/Y'), (string) $c->file_name];
             }
             $files['soci/certificati-medici.csv'] = Csv::build(['Persona', 'Tipo', 'Medico', 'Rilascio', 'Scadenza', 'File'], $rows);
         }

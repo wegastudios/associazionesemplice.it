@@ -169,6 +169,27 @@ final readonly class MemberBookSnapshots
     }
 
     /**
+     * In quanti libri degli anni fiscali chiusi (fotografie vigenti) compare la persona con questa matricola: la matricola è
+     * il suo numero fisso, l'unico dato della fotografia che la riconosce senza confrontare i nomi. Per la nota dopo
+     * un'eliminazione: quei libri restano come sono, per legge.
+     */
+    public function countWithMatricola(int $matricola): int
+    {
+        $n = 0;
+        foreach ($this->table()->whereNull('superseded_at')->get(['rows_enc']) as $snap) {
+            foreach ($this->open($snap->rows_enc ?? null) as $row) {
+                if (is_numeric($row['matricola'] ?? null) && (int) $row['matricola'] === $matricola) {
+                    $n++;
+
+                    break;
+                }
+            }
+        }
+
+        return $n;
+    }
+
+    /**
      * @param  array<string, mixed>  $r
      * @return Row
      */
