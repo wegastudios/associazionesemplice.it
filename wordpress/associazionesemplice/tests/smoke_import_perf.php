@@ -85,7 +85,7 @@ asem_ok( (int) $ip_pundo['people_removed'] === (int) $ip_pres['people']['created
 $ip_puper = $ip_puq / max( 1, (int) $ip_pres['people']['created'] );
 WP_CLI::log( sprintf( 'misura - annullo soci: %d richieste per %d soci, %.1f a socio', $ip_puq, (int) $ip_pres['people']['created'], $ip_puper ) );
 if ( ! empty( $GLOBALS['asem_ip_bounds'] ) ) {
-	asem_ok( $ip_puper < 63.0, 'import veloce: l\'annullo dei soci costa meno di 63 richieste a socio (' . round( $ip_puper, 1 ) . ')' );
+	asem_ok( $ip_puper < 100.0, 'import veloce: l\'annullo dei soci costa meno di 100 richieste a socio (' . round( $ip_puper, 1 ) . ')' ); // dal 1/12/2026 eliminare anonimizza (controlli, pulizia delle copie, estensioni): circa 92 a socio, prima meno di 63
 }
 
 // ---------- Anteprima e piano fuori dal database ----------
