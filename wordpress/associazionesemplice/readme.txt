@@ -4,7 +4,7 @@ Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.45
+Stable tag: 1.3.46
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,6 +129,10 @@ The interface uses the Montserrat typeface (SIL Open Font License 1.1, copy in `
 The front-end style sheet and script (`assets/frontend.css` and `assets/frontend.js`) are shipped minified to load faster. The readable sources are in the public repository: https://github.com/wegastudios/associazionesemplice.it (folder `wordpress/associazionesemplice/assets`); the minification step is `wordpress/build.sh` with `wordpress/minify-assets.pl`.
 
 == Changelog ==
+
+= 1.3.46 =
+* Nuovo: un conto sotto zero non blocca più nulla: dopo il salvataggio compare un avviso con l'importo e in Bacheca resta una voce finché il conto non torna a zero o sopra.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.3.45 =
 * Altro: cancellando un'iscrizione o eliminando un corso prima della prima lezione del mese, una lezione annullata già restituita non si restituisce una seconda volta.
