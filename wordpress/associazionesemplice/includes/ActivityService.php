@@ -2196,6 +2196,34 @@ class ActivityService {
 		return null;
 	}
 
+	/**
+	 * Il mese è pagato per intero? Conta anche il mese in corso la cui prima lezione non c'è ancora stata (non ancora «dovuto» nel riepilogo):
+	 * chi si iscrive prima della prima lezione del mese e non paga entro il termine non resta iscritto.
+	 */
+	public function month_settled( int $activity_id, int $person_id, string $month ): bool {
+		foreach ( $this->status_for_activity( $activity_id ) as $s ) {
+			if ( (int) $s['enrollment']['person_id'] !== $person_id || null !== $s['enrollment']['end_month'] ) {
+				continue;
+			}
+			$first = $s['summary']['unpaid_months'][0]['month'] ?? null;
+			if ( null !== $first && $first <= $month ) {
+				return false;
+			}
+			$up = $s['summary']['upcoming'] ?? null;
+			if ( is_array( $up ) && (string) $up['month'] === $month ) {
+				$paid = 0;
+				foreach ( (array) $s['summary']['months'] as $m ) {
+					if ( (string) $m['month'] === $month ) {
+						$paid = (int) $m['paid'];
+					}
+				}
+				return $paid >= (int) $up['fee'];
+			}
+			return true;
+		}
+		return true;
+	}
+
 	// ---------- Per l'area soci e i contenuti riservati ----------
 
 	/** Attività a cui la persona partecipa: corsi con iscrizione non conclusa, eventi con una prenotazione attiva. */
