@@ -48,3 +48,14 @@ for ( $ea_i = 0; $ea_i < 20 && $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) 
 asem_ok( 'Persona' === $ea_raw( $ea_c )['first_name'] && null === $ea_raw( $ea_d )['email'] && ! empty( $ea_raw( $ea_d )['deleted_at'] ), 'elimina: il lavoro notturno anonimizza le persone eliminate in passato' );
 asem_ok( 'Ezio' === $ea_raw( $ea_e )['first_name'] && empty( $ea_raw( $ea_e )['anonymized_at'] ), 'elimina: le domande respinte restano alla loro pulizia' );
 asem_ok( isset( Plugin::jobs()['asem_anonymize_deleted'] ) && 'daily' === Plugin::jobs()['asem_anonymize_deleted'][0], 'elimina: il lavoro notturno è programmato ogni giorno' );
+
+// 4. Il nome nei movimenti di un'altra persona e scritto «Cognome Nome»: nell'anno aperto si toglie
+$ea_f    = $ea_mk( 'Fabio' );
+$ea_g    = $ea_mk( 'Gina' );
+$ea_led  = Plugin::ledger();
+$ea_cash = $ea_led->default_account_for( 'cash' );
+$ea_led->record_receipt( array( 'date' => Db::today(), 'account_id' => (int) $ea_cash['id'], 'method' => 'cash', 'person_id' => $ea_g, 'lines' => array( array( 'category_id' => $ea_led->category_id_of_kind( 'other_income' ), 'amount_cents' => 700, 'description' => '[Iscrizione cancellata: Fabio Cancellanda] prova' ), array( 'category_id' => $ea_led->category_id_of_kind( 'other_income' ), 'amount_cents' => 300, 'description' => 'Quota Cancellanda Fabio' ) ) ) );
+$ea_peo->delete( $ea_f );
+$ea_left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE person_id = %d AND ( description LIKE %s OR description LIKE %s )', $ea_g, '%Fabio Cancellanda%', '%Cancellanda Fabio%' ) );
+$ea_anon = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE person_id = %d AND description LIKE %s', $ea_g, '%[anonimizzato]%' ) );
+asem_ok( 0 === $ea_left && 2 === $ea_anon, 'elimina: il nome si toglie anche dai movimenti di un\'altra persona e scritto «Cognome Nome» (anno aperto)' );
