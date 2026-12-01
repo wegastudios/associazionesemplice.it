@@ -192,7 +192,7 @@ it('legge le impostazioni una volta per associazione e per lavoro, e il lavoro s
 
     // Cambiata da fuori (un'altra richiesta, il pannello): il lavoro successivo la vede.
     DB::table('core.org_features')->insert(['org_id' => $alfa->id, 'feature' => 'refunds', 'value' => 'on']);
-    event(new JobProcessing('database', Mockery::mock(Job::class))); // il lavoro successivo parte: le letture si svuotano
+    event(new JobProcessing('database', Mockery::mock(Job::class, ['payload' => []]))); // il lavoro successivo parte: le letture si svuotano
     expect(features()->enabled(Feature::Refunds, $alfa->id))->toBeTrue()
         ->and(features()->enabled(Feature::Refunds, $beta->id))->toBeFalse();
 });
