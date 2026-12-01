@@ -27,9 +27,7 @@ function demoExemptions(): array
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
         'gestionale/fondi/impostazioni',
-        // Rimborsi ai volontari (E8a): la demo arriva con E8b.
-        'gestionale/rimborsi', 'gestionale/rimborsi/impostazioni', 'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta',
-        'gestionale/rimborsi/{refund}/annulla', 'gestionale/rimborsi/{refund}/paga',
+        'gestionale/rimborsi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
@@ -40,6 +38,7 @@ function demoExemptions(): array
         'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/prenotazioni/{reservation}/annulla',
         'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi',
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno',
+        'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta', 'gestionale/rimborsi/{refund}/annulla',
         'gestionale/risorse/{resource}/preventivo',
         'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
