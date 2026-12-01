@@ -20,6 +20,8 @@ use App\Modules\Contabilita\Models\Receipt;
 use App\Modules\Contabilita\Models\Transaction;
 use App\Modules\Contabilita\Rules\AttachmentRules;
 use App\Modules\Contabilita\Rules\Vat;
+use App\Modules\Contabilita\Watch\ExpenseFundService;
+use App\Modules\Contabilita\Watch\WatchSettings;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
 use Closure;
@@ -41,6 +43,8 @@ final readonly class LedgerController
         private Activities $activities,
         private OrgFiscal $fiscal,
         private TransactionAttachments $attachments,
+        private ExpenseFundService $expenseFunds,
+        private WatchSettings $watchSettings,
     ) {}
 
     public function index(Request $request): Response
@@ -113,6 +117,13 @@ final readonly class LedgerController
             'balances' => fn (): ?array => ($request->user()?->can('accounting.funds') ?? false) ? collect($this->ledger->balances())->map(fn (int $c): string => Money::format($c))->all() : null,
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
             'attachmentsOn' => $attachmentsOn,
+            // Spese ai fondi (E9b): la spunta «Attribuzione automatica» e i fondi ancora da documentare, solo con l'interruttore acceso.
+            'fundWatch' => fn (): ?array => ! $this->expenseFunds->enabled() ? null : [
+                'autoDefault' => $this->watchSettings->on('watch_auto_default'),
+                'funds' => array_values(array_map(static fn (array $f): array => ['id' => $f['id'],
+                    'label' => $f['name'].($f['closed_at'] === null ? '' : ' (liquidato)').' — da documentare '.Money::format($f['missing'])],
+                    array_filter($this->expenseFunds->coverage(), static fn (array $f): bool => $f['missing'] > 0))),
+            ],
             'attachAccept' => AttachmentRules::ACCEPT,
             // Aliquote scelte in Aspetto fiscale: senza partita IVA non c'è nessuna scelta.
             'fiscal' => fn (): array => ['hasVat' => $this->fiscal->hasVat(), 'includesVat' => $this->fiscal->includesVat(), 'rates' => $this->fiscal->rates()],
@@ -179,12 +190,21 @@ final readonly class LedgerController
             'vat_rate' => ['nullable'],
             'activity_id' => ['nullable', 'uuid'],
             'submission' => ['nullable', 'uuid'],
+            // Spese ai fondi (E9b): attribuzione automatica, oppure chi ha anticipato la spesa e il fondo da coprire.
+            'fund_auto' => ['nullable', 'boolean'],
+            'person_id' => ['nullable', 'uuid'],
+            'fund_choice' => ['nullable', 'string', 'max:40'],
         ]));
 
         // Gli allegati della spesa (E9a), come nel plugin: si controllano prima e si registrano insieme alla spesa, tutto o niente.
         $files = $this->attachments->enabled() ? LedgerAttachmentsController::uploaded($request) : [];
+        // Con l'attribuzione automatica il beneficiario e il fondo non si scelgono (come nel plugin, la spunta li nasconde).
+        $watch = $this->expenseFunds->enabled();
+        $auto = ! $watch || $request->boolean('fund_auto', true);
+        $person = $auto ? null : Input::optionalString($data, 'person_id');
+        $choice = $auto ? '' : (Input::optionalString($data, 'fund_choice') ?? '');
 
-        return $this->once($request, $data, function () use ($data, $files): string {
+        return $this->once($request, $data, function () use ($data, $files, $watch, $person, $choice): string {
             $method = Input::optionalString($data, 'method');
             $reverse = Input::raw($data, 'vat_rate') === 'reverse_charge';
             $rate = Vat::cleanRate(Input::raw($data, 'vat_rate'));
@@ -195,15 +215,24 @@ final readonly class LedgerController
                 $this->gross(self::cents(Input::raw($data, 'amount'), 'amount'), $rate),
                 $method === null ? null : PaymentMethod::from($method),
                 Input::optionalString($data, 'description') ?? '',
-                null,
+                $person,
                 Input::optionalString($data, 'document_ref'),
                 $rate,
                 Input::optionalString($data, 'activity_id'),
                 $reverse,
             );
-            $n = count($this->attachments->record(fn (): string => $this->ledger->recordExpense($expense), $files)['attachments']);
+            // La scelta del fondo si applica prima dei documenti: «Nessun fondo» o un fondo scelto a mano non si riattribuiscono.
+            $result = $this->attachments->record(function () use ($expense, $watch, $choice): string {
+                $tx = $this->ledger->recordExpense($expense);
+                if ($watch) {
+                    $this->expenseFunds->onRecorded($tx, $choice);
+                }
 
-            return $n === 0 ? 'Spesa registrata.' : 'Spesa registrata con '.$n.($n === 1 ? ' allegato.' : ' allegati.');
+                return $tx;
+            }, $files);
+            $n = count($result['attachments']);
+
+            return ($n === 0 ? 'Spesa registrata.' : 'Spesa registrata con '.$n.($n === 1 ? ' allegato.' : ' allegati.')).$this->expenseFunds->savedNote($result['transaction']);
         });
     }
 

@@ -38,6 +38,7 @@ final class DemoSchedule
         'saas:keys:monitor' => 'servizio chiavi: la demo usa la chiave locale',
         'saas:reminders:send' => 'promemoria ai soci: nessuna posta',
         'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
+        'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
         'saas:portal:usage' => 'portale: nessun collegamento',

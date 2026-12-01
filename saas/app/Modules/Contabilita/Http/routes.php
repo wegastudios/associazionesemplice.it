@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
+use App\Modules\Contabilita\Http\Controllers\FundWatchController;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
@@ -22,6 +23,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/prima-nota/allegati/{attachment}', [LedgerAttachmentsController::class, 'download'])->whereUuid('attachment')->name('ledger.attachments.download');
         Route::get('/conti', [AccountsController::class, 'index'])->middleware('can:accounting.funds')->name('accounts');
         Route::get('/fondi', [FundsController::class, 'index'])->middleware('can:accounting.funds')->name('funds');
+        // Spese ai fondi e quadratura per persona (E9b-E9c): spente con SAAS_FUND_WATCH.
+        Route::get('/fondi/spese', [FundWatchController::class, 'index'])->middleware('can:accounting.funds')->name('funds.watch');
+        Route::get('/fondi/spese/esporta/{what}', [FundWatchController::class, 'export'])->whereIn('what', ['spese', 'fondi', 'quadratura', 'quadratura-pdf'])
+            ->middleware(['can:accounting.funds', 'exports.allowed', 'throttle:10,1'])->name('funds.watch.export');
         // Rimborsi ai volontari (E8a): vedere basta la contabilità; decidere, pagare ed esportare chiedono i rimborsi.
         Route::get('/rimborsi', [VolunteerRefundsController::class, 'index'])->name('refunds');
         Route::get('/rimborsi/esporta', [VolunteerRefundsController::class, 'export'])->middleware(['can:accounting.refund', 'exports.allowed', 'throttle:10,1'])->name('refunds.export');
@@ -53,6 +58,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
             Route::post('/fondi/{fund}/converti', [FundsController::class, 'convertCoins'])->whereUuid('fund')->name('funds.coins.convert');
             Route::post('/fondi/{fund}/accredita', [FundsController::class, 'creditCoins'])->whereUuid('fund')->name('funds.coins.credit');
             Route::post('/fondi/{fund}/liquida', [FundsController::class, 'settle'])->whereUuid('fund')->middleware(['can:accounting.refund', 'can:accounting.expense'])->name('funds.settle');
+            // Spese ai fondi (E9b-E9c): attribuzione a mano, annullamento, discrepanze approvate.
+            Route::post('/fondi/spese/attribuisci', [FundWatchController::class, 'attach'])->name('funds.watch.attach');
+            Route::post('/fondi/spese/{transaction}/annulla', [FundWatchController::class, 'undo'])->whereUuid('transaction')->name('funds.watch.undo');
+            Route::post('/fondi/spese/approvazioni', [FundWatchController::class, 'approve'])->name('funds.watch.approve');
+            Route::post('/fondi/spese/approvazioni/{approval}/togli', [FundWatchController::class, 'revoke'])->whereUuid('approval')->name('funds.watch.revoke');
         });
         Route::middleware('can:accounting.refund')->group(function (): void {
             Route::post('/rimborsi', [VolunteerRefundsController::class, 'store'])->name('refunds.store');
@@ -69,6 +79,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
 
     Route::middleware('can:org.settings')->group(function (): void {
         Route::post('/fondi/impostazioni', [FundsController::class, 'selfSettle'])->name('funds.settings');
+        Route::post('/fondi/spese/impostazioni', [FundWatchController::class, 'settings'])->name('funds.watch.settings');
         Route::get('/aspetto-fiscale', [FiscalSettingsController::class, 'show'])->name('fiscal.settings');
         Route::put('/aspetto-fiscale', [FiscalSettingsController::class, 'update'])->name('fiscal.settings.update');
         Route::put('/aspetto-fiscale/erogazioni-liberali', [FiscalSettingsController::class, 'donations'])->name('fiscal.settings.donations');
