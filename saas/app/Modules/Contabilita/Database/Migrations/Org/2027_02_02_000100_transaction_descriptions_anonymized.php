@@ -40,9 +40,13 @@ return new class extends Migration
         DB::statement('REVOKE UPDATE (description) ON app.transactions FROM '.OrgSchema::appRole());
     }
 
+    /**
+     * @param  literal-string  $anonymizing
+     * @return literal-string
+     */
     private static function guard(string $anonymizing): string
     {
-        return str_replace('-- @anonymizing', $anonymizing, <<<'SQL'
+        return <<<'SQL'
             CREATE OR REPLACE FUNCTION app.transaction_guard() RETURNS trigger
             LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
             DECLARE
@@ -71,7 +75,7 @@ return new class extends Migration
                    AND (to_jsonb(NEW) - 'fiscal_year') = (to_jsonb(OLD) - 'fiscal_year') THEN
                     RETURN NEW;
                 END IF;
-                -- @anonymizing
+        SQL.$anonymizing.<<<'SQL'
 
                 IF TG_OP = 'INSERT' THEN
                     IF NEW.voided_at IS NOT NULL THEN
@@ -110,6 +114,6 @@ return new class extends Migration
                 RETURN NEW;
             END
             $$;
-        SQL);
+        SQL;
     }
 };
