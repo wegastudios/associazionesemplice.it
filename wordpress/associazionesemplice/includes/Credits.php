@@ -19,6 +19,24 @@ final class Credits {
 	// ---------- Pacchetti ----------
 
 	/** @return array[] credits, price_cents (per crediti crescenti) */
+	/** IVA dei pacchetti scelta dall'associazione (decisione del titolare 1/12/2026: di partenza senza IVA, anche con la partita IVA). */
+	const VAT_OPTION = 'asem_credits_vat_rate';
+
+	/** Aliquota dei pacchetti, solo con la gestione dell'IVA accesa (null = senza IVA). */
+	public static function vat_rate(): ?int {
+		return Fiscal::vat_applies() ? Fiscal::clean_rate( get_option( self::VAT_OPTION, '' ) ) : null;
+	}
+
+	public static function set_vat_rate( ?int $rate ): void {
+		update_option( self::VAT_OPTION, null === $rate ? '' : (string) $rate, false );
+		Audit::log( 'credits.vat_set', 'settings', 0, array( 'rate' => $rate ) );
+	}
+
+	/** Campo IVA della riga d'incasso di un pacchetto (in segreteria e online): gli acquisti già fatti non cambiano. */
+	public static function line_vat(): array {
+		return array( 'vat_rate' => self::vat_rate() );
+	}
+
 	public static function packs(): array {
 		return CreditRules::clean_packs( get_option( self::PACKS_OPTION, '' ) );
 	}
@@ -177,7 +195,7 @@ final class Credits {
 				'account_id' => $account_id,
 				'method'     => $method,
 				'person_id'  => $person_id,
-				'lines'      => array( array( 'category_id' => $cat, 'amount_cents' => (int) $pack['price_cents'], 'description' => 'Acquisto ' . CoinName::plural() . ': ' . $credits ) ),
+				'lines'      => array( self::line_vat() + array( 'category_id' => $cat, 'amount_cents' => (int) $pack['price_cents'], 'description' => 'Acquisto ' . CoinName::plural() . ': ' . $credits ) ),
 			)
 		);
 		self::insert_entry( $person_id, $credits, 'buy', 'Acquisto di ' . CoinName::n( $credits ) . ' in segreteria', 'desk', null, null );

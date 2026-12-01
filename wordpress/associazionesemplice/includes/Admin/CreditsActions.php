@@ -84,6 +84,10 @@ final class CreditsActions {
 
 	public static function packs( array $p ): string {
 		Credits::save_packs( (string) ( $p['packs'] ?? '' ) );
+		if ( array_key_exists( 'packs_vat', $p ) && \AssociazioneSemplice\Fiscal::vat_applies() ) {
+			Credits::set_vat_rate( \AssociazioneSemplice\Fiscal::clean_rate( $p['packs_vat'] ) );
+			return 'Pacchetti salvati. IVA dei pacchetti salvata.';
+		}
 		return 'Pacchetti salvati.';
 	}
 
