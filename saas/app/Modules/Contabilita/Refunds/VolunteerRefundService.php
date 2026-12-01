@@ -101,7 +101,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
         $out = [];
         foreach ($this->connection()->table('app.volunteer_refunds')->whereIn('tx_id', $txIds)->get(['id', 'tx_id', 'number', 'file_path']) as $row) {
             if (is_string($row->tx_id) && is_string($row->id)) {
-                $out[$row->tx_id] = ['id' => $row->id, 'number' => (int) $row->number, 'has_file' => $row->file_path !== null];
+                $out[$row->tx_id] = ['id' => $row->id, 'number' => is_numeric($row->number) ? (int) $row->number : 0, 'has_file' => $row->file_path !== null];
             }
         }
 
