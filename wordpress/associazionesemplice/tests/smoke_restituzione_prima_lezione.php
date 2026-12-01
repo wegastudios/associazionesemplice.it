@@ -58,6 +58,17 @@ asem_ok( 4000 === $rp_out( $rp_p ) && 4000 === $rp_in( $rp_p ), 'prima della pri
 ActivityReset::delete_registration( $rp_a, $rp_q, 0, ActivityReset::VOID );
 asem_ok( 4000 === $rp_out( $rp_q ) && 4000 === $rp_in( $rp_q ), 'prima della prima lezione, «Annulla gli incassi»: l\'incasso in parte restituito resta e si restituisce il resto (' . $rp_in( $rp_q ) . ' / ' . $rp_out( $rp_q ) . ')' );
 
+// lezione annullata ancora a favore (non restituita): si restituisce l'intero pagato e l'importo a favore si chiude con l'iscrizione
+$rp_c = $rp_course( 'Prima lezione, favore aperto' );
+$rp_o = $rp_man();
+$rp_acts->enroll( $rp_c, $rp_o, '2031-05', '2031-05-01' );
+$rp_pay( $rp_c, $rp_o );
+LessonExceptions::cancel( $rp_c, '2031-05-27' );
+$rp_oc = $rp_credit( $rp_c, $rp_o );
+asem_ok( $rp_oc && 1000 === CourseCredits::available( (array) $rp_oc ) && 0 === $rp_out( $rp_o ), 'prima della prima lezione: la lezione annullata è a favore, non ancora restituita' );
+ActivityReset::delete_registration( $rp_c, $rp_o, 0, ActivityReset::REFUND );
+asem_ok( 4000 === $rp_out( $rp_o ) && null === $rp_credit( $rp_c, $rp_o ), 'prima della prima lezione, importo a favore aperto: restituito tutto il pagato (40,00), niente resta a favore (' . $rp_out( $rp_o ) . ')' );
+
 // corso eliminato prima della prima lezione: stessa regola
 $rp_b = $rp_course( 'Prima lezione, corso eliminato' );
 $rp_r = $rp_man();
