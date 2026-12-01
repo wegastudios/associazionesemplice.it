@@ -22,6 +22,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -61,6 +62,8 @@ final readonly class FundWatchController
         return Inertia::render('Contabilita/SpeseFondi', [
             'uncovered' => array_map(static fn (array $r): array => ['id' => $r['id'], 'date' => $date($r['tx_date']), 'person' => $r['person'], 'description' => $r['description'],
                 'amount' => $money($r['amount_cents']), 'remaining' => $money($r['remaining'])], $this->expenses->uncoveredExpenses()),
+            'unassigned' => array_map(static fn (array $r): array => ['id' => $r['id'], 'date' => $date($r['tx_date']), 'description' => $r['description'],
+                'amount' => $money($r['amount_cents']), 'reason' => $r['reason']], $this->expenses->unassignedExpenses()),
             'candidates' => array_map(static fn (array $f): array => ['id' => $f['id'], 'label' => self::fundOption($f)], $candidates),
             'undocumented' => array_map(static fn (array $f): array => ['id' => $f['id'], 'name' => $f['name'], 'state' => $f['closed_at'] === null ? 'aperto' : 'liquidato',
                 'accrued' => $money($f['accrued']), 'documented' => $money($f['documented']), 'missing' => $money($f['missing'])], $candidates),
@@ -92,9 +95,20 @@ final readonly class FundWatchController
     public function attach(Request $request): RedirectResponse
     {
         $this->enabled();
-        $data = Input::of($request->validate(['tx_id' => ['required', 'uuid'], 'fund_id' => ['required', 'uuid']]));
+        $data = Input::of($request->validate(['tx_id' => ['required', 'uuid'], 'fund_id' => ['required', 'string', 'max:40']]));
+        $fund = Input::string($data, 'fund_id');
+        if ($fund === 'none') { // «Nessun fondo»: la spesa senza beneficiario esce dall'elenco e non si attribuisce più
+            return $this->attempt(function () use ($data): string {
+                $this->expenses->markNone(Input::string($data, 'tx_id'));
 
-        return $this->attempt(fn (): string => 'Spesa attribuita al fondo per '.Money::format($this->expenses->attach(Input::string($data, 'tx_id'), Input::string($data, 'fund_id'))).'.');
+                return 'Spesa segnata: nessun fondo.';
+            });
+        }
+        if (! Str::isUuid($fund)) {
+            throw ValidationException::withMessages(['fund_id' => 'Fondo non trovato.']);
+        }
+
+        return $this->attempt(fn (): string => 'Spesa attribuita al fondo per '.Money::format($this->expenses->attach(Input::string($data, 'tx_id'), $fund)).'.');
     }
 
     public function undo(string $transaction): RedirectResponse

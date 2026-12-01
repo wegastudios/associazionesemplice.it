@@ -365,3 +365,22 @@ it('con l\'interruttore spento non fa nulla: niente attribuzioni, pagine, blocch
     $this->orgContext()->run($this->org->id, fn () => app(FiscalYearService::class)->close($year));
     expect($this->orgContext()->run($this->org->id, fn () => DB::table('app.fiscal_years')->where('year', $year)->value('status')))->toBe('closed');
 });
+
+it('la spesa documentata senza beneficiario compare tra le spese senza attribuzione, finché non si sceglie «Nessun fondo»', function (): void {
+    $tx = $this->orgContext()->run($this->org->id, function (): string {
+        $tx = fwExpense(3000, null, 'Bolletta luce');
+        fwDoc($tx);
+
+        return $tx;
+    });
+    $this->orgContext()->run($this->org->id, function () use ($tx): void {
+        $list = app(ExpenseFundService::class)->unassignedExpenses();
+        expect(array_column($list, 'id'))->toBe([$tx])->and($list[0]['reason'])->toStartWith('Senza beneficiario')
+            ->and(fwUncovered())->not->toContain($tx);
+    });
+
+    $owner = $this->createUser('own@example.com', twoFactor: true);
+    $this->addOperator($this->org, $owner, OrgRole::Owner);
+    $this->actingAs($owner)->post('/gestionale/fondi/spese/attribuisci', ['tx_id' => $tx, 'fund_id' => 'none'])->assertSessionHas('status', 'Spesa segnata: nessun fondo.');
+    $this->orgContext()->run($this->org->id, fn () => expect(app(ExpenseFundService::class)->unassignedExpenses())->toBe([]));
+});

@@ -404,6 +404,36 @@ final readonly class ExpenseFundService
     }
 
     /**
+     * Spese documentate senza beneficiario e senza nessuna attribuzione (richiesta dell'Audit, 1/12/2026): nel gestionale
+     * chi registra non è una persona, quindi senza beneficiario la spesa non si attribuisce da sola. Qui compare con il
+     * motivo, finché non la si attribuisce a mano o la si segna «Nessun fondo».
+     *
+     * @return list<array{id: string, tx_date: string, description: string, amount_cents: int, reason: string}>
+     */
+    public function unassignedExpenses(): array
+    {
+        $since = now('Europe/Rome')->subMonthsNoOverflow($this->settings->get('watch_lookback_months'))->toDateString();
+        $rows = $this->connection()->select(<<<'SQL'
+            SELECT t.id, t.tx_date, t.description, t.amount_cents
+            FROM app.transactions t
+            WHERE t.voided_at IS NULL AND t.type = 'expense' AND t.person_id IS NULL AND t.tx_date >= ?
+              AND NOT EXISTS (SELECT 1 FROM app.fund_entries e WHERE e.org_id = t.org_id AND e.tx_id = t.id AND e.kind = 'payout')
+              AND NOT EXISTS (SELECT 1 FROM app.expense_funds x WHERE x.org_id = t.org_id AND x.tx_id = t.id)
+              AND EXISTS (SELECT 1 FROM app.transaction_attachments a WHERE a.org_id = t.org_id AND a.transaction_id = t.id AND a.removed_at IS NULL)
+            ORDER BY t.tx_date DESC, t.id DESC
+            LIMIT 500
+        SQL, [$since]);
+        $out = [];
+        foreach ($rows as $r) {
+            $v = Row::of($r);
+            $out[] = ['id' => Row::text($v, 'id'), 'tx_date' => substr(Row::text($v, 'tx_date'), 0, 10), 'description' => Row::text($v, 'description'),
+                'amount_cents' => Row::int($v, 'amount_cents'), 'reason' => 'Senza beneficiario: non si attribuisce da sola. Attribuiscila a mano a un fondo, oppure segna «Nessun fondo».'];
+        }
+
+        return $out;
+    }
+
+    /**
      * Fondi accantonati non documentati (o documentati solo in parte), aperti o liquidati.
      *
      * @return list<Coverage>

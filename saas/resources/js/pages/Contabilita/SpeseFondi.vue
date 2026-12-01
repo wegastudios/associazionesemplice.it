@@ -4,7 +4,7 @@ import { reactive } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({
-    uncovered: Array, candidates: Array, undocumented: Array, credits: Array, recent: Array, recon: Object,
+    uncovered: Array, unassigned: { type: Array, default: () => [] }, candidates: Array, undocumented: Array, credits: Array, recent: Array, recon: Object,
     discrepancyYear: Number, discrepancies: Array, notice: { type: Object, default: null },
     settings: Array, values: Object, canEdit: Boolean, canSettings: Boolean,
 });
@@ -55,6 +55,27 @@ const closeModes = [{ value: 3, label: '3 — si ferma e mostra l\'elenco' }, { 
                                 <form v-if="candidates.length" class="flex flex-wrap gap-2" @submit.prevent="attach(r)">
                                     <select v-model="choice[r.id]" :class="field" class="w-auto" aria-label="Fondo"><option :value="undefined">— scegli il fondo —</option><option v-for="f in candidates" :key="f.id" :value="f.id">{{ f.label }}</option></select>
                                     <button type="submit" class="btn btn-secondary btn-sm" :disabled="!choice[r.id]">Attribuisci</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section v-if="unassigned.length" id="senza-attribuzione" class="card mb-6 p-4 sm:p-5">
+            <h2 class="text-lg font-bold">Spese senza attribuzione ({{ unassigned.length }})</h2>
+            <p class="mb-3 text-sm text-muted">Spese con documenti ma senza beneficiario: non si attribuiscono da sole a un fondo.</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-muted"><tr><th class="py-1">Data</th><th class="py-1">Descrizione</th><th class="py-1 text-right">Importo</th><th class="py-1">Motivo</th><th v-if="canEdit" class="py-1"></th></tr></thead>
+                    <tbody>
+                        <tr v-for="r in unassigned" :key="r.id" class="border-t border-line">
+                            <td class="py-1">{{ r.date }}</td><td class="py-1">{{ r.description }}</td><td class="py-1 text-right tabular-nums">{{ r.amount }}</td><td class="py-1 text-muted">{{ r.reason }}</td>
+                            <td v-if="canEdit" class="py-1">
+                                <form class="flex flex-wrap gap-2" @submit.prevent="attach(r)">
+                                    <select v-model="choice[r.id]" :class="field" class="w-auto" aria-label="Fondo"><option :value="undefined">— scegli —</option><option value="none">Nessun fondo</option><option v-for="f in candidates" :key="f.id" :value="f.id">{{ f.label }}</option></select>
+                                    <button type="submit" class="btn btn-secondary btn-sm" :disabled="!choice[r.id]">Conferma</button>
                                 </form>
                             </td>
                         </tr>
