@@ -2,6 +2,10 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.46 – 2026-12-01
+- Nuovo: un conto sotto zero non blocca più nulla: dopo il salvataggio compare un avviso con l'importo e in Bacheca resta una voce finché il conto non torna a zero o sopra.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.45 – 2026-12-01
 - Altro: cancellando un'iscrizione o eliminando un corso prima della prima lezione del mese, una lezione annullata già restituita non si restituisce una seconda volta.
 Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
