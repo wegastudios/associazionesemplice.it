@@ -141,3 +141,27 @@ it('riconosce la voce delle attività sia col nome nuovo sia col vecchio', funct
     ]);
     expect($q[0]['data']['category_id'] ?? null)->toBe('x1');
 });
+
+it('storno dell\'entrata: colonna «Storno» (sì, x, true, 1), tipo «Storno» della copia leggibile e, senza la colonna, «Storno: » su una voce d\'entrata', function (): void {
+    $rows = L::parseTable([['Data', 'Tipo', 'Conto', 'Voce', 'Entrata', 'Uscita', 'Descrizione', 'Storno'],
+        ['01/03/2024', 'Uscita', 'Cassa contanti', 'Quota associativa', '', '10,00', 'Quota restituita', 'Sì'],
+        ['02/03/2024', 'Uscita', 'Cassa contanti', 'Quota associativa', '', '10,00', 'Quota restituita', 'X'],
+        ['03/03/2024', 'Uscita', 'Cassa contanti', 'Costo generale', '', '10,00', 'Storno: non è uno storno', 'no'],
+        ['04/03/2024', 'Storno', 'Cassa contanti', 'Quota associativa', '', '10,00', 'Storno: quota', ''],
+        ['05/03/2024', 'Uscita', 'Cassa contanti', 'Quota associativa', '', '10,00', 'Storno: quota', ''],
+        ['06/03/2024', 'Uscita', 'Cassa contanti', 'Costo generale', '', '10,00', 'Storno: affitto', ''],
+        ['07/03/2024', 'Uscita', 'Cassa contanti', 'Costo generale', '', '10,00', 'Affitto', 'TRUE'],
+        ['08/03/2024', 'Entrata', 'Cassa contanti', 'Quota associativa', '10,00', '', 'Quota', '1'],
+    ])['rows'] ?? [];
+    expect(array_column($rows, 'reversal'))->toBe([true, true, false, true, null, null, true, true]);
+    $p = L::plan($rows, ledgerCtx());
+
+    expect(array_column($p, 'action'))->toBe(['create', 'create', 'create', 'create', 'create', 'create', 'error', 'error'])
+        ->and($p[0]['data'])->toMatchArray(['type' => 'expense', 'category_id' => 'c10', 'reversal' => true, 'description' => 'Storno: Quota restituita'])
+        ->and($p[2]['data'])->toMatchArray(['category_id' => 'c13', 'reversal' => false])
+        ->and($p[3]['data'])->toMatchArray(['type' => 'expense', 'category_id' => 'c10', 'reversal' => true, 'description' => 'Storno: quota'])
+        ->and($p[4]['data'])->toMatchArray(['category_id' => 'c10', 'reversal' => true, 'description' => 'Storno: quota'])
+        ->and($p[5]['data'])->toMatchArray(['category_id' => 'c13', 'reversal' => false])
+        ->and($p[6]['message'])->toBe('Uno storno va su una voce d\'entrata: «Costo generale» è una voce d\'uscita.')
+        ->and($p[7]['message'])->toBe('Uno storno è un\'uscita: l\'importo va in «Uscita».');
+});

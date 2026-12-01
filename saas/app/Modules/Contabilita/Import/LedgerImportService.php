@@ -283,7 +283,7 @@ final readonly class LedgerImportService
                     ? new Income($date, $acc, [new IncomeLine((string) $str($d['category_id'] ?? null), $cents, (string) $str($d['description'] ?? null), $str($d['month'] ?? null))],
                         $method, $str($d['person_id'] ?? null), false, $str($d['ref'] ?? null), $str($d['activity_id'] ?? null), accountFee: false)
                     : new Expense($date, $acc, (string) $str($d['category_id'] ?? null), $cents, $method, (string) $str($d['description'] ?? null),
-                        $str($d['person_id'] ?? null), $str($d['ref'] ?? null), null, $str($d['activity_id'] ?? null))];
+                        $str($d['person_id'] ?? null), $str($d['ref'] ?? null), null, $str($d['activity_id'] ?? null), reversal: ($d['reversal'] ?? false) === true)];
             } catch (LedgerError $e) {
                 $failed[$i] = $where.': '.$e->getMessage();
             }
