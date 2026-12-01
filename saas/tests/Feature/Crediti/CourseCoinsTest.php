@@ -129,7 +129,7 @@ it('con la restituzione in moneta spenta la moneta non torna e la segreteria res
         $id = $svc->euroToReturn()[0]['id'];
         expect($svc->returnEuro($id, Account::query()->sole()->id, '2026-03-20', null))->toBe(4000)
             ->and($svc->euroToReturn())->toBe([])
-            ->and(DB::table('app.transactions')->where('type', 'expense')->where('amount_cents', 4000)->value('description'))->toContain('Restituzione: mese 04/2026 di Yoga pagato in AssoCrediti')
+            ->and(DB::table('app.transactions')->where('type', 'expense')->where('amount_cents', 4000)->value('description'))->toContain('Storno: mese 04/2026 di Yoga pagato in AssoCrediti')
             ->and(fn () => $svc->returnEuro($id, Account::query()->sole()->id, '2026-03-20', null))->toThrow(CreditError::class, 'non resta niente da restituire');
     });
 });
@@ -149,7 +149,7 @@ it('se il riaccredito non riesce il mese resta pagato e la restituzione va in Ba
     });
 });
 
-it('la restituzione in euro va nella voce «Restituzione quote» tra i costi delle attività, come nel plugin', function (): void {
+it('la restituzione in euro è uno storno: senza incassi in euro del corso va su «Contributo attività / corso», come nel plugin', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(CourseCoinService::class);
         $svc->saveRules(true, false, true);
@@ -157,7 +157,8 @@ it('la restituzione in euro va nella voce «Restituzione quote» tra i costi del
         $svc->pay($this->yoga->id, $this->anna->id, '2026-04', $this->anna->id, null);
         app(ActivityService::class)->unenroll($this->yoga->id, $this->anna->id, '2026-03');
         $svc->returnEuro($svc->euroToReturn()[0]['id'], Account::query()->sole()->id, '2026-03-20', null);
-        $category = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['c.name', 'c.kind']);
-        expect($category->name)->toBe('Restituzione quote')->and($category->kind)->toBe('activity_cost');
+        $category = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['c.kind', 't.reversal']);
+        expect($category->kind)->toBe('activity_fee')->and($category->reversal)->toBeTrue()
+            ->and(DB::table('app.categories')->where('name', 'Restituzione quote')->exists())->toBeFalse();
     });
 });

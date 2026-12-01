@@ -62,7 +62,7 @@ final readonly class ContabilitaReadableExport implements ReadableExport
             $year = $y['year'];
             $dir = 'Anno fiscale '.$year.'/';
             $files[$dir.'Rendiconto.pdf'] = fn (): string => $this->statementPdf->render($this->snapshots->forYear($year)['statement'], $operator->orgName);
-            $files[$dir.'Prima nota.csv'] = fn (): string => $this->ledger->csv($year, true)['csv'];
+            $files[$dir.'Prima nota.csv'] = fn (): string => $this->ledger->csv($year, true, readable: true)['csv'];
 
             /** @var ArrayObject<int, string> $problems */
             $problems = new ArrayObject;

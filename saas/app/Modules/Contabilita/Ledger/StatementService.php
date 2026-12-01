@@ -10,7 +10,9 @@ use Illuminate\Database\DatabaseManager;
 
 /**
  * Rendiconto per cassa di un esercizio: entrate e uscite per raggruppamento e categoria, saldi dei conti a inizio e a
- * fine esercizio. Gli storni non contano, i giroconti nemmeno (spostano denaro tra conti, non sono entrate né uscite).
+ * fine esercizio. I movimenti annullati non contano, i giroconti nemmeno (spostano denaro tra conti, non sono entrate né
+ * uscite). Gli storni dell'entrata (restituzioni di incassi) si sottraggono dalla loro voce d'entrata e non sono uscite:
+ * il risultato dell'anno non cambia.
  *
  * @phpstan-type Statement array{
  *     year: int, starts_on: string, ends_on: string, status: string,
@@ -18,6 +20,7 @@ use Illuminate\Database\DatabaseManager;
  *     expense: list<array{group: string, category: string, cents: int}>,
  *     totals: array{income: int, expense: int, result: int},
  *     funds?: array{accrued: int, released: int},
+ *     net_of_reversals?: bool,
  *     accounts: list<array{name: string, opening: int, closing: int}>
  * }
  */
@@ -38,12 +41,13 @@ final readonly class StatementService
         }
 
         $rows = $c->select(<<<'SQL'
-            SELECT t.type, coalesce(c.fiscal_group, 'Altro') AS grp, c.name AS category, sum(t.amount_cents) AS cents
+            SELECT CASE WHEN t.reversal THEN 'income' ELSE t.type END AS side, coalesce(c.fiscal_group, 'Altro') AS grp, c.name AS category,
+                   sum(CASE WHEN t.reversal THEN -t.amount_cents ELSE t.amount_cents END) AS cents
             FROM app.transactions t JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.type IN ('income', 'expense')
               -- Il rimborso pagato da un fondo non si conta: la quota è già un'uscita nell'anno in cui si è accantonata.
               AND NOT EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout')
-            GROUP BY t.type, grp, c.name
+            GROUP BY side, grp, c.name
             ORDER BY grp, c.name
         SQL, [$year]);
 
@@ -58,7 +62,7 @@ final readonly class StatementService
                 'category' => is_string($r->category ?? null) ? $r->category : '',
                 'cents' => is_numeric($r->cents ?? null) ? (int) $r->cents : 0,
             ];
-            if (($r->type ?? null) === 'income') {
+            if (($r->side ?? null) === 'income') {
                 $income[] = $line;
             } else {
                 $expense[] = $line;
@@ -100,6 +104,8 @@ final readonly class StatementService
             'expense' => $expense,
             'totals' => ['income' => $totalIncome, 'expense' => $totalExpense, 'result' => $totalIncome - $totalExpense],
             'funds' => $funds,
+            // Dall'1/12/2026 le entrate sono al netto degli storni; le fotografie più vecchie non hanno questa chiave.
+            'net_of_reversals' => true,
             'accounts' => array_values(array_map(static fn (object $a): array => [
                 'name' => is_string($a->name ?? null) ? $a->name : '',
                 'opening' => is_numeric($a->opening ?? null) ? (int) $a->opening : 0,

@@ -14,6 +14,7 @@ const props = defineProps({
     years: Array,
     account: String,
     activity: String,
+    category: { type: String, default: '' },
     activities: Array,
     accounts: Array,
     categories: Array,
@@ -46,10 +47,10 @@ const showTools = ref(false);
 const detailId = ref(null);
 const detail = computed(() => props.rows.find((r) => r.id === detailId.value) ?? null);
 
-const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0));
+const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0));
 // I filtri chiedono al server solo i movimenti: conti, categorie, attività, saldi e impostazioni restano quelli della pagina.
-const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, ...changes }, {
-    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'rows', 'next', 'prev'],
+const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, ...changes }, {
+    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'rows', 'next', 'prev'],
 });
 const sendReceipt = (r) => router.post(`/gestionale/ricevute/${r.receipt_id}/invia`, {}, { preserveScroll: true });
 const setActivity = (r, id) => router.post(`/gestionale/prima-nota/${r.id}/attivita`, { activity_id: id || null }, { preserveScroll: true });
@@ -201,7 +202,7 @@ const label = 'block space-y-1.5 text-sm';
                             <span :class="['grid size-10 shrink-0 place-items-center rounded-full', tints[kind(r)]]"><component :is="icons[kind(r)]" class="size-5" aria-hidden="true" /></span>
                             <span class="min-w-0 flex-1">
                                 <span class="line-clamp-2 font-semibold" :class="r.voided ? 'line-through' : ''">{{ r.description || r.type_label }}</span>
-                                <span class="caption block truncate">{{ r.category }} · {{ r.account }}<template v-if="r.activity"> · {{ r.activity }}</template><template v-if="r.vat"> · {{ r.vat }}</template></span>
+                                <span class="caption block truncate">{{ r.category }}<template v-if="r.reversal"> (storno)</template> · {{ r.account }}<template v-if="r.activity"> · {{ r.activity }}</template><template v-if="r.vat"> · {{ r.vat }}</template></span>
                             </span>
                             <span class="shrink-0 text-right">
                                 <span class="block font-bold tabular-nums" :class="[kind(r) === 'in' ? 'text-ok-ink' : '', r.voided ? 'line-through' : '']">{{ r.amount }}</span>
@@ -244,6 +245,12 @@ const label = 'block space-y-1.5 text-sm';
                         <option value="">Tutti i corsi ed eventi</option>
                         <option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }}</option>
                     </select></label>
+                <label :class="label"><span class="font-semibold">Voce</span>
+                    <select class="field" :value="category" @change="filter({ voce: $event.target.value })">
+                        <option value="">Tutte le voci</option>
+                        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </select>
+                    <span class="caption">Su una voce d’entrata compaiono anche i suoi storni (restituzioni), con il segno meno.</span></label>
                 <button type="button" class="btn btn-primary btn-block" @click="showFilters = false">Mostra i movimenti</button>
             </div>
         </Sheet>
@@ -257,7 +264,7 @@ const label = 'block space-y-1.5 text-sm';
         </Sheet>
 
         <!-- Dettaglio di un movimento -->
-        <Sheet v-model="showDetail" :title="detail?.description || detail?.type_label || 'Movimento'" :description="detail ? `${detail.date} · ${detail.category}` : null">
+        <Sheet v-model="showDetail" :title="detail?.description || detail?.type_label || 'Movimento'" :description="detail ? `${detail.date} · ${detail.category}${detail.reversal ? ' (storno)' : ''}` : null">
             <template v-if="detail">
                 <p class="mb-4 text-3xl font-bold tabular-nums" :class="[kind(detail) === 'in' ? 'text-ok-ink' : '', detail.voided ? 'line-through' : '']">{{ detail.amount }}</p>
                 <dl class="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">

@@ -11,7 +11,6 @@ use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\Fruition;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -27,7 +26,7 @@ use Throwable;
 /**
  * Cancellare una singola iscrizione a un corso o una prenotazione a una data, decidendo la sorte degli incassi (dal plugin,
  * ActivityReset::delete_registration, passo R2). Il già fruito resta in prima nota così com'è; il resto si restituisce
- * (uscita «Restituzione quote» che punta all'incasso, stesso conto e modo) oppure si annulla (solo negli anni aperti e se la
+ * (storno dell'entrata sulla voce dell'incasso a cui punta, stesso conto e modo) oppure si annulla (solo negli anni aperti e se la
  * ricevuta non comprende altri incassi). Gli importi a favore aperti si restituiscono insieme; i mesi pagati nella moneta
  * interna seguono la regola della moneta (EnrollmentClosed). Un pagamento online aperto blocca.
  *
@@ -143,9 +142,8 @@ final readonly class RegistrationCancellation
         $today = now('Europe/Rome')->toDateString();
         $sum = ['refunds' => 0, 'refund_cents' => 0, 'voided' => 0, 'favor_cents' => 0, 'notified' => false];
         $who = $p['person'];
-        $category = $p['open'] !== [] && $mode === self::REFUND ? $this->ledger->namedCategory('Restituzione quote', CategoryKind::ActivityCost) : null;
         $lastFruited = null;
-        $this->connection()->transaction(function () use ($a, $booking, $personId, $p, $mode, $today, $category, $who, &$sum, &$lastFruited): void {
+        $this->connection()->transaction(function () use ($a, $booking, $personId, $p, $mode, $today, $who, &$sum, &$lastFruited): void {
             $openIds = array_column($p['open'], 'id');
             foreach ($this->incomes($a, $personId, $booking) as $m) {
                 if (! in_array($m['id'], $openIds, true)) {
@@ -154,11 +152,12 @@ final readonly class RegistrationCancellation
                     continue;
                 }
                 try {
-                    if ($mode === self::REFUND && $category !== null) {
+                    if ($mode === self::REFUND) {
                         $cents = $m['cents'] - $m['refunded'];
-                        $this->ledger->recordExpense(new Expense($today, $m['account_id'], $category, $cents, PaymentMethod::tryFrom($m['method']),
-                            mb_substr('Restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).' — iscrizione cancellata: '.$a->name.' ('.$who.')', 0, 255),
-                            $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id']));
+                        // Storno dell'entrata, sulla voce dell'incasso restituito (decisione del titolare 1/12/2026).
+                        $this->ledger->recordExpense(new Expense($today, $m['account_id'], $this->ledger->reversalCategory($m['id']), $cents, PaymentMethod::tryFrom($m['method']),
+                            mb_substr('Storno: restituzione di un incasso del '.date('d/m/Y', (int) strtotime($m['date'])).' — iscrizione cancellata: '.$a->name.' ('.$who.')', 0, 255),
+                            $m['payer_id'] ?? $m['person_id'], null, $m['vat_rate'], $a->id, false, $m['id'], reversal: true));
                         // La quota accantonata per il referente cade con l'incasso restituito (E5); annullato, esce da sola.
                         app(LessonFunds::class)->takeForIncomes([$m['id'] => $m['cents'] > 0 ? $cents / $m['cents'] : 1.0], 'iscrizione cancellata');
                         $sum['refunds']++;

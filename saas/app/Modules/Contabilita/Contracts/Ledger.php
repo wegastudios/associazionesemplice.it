@@ -48,7 +48,7 @@ interface Ledger
     public function assignActivity(string $transactionId, ?string $activityId): void;
 
     /**
-     * Entrate e uscite non stornate per attività.
+     * Entrate (al netto degli storni) e uscite (senza gli storni) non annullate per attività.
      *
      * @param  list<string>  $activityIds
      * @return array<string, array{income: int, expense: int}>
@@ -56,7 +56,7 @@ interface Ledger
     public function activityTotals(array $activityIds): array;
 
     /**
-     * Entrate e uscite non stornate delle attività, un blocco per ogni anno fiscale in cui cadono i movimenti.
+     * Entrate (al netto degli storni) e uscite (senza gli storni) non annullate delle attività, un blocco per ogni anno fiscale in cui cadono i movimenti.
      *
      * @param  list<string>  $activityIds
      * @return list<array{year: int, starts_on: string, ends_on: string, income: int, expense: int}>
@@ -80,9 +80,10 @@ interface Ledger
     public function activityIncomes(string $activityId, ?string $personId = null, ?array $transactionIds = null): array;
 
     /**
-     * Uscite non stornate di un'attività, con l'incasso che restituiscono (refund_of) se è una restituzione.
+     * Uscite non stornate di un'attività, con l'incasso che restituiscono (refund_of) se è una restituzione e se sono uno
+     * storno dell'entrata (reversal: restituzioni, anche senza un incasso preciso).
      *
-     * @return list<array{id: string, fiscal_year: int, cents: int, refund_of: string|null}>
+     * @return list<array{id: string, fiscal_year: int, cents: int, refund_of: string|null, reversal: bool}>
      */
     public function activityExpenses(string $activityId): array;
 
@@ -115,13 +116,26 @@ interface Ledger
     public function balances(): array;
 
     /**
-     * La categoria attiva con questo nome e questa natura; se manca si crea (come il plugin per «Restituzione quote»),
+     * La categoria attiva con questo nome e questa natura; se manca si crea,
      * nello stesso raggruppamento fiscale della prima categoria di quella natura.
      */
     public function namedCategory(string $name, CategoryKind $kind): string;
 
     /** Prima categoria attiva di quella natura (per esempio la quota associativa), o null. */
     public function categoryFor(CategoryKind $kind): ?string;
+
+    /**
+     * Voce dello storno di un incasso (decisione del titolare 1/12/2026, «storno dell'entrata»): la voce d'entrata
+     * dell'incasso; se non c'è più, «Contributo attività / corso» (creata se manca).
+     */
+    public function reversalCategory(string $incomeId): string;
+
+    /**
+     * Voce dello storno quando l'incasso restituito non è uno solo (lezioni annullate, mesi pagati in moneta): la voce
+     * dell'ultimo incasso della persona per l'attività nel mese «AAAA-MM» indicato, poi in generale; senza incassi,
+     * «Contributo attività / corso» (creata se manca).
+     */
+    public function reversalCategoryFor(string $activityId, ?string $personId, ?string $month = null): string;
 
     /** @return list<array{id: string, name: string}> conti aperti, nell'ordine scelto dall'associazione */
     public function openAccounts(): array;

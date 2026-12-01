@@ -9,7 +9,6 @@ use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -303,7 +302,10 @@ final readonly class LessonCreditService
         $this->audit->record('course.credit_makeup', 'app.activities', $a->id, ['date' => $c['lesson_date'], 'makeup' => null]);
     }
 
-    /** Restituzione in denaro: uscita in prima nota («Restituzione quote») e riga segnata, nella stessa transazione. */
+    /**
+     * Restituzione in denaro: storno dell'entrata in prima nota (sulla voce dell'ultimo incasso della persona per il corso,
+     * nel mese della lezione o in generale) e riga segnata, nella stessa transazione.
+     */
     public function refund(string $activityId, string $creditId, string $accountId, string $date, ?string $method): int
     {
         $a = $this->activities->find($activityId);
@@ -312,14 +314,14 @@ final readonly class LessonCreditService
         if ($cents <= 0) {
             throw new ActivityError('Non resta niente a favore per questa lezione.');
         }
-        $category = $this->ledger->namedCategory('Restituzione quote', CategoryKind::ActivityCost);
+        $category = $this->ledger->reversalCategoryFor($a->id, $c['person_id'], substr($c['lesson_date'], 0, 7));
         $name = $this->personName($c['person_id']);
 
         return $this->connection()->transaction(function () use ($a, $c, $cents, $accountId, $date, $method, $category, $name): int {
             $this->connection()->table('app.lesson_credits')->where('id', $c['id'])->lockForUpdate()->value('id');
             try {
                 $tx = $this->ledger->recordExpense(new Expense($date, $accountId, $category, $cents, $method !== null && $method !== '' ? PaymentMethod::from($method) : null,
-                    mb_substr('Restituzione: lezione annullata del '.date('d/m/Y', (int) strtotime($c['lesson_date'])).' di '.$a->name.' ('.$name.')', 0, 255), $c['person_id'], null, null, $a->id));
+                    mb_substr('Storno: lezione annullata del '.date('d/m/Y', (int) strtotime($c['lesson_date'])).' di '.$a->name.' ('.$name.')', 0, 255), $c['person_id'], null, null, $a->id, reversal: true));
             } catch (LedgerError $e) {
                 throw new ActivityError($e->getMessage(), 0, $e);
             }

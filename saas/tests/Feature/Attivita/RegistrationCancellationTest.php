@@ -49,13 +49,15 @@ it('l\'anteprima separa il mese già frequentato da quello da restituire', funct
     });
 });
 
-it('restituisci: uscita «Restituzione quote» che punta all\'incasso, iscrizione tolta, email', function (): void {
+it('restituisci: storno sulla voce dell\'incasso a cui punta, iscrizione tolta, email', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $april = DB::table('app.transactions')->where('competence_month', '2026-03')->value('id');
+        $april = DB::table('app.transactions')->where('competence_month', '2026-03')->first(['id', 'category_id']);
         $sum = app(RegistrationCancellation::class)->cancel($this->yoga->id, $this->anna->id, null, RegistrationCancellation::REFUND, true, null);
-        $refund = DB::table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->where('t.type', 'expense')->first(['t.amount_cents', 't.refund_of', 'c.name']);
+        $refund = DB::table('app.transactions')->where('type', 'expense')->first(['amount_cents', 'refund_of', 'category_id', 'reversal', 'description']);
         expect($sum['refunds'])->toBe(1)->and($sum['refund_cents'])->toBe(4000)
-            ->and($refund->amount_cents)->toBe(4000)->and($refund->refund_of)->toBe($april)->and($refund->name)->toBe('Restituzione quote')
+            ->and($refund->amount_cents)->toBe(4000)->and($refund->refund_of)->toBe($april->id)->and($refund->category_id)->toBe($april->category_id)
+            ->and($refund->reversal)->toBeTrue()->and($refund->description)->toStartWith('Storno: ')
+            ->and(DB::table('app.categories')->where('name', 'Restituzione quote')->exists())->toBeFalse()
             ->and(DB::table('app.enrollments')->where('person_id', $this->anna->id)->whereNotNull('cancelled_at')->exists())->toBeTrue()
             ->and(fn () => app(RegistrationCancellation::class)->preview($this->yoga->id, $this->anna->id))->toThrow(ActivityError::class);
         Notification::assertSentOnDemand(GroupBookingNotification::class, fn (GroupBookingNotification $n): bool => $n->subject === 'Iscrizione annullata: Yoga'
