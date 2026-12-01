@@ -34,7 +34,8 @@ $st_r1 = $st_rep();
 asem_ok( $st_fee === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT category_id FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $st_tx ) ), 'storno: l\'uscita sta sulla voce dell\'incasso restituito' );
 asem_ok( $st_r1['in'] === $st_r0['in'] - 1000 && $st_r1['out'] === $st_r0['out'] && $st_r1['res'] === $st_r0['res'] - 1000, 'storno: nel rendiconto l\'entrata è al netto, le uscite non cambiano (' . wp_json_encode( array( $st_r0, $st_r1 ) ) . ')' );
 asem_ok( ! empty( \AssociazioneSemplice\Statement::live( \AssociazioneSemplice\FiscalYears::current() )['net_of_reversals'] ), 'storno: il rendiconto dice che le entrate sono al netto degli storni' );
-$st_html = asem_render( array( \AssociazioneSemplice\Admin\LedgerPage::class, 'render' ), 'Storno: prova' );
+$st_pos  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE tx_date BETWEEN %s AND %s AND ( tx_date > %s OR ( tx_date = %s AND id > %d ) )', $st_from, $st_to, $st_day, $st_day, $st_tx ) ); // la pagina della prima nota con il movimento
+$st_html = asem_render( array( \AssociazioneSemplice\Admin\LedgerPage::class, 'render' ), 'Storno: prova', array( 'paged' => (string) ( intdiv( $st_pos, \AssociazioneSemplice\Admin\LedgerPage::PER_PAGE ) + 1 ) ) );
 asem_ok( false !== strpos( $st_html, '<span class="description">storno</span>' ), 'storno: in prima nota la riga dice «storno»' );
 $st_one = $st_led->record_expense( ActivityReset::reversal_args( $st_act, $st_p + 99999 ) + array( 'date' => $st_day, 'account_id' => (int) $st_cash['id'], 'method' => 'cash', 'amount_cents' => 100 ) );
 asem_ok( $st_fee === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT category_id FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $st_one ) ), 'storno: senza un incasso della persona si usa «Contributo attività / corso»' );
