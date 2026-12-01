@@ -7765,7 +7765,9 @@ asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Iscritti e 
 asem_render( array( Admin\IncomePage::class, 'render' ), 'asem-income-data' );
 asem_render( array( Admin\ExpensePage::class, 'render' ), 'Registra spesa' );
 asem_render( array( Admin\TransferPage::class, 'render' ), 'Registra giroconto' );
-asem_render( array( Admin\LedgerPage::class, 'render' ), 'Rimborso istruttrice' );
+$rb_tx  = (array) $wpdb->get_row( 'SELECT id, tx_date FROM ' . Db::t( 'transactions' ) . " WHERE description = 'Rimborso istruttrice'", ARRAY_A );
+$rb_pos = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE tx_date BETWEEN %s AND %s AND ( tx_date > %s OR ( tx_date = %s AND id > %d ) )', ...array_merge( \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::current() ), array( (string) $rb_tx['tx_date'], (string) $rb_tx['tx_date'], (int) $rb_tx['id'] ) ) ) ); // i movimenti più recenti: a inizio mese quelli del «primo del mese» hanno la stessa data e lo spingono avanti
+asem_render( array( Admin\LedgerPage::class, 'render' ), 'Rimborso istruttrice', array( 'paged' => (string) ( intdiv( $rb_pos, Admin\LedgerPage::PER_PAGE ) + 1 ) ) );
 asem_render( array( Admin\AccountsPage::class, 'render' ), 'Verifica saldo' );
 asem_render( array( Admin\ReportsPage::class, 'render' ), 'Saldi dei conti' );
 asem_render( array( Admin\ReportsPage::class, 'render' ), 'Soci iscritti', array( 'mode' => 'social' ) );
