@@ -52,3 +52,17 @@ asem_ok( -100 === $oz_bal() && false !== strpos( Overdraft::notice_html(), 'Cass
 $oz_l->record_receipt( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'lines' => array( array( 'category_id' => $oz_l->category_id_of_kind( 'other_income' ), 'amount_cents' => 100 ) ) ) ); // si rimette a zero per le prove dopo
 Overdraft::flush();
 delete_transient( Overdraft::KEY . '1' );
+
+// chi registra senza il permesso sui saldi: l'avviso dopo il salvataggio mostra comunque l'importo (titolare, 1/12/2026); la Bacheca no
+$oz_emp = \AssociazioneSemplice\Employees::create( array( 'first_name' => 'Sara', 'last_name' => 'Sottozero', 'email' => 'sara.sottozero@example.test' ) );
+\AssociazioneSemplice\Employees::set_denied( $oz_emp, array( \AssociazioneSemplice\EmployeeRules::FUNDS ) );
+wp_set_current_user( $oz_emp );
+$oz_l->record_expense( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'category_id' => $oz_l->category_id_of_kind( 'general_cost' ), 'amount_cents' => 100, 'description' => 'Spesa della dipendente' ) );
+Overdraft::flush();
+$oz_ne = Overdraft::notice_html();
+$oz_de = Overdraft::dashboard_html();
+asem_ok( false !== strpos( $oz_ne, esc_html( $oz_msg ) ) && false === strpos( $oz_de, esc_html( Money::format( -100 ) ) ), 'conto sotto zero: chi registra senza il permesso sui saldi vede l\'importo nell\'avviso, non in Bacheca (' . wp_strip_all_tags( $oz_ne ) . ')' );
+wp_set_current_user( 1 );
+$oz_l->record_receipt( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'lines' => array( array( 'category_id' => $oz_l->category_id_of_kind( 'other_income' ), 'amount_cents' => 100 ) ) ) );
+Overdraft::flush();
+delete_transient( Overdraft::KEY . $oz_emp );

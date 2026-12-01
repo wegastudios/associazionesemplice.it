@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  * Conto sotto zero: solo un avviso, mai un blocco (decisione del titolare, 1/12/2026, uguale al gestionale SaaS). Un'uscita, un giroconto in
  * uscita o un annullamento che lascia un conto sotto zero si registra sempre. A fine richiesta i conti toccati finiti sotto zero si ricordano per
  * chi ha registrato e l'avviso compare, chiudibile, sulla pagina successiva del pannello; in Bacheca resta una voce per ogni conto sotto zero
- * finché non torna a zero o sopra. L'importo lo vede solo chi ha il permesso sui saldi.
+ * finché non torna a zero o sopra. L'avviso dopo il salvataggio mostra sempre l'importo a chi ha registrato; in Bacheca solo a chi vede i saldi.
  */
 final class Overdraft {
 
@@ -57,12 +57,11 @@ final class Overdraft {
 		}
 	}
 
-	/** Il testo dell'avviso, con l'importo solo per chi vede i saldi. @param array<int,array{name:string,balance:int}> $neg */
+	/** Il testo dell'avviso dopo il salvataggio, con l'importo: chi ha appena registrato vede la conferma (titolare, 1/12/2026). @param array<int,array{name:string,balance:int}> $neg */
 	public static function message( array $neg ): string {
-		$amount = Employees::can( EmployeeRules::FUNDS );
-		$parts  = array();
+		$parts = array();
 		foreach ( $neg as $a ) {
-			$parts[] = '«' . $a['name'] . '»' . ( $amount ? ' (' . Money::format( $a['balance'] ) . ')' : '' );
+			$parts[] = '«' . $a['name'] . '» (' . Money::format( $a['balance'] ) . ')';
 		}
 		return ( 1 === count( $parts ) ? 'Il conto ' . $parts[0] . ' è sotto zero' : 'I conti ' . implode( ', ', $parts ) . ' sono sotto zero' ) . ': controlla se manca un incasso.';
 	}
