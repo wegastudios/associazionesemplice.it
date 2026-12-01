@@ -200,7 +200,7 @@ function stornoExport(object $test): array
 }
 
 /** Nell'associazione nuova: importa il CSV; esito dell'import, storni registrati, rendiconto 2026 e esiti di un secondo import. */
-function importLedgerCsv(string $csv): array
+function stornoImportCsv(string $csv): array
 {
     $path = (string) tempnam(sys_get_temp_dir(), 'pn');
     file_put_contents($path, $csv);
@@ -214,7 +214,7 @@ function importLedgerCsv(string $csv): array
 it('export e import in un\'associazione nuova: lo storno torna storno, stessi totali e stesso avanzo, e il secondo import è tutto doppioni', function (): void {
     [$csv, $statement] = $this->orgContext()->run($this->org->id, fn (): array => stornoExport($this));
     $copyOrg = $this->createOrg('Circolo Copia');
-    [$result, $reversals, $copy, $again] = $this->orgContext()->run($copyOrg->id, fn (): array => importLedgerCsv($csv));
+    [$result, $reversals, $copy, $again] = $this->orgContext()->run($copyOrg->id, fn (): array => stornoImportCsv($csv));
 
     expect($result['failed'])->toBe([])->and($result['expense'])->toBe(1)
         ->and($reversals)->toHaveCount(1)->and($reversals[0]->amount_cents)->toBe(4000)->and($reversals[0]->description)->toStartWith('Storno: ')->not->toStartWith('Storno: Storno: ')
@@ -229,7 +229,7 @@ it('un CSV esportato prima della colonna «Storno»: l\'uscita su una voce d\'en
     expect(end($rows[0]))->toBe('Storno');
     $old = Csv::build(array_slice($rows[0], 0, -1), array_map(static fn (array $r): array => array_slice($r, 0, -1), array_slice($rows, 1)));
     $copyOrg = $this->createOrg('Circolo Copia');
-    [$result, $reversals, $copy] = $this->orgContext()->run($copyOrg->id, fn (): array => importLedgerCsv($old));
+    [$result, $reversals, $copy] = $this->orgContext()->run($copyOrg->id, fn (): array => stornoImportCsv($old));
 
     expect($result['failed'])->toBe([])->and($reversals)->toHaveCount(1)
         ->and($copy['totals'])->toBe($statement['totals'])->and($copy['net_of_reversals'] ?? false)->toBeTrue();
