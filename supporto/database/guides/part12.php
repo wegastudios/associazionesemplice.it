@@ -657,6 +657,12 @@ Sotto il pulsante **Emetti il rendiconto definitivo** possono comparire alcuni a
 
 Se nell'anno hai accantonato quote per i rimborsi, sotto l'avanzo leggi anche la frase «Le uscite comprendono i fondi accantonati nell'anno (…)» con la nota per il commercialista, e la tabella **Fondi per anno fiscale**: le quote accantonate contano come uscite nell'anno in cui le accantoni, e il rimborso pagato non si conta una seconda volta. Quando chiudi l'anno, fondi e importi a favore aperti restano registrati con quell'anno; se riapri e richiudi, la registrazione si rifà.
 
+## Storni, conferma alla chiusura ed esportazione
+
+- **Entrate al netto degli storni.** Sotto le entrate leggi: «Le entrate sono al netto degli storni: restituzioni di quote e contributi già incassati.» Una restituzione (iscrizione cancellata, attività annullata, lezione annullata, mese in moneta reso in euro) si registra come «Storno: …» sulla stessa voce dell'incasso. Riduce l'entrata dell'anno in cui avviene e non compare tra le uscite. In prima nota e nella scheda del corso la riga dice «(storno)».
+- **Conferma alla chiusura.** Se nelle impostazioni di spese e fondi la chiusura con rimborsi non documentati è nella modalità che chiede conferma, accanto a **Chiudi l'anno** compare la conferma «Chiudo anche se qualcuno ha rimborsi non documentati.» Vedi [Spese documentate e fondi: attribuzione e quadratura](guida:gestionale-spese-documentate-e-fondi).
+- **Esportazione.** Il CSV della prima nota ha la colonna «Storno» e si reimporta.
+
 > Chiudi l'anno fiscale solo dopo aver controllato la prima nota e il rendiconto.
 MD,
     ],
