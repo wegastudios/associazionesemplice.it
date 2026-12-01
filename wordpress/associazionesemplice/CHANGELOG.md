@@ -3,7 +3,7 @@
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
 ## 1.3.45 – 2026-12-01
-- Altro: prima della prima lezione del mese, cancellando l'iscrizione o eliminando il corso, una lezione annullata già restituita non si restituisce di nuovo
+- Altro: cancellando un'iscrizione o eliminando un corso prima della prima lezione del mese, una lezione annullata già restituita non si restituisce una seconda volta.
 Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 ## 1.3.44 – 2026-12-01
