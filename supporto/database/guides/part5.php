@@ -304,6 +304,8 @@ MD,
 
 ## Anonimizzare una persona
 
+Da questa versione **Elimina persona** e **Anonimizza** fanno la stessa cosa: vedi [Eliminare una persona](guida:eliminare-una-persona).
+
 L'anonimizzazione toglie nome, contatti, codice fiscale, tessera e note, scollega (ed elimina, se è solo un socio) l'utente del sito e sostituisce il nome nelle descrizioni dei movimenti. **I movimenti contabili restano**, per l'obbligo di conservazione; le descrizioni dei movimenti di un anno fiscale chiuso non vengono riscritte.
 
 1. Apri la scheda della persona.
