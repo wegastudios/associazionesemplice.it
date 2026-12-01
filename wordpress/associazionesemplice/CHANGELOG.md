@@ -2,6 +2,15 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.44 – 2026-12-01
+- Sicurezza: «Elimina persona» cancella davvero i dati personali (nome, contatti, codice fiscale, indirizzo, note, accessi); i movimenti restano, e negli anni aperti il nome sparisce da tutte le descrizioni, anche dei movimenti intestati ad altri. Non si elimina chi ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future: il pannello dice cosa sistemare. Le persone eliminate con le versioni precedenti si anonimizzano da sole, un po' ogni notte.
+- Sicurezza: «Togli» un allegato di prima nota cancella davvero il file e il suo nome; resta la traccia. Anche gli allegati tolti in passato si ripuliscono da soli.
+- Altro: restituire una quota o un contributo già incassato è uno storno dell'entrata. In prima nota l'uscita va sulla stessa voce dell'incasso, con «Storno»; nel rendiconto la voce compare al netto. Le restituzioni già registrate negli anni aperti si spostano da sole; gli anni chiusi non cambiano.
+- Altro: l'iscrizione di un non socio non pagata nel termine libera il posto anche se la prima lezione del mese non è ancora tenuta.
+Da fare dopo l'aggiornamento:
+- Se usi il Pro, aggiorna anche quello.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.43 – 2026-11-30
 - Altro: eliminando un corso con «Annulla gli incassi», gli importi a favore (lezioni pagate e non tenute, comprese quelle annullate) si restituiscono come con «Restituisci».
 - Altro: nella cassa per più persone dell'area soci, un corso a lezioni lasciato senza importo propone il dovuto del mese (al netto delle lezioni annullate e di quanto già versato), non il prezzo di una lezione.
