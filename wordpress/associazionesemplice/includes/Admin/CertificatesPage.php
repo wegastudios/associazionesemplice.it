@@ -1,6 +1,7 @@
 <?php
 namespace AssociazioneSemplice\Admin;
 
+use AssociazioneSemplice\CertificateRetention;
 use AssociazioneSemplice\CertificateRules;
 use AssociazioneSemplice\Certificates;
 use AssociazioneSemplice\Db;
@@ -48,6 +49,9 @@ final class CertificatesPage {
 			echo '<a class="button" href="' . esc_url( Ui::url( 'asem-medical', array( 'filter' => $s ) ) ) . '">' . self::badge( $s ) . ' · ' . (int) $counts[ $s ] . '</a> '; // phpcs:ignore WordPress.Security.EscapeOutput -- html già protetto
 		}
 		echo '</p>';
+		if ( ! Certificates::limited() ) {
+			self::retention_notice();
+		}
 
 		$activities = array();
 		foreach ( Certificates::required_ids() as $id ) {
@@ -98,6 +102,31 @@ final class CertificatesPage {
 		Ui::footer();
 	}
 
+	/** Certificati che si cancellano entro 30 giorni (sostituiti o scaduti senza seguito), con «Tienilo ancora 12 mesi». */
+	private static function retention_notice(): void {
+		$list = CertificateRetention::candidates( Db::today(), CertificateRetention::NOTICE_DAYS );
+		if ( ! $list ) {
+			return;
+		}
+		$people = Plugin::people()->get_many( array_column( $list, 'person_id' ) );
+		echo '<div class="notice notice-info inline"><p><strong>' . esc_html( sprintf( 1 === count( $list ) ? Texts::t( '%d certificato si cancella entro 30 giorni' ) : Texts::t( '%d certificati si cancellano entro 30 giorni' ), count( $list ) ) ) . '</strong></p>'
+			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, 30 giorni dopo che ne è iniziato uno più recente, oppure %d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::months() ) ) . '</p>';
+		echo '<table class="widefat striped asem-rows"><thead><tr><th>' . esc_html( Texts::t( 'Persona' ) ) . '</th><th>' . esc_html( Texts::t( 'Tipo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scaduto il' ) ) . '</th><th>' . esc_html( Texts::t( 'Perché' ) ) . '</th><th>' . esc_html( Texts::t( 'Si cancella il' ) ) . '</th><th></th></tr></thead><tbody>';
+		foreach ( $list as $c ) {
+			$p = $people[ $c['person_id'] ] ?? null;
+			echo '<tr><td>' . esc_html( $p ? trim( $p['last_name'] . ' ' . $p['first_name'] ) : '—' ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Tipo' ) ) . '">' . esc_html( CertificateRules::kinds()[ $c['kind'] ] ?? $c['kind'] ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Scaduto il' ) ) . '">' . self::date( $c['expires_on'] ) . '</td>' // phpcs:ignore WordPress.Security.EscapeOutput -- html già protetto
+				. '<td data-label="' . esc_attr( Texts::t( 'Perché' ) ) . '">' . esc_html( CertificateRetention::REPLACED === $c['reason'] ? Texts::t( 'C\'è un certificato più recente' ) : Texts::t( 'Scaduto e non più richiesto' ) ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Si cancella il' ) ) . '">' . self::date( $c['due'] ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput -- html già protetto
+			Ui::form_open( 'asem_cert_keep', Ui::url( 'asem-medical' ), false, 'asem-inline' );
+			echo Ui::hidden( 'id', (int) $c['id'] ) . '<button class="button">' . esc_html( Texts::t( 'Tienilo ancora 12 mesi' ) ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput -- campo nascosto di Ui, testo del pulsante protetto
+			Ui::form_close();
+			echo '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
 	/** Impostazioni (amministratore): promemoria, giorni di preavviso, scadenza visibile al socio. */
 	private static function settings_card(): void {
 		echo '<div class="asem-card"><h2>Impostazioni</h2>';
@@ -106,7 +135,9 @@ final class CertificatesPage {
 			. '<tr><th>Promemoria automatici</th><td><label><input type="checkbox" name="cert_reminders" value="1"' . checked( ! empty( Settings::get( 'cert_reminders' ) ), true, false ) . '> manda un\'email al socio (o al suo tutore) quando il certificato sta per scadere o è scaduto da poco, e un\'unica email all\'indirizzo degli avvisi della segreteria con l\'elenco</label>'
 			. '<p class="description">Una sola volta per ogni certificato e tipo di avviso. Partono una volta al giorno, solo per gli iscritti alle attività che richiedono il certificato.</p></td></tr>'
 			. '<tr><th>Area soci</th><td><label><input type="checkbox" name="cert_show_member" value="1"' . checked( ! empty( Settings::get( 'cert_show_member' ) ), true, false ) . '> il socio vede nella sua area la scadenza del proprio certificato</label>'
-			. '<p class="description">Mostra solo tipo e scadenza, mai il file né il medico.</p></td></tr></table>'
+			. '<p class="description">Mostra solo tipo e scadenza, mai il file né il medico.</p></td></tr>'
+			. '<tr><th>Certificati scaduti</th><td><input type="number" name="cert_keep_months" min="1" max="120" style="width:80px" value="' . (int) CertificateRetention::months() . '"> mesi dopo la scadenza un certificato si cancella, con il suo file, se la persona non è più iscritta ad attività che lo chiedono.'
+			. '<p class="description">Un certificato sostituito da uno più recente si cancella 30 giorni dopo l\'inizio del nuovo. Trenta giorni prima compaiono in cima a questa pagina, dove puoi tenerli ancora 12 mesi.</p></td></tr></table>'
 			. '<p><button class="button button-primary">Salva</button></p>';
 		Ui::form_close();
 		echo '</div>';

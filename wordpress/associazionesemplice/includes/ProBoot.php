@@ -71,7 +71,7 @@ final class ProBoot {
 		'door_sales' => array( 'asem_walk_in' ),
 		'broadcasts' => array( 'asem_broadcast_send', 'asem_broadcast_test', 'asem_broadcast_retry' ),
 		'wallet'     => array( 'asem_save_wallet_apple', 'asem_save_wallet_google', 'asem_wallet_clear' ),
-		'medical'      => array( 'asem_cert_add', 'asem_cert_delete', 'asem_save_cert_settings' ),
+		'medical'      => array( 'asem_cert_add', 'asem_cert_delete', 'asem_cert_keep', 'asem_save_cert_settings' ),
 		'affiliations' => array( 'asem_aff_save', 'asem_aff_delete', 'asem_card_add', 'asem_card_update', 'asem_card_delete', 'asem_card_bulk', 'asem_save_aff_settings' ),
 		'budget'       => array( 'asem_budget_save', 'asem_budget_lines', 'asem_budget_copy', 'asem_budget_approve', 'asem_budget_reopen', 'asem_budget_delete' ),
 		'refunds'      => array( 'asem_refund_request', 'asem_refund_approve', 'asem_refund_reject', 'asem_refund_cancel', 'asem_refund_pay', 'asem_save_refund_settings', 'asem_front_refund', 'asem_front_refund_cancel' ),

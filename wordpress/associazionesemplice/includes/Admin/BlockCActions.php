@@ -20,6 +20,7 @@ final class BlockCActions {
 	const MAP = array(
 		'asem_cert_add'      => array( 'cert_add', 'medical', false ),
 		'asem_cert_delete'   => array( 'cert_delete', 'medical', false ),
+		'asem_cert_keep'     => array( 'cert_keep', 'medical', false ),
 		'asem_aff_save'      => array( 'aff_save', 'affiliations', false ),
 		'asem_aff_delete'    => array( 'aff_delete', 'affiliations', false ),
 		'asem_card_add'      => array( 'card_add', 'affiliations', false ),
@@ -62,12 +63,18 @@ final class BlockCActions {
 		return array( self::back( $p, 'asem-medical' ), 'Certificato eliminato.' );
 	}
 
+	public static function cert_keep( array $p ): array {
+		$until = \AssociazioneSemplice\CertificateRetention::keep( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-medical' ), 'Il certificato resta fino al ' . wp_date( 'd/m/Y', strtotime( $until ) ) . '.' );
+	}
+
 	public static function save_cert_settings( array $p ): array {
 		Settings::update(
 			array(
 				'cert_reminders'   => ! empty( $p['cert_reminders'] ) ? 1 : 0,
 				'cert_warn_days'   => ExpiryRules::warn_days( $p['cert_warn_days'] ?? 0 ),
 				'cert_show_member' => ! empty( $p['cert_show_member'] ) ? 1 : 0,
+				'cert_keep_months' => max( 1, min( 120, (int) ( $p['cert_keep_months'] ?? \AssociazioneSemplice\CertificateRetention::KEEP_MONTHS ) ) ),
 			)
 		);
 		return array( Ui::url( 'asem-medical' ), 'Impostazioni dei certificati medici salvate.' );
