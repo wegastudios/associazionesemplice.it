@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -1066,6 +1066,29 @@ case "$ACTION" in
       && echo "prova-area-soci: fatto (dettagli in $F)." \
       || { echo "prova-area-soci: non riuscita, dettagli in $F" >&2; exit 1; }
     prune_files prova-area-soci
+    ;;
+  prova-sottodominio)
+    # Solo produzione, su ordine del titolare (1/12/2026, «ssh»): il sottodominio dell'area soci dell'associazione di
+    # prova, prova-non-cliente.associazionesemplice.it, sulla cartella pubblica del gestionale, poi il certificato AutoSSL.
+    # Nome fisso: nessun altro sottodominio. Se esiste già non lo ricrea. Il dettaglio di cPanel va su file.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    command -v uapi >/dev/null 2>&1 || { echo "prova-sottodominio: uapi non disponibile su questo account: va fatto da cPanel." >&2; exit 1; }
+    F="$(newfile prova-sottodominio)"
+    DOCROOT="${BASE#"$HOME"/}/current/public"
+    if uapi --output=json DomainInfo list_domains >>"$F" 2>&1 && grep -q '"prova-non-cliente.associazionesemplice.it"' "$F"; then
+      echo "prova-sottodominio: il sottodominio esiste già."
+    else
+      ADD="$(uapi --output=json SubDomain addsubdomain domain=prova-non-cliente rootdomain=associazionesemplice.it dir="$DOCROOT" 2>&1 || true)"
+      printf '%s\n' "$ADD" >>"$F"
+      if printf '%s' "$ADD" | grep -q '"status":1'; then
+        echo "prova-sottodominio: creato su $DOCROOT."
+      else
+        echo "prova-sottodominio: cPanel non l'ha creato, dettagli in $F" >&2; exit 1
+      fi
+    fi
+    uapi --output=json SSL start_autossl_check >>"$F" 2>&1 && echo "prova-sottodominio: controllo AutoSSL avviato (il certificato arriva in alcuni minuti)." \
+      || echo "prova-sottodominio: AutoSSL non avviato da qui, dettagli in $F (parte comunque da solo nel giro notturno)."
+    prune_files prova-sottodominio
     ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.
