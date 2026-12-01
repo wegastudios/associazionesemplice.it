@@ -66,8 +66,14 @@ return [
     // «localhost»: i browser portano <slug>.localhost sul computer stesso.
     'members_domain' => env('SAAS_MEMBERS_DOMAIN', 'associazionesemplice.it'),
 
-    // Nomi che nessuna associazione vera può avere come indirizzo dell'area soci (sono indirizzi della piattaforma).
-    'reserved_slugs' => ['app', 'app-demo', 'demo', 'demosaas', 'wpdemo', 'www', 'mail', 'api', 'admin', 'staging', 'supporto', 'chiavi'],
+    // Nomi che nessuna associazione vera può avere come indirizzo dell'area soci: indirizzi della piattaforma e, con il
+    // sottodominio jolly *.associazionesemplice.it, quelli che cPanel e l'hosting hanno già come sottodomini espliciti
+    // (vincono sul jolly: un'associazione con quel nome non vedrebbe mai la sua area soci).
+    'reserved_slugs' => [
+        'app', 'app-demo', 'demo', 'demosaas', 'wpdemo', 'www', 'mail', 'api', 'admin', 'staging', 'supporto', 'chiavi',
+        'portale', 'test', 'webmail', 'cpanel', 'whm', 'webdisk', 'autodiscover', 'autoconfig', 'ftp', 'cpcalendars', 'cpcontacts',
+        'smtp', 'imap', 'pop', 'pop3', 'ns', 'ns1', 'ns2', 'mx', 'cpanelwebmail', 'webdav', 'dev', 'prova',
+    ],
 
     // Percorso dell'amministrazione della piattaforma (docs/PIATTAFORMA.md §4): `admin` qui; dietro il proxy del
     // portale sarà `saas/admin`, con `ASSET_URL` e `APP_URL` coerenti.
