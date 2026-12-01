@@ -745,14 +745,15 @@ final readonly class ActivityService implements Activities
     }
 
     /**
-     * Iscritti con la situazione dei contributi, attivi per primi.
+     * Iscritti con la situazione dei contributi, attivi per primi. Con $withDeleted anche le persone eliminate: serve solo a
+     * chiudere quello che resta loro a favore, anche dalla rete di sicurezza notturna, che le trova già eliminate.
      *
      * @return list<array{person_id: string, name: string, type: string, start_month: string, end_month: string|null, active: bool, fee: int, summary: Summary}>
      */
-    public function status(Activity $activity): array
+    public function status(Activity $activity, bool $withDeleted = false): array
     {
         $enrollments = Enrollment::query()->where('activity_id', $activity->id)->get();
-        $people = $this->people(array_values($enrollments->map(static fn (Enrollment $e): string => $e->person_id)->all()));
+        $people = $this->people(array_values($enrollments->map(static fn (Enrollment $e): string => $e->person_id)->all()), $withDeleted);
         $paid = $this->paidMap($activity->id);
         $out = [];
         foreach ($enrollments as $e) {
@@ -1012,13 +1013,17 @@ final readonly class ActivityService implements Activities
      * @param  list<string>  $ids
      * @return array<string, array{id: string, name: string, type: string}>
      */
-    private function people(array $ids): array
+    private function people(array $ids, bool $withDeleted = false): array
     {
         if ($ids === []) {
             return [];
         }
         $out = [];
-        foreach ($this->connection()->table('app.people')->whereIn('id', $ids)->whereNull('deleted_at')->get(['id', 'first_name', 'last_name', 'type']) as $p) {
+        $query = $this->connection()->table('app.people')->whereIn('id', $ids);
+        if (! $withDeleted) {
+            $query->whereNull('deleted_at');
+        }
+        foreach ($query->get(['id', 'first_name', 'last_name', 'type']) as $p) {
             if (is_string($p->id ?? null) && is_string($p->type ?? null)) {
                 $out[$p->id] = ['id' => $p->id, 'name' => trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : '')), 'type' => $p->type];
             }

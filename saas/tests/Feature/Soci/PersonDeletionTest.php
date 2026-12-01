@@ -208,6 +208,80 @@ it('chiude gli importi a favore aperti dei corsi con la nota del plugin', functi
     });
 });
 
+it('la rete di sicurezza notturna chiude anche gli importi a favore di chi era già eliminato', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-02 09:00:00'));
+    $this->orgContext()->run($this->org->id, function (): void {
+        $cash = Account::query()->sole()->id;
+        $yoga = app(ActivityService::class)->save(null, ['name' => 'Yoga', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'lessons', 'fee_cents' => 1000, 'weekdays' => [1, 3]]);
+        app(MembershipService::class)->renewWithPayment($this->anna->id, $cash, 3000);
+        app(ActivityService::class)->enroll($yoga->id, $this->anna->id, '2026-03');
+        app(ActivityService::class)->collect($yoga->id, $this->anna->id, $cash, '2026-03-02', ['2026-03'], 9000);
+        app(LessonExceptionService::class)->cancel($yoga->id, '2026-03-11', false, null, false, null);
+        app(ActivityService::class)->unenroll($yoga->id, $this->anna->id, '2026-03');
+        // Eliminata senza passare dall'anonimizzazione (un errore, un'importazione): resta con i dati fino alla notte.
+        Person::query()->findOrFail($this->anna->id)->delete();
+        expect(DB::table('app.lesson_credits')->where('person_id', $this->anna->id)->value('closed_at'))->toBeNull();
+    });
+
+    $this->artisan('saas:people:purge')->assertSuccessful();
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        $credit = DB::table('app.lesson_credits')->where('person_id', $this->anna->id)->first();
+        expect($credit->note)->toBe('dati della persona cancellati')->and($credit->closed_at)->not->toBeNull()->and((int) $credit->expired_cents)->toBe(1000)
+            ->and(DB::table('app.people')->where('id', $this->anna->id)->value('anonymized_at'))->not->toBeNull();
+    });
+});
+
+it('chiude come rifiutate le richieste di iscrizione in attesa, sue e fatte da lei per altri; quelle decise restano', function (): void {
+    $orgId = $this->org->id;
+    [$mine, $forBruno, $approved, $other] = $this->orgContext()->run($orgId, function () use ($orgId): array {
+        $yoga = app(ActivityService::class)->save(null, ['name' => 'Yoga', 'kind' => 'course', 'billing' => 'monthly', 'fee_cents' => 3000, 'weekdays' => [1]]);
+        $pilates = app(ActivityService::class)->save(null, ['name' => 'Pilates', 'kind' => 'course', 'billing' => 'monthly', 'fee_cents' => 3000, 'weekdays' => [2]]);
+        $bruno = Person::create(['first_name' => 'Bruno', 'last_name' => 'Neri']);
+        $carla = Person::create(['first_name' => 'Carla', 'last_name' => 'Gialli']);
+        $ids = [(string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7()];
+        DB::table('app.enrollment_requests')->insert([
+            ['org_id' => $orgId, 'id' => $ids[0], 'activity_id' => $yoga->id, 'person_id' => $this->anna->id, 'booked_by' => null, 'status' => 'waiting', 'decided_at' => null],
+            ['org_id' => $orgId, 'id' => $ids[1], 'activity_id' => $yoga->id, 'person_id' => $bruno->id, 'booked_by' => $this->anna->id, 'status' => 'waiting', 'decided_at' => null],
+            ['org_id' => $orgId, 'id' => $ids[2], 'activity_id' => $pilates->id, 'person_id' => $this->anna->id, 'booked_by' => null, 'status' => 'approved', 'decided_at' => now()],
+            ['org_id' => $orgId, 'id' => $ids[3], 'activity_id' => $yoga->id, 'person_id' => $carla->id, 'booked_by' => null, 'status' => 'waiting', 'decided_at' => null],
+        ]);
+
+        return $ids;
+    });
+
+    $this->orgContext()->run($orgId, fn () => app(PersonDeletion::class)->delete($this->anna->id));
+
+    $this->orgContext()->run($orgId, function () use ($mine, $forBruno, $approved, $other): void {
+        $status = static fn (string $id): mixed => DB::table('app.enrollment_requests')->where('id', $id)->value('status');
+        expect($status($mine))->toBe('rejected')->and($status($forBruno))->toBe('rejected')
+            ->and($status($approved))->toBe('approved')->and($status($other))->toBe('waiting')
+            ->and(DB::table('app.enrollment_requests')->where('id', $mine)->value('decided_at'))->not->toBeNull()
+            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toBe(['requests' => 2, 'payer' => 0]);
+    });
+});
+
+it('toglie il «pagato da» dei corsi: i mesi li paga di nuovo la persona iscritta', function (): void {
+    $orgId = $this->org->id;
+    [$bruno, $yoga] = $this->orgContext()->run($orgId, function (): array {
+        $yoga = app(ActivityService::class)->save(null, ['name' => 'Yoga', 'kind' => 'course', 'billing' => 'monthly', 'fee_cents' => 3000, 'weekdays' => [1]]);
+        $bruno = Person::create(['first_name' => 'Bruno', 'last_name' => 'Neri']);
+        app(ActivityService::class)->enroll($yoga->id, $bruno->id, '2026-11');
+        DB::table('app.enrollments')->where('activity_id', $yoga->id)->where('person_id', $bruno->id)->update(['paid_by' => $this->anna->id, 'paid_by_until' => '2026-11']);
+
+        return [$bruno, $yoga];
+    });
+
+    $this->orgContext()->run($orgId, fn () => app(PersonDeletion::class)->delete($this->anna->id));
+
+    $this->orgContext()->run($orgId, function () use ($bruno, $yoga): void {
+        $row = DB::table('app.enrollments')->where('activity_id', $yoga->id)->where('person_id', $bruno->id)->first();
+        expect($row->paid_by)->toBeNull()->and($row->paid_by_until)->toBeNull()
+            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toBe(['requests' => 0, 'payer' => 1]);
+    });
+});
+
 it('avvisa che il libro soci degli anni chiusi resta', function (): void {
     $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00'));
     $message = $this->orgContext()->run($this->org->id, function (): string {

@@ -19,6 +19,7 @@ use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseRequestService;
+use App\Modules\Attivita\Services\ForgetDeletedPerson;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonCreditYear;
@@ -65,6 +66,8 @@ final class AttivitaServiceProvider extends ServiceProvider
         Event::listen(FiscalYearReopened::class, [LessonCreditYear::class, 'supersede']);
         // Persona eliminata: quello che ha ancora a favore nei corsi si chiude.
         Event::listen(PersonDeleted::class, [LessonCreditService::class, 'onPersonDeleted']);
+        // Persona eliminata: richieste di iscrizione in attesa chiuse e «pagato da» dei corsi tolto.
+        Event::listen(PersonDeleted::class, [ForgetDeletedPerson::class, 'handle']);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendCreditNoticesCommand::class]);
