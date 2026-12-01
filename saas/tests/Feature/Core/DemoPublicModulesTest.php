@@ -42,8 +42,13 @@ it('nessuna rotta dei moduli pubblici ha un controllo che riceve file', function
             $sources .= (string) file_get_contents($file);
         }
     }
+    // Eccezione: lo scontrino del rimborso spese (E8b, dal plugin) lo carica solo un volontario entrato nell'area soci,
+    // cifrato come i certificati; nella demo lo ferma comunque DemoFileBarrier (prova qui sotto) e il controller lo rifiuta.
+    $uploads = ['MemberRefundsController.php'];
     foreach (glob(base_path('app/Modules/AreaSoci/Http/Controllers/*.php')) ?: [] as $file) {
-        $sources .= (string) file_get_contents($file);
+        if (! in_array(basename($file), $uploads, true)) {
+            $sources .= (string) file_get_contents($file);
+        }
     }
 
     expect($sources)->not->toContain('request->file(')->not->toContain('hasFile(')->not->toContain('allFiles')->not->toContain('UploadedFile');

@@ -3206,10 +3206,18 @@ asem_ok( false !== strpos( (string) asem_throws( function () use ( $add_att, $tx
 $_FILES = array();
 asem_ok( null !== asem_throws( function () use ( $add_att, $tx ) { $add_att->invoke( null, array( 'transaction_id' => $tx ) ); } ), 'nessun file scelto: messaggio di errore' );
 
-// rimozione: sparisce dall'elenco ma non dal disco né dal registro
-$rm_id = (int) $att[1]['id'];
+// rimozione: sparisce dall'elenco e il file si cancella davvero; resta la traccia (data, chi, dimensione, impronta) e il registro
+$rm_id   = (int) $att[1]['id'];
+$rm_path = Attachments::path_of( Attachments::get( $rm_id ) );
+$rm_sha  = (string) Attachments::get( $rm_id )['sha256'];
 $rm_att->invoke( null, array( 'id' => $rm_id ) );
-asem_ok( 2 === count( Attachments::list_for( $tx ) ) && null !== Attachments::get( $rm_id )['removed_at'] && is_file( Attachments::path_of( Attachments::get( $rm_id ) ) ), 'allegato tolto dall\'elenco: il file resta sul disco' );
+$rm_row  = Attachments::get( $rm_id );
+asem_ok( 2 === count( Attachments::list_for( $tx ) ) && null !== $rm_row['removed_at'] && ! is_file( $rm_path ) && '' === $rm_row['stored_name'] && Attachments::REMOVED_NAME === $rm_row['original_name'] && $rm_sha === $rm_row['sha256'] && (int) $rm_row['size_bytes'] > 0, 'allegato tolto: file cancellato e nome tolto, resta la traccia con dimensione e impronta' );
+// tolto con una versione vecchia (file ancora sul disco): la spazzata giornaliera lo ripulisce
+file_put_contents( $rm_path, 'file rimasto' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+$wpdb->update( Db::t( 'attachments' ), array( 'stored_name' => basename( $rm_path ), 'original_name' => 'scontrino-vecchio.pdf' ), array( 'id' => $rm_id ) );
+asem_ok( Attachments::purge_removed() >= 1 && ! is_file( $rm_path ) && '' === Attachments::get( $rm_id )['stored_name'] && Attachments::REMOVED_NAME === Attachments::get( $rm_id )['original_name'] && 0 === Attachments::purge_removed(), 'allegato tolto in passato: la spazzata cancella file e nome, una volta sola' );
+asem_ok( isset( Plugin::jobs()['asem_purge_removed_attachments'] ), 'allegati tolti: la spazzata è tra i lavori giornalieri' );
 asem_ok( null !== asem_throws( function () use ( $rm_att, $rm_id ) { $rm_att->invoke( null, array( 'id' => $rm_id ) ); } ), 'allegato già tolto: nessuna seconda rimozione' );
 
 // movimento annullato: non si allega
@@ -14762,6 +14770,7 @@ require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonim
 require __DIR__ . '/smoke_certificati_conservazione.php'; // certificati medici: sostituiti dopo 30 giorni, scaduti senza seguito dopo 12 mesi, avviso e «Tienilo»
 require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
+require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

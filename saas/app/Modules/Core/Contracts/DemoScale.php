@@ -73,6 +73,7 @@ final class DemoScale
         'activities_extra' => 30,     // attività
         'resources_extra' => 20,      // risorse prenotabili
         'funds_extra' => 60,          // fondi per i rimborsi e loro voci
+        'refunds_extra' => 60,        // richieste di rimborso dei volontari
         'storage_mb' => 300,          // spazio totale dei file dell'associazione
     ];
 

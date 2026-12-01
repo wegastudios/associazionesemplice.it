@@ -123,8 +123,9 @@ const saveSettings = () => conf.post('/gestionale/rimborsi/impostazioni', { pres
                     <label v-else class="space-y-1"><span class="block font-semibold">Chilometri</span><input v-model="create.km" type="number" min="1" :class="field" class="w-28" />
                         <span class="block text-xs text-muted">Solo per il rimborso chilometrico: {{ kmRate }} al chilometro, l'importo si calcola da solo.</span></label>
                     <label class="space-y-1"><span class="block font-semibold">Giustificativo</span>
-                        <input ref="fileInput" type="file" accept="image/*,application/pdf" @input="create.file = $event.target.files[0] ?? null" />
-                        <span class="block text-xs text-muted">Obbligatorio per le spese documentate.</span></label>
+                        <input ref="fileInput" type="file" accept="image/*,application/pdf" :disabled="$page.props.demo_uploads_off" @input="create.file = $event.target.files[0] ?? null" />
+                        <span class="block text-xs text-muted">Obbligatorio per le spese documentate.</span>
+                        <span v-if="$page.props.demo_uploads_off" class="block text-xs font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</span></label>
                     <p v-if="Object.keys(create.errors).length" class="font-semibold text-danger sm:col-span-2" role="alert">{{ Object.values(create.errors)[0] }}</p>
                     <div class="sm:col-span-2"><button type="submit" class="btn btn-primary" :disabled="create.processing">Registra la richiesta</button></div>
                 </form>

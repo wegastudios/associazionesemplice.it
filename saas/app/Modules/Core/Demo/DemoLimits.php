@@ -46,7 +46,7 @@ final class DemoLimits
             'gestionale/prima-nota/incassi', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
             'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
             'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
-            'gestionale/attivita/*/a-favore/*/restituisci', 'gestionale/fondi/*/liquida',
+            'gestionale/attivita/*/a-favore/*/restituisci', 'gestionale/fondi/*/liquida', 'gestionale/rimborsi/*/paga',
         ]],
         'receipts' => ['tables' => ['app.receipts'], 'paths' => [
             'gestionale/prima-nota/incassi', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
@@ -62,6 +62,8 @@ final class DemoLimits
         'funds' => ['tables' => ['app.funds', 'app.fund_entries'], 'paths' => [
             'gestionale/fondi', 'gestionale/fondi/*/accantona', 'gestionale/fondi/*/libera', 'gestionale/fondi/*/converti', 'gestionale/fondi/*/accredita',
         ]],
+        // Rimborsi ai volontari (E8b): richieste dalla segreteria e dall'area soci.
+        'refunds' => ['tables' => ['app.volunteer_refunds'], 'paths' => ['gestionale/rimborsi', 'area/rimborsi']],
     ];
 
     /**

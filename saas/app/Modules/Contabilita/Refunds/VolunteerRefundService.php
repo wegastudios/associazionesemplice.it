@@ -15,6 +15,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
+use App\Modules\Contabilita\Contracts\VolunteerRefunds;
 use App\Modules\Contabilita\Models\VolunteerRefund;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Core\Contracts\OrgContext;
@@ -39,9 +40,14 @@ use Throwable;
  * blocco della persona, alla richiesta e di nuovo all'approvazione. Il giustificativo è cifrato come i certificati medici
  * e ogni download finisce nel registro delle azioni. Le regole pure stanno in {@see RefundRules}.
  *
+ * Dall'area soci (passo E8b, {@see VolunteerRefunds}) il volontario chiede, ritira e scarica il proprio giustificativo;
+ * approvazione, rifiuto e pagamento gli arrivano per email ({@see RefundNotices}).
+ *
  * @phpstan-type Refund array{id: string, number: int, person_id: string, person: string, person_email: string|null, kind: string, expense_date: string, description: string, activity_id: string|null, km: int|null, amount_cents: int, status: string, has_file: bool, decided_on: string|null, reject_reason: string|null, paid_on: string|null, account_id: string|null, tx_id: string|null, created_at: string}
+ *
+ * @phpstan-import-type MemberRefund from VolunteerRefunds
  */
-final readonly class VolunteerRefundService
+final readonly class VolunteerRefundService implements VolunteerRefunds
 {
     /** Tariffa al chilometro in centesimi (0 = niente rimborso chilometrico). */
     public const KM_RATE = 'contabilita.refund_km_rate_cents';
@@ -67,6 +73,7 @@ final readonly class VolunteerRefundService
         private OrgSettings $settings,
         private EncryptedFiles $files,
         private StorageQuota $quota,
+        private RefundNotices $notices,
     ) {}
 
     public function enabled(): bool
@@ -101,9 +108,10 @@ final readonly class VolunteerRefundService
      *
      * @param  string|null  $amount  l'importo scritto (non per il chilometrico)
      * @param  int|null  $km  i chilometri (solo per il chilometrico)
+     * @param  bool  $byMember  chiesta dal volontario dall'area soci: nessun operatore in requested_by
      * @return array{id: string, number: int}
      */
-    public function request(string $personId, string $kind, string $expenseDate, string $description, ?string $amount, ?int $km, ?UploadedFile $file): array
+    public function request(string $personId, string $kind, string $expenseDate, string $description, ?string $amount, ?int $km, ?UploadedFile $file, bool $byMember = false): array
     {
         $person = Str::isUuid($personId) ? $this->connection()->table('app.people')->where('id', $personId)->first(['type', 'anonymized_at']) : null;
         $type = $person === null ? null : ($person->type ?? null);
@@ -143,7 +151,7 @@ final readonly class VolunteerRefundService
         $orgId = $this->context->require()->id;
         $stored = $file === null ? null : $this->store($orgId, $file);
         try {
-            $refund = $this->connection()->transaction(function () use ($personId, $kind, $expenseDate, $description, $cents, $km, $stored): VolunteerRefund {
+            $refund = $this->connection()->transaction(function () use ($personId, $kind, $expenseDate, $description, $cents, $km, $stored, $byMember): VolunteerRefund {
                 // Totali, controllo e inserimento sotto lo stesso blocco per persona: il limite vale anche con più richieste insieme.
                 $this->lockPerson($personId);
                 if ($kind === RefundRules::SELFCERT) {
@@ -156,7 +164,7 @@ final readonly class VolunteerRefundService
                 $number = $this->nextNumber();
                 $refund = new VolunteerRefund([
                     'number' => $number, 'person_id' => $personId, 'kind' => $kind, 'expense_date' => $expenseDate, 'description' => $description,
-                    'km' => $km, 'amount_cents' => $cents, 'status' => RefundRules::REQUESTED, 'requested_by' => $this->userId(),
+                    'km' => $km, 'amount_cents' => $cents, 'status' => RefundRules::REQUESTED, 'requested_by' => $byMember ? null : $this->userId(),
                     'file_path' => $stored?->path, 'file_name' => $stored?->originalName, 'file_mime' => $stored?->mime, 'file_size' => $stored?->size, 'file_sha256' => $stored?->sha256,
                 ]);
                 $refund->save();
@@ -255,6 +263,72 @@ final readonly class VolunteerRefundService
         return $out;
     }
 
+    // ---------- Area soci (E8b) ----------
+
+    public function availableTo(string $personId): bool
+    {
+        if (! $this->enabled() || ! Str::isUuid($personId)) {
+            return false;
+        }
+        $p = $this->connection()->table('app.people')->where('id', $personId)->whereNull('deleted_at')->first(['type', 'anonymized_at']);
+
+        return $p !== null && ($p->type ?? null) === MemberType::Volunteer->value && ($p->anonymized_at ?? null) === null;
+    }
+
+    public function memberKinds(): array
+    {
+        return RefundRules::availableKinds($this->kmRate());
+    }
+
+    public function mine(string $personId): array
+    {
+        if (! Str::isUuid($personId)) {
+            return [];
+        }
+        $kinds = RefundRules::kinds();
+        $labels = RefundRules::statuses();
+        $out = [];
+        foreach ($this->base()->where('r.person_id', $personId)->orderByDesc('r.created_at')->orderByDesc('r.number')->limit(self::LIMIT)->get(self::COLUMNS) as $row) {
+            $r = self::row(get_object_vars($row));
+            $out[] = [
+                'id' => $r['id'], 'number' => $r['number'], 'kind' => $r['kind'], 'kind_label' => $kinds[$r['kind']] ?? '', 'expense_date' => $r['expense_date'],
+                'description' => $r['description'], 'km' => $r['km'], 'amount_cents' => $r['amount_cents'], 'status' => $r['status'], 'status_label' => $labels[$r['status']] ?? '',
+                'reject_reason' => $r['reject_reason'], 'has_file' => $r['has_file'], 'can_withdraw' => $r['status'] === RefundRules::REQUESTED,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function requestAsMember(string $personId, string $kind, string $expenseDate, string $description, ?string $amount, ?int $km, ?UploadedFile $file): array
+    {
+        if (! $this->availableTo($personId)) {
+            throw new LedgerError(self::VOLUNTEERS_ONLY);
+        }
+
+        return $this->request($personId, $kind, $expenseDate, $description, $amount, $km, $file, true);
+    }
+
+    public function withdraw(string $refundId, string $personId): void
+    {
+        // Prima di tutto la proprietà: a chi non è suo non si dice nemmeno in che stato è.
+        $owner = Str::isUuid($refundId) ? $this->connection()->table('app.volunteer_refunds')->where('id', $refundId)->value('person_id') : null;
+        if ($owner !== $personId) {
+            throw new LedgerError('Puoi ritirare solo le tue richieste.');
+        }
+        $this->cancel($refundId, $personId);
+    }
+
+    public function memberFile(string $refundId, string $personId): StreamedResponse
+    {
+        $owner = Str::isUuid($refundId) ? $this->connection()->table('app.volunteer_refunds')->where('id', $refundId)->value('person_id') : null;
+        if ($owner !== $personId) {
+            throw new LedgerError('File non trovato.');
+        }
+
+        return $this->download($refundId);
+    }
+
     private function base(): Builder
     {
         return $this->connection()->table('app.volunteer_refunds as r')
@@ -285,7 +359,7 @@ final readonly class VolunteerRefundService
 
     public function approve(string $id, ?string $operatorEmail): void
     {
-        $this->connection()->transaction(function () use ($id, $operatorEmail): void {
+        $r = $this->connection()->transaction(function () use ($id, $operatorEmail): array {
             $r = $this->locked($id, RefundRules::APPROVED, true);
             $this->guardSelf($r, $operatorEmail);
             if ($r['kind'] === RefundRules::SELFCERT) {
@@ -298,7 +372,21 @@ final readonly class VolunteerRefundService
             }
             $this->update($r['id'], ['status' => RefundRules::APPROVED, 'decided_by' => $this->userId(), 'decided_on' => $this->today(), 'reject_reason' => null]);
             $this->audit->record('refund.approved', 'app.volunteer_refunds', $r['id'], ['number' => $r['number']] + $this->emails($r, $operatorEmail));
+
+            return $r;
         });
+        $this->notices->send(RefundNotices::APPROVED, $r['id'], $r['person_id'], 'Rimborso approvato',
+            'la tua richiesta di rimborso '.self::summary($r).' è stata approvata. La segreteria ti pagherà il rimborso.');
+    }
+
+    /**
+     * «Spese di trasporto» del 05/03/2026, 8,00 € (come nel plugin).
+     *
+     * @param  Refund  $r
+     */
+    private static function summary(array $r): string
+    {
+        return '«'.$r['description'].'» del '.date('d/m/Y', (int) strtotime($r['expense_date'])).', '.Money::format($r['amount_cents']);
     }
 
     public function reject(string $id, string $reason, ?string $operatorEmail): void
@@ -307,12 +395,16 @@ final readonly class VolunteerRefundService
         if ($reason === '') {
             throw new LedgerError('Scrivi il motivo del rifiuto.');
         }
-        $this->connection()->transaction(function () use ($id, $reason, $operatorEmail): void {
+        $r = $this->connection()->transaction(function () use ($id, $reason, $operatorEmail): array {
             $r = $this->locked($id, RefundRules::REJECTED);
             $this->guardSelf($r, $operatorEmail);
             $this->update($r['id'], ['status' => RefundRules::REJECTED, 'decided_by' => $this->userId(), 'decided_on' => $this->today(), 'reject_reason' => $reason]);
             $this->audit->record('refund.rejected', 'app.volunteer_refunds', $r['id'], ['number' => $r['number']] + $this->emails($r, $operatorEmail));
+
+            return $r;
         });
+        $this->notices->send(RefundNotices::REJECTED, $r['id'], $r['person_id'], 'Rimborso rifiutato',
+            'la tua richiesta di rimborso '.self::summary($r).' è stata rifiutata. Motivo: '.$reason);
     }
 
     /**
@@ -351,7 +443,7 @@ final readonly class VolunteerRefundService
             throw new LedgerError('Conto non trovato.');
         }
 
-        return $this->connection()->transaction(function () use ($id, $accountId, $date, $operatorEmail): string {
+        [$tx, $r] = $this->connection()->transaction(function () use ($id, $accountId, $date, $operatorEmail): array {
             $r = $this->locked($id, RefundRules::PAID);
             $this->guardSelf($r, $operatorEmail);
             $category = $this->ledger->categoryFor(CategoryKind::MemberReimbursement)
@@ -361,8 +453,12 @@ final readonly class VolunteerRefundService
             $this->update($r['id'], ['status' => RefundRules::PAID, 'paid_on' => $date, 'paid_by' => $this->userId(), 'account_id' => $accountId, 'tx_id' => $tx]);
             $this->audit->record('refund.paid', 'app.volunteer_refunds', $r['id'], ['number' => $r['number'], 'tx' => $tx, 'cents' => $r['amount_cents']] + $this->emails($r, $operatorEmail));
 
-            return $tx;
+            return [$tx, $r];
         });
+        $this->notices->send(RefundNotices::PAID, $r['id'], $r['person_id'], 'Rimborso pagato',
+            'il rimborso '.self::summary($r).' è stato pagato il '.date('d/m/Y', (int) strtotime($date)).'.');
+
+        return $tx;
     }
 
     /**

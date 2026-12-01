@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
+use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
@@ -70,6 +71,11 @@ $memberArea = function (): void {
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
+        // Rimborsi spese dei volontari (E8b): spenti con SAAS_VOLUNTEER_REFUNDS (404).
+        Route::get('/rimborsi', [MemberRefundsController::class, 'index'])->name('member.refunds');
+        Route::post('/rimborsi', [MemberRefundsController::class, 'store'])->middleware('throttle:member-book')->name('member.refunds.store');
+        Route::post('/rimborsi/{refund}/ritira', [MemberRefundsController::class, 'withdraw'])->whereUuid('refund')->middleware('throttle:member-cancel')->name('member.refunds.withdraw');
+        Route::get('/rimborsi/{refund}/file', [MemberRefundsController::class, 'file'])->whereUuid('refund')->middleware('throttle:member-receipt')->name('member.refunds.file');
         Route::get('/crediti/qr/{code}', [MemberChargeController::class, 'show'])->where('code', '[a-f0-9]{24}')->name('member.charge');
         Route::post('/crediti/qr/{code}', [MemberChargeController::class, 'pay'])->where('code', '[a-f0-9]{24}')->middleware('throttle:member-book')->name('member.charge.pay');
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
