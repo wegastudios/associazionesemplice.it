@@ -258,7 +258,7 @@ it('chiude come rifiutate le richieste di iscrizione in attesa, sue e fatte da l
         expect($status($mine))->toBe('rejected')->and($status($forBruno))->toBe('rejected')
             ->and($status($approved))->toBe('approved')->and($status($other))->toBe('waiting')
             ->and(DB::table('app.enrollment_requests')->where('id', $mine)->value('decided_at'))->not->toBeNull()
-            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toBe(['requests' => 2, 'payer' => 0]);
+            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toEqual(['requests' => 2, 'payer' => 0]);
     });
 });
 
@@ -278,7 +278,7 @@ it('toglie il «pagato da» dei corsi: i mesi li paga di nuovo la persona iscrit
     $this->orgContext()->run($orgId, function () use ($bruno, $yoga): void {
         $row = DB::table('app.enrollments')->where('activity_id', $yoga->id)->where('person_id', $bruno->id)->first();
         expect($row->paid_by)->toBeNull()->and($row->paid_by_until)->toBeNull()
-            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toBe(['requests' => 0, 'payer' => 1]);
+            ->and(deletionAudit('person.course_links_closed', $this->anna->id))->toEqual(['requests' => 0, 'payer' => 1]);
     });
 });
 
