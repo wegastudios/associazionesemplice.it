@@ -66,6 +66,7 @@ final class DashboardPage {
 				echo wp_kses( Dismiss::html( 'backup', 'warning', ( $bk ? 'L\'ultima copia di sicurezza dei dati risale a più di 30 giorni fa.' : 'Non hai ancora scaricato una copia di sicurezza dei dati.' ) . ' <a href="' . esc_url( Ui::url( 'asem-backup' ) ) . '">Scaricala ora</a>.', 14 ), Html::allowed() );
 			}
 		}
+		echo wp_kses( \AssociazioneSemplice\Overdraft::dashboard_html(), Html::allowed() ); // conti sotto zero: restano finché non tornano a zero o sopra
 		PrivateFolderPanel::alerts(); // cartella dei file riservati: percorso non utilizzabile o raggiungibile da internet (solo amministratori)
 		echo wp_kses( \AssociazioneSemplice\DbEngine::alerts_html(), Html::allowed() ); // tabelle senza transazioni (non InnoDB): solo amministratori, legge l'esito ricordato
 		FileCryptPanel::cert_alerts(); // cifratura automatica dei certificati medici già caricati: partita, in corso, finita o ferma (solo amministratori)

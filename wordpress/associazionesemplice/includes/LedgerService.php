@@ -467,6 +467,9 @@ class LedgerService {
 		$id = (int) $this->db()->insert_id;
 		$this->forget_closings_from( (string) $row['tx_date'] );
 		Audit::log( 'tx.created', 'transaction', $id, array( 'type' => $row['type'], 'cents' => (int) $row['amount_cents'], 'account' => (int) $row['account_id'] ) );
+		if ( in_array( (string) $row['type'], array( 'expense', 'transfer_out' ), true ) ) {
+			Overdraft::touch( (int) $row['account_id'] ); // conto sotto zero: solo un avviso dopo il salvataggio, mai un blocco
+		}
 		return $id;
 	}
 
@@ -858,9 +861,12 @@ class LedgerService {
 			throw new \InvalidArgumentException( 'Movimento non trovato o già annullato.' );
 		}
 		FiscalYears::assert_open_for_date( (string) $tx['tx_date'] ); // un anno fiscale chiuso non si modifica
-		$ids = array( $tx_id );
+		$ids  = array( $tx_id );
+		$accs = array( (int) $tx['account_id'] );
 		if ( ! empty( $tx['transfer_id'] ) ) {
-			$ids = array_map( 'intval', $this->db()->get_col( $this->db()->prepare( "SELECT id FROM $tbl WHERE transfer_id = %s AND voided_at IS NULL", $tx['transfer_id'] ) ) );
+			$legs = $this->db()->get_results( $this->db()->prepare( "SELECT id, account_id FROM $tbl WHERE transfer_id = %s AND voided_at IS NULL", $tx['transfer_id'] ), ARRAY_A ) ?: array();
+			$ids  = array_map( 'intval', array_column( $legs, 'id' ) );
+			$accs = array_map( 'intval', array_column( $legs, 'account_id' ) );
 		}
 		$reason = '' === trim( $reason ) ? 'Annullato' : mb_substr( trim( $reason ), 0, 255 );
 		$this->in_transaction(
@@ -875,6 +881,9 @@ class LedgerService {
 				}
 			}
 		);
+		foreach ( $accs as $acc ) {
+			Overdraft::touch( $acc ); // annullare un incasso abbassa il saldo: solo un avviso
+		}
 	}
 
 	// ---------- Verifica cassa ----------
