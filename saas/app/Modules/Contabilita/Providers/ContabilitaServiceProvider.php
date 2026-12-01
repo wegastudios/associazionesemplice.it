@@ -61,7 +61,8 @@ use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Routing\Router;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Kernel as FoundationKernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -91,7 +92,11 @@ final class ContabilitaServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Conto sotto zero dopo un'uscita: solo un avviso dopo il salvataggio (titolare, 1/12/2026), da qualunque modulo.
-        $this->app->make(Router::class)->pushMiddlewareToGroup('web', FlashOverdraft::class);
+        // Dal kernel, non dal router: il kernel riscrive i gruppi del router quando lo si crea (nei test, dopo l'avvio).
+        $kernel = $this->app->make(HttpKernel::class);
+        if ($kernel instanceof FoundationKernel) {
+            $kernel->appendMiddlewareToGroup('web', FlashOverdraft::class);
+        }
         Event::listen(OrgCreated::class, SeedAccounting::class);
         Event::listen(ReceiptIssued::class, FixReceiptFile::class);
         // Fondi (E4): prima il blocco con fondi da rimborsare, poi la fotografia; il rendiconto li conta già.
