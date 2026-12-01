@@ -4,7 +4,7 @@ Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.43
+Stable tag: 1.3.44
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,6 +129,15 @@ The interface uses the Montserrat typeface (SIL Open Font License 1.1, copy in `
 The front-end style sheet and script (`assets/frontend.css` and `assets/frontend.js`) are shipped minified to load faster. The readable sources are in the public repository: https://github.com/wegastudios/associazionesemplice.it (folder `wordpress/associazionesemplice/assets`); the minification step is `wordpress/build.sh` with `wordpress/minify-assets.pl`.
 
 == Changelog ==
+
+= 1.3.44 =
+* Sicurezza: «Elimina persona» cancella davvero i dati personali (nome, contatti, codice fiscale, indirizzo, note, accessi); i movimenti restano senza il nome. Non si elimina chi ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future: il pannello dice cosa sistemare. Le persone eliminate con le versioni precedenti si anonimizzano da sole, un po' ogni notte.
+* Sicurezza: «Togli» un allegato di prima nota cancella davvero il file e il suo nome; resta la traccia. Anche gli allegati tolti in passato si ripuliscono da soli.
+* Altro: restituire una quota o un contributo già incassato è uno storno dell'entrata. In prima nota l'uscita va sulla stessa voce dell'incasso, con «Storno»; nel rendiconto la voce compare al netto. Le restituzioni già registrate negli anni aperti si spostano da sole; gli anni chiusi non cambiano.
+* Altro: l'iscrizione di un non socio non pagata nel termine libera il posto anche se la prima lezione del mese non è ancora tenuta.
+Da fare dopo l'aggiornamento:
+* Se usi il Pro, aggiorna anche quello.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.3.43 =
 * Altro: eliminando un corso con «Annulla gli incassi», gli importi a favore (lezioni pagate e non tenute, comprese quelle annullate) si restituiscono come con «Restituisci».

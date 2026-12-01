@@ -2,6 +2,17 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.30 – 2026-12-01
+- Sicurezza: eliminando o anonimizzando una persona si cancellano anche i certificati medici (con i file) e la firma per gli attestati, anche per le persone eliminate in passato.
+- Nuovo: i certificati non più utili si cancellano da soli. Uno sostituito da uno più recente si cancella 30 giorni dopo l'inizio del nuovo; uno scaduto dopo 12 mesi (si cambia nelle impostazioni), se la persona non è più iscritta ad attività che lo chiedono. Trenta giorni prima compaiono nella pagina Certificati medici, con «Tienilo ancora 12 mesi».
+- Nuovo: AssoCrediti a fine anno sociale. L'associazione sceglie se la moneta resta valida (di partenza) o se quella non usata scade. Se scade, un mese prima arriva un'email e la segreteria può riattivarla senza un nuovo pagamento. Vale anche per i fondi degli istruttori, dalla prossima fine d'anno.
+- Nuovo: IVA dei pacchetti AssoCrediti, scelta dall'associazione (di partenza senza IVA), con la gestione dell'IVA accesa.
+- Altro: «Paga con AssoCrediti» è spento con «Saldo insufficiente» quando il saldo non basta. Annullando in prima nota l'uscita di un rimborso ai volontari, il rimborso torna «Approvato, da pagare». In un anno fiscale chiuso le spese non si attribuiscono più ai fondi.
+Da fare dopo l'aggiornamento:
+- Aggiorna anche Associazione Semplice alla 1.3.44.
+- Guarda la pagina Certificati medici: se ci sono certificati in cancellazione che ti servono ancora, premi «Tienilo ancora 12 mesi».
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.29 – 2026-11-30
 - Nuovo: attestati di partecipazione per corsi ed eventi, dal registro presenze. Hanno una soglia di presenze, le ore, una o due firme (presidente e/o responsabile), un testo con segnaposto e una riga in fondo.
 - Nuovo: firme per gli attestati, caricate dalla scheda della persona, dalle impostazioni o dall'area soci. Si sistemano da sole (margini, sfondo trasparente) e si vede l'anteprima.
