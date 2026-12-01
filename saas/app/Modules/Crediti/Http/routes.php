@@ -25,4 +25,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::post('/crediti/restituzioni/{refund}', [CreditsController::class, 'returnEuro'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.return');
     Route::post('/crediti/restituzioni/{refund}/sistemata', [CreditsController::class, 'refundHandled'])->whereUuid('refund')->middleware('can:accounting.refund')->name('credits.refund.handled');
     Route::post('/crediti/rettifica', [CreditsController::class, 'adjust'])->middleware('can:people.edit')->name('credits.adjust');
+    // Moneta scaduta a fine anno sociale: «Riattiva», con il motivo, come la rettifica a mano.
+    Route::post('/crediti/scaduti/{entry}/riattiva', [CreditsController::class, 'revive'])->whereUuid('entry')->middleware('can:people.edit')->name('credits.revive');
 });

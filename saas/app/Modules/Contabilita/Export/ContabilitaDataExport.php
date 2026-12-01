@@ -80,7 +80,7 @@ final readonly class ContabilitaDataExport implements DataExport
         }
         $files['contabilita/fondi.csv'] = Csv::build(['Fondo', 'Attività', 'Da rimborsare a', 'Creato il', 'Chiuso il'], $rows);
         $rows = [];
-        $kinds = ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato'];
+        $kinds = ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato', 'expire' => 'Scaduti', 'revive' => 'Riattivati'];
         foreach ($this->db()->table('app.fund_entries as e')->join('app.funds as f', 'f.id', '=', 'e.fund_id')->leftJoin('app.transactions as t', 't.id', '=', 'e.tx_id')
             ->orderBy('e.entry_date')->orderBy('e.created_at')->get(['f.name', 'e.entry_date', 'e.kind', 'e.cents', 'e.coins', 'e.note', 't.voided_at']) as $e) {
             $rows[] = [$s($e->name ?? ''), $s($e->entry_date ?? ''), $kinds[$s($e->kind ?? '')] ?? '', $money($e->cents ?? null), $s($e->coins ?? ''), $s($e->note ?? ''),

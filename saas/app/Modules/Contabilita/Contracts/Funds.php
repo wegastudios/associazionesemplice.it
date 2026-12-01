@@ -24,6 +24,15 @@ interface Funds
     /** Accantona moneta interna nel fondo (mesi di corso pagati in moneta, passo E6): non entra nei saldi in euro. */
     public function shareCoins(string $fundId, int $coins, string $date, string $note): ?string;
 
+    /**
+     * Moneta a fine anno sociale (AssoCrediti, «la moneta non usata scade»): in ogni fondo la parte in moneta che c'era alla
+     * fine dell'anno ($yearEnd, «AAAA-MM-GG»), mai più di quella di adesso, scade con una voce alla data $date; una volta per
+     * fondo e anno ($note, «Scaduti a fine anno sociale <anno>»). Gli euro non si toccano, niente prima nota.
+     *
+     * @return int le voci scritte
+     */
+    public function expireCoins(string $yearEnd, string $date, string $note): int;
+
     /** Riprende fino a $coins unità di moneta dal fondo aperto, mai oltre quelle che ci sono. */
     public function takeBackCoins(string $fundId, int $coins, string $date, string $note): int;
 
