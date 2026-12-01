@@ -63,21 +63,42 @@ final readonly class FruitionContext
 
     /**
      * Corsi a lezioni: le lezioni del mese che contano per la restituzione e l'importo che le copre. Una lezione annullata in
-     * un mese fissato ha già il suo importo a favore (che si restituisce a parte): esce dalle lezioni e il suo prezzo esce
-     * dall'importo, altrimenti si restituirebbe due volte (giro sulla demo, 30/11/2026).
+     * un mese fissato ha già il suo importo a favore (che si restituisce a parte): esce dalle lezioni, e il suo prezzo esce
+     * dall'importo solo se l'incasso l'aveva pagata (chi ha pagato il dovuto già ridotto non l'ha pagata). Vale anche prima
+     * che il mese sia iniziato: altrimenti la lezione si restituirebbe due volte (giri sulla demo, 30/11 e 1/12/2026).
      *
      * @param  list<string>  $dates
      * @return array{0: int, 1: list<string>}
      */
-    public function withoutCancelled(Activity $a, int $amount, array $dates): array
+    public function withoutCancelled(Activity $a, int $amount, array $dates, ?string $personId = null, ?string $month = null): array
     {
         if (! CourseMonths::applies($a) || $dates === []) {
             return [$amount, $dates];
         }
-        $cancelled = array_column(array_filter(LessonException::forActivity($a->id), static fn (array $e): bool => $e['action'] === 'cancel'), 'date');
-        $kept = array_values(array_diff($dates, $cancelled));
+        $cancelledDates = array_column(array_filter(LessonException::forActivity($a->id), static fn (array $e): bool => $e['action'] === 'cancel'), 'date');
+        $kept = array_values(array_diff($dates, $cancelledDates));
+        $cancelled = count($dates) - count($kept);
+        if ($cancelled === 0) {
+            return [$amount, $dates];
+        }
+        $price = null;
+        if ($personId !== null && $month !== null) {
+            $p = Enrollment::query()->getConnection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('person_id', $personId)->where('month', $month)->value('price_cents');
+            $price = is_numeric($p) && (int) $p > 0 ? (int) $p : null;
+        }
+        $price ??= intdiv($amount, count($dates));
+        // Chi ha fatto la prova a metà mese paga solo dal giorno della prova: contano le lezioni da quel giorno.
+        $since = $personId !== null && $month !== null ? $this->since($a, $personId, $month) : null;
+        // Quanto l'incasso copre oltre le lezioni tenute: è la parte delle lezioni annullate che aveva pagato.
+        $drop = max(0, min($amount - $price * self::countFrom($kept, $since), $price * self::countFrom(array_values(array_intersect($dates, $cancelledDates)), $since)));
 
-        return [(int) round($amount * count($kept) / count($dates)), $kept];
+        return [$amount - $drop, $kept];
+    }
+
+    /** @param  list<string>  $dates */
+    private static function countFrom(array $dates, ?string $since): int
+    {
+        return count($since === null ? $dates : array_filter($dates, static fn (string $d): bool => $d >= $since));
     }
 
     /** Il primo giorno pagato nel mese da chi ha fatto la prova a metà mese, o null. */
@@ -101,9 +122,7 @@ final readonly class FruitionContext
     {
         $ctx ??= $this->for($a);
         $dates = $month !== null && preg_match('/^\d{4}-\d{2}$/', $month) === 1 ? $this->monthDates($a, $month) : [];
-        if (Fruition::fruited($sessionId, $month, $ctx)) {
-            [$amount, $dates] = $this->withoutCancelled($a, $amount, $dates);
-        }
+        [$amount, $dates] = $this->withoutCancelled($a, $amount, $dates, $personId, $month);
 
         return Fruition::refundCents($amount, $sessionId, $month, $ctx, $dates, $month !== null ? $this->since($a, $personId, $month) : null);
     }
