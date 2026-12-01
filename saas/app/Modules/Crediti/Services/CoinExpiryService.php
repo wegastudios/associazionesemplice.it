@@ -213,7 +213,10 @@ final readonly class CoinExpiryService
     {
         $name = $this->credits->coinName();
         $date = date('d/m/Y', (int) strtotime($end));
-        $lines = [($to['about'] !== null ? 'per '.$to['about'].' ' : '').'hai ancora '.$name->n($balance).' da usare. Come stabilito dall\'associazione, '
+        // Il nome dell'associazione, come nel plugin (Audit, 1/12/2026).
+        $orgName = $this->db->connection('pgsql')->table('core.orgs')->where('id', $org)->value('name');
+        $who = is_string($orgName) && $orgName !== '' ? $orgName : 'l\'associazione';
+        $lines = [($to['about'] !== null ? 'per '.$to['about'].' ' : '').'hai ancora '.$name->n($balance).' da usare. Come stabilito da '.$who.', '
             .$name->plural.' non usati scadono alla fine dell\'anno sociale, il '.$date.'. Puoi usarli entro quel giorno per corsi, eventi e risorse.'];
         $secretary = $this->contacts->email();
         if ($secretary !== null) {
