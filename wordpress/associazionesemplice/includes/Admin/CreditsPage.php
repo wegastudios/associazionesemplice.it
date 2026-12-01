@@ -57,12 +57,55 @@ final class CreditsPage {
 			echo $box( 'coin_course_months', \AssociazioneSemplice\CourseCoins::months_on(), 'Il mese di un corso si può pagare in ' . $m ) // phpcs:ignore WordPress.Security.EscapeOutput -- costruito con esc_attr ed esc_html
 				. $box( 'coin_refund_in_coins', \AssociazioneSemplice\CourseCoins::refund_in_coins(), 'Lezioni annullate e iscrizioni cancellate restituiscono ' . $m ) // phpcs:ignore WordPress.Security.EscapeOutput
 				. $box( 'coin_for_minors', \AssociazioneSemplice\CourseCoins::minors_on(), 'Il genitore può pagare in ' . $m . ' per il figlio minorenne' ) // phpcs:ignore WordPress.Security.EscapeOutput
-				. '<p class="description">' . esc_html( 'Spegnere una scelta vale da quel momento: quanto è già stato pagato in ' . $m . ' resta com\'è. Con la restituzione spenta, per una lezione annullata il valore resta a favore in euro (scheda del corso); per un\'iscrizione cancellata la segreteria restituisce gli euro qui sotto.' ) . '</p>'
+				. '<p class="description">' . esc_html( 'Spegnere una scelta vale da quel momento: quanto è già stato pagato in ' . $m . ' resta com\'è. Con la restituzione spenta, per una lezione annullata il valore resta a favore in euro (scheda del corso); per un\'iscrizione cancellata la segreteria restituisce gli euro qui sotto.' ) . '</p>';
+			$exp = \AssociazioneSemplice\CoinExpiry::on();
+			echo '<p><strong>A fine anno sociale</strong><br><label><input type="radio" name="coin_expiry" value="0"' . checked( ! $exp, true, false ) . '> ' . esc_html( 'La moneta resta valida (di partenza)' ) . '</label><br>'
+				. '<label><input type="radio" name="coin_expiry" value="1"' . checked( $exp, true, false ) . '> ' . esc_html( 'La moneta non usata scade' ) . '</label></p>'
+				. '<p class="description">' . esc_html( 'Vale per i saldi dei soci e per la parte in ' . $m . ' dei fondi degli istruttori. Se scade, il saldo rimasto si azzera il primo giorno del nuovo anno sociale, a partire dalla prossima fine d\'anno: i saldi degli anni passati non scadono. Nel libro della moneta resta la voce «Scaduti» e la segreteria può riattivarli. Un mese prima i soci con un saldo ricevono un\'email, una sola. La parte fiscale e contrattuale è dell\'associazione.' ) . '</p>'
 				. '<p><button class="button">Salva le regole</button></p>';
 			Ui::form_close();
 		}
 		echo '<details><summary>' . esc_html( 'Regolamento ' . $m . ' (bozza)' ) . '</summary><p class="description">Un testo di partenza con il nome della moneta e le scelte di adesso: copialo, adattalo e fallo approvare prima di pubblicarlo. Il programma non lo pubblica da solo.</p>'
 			. '<p><textarea readonly rows="14" class="large-text" onclick="this.select()">' . esc_textarea( \AssociazioneSemplice\CourseCoins::rules_draft() ) . '</textarea></p></details>';
+		echo '</div>';
+	}
+
+	/** Scadenza a fine anno sociale: riepilogo e «Riattiva» per i soci e i fondi (solo con la scadenza accesa o con voci da riattivare). */
+	private static function expiry_card( string $back ): void {
+		$m    = \AssociazioneSemplice\CoinName::plural();
+		$sum  = \AssociazioneSemplice\CoinExpiry::summary( \AssociazioneSemplice\Db::today() );
+		$rows = \AssociazioneSemplice\CoinExpiry::revivable_all();
+		$fund = array();
+		foreach ( Plugin::funds()->all( true ) as $f ) {
+			foreach ( \AssociazioneSemplice\CoinExpiry::fund_revivable( (int) $f['id'] ) as $e ) {
+				$fund[] = $e + array( 'fund_name' => (string) $f['name'] );
+			}
+		}
+		if ( ! $sum && ! $rows && ! $fund ) {
+			return;
+		}
+		echo '<div class="asem-card" id="asem-coin-expiry"><h2>' . esc_html( $m . ' a fine anno sociale' ) . '</h2>';
+		if ( $sum ) {
+			echo '<p>' . esc_html( 'Scadenza del ' . wp_date( 'd/m/Y', strtotime( $sum['end'] ) ) . ': ' . $sum['people'] . ' soci con un saldo, per un totale di ' . \AssociazioneSemplice\CoinName::n( $sum['coins'] ) . '. L\'email di avviso parte il ' . wp_date( 'd/m/Y', strtotime( $sum['notice'] ) ) . '.' ) . '</p>';
+		}
+		$form = function ( string $action, array $e, string $who ) use ( $back ): void {
+			echo '<li>' . esc_html( $who . ' — ' . ( $e['label'] ?? $e['note'] ) . ': −' . \AssociazioneSemplice\CoinName::n( (int) $e['left'] ) ) . ' ';
+			Ui::form_open( $action, $back . '#asem-coin-expiry', false, 'asem-inline' );
+			echo wp_kses( Ui::hidden( 'id', (int) $e['id'] ) . ' <label>Quanti riattivare <input type="number" name="qty" min="1" max="' . (int) $e['left'] . '" value="' . (int) $e['left'] . '" style="width:80px"></label> <label>Motivo <input type="text" name="reason" required maxlength="120"></label> <button class="button button-small">Riattiva</button>', Html::allowed() );
+			Ui::form_close();
+			echo '</li>';
+		};
+		if ( $rows || $fund ) {
+			echo '<ul>';
+			foreach ( $rows as $e ) {
+				$form( 'asem_coin_revive', $e, trim( $e['last_name'] . ' ' . $e['first_name'] ) );
+			}
+			foreach ( $fund as $e ) {
+				$e['left'] = (int) $e['coins'];
+				$form( 'asem_coin_revive_fund', $e, (string) $e['fund_name'] );
+			}
+			echo '</ul><p class="description">' . esc_html( 'Riattivare rimette la moneta nel saldo come nuova, senza un incasso e senza movimenti in prima nota. Si può fare una volta sola per ogni scadenza, per tutto o per una parte.' ) . '</p>';
+		}
 		echo '</div>';
 	}
 
@@ -98,6 +141,7 @@ final class CreditsPage {
 			. 'Quando vendi un pacchetto l\'incasso entra in prima nota; quando il socio li spende la prima nota non cambia.</p>';
 		self::name_card();
 		self::rules_card();
+		self::expiry_card( $back );
 		self::eur_card( $back );
 
 		echo '<div class="asem-card"><h2>Pacchetti in vendita</h2>';

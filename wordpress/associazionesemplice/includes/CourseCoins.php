@@ -41,13 +41,14 @@ final class CourseCoins {
 	}
 
 	public static function settings_defaults( array $d ): array {
-		return $d + self::SWITCHES;
+		return $d + self::SWITCHES + array( CoinExpiry::SETTING => 0 ); // la moneta resta valida a fine anno sociale, di partenza
 	}
 
 	public static function settings_clean( array $clean ): array {
 		foreach ( array_keys( self::SWITCHES ) as $k ) {
 			$clean[ $k ] = empty( $clean[ $k ] ) ? 0 : 1;
 		}
+		$clean[ CoinExpiry::SETTING ] = empty( $clean[ CoinExpiry::SETTING ] ) ? 0 : 1;
 		return $clean;
 	}
 
@@ -683,7 +684,10 @@ final class CourseCoins {
 		} else {
 			$t[] = '4. Corsi. I mesi dei corsi si pagano in euro: ' . $m . ' non si usano per i corsi.';
 		}
-		$t[] = ( ! empty( $c['months'] ) ? '8' : '5' ) . '. Saldo e scadenza. Il saldo si vede nell\'area soci. [Da completare: se e quando ' . $m . ' scadono, e cosa succede al saldo di chi lascia l\'associazione.]';
+		$exp = array_key_exists( 'expiry', $c ) ? ! empty( $c['expiry'] ) : CoinExpiry::on();
+		$t[] = ( ! empty( $c['months'] ) ? '8' : '5' ) . '. Saldo e scadenza. Il saldo si vede nell\'area soci. ' . ( $exp
+			? $m . ' non usati scadono alla fine dell\'anno sociale. Un mese prima l\'associazione avvisa chi ha un saldo. La segreteria può riattivare ' . $m . ' scaduti, con un motivo: tornano disponibili come nuovi, senza un nuovo pagamento.'
+			: $m . ' non scadono: restano disponibili anche negli anni sociali successivi.' ) . ' [Da completare: cosa succede al saldo di chi lascia l\'associazione.]';
 		$t[] = ( ! empty( $c['months'] ) ? '9' : '6' ) . '. Modifiche. Il consiglio direttivo può cambiare queste regole; le modifiche valgono da quando sono comunicate ai soci e non toccano quanto già pagato.';
 		return implode( "\n", $t );
 	}

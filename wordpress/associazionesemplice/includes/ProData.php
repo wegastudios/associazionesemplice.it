@@ -355,6 +355,7 @@ final class ProData {
 			'asem_check_pending_payments' => array( 'hourly', 300, 'PaymentService', 'check_pending_job', 'payments' ),
 			'asem_purge_broadcast_rcpt'   => array( 'daily', 3900, 'Broadcasts', 'purge_recipients', 'broadcasts' ), // destinatari delle comunicazioni finite da oltre 24 mesi
 			'asem_purge_deleted_people'   => array( 'daily', 4200, 'ProData', 'purge_deleted_job', '' ), // certificati medici e firme delle persone eliminate
+			'asem_coin_expiry'            => array( 'daily', 500, 'CoinExpiry', 'job', 'credits' ), // moneta a fine anno sociale: avviso un mese prima e scadenza (se l'associazione lo sceglie)
 		);
 	}
 

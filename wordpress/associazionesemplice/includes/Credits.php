@@ -72,6 +72,11 @@ final class Credits {
 		return $person;
 	}
 
+	/** Voce del libro della moneta per la scadenza e la riattivazione ({@see CoinExpiry}): nessun movimento in prima nota. */
+	public static function book( int $person_id, int $delta, string $kind, string $label, ?string $ref_type, ?int $ref_id ): int {
+		return self::insert_entry( $person_id, $delta, $kind, $label, $ref_type, $ref_id, null );
+	}
+
 	private static function insert_entry( int $person_id, int $delta, string $kind, string $label, ?string $ref_type, ?int $ref_id, ?int $by ): int {
 		$ok = self::db()->insert(
 			Db::t( 'credit_entries' ),
