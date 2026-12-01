@@ -225,7 +225,7 @@ it('export e import in un\'associazione nuova: lo storno torna storno, stessi to
 
 it('un CSV esportato prima della colonna «Storno»: l\'uscita su una voce d\'entrata che comincia con «Storno: » è uno storno', function (): void {
     [$csv, $statement] = $this->orgContext()->run($this->org->id, fn (): array => stornoExport($this));
-    $rows =array_map(static fn (string $l): array => str_getcsv($l, ';', '"', ''), array_values(array_filter(explode("\r\n", ltrim($csv, "\xEF\xBB\xBF")), static fn (string $l): bool => $l !== '')));
+    $rows = array_map(static fn (string $l): array => str_getcsv($l, ';', '"', ''), array_values(array_filter(explode("\r\n", ltrim($csv, "\xEF\xBB\xBF")), static fn (string $l): bool => $l !== '')));
     expect(end($rows[0]))->toBe('Storno');
     $old = Csv::build(array_slice($rows[0], 0, -1), array_map(static fn (array $r): array => array_slice($r, 0, -1), array_slice($rows, 1)));
     $copyOrg = $this->createOrg('Circolo Copia');
