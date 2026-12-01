@@ -290,6 +290,9 @@ final class Refunds {
 					throw new \InvalidArgumentException( 'Il pagamento non è stato registrato: riprova.' );
 				}
 				Audit::log( 'refund.paid', 'refund', $id, array( 'tx' => $tx, 'cents' => (int) $r['amount_cents'] ) );
+				if ( null !== self::$paid_tx ) {
+					self::$paid_tx[ (int) $tx ] = true; // l'elenco già letto in questa richiesta resta giusto
+				}
 				ExpenseFunds::on_attachments( $tx ); // il file della richiesta è il documento della spesa: attribuzione ai fondi del volontario (Pro Fiscale)
 				self::notify( $r, 'refund_paid', 'Rimborso pagato', 'il rimborso ' . self::summary( $r ) . ' è stato pagato il ' . ( new \DateTimeImmutable( $date ) )->format( 'd/m/Y' ) . '.' );
 				return $tx;
@@ -303,8 +306,18 @@ final class Refunds {
 	 *
 	 * @param int|string $tx_id
 	 */
+	/** @var array<int,true>|null movimenti dei rimborsi pagati, letti una volta per richiesta */
+	private static $paid_tx = null;
+
 	public static function on_tx_voided( $tx_id ): void {
 		$db = self::db();
+		if ( null === self::$paid_tx ) { // una sola lettura per richiesta: l'annullo di un import annulla centinaia di movimenti
+			self::$paid_tx = array_fill_keys( array_map( 'intval', $db->get_col( $db->prepare( 'SELECT tx_id FROM ' . Db::t( 'refunds' ) . ' WHERE status = %s AND tx_id IS NOT NULL', RefundRules::PAID ) ) ?: array() ), true );
+		}
+		if ( ! isset( self::$paid_tx[ (int) $tx_id ] ) ) {
+			return;
+		}
+		unset( self::$paid_tx[ (int) $tx_id ] );
 		$r  = $db->get_row( $db->prepare( 'SELECT * FROM ' . Db::t( 'refunds' ) . ' WHERE tx_id = %d AND status = %s', (int) $tx_id, RefundRules::PAID ), ARRAY_A );
 		if ( ! $r ) {
 			return;
