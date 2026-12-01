@@ -65,7 +65,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
     {
         $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
-        $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::TAG);
+        $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
         $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class], DataExport::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);

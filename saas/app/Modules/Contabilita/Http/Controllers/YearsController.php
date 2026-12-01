@@ -120,7 +120,7 @@ final readonly class YearsController
     private static function closeConfirms(int $year): array
     {
         $out = [];
-        foreach (app()->tagged(YearCloseConfirm::TAG) as $c) {
+        foreach (app()->tagged(YearCloseConfirm::CONFIRM_TAG) as $c) {
             if ($c instanceof YearCloseConfirm) {
                 $items = $c->confirmations($year);
                 if ($items !== []) {

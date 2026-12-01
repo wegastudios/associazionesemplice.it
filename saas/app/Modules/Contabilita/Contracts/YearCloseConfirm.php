@@ -11,7 +11,7 @@ namespace App\Modules\Contabilita\Contracts;
  */
 interface YearCloseConfirm
 {
-    public const TAG = 'contabilita.year_close_confirms';
+    public const CONFIRM_TAG = 'contabilita.year_close_confirms';
 
     /** @return list<string> le frasi da confermare (vuoto: nulla da confermare) */
     public function confirmations(int $year): array;
