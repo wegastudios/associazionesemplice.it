@@ -140,7 +140,10 @@ final readonly class PersonDeletion
      */
     private function anonymize(Person $person): array
     {
-        $fullName = $person->fullName();
+        // Prima gli altri moduli, con la scheda ancora negli elenchi (per esempio la situazione dei corsi, da cui si
+        // calcola quanto resta a favore): tutto è nella stessa transazione, quindi si annulla insieme.
+        $this->events->dispatch(new PersonDeleted($person->id, $person->fullName()));
+
         Person::withoutAudit(static function () use ($person): void {
             $person->forceFill([
                 'first_name' => 'Persona', 'last_name' => 'anonimizzata #'.substr(str_replace('-', '', $person->id), -8),
@@ -159,8 +162,6 @@ final readonly class PersonDeletion
             $certs++;
         }
         $refunds = $this->refunds->forgetPerson($person->id);
-
-        $this->events->dispatch(new PersonDeleted($person->id, $fullName));
 
         if ($certs > 0 || $refunds > 0) {
             $this->audit->record('person.sensitive_purged', 'app.people', $person->id, ['certs' => $certs, 'refunds' => $refunds]);
