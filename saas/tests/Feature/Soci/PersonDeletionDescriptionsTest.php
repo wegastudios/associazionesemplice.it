@@ -139,9 +139,14 @@ it('la guardia ammette solo la descrizione, solo con app.anonymizing della perso
             ->and(descriptionOf($id))->toBe('Rimborso Anna Maria Verdi');
 
         descriptionsUpdate($id, $anna, ['description' => 'Rimborso [anonimizzato]']);
-        expect(descriptionOf($id))->toBe('Rimborso [anonimizzato]')
-            // L'impostazione vale solo nella sua transazione.
-            ->and(fn () => descriptionsUpdate($id, null, ['description' => 'y']))->toThrow(QueryException::class, 'non si modificano');
+        expect(descriptionOf($id))->toBe('Rimborso [anonimizzato]');
+
+        // Il gestionale azzera l'impostazione appena ha finito (le prove girano dentro una transazione che non si chiude).
+        $other = descriptionsExpense('Rimborso Anna Maria Verdi', $anna);
+        DB::transaction(static fn (): int => $ledger->anonymizeDescriptions($anna, 'Anna Maria', 'Verdi'));
+        expect(descriptionOf($other))->toBe('Rimborso [anonimizzato]')
+            ->and(DB::selectOne("SELECT coalesce(current_setting('app.anonymizing', true), '') AS v")->v)->toBe('')
+            ->and(fn () => descriptionsUpdate($other, null, ['description' => 'y']))->toThrow(QueryException::class, 'non si modificano');
     });
 });
 
