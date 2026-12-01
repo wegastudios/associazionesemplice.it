@@ -246,7 +246,7 @@ final readonly class ExpenseFundService
                 $this->insert($tx['id'], $fundId, $cents, self::AUTO);
             }
             if ($parts !== []) {
-                $this->audit->record('expense_fund.auto', 'app.transactions', $tx['id'], ['funds' => $parts]);
+                $this->audit->record('expense_fund.auto', 'app.transactions', $tx['id'], ['funds' => array_map(static fn (string $fund, int $cents): string => $fund.':'.$cents, array_keys($parts), array_values($parts))]);
             }
 
             return $parts;

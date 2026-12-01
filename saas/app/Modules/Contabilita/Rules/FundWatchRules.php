@@ -112,7 +112,19 @@ final class FundWatchRules
      */
     public static function gaps(array $rows, bool $onlyUncovered = false): array
     {
-        return array_values(array_filter($rows, static fn (array $r): bool => $r['status'] === self::RECON_UNCOVERED || (! $onlyUncovered && $r['status'] === self::RECON_UNPAID)));
+        $out = [];
+        foreach ($rows as $r) {
+            if (self::isGap($r['status'], $onlyUncovered)) {
+                $out[] = $r;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function isGap(string $status, bool $onlyUncovered): bool
+    {
+        return $status === self::RECON_UNCOVERED || (! $onlyUncovered && $status === self::RECON_UNPAID);
     }
 
     public static function statusLabel(string $status): string

@@ -10,7 +10,13 @@ final class Row
     /** @return array<string, mixed> */
     public static function of(mixed $row): array
     {
-        return is_object($row) ? get_object_vars($row) : [];
+        if (! is_object($row)) {
+            return [];
+        }
+        /** @var array<string, mixed> $v */
+        $v = get_object_vars($row);
+
+        return $v;
     }
 
     /** @param  array<string, mixed>  $v */
