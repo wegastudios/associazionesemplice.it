@@ -41,13 +41,14 @@ $oz_d = Overdraft::dashboard_html();
 asem_ok( false !== strpos( $oz_d, esc_html( 'Il conto «Cassa sotto zero» (' . Money::format( -100 ) . ') è sotto zero' ) ) && false !== strpos( $oz_d, 'Controlla se manca un incasso' ), 'conto sotto zero: la voce resta in Bacheca' );
 asem_ok( 'I conti «A» (' . Money::format( -100 ) . '), «B» (' . Money::format( -250 ) . ') sono sotto zero: controlla se manca un incasso.' === Overdraft::message( array( array( 'name' => 'A', 'balance' => -100 ), array( 'name' => 'B', 'balance' => -250 ) ) ), 'conto sotto zero: con più conti la frase al plurale' );
 
-$oz_in = $oz_l->record_receipt( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'lines' => array( array( 'category_id' => $oz_l->category_id_of_kind( 'other_income' ), 'amount_cents' => 100 ) ) ) );
+$oz_l->record_receipt( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'lines' => array( array( 'category_id' => $oz_l->category_id_of_kind( 'other_income' ), 'amount_cents' => 100 ) ) ) );
 Overdraft::flush();
 asem_ok( 0 === $oz_bal() && false === strpos( Overdraft::dashboard_html(), 'Cassa sotto zero' ) && '' === Overdraft::notice_html(), 'conto sotto zero: tornato a zero, la voce sparisce e non ci sono avvisi' );
 
-$oz_l->void( (int) $oz_in, 'Prova annullamento' );
+$oz_tx = (int) $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT MAX(id) FROM ' . \AssociazioneSemplice\Db::t( 'transactions' ) . " WHERE account_id = %d AND type = 'income' AND voided_at IS NULL", $oz_acc ) ); // l'incasso appena registrato
+$oz_l->void( $oz_tx, 'Prova annullamento' );
 Overdraft::flush();
-asem_ok( -100 === $oz_bal() && false !== strpos( Overdraft::notice_html(), 'Cassa sotto zero' ), 'conto sotto zero: anche l\'annullamento di un incasso si registra e avvisa' );
+asem_ok( -100 === $oz_bal() && false !== strpos( Overdraft::notice_html(), 'Cassa sotto zero' ), 'conto sotto zero: anche l\'annullamento di un incasso si registra e avvisa (' . $oz_tx . ' / ' . $oz_bal() . ')' );
 
 $oz_l->record_receipt( array( 'date' => $oz_day, 'account_id' => $oz_acc, 'method' => 'cash', 'lines' => array( array( 'category_id' => $oz_l->category_id_of_kind( 'other_income' ), 'amount_cents' => 100 ) ) ) ); // si rimette a zero per le prove dopo
 Overdraft::flush();
