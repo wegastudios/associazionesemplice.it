@@ -13,6 +13,8 @@ use App\Modules\Crediti\Services\CreditService;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -190,7 +192,7 @@ it('legge le impostazioni una volta per associazione e per lavoro, e il lavoro s
 
     // Cambiata da fuori (un'altra richiesta, il pannello): il lavoro successivo la vede.
     DB::table('core.org_features')->insert(['org_id' => $alfa->id, 'feature' => 'refunds', 'value' => 'on']);
-    app()->forgetScopedInstances();
+    event(new JobProcessing('database', \Mockery::mock(Job::class))); // il lavoro successivo parte: le letture si svuotano
     expect(features()->enabled(Feature::Refunds, $alfa->id))->toBeTrue()
         ->and(features()->enabled(Feature::Refunds, $beta->id))->toBeFalse();
 });

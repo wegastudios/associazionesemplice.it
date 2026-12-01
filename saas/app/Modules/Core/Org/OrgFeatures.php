@@ -83,6 +83,13 @@ final class OrgFeatures implements Features
         return $this->memo;
     }
 
+    /** Dimentica le letture: a ogni richiesta, lavoro in coda e comando (CoreServiceProvider). */
+    public function flush(): void
+    {
+        $this->memo = [];
+        $this->allLoaded = false;
+    }
+
     public function set(string $orgId, Feature $feature, ?FeatureSetting $setting, ?string $staffId): void
     {
         $table = $this->central()->table('core.org_features');

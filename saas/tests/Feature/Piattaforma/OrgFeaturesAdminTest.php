@@ -51,8 +51,8 @@ it('salva le scelte, una riga per funzione, e il registro ha chi, l\'associazion
     $rows = DB::table('core.platform_audit')->where('action', 'org_features.changed')->orderByRaw("details->>'feature'")->get();
     expect($rows)->toHaveCount(2)
         ->and($rows[0]->staff_id)->toBe($staff->id)->and($rows[0]->subject)->toBe($this->org->id)
-        ->and(json_decode((string) $rows[0]->details, true))->toBe(['feature' => 'credits', 'before' => 'global', 'after' => 'off'])
-        ->and(json_decode((string) $rows[1]->details, true))->toBe(['feature' => 'funds', 'before' => 'global', 'after' => 'on']);
+        ->and(json_decode((string) $rows[0]->details, true))->toEqual(['feature' => 'credits', 'before' => 'global', 'after' => 'off'])
+        ->and(json_decode((string) $rows[1]->details, true))->toEqual(['feature' => 'funds', 'before' => 'global', 'after' => 'on']);
 
     // Di nuovo sul globale: la riga si cancella, e il registro lo dice.
     $this->post('/saas/admin/associazioni/'.$this->org->id.'/funzioni', ['features' => ['funds' => 'global']]);
@@ -79,7 +79,7 @@ it('«accesa anche fuori piano» la sceglie solo il super amministratore, e si v
     $this->get('/saas/admin/associazioni/'.$this->org->id)->assertOk()->assertSee('Accesa anche fuori piano</option>', false);
     $this->post('/saas/admin/associazioni/'.$this->org->id.'/funzioni', ['features' => ['credits' => 'on_any_plan']])->assertRedirect();
     expect(app(Features::class)->settings($this->org->id))->toBe(['credits' => FeatureSetting::OnAnyPlan])
-        ->and(json_decode((string) DB::table('core.platform_audit')->where('action', 'org_features.changed')->value('details'), true))->toBe(['feature' => 'credits', 'before' => 'global', 'after' => 'on_any_plan']);
+        ->and(json_decode((string) DB::table('core.platform_audit')->where('action', 'org_features.changed')->value('details'), true))->toEqual(['feature' => 'credits', 'before' => 'global', 'after' => 'on_any_plan']);
     $this->get('/saas/admin/associazioni/'.$this->org->id)->assertSee('Accesa anche fuori piano.');
     $this->get('/saas/admin/associazioni')->assertSee('color:var(--danger)', false);
 

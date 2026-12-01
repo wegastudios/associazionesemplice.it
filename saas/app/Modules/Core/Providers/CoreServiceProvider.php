@@ -45,6 +45,7 @@ use App\Modules\Core\Org\DatabaseOrgPurger;
 use App\Modules\Core\Org\OrgFeatures;
 use App\Modules\Core\Platform\PlatformConfig;
 use App\Modules\Core\Platform\PlatformSettings;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Cookie\QueueingFactory;
@@ -54,6 +55,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Grammars\PostgresGrammar;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSent;
@@ -84,13 +86,22 @@ final class CoreServiceProvider extends ServiceProvider
             long: $this->app->runningInConsole() && ! $this->app->runningUnitTests(),
         ));
         $this->app->scoped(OrgSettings::class);
-        // Interruttori per associazione: una lettura per richiesta o lavoro e per associazione, mai condivisa tra lavori.
-        $this->app->scoped(Features::class, OrgFeatures::class);
+        // Interruttori per associazione: una sola istanza (anche i servizi che la tengono vedono la stessa), svuotata a ogni
+        // richiesta, lavoro in coda e comando (boot): un cambio dal pannello vale dalla richiesta o dal lavoro dopo.
+        $this->app->singleton(OrgFeatures::class);
+        $this->app->alias(OrgFeatures::class, Features::class);
         $this->app->bind(StaffCount::class, EmployeeCounter::class);
     }
 
     public function boot(): void
     {
+        $flush = function (): void {
+            $this->app->make(OrgFeatures::class)->flush();
+        };
+        Event::listen(RequestHandled::class, $flush);
+        Event::listen(JobProcessing::class, $flush);
+        Event::listen(JobProcessed::class, $flush);
+        Event::listen(CommandStarting::class, $flush);
         // Guardia «web» con il cookie «ricordami» col prefisso __Host- (HostCookies): stessa costruzione di quella di Laravel
         // (AuthManager::createSessionDriver), cambia solo il nome del cookie.
         Auth::extend('host-session', function (Container $app, string $name, array $config): HostSessionGuard {
