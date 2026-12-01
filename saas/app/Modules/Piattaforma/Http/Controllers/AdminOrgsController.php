@@ -89,7 +89,7 @@ final readonly class AdminOrgsController
             $features[] = [
                 'key' => $feature->value,
                 'label' => $feature->label(),
-                'setting' => $setting?->value ?? self::FOLLOWS_GLOBAL,
+                'setting' => $setting === null ? self::FOLLOWS_GLOBAL : $setting->value,
                 'global' => $this->features->globalDefault($feature),
                 'on' => $this->features->enabled($feature, $org),
                 'requires' => array_map(static fn (Feature $r): string => $r->label(), $feature->requires()),
@@ -149,8 +149,8 @@ final readonly class AdminOrgsController
             $this->features->set($org, $feature, $new, $staff->id);
             $this->audit->record('org_features.changed', $staff->id, $org, [
                 'feature' => $feature->value,
-                'before' => $old?->value ?? self::FOLLOWS_GLOBAL,
-                'after' => $new?->value ?? self::FOLLOWS_GLOBAL,
+                'before' => $old === null ? self::FOLLOWS_GLOBAL : $old->value,
+                'after' => $new === null ? self::FOLLOWS_GLOBAL : $new->value,
             ], $request);
         }
 
