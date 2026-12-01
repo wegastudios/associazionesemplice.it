@@ -172,15 +172,44 @@ final class Privacy {
 
 	// ---------- Anonimizzazione ----------
 
+	/** La scheda della persona, anche se eliminata (le eliminate prima della 1.3.44 hanno ancora i dati personali). */
+	private static function row( int $person_id ): ?array {
+		$db = Db::db();
+		$r  = $db->get_row( $db->prepare( 'SELECT * FROM ' . Db::t( 'people' ) . ' WHERE id = %d', $person_id ), ARRAY_A );
+		return $r ?: null;
+	}
+
+	/**
+	 * Lavoro notturno: anonimizza a lotti le persone eliminate quando eliminare non voleva ancora dire anonimizzare. Le domande di adesione
+	 * respinte restano fuori: hanno la loro pulizia (dopo {@see Applications::REJECTED_DAYS} giorni, per l'eventuale restituzione della quota).
+	 */
+	public static function anonymize_deleted_job( int $limit = 50 ): int {
+		$db  = Db::db();
+		$ids = $db->get_col( $db->prepare( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE deleted_at IS NOT NULL AND anonymized_at IS NULL AND ( application_status IS NULL OR application_status <> 'rejected' ) ORDER BY id LIMIT %d", $limit ) ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella del plugin
+		$n   = 0;
+		foreach ( $ids as $id ) {
+			try {
+				self::anonymize( (int) $id );
+				++$n;
+			} catch ( \Throwable $e ) {
+				Audit::log( 'person.anonymize_failed', 'person', (int) $id ); // senza il motivo: potrebbe contenere dati; si riprova la notte dopo
+			}
+		}
+		return $n;
+	}
+
 	/** Motivo per cui una persona non si può anonimizzare ora, oppure '' se si può. */
 	public static function blocker( int $person_id ): string {
 		$db = Db::db();
-		$p  = Plugin::people()->get( $person_id );
+		$p  = self::row( $person_id );
 		if ( ! $p ) {
 			return 'Persona non trovata.';
 		}
 		if ( ! empty( $p['anonymized_at'] ) ) {
 			return 'È già stata resa anonima.';
+		}
+		if ( ! empty( $p['deleted_at'] ) ) {
+			return ''; // eliminata prima che eliminare volesse dire anonimizzare: tessera, utente e legami sono già stati tolti, si anonimizza senza altri controlli
 		}
 		if ( ! empty( $p['wp_user_id'] ) && user_can( (int) $p['wp_user_id'], Plugin::CAP_OPS ) ) {
 			return 'Ha il ruolo di amministratore del sito: toglilo prima.';
@@ -224,7 +253,7 @@ final class Privacy {
 		if ( '' !== $why ) {
 			throw new \InvalidArgumentException( $why ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
-		$p    = Plugin::people()->get( $person_id );
+		$p    = self::row( $person_id );
 		$db   = Db::db();
 		$name = Plugin::people()->full_name( $p );
 		$uid  = (int) ( $p['wp_user_id'] ?? 0 );

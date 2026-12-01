@@ -334,7 +334,7 @@ final class PeoplePage {
 			echo '<hr>';
 			Ui::form_open( 'asem_delete_person', $back, false, 'asem-confirm' );
 			echo wp_kses( Ui::hidden( 'id', $id ), Html::allowed() );
-			echo '<button class="button button-link-delete" data-confirm="Eliminare questa persona? L\'utente WordPress collegato non viene cancellato.">Elimina persona</button>';
+			echo '<button class="button button-link-delete" data-confirm="Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.">Elimina persona</button>';
 			Ui::form_close();
 		}
 		echo '</div>';
