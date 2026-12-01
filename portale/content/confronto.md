@@ -99,6 +99,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Nome della moneta interna :: L'associazione sceglie come chiamare i crediti dei soci (di partenza AssoCredito), in pagine, email e ricevute | — | ✓ | ✓ |
 | AssoCrediti con regole scelte dall'associazione :: Le regole le decide l'associazione, e il fondo dell'istruttore si tiene in AssoCrediti | — | ✓ | ✓ |
 | Attestati di partecipazione :: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
+| Certificati medici cancellati quando non servono più :: Un certificato sostituito da uno più recente si cancella 30 giorni dopo; uno scaduto dopo 12 mesi (modificabili), se la persona non è più iscritta ad attività che lo chiedono. Trenta giorni prima compare nella pagina dei certificati, con «Tienilo ancora 12 mesi» | — | ✓ | ✓ |
+| AssoCrediti: scadenza a fine anno e IVA dei pacchetti :: A fine anno sociale l'associazione sceglie se i crediti restano validi o scadono (con email un mese prima e riattivazione senza nuovo pagamento); l'IVA dei pacchetti si sceglie a parte | — | ✓ | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
 
 ## Cassa e conti
@@ -203,6 +205,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Cifratura di certificati, giustificativi e ricevute :: Anche per certificati medici, giustificativi dei rimborsi e PDF delle ricevute | — | ✓ | ✓ |
 | Controllo della cartella dei file riservati :: Controlla che la cartella dei file riservati non sia raggiungibile da internet | ✓ | ✓ | ✓ |
 | Azzeramento dei dati e registro delle azioni | ✓ | ✓ | ✓ |
+| Eliminare = cancellare i dati personali :: «Elimina persona» cancella davvero nome, contatti, codice fiscale, indirizzo, note e accessi, e toglie il nome dalle descrizioni dei movimenti degli anni aperti; i movimenti restano. Vale anche per gli allegati tolti di prima nota | ✓ | ✓ | ✓ |
 | Verifica in due passaggi :: Accesso con un'app di autenticazione e codici di riserva; l'associazione può renderla obbligatoria per dipendenti e soci | ✓ | ✓ | ✓ |
 | Registro azioni con spazio occupato, «Libera spazio» e pulizia automatica | ✓ | ✓ | ✓ |
 
