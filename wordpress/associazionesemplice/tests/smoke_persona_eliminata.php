@@ -1,8 +1,8 @@
 <?php
 /**
  * Persona eliminata: certificati medici (righe e file) e firma per gli attestati si cancellano subito (azione `asem_person_deleted`), la persona
- * esce dai firmatari delle attività; la spazzata giornaliera pulisce le eliminate senza l'azione (gratuito vecchio, domande respinte) e lascia
- * le eliminate prima dell'aggiornamento finché l'interruttore resta spento. Si carica da smoke.php.
+ * esce dai firmatari delle attività; la spazzata giornaliera pulisce le eliminate senza l'azione (gratuito vecchio, domande respinte), anche
+ * quelle eliminate prima dell'aggiornamento. Si carica da smoke.php.
  */
 
 use AssociazioneSemplice\Attachments;
@@ -40,7 +40,6 @@ if ( function_exists( 'imagecreatetruecolor' ) ) {
 	$pe_png = (string) ( Signatures::process( (string) ob_get_clean() )['png'] ?? '' );
 }
 
-asem_ok( '' !== (string) get_option( ProData::PURGE_FROM ) && ! get_option( ProData::PURGE_PAST ), 'persona eliminata: data di partenza della pulizia impostata, pregresso spento' );
 
 // 1. Eliminazione dal pannello: certificati, file, firma e firmatario se ne vanno subito
 $pe_a    = $pe_mk( 'Ada' );
@@ -68,13 +67,9 @@ asem_ok( in_array( $pe_b, ProData::deleted_with_data(), true ), 'persona elimina
 ProData::purge_deleted_job();
 asem_ok( 0 === $pe_certs( $pe_b ) && ! is_file( $pe_bpath ), 'persona eliminata: la spazzata cancella certificato e file' );
 
-// 3. Eliminata prima dell'aggiornamento: resta finché l'interruttore è spento
+// 3. Eliminata anni fa (prima di questo aggiornamento): la spazzata pulisce anche lei (decisione del titolare, 1/12/2026)
 $pe_c     = $pe_mk( 'Carla' );
 $pe_cpath = $pe_cert( $pe_c );
 $wpdb->update( Db::t( 'people' ), array( 'deleted_at' => '2001-01-01 10:00:00' ), array( 'id' => $pe_c ) );
 ProData::purge_deleted_job();
-asem_ok( 1 === $pe_certs( $pe_c ) && is_file( $pe_cpath ) && ProData::past_count() >= 1, 'persona eliminata: il pregresso resta con l\'interruttore spento, ma si conta' );
-update_option( ProData::PURGE_PAST, 1 );
-ProData::purge_deleted_job();
-asem_ok( 0 === $pe_certs( $pe_c ) && ! is_file( $pe_cpath ) && 0 === ProData::past_count(), 'persona eliminata: con l\'interruttore acceso si pulisce anche il pregresso' );
-delete_option( ProData::PURGE_PAST );
+asem_ok( 0 === $pe_certs( $pe_c ) && ! is_file( $pe_cpath ) && ! in_array( $pe_c, ProData::deleted_with_data(), true ), 'persona eliminata: anche le eliminate prima dell\'aggiornamento perdono certificati e file' );

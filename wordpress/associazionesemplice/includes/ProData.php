@@ -17,9 +17,6 @@ final class ProData {
 		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
 		add_action( 'asem_person_deleted', array( __CLASS__, 'person_deleted' ), 10, 1 ); // persona eliminata: certificati medici e firma si cancellano subito
 		add_filter( 'asem_person_deleted_note', array( __CLASS__, 'person_deleted_note' ), 10, 2 );
-		if ( false === get_option( self::PURGE_FROM ) ) {
-			add_option( self::PURGE_FROM, Db::now() ); // da qui in poi le persone eliminate perdono certificati e firma; le eliminate prima solo con PURGE_PAST
-		}
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
 		add_filter( 'asem_activity_delete_blockers', array( __CLASS__, 'delete_blockers' ), 10, 2 );
 		add_action( 'asem_activity_deleted', array( __CLASS__, 'activity_deleted' ) );
@@ -68,11 +65,6 @@ final class ProData {
 	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
 	// ---------- Persona eliminata: certificati medici e firma ----------
 
-	/** Momento dal quale le persone eliminate perdono certificati e firma (impostato al primo avvio del Pro che lo fa). */
-	const PURGE_FROM = 'asem_pro_deleted_purge_from';
-	/** Interruttore, spento di partenza: anche le persone eliminate prima di PURGE_FROM (cancellazione senza ritorno di dati sanitari: decide il titolare). */
-	const PURGE_PAST = 'asem_pro_deleted_purge_past';
-
 	/** @var array<int,array{certs:int,signature:bool}> cosa è stato cancellato nella richiesta, per il messaggio */
 	private static $purged = array();
 
@@ -116,35 +108,23 @@ final class ProData {
 	}
 
 	/**
-	 * Persone eliminate che hanno ancora certificati medici o firma: quelle eliminate dopo PURGE_FROM, o tutte con PURGE_PAST acceso (o $past).
-	 * Copre il Pro su un gratuito che non lancia `asem_person_deleted` e le domande di adesione respinte.
+	 * Persone eliminate che hanno ancora certificati medici o firma, comprese quelle eliminate prima di questo aggiornamento (decisione del titolare,
+	 * 1/12/2026). Copre il Pro su un gratuito che non lancia `asem_person_deleted` e le domande di adesione respinte.
 	 *
 	 * @return int[]
 	 */
-	public static function deleted_with_data( bool $past = false, int $limit = 200 ): array {
-		$db   = Db::db();
-		$from = (string) get_option( self::PURGE_FROM, '' );
-		$all  = get_option( self::PURGE_PAST ) || '' === $from;
-		$sql  = 'SELECT p.id FROM ' . Db::t( 'people' ) . ' p WHERE p.deleted_at IS NOT NULL'
+	public static function deleted_with_data( int $limit = 200 ): array {
+		$db  = Db::db();
+		$sql = 'SELECT p.id FROM ' . Db::t( 'people' ) . ' p WHERE p.deleted_at IS NOT NULL'
 			. ' AND ( EXISTS ( SELECT 1 FROM ' . Db::t( 'medical_certs' ) . ' c WHERE c.person_id = p.id ) OR EXISTS ( SELECT 1 FROM ' . Db::t( Signatures::TABLE ) . ' s WHERE s.person_id = p.id ) )';
-		if ( $past ) {
-			$sql .= $db->prepare( ' AND p.deleted_at < %s', $from );
-		} elseif ( ! $all ) {
-			$sql .= $db->prepare( ' AND p.deleted_at >= %s', $from );
-		}
 		return array_map( 'intval', $db->get_col( $sql . $db->prepare( ' ORDER BY p.id LIMIT %d', $limit ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella del plugin, i valori passano da prepare
 	}
 
-	/** Lavoro giornaliero: pulisce le persone eliminate rimaste con certificati o firma. */
+	/** Lavoro giornaliero: pulisce le persone eliminate rimaste con certificati o firma (a lotti di 200). */
 	public static function purge_deleted_job(): void {
 		foreach ( self::deleted_with_data() as $id ) {
 			self::purge_person( $id );
 		}
-	}
-
-	/** Quante persone eliminate prima di PURGE_FROM hanno ancora certificati o firma (per decidere se accendere PURGE_PAST). */
-	public static function past_count(): int {
-		return '' === (string) get_option( self::PURGE_FROM, '' ) ? 0 : count( self::deleted_with_data( true, 100000 ) );
 	}
 
 	public static function anonymize( int $person_id, int $uid, string $name = '' ): void {
