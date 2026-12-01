@@ -18,12 +18,14 @@ return new class extends Migration
         DB::statement('ALTER TABLE app.resources ADD COLUMN fund_value integer CHECK (fund_value > 0)');
         DB::statement('ALTER TABLE app.resources ADD COLUMN fund_id uuid');
         DB::statement('ALTER TABLE app.resources ADD CONSTRAINT resources_fund FOREIGN KEY (org_id, fund_id) REFERENCES app.funds(org_id, id)');
+        DB::statement('CREATE INDEX resources_fund_idx ON app.resources (org_id, fund_id) WHERE fund_id IS NOT NULL');
         DB::statement('ALTER TABLE app.resources ADD CONSTRAINT resources_fund_complete CHECK ((fund_mode IS NULL) = (fund_value IS NULL) AND (fund_mode IS NULL) = (fund_id IS NULL))');
     }
 
     public function down(): void
     {
         DB::statement('ALTER TABLE app.resources DROP CONSTRAINT resources_fund_complete');
+        DB::statement('DROP INDEX app.resources_fund_idx');
         DB::statement('ALTER TABLE app.resources DROP CONSTRAINT resources_fund');
         DB::statement('ALTER TABLE app.resources DROP COLUMN fund_id');
         DB::statement('ALTER TABLE app.resources DROP COLUMN fund_value');
