@@ -7,6 +7,8 @@ namespace App\Modules\Risorse\Services;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -51,6 +53,7 @@ final readonly class ReservationService
         private ActivityOccupancy $occupancy,
         private ResourceVat $vat,
         private Credits $credits,
+        private Funds $funds,
     ) {}
 
     /** Adesso, nel fuso dell'associazione, come testo confrontabile. */
@@ -280,7 +283,7 @@ final readonly class ReservationService
         $vatRate = $this->vat->usable($r->vat_rate);
         $description = mb_substr($res->name.' · '.$when.($r->holder_name !== null ? ' · '.$r->holder_name : ''), 0, 255);
 
-        return $this->connection()->transaction(function () use ($r, $accountId, $date, $cents, $method, $category, $description, $vatRate, $anyway): ?string {
+        return $this->connection()->transaction(function () use ($r, $res, $accountId, $date, $cents, $method, $category, $description, $vatRate, $anyway): ?string {
             // Con la prenotazione bloccata si ricalcola quanto manca: due incassi insieme sulla stessa voce non passano entrambi.
             $locked = Reservation::query()->whereKey($r->id)->lockForUpdate()->first();
             if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
@@ -294,10 +297,29 @@ final readonly class ReservationService
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);
             }
+            $this->shareToFund($res, $out['transactions'], $cents, $date);
             $this->audit->record('reservation.paid', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'cents' => $cents]);
 
             return $out['receipt'];
         });
+    }
+
+    /**
+     * La parte dell'incasso che va nel fondo della risorsa (passo E7, dal plugin), nella stessa operazione: sparisce se
+     * l'incasso si storna. Con i fondi spenti, senza fondo o con il fondo già chiuso non si accantona nulla, come nel
+     * plugin; i pagamenti in moneta non accantonano (decisione 10 del passo E).
+     *
+     * @param  list<string>  $txIds
+     */
+    private function shareToFund(Resource $res, array $txIds, int $cents, string $date): void
+    {
+        if (! $this->funds->enabled() || $res->fund_id === null || $txIds === [] || ! $this->funds->isOpen($res->fund_id)) {
+            return;
+        }
+        $share = FundShare::cents($res->fund_mode, $res->fund_value, $cents);
+        if ($share > 0) {
+            $this->funds->shareToFund($res->fund_id, $share, $date, $txIds[0], 'Accantonamento di «'.$res->name.'»');
+        }
     }
 
     /**

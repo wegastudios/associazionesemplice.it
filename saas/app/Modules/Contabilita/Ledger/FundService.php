@@ -110,6 +110,21 @@ final readonly class FundService implements Funds
         return is_string($id) ? $id : null;
     }
 
+    public function openList(): array
+    {
+        return array_map(static fn (array $f): array => ['id' => $f['id'], 'name' => $f['name'], 'cents' => $f['cents']], $this->all());
+    }
+
+    public function createNamed(string $name): string
+    {
+        return $this->create($name, null, null, 0, null);
+    }
+
+    public function isOpen(string $fundId): bool
+    {
+        return $this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->exists();
+    }
+
     /** Fondo nuovo, con una somma iniziale facoltativa alla data $date (oggi se null). */
     public function create(string $name, ?string $activityId, ?string $personId, int $initialCents, ?string $date): string
     {

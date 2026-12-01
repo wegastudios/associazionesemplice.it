@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Risorse\Services;
 
+use App\Modules\Contabilita\Contracts\Funds;
+use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -12,6 +14,7 @@ use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Risorse\Contracts\Typology;
 use App\Modules\Risorse\Models\Resource;
 use App\Modules\Risorse\Rules\ResourceRules;
+use Illuminate\Support\Str;
 
 /**
  * Risorse dell'associazione. Quante se ne possono avere attive dipende dal pacchetto, per tipologia (oraria,
@@ -23,6 +26,7 @@ final readonly class ResourceService
         private OrgContext $context,
         private Entitlements $entitlements,
         private Ledger $ledger,
+        private Funds $funds,
     ) {}
 
     /** @return list<resource> */
@@ -115,6 +119,9 @@ final readonly class ResourceService
         if ($resource->name === '') {
             throw new ResourceError('Indica il nome della risorsa.');
         }
+        if (array_key_exists('fund_mode', $in)) { // il campo c'è solo con i fondi accesi: senza, non si tocca ciò che c'è
+            $this->fillFund($resource, $in);
+        }
         $resource->save();
 
         return $resource;
@@ -129,6 +136,41 @@ final readonly class ResourceService
         }
         $resource->archived_at = $archived ? now()->toImmutable() : null;
         $resource->save();
+    }
+
+    /**
+     * La parte di ogni incasso che va in un fondo (passo E7, dal plugin): fondo scelto tra gli aperti o nuovo
+     * «Accantonamento «nome»», creato solo dopo i controlli (nessun fondo orfano se qualcosa non va).
+     *
+     * @param  array<string, mixed>  $in
+     */
+    private function fillFund(Resource $resource, array $in): void
+    {
+        $mode = self::str($in['fund_mode'] ?? '');
+        $value = is_int($in['fund_value'] ?? null) ? $in['fund_value'] : 0;
+        $fund = self::str($in['fund_id'] ?? '');
+        if (! in_array($mode, [FundShare::FIXED, FundShare::PERCENT], true)) {
+            $resource->fill(['fund_mode' => null, 'fund_value' => null, 'fund_id' => null]);
+
+            return;
+        }
+        if ($value <= 0) {
+            throw new ResourceError('Indica quanto accantonare nel fondo (importo o percentuale maggiori di zero).');
+        }
+        if ($mode === FundShare::PERCENT && $value > FundShare::MAX_PERCENT) {
+            throw new ResourceError('La percentuale per il fondo non può superare il 100%.');
+        }
+        if ($fund === '' || ($fund !== 'new' && ! Str::isUuid($fund))) {
+            throw new ResourceError('Scegli il fondo in cui accantonare la somma, oppure creane uno nuovo.');
+        }
+        // Il fondo già scelto resta anche se nel frattempo è stato chiuso (la scheda lo segnala): si cambia solo se si vuole.
+        if ($fund !== 'new' && $fund !== $resource->fund_id && ! $this->funds->isOpen($fund)) {
+            throw new ResourceError('Fondo non trovato o già chiuso.');
+        }
+        if ($fund === 'new') {
+            $fund = $this->funds->createNamed('Accantonamento «'.$resource->name.'»');
+        }
+        $resource->fill(['fund_mode' => $mode, 'fund_value' => $value, 'fund_id' => $fund]);
     }
 
     private function assertRoom(Typology $typology): void

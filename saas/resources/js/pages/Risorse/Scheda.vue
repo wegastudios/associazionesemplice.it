@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     resource: Object, date: String, grid: Array, categories: Array, typologies: Array, incomeCategories: Array, accounts: Array, methods: Array,
-    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null },
+    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, funds: { type: Array, default: null },
 });
 
 const r = props.resource ?? {};
@@ -14,7 +14,7 @@ const form = useForm({
     name: r.name ?? '', category: r.category ?? 'court', typology: r.typology ?? 'hourly', description: r.description ?? '',
     open_time: r.open_time ?? '08:00', close_time: r.close_time ?? '22:00', slot_minutes: r.slot_minutes ?? 60, min_slots: r.min_slots ?? 1,
     max_slots: r.max_slots ?? 2, advance_days: r.advance_days ?? 14, fee: r.fee ?? '', nonmember_fee: r.nonmember_fee ?? '',
-    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', credit_cost: r.credit_cost ?? 0, with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
+    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', credit_cost: r.credit_cost ?? 0, fund_mode: r.fund_mode ?? '', fund_value: r.fund_value ?? '', fund_id: r.fund_id ?? '', with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
 });
 const clean = (d) => ({ ...d, category_id: d.category_id || null, vat_rate: d.with_vat ? d.vat_rate : null });
 const save = () => (props.resource
@@ -245,6 +245,24 @@ const label = 'space-y-1 text-sm';
                 </template>
                 <label v-if="coins" :class="label"><span class="font-semibold">{{ coins }} {{ hourly ? 'per fascia' : 'per periodo' }}</span><input v-model.number="form.credit_cost" type="number" min="0" max="100000" :class="field" />
                     <span class="text-muted">0 = non si paga in {{ coins }}. Con un costo il socio può pagare subito dal suo saldo, oltre alle vie scelte sopra; annullando la prenotazione il saldo torna com'era. Vale anche per gli ospiti ammessi: nessun supplemento.</span></label>
+                <div v-if="funds" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Parte per un fondo</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select v-model="form.fund_mode" :class="field" class="w-auto" aria-label="Parte per un fondo">
+                            <option value="">Nessun accantonamento</option><option value="fixed">Importo fisso per ogni pagamento</option><option value="percent">Percentuale di ogni pagamento</option>
+                        </select>
+                        <template v-if="form.fund_mode">
+                            <input v-model="form.fund_value" :class="field" class="w-28" inputmode="decimal" aria-label="Valore della parte per il fondo" /><span>{{ form.fund_mode === 'percent' ? '%' : '€' }}</span>
+                            <span>nel fondo</span>
+                            <select v-model="form.fund_id" :class="field" class="w-auto" aria-label="Fondo">
+                                <option value="">— scegli il fondo —</option>
+                                <option value="new">+ Nuovo fondo «Accantonamento «{{ form.name || 'nome della risorsa' }}»»</option>
+                                <option v-for="f in funds" :key="f.id" :value="f.id">{{ f.label }}</option>
+                            </select>
+                        </template>
+                    </div>
+                    <span class="block text-xs text-muted">Per una risorsa data in gestione a terzi, o i cui incassi servono per altro: una parte di ogni incasso delle prenotazioni va nel fondo. L'incasso entra comunque nella cassa o nel conto usato; la parte accantonata si sottrae dalla disponibilità reale finché non chiudi il fondo (Conti, Fondi per i rimborsi). Le prenotazioni pagate in {{ coins || 'moneta interna' }} non accantonano.</span>
+                    <span v-if="resource?.fund_closed" class="block font-semibold text-danger" role="alert">Il fondo scelto è chiuso: gli incassi non accantonano più. Scegline un altro o creane uno nuovo.</span>
+                </div>
                 <label :class="label"><span class="font-semibold">Voce di entrata</span><select v-model="form.category_id" :class="field"><option value="">Altre entrate</option><option v-for="c in incomeCategories" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
                 <p v-if="resource?.vat_warning" class="font-semibold text-danger sm:col-span-3" role="alert">{{ resource.vat_warning }}</p>
                 <div v-if="fiscal?.hasVat" :class="[label, 'sm:col-span-3']">
