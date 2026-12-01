@@ -1035,7 +1035,13 @@ class PeopleService {
 		Audit::log( 'person.phone_detached', 'person', $id );
 	}
 
-	/** Eliminazione logica: libera la tessera e il collegamento all'utente WordPress (che NON viene cancellato). */
+	/**
+	 * Eliminazione: i dati personali si cancellano (anonimizzazione, decisione del titolare 1/12/2026: eliminare vuol dire anonimizzare) e la scheda
+	 * esce dagli elenchi. Restano i movimenti in forma anonima. Si ferma con gli stessi blocchi dell'anonimizzazione. L'utente WordPress si cancella
+	 * se era solo un socio; con altri ruoli (segreteria, amministratore) resta, scollegato.
+	 *
+	 * @throws \InvalidArgumentException
+	 */
 	public function delete( int $id ): void {
 		$p = $this->get( $id );
 		if ( ! $p ) {
@@ -1047,6 +1053,7 @@ class PeopleService {
 		if ( Plugin::activities()->has_future_for_others( $id ) ) {
 			throw new \InvalidArgumentException( 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.' );
 		}
+		Privacy::anonymize( $id ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
 		$this->db()->update(
 			Db::t( 'people' ),
 			array( 'deleted_at' => Db::now(), 'card_number' => null, 'wp_user_id' => null ),

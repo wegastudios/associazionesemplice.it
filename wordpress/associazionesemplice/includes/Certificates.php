@@ -408,6 +408,7 @@ final class Certificates {
 
 	/** Lavoro periodico (una volta al giorno). */
 	public static function cron(): void {
+		CertificateRetention::purge(); // certificati sostituiti o scaduti senza seguito: si cancellano al loro giorno
 		self::run_reminders();
 	}
 }

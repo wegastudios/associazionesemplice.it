@@ -13,10 +13,12 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
+use App\Modules\Contabilita\Ledger\TransactionAttachments;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Models\Receipt;
 use App\Modules\Contabilita\Models\Transaction;
+use App\Modules\Contabilita\Rules\AttachmentRules;
 use App\Modules\Contabilita\Rules\Vat;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
@@ -38,6 +40,7 @@ final readonly class LedgerController
         private FiscalYearService $years,
         private Activities $activities,
         private OrgFiscal $fiscal,
+        private TransactionAttachments $attachments,
     ) {}
 
     public function index(Request $request): Response
@@ -69,6 +72,9 @@ final readonly class LedgerController
             ->whereIn('id', collect($page->items())->pluck('receipt_id')->filter()->unique()->values())
             ->get(['id', 'number', 'year'])->keyBy('id');
         $activityNames = $this->activities->names(array_values(array_filter(collect($page->items())->pluck('activity_id')->unique()->all(), is_string(...))));
+        // Allegati (E9a): solo con l'interruttore acceso, in una query per la pagina.
+        $attachmentsOn = $this->attachments->enabled();
+        $attached = $attachmentsOn ? $this->attachments->forTransactions(array_values(array_filter(collect($page->items())->pluck('id')->all(), is_string(...)))) : [];
 
         return Inertia::render('Contabilita/PrimaNota', [
             'year' => $year,
@@ -99,12 +105,15 @@ final readonly class LedgerController
                 'activity' => $t->activity_id !== null ? ($activityNames[$t->activity_id] ?? null) : null,
                 // Solo con la partita IVA: senza, un movimento è solo un importo e nessuna dicitura IVA compare.
                 'vat' => ! $this->fiscal->hasVat() ? null : ($t->vat_reverse_charge ? 'Reverse charge' : ($t->vat_rate === null ? null : OrgFiscal::label($t->vat_rate))),
+                'attachments' => $attached[$t->id] ?? [],
             ])->values(),
             'next' => $page->nextPageUrl(),
             'prev' => $page->previousPageUrl(),
             // Saldi solo a chi può vedere fondi e conti.
             'balances' => fn (): ?array => ($request->user()?->can('accounting.funds') ?? false) ? collect($this->ledger->balances())->map(fn (int $c): string => Money::format($c))->all() : null,
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'attachmentsOn' => $attachmentsOn,
+            'attachAccept' => AttachmentRules::ACCEPT,
             // Aliquote scelte in Aspetto fiscale: senza partita IVA non c'è nessuna scelta.
             'fiscal' => fn (): array => ['hasVat' => $this->fiscal->hasVat(), 'includesVat' => $this->fiscal->includesVat(), 'rates' => $this->fiscal->rates()],
         ]);
@@ -172,11 +181,14 @@ final readonly class LedgerController
             'submission' => ['nullable', 'uuid'],
         ]));
 
-        return $this->once($request, $data, function () use ($data): string {
+        // Gli allegati della spesa (E9a), come nel plugin: si controllano prima e si registrano insieme alla spesa, tutto o niente.
+        $files = $this->attachments->enabled() ? LedgerAttachmentsController::uploaded($request) : [];
+
+        return $this->once($request, $data, function () use ($data, $files): string {
             $method = Input::optionalString($data, 'method');
             $reverse = Input::raw($data, 'vat_rate') === 'reverse_charge';
             $rate = Vat::cleanRate(Input::raw($data, 'vat_rate'));
-            $this->ledger->recordExpense(new Expense(
+            $expense = new Expense(
                 Input::string($data, 'date'),
                 Input::string($data, 'account_id'),
                 Input::string($data, 'category_id'),
@@ -188,9 +200,10 @@ final readonly class LedgerController
                 $rate,
                 Input::optionalString($data, 'activity_id'),
                 $reverse,
-            ));
+            );
+            $n = count($this->attachments->record(fn (): string => $this->ledger->recordExpense($expense), $files)['attachments']);
 
-            return 'Spesa registrata.';
+            return $n === 0 ? 'Spesa registrata.' : 'Spesa registrata con '.$n.($n === 1 ? ' allegato.' : ' allegati.');
         });
     }
 

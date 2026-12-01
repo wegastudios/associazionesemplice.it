@@ -292,7 +292,7 @@ final class Actions {
 	private static function delete_person( array $p ): array {
 		Plugin::people()->delete( (int) $p['id'] );
 		$more = (string) apply_filters( 'asem_person_deleted_note', '', (int) $p['id'] ); // un'estensione dice cosa ha cancellato con la persona
-		return array( Ui::url( 'asem-people' ), 'Persona eliminata. L\'eventuale utente WordPress collegato non viene rimosso.' . $more . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) );
+		return array( Ui::url( 'asem-people' ), 'Persona eliminata: i dati personali sono cancellati, i movimenti restano senza il nome.' . $more . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) . \AssociazioneSemplice\Privacy::closed_descriptions_note( (int) $p['id'] ) );
 	}
 
 	private static function set_membership( array $p ): array {

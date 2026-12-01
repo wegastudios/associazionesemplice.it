@@ -84,6 +84,14 @@ function asem_throws( callable $f ): ?string {
 }
 
 /** Contenuto in chiaro di un PDF di ricevuta dal suo percorso relativo (apre il file se è cifrato, altrimenti lo legge com'è). */
+/** Eliminare vuol dire anonimizzare (1/12/2026): prima di eliminare una persona di prova si chiudono le sue iscrizioni e le prenotazioni future. */
+function asem_ready_to_delete( int $id ): int {
+	global $wpdb;
+	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'enrollments' ) . ' SET end_month = %s WHERE person_id = %d AND end_month IS NULL', gmdate( 'Y-m' ), $id ) );
+	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'bookings' ) . ' b JOIN ' . \AssociazioneSemplice\Db::t( 'sessions' ) . " s ON s.id = b.session_id SET b.status = 'cancelled' WHERE b.person_id = %d AND b.status = 'booked' AND s.session_date >= %s", $id, current_time( 'Y-m-d' ) ) );
+	return $id;
+}
+
 function asem_rf_content( string $rel ): string {
 	$abs = \AssociazioneSemplice\Attachments::dir() . '/' . $rel;
 	if ( ! \AssociazioneSemplice\FileCrypt::is_encrypted_file( $abs ) ) {
@@ -1577,7 +1585,7 @@ $people->set_board_role( $ct_pres, 'president' );
 asem_ok( array() === $de_missing(), 'banda unica: con il presidente indicato e tutto il resto la banda sparisce' );
 $people->set_board_role( $ct_pres, null );
 Settings::update( array( 'runts_section' => '', 'entity_form' => 'asd', 'sdi_code' => '' ) );
-$people->delete( $ct_pres ); // il presidente di prova non resta: altri controlli sulle cariche partono da zero
+$people->delete( asem_ready_to_delete( $ct_pres ) ); // il presidente di prova non resta: altri controlli sulle cariche partono da zero
 // WhatsApp: casella a parte, il telefono obbligatorio non accende il pulsante a tutti
 Settings::update( array( 'secretary_email' => 'segreteria@example.org', 'secretary_phone' => '333 1234567', 'whatsapp_button' => 0 ) );
 ob_start();
@@ -1794,7 +1802,7 @@ asem_ok( '' === \AssociazioneSemplice\Frontend\Views::section_guests( $people->g
 asem_wizard( array( 'guests_enabled' => '1' ) );
 $wz_g2 = $people->create( array( 'type' => 'guest', 'first_name' => 'Ora', 'last_name' => 'Accettato', 'phone' => '348 7776644', 'host_person_id' => $ord ) );
 asem_ok( Settings::guests_enabled() && $wz_g2 > 0, 'ospiti accettati: si registrano' );
-$people->delete( $wz_g2 ); // l'ospite di prova non resta: altri controlli eliminano il socio ospitante
+$people->delete( asem_ready_to_delete( $wz_g2 ) ); // l'ospite di prova non resta: altri controlli eliminano il socio ospitante
 // informativa privacy: scelta tra le pagine esistenti
 $wz_pg = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Informativa privacy prova' ) );
 $wz_draft = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Bozza' ) );
@@ -2519,8 +2527,9 @@ $plan   = PeopleCsv::plan( $parsed['rows'], $existing );
 asem_ok( 'update' === $plan[0]['action'] && 'create' === $plan[1]['action'] && 'error' === $plan[2]['action'], 'import: aggiorna, crea, scarta duplicati' );
 
 // ---------- Eliminazione ----------
-$people->delete( $guest );
-$people->delete( $ord );
+$people->delete( asem_ready_to_delete( $guest ) );
+$wpdb->update( Db::t( 'people' ), array( 'wp_user_id' => null ), array( 'id' => $ord ) ); // l'utente di prova $u_ord serve ancora alle prove dopo: staccato, l'anonimizzazione non lo cancella
+$people->delete( asem_ready_to_delete( $ord ) );
 $again = $people->create( array( 'type' => 'ordinary', 'card_number' => '3', 'first_name' => 'Nuovo', 'last_name' => 'Titolare', 'email' => 'omar@example.com' ) );
 asem_ok( $again > 0, 'eliminando un socio si libera tessera ed email' );
 
@@ -3865,14 +3874,16 @@ $ledger->record_expense( array( 'date' => $today, 'account_id' => (int) $cash['i
 asem_ok( '3339990000' === $wpdb->get_var( 'SELECT phone FROM ' . Db::t( 'people' ) . " WHERE card_number = '900'" ) && $balances()[ $cash_name ] === $bal_u0[ $cash_name ] - 100, 'prima dell\'annullamento: scheda aggiornata e saldo attuale invariato dall\'import' );
 asem_ok( false !== strpos( asem_render( array( Admin\ImportPage::class, 'render' ), 'Import già fatti' ), 'Annulla questo import' ), 'pagina di import: elenco degli import con il pulsante di annullamento' );
 
+$uma_id  = (int) $wpdb->get_var( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE email = 'uma.annullabile@example.com'" ); // eliminare ora anonimizza: dopo l'annullamento nome ed email non ci sono più
+$osp_id  = (int) $wpdb->get_var( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE first_name = 'Ugo' AND last_name = 'Ospite'" );
 $ru_undo = ImportService::undo( $bid );
 asem_ok( 0 === $tx_of( $bid ) && $ru_undo['voided'] >= 3, 'annullamento: tutti i movimenti dell\'import sono annullati (giroconto compreso)' );
 asem_ok( $balances()[ $cash_name ] === $bal_u0[ $cash_name ] - 100 && (int) $ledger->account( (int) $cash['id'] )['opening_cents'] === (int) $cash_row0['opening_cents'], 'annullamento: il saldo iniziale della cassa torna com\'era e il saldo attuale non cambia' );
 asem_ok( ! array_key_exists( 'Conto Annullabile', $balances() ) && 1 === $ru_undo['accounts_removed'], 'annullamento: il conto creato dall\'import, rimasto vuoto, viene tolto' );
 asem_ok( $ida_before['phone'] === $wpdb->get_var( 'SELECT phone FROM ' . Db::t( 'people' ) . " WHERE email = 'ida.storica@example.com'" ) && 1 === $ru_undo['people_restored'], 'annullamento: i dati del socio aggiornato tornano quelli di prima' );
 asem_ok( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = ' . (int) $ida_before['id'] . ' AND social_year = \'' . esc_sql( Settings::membership_year()->label() ) . '\' AND deleted_at IS NULL' ), 'annullamento: l\'iscrizione segnata dall\'import viene tolta' );
-$uma_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE email = 'uma.annullabile@example.com'" );
-$osp_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE first_name = 'Ugo' AND last_name = 'Ospite'" );
+$uma_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . ' WHERE anonymized_at IS NOT NULL AND id = ' . $uma_id );
+$osp_del = $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . ' WHERE anonymized_at IS NOT NULL AND id = ' . $osp_id );
 asem_ok( $uma_del && $osp_del && 2 === $ru_undo['people_removed'], 'annullamento: socio e ospite creati e mai usati vengono rimossi (prima l\'ospite, poi il socio)' );
 asem_ok( false === get_user_by( 'email', 'uma.annullabile@example.com' ) && $ru_undo['users_removed'] >= 1, 'annullamento: l\'utente WordPress nato con l\'import viene tolto' );
 asem_ok( null === $wpdb->get_var( 'SELECT deleted_at FROM ' . Db::t( 'people' ) . " WHERE card_number = '951'" ) && 1 === count( $ru_undo['people_kept'] ) && false !== strpos( $ru_undo['people_kept'][0], 'Ugo Usato' ), 'annullamento: chi è già stato usato (qui ha un movimento) resta e viene segnalato' );
@@ -5674,7 +5685,7 @@ asem_ok( 'Fotografia di prova non riuscita.' === $mb_msg && \AssociazioneSemplic
 // dopo la chiusura: modifiche, cancellazione e anonimizzazione non cambiano il libro chiuso
 $mb_matE = $mb_mat( $mb_e );
 $wpdb->update( Db::t( 'people' ), array( 'last_name' => 'Rinominata' ), array( 'id' => $mb_a ) );
-$people->delete( $mb_e );
+$people->delete( asem_ready_to_delete( $mb_e ) );
 \AssociazioneSemplice\Privacy::anonymize( $mb_d );
 $mb_after = \AssociazioneSemplice\MemberBook::rows( '', $mb_y );
 $mb_names = array_column( $mb_after, 'name' );
@@ -6763,7 +6774,7 @@ asem_ok( \AssociazioneSemplice\Privacy::has_consent( $people->get( $pv ) ) && 'g
 asem_ok( \AssociazioneSemplice\Privacy::can_export( $pv ) && ! \AssociazioneSemplice\Privacy::can_export( 0 ), 'privacy: l\'amministratore può scaricare i dati' );
 $pv_g = $people->create( array( 'type' => 'guest', 'first_name' => 'Ospite', 'last_name' => 'Dipv', 'phone' => '333 4440003', 'host_person_id' => $pv ) );
 asem_ok( false !== strpos( \AssociazioneSemplice\Privacy::blocker( $pv ), 'ospiti' ) && null !== asem_throws( function () use ( $pv ) { \AssociazioneSemplice\Privacy::anonymize( $pv ); } ), 'privacy: con ospiti collegati non si anonimizza' );
-$people->delete( $pv_g );
+$people->delete( asem_ready_to_delete( $pv_g ) );
 $tx_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . " WHERE person_id = $pv" );
 \AssociazioneSemplice\Privacy::anonymize( $pv );
 $pv_row = $wpdb->get_row( 'SELECT * FROM ' . Db::t( 'people' ) . " WHERE id = $pv", ARRAY_A );
@@ -8174,7 +8185,7 @@ asem_ok( array( 'asem_wr_vuoto' ) === $wr_res3['roles'] && 0 === $wr_res3['users
 remove_role( 'asem_wr_vuoto' );
 asem_ok( \AssociazioneSemplice\WpRoleCleanup::OWN_ROLES === array( 'administrator', 'asem_member', 'asem_secretary', 'asem_employee' ), 'ruoli WordPress: il plugin lavora solo sul ruolo amministratore e sui tre ruoli interni' );
 $people->set_board_role( $wr_pid, null );
-$people->delete( $wr_pid );
+$people->delete( asem_ready_to_delete( $wr_pid ) );
 foreach ( array( $wr_u, $wr_u2, $wr_sec, $wr_emp, $wr_bd ) as $wr_del ) {
 	wp_delete_user( $wr_del );
 }
@@ -10413,7 +10424,7 @@ $mn_kid2 = $people->create( array( 'type' => 'ordinary', 'card_number' => 'mn-g1
 \AssociazioneSemplice\Guardians::link( $mn_kid2, $mn_noem );
 \AssociazioneSemplice\Guardians::unlink( $mn_kid2, $mn_mum );
 asem_ok( ! \AssociazioneSemplice\Guardians::operative_of( $mn_kid2 ) && ! \AssociazioneSemplice\Guardians::is_guardian_of( $mn_noem, $mn_kid2 ), 'tutore: tolto chi opera, il rimasto senza email non viene promosso' );
-$people->delete( $mn_kid2 ); // non resta: i controlli seguenti contano minori e promemoria
+$people->delete( asem_ready_to_delete( $mn_kid2 ) ); // non resta: i controlli seguenti contano minori e promemoria
 
 // permessi del tutore
 $mn_mum_u  = (int) $people->get( $mn_mum )['wp_user_id'];
@@ -13457,7 +13468,7 @@ asem_ok( \AssociazioneSemplice\Runts::minimum_state()['persons'] === $ru_m0['per
 $ru_t = \AssociazioneSemplice\Admin\RuntsPage::minimum_text( array( 'section' => 'odv', 'persons' => 6, 'entities' => 0, 'since' => null, 'deadline' => null, 'recent' => 2, 'recoverable' => true ) );
 asem_ok( false !== strpos( $ru_t, 'tessera scaduta non è contato' ) && false !== strpos( $ru_t, '2 soci hanno la tessera scaduta da poco' ) && false !== strpos( $ru_t, 'tornano nel conteggio' ) && false !== strpos( $ru_t, 'Non sappiamo dirti da quando' ) && false !== strpos( $ru_t, 'entro un anno' ), 'soglia soci: l\'avviso dice che le tessere scadute non si contano, ricorda i rinnovi in corso e il termine di un anno' );
 foreach ( array( $ru_exp, $ru_old, $ru_ok ) as $ru_del ) {
-	$people->delete( $ru_del );
+	$people->delete( asem_ready_to_delete( $ru_del ) );
 }
 Settings::update( array( 'runts_section' => '' ) );
 // importazione CSV di soci enti
@@ -13520,7 +13531,7 @@ $ru_txt = \AssociazioneSemplice\Admin\RuntsPage::minimum_text( array( 'section' 
 asem_ok( false !== strpos( $ru_txt, '30 giorni' ) && false !== strpos( $ru_txt, '31/10/2026' ) && false !== strpos( $ru_txt, 'controlla sul portale del RUNTS' ), 'minimo di soci: l\'avviso dice i 30 giorni, la scadenza e di controllare sul portale' );
 Settings::update( array( 'runts_section' => '', 'runts_volunteers' => 0, 'runts_manual_year' => 0 ) );
 foreach ( array_merge( $ru_ids, array( $ru_adult, $ru_minor, $ru_volun ) ) as $ru_del ) {
-	$people->delete( $ru_del );
+	$people->delete( asem_ready_to_delete( $ru_del ) );
 }
 
 // ---------- Dipendenti ----------
@@ -13870,7 +13881,7 @@ asem_ok( $em_ml && (int) $em_ml['id'] === $em_soc, 'dipendente anche socio: da s
 asem_ok( null !== asem_throws( function () use ( $people, $em_soc ) { $people->ensure_user( $em_soc ); } ), 'dipendente anche socio: nessun potere sul socio si aggancia all\'utente del dipendente' );
 $people->update( $em_soc, array( 'phone' => '339 7878787' ) );
 asem_ok( empty( $people->get( $em_soc )['wp_user_id'] ), 'dipendente anche socio: nemmeno un aggiornamento della scheda li collega' );
-$people->delete( $em_soc );
+$people->delete( asem_ready_to_delete( $em_soc ) );
 
 // conteggio dei lavoratori per il RUNTS
 $em_uid2 = \AssociazioneSemplice\Employees::create( array( 'first_name' => 'Elio', 'last_name' => 'Estivo', 'email' => 'elio.estivo@example.test', 'from' => '2026-03-01', 'to' => '2026-06-30' ) );
@@ -14747,6 +14758,8 @@ require __DIR__ . '/smoke_attestati.php'; // attestati di partecipazione: schema
 require __DIR__ . '/smoke_attestati_area.php'; // attestati: PDF, scarico dall'area soci (persona e genitore), «La mia firma» dal socio
 require __DIR__ . '/smoke_attestati_pannello.php'; // attestati: pannello della segreteria, invio per email con il PDF, «Manda a tutti» a tappe, permessi per area
 require __DIR__ . '/smoke_persona_eliminata.php'; // persona eliminata: certificati medici e firma cancellati subito, spazzata giornaliera, anche le eliminate in passato
+require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonimizzare: stessi blocchi, persone eliminate in passato anonimizzate di notte
+require __DIR__ . '/smoke_certificati_conservazione.php'; // certificati medici: sostituiti dopo 30 giorni, scaduti senza seguito dopo 12 mesi, avviso e «Tienilo»
 require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)

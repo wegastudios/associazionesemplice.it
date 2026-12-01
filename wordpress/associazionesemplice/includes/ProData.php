@@ -15,6 +15,7 @@ final class ProData {
 		add_action( 'asem_person_anonymized', array( Signatures::class, 'anonymize' ), 25, 1 ); // la firma per gli attestati si cancella (file e riga)
 		add_filter( 'asem_privacy_export', array( Attestati::class, 'privacy_export' ), 25, 2 ); // attestati rilasciati e firma, come immagine leggibile
 		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
+		add_action( 'asem_person_anonymized', array( __CLASS__, 'person_deleted' ), 1, 1 ); // per primo: certificati, firma e firmatario, contati per il messaggio
 		add_action( 'asem_person_deleted', array( __CLASS__, 'person_deleted' ), 10, 1 ); // persona eliminata: certificati medici e firma si cancellano subito
 		add_filter( 'asem_person_deleted_note', array( __CLASS__, 'person_deleted_note' ), 10, 2 );
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
@@ -62,7 +63,6 @@ final class ProData {
 		return $data;
 	}
 
-	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
 	// ---------- Persona eliminata: certificati medici e firma ----------
 
 	/** @var array<int,array{certs:int,signature:bool}> cosa è stato cancellato nella richiesta, per il messaggio */
@@ -102,9 +102,11 @@ final class ProData {
 		}
 		$db->update( Db::t( Attestati::TABLE_ACTIVITIES ), array( 'signer_person_id' => null ), array( 'signer_person_id' => $person_id ) );
 		if ( $certs > 0 || $sig ) {
-			Audit::log( 'person.deleted_sensitive', 'person', $person_id, array( 'certs' => $certs, 'signature' => $sig ? 1 : 0 ) );
+			Audit::log( 'person.sensitive_purged', 'person', $person_id, array( 'certs' => $certs, 'signature' => $sig ? 1 : 0 ) );
 		}
-		return self::$purged[ $person_id ] = array( 'certs' => $certs, 'signature' => $sig );
+		$prev                      = self::$purged[ $person_id ] ?? array( 'certs' => 0, 'signature' => false ); // anonimizzata e poi eliminata nella stessa richiesta: si somma
+		self::$purged[ $person_id ] = array( 'certs' => $prev['certs'] + $certs, 'signature' => $prev['signature'] || $sig );
+		return array( 'certs' => $certs, 'signature' => $sig );
 	}
 
 	/**
@@ -127,6 +129,7 @@ final class ProData {
 		}
 	}
 
+	/** Anonimizzazione: polizze, destinatari delle comunicazioni, dispositivi delle notifiche e nome nelle voci dei pagamenti online. */
 	public static function anonymize( int $person_id, int $uid, string $name = '' ): void {
 		$db = Db::db();
 		$db->delete( Db::t( 'insurance' ), array( 'person_id' => $person_id ) ); // numeri di polizza e note
