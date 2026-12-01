@@ -109,6 +109,7 @@ final class Ui {
 		if ( '' !== $err ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $err ) . '</p></div>';
 		}
+		echo wp_kses( \AssociazioneSemplice\Overdraft::notice_html(), Html::allowed() ); // un conto finito sotto zero col salvataggio: solo un avviso
 	}
 
 	/** Apre un form che invia a admin-post.php con nonce e URL di ritorno. */

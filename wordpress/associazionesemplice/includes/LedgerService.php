@@ -467,6 +467,9 @@ class LedgerService {
 		$id = (int) $this->db()->insert_id;
 		$this->forget_closings_from( (string) $row['tx_date'] );
 		Audit::log( 'tx.created', 'transaction', $id, array( 'type' => $row['type'], 'cents' => (int) $row['amount_cents'], 'account' => (int) $row['account_id'] ) );
+		if ( in_array( (string) $row['type'], array( 'expense', 'transfer_out' ), true ) ) {
+			Overdraft::touch( (int) $row['account_id'] ); // conto sotto zero: solo un avviso dopo il salvataggio, mai un blocco
+		}
 		return $id;
 	}
 
@@ -875,6 +878,9 @@ class LedgerService {
 				}
 			}
 		);
+		foreach ( array_map( 'intval', $this->db()->get_col( 'SELECT DISTINCT account_id FROM ' . $tbl . ' WHERE id IN (' . implode( ',', array_map( 'intval', $ids ) ) . ')' ) ) as $acc ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id interi
+			Overdraft::touch( $acc ); // annullare un incasso abbassa il saldo: solo un avviso
+		}
 	}
 
 	// ---------- Verifica cassa ----------
