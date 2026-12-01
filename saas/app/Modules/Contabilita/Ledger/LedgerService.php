@@ -27,6 +27,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
 use Closure;
 use Illuminate\Contracts\Auth\Factory as Auth;
+use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
@@ -69,6 +70,7 @@ final readonly class LedgerService implements Ledger
         private AuditLog $audit,
         private Auth $auth,
         private OrgFiscal $fiscal,
+        private OverdraftNotices $overdraft,
     ) {}
 
     /** Senza partita IVA l'IVA non si applica mai; con la partita IVA solo le aliquote scelte nell'Aspetto fiscale (lo 0 è «IVA esente»). */
@@ -272,6 +274,7 @@ final readonly class LedgerService implements Ledger
                 // Un solo inserimento per il blocco. Se il database ne rifiuta una (anno chiuso, conto chiuso…), il blocco
                 // torna indietro e le righe si inseriscono una per una: la rifiutata dà il suo errore, le altre passano.
                 $this->transaction(fn () => $this->connection()->table('app.transactions')->insert($all));
+                $this->watchOverdraft(array_values(array_unique(array_filter(array_map(static fn (array $r): mixed => ($r['type'] ?? null) === TxType::Expense->value ? ($r['account_id'] ?? null) : null, $all), is_string(...)))));
                 $out += $ids;
             } catch (LedgerError) {
                 foreach ($rows as $i => $list) {
@@ -503,6 +506,7 @@ final readonly class LedgerService implements Ledger
         }
 
         return $this->transaction(function () use ($transactionId, $reason): int {
+            $this->watchOverdraft(array_values(array_filter($this->connection()->table('app.transactions')->where('id', $transactionId)->orWhere('transfer_id', $transactionId)->pluck('account_id')->all(), is_string(...))));
             $count = $this->connection()->scalar('SELECT app.void_transaction(?, ?, ?)', [$transactionId, $reason, $this->userId()]);
             $this->audit->record('ledger.voided', 'app.transactions', $transactionId, ['rows' => is_numeric($count) ? (int) $count : 0]);
             // Nella stessa transazione: chi ha dati legati al movimento (i rimborsi ai volontari pagati) li riallinea.
@@ -839,11 +843,42 @@ final readonly class LedgerService implements Ledger
         return $next;
     }
 
+    /**
+     * Uscite, giroconti in uscita e annullamenti: a transazione chiusa, i conti toccati che sono sotto zero finiscono
+     * nell'avviso (OverdraftNotices). Non blocca nulla (decisione del titolare, 1/12/2026).
+     *
+     * @param  list<string>  $accountIds
+     */
+    private function watchOverdraft(array $accountIds): void
+    {
+        if ($accountIds === []) {
+            return;
+        }
+        $connection = $this->connection();
+        $check = function () use ($connection, $accountIds): void {
+            $rows = $connection->table('app.account_balances as b')->join('app.accounts as a', 'a.id', '=', 'b.account_id')
+                ->whereIn('b.account_id', $accountIds)->where('b.balance_cents', '<', 0)->get(['a.name', 'b.balance_cents']);
+            foreach ($rows as $row) {
+                if (is_string($row->name) && is_numeric($row->balance_cents)) {
+                    $this->overdraft->add($row->name, (int) $row->balance_cents);
+                }
+            }
+        };
+        if ($connection instanceof Connection) {
+            $connection->afterCommit($check);
+        } else {
+            $check();
+        }
+    }
+
     /** @param  array<string, mixed>  $row */
     private function insert(array $row): string
     {
         $id = Str::uuid7()->toString();
         $this->connection()->table('app.transactions')->insert(['org_id' => $this->orgId(), 'id' => $id, 'created_by' => $this->userId()] + $row);
+        if (in_array($row['type'] ?? null, [TxType::Expense->value, TxType::TransferOut->value], true) && is_string($row['account_id'] ?? null)) {
+            $this->watchOverdraft([$row['account_id']]);
+        }
 
         return $id;
     }

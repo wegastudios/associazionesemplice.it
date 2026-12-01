@@ -1,7 +1,7 @@
 <script setup>
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { CircleAlert, CircleCheck, X } from './icons.js';
+import { CircleAlert, CircleCheck, TriangleAlert, X } from './icons.js';
 
 const page = usePage();
 const toast = ref(null);
@@ -10,11 +10,14 @@ const error = computed(() => page.props.errors?.ledger ?? null);
 const dismissed = ref(false);
 const box = ref(null);
 const shown = ref(0);
+// Avviso che non blocca (per esempio un conto sotto zero dopo un'uscita): resta finché non si chiude.
+const warning = ref(null);
 
 // Il messaggio di conferma compare per qualche secondo e si chiude toccandolo. L'errore resta finché non si corregge.
 watch(() => page.props.flash, (f) => {
     clearTimeout(timer);
     toast.value = f?.status ? { text: f.status, id: Date.now() } : null;
+    warning.value = f?.warning ?? null;
     if (toast.value) timer = setTimeout(() => { toast.value = null; }, Math.min(9000, 3500 + toast.value.text.length * 45));
 }, { immediate: true });
 // Inertia conserva le proprietà uguali: lo stesso errore ripetuto non fa scattare un watch. L'evento «error» arriva invece a
@@ -30,6 +33,11 @@ onBeforeUnmount(() => { clearTimeout(timer); stopErrors(); });
 </script>
 
 <template>
+    <div v-if="warning" class="mb-4 flex items-start gap-3 rounded-xl border border-warn bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink" role="alert">
+        <TriangleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <p class="flex-1">{{ warning }}</p>
+        <button type="button" class="-mr-2 -mt-1 grid size-9 place-items-center rounded-full hover:bg-warn/10" aria-label="Chiudi l'avviso" @click="warning = null"><X class="size-4" /></button>
+    </div>
     <div v-if="error && !dismissed" ref="box" :key="shown" class="mb-4 scroll-mt-40 flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger" role="alert">
         <CircleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <p class="flex-1">{{ error }}</p>

@@ -67,6 +67,7 @@ final class HandleInertiaRequests extends Middleware
             },
             'flash' => [
                 'status' => $request->session()->get('status'),
+                'warning' => $request->session()->get('warning'),
             ],
         ];
     }

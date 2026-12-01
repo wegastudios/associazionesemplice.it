@@ -144,3 +144,21 @@ it('i fogli della prima nota mostrano l\'errore del server dentro il foglio, per
         ->and($source)->toContain('{{ sheetError(expense) }}')
         ->and($source)->toContain('{{ sheetError(transfer) }}');
 });
+
+it('un\'uscita che porta un conto sotto zero si registra e mostra solo un avviso', function (): void {
+    [$org, $user, $cash, $membership, $cost] = operatorOf(OrgRole::Operator);
+    $cashName = (string) $this->orgContext()->run($org->id, fn (): mixed => Account::query()->sole()->name);
+
+    $this->actingAs($user)->post('/gestionale/prima-nota/incassi', ['date' => now()->toDateString(), 'account_id' => $cash, 'receipt' => false, 'lines' => [['category_id' => $membership, 'amount' => '4,00']]])
+        ->assertSessionHasNoErrors()->assertSessionMissing('warning');
+    $this->post('/gestionale/prima-nota/spese', ['date' => now()->toDateString(), 'account_id' => $cash, 'category_id' => $cost, 'amount' => '5,00'])
+        ->assertSessionHasNoErrors()->assertSessionHas('status', 'Spesa registrata.')
+        ->assertSessionHas('warning', "Il conto «{$cashName}» (-1,00 €) è sotto zero: controlla se manca un incasso.");
+    expect($this->orgContext()->run($org->id, fn (): int => Transaction::query()->count()))->toBe(2);
+
+    // Finché resta sotto zero, la bacheca lo ricorda; un incasso lo riporta in pari e l'avviso sparisce.
+    $this->get('/gestionale')->assertInertia(fn (Assert $page) => $page->loadDeferredProps('cruscotto', fn (Assert $reload) => $reload
+        ->where('todo', fn ($todo) => collect($todo)->pluck('title')->contains("Il conto «{$cashName}» è sotto zero"))->etc()));
+    $this->post('/gestionale/prima-nota/incassi', ['date' => now()->toDateString(), 'account_id' => $cash, 'receipt' => false, 'lines' => [['category_id' => $membership, 'amount' => '1,00']]])
+        ->assertSessionMissing('warning');
+});
