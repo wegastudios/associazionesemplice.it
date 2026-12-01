@@ -2636,7 +2636,7 @@ $pev   = $mkev( 'Cena online', 500, 800 );
 $pev_s = $first_session( $pev );
 $acts->book( $pev_s, $pm );
 $acts->book( $pev_s, $pg );
-$k_q   = "q:$pm:" . Settings::membership_year()->label();
+$k_q   = "q:$pm:" . $people->membership_plan( $pm, Db::today() )['year']; // nel periodo di rinnovo (fine anno della tessera) chi non ha la tessera paga l'anno dopo
 $k_mon = "m:$pcourse:$pm:$month";
 $k_ev  = "b:$pev_s:$pm";
 $k_gm  = "m:$pcourse:$pg:$month";
@@ -2826,7 +2826,7 @@ $html = $as( $uq, '[associazionesemplice_pagamenti]' );
 asem_ok( false !== strpos( $html, 'asem_front_pay' ) && false !== strpos( $html, 'Paga con carta' ) && false !== strpos( $html, 'data-cents' ), 'area soci: elenco da pagare con il pulsante "Paga con carta"' );
 asem_ok( false !== strpos( $as( $uq, '[associazionesemplice_area_soci]' ), 'asemf-pay' ), 'l\'area soci completa include la sezione pagamenti' );
 wp_set_current_user( $uq );
-$redirect = \AssociazioneSemplice\Frontend\ProActions::do_pay( array( 'items' => array( "q:$q:" . Settings::membership_year()->label() ) ) );
+$redirect = \AssociazioneSemplice\Frontend\ProActions::do_pay( array( 'items' => array( "q:$q:" . $people->membership_plan( $q, Db::today() )['year'] ) ) );
 asem_ok( 0 === strpos( $redirect, 'https://checkout.stripe.com/' ), 'azione dal sito: porta alla pagina di pagamento ospitata' );
 $open = $latest();
 
