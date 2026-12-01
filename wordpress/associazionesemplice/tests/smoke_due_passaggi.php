@@ -304,7 +304,7 @@ TwoFactor::take_new_codes( $dp_p );
 $dp_q = (int) Plugin::people()->create( array( 'type' => 'ordinary', 'first_name' => 'Quinto', 'last_name' => 'Passaggi', 'email' => 'quinto.passaggi@example.org' ) );
 $dp_sec = TwoFactor::start_setup( $dp_q );
 TwoFactor::confirm_setup( $dp_q, $dp_at( 500 ) );
-Plugin::people()->delete( $dp_q );
+Plugin::people()->delete( asem_ready_to_delete( $dp_q ) );
 $dp_rq = $dp_raw( $dp_q );
 asem_ok( null === $dp_rq['tfa_secret'] && null === $dp_rq['tfa_backup'] && null === $dp_rq['tfa_on_at'], 'due passaggi: con la cancellazione della persona segreto e codici spariscono' );
 $dp_out();

@@ -55,7 +55,7 @@ asem_ok( 0 === $pe_certs( $pe_a ) && ! is_file( $pe_path ), 'persona eliminata: 
 asem_ok( ! Signatures::has( $pe_a ) && ( '' === $pe_spath || ! is_file( $pe_spath ) ), 'persona eliminata: firma e file cancellati' );
 asem_ok( null === $wpdb->get_var( $wpdb->prepare( 'SELECT signer_person_id FROM ' . Db::t( Attestati::TABLE_ACTIVITIES ) . ' WHERE activity_id = %d', 999001 ) ), 'persona eliminata: non firma più gli attestati dell\'attività' );
 $pe_note = (string) apply_filters( 'asem_person_deleted_note', '', $pe_a );
-asem_ok( false !== strpos( $pe_note, 'Certificati medici' ) && false !== strpos( wp_json_encode( \AssociazioneSemplice\Audit::recent( 10, 'person.' ) ), 'person.deleted_sensitive' ), 'persona eliminata: messaggio alla segreteria e registro (solo conteggi)' );
+asem_ok( false !== strpos( $pe_note, 'Certificati medici' ) && false !== strpos( wp_json_encode( \AssociazioneSemplice\Audit::recent( 10, 'person.' ) ), 'person.sensitive_purged' ), 'persona eliminata: messaggio alla segreteria e registro (solo conteggi)' );
 asem_ok( '' === (string) apply_filters( 'asem_person_deleted_note', '', $pe_mk( 'Nulla' ) ), 'persona eliminata: senza dati sanitari il messaggio non cambia' );
 $wpdb->delete( Db::t( Attestati::TABLE_ACTIVITIES ), array( 'activity_id' => 999001 ) );
 
