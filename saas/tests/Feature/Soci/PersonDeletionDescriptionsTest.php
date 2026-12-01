@@ -85,14 +85,14 @@ it('negli anni aperti toglie il nome dalle descrizioni dei suoi movimenti, anche
             ->and(descriptionOf($ids['voided']))->toBe('Anticipo ad [anonimizzato]')
             ->and(descriptionOf($ids['paid']))->toBe('Offerta di [anonimizzato] per Bruno')
             ->and(descriptionOf($ids['receipt']))->toBe('Offerta di Anna Maria Verdi')
-            ->and(descriptionOf($ids['other']))->toBe('Rimborso a Bruno Neri per Anna Maria Verdi')
+            ->and(descriptionOf($ids['other']))->toBe('Rimborso a Bruno Neri per [anonimizzato]')
             ->and(descriptionOf($ids['plain']))->toBe('Materiale')
             ->and((int) DB::table('app.transactions')->where('id', $ids['own'])->value('amount_cents'))->toBe(1000);
 
         // Nel registro solo il conteggio, nessun testo.
         $details = json_decode((string) DB::table('audit.log')->where('action', 'ledger.descriptions_anonymized')->where('subject_id', $this->anna->id)->value('details'), true);
         unset($details['action_at']);
-        expect($details)->toBe(['count' => 4]);
+        expect($details)->toEqual(['count' => 5, 'own' => 4, 'others' => 1]);
         $all = DB::table('audit.log')->pluck('details')->map(static fn ($d): string => (string) $d)->implode(' ');
         expect($all)->not->toContain('Verdi')->not->toContain('trasferta');
     });
@@ -146,6 +146,7 @@ it('la guardia ammette solo la descrizione, solo con app.anonymizing della perso
         DB::transaction(static fn (): int => $ledger->anonymizeDescriptions($anna, 'Anna Maria', 'Verdi'));
         expect(descriptionOf($other))->toBe('Rimborso [anonimizzato]')
             ->and(DB::selectOne("SELECT coalesce(current_setting('app.anonymizing', true), '') AS v")->v)->toBe('')
+            ->and(DB::selectOne("SELECT coalesce(current_setting('app.anonymizing_name', true), '') AS v")->v)->toBe('')
             ->and(fn () => descriptionsUpdate($other, null, ['description' => 'y']))->toThrow(QueryException::class, 'non si modificano');
     });
 });

@@ -152,8 +152,10 @@ interface Ledger
     /**
      * Persona eliminata (dal plugin, Privacy::anonymize): nelle descrizioni dei suoi movimenti (intestati a lei o pagati
      * da lei) degli anni fiscali aperti e senza ricevuta emessa, il nome («Nome Cognome» o «Cognome Nome», senza
-     * distinguere maiuscole e minuscole) diventa «[anonimizzato]». Va chiamato dentro la transazione dell'eliminazione,
-     * prima che la scheda perda il nome. Nel registro solo il conteggio. @return int movimenti cambiati
+     * distinguere maiuscole e minuscole) diventa «[anonimizzato]». Dal plugin (PR 1413) anche nei movimenti di altre
+     * persone (la restituzione intestata al genitore con il nome del figlio), alle stesse condizioni, se il nome è lungo
+     * almeno 5 caratteri. Va chiamato dentro la transazione dell'eliminazione, prima che la scheda perda il nome. Nel
+     * registro solo i conteggi. @return int movimenti cambiati
      */
     public function anonymizeDescriptions(string $personId, string $firstName, string $lastName): int;
 }

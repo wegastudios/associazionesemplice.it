@@ -143,7 +143,7 @@ final readonly class PersonDeletion
         // Prima gli altri moduli, con la scheda ancora negli elenchi (per esempio la situazione dei corsi, da cui si
         // calcola quanto resta a favore): tutto è nella stessa transazione, quindi si annulla insieme.
         $this->events->dispatch(new PersonDeleted($person->id, $person->fullName()));
-        // Il nome nelle descrizioni dei suoi movimenti degli anni aperti, finché la scheda lo ha ancora.
+        // Il nome nelle descrizioni dei movimenti degli anni aperti (suoi e di altre persone), finché la scheda lo ha ancora.
         $this->ledger->anonymizeDescriptions($person->id, $person->first_name, $person->last_name);
 
         Person::withoutAudit(static function () use ($person): void {

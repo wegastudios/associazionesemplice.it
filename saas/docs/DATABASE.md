@@ -221,6 +221,23 @@ Fatto in `app/Modules/Contabilita` (migrazione `create_accounting_tables`); le r
   altro cambio di descrizione è rifiutato anche se il permesso SQL c'è. I movimenti con una ricevuta emessa tengono la
   loro descrizione, perché il PDF della ricevuta si costruisce da lì: il nome resta nella ricevuta, documento fiscale
   emesso, e la nota dopo l'eliminazione lo dice insieme agli anni chiusi.
+- Secondo caso, sullo stesso permesso (dal plugin, PR 1413; migrazione `transaction_descriptions_anonymized_others`): il
+  nome della persona eliminata si toglie anche dai movimenti di **altre** persone (la restituzione intestata al genitore
+  con il nome del figlio). Qui la guardia verifica il risultato da sola. Lo ammette solo se: anno aperto; nessuna ricevuta
+  emessa; tutto il resto della riga identico; `app.anonymizing` non vuoto e `app.anonymizing_name` impostato con le forme
+  del nome come array JSON di stringhe (`["Anna Verdi"]`; JSON perché un nome può contenere qualunque carattere e non
+  serve un separatore); ogni forma fatta di parole separate da un solo spazio e lunga almeno 5 caratteri (regola del
+  plugin: un nome più corto si cerca solo nei movimenti della persona, primo caso); ogni forma uguale, senza distinguere
+  maiuscole e minuscole e con gli spazi ridotti a uno, a «Nome Cognome» o «Cognome Nome» della persona di
+  `app.anonymizing` letta da `app.people` della stessa associazione (la guardia è `SECURITY DEFINER`; il nome c'è
+  ancora perché l'eliminazione cambia le descrizioni prima di togliere il nome dalla scheda, nella stessa transazione;
+  per una persona già anonima vale solo il primo caso); e la nuova descrizione è
+  **esattamente** quella che la guardia calcola dalla vecchia: per ogni forma, nell'ordine,
+  `regexp_replace(descrizione, forma con i caratteri speciali presi alla lettera e lo spazio come \s+, '[anonimizzato]', 'gi')`,
+  poi `left(…, 255)`. Il gestionale aggiorna con la stessa espressione SQL (`LedgerService::OTHERS_SQL`, una forma per
+  istruzione), quindi il valore è identico byte per byte (un `preg_replace` in PHP potrebbe differire su maiuscole
+  accentate e spazi Unicode). Il taglio a 255 caratteri (la sostituzione può allungare la descrizione) è nella guardia
+  e nell'aggiornamento nello stesso modo. Ogni altro valore è rifiutato. Nel registro solo i conteggi (suoi, di altri).
 - Lo storno passa da `app.void_transaction()` (`SECURITY DEFINER`), che scrive soltanto `voided_at`, `void_reason` e
   `voided_by`, e storna insieme il gruppo: le due righe di un giroconto, tutte le voci e la ricevuta di un incasso.
   Un trigger rifiuta qualunque altra modifica e qualunque cancellazione.

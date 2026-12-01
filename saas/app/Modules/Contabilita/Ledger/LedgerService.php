@@ -46,6 +46,22 @@ final readonly class LedgerService implements Ledger
     /** Inizio della descrizione di ogni storno dell'entrata. */
     public const REVERSAL_PREFIX = 'Storno: ';
 
+    /**
+     * Il nome (una forma, «Nome Cognome» o «Cognome Nome») nelle descrizioni dei movimenti di ALTRE persone, negli anni
+     * fiscali aperti e senza ricevuta emessa. Il valore nuovo è la stessa espressione con cui la guardia
+     * app.transaction_guard() calcola quello atteso (migrazione transaction_descriptions_anonymized_others): caratteri
+     * speciali presi alla lettera, lo spazio diventa \s+, senza distinguere maiuscole e minuscole, poi 255 caratteri.
+     */
+    private const OTHERS_SQL = <<<'SQL'
+        UPDATE app.transactions t
+        SET description = left(regexp_replace(t.description, x.p, '[anonimizzato]', 'gi'), 255)
+        FROM (SELECT regexp_replace(regexp_replace(?::text, '([.^$*+?(){}|\[\]\\])', '\\\1', 'g'), ' ', '\\s+', 'g') AS p) x
+        WHERE t.receipt_id IS NULL AND t.description ~* x.p
+          AND t.person_id IS DISTINCT FROM ?::uuid AND t.payer_person_id IS DISTINCT FROM ?::uuid
+          AND EXISTS (SELECT 1 FROM app.fiscal_years f WHERE f.org_id = t.org_id AND f.year = t.fiscal_year AND f.status = 'open')
+        RETURNING t.id
+        SQL;
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
@@ -949,13 +965,38 @@ final readonly class LedgerService implements Ledger
             $connection->update('UPDATE app.transactions SET description = ? WHERE id = ?', [mb_substr($clean, 0, 255), $v['id']]);
             $n++;
         }
+
+        // Nei movimenti di altre persone (dal plugin, PR 1413): solo un nome di almeno 5 caratteri, una forma alla volta.
+        // La guardia ricalcola il valore atteso con la stessa espressione e lo stesso motore (PostgreSQL), quindi il
+        // risultato è identico byte per byte: un preg_replace qui potrebbe differire su maiuscole accentate e spazi Unicode.
+        // Le due forme si costruiscono con la stessa espressione con cui la guardia le legge dalla scheda (spazi ridotti a
+        // uno secondo PostgreSQL), così un nome con spazi particolari non fa rifiutare l'aggiornamento.
+        $row = $connection->selectOne(<<<'SQL'
+            SELECT regexp_replace(regexp_replace(?::text || ' ' || ?::text, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g') AS direct,
+                   regexp_replace(regexp_replace(?::text || ' ' || ?::text, '^\s+|\s+$', '', 'g'), '\s+', ' ', 'g') AS reversed
+            SQL, [$firstName, $lastName, $lastName, $firstName]);
+        $forms = is_object($row) ? array_filter(get_object_vars($row), is_string(...)) : [];
+        $others = [];
+        foreach (array_unique(array_values($forms)) as $form) {
+            if (mb_strlen($form) < 5) {
+                continue;
+            }
+            $connection->select("SELECT set_config('app.anonymizing_name', ?, true)", [json_encode([$form], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+            foreach ($connection->select(self::OTHERS_SQL, [$form, $personId, $personId]) as $r) {
+                $id = is_object($r) ? (get_object_vars($r)['id'] ?? null) : null;
+                if (is_string($id)) {
+                    $others[$id] = true;
+                }
+            }
+        }
+        $connection->select("SELECT set_config('app.anonymizing_name', '', true)");
         $connection->select("SELECT set_config('app.anonymizing', '', true)");
 
-        if ($n > 0) {
-            $this->audit->record('ledger.descriptions_anonymized', 'app.people', $personId, ['count' => $n]);
+        if ($n + count($others) > 0) {
+            $this->audit->record('ledger.descriptions_anonymized', 'app.people', $personId, ['count' => $n + count($others), 'own' => $n, 'others' => count($others)]);
         }
 
-        return $n;
+        return $n + count($others);
     }
 
     /**
