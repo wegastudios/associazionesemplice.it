@@ -110,8 +110,19 @@ final class CreditsPage {
 		if ( $packs_form ) {
 		Ui::form_open( 'asem_credit_packs', $back );
 		echo '<p><textarea name="packs" rows="5" cols="30" placeholder="10 = 10,00&#10;50 = 45,00">' . esc_textarea( CreditRules::packs_text( $packs ) ) . '</textarea></p>'
-			. '<p class="description">Una riga per pacchetto: quantità = prezzo in euro (al massimo 12). Il socio li compra online dalla sua area; in segreteria si vendono qui sotto.</p>'
-			. '<p><button class="button button-primary">Salva i pacchetti</button></p>';
+			. '<p class="description">Una riga per pacchetto: quantità = prezzo in euro (al massimo 12). Il socio li compra online dalla sua area; in segreteria si vendono qui sotto.</p>';
+		if ( \AssociazioneSemplice\Fiscal::vat_applies() ) { // solo con la gestione dell'IVA accesa
+			$vr = Credits::vat_rate();
+			$vo = array( 'none' => 'Senza IVA (di partenza)' );
+			foreach ( \AssociazioneSemplice\Fiscal::rate_options() as $k => $l ) {
+				if ( 'none' !== $k ) {
+					$vo[ $k ] = 'Con IVA, aliquota ' . $l;
+				}
+			}
+			echo '<p><label><strong>IVA dei pacchetti</strong> <select name="packs_vat">' . Ui::options( $vo, null === $vr ? 'none' : (string) $vr ) . '</select></label></p>' // phpcs:ignore WordPress.Security.EscapeOutput -- opzioni di Ui già protette
+				. '<p class="description">L\'acquisto dei pacchetti è un\'entrata nel momento in cui il socio paga. Con o senza IVA lo decide l\'associazione, secondo come usa la moneta: la parte fiscale e contrattuale è dell\'associazione. Di partenza i pacchetti sono senza IVA, anche se l\'associazione ha la partita IVA.</p>';
+		}
+		echo '<p><button class="button button-primary">Salva i pacchetti</button></p>';
 		Ui::form_close();
 		echo '</div>';
 		}

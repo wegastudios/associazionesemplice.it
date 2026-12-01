@@ -340,6 +340,10 @@ asem_ok( 0 === $cm_l2['cancel'] && 20 === $cm_l2['back'] && false !== strpos( $c
 $cm_l3 = $cm_ld( 'Lezioni in moneta, già restituita in euro', false, true, \AssociazioneSemplice\ActivityReset::VOID );
 asem_ok( 0 === $cm_l3['cancel'] && 10 === $cm_l3['back'] && false !== strpos( $cm_l3['line'], 'tornano ' . \AssociazioneSemplice\CoinName::n( 10 ) ), 'moneta, restituzione in moneta spenta, importo a favore già restituito in euro: torna solo il 20 (10, non 20): ' . wp_json_encode( $cm_l3 ) );
 
+// pannello: con il saldo che non basta il pulsante «Paga con …» è spento e lo dice (come nel gestionale)
+$cm_poor = $cm_man();
+$cm_ph   = CourseCoins::enrolled_extra( '', $cm_acts->get( $cm_c ), array( 'person_id' => $cm_poor ), array( 'unpaid_months' => array( array( 'month' => '2031-05', 'paid' => 0 ) ) ) );
+asem_ok( 0 === Credits::balance( $cm_poor ) && false !== strpos( $cm_ph, 'Saldo insufficiente' ) && false !== strpos( $cm_ph, 'disabled' ) && false === strpos( $cm_ph, 'asem_course_coins' ), 'moneta: nel pannello, a saldo insufficiente il pulsante è spento e dice perché' );
 remove_filter( 'pre_wp_mail', $cm_trap, 10 );
 update_option( Credits::PACKS_OPTION, $cm_packs, false );
 Settings::update( $cm_keep );

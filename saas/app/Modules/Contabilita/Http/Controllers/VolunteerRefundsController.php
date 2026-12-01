@@ -130,7 +130,7 @@ final readonly class VolunteerRefundsController
     {
         $this->enabled();
 
-        return $this->attempt(fn () => $this->refunds->approve($refund, $this->email($request)), 'Rimborso approvato.');
+        return $this->attempt(fn () => $this->refunds->approve($refund, $this->email($request)), 'Rimborso approvato. Il volontario è stato avvisato per email.');
     }
 
     public function reject(Request $request, string $refund): RedirectResponse

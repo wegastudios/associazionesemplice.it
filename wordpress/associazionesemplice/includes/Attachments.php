@@ -313,8 +313,26 @@ final class Attachments {
 			throw new \InvalidArgumentException( 'Allegato non trovato.' );
 		}
 		YearLock::assert_tx_open( (int) $a['transaction_id'] ); // su un anno fiscale chiuso non si toglie nulla
-		self::db()->update( Db::t( 'attachments' ), array( 'removed_at' => Db::now(), 'removed_by' => get_current_user_id() ?: null ), array( 'id' => $id ) );
+		self::db()->update( Db::t( 'attachments' ), array( 'removed_at' => Db::now(), 'removed_by' => get_current_user_id() ?: null, 'original_name' => self::REMOVED_NAME, 'stored_name' => '' ), array( 'id' => $id ) );
+		self::delete_stored( (string) $a['stored_name'] ); // il file si cancella davvero: resta la traccia (data, chi, dimensione, impronta)
 		Audit::log( 'attachment.removed', 'transaction', (int) $a['transaction_id'], array( 'attachment' => $id ) );
+	}
+
+	/** Al posto del nome del file tolto (poteva contenere dati personali). */
+	const REMOVED_NAME = 'Allegato tolto';
+
+	/**
+	 * Lavoro giornaliero: gli allegati tolti prima che «Togli» cancellasse il file (o tornati con il ripristino di una copia di sicurezza) perdono
+	 * file e nome, a lotti. Vale anche negli anni fiscali chiusi: il movimento non cambia, sparisce solo un file già tolto.
+	 */
+	public static function purge_removed( int $limit = 500 ): int {
+		$db   = self::db();
+		$rows = $db->get_results( $db->prepare( 'SELECT id, stored_name FROM ' . Db::t( 'attachments' ) . " WHERE removed_at IS NOT NULL AND ( stored_name <> '' OR original_name <> %s ) ORDER BY id LIMIT %d", self::REMOVED_NAME, $limit ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella del plugin
+		foreach ( $rows as $r ) {
+			$db->update( Db::t( 'attachments' ), array( 'stored_name' => '', 'original_name' => self::REMOVED_NAME ), array( 'id' => (int) $r['id'] ) );
+			self::delete_stored( (string) $r['stored_name'] );
+		}
+		return count( $rows );
 	}
 
 	// ---------- Apertura (solo con permesso) ----------
