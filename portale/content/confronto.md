@@ -100,7 +100,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | AssoCrediti con regole scelte dall'associazione :: Le regole le decide l'associazione, e il fondo dell'istruttore si tiene in AssoCrediti | — | ✓ | ✓ |
 | Attestati di partecipazione :: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
 | Certificati medici cancellati quando non servono più :: Un certificato sostituito da uno più recente si cancella 30 giorni dopo; uno scaduto dopo 12 mesi (modificabili), se la persona non è più iscritta ad attività che lo chiedono. Trenta giorni prima compare nella pagina dei certificati, con «Tienilo ancora 12 mesi» | — | ✓ | ✓ |
-| AssoCrediti: scadenza a fine anno e IVA dei pacchetti :: A fine anno sociale l'associazione sceglie se i crediti restano validi o scadono (con email un mese prima e riattivazione senza nuovo pagamento); l'IVA dei pacchetti si sceglie a parte | — | ✓ | ✓ |
+| AssoCrediti: scadenza a fine anno sociale :: A fine anno sociale l'associazione sceglie se i crediti restano validi o scadono, con email un mese prima e riattivazione senza nuovo pagamento | — | ✓ | ✓ |
+| IVA dei pacchetti AssoCrediti :: L'associazione sceglie se i pacchetti di crediti hanno l'IVA (di partenza senza), con la gestione dell'IVA accesa | — | — | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
 
 ## Cassa e conti
