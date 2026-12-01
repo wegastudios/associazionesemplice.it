@@ -121,6 +121,23 @@ final readonly class LessonCreditService
         }
     }
 
+    /**
+     * Il dovuto del mese fissato si fotografa per una persona dopo che una lezione era già stata annullata (la fotografia
+     * nasce alla prima lettura o al primo incasso di quella persona): nascono le stesse righe che `sync` crea per gli altri,
+     * così la lezione esce dal dovuto e «Ripristina» la rimette. Nessuna email e nessuna quota del fondo: non ha ancora pagato.
+     *
+     * @param  list<string>  $dates
+     */
+    public function lateCancelled(Activity $a, string $personId, string $month, int $price, array $dates): void
+    {
+        foreach ($dates as $date) {
+            $this->connection()->table('app.lesson_credits')->insertOrIgnore([
+                'org_id' => $this->context->require()->id, 'id' => Str::uuid7()->toString(), 'activity_id' => $a->id, 'person_id' => $personId,
+                'month' => $month, 'lesson_date' => $date, 'cents' => $price, 'expires_on' => $this->expiresOn($personId, $date),
+            ]);
+        }
+    }
+
     /** Quanto tolgono dal dovuto del mese le lezioni annullate (le righe aperte, non i recuperi). */
     public function reduction(string $activityId, string $personId, string $month): int
     {

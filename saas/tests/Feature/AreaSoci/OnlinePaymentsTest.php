@@ -42,6 +42,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 // Dati di prova inventati; le chiavi sono finte e Stripe e PayPal sono simulati.
 
 beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00')); // fuori dal rinnovo anticipato di dicembre (dal 1/12 la tessera è dell'anno dopo)
     app()->instance(Entitlements::class, new class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements
