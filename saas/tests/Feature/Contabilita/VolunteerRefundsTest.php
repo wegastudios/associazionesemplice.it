@@ -242,6 +242,8 @@ it('la pagina: elenco, scheda, richiesta, approvazione, pagamento ed esportazion
     $this->actingAs($op)->post("/gestionale/rimborsi/{$id}/approva")->assertSessionHasNoErrors();
     $this->actingAs($op)->post("/gestionale/rimborsi/{$id}/paga", ['account_id' => $cash, 'paid_on' => '2026-03-31'])->assertSessionHasNoErrors();
     expect($this->orgContext()->run($this->org->id, fn (): mixed => DB::table('app.volunteer_refunds')->value('status')))->toBe('paid');
+    // In prima nota il movimento del pagamento rimanda al rimborso (lo scontrino sta lì).
+    $this->actingAs($op)->get('/gestionale/prima-nota?anno=2026')->assertOk()->assertInertia(fn (Assert $page) => $page->where('rows', fn ($rows): bool => collect($rows)->contains(fn ($r): bool => ($r['refund'] ?? null) === ['id' => $id, 'number' => 1, 'has_file' => false]))->etc());
 
     $csv = $this->actingAs($op)->get('/gestionale/rimborsi/esporta')->assertOk()->getContent();
     expect($csv)->toContain('N.;Volontario;"Data spesa";Tipo;Descrizione;Km;Importo;Stato;"Pagato il";"Movimento di prima nota"')

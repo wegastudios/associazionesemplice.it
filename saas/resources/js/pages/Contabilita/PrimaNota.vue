@@ -278,6 +278,10 @@ const label = 'block space-y-1.5 text-sm';
                     <a :href="`/gestionale/ricevute/${detail.receipt_id}.pdf`" target="_blank" class="btn btn-secondary flex-1"><FileText class="size-5" aria-hidden="true" />Ricevuta {{ detail.receipt }}</a>
                     <button v-if="canEdit" type="button" class="btn btn-secondary flex-1" @click="sendReceipt(detail)">Invia per email</button>
                 </div>
+                <p v-if="detail.refund" class="mb-4 text-sm">
+                    <Link :href="`/gestionale/rimborsi/${detail.refund.id}`" class="font-semibold underline underline-offset-2">Rimborso n. {{ detail.refund.number }}</Link>
+                    <span class="text-muted">{{ detail.refund.has_file ? ': lo scontrino è nella scheda del rimborso.' : ': la scheda del rimborso.' }}</span>
+                </p>
                 <section v-if="attachable(detail)" class="mb-4 space-y-2" aria-labelledby="allegati-titolo">
                     <h3 id="allegati-titolo" class="text-sm font-semibold">Allegati</h3>
                     <ul v-if="detail.attachments.length" class="list-group">

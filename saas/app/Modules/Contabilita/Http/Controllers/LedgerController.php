@@ -18,6 +18,7 @@ use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Models\Receipt;
 use App\Modules\Contabilita\Models\Transaction;
+use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Rules\AttachmentRules;
 use App\Modules\Contabilita\Rules\Vat;
 use App\Modules\Contabilita\Watch\ExpenseFundService;
@@ -45,6 +46,7 @@ final readonly class LedgerController
         private TransactionAttachments $attachments,
         private ExpenseFundService $expenseFunds,
         private WatchSettings $watchSettings,
+        private VolunteerRefundService $refunds,
     ) {}
 
     public function index(Request $request): Response
@@ -84,6 +86,7 @@ final readonly class LedgerController
         // Allegati (E9a): solo con l'interruttore acceso, in una query per la pagina.
         $attachmentsOn = $this->attachments->enabled();
         $attached = $attachmentsOn ? $this->attachments->forTransactions(array_values(array_filter(collect($page->items())->pluck('id')->all(), is_string(...)))) : [];
+        $refundOf = $this->refunds->byTransactions(array_values(array_filter(collect($page->items())->pluck('id')->all(), is_string(...))));
 
         return Inertia::render('Contabilita/PrimaNota', [
             'year' => $year,
@@ -117,6 +120,7 @@ final readonly class LedgerController
                 // Solo con la partita IVA: senza, un movimento è solo un importo e nessuna dicitura IVA compare.
                 'vat' => ! $this->fiscal->hasVat() ? null : ($t->vat_reverse_charge ? 'Reverse charge' : ($t->vat_rate === null ? null : OrgFiscal::label($t->vat_rate))),
                 'attachments' => $attached[$t->id] ?? [],
+                'refund' => $refundOf[$t->id] ?? null, // rimborso pagato con questo movimento: lo scontrino sta lì
             ])->values(),
             'next' => $page->nextPageUrl(),
             'prev' => $page->previousPageUrl(),
