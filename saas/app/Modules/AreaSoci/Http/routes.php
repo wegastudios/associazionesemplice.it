@@ -76,7 +76,7 @@ $memberArea = function (): void {
         Route::post('/rimborsi', [MemberRefundsController::class, 'store'])->middleware('throttle:member-book')->name('member.refunds.store');
         Route::post('/rimborsi/{refund}/ritira', [MemberRefundsController::class, 'withdraw'])->whereUuid('refund')->middleware('throttle:member-cancel')->name('member.refunds.withdraw');
         Route::get('/rimborsi/{refund}/file', [MemberRefundsController::class, 'file'])->whereUuid('refund')->middleware('throttle:member-receipt')->name('member.refunds.file');
-        Route::get('/crediti/qr/{code}',[MemberChargeController::class, 'show'])->where('code', '[a-f0-9]{24}')->name('member.charge');
+        Route::get('/crediti/qr/{code}', [MemberChargeController::class, 'show'])->where('code', '[a-f0-9]{24}')->name('member.charge');
         Route::post('/crediti/qr/{code}', [MemberChargeController::class, 'pay'])->where('code', '[a-f0-9]{24}')->middleware('throttle:member-book')->name('member.charge.pay');
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
         Route::post('/crediti/mese', [MemberPaymentsController::class, 'payMonthInCoins'])->middleware('throttle:member-book')->name('member.pay.coins');
