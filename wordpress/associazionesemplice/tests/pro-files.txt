@@ -57,6 +57,7 @@ Admin/CreditsPage.php
 Admin/CreditsActions.php
 Frontend/CreditsFront.php
 CourseCoins.php
+CoinExpiry.php
 License.php
 LicenseClient.php
 LicensePolicy.php

@@ -176,7 +176,7 @@ final class DeleteActivityPage {
 		if ( ! $inc['count'] && ! $favor['count'] && ! ( $void_costs && $p['expense']['count'] ) ) {
 			echo '<p>Nessun movimento da modificare: la prima nota non cambia.</p>';
 		} elseif ( ActivityReset::REFUND === $mode ) {
-			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') restano in prima nota</strong> e viene registrata, a oggi, <strong>un\'uscita di restituzione per ciascuno</strong> (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ' in tutto, sotto la voce «Restituzione quote»), sullo stesso conto e con la stessa modalità. Nei saldi l\'effetto netto è zero.</p>';
+			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') restano in prima nota</strong> e viene registrata, a oggi, <strong>un\'uscita di restituzione per ciascuno</strong> (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ' in tutto, come storno sulla stessa voce dell\'incasso), sullo stesso conto e con la stessa modalità. Nei saldi l\'effetto netto è zero.</p>';
 			if ( $favor['cents'] > 0 ) {
 				echo '<p>' . esc_html( Texts::t( 'Di queste restituzioni, {cents} sono importi a favore: la parte versata per lezioni non tenute (comprese quelle annullate) dei mesi già cominciati.', array( 'cents' => Money::format( (int) $favor['cents'] ) ) ) ) . '</p>';
 			}
@@ -187,7 +187,7 @@ final class DeleteActivityPage {
 			}
 			if ( $favor['cents'] > 0 ) {
 				echo '<p><strong>' . esc_html( Texts::t( 'Gli importi a favore si restituiscono comunque.' ) ) . '</strong> '
-					. esc_html( Texts::n( (int) $favor['count'], 'Per 1 incasso di un mese già cominciato viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents}, sotto la voce «Restituzione quote». L\'incasso resta in prima nota e il denaro va riconsegnato a chi l\'ha versato.', 'Per {n} incassi di mesi già cominciati viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents} in tutto, sotto la voce «Restituzione quote». Gli incassi restano in prima nota e il denaro va riconsegnato a chi l\'ha versato.', array( 'cents' => Money::format( (int) $favor['cents'] ) ) ) )
+					. esc_html( Texts::n( (int) $favor['count'], 'Per 1 incasso di un mese già cominciato viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents}, come storno sulla stessa voce dell\'incasso. L\'incasso resta in prima nota e il denaro va riconsegnato a chi l\'ha versato.', 'Per {n} incassi di mesi già cominciati viene registrata, a oggi, l\'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents} in tutto, come storno sulla stessa voce dell\'incasso. Gli incassi restano in prima nota e il denaro va riconsegnato a chi l\'ha versato.', array( 'cents' => Money::format( (int) $favor['cents'] ) ) ) )
 					. ( $favor['online_cents'] > 0 ? ' ' . esc_html( Texts::t( 'Per i pagamenti online ({cents}) il rimborso va fatto a mano dal pannello del fornitore.', array( 'cents' => Money::format( (int) $favor['online_cents'] ) ) ) ) : '' ) . '</p>';
 			}
 			if ( $p['refund_exp']['count'] ) {

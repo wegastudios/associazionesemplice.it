@@ -2054,7 +2054,7 @@ Admin\DeleteActivityPage::render();
 $dp3 = (string) ob_get_clean();
 asem_ok( false !== strpos( $dp1, 'Restituisci le somme' ) && false !== strpos( $dp1, 'Annulla gli incassi' ) && false === strpos( $dp1, 'Elimina definitivamente' ), 'pagina di eliminazione: primo passaggio, scelta sulle somme e nessun pulsante finale' );
 asem_ok( false !== strpos( $dp2, 'ANNULLATI' ) && false !== strpos( $dp2, 'spariscono da saldi, report, rendiconto' ) && false !== strpos( $dp2, 'Elimina definitivamente' ) && false !== strpos( $dp2, 'name="typed"' ) && false !== strpos( $dp2, 'name="confirm"' ), 'pagina di eliminazione: secondo passaggio con il messaggio chiaro sulla prima nota e la doppia conferma' );
-asem_ok( false !== strpos( $dp3, 'restano in prima nota' ) && false !== strpos( $dp3, 'Restituzione quote' ) && false !== strpos( $dp3, 'non restituisce il denaro' ), 'pagina di eliminazione: con la restituzione dice che il denaro va restituito a mano' );
+asem_ok( false !== strpos( $dp3, 'restano in prima nota' ) && false !== strpos( $dp3, 'come storno' ) && false !== strpos( $dp3, 'non restituisce il denaro' ), 'pagina di eliminazione: con la restituzione dice che il denaro va restituito a mano' );
 $_GET = array( 'activity' => (string) $ev_a4, 'person' => (string) $ev_p6, 'session' => (string) $ev_s4, 'step' => '2', 'mode' => 'void' );
 ob_start();
 Admin\DeleteBookingPage::render();
@@ -14770,6 +14770,7 @@ require __DIR__ . '/smoke_elimina_anonimizza.php'; // eliminare vuol dire anonim
 require __DIR__ . '/smoke_certificati_conservazione.php'; // certificati medici: sostituiti dopo 30 giorni, scaduti senza seguito dopo 12 mesi, avviso e «Tienilo»
 require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagata: il mese prima della sua prima lezione non conta come pagato
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
+require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)

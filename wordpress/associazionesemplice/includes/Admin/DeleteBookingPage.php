@@ -72,7 +72,7 @@ final class DeleteBookingPage {
 		if ( ! $inc['count'] ) {
 			echo '<p>Nessun movimento da modificare: la prima nota non cambia.</p>';
 		} elseif ( ActivityReset::REFUND === $mode ) {
-			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') restano in prima nota</strong> e viene registrata, a oggi, <strong>un\'uscita di restituzione per ciascuno</strong> (sotto la voce «Restituzione quote»), sullo stesso conto e con la stessa modalità. Effetto netto sui saldi: zero.</p>'
+			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') restano in prima nota</strong> e viene registrata, a oggi, <strong>un\'uscita di restituzione per ciascuno</strong> (come storno, sulla stessa voce dell\'incasso), sullo stesso conto e con la stessa modalità. Effetto netto sui saldi: zero.</p>'
 				. '<p><strong>Il gestionale non restituisce il denaro:</strong> va riconsegnato' . ( $inc['online_cents'] > 0 ? '; per i pagamenti online il rimborso va fatto a mano dal pannello del fornitore' : '' ) . '.</p>';
 		} else {
 			echo '<p><strong>Gli ' . (int) $inc['count'] . ' incassi (' . esc_html( Money::format( (int) $inc['cents'] ) ) . ') vengono ANNULLATI</strong>: <strong>spariscono da saldi, report, rendiconto e ricevute</strong>, come se non fossero mai avvenuti. Nessuna restituzione viene registrata e il denaro non viene restituito: il saldo dei conti scende di ' . esc_html( Money::format( (int) $inc['cents'] ) ) . '.</p>';

@@ -17,6 +17,8 @@ final class CreditsActions {
 		'asem_course_coins'  => 'course_coins',
 		'asem_credit_rules'  => 'rules',
 		'asem_course_coins_eur' => 'course_coins_eur',
+		'asem_coin_revive'   => 'revive',
+		'asem_coin_revive_fund' => 'revive_fund',
 	);
 
 	public static function register(): void {
@@ -60,7 +62,24 @@ final class CreditsActions {
 		}
 		\AssociazioneSemplice\Settings::update( $v );
 		\AssociazioneSemplice\Audit::log( 'credits.rules', 'settings', 0, $v );
+		if ( array_key_exists( 'coin_expiry', $p ) ) {
+			\AssociazioneSemplice\CoinExpiry::set( '1' === (string) $p['coin_expiry'] );
+		}
 		return 'Regole salvate: valgono da adesso, quanto è già stato pagato non cambia.';
+	}
+
+	/** «Riattiva» la moneta scaduta di un socio: torna nel saldo come nuova, senza incasso. */
+	public static function revive( array $p ): string {
+		$qty = (int) ( $p['qty'] ?? 0 );
+		\AssociazioneSemplice\CoinExpiry::revive( (int) ( $p['id'] ?? 0 ), $qty, (string) ( $p['reason'] ?? '' ) );
+		return 'Riattivati ' . \AssociazioneSemplice\CoinName::n( $qty ) . ': tornano nel saldo come nuovi, senza incasso.';
+	}
+
+	/** «Riattiva» la parte in moneta scaduta di un fondo. */
+	public static function revive_fund( array $p ): string {
+		$qty = (int) ( $p['qty'] ?? 0 );
+		\AssociazioneSemplice\CoinExpiry::revive_fund( (int) ( $p['id'] ?? 0 ), $qty, (string) ( $p['reason'] ?? '' ) );
+		return 'Riattivati ' . \AssociazioneSemplice\CoinName::n( $qty ) . ' nel fondo, senza incasso.';
 	}
 
 	/** La segreteria restituisce in euro un mese pagato in moneta. Serve anche il permesso Incassi. */
