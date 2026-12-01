@@ -199,6 +199,51 @@ Se l'associazione annulla una lezione di un corso a lezioni già pagato in monet
 
 Se per qualche motivo la moneta non può tornare, nasce comunque l'importo a favore in euro.
 
+## L'IVA dei pacchetti
+
+In **AssoCrediti → Regole → IVA dei pacchetti** l'associazione sceglie come vendere i pacchetti:
+
+- **Pacchetti senza IVA**: è la scelta di partenza, anche per chi ha la partita IVA.
+- **Pacchetti con IVA**: si sceglie l'aliquota tra quelle indicate in **Aspetto fiscale**, compresa «IVA esente».
+
+Il prezzo del pacchetto è quello che il socio paga. Con l'IVA, l'IVA è compresa nel prezzo e la ricevuta mostra l'imponibile e l'IVA. La scelta vale per le vendite successive: quelle già registrate non cambiano. Senza partita IVA la scelta «con IVA» non è disponibile.
+
+La parte fiscale e contrattuale è dell'associazione: il gestionale registra la scelta, non dà consigli fiscali.
+
+## A fine anno sociale: la moneta resta valida o scade
+
+In **AssoCrediti → Regole** l'associazione sceglie cosa succede alla moneta non usata alla fine dell'anno sociale, cioè alla fine dell'anno fiscale:
+
+- **La moneta resta valida**: è la scelta di partenza.
+- **La moneta non usata scade.**
+
+La scelta vale per i saldi dei soci e per la moneta nei fondi degli istruttori. Non torna mai indietro: scadono solo gli anni sociali che finiscono dopo il giorno in cui la si accende.
+
+### L'avviso ai soci
+
+Trenta giorni prima della fine dell'anno sociale, ogni socio con un saldo riceve **una sola email**: «Il gg/mm/aaaa i tuoi N AssoCrediti non ancora usati scadono, come stabilito da [associazione].» Per un minorenne l'email va al genitore o tutore indicato come referente.
+
+### Il giorno della scadenza
+
+Il primo giorno del nuovo anno sociale scade il saldo che il socio aveva alla fine dell'anno, mai più di quello che ha in quel momento. Nel libro della moneta compare la voce «Scaduti a fine anno sociale AAAA». Nei fondi degli istruttori scade solo la parte in moneta: gli euro restano.
+
+Non si scrive nulla in prima nota e nulla nel rendiconto, perché la moneta non è denaro.
+
+### Riattivare la moneta scaduta
+
+Accanto a ogni voce «Scaduti» c'è **Riattiva**:
+
+- dalla pagina AssoCrediti per i soci;
+- dalla pagina dei fondi per i fondi.
+
+Si indicano quanto riattivare (tutto o una parte) e il motivo, che è obbligatorio. Si riattiva una volta sola. La moneta rinasce nel saldo come nuova, nell'anno in corso, senza incasso. La voce resta legata alla scadenza da cui viene.
+
+Per un fondo già liquidato, la moneta riattivata va nel fondo aperto dello stesso referente e della stessa attività. Se non c'è, in un fondo nuovo con lo stesso nome.
+
+### Nell'area soci
+
+Accanto al saldo il socio vede la data di scadenza. Nei movimenti vede la voce «Scaduti».
+
 ## Le copie dei dati
 
 Nella copia completa dei dati trovi la cartella `moneta-interna` con `movimenti.csv`, `pacchetti.csv` e `mesi-dei-corsi.csv`. Il nome della moneta è quello scelto dall'associazione.
