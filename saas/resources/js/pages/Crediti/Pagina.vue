@@ -1,12 +1,13 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({ coin: Object, saved_name: Object, outstanding: String, packs_text: String, movements: Array, canAdmin: Boolean, canEdit: Boolean, canSell: Boolean,
     packs: { type: Array, default: () => [] }, accounts: { type: Array, default: () => [] }, methods: { type: Array, default: () => [] },
-    rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true }) }, rules_draft: { type: String, default: '' },
+    rules: { type: Object, default: () => ({ months: true, refund_in_coins: true, for_minors: true, year_end: 'keep' }) }, rules_draft: { type: String, default: '' },
+    expiry: { type: Object, default: null }, revivable: { type: Array, default: () => [] },
     euro_to_return: { type: Array, default: () => [] }, failed_refunds: { type: Array, default: () => [] },
     packs_vat: { type: Object, default: () => ({ rate: null, has_vat: false, rates: [] }) } });
 const handled = (r) => router.post(`/gestionale/crediti/restituzioni/${r.id}/sistemata`, {}, { preserveScroll: true });
@@ -27,6 +28,10 @@ const adjust = useForm({ person_id: '', delta: '', note: '' });
 const saveName = () => name.put('/gestionale/crediti/nome', { preserveScroll: true });
 const savePacks = () => packs.put('/gestionale/crediti/pacchetti', { preserveScroll: true });
 const applyAdjust = () => adjust.post('/gestionale/crediti/rettifica', { preserveScroll: true, onSuccess: () => adjust.reset() });
+// «Riattiva» per ogni scadenza: quantità (di partenza tutta) e motivo obbligatorio.
+const reviveForms = reactive({});
+const rf = (e) => (reviveForms[e.id] ??= { credits: e.left, reason: '' });
+const revive = (e) => router.post(`/gestionale/crediti/scaduti/${e.id}/riattiva`, rf(e), { preserveScroll: true, onSuccess: () => { delete reviveForms[e.id]; } });
 const field = 'field';
 const label = 'space-y-1 text-sm';
 </script>
@@ -62,6 +67,25 @@ const label = 'space-y-1 text-sm';
             </ul>
         </section>
 
+        <section v-if="expiry || revivable.length" id="scaduti" class="card mb-6 p-4 sm:p-5" aria-labelledby="expiry-title">
+            <h2 id="expiry-title" class="mb-1 text-lg font-bold">{{ coin.plural }} a fine anno sociale</h2>
+            <p v-if="expiry" class="mb-3 text-sm">Scadenza del {{ expiry.end }}: {{ expiry.people }} soci con un saldo, per un totale di {{ expiry.coins }}. L'email di avviso parte il {{ expiry.notice }}.</p>
+            <template v-if="revivable.length">
+                <h3 class="mb-1 font-semibold">Scaduti</h3>
+                <ul class="divide-y divide-line text-sm">
+                    <li v-for="e in revivable" :key="e.id" class="space-y-2 py-2">
+                        <p>{{ e.name }} — {{ e.label }} ({{ e.day_label }}): <span class="tabular-nums text-danger">−{{ e.left }}</span></p>
+                        <form v-if="canEdit" class="flex flex-wrap items-end gap-2" @submit.prevent="revive(e)">
+                            <label class="space-y-1"><span class="block">Quanti riattivare</span><input v-model="rf(e).credits" type="number" min="1" :max="e.left" class="field w-24" /></label>
+                            <label class="min-w-0 flex-1 space-y-1"><span class="block">Motivo (obbligatorio)</span><input v-model="rf(e).reason" required maxlength="120" class="field" /></label>
+                            <button type="submit" class="btn btn-secondary">Riattiva</button>
+                        </form>
+                    </li>
+                </ul>
+                <p class="mt-2 text-sm text-muted">Riattivare rimette la moneta nel saldo come nuova, senza un incasso e senza movimenti in prima nota. Si può fare una volta sola per ogni scadenza, per tutto o per una parte. La moneta scaduta dei fondi degli istruttori si riattiva dalla pagina dei fondi.</p>
+            </template>
+        </section>
+
         <section v-if="canAdmin" class="card mb-6 p-4 sm:p-5" aria-labelledby="rules-title">
             <h2 id="rules-title" class="mb-2 text-lg font-bold">Regole dei corsi in {{ coin.plural }}</h2>
             <form class="space-y-2 text-sm" @submit.prevent="saveRules">
@@ -69,6 +93,12 @@ const label = 'space-y-1 text-sm';
                 <label class="flex items-center gap-2"><input v-model="rules.refund_in_coins" type="checkbox" /> Lezioni annullate e iscrizioni cancellate restituiscono {{ coin.plural }}</label>
                 <label class="flex items-center gap-2"><input v-model="rules.for_minors" type="checkbox" /> Il genitore può pagare in {{ coin.plural }} per il figlio minorenne</label>
                 <p class="text-muted">Spegnere una scelta vale da quel momento: quanto è già stato pagato in {{ coin.plural }} resta com'è. Con la restituzione spenta, per un'iscrizione cancellata la segreteria restituisce gli euro.</p>
+                <fieldset class="space-y-1 pt-2">
+                    <legend class="font-semibold">A fine anno sociale</legend>
+                    <label class="flex items-center gap-2"><input v-model="rules.year_end" type="radio" value="keep" name="year_end" /> La moneta resta valida (di partenza)</label>
+                    <label class="flex items-center gap-2"><input v-model="rules.year_end" type="radio" value="expire" name="year_end" /> La moneta non usata scade</label>
+                </fieldset>
+                <p class="text-muted">Vale per i saldi dei soci e per la parte in {{ coin.plural }} dei fondi degli istruttori. Se scade, il saldo rimasto si azzera il primo giorno del nuovo anno sociale, a partire dalla prossima fine d'anno: i saldi degli anni passati non scadono. Nei movimenti resta la voce «Scaduti» e la segreteria può riattivarli. Un mese prima i soci con un saldo ricevono un'email, una sola. La parte fiscale e contrattuale è dell'associazione: il gestionale registra la scelta, non dà consigli fiscali.</p>
                 <button type="submit" class="btn btn-secondary" :disabled="rules.processing">Salva le regole</button>
             </form>
             <form class="mt-4 space-y-2 border-t border-line pt-4 text-sm" aria-labelledby="packs-vat-title" @submit.prevent="saveVat">

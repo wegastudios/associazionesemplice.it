@@ -112,6 +112,7 @@ Con `SAAS_DEMO=true` (ambiente non di produzione) i lavori pianificati sono un *
 | `saas:backup:dump`, `saas:backup:prune`, `saas:backup:restore-test` | niente copie di sicurezza (comunque pianificate solo in produzione e staging) |
 | `saas:keys:monitor` | servizio chiavi: la demo usa la chiave locale |
 | `saas:reminders:send` | promemoria ai soci: nessuna posta |
+| `saas:credits:year-end` | moneta a fine anno sociale (avviso per email e scadenza): nessuna posta, dati azzerati ogni notte |
 | `saas:payments:requeue-webhooks` | pagamenti online: nessun Stripe |
 | `saas:portal:usage`, `suspend-expired`, `purge-expired`, `lifecycle-notices`, `verify-domains` | portale, ciclo di vita, domini: nessun collegamento verso l'esterno |
 | `saas:night`, `saas:audit:prune` | controlli e potature inutili su dati che si azzerano ogni notte |

@@ -26,6 +26,8 @@ use Inertia\Response;
 /** «Fondi per i rimborsi» (passo E3, dal plugin, pagina Conti e cassa → Fondi). Spento con SAAS_FUNDS. */
 final readonly class FundsController
 {
+    private const KINDS = ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato', 'expire' => 'Scaduti', 'revive' => 'Riattivati'];
+
     public function __construct(
         private FundService $funds,
         private Ledger $ledger,
@@ -43,10 +45,14 @@ final readonly class FundsController
             'funds' => array_map(fn (array $f): array => [
                 'id' => $f['id'], 'name' => $this->funds->label($f), 'amount' => Money::format($f['cents']), 'cents' => $f['cents'], 'coins' => $f['coins'],
                 'has_person' => $f['person_id'] !== null, 'activity_id' => $f['activity_id'],
-                'entries' => array_map(static fn (array $e): array => ['kind' => ['share' => 'Accantonato', 'release' => 'Liberato', 'payout' => 'Liquidato'][$e['kind']] ?? $e['kind'],
-                    'date' => date('d/m/Y', (int) strtotime($e['date'])), 'amount' => ($e['kind'] === 'share' ? '' : '− ').Money::format($e['cents']), 'coins' => $e['coins'],
-                    'note' => $e['note'].($e['voided'] ? ' (incasso annullato)' : ''), 'voided' => $e['voided']], $this->funds->entries($f['id'])),
+                'entries' => array_map(fn (array $e): array => ['kind' => self::KINDS[$e['kind']] ?? $e['kind'],
+                    'date' => date('d/m/Y', (int) strtotime($e['date'])),
+                    // Le voci di sola moneta (mesi pagati in moneta, scadenze, riattivazioni) mostrano la moneta, non «0,00 €».
+                    'amount' => (in_array($e['kind'], ['share', 'revive'], true) ? '' : '− ').($e['cents'] === 0 && $e['coins'] > 0 ? $e['coins'].' '.$this->coinName() : Money::format($e['cents'])),
+                    'coins' => $e['coins'], 'note' => $e['note'].($e['voided'] ? ' (incasso annullato)' : ''), 'voided' => $e['voided']], $this->funds->entries($f['id'])),
             ], $this->funds->all()),
+            // Moneta dei fondi scaduta a fine anno sociale, da riattivare (anche di fondi già liquidati).
+            'expired' => $this->funds->expiredCoins(),
             'available' => ['balances' => Money::format($balances), 'funds' => Money::format($total), 'real' => Money::format($balances - $total)],
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -123,6 +129,17 @@ final readonly class FundsController
         $coins = is_numeric($data['coins'] ?? null) ? (int) $data['coins'] : 0;
 
         return $this->attempt(fn () => $this->funds->creditCoins($fund, $coins, now('Europe/Rome')->toDateString()), $coins.' '.$this->coinName().' accreditati al volontario.');
+    }
+
+    /** «Riattiva» la moneta scaduta di un fondo: tutta o in parte, con il motivo, una volta sola; niente prima nota. */
+    public function revive(Request $request, string $entry): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['coins' => ['required', 'integer', 'min:1', 'max:100000000'], 'reason' => ['required', 'string', 'max:120']]));
+        $coins = is_numeric($data['coins'] ?? null) ? (int) $data['coins'] : 0;
+
+        return $this->attempt(fn () => $this->funds->reviveCoins($entry, $coins, Input::string($data, 'reason'), now('Europe/Rome')->toDateString()),
+            'Riattivati '.$coins.' '.$this->coinName().' nel fondo, senza incasso.');
     }
 
     private function coinName(): string

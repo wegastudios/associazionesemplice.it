@@ -12,6 +12,7 @@ use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Rules\CreditRules;
+use App\Modules\Crediti\Services\CoinExpiryService;
 use App\Modules\Crediti\Services\CourseCoinService;
 use App\Modules\Crediti\Services\CreditService;
 use Closure;
@@ -25,7 +26,7 @@ use Inertia\Response;
 /** Pagina della moneta interna nel gestionale (dal plugin, CreditsPage): nome, pacchetti, rettifica a mano, ultimi movimenti. */
 final readonly class CreditsController
 {
-    private const KINDS = ['buy' => 'Acquisto', 'spend' => 'Spesa', 'refund' => 'Rimborso', 'adjust' => 'Rettifica'];
+    private const KINDS = ['buy' => 'Acquisto', 'spend' => 'Spesa', 'refund' => 'Rimborso', 'adjust' => 'Rettifica', 'expire' => 'Scaduti', 'revive' => 'Riattivati'];
 
     public function __construct(
         private CreditService $credits,
@@ -33,6 +34,7 @@ final readonly class CreditsController
         private Ledger $ledger,
         private CourseCoinService $courseCoins,
         private OrgFiscal $fiscal,
+        private CoinExpiryService $expiry,
     ) {}
 
     public function index(Request $request): Response
@@ -56,7 +58,10 @@ final readonly class CreditsController
             'canSell' => $request->user()?->can('accounting.income') ?? false,
             // Le tre scelte dell'associazione sui corsi e la bozza del regolamento.
             'rules' => ['months' => $this->courseCoins->on(CourseCoinService::MONTHS), 'refund_in_coins' => $this->courseCoins->on(CourseCoinService::REFUND_IN_COINS),
-                'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS)],
+                'for_minors' => $this->courseCoins->on(CourseCoinService::FOR_MINORS), 'year_end' => $this->expiry->on() ? 'expire' : 'keep'],
+            // Scadenza a fine anno sociale: la prossima (con la scelta accesa) e le scadenze dei soci da riattivare.
+            'expiry' => $this->expirySummary(),
+            'revivable' => array_map(static fn (array $e): array => $e + ['day_label' => date('d/m/Y', (int) strtotime($e['day']))], $this->credits->revivable()),
             'rules_draft' => $this->courseCoins->rulesDraft(),
             // IVA dei pacchetti: di partenza senza; con IVA l'aliquota dall'elenco di Aspetto fiscale (lo 0 è «IVA esente»).
             'packs_vat' => ['rate' => $this->credits->packsVat(), 'has_vat' => $this->fiscal->hasVat(),
@@ -128,8 +133,12 @@ final readonly class CreditsController
     public function saveRules(Request $request): RedirectResponse
     {
         $this->assertEnabled();
-        $data = Input::of($request->validate(['months' => ['boolean'], 'refund_in_coins' => ['boolean'], 'for_minors' => ['boolean']]));
+        $data = Input::of($request->validate(['months' => ['boolean'], 'refund_in_coins' => ['boolean'], 'for_minors' => ['boolean'], 'year_end' => ['nullable', Rule::in(['keep', 'expire'])]]));
         $this->courseCoins->saveRules(Input::bool($data, 'months', false), Input::bool($data, 'refund_in_coins', false), Input::bool($data, 'for_minors', false));
+        $yearEnd = Input::optionalString($data, 'year_end');
+        if ($yearEnd !== null) {
+            $this->expiry->set($yearEnd === 'expire');
+        }
 
         return back()->with('status', 'Regole salvate: valgono da adesso, quanto è già stato pagato non cambia.');
     }
@@ -208,6 +217,30 @@ final readonly class CreditsController
 
             return back()->with('status', 'Rettifica registrata.');
         });
+    }
+
+    /** «Riattiva» la moneta scaduta di un socio: torna nel saldo come nuova, senza incasso; motivo obbligatorio, una volta sola. */
+    public function revive(Request $request, string $entry): RedirectResponse
+    {
+        $this->assertEnabled();
+        $data = Input::of($request->validate(['credits' => ['required', 'integer', 'between:1,100000'], 'reason' => ['nullable', 'string', 'max:120']]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($entry, $data, $user): RedirectResponse {
+            $n = is_numeric($c = Input::raw($data, 'credits')) ? (int) $c : 0;
+            $this->credits->revive($entry, $n, Input::optionalString($data, 'reason') ?? '', is_string($user) ? $user : null);
+
+            return back()->with('status', 'Riattivati '.$this->credits->coinName()->n($n).': tornano nel saldo come nuovi, senza incasso.');
+        });
+    }
+
+    /** @return array{end: string, people: int, coins: string, notice: string}|null */
+    private function expirySummary(): ?array
+    {
+        $s = $this->expiry->summary(now('Europe/Rome')->toDateString());
+
+        return $s === null ? null : ['end' => date('d/m/Y', (int) strtotime($s['end'])), 'people' => $s['people'], 'coins' => $this->credits->coinName()->n($s['coins']),
+            'notice' => date('d/m/Y', (int) strtotime($s['notice']))];
     }
 
     private function assertEnabled(): void

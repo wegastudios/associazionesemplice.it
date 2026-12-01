@@ -47,7 +47,7 @@ final readonly class FundYearClose implements YearCloseNote
     /** Prima di chiudere l'anno: il blocco dei fondi da rimborsare e l'avviso sulla moneta rimasta (passo E4/E6). */
     public function notes(int $year, string $startsOn, string $endsOn): array
     {
-        $coins = $this->coinsNotice();
+        $coins = $this->coinsNotice($endsOn);
 
         return $coins === null ? [] : [$coins];
     }
@@ -67,16 +67,25 @@ final readonly class FundYearClose implements YearCloseNote
         return $open > 0 ? 'Ci sono fondi accantonati non ancora rimborsati ('.Money::format($open).'): rimborsali o libera le somme prima di chiudere l\'anno fiscale.' : null;
     }
 
-    /** Avviso (non blocca, Audit decisione 4): moneta interna ancora nei fondi aperti. */
-    public function coinsNotice(): ?string
+    /**
+     * Avviso (non blocca, Audit decisione 4): moneta interna ancora nei fondi aperti. Con «la moneta non usata scade» scelta in
+     * AssoCrediti, dice anche che quella rimasta a fine anno ($endsOn) scade il primo giorno del nuovo anno sociale.
+     */
+    public function coinsNotice(?string $endsOn = null): ?string
     {
         $coins = array_sum(array_column($this->funds->all(), 'coins'));
         if ($coins <= 0) {
             return null;
         }
-        $name = app()->bound(Credits::class) ? app(Credits::class)->coinName()->plural : 'unità di moneta interna';
+        $credits = app()->bound(Credits::class) ? app(Credits::class) : null;
+        $name = $credits !== null ? $credits->coinName()->plural : 'unità di moneta interna';
+        $since = $credits?->expirySince();
+        $expiry = $since !== null && $endsOn !== null && substr($endsOn, 0, 10) >= $since
+            ? ' Con la scadenza a fine anno sociale scelta in '.$name.' → Regole, la moneta dei fondi non usata scade il primo giorno del nuovo anno sociale, il '
+                .date('d/m/Y', (int) strtotime(substr($endsOn, 0, 10).' +1 day')).'.'
+            : '';
 
-        return 'Nei fondi restano '.$coins.' '.$name.': non entrano nel rendiconto e non fermano la chiusura. Convertili in euro o accreditali al volontario dalla pagina dei fondi.';
+        return 'Nei fondi restano '.$coins.' '.$name.': non entrano nel rendiconto e non fermano la chiusura. Convertili in euro o accreditali al volontario dalla pagina dei fondi.'.$expiry;
     }
 
     /** Alla chiusura: blocca se restano fondi da rimborsare, altrimenti fotografa i fondi (nuova versione). */

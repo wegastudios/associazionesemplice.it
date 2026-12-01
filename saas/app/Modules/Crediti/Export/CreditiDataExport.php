@@ -30,7 +30,7 @@ final readonly class CreditiDataExport implements DataExport
         }
         $c = $this->db->connection($this->context->require()->connection);
         $s = static fn (mixed $v): string => is_scalar($v) ? (string) $v : '';
-        $kinds = ['buy' => 'acquisto', 'spend' => 'spesa', 'refund' => 'restituzione', 'adjust' => 'rettifica'];
+        $kinds = ['buy' => 'acquisto', 'spend' => 'spesa', 'refund' => 'restituzione', 'adjust' => 'rettifica', 'expire' => 'scadenza', 'revive' => 'riattivazione'];
 
         $rows = [];
         foreach ($c->table('app.credit_entries as e')->join('app.people as p', 'p.id', '=', 'e.person_id')->orderBy('e.created_at')->orderBy('e.id')

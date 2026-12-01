@@ -30,9 +30,17 @@ interface Credits
     /**
      * Per l'area soci: saldo, pacchetti in vendita e ultimi movimenti di un socio; null se la funzione è spenta o non è socio.
      *
-     * @return array{plural: string, balance: int, balance_label: string, packs: bool, recent: list<array{date: string, label: string, delta: int}>}|null
+     * expires_on: con la scadenza a fine anno sociale accesa e un saldo, il giorno («AAAA-MM-GG») in cui finisce l'anno sociale.
+     *
+     * @return array{plural: string, balance: int, balance_label: string, packs: bool, recent: list<array{date: string, label: string, delta: int}>, expires_on: string|null}|null
      */
     public function summary(string $personId): ?array;
+
+    /**
+     * Con «a fine anno sociale la moneta non usata scade»: il giorno («AAAA-MM-GG») in cui la scelta è stata accesa (scadono
+     * gli anni sociali che finiscono da quel giorno in poi); null se la moneta resta valida (di partenza).
+     */
+    public function expirySince(): ?string;
 
     /** Accredita $credits per un motivo dell'ente (per esempio la quota del fondo di un volontario, passo E6). @throws CreditError */
     public function grant(string $personId, int $credits, string $label): string;

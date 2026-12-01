@@ -19,6 +19,7 @@ use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CoinName;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Contracts\Credits;
+use App\Modules\Crediti\Rules\CoinYearEnd;
 use App\Modules\Crediti\Rules\CreditRules;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
@@ -26,6 +27,7 @@ use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MemberType;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -43,6 +45,12 @@ final readonly class CreditService implements Credits
 
     /** IVA dei pacchetti (decisione del titolare 1/12/2026): null = senza IVA, di partenza anche con la partita IVA; altrimenti l'aliquota. */
     public const PACKS_VAT = 'crediti.packs_vat';
+
+    /** A fine anno sociale la moneta resta valida («keep», di partenza) o quella non usata scade («expire»). */
+    public const YEAR_END = 'crediti.year_end';
+
+    /** Il giorno in cui la scadenza è stata accesa: scadono solo gli anni sociali che finiscono da quel giorno in poi. */
+    public const YEAR_END_SINCE = 'crediti.year_end_since';
 
     /** I piani con la moneta interna (i due Pro del plugin). */
     public const PLANS = ['media', 'grande'];
@@ -289,7 +297,100 @@ final readonly class CreditService implements Credits
         $name = $this->coinName();
         $balance = $this->balance($personId);
 
-        return ['plural' => $name->plural, 'balance' => $balance, 'balance_label' => $name->n($balance), 'packs' => $this->packs() !== [], 'recent' => $this->recent($personId)];
+        $since = $this->expirySince();
+        $expires = $since !== null && $balance > 0 ? CoinYearEnd::yearOf(now('Europe/Rome')->toDateString(), $this->fiscal->startMonth())['end'] : null;
+
+        return ['plural' => $name->plural, 'balance' => $balance, 'balance_label' => $name->n($balance), 'packs' => $this->packs() !== [], 'recent' => $this->recent($personId),
+            'expires_on' => $expires];
+    }
+
+    public function expirySince(): ?string
+    {
+        $since = $this->settings->get(self::YEAR_END_SINCE);
+
+        return $this->settings->get(self::YEAR_END) === 'expire' && is_string($since) && $since !== '' ? $since : null;
+    }
+
+    /**
+     * Scadenza a fine anno sociale (dal plugin, CoinExpiry::expire): toglie il saldo che la persona aveva a fine anno
+     * ($atYearEnd), mai più di quello di adesso, con una voce «Scaduti…» ($label); una sola per persona e anno. Nessun
+     * movimento in prima nota. Restituisce le unità scadute (0 se non c'era niente o se è già fatto).
+     *
+     * @throws CreditError
+     */
+    public function expireBalance(string $personId, int $atYearEnd, string $label): int
+    {
+        $org = $this->context->require()->id;
+
+        return $this->connection()->transaction(function () use ($org, $personId, $atYearEnd, $label): int {
+            $this->lock($org, $personId);
+            if ($this->connection()->table('app.credit_entries')->where('person_id', $personId)->where('kind', 'expire')->where('label', $label)->exists()) {
+                return 0;
+            }
+            $amount = min($atYearEnd, $this->balance($personId));
+            if ($amount <= 0) {
+                return 0;
+            }
+            $this->write($personId, -$amount, 'expire', $label, 'year', null, null, false);
+
+            return $amount;
+        });
+    }
+
+    /**
+     * «Riattiva» (dal plugin, CoinExpiry::revive): la moneta scaduta torna nel saldo come nuova, senza incasso e senza prima
+     * nota; tutta o in parte, una volta sola per scadenza, con il motivo. Restituisce l'id della voce nuova.
+     *
+     * @throws CreditError
+     */
+    public function revive(string $entryId, int $credits, string $reason, ?string $userId): string
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new CreditError('Scrivi il motivo della riattivazione.');
+        }
+        $e = $this->connection()->table('app.credit_entries')->where('id', $entryId)->where('kind', 'expire')->first(['person_id', 'delta', 'label']);
+        $v = $e === null ? [] : get_object_vars($e);
+        if (! is_string($v['person_id'] ?? null) || ! is_numeric($v['delta'] ?? null)) {
+            throw new CreditError('Scadenza non trovata.');
+        }
+        $personId = $v['person_id'];
+        $max = -(int) $v['delta'];
+        $label = is_string($v['label'] ?? null) ? $v['label'] : '';
+        $org = $this->context->require()->id;
+
+        $id = $this->connection()->transaction(function () use ($org, $personId, $entryId, $credits, $max, $label, $reason, $userId): string {
+            $this->lock($org, $personId);
+            if ($this->connection()->table('app.credit_entries')->where('kind', 'revive')->where('ref_id', $entryId)->exists()) {
+                throw new CreditError('Questa scadenza è già stata riattivata.');
+            }
+            if ($credits < 1 || $credits > $max) {
+                throw new CreditError('Puoi riattivare al massimo '.$this->coinName()->n($max).'.');
+            }
+
+            return $this->write($personId, $credits, 'revive', 'Riattivati da «'.$label.'» — motivo: '.$reason, 'expire', $entryId, $userId, false, mb_substr($reason, 0, 190));
+        });
+        $this->audit->record('credits.revived', 'app.credit_entries', $id, ['entry' => $entryId, 'credits' => $credits]);
+
+        return $id;
+    }
+
+    /**
+     * Le scadenze dei soci ancora da riattivare, le più recenti prima, con il nome (pagina AssoCrediti).
+     *
+     * @return list<array{id: string, person_id: string, name: string, label: string, day: string, left: int}>
+     */
+    public function revivable(int $limit = 100): array
+    {
+        return array_values($this->connection()->table('app.credit_entries as e')->join('app.people as p', 'p.id', '=', 'e.person_id')
+            ->where('e.kind', 'expire')
+            ->whereNotExists(static fn (Builder $q): Builder => $q->from('app.credit_entries as r')->where('r.kind', 'revive')->whereColumn('r.ref_id', 'e.id'))
+            ->orderByDesc('e.created_at')->orderBy('p.last_name')->limit($limit)
+            ->get(['e.id', 'e.person_id', 'p.first_name', 'p.last_name', 'e.label', 'e.created_at', 'e.delta'])
+            ->map(static fn (object $r): array => [
+                'id' => self::str($r, 'id'), 'person_id' => self::str($r, 'person_id'), 'name' => trim(self::str($r, 'last_name').' '.self::str($r, 'first_name')),
+                'label' => self::str($r, 'label'), 'day' => substr(self::str($r, 'created_at'), 0, 10), 'left' => -self::int($r, 'delta'),
+            ])->all());
     }
 
     /** Quanto è in circolazione: la somma di tutti i saldi. */
@@ -329,14 +430,19 @@ final readonly class CreditService implements Credits
         }
     }
 
-    private function write(string $personId, int $delta, string $kind, string $label, string $refType, ?string $refId, ?string $userId, bool $check): string
+    /** Il blocco della persona: due scritture insieme si mettono in fila, il saldo letto dopo è quello vero. */
+    private function lock(string $org, string $personId): void
+    {
+        $this->connection()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['credits:'.$org.':'.$personId]);
+    }
+
+    private function write(string $personId, int $delta, string $kind, string $label, string $refType, ?string $refId, ?string $userId, bool $check, ?string $reason = null): string
     {
         $this->assertMember($personId);
         $org = $this->context->require()->id;
         $id = Str::uuid7()->toString();
-        $this->connection()->transaction(function () use ($org, $id, $personId, $delta, $kind, $label, $refType, $refId, $userId, $check): void {
-            // Il blocco della persona: due scritture insieme si mettono in fila, il saldo letto qui è quello vero.
-            $this->connection()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['credits:'.$org.':'.$personId]);
+        $this->connection()->transaction(function () use ($org, $id, $personId, $delta, $kind, $label, $refType, $refId, $userId, $check, $reason): void {
+            $this->lock($org, $personId);
             if ($check) {
                 $balance = $this->balance($personId);
                 if ($balance + $delta < 0) {
@@ -347,12 +453,16 @@ final readonly class CreditService implements Credits
             $this->connection()->table('app.credit_entries')->insert([
                 'org_id' => $org, 'id' => $id, 'person_id' => $personId, 'delta' => $delta, 'kind' => $kind,
                 'label' => mb_substr($label, 0, 190), 'ref_type' => mb_substr($refType, 0, 16), 'ref_id' => $refId !== null && Str::isUuid($refId) ? $refId : null,
-                'created_by' => $userId,
+                'created_by' => $userId, 'reason' => $reason,
+                // L'ora dell'applicazione: il saldo «a fine anno sociale» si legge da qui.
+                'created_at' => now(),
             ]);
         });
-        $this->audit->record(match ($kind) {
-            'buy' => 'credits.bought', 'spend' => 'credits.spent', 'refund' => 'credits.refunded', default => 'credits.adjusted',
-        }, 'app.credit_entries', $id, ['delta' => $delta, 'ref' => $refType]);
+        if ($kind !== 'revive') { // la riattivazione ha la sua riga di registro, con la scadenza
+            $this->audit->record(match ($kind) {
+                'buy' => 'credits.bought', 'spend' => 'credits.spent', 'refund' => 'credits.refunded', 'expire' => 'credits.expired', default => 'credits.adjusted',
+            }, 'app.credit_entries', $id, ['delta' => $delta, 'ref' => $refType]);
+        }
 
         return $id;
     }

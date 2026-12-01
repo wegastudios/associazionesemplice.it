@@ -142,8 +142,12 @@ final readonly class FundService implements Funds
         return $this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->exists();
     }
 
-    /** Fondo nuovo, con una somma iniziale facoltativa alla data $date (oggi se null). */
-    public function create(string $name, ?string $activityId, ?string $personId, int $initialCents, ?string $date): string
+    /**
+     * Fondo nuovo, con una somma iniziale facoltativa alla data $date (oggi se null).
+     *
+     * @param  array<string, string>  $origin  nel registro: da dove nasce (per esempio il fondo liquidato di una riattivazione)
+     */
+    public function create(string $name, ?string $activityId, ?string $personId, int $initialCents, ?string $date, array $origin = []): string
     {
         $name = trim(mb_substr($name, 0, 200));
         if ($name === '') {
@@ -156,7 +160,7 @@ final readonly class FundService implements Funds
             throw new LedgerError('Persona non trovata.');
         }
 
-        return $this->connection()->transaction(function () use ($name, $activityId, $personId, $initialCents, $date): string {
+        return $this->connection()->transaction(function () use ($name, $activityId, $personId, $initialCents, $date, $origin): string {
             $id = Str::uuid7()->toString();
             $this->connection()->table('app.funds')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'name' => $name,
                 'activity_id' => $activityId, 'person_id' => $personId, 'created_by' => $this->userId()]);
@@ -164,7 +168,7 @@ final readonly class FundService implements Funds
                 $this->entry($id, 'share', $initialCents, 0, $date ?? $this->today(), null, 'Somma iniziale');
             }
             // Senza il nome: può contenere quello di una persona, e il registro non si modifica (decisione D4 di Audit).
-            $this->audit->record('fund.created', 'app.funds', $id, ['cents' => $initialCents]);
+            $this->audit->record('fund.created', 'app.funds', $id, ['cents' => $initialCents] + $origin);
 
             return $id;
         });
@@ -222,6 +226,127 @@ final readonly class FundService implements Funds
 
             return $take;
         });
+    }
+
+    public function expireCoins(string $yearEnd, string $date, string $note): int
+    {
+        $n = 0;
+        foreach ($this->all() as $f) {
+            if ($f['coins'] <= 0) {
+                continue;
+            }
+            $coins = $this->connection()->transaction(function () use ($f, $yearEnd, $date, $note): int {
+                $this->lock($f['id']);
+                if ($this->connection()->table('app.fund_entries')->where('fund_id', $f['id'])->where('kind', 'expire')->where('note', $note)->exists()) {
+                    return 0;
+                }
+                // La moneta che c'era a fine anno sociale, mai più di quella di adesso.
+                $coins = min($this->balances($f['id'], $yearEnd)[$f['id']]['coins'] ?? 0, $this->coins($f['id']));
+                if ($coins > 0) {
+                    $this->entry($f['id'], 'expire', 0, $coins, $date, null, $note);
+                }
+
+                return $coins;
+            });
+            if ($coins > 0) {
+                $n++;
+                $this->audit->record('fund.coins_expired', 'app.funds', $f['id'], ['coins' => $coins]);
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * Le scadenze della moneta dei fondi ancora da riattivare (anche di fondi liquidati), le più recenti prima.
+     *
+     * @return list<array{id: string, fund: string, coins: int, note: string, date: string}>
+     */
+    public function expiredCoins(): array
+    {
+        $labels = [];
+        foreach ($this->all(true) as $f) {
+            $labels[$f['id']] = $this->label($f);
+        }
+        $out = [];
+        foreach ($this->connection()->table('app.fund_entries as e')->where('e.kind', 'expire')
+            ->whereNotExists(static fn (Builder $q): Builder => $q->from('app.fund_entries as r')->whereColumn('r.ref_entry_id', 'e.id'))
+            ->orderByDesc('e.entry_date')->orderByDesc('e.created_at')->limit(200)->get(['e.id', 'e.fund_id', 'e.coins', 'e.note', 'e.entry_date']) as $r) {
+            $v = get_object_vars($r);
+            $fund = is_string($v['fund_id'] ?? null) ? $v['fund_id'] : '';
+            $out[] = ['id' => is_string($v['id'] ?? null) ? $v['id'] : '', 'fund' => $labels[$fund] ?? '', 'coins' => is_numeric($v['coins'] ?? null) ? (int) $v['coins'] : 0,
+                'note' => is_string($v['note'] ?? null) ? $v['note'] : '', 'date' => substr(is_string($v['entry_date'] ?? null) ? $v['entry_date'] : '', 0, 10)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * «Riattiva» la moneta scaduta di un fondo (dal plugin, CoinExpiry::revive_fund): una voce nuova alla data $date, legata
+     * alla scadenza, con il motivo; tutta o in parte, una volta sola (in qualunque fondo). Niente incasso né prima nota. Se il
+     * fondo è stato liquidato, la moneta va nel fondo aperto dello stesso referente e attività; se non c'è, in uno nuovo con
+     * lo stesso nome (nel registro «fund.created» indica il fondo d'origine).
+     *
+     * @return string il fondo in cui è tornata la moneta
+     */
+    public function reviveCoins(string $entryId, int $coins, string $reason, string $date): string
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new LedgerError('Scrivi il motivo della riattivazione.');
+        }
+        $e = $this->connection()->table('app.fund_entries')->where('id', $entryId)->where('kind', 'expire')->first(['fund_id', 'coins', 'note']);
+        $v = $e === null ? [] : get_object_vars($e);
+        if (! is_string($v['fund_id'] ?? null) || ! is_numeric($v['coins'] ?? null)) {
+            throw new LedgerError('Scadenza non trovata.');
+        }
+        $from = $v['fund_id'];
+        $max = (int) $v['coins'];
+        $note = is_string($v['note'] ?? null) ? $v['note'] : '';
+        if ($this->revived($entryId)) {
+            throw new LedgerError('Questa scadenza è già stata riattivata.');
+        }
+        if ($coins < 1 || $coins > $max) {
+            throw new LedgerError('Puoi riattivare al massimo '.(app()->bound(Credits::class) ? app(Credits::class)->coinName()->n($max) : $max.' unità di moneta interna').'.');
+        }
+
+        $to = $this->connection()->transaction(function () use ($from, $entryId, $coins, $note, $reason, $date): string {
+            $to = $this->fundForRevive($from);
+            $this->lock($to);
+            if ($this->revived($entryId)) {
+                throw new LedgerError('Questa scadenza è già stata riattivata.');
+            }
+            $this->entry($to, 'revive', 0, $coins, $date, null, 'Riattivati da «'.$note.'» — motivo: '.$reason, $entryId, mb_substr($reason, 0, 190));
+
+            return $to;
+        });
+        $this->audit->record('fund.coins_revived', 'app.funds', $to, ['entry' => $entryId, 'coins' => $coins, 'from_fund' => $from]);
+
+        return $to;
+    }
+
+    private function revived(string $entryId): bool
+    {
+        return $this->connection()->table('app.fund_entries')->where('ref_entry_id', $entryId)->exists();
+    }
+
+    /** Dove torna la moneta riattivata: il fondo stesso se è aperto; liquidato, quello aperto dello stesso referente e attività, o uno nuovo. */
+    private function fundForRevive(string $fundId): string
+    {
+        $f = $this->get($fundId) ?? throw new LedgerError('Fondo non trovato.');
+        if ($f['closed_at'] === null) {
+            return $fundId;
+        }
+        $open = $this->connection()->table('app.funds')->whereNull('closed_at')
+            ->whereRaw('activity_id IS NOT DISTINCT FROM ?::uuid', [$f['activity_id']])->whereRaw('person_id IS NOT DISTINCT FROM ?::uuid', [$f['person_id']])
+            ->orderBy('created_at')->value('id');
+        if (is_string($open)) {
+            return $open;
+        }
+        // Un solo fondo aperto per attività: se c'è già, ma di un altro referente, il fondo nuovo resta senza attività (il nome la ricorda).
+        $activity = $f['activity_id'] !== null && $this->openId($f['activity_id']) === null ? $f['activity_id'] : null;
+
+        return $this->create($f['name'], $activity, $f['person_id'], 0, null, ['from_fund' => $fundId]);
     }
 
     /**
@@ -505,14 +630,18 @@ final readonly class FundService implements Funds
     }
 
     /** @return array<string, array{cents: int, coins: int}> */
-    private function balances(?string $fundId = null): array
+    private function balances(?string $fundId = null, ?string $until = null): array
     {
         $q = $this->live();
         if ($fundId !== null) {
             $q->where('e.fund_id', $fundId);
         }
+        if ($until !== null) {
+            $q->where('e.entry_date', '<=', $until);
+        }
         $out = [];
-        foreach ($q->groupBy('e.fund_id')->selectRaw("e.fund_id, coalesce(sum(CASE WHEN e.kind = 'share' THEN e.cents ELSE -e.cents END), 0) AS cents, coalesce(sum(CASE WHEN e.kind = 'share' THEN e.coins ELSE -e.coins END), 0) AS coins")->get() as $r) {
+        // Entrano l'accantonato e la moneta riattivata; escono liberato, liquidato e moneta scaduta.
+        foreach ($q->groupBy('e.fund_id')->selectRaw("e.fund_id, coalesce(sum(CASE WHEN e.kind IN ('share', 'revive') THEN e.cents ELSE -e.cents END), 0) AS cents, coalesce(sum(CASE WHEN e.kind IN ('share', 'revive') THEN e.coins ELSE -e.coins END), 0) AS coins")->get() as $r) {
             $v = get_object_vars($r);
             if (is_string($v['fund_id'] ?? null)) {
                 $out[$v['fund_id']] = ['cents' => is_numeric($v['cents'] ?? null) ? (int) $v['cents'] : 0, 'coins' => is_numeric($v['coins'] ?? null) ? (int) $v['coins'] : 0];
@@ -528,7 +657,7 @@ final readonly class FundService implements Funds
         return $this->connection()->table('app.fund_entries as e')->leftJoin('app.transactions as t', 't.id', '=', 'e.tx_id')->whereNull('t.voided_at');
     }
 
-    private function entry(string $fundId, string $kind, int $cents, int $coins, string $date, ?string $txId, string $note): string
+    private function entry(string $fundId, string $kind, int $cents, int $coins, string $date, ?string $txId, string $note, ?string $refEntryId = null, ?string $reason = null): string
     {
         $year = $this->years->yearFor($date); // l'anno fiscale della data deve esistere (lo ricontrolla il database)
         if ($this->connection()->table('app.fiscal_years')->where('year', $year)->where('status', 'closed')->exists()) {
@@ -536,7 +665,8 @@ final readonly class FundService implements Funds
         }
         $id = Str::uuid7()->toString();
         $this->connection()->table('app.fund_entries')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'fund_id' => $fundId, 'kind' => $kind,
-            'cents' => $cents, 'coins' => $coins, 'tx_id' => $txId, 'entry_date' => $date, 'note' => mb_substr($note, 0, 255), 'created_by' => $this->userId()]);
+            'cents' => $cents, 'coins' => $coins, 'tx_id' => $txId, 'entry_date' => $date, 'note' => mb_substr($note, 0, 255), 'created_by' => $this->userId(),
+            'ref_entry_id' => $refEntryId, 'reason' => $reason]);
 
         return $id;
     }

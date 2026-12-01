@@ -7,8 +7,13 @@ import PersonPicker from '../../components/PersonPicker.vue';
 const props = defineProps({
     funds: Array, available: Object, accounts: Array, methods: Array, today: String,
     canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean, coinName: { type: String, default: 'unità di moneta interna' },
-    fundWatch: Boolean,
+    fundWatch: Boolean, expired: { type: Array, default: () => [] },
 });
+// «Riattiva» la moneta scaduta a fine anno sociale: quantità (di partenza tutta) e motivo obbligatorio.
+const reviveForms = reactive({});
+const rf = (e) => (reviveForms[e.id] ??= { coins: e.coins, reason: '', errors: {} });
+const revive = (e) => router.post(`/gestionale/fondi/scaduti/${e.id}/riattiva`, { coins: rf(e).coins, reason: rf(e).reason },
+    { preserveScroll: true, onSuccess: () => { delete reviveForms[e.id]; }, onError: (err) => { rf(e).errors = err; } });
 const field = 'field';
 const forms = reactive({});
 const f = (fund) => (forms[fund.id] ??= { deposit: '', release: '', account_id: props.accounts[0]?.id ?? '', method: '', date: props.today, confirm: false, coins: '', coinsEuro: '', credit: '', errors: {} });
@@ -97,6 +102,22 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
                 <button type="submit" class="btn btn-secondary btn-sm" :disabled="fund.cents > 0 && !f(fund).confirm">Chiudi il fondo e paga il rimborso</button>
             </form>
             <p v-if="f(fund).errors.ledger" class="font-semibold text-danger" role="alert">{{ f(fund).errors.ledger }}</p>
+        </section>
+
+        <section v-if="expired.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="expired-title">
+            <h2 id="expired-title" class="mb-1 text-lg font-bold">{{ coinName }} scaduti a fine anno sociale</h2>
+            <p class="mb-3 text-sm text-muted">La parte in {{ coinName }} dei fondi scade a fine anno sociale, se l'associazione lo ha scelto; gli euro non si toccano. Riattivare la rimette nel fondo come nuova, senza un incasso e senza movimenti in prima nota, una volta sola, per tutto o per una parte. Se il fondo è stato liquidato, va nel fondo aperto dello stesso referente e attività, o in uno nuovo con lo stesso nome.</p>
+            <ul class="divide-y divide-line text-sm">
+                <li v-for="e in expired" :key="e.id" class="space-y-2 py-2">
+                    <p>{{ e.fund }} — {{ e.note }}: <span class="tabular-nums text-danger">−{{ e.coins }} {{ coinName }}</span></p>
+                    <form v-if="canEdit" class="flex flex-wrap items-end gap-2" @submit.prevent="revive(e)">
+                        <label class="space-y-1"><span class="block">Quanti riattivare</span><input v-model="rf(e).coins" type="number" min="1" :max="e.coins" :class="field" class="w-24" /></label>
+                        <label class="min-w-0 flex-1 space-y-1"><span class="block">Motivo (obbligatorio)</span><input v-model="rf(e).reason" required maxlength="120" :class="field" /></label>
+                        <button type="submit" class="btn btn-secondary btn-sm">Riattiva</button>
+                    </form>
+                    <p v-if="rf(e).errors.ledger || rf(e).errors.reason" class="font-semibold text-danger" role="alert">{{ rf(e).errors.ledger || rf(e).errors.reason }}</p>
+                </li>
+            </ul>
         </section>
 
         <section v-if="canEdit" class="card mb-6 p-4 sm:p-5" aria-labelledby="new-title">

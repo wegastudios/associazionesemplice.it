@@ -126,6 +126,8 @@ final readonly class MemberAreaController
         }
 
         return ['plural' => $c['plural'], 'balance_label' => $c['balance_label'], 'can_buy' => $c['packs'] && $this->payments->providers() !== [],
+            // Con la scadenza a fine anno sociale scelta dall'associazione: il giorno in cui il saldo non usato scade.
+            'expires_on' => $c['expires_on'] !== null ? date('d/m/Y', (int) strtotime($c['expires_on'])) : null,
             'recent' => array_map(static fn (array $m): array => $m + ['day' => date('d/m/Y', (int) strtotime($m['date'])), 'delta_label' => ($m['delta'] > 0 ? '+' : '').$m['delta']], $c['recent'])];
     }
 

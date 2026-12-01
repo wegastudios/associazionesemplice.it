@@ -56,7 +56,7 @@ function demoExemptions(): array
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
-        'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso',
+        'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso', 'gestionale/crediti/scaduti/{entry}/riattiva',
         // Spese ai fondi (E9b-E9c): righe di attribuzione di una spesa già contata; approvazione di una discrepanza.
         'gestionale/fondi/spese/attribuisci', 'gestionale/fondi/spese/approvazioni',
     ];
