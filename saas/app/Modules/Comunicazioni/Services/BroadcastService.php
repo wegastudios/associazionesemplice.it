@@ -174,8 +174,8 @@ final class BroadcastService
     public function sendOne(string $broadcastId, string $personId): void
     {
         $broadcast = Broadcast::query()->find($broadcastId);
-        $row = $this->recipientRow($broadcastId, $personId);
-        if ($broadcast === null || $row === null || ($row['status'] ?? null) !== 'queued') {
+        $status = $this->recipientStatus($broadcastId, $personId);
+        if ($broadcast === null || $status !== 'queued') {
             return; // già mandata (un secondo lavoro per la stessa persona non manda due volte) o cancellata
         }
         $person = $this->audiences->people([$personId])[0] ?? null;
@@ -303,12 +303,11 @@ final class BroadcastService
         ]);
     }
 
-    /** @return array<string, mixed>|null */
-    private function recipientRow(string $broadcastId, string $personId): ?array
+    private function recipientStatus(string $broadcastId, string $personId): ?string
     {
-        $row = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->first();
+        $status = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->value('status');
 
-        return $row === null ? null : (array) $row;
+        return is_string($status) ? $status : null;
     }
 
     private function personalize(string $body, string $firstName): string
