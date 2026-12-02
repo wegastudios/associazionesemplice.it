@@ -259,7 +259,7 @@ final class SmsService
     public function settingsView(): array
     {
         $s = CommunicationSettings::query()->first();
-        $cfg = $s?->sms_config ?? [];
+        $cfg = $s->sms_config ?? [];
         $keys = [];
         foreach (self::PROVIDERS as $class) {
             foreach (array_keys($class::fields()) as $key) {
@@ -267,7 +267,7 @@ final class SmsService
             }
         }
 
-        return ['provider' => $s?->sms_provider, 'sender' => $s?->sms_sender ?? '', 'keys' => $keys, 'ready' => $this->gateway() !== null];
+        return ['provider' => $s?->sms_provider, 'sender' => $s->sms_sender ?? '', 'keys' => $keys, 'ready' => $this->gateway() !== null];
     }
 
     /**
