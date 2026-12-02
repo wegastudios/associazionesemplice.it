@@ -46,7 +46,7 @@ it('salva le chiavi cifrate, le tiene se lasciate vuote e non le scrive in chiar
         $s = app(SmsService::class);
         $s->saveSettings('brevo', 'Alfa Sport!', []); // chiave vuota: resta quella di prima
         expect($s->gateway())->not->toBeNull()
-            ->and(DB::table('app.communication_settings')->value('sms_sender'))->toBe('AlfaSport')
+            ->and(DB::table('app.communication_settings')->value('sms_sender'))->toBe('Alfa Sport')
             ->and(bin2hex((string) stream_get_contents(DB::table('app.communication_settings')->value('sms_config_enc'))))->not->toContain(bin2hex('chiave-segreta'));
         expect(fn () => $s->saveSettings('boh', 'Alfa', []))->toThrow(BroadcastError::class);
         expect(fn () => $s->saveSettings('brevo', '!!', []))->toThrow(BroadcastError::class);
@@ -57,7 +57,7 @@ it('senza fornitore o senza contatti della segreteria non parte nulla', function
     Queue::fake();
     $this->orgContext()->run($this->org->id, function (): void {
         smsPerson('Anna', '333 1234567');
-        expect(fn () => app(SmsService::class)->create('Ciao', 'all'))->toThrow(BroadcastError::class, 'contatti');
+        expect(fn () => app(SmsService::class)->create('Ciao', 'all'))->toThrow(BroadcastError::class, 'segreteria');
         $s = app(OrgSettings::class);
         $s->set('ente.email', 'segreteria@alfa.example');
         $s->set('ente.phone', '06 1234567');
