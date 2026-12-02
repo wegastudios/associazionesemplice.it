@@ -3164,6 +3164,7 @@ $headMissing = $headApp( 'GET', '/non-esiste-davvero' );
 check( 'rotta che non esiste: stessa pagina di errore con GET e con HEAD', $headMissing === $headApp( 'HEAD', '/non-esiste-davvero' ) );
 // --- Modulo contatti (/contatti) ---------------------------------------------------------------------------------------------
 $ctDb = testDb();
+migrated( $ctDb );
 Config::set( 'app_key', base64_encode( str_repeat( 'k', 32 ) ) );
 $ctPrev = Mailer::$sender;
 $ctMail = array();
