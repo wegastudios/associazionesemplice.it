@@ -99,7 +99,9 @@ final readonly class MinuteService
     {
         $years = [];
         foreach (Minute::query()->whereNull('deleted_at')->distinct()->orderByDesc('number_year')->pluck('number_year') as $y) {
-            $years[] = (int) $y;
+            if (is_numeric($y)) {
+                $years[] = (int) $y;
+            }
         }
 
         return $years;
