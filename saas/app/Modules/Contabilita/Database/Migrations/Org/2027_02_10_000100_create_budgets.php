@@ -47,6 +47,7 @@ return new class extends Migration
                 FOREIGN KEY (org_id, category_id) REFERENCES app.categories(org_id, id)
             )
         SQL);
+        DB::statement('CREATE INDEX budget_lines_category_idx ON app.budget_lines (org_id, category_id)');
 
         // Anno fiscale chiuso = immodificabile (decisione del titolare): niente scritture sul preventivo né sulle sue voci.
         DB::statement(<<<'SQL'

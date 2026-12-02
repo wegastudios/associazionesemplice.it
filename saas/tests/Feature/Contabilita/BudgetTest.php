@@ -114,8 +114,8 @@ it('anno fiscale chiuso: il preventivo non si tocca, nemmeno dal database; il ri
             ->and(fn () => $s->setLines($id, []))->toThrow(LedgerError::class, 'L\'anno fiscale 2025 è chiuso: il suo preventivo non si modifica.')
             ->and(fn () => $s->delete($id))->toThrow(LedgerError::class, 'è chiuso')
             ->and(fn () => $s->save(null, 2025, '', ''))->toThrow(LedgerError::class, 'è chiuso')
-            ->and(fn () => DB::table('app.budget_lines')->where('budget_id', $id)->delete())->toThrow(QueryException::class, 'è chiuso')
-            ->and(fn () => DB::table('app.budgets')->where('id', $id)->update(['title' => 'Cambiato']))->toThrow(QueryException::class, 'è chiuso');
+            ->and(fn () => DB::transaction(fn () => DB::table('app.budget_lines')->where('budget_id', $id)->delete()))->toThrow(QueryException::class, 'è chiuso')
+            ->and(fn () => DB::transaction(fn () => DB::table('app.budgets')->where('id', $id)->update(['title' => 'Cambiato'])))->toThrow(QueryException::class, 'è chiuso');
 
         $data = app(BudgetAddOnData::class);
         expect($data->count())->toBe(1)->and($data->purge())->toBe(2)->and($data->count())->toBe(0);
@@ -154,7 +154,7 @@ it('le pagine: spente rispondono 404; accese mostrano elenco, confronto e report
     $this->actingAs($op)->get('/gestionale/preventivo')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/Preventivo')
         ->where('budgets', [])->where('nextYear', 2026)->where('canEdit', true)->has('categories', 7));
     $this->actingAs($op)->post('/gestionale/preventivo', ['year' => 2026, 'title' => 'Preventivo della stagione'])->assertRedirect();
-    $id = DB::table('app.budgets')->value('id');
+    $id = $this->orgContext()->run($this->org->id, static fn (): mixed => DB::table('app.budgets')->value('id'));
     expect($id)->toBeString();
     $donation = $this->orgContext()->run($this->org->id, static fn (): string => Category::query()->where('kind', CategoryKind::Donation)->sole()->id);
     $this->actingAs($op)->put("/gestionale/preventivo/{$id}/voci", ['amounts' => [$donation => '300,00']])->assertRedirect()->assertSessionHas('success', 'Voci salvate.');

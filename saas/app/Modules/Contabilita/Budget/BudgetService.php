@@ -80,6 +80,14 @@ final readonly class BudgetService
         $this->assertOpen($year);
         $title = mb_substr(trim($title), 0, 190);
         $data = ['year' => $year, 'title' => $title === '' ? 'Preventivo '.$year : $title, 'notes' => mb_substr(trim($notes), 0, 5000)];
+        // Controllo prima di scrivere: in Postgres una violazione di unicità ferma il resto della transazione.
+        $same = $this->connection()->table('app.budgets')->where('year', $year);
+        if ($old !== null) {
+            $same->where('id', '<>', $old['id']);
+        }
+        if ($same->exists()) {
+            throw new LedgerError('Esiste già un preventivo per l\'anno fiscale '.$year.'.');
+        }
         try {
             if ($old !== null) {
                 $this->assertEditable($old);
