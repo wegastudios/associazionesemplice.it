@@ -400,3 +400,14 @@ Su PostgreSQL le tabelle del portale sono in parte del proprietario (`associazio
 **Modalità manutenzione (preparata il 16/11/2026, spenta):** interruttore `maintenance.enabled` in /account/impostazioni (con «Il portale compare nei motori di ricerca», che ora sta lì e non più in /wordpress/admin → Impostazioni). Acceso: i visitatori vedono una pagina semplice con 503, `Retry-After` e noindex; chi è entrato come staff vede il sito con una banda «Manutenzione attiva». Non si fermano mai: `/api/*` (licenze, aggiornamenti, pacchetti), `/webhook/*` (Stripe e PayPal), `/.well-known`, il catalogo, lo scarico con collegamento firmato e il proxy del SaaS (`Maintenance::isService`); restano aperti `/accedi`, `/twofactor`, `/entra`, `/logout`, `/paypal/ritorno` e `/wordpress/admin`. Il cron è da riga di comando e non passa di qui. Acceso e spento finiscono nel registro delle azioni.
 
 **Stato pubblico per il supporto:** `GET /api/stato` risponde `{"saas_sale":true|false}` (cache 60 secondi, noindex, nessun dato personale); il sito di supporto lo legge per mostrare o nascondere le guide del gestionale.
+
+## Ponte SDI simulato per la fattura elettronica del gestionale (2/12/2026, spento)
+
+Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro ponte, senza fornitore. Codice in `portale/src/SdiBridge.php`, acceso solo con `sdi.mode` = `simulated` in config.php (spento: 404 `ponte_spento`). Nessuna tabella nuova e nessun permesso in più: solo righe di `events` (provider `sdisim:<caso>`, ora dell'invio in `processed_at`), pulite dopo 30 giorni. Il contenuto delle fatture non si conserva.
+
+- Chiamate firmate dal SaaS come le altre (EdDSA, `typ` `sdi`, vita massima 600 s, `jti` usa-e-getta), token in `Authorization: Bearer` o in `X-Sdi-Token`. Claim: `org`, `op` (`send`, `status`, `passive`, uguale alla chiamata) e, per l'invio, `sha256` del corpo.
+- `POST /api/saas/v1/sdi/invia` {file_name, xml, client_ref} → {bridge_id}; lo stesso `client_ref` dà lo stesso `bridge_id` (nessun doppio invio). XML al massimo 5 MB, ben formato, radice FatturaElettronica, senza DOCTYPE; nome file nel formato SDI.
+- `GET /api/saas/v1/sdi/stato?bridge_id=` → {bridge_id, state, notice, updated_at}. Stati: queued, sent, delivered, undelivered, accepted, declined, rejected, impossible. Avanzano col tempo (5 s, 20 s, 60 s). Per i casi non felici basta scrivere nel file SIM_SCARTO, SIM_MANCATA, SIM_RIFIUTO o SIM_IMPOSSIBILE.
+- `GET /api/saas/v1/sdi/passive?after=&limit=` → {items:[{id, file_name, received_at, xml}]}: una passiva finta all'ora, al massimo le ultime sei, in ordine crescente, `limit` fino a 50.
+- Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
+- Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
