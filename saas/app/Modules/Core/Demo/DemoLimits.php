@@ -65,6 +65,8 @@ final class DemoLimits
         ]],
         // Rimborsi ai volontari (E8b): richieste dalla segreteria e dall'area soci.
         'refunds' => ['tables' => ['app.volunteer_refunds'], 'paths' => ['gestionale/rimborsi', 'area/rimborsi']],
+        // Fattura elettronica: bozze e fatture (add-on einvoice); senza `einvoices_extra` in DemoScale il tetto è 0.
+        'einvoices' => ['tables' => ['app.einvoices'], 'paths' => ['gestionale/fatture']],
     ];
 
     /**

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Fatturazione\Providers;
 
+use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
+use App\Modules\Fatturazione\Menu\FatturazioneMenu;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
 use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
 use App\Modules\Fatturazione\Services\QuotaService;
@@ -27,6 +29,7 @@ final class FatturazioneServiceProvider extends ServiceProvider
             : $app->make(FakeSdiBridge::class));
         $this->app->singleton(QuotaService::class);
         $this->app->bind(EInvoiceUsage::class, QuotaService::class);
+        $this->app->tag([FatturazioneMenu::class], MenuSection::TAG);
     }
 
     public function boot(): void

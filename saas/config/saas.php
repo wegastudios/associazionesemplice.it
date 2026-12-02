@@ -296,6 +296,7 @@ return [
             'resources_extra' => 20,
             'funds_extra' => 60,
             'refunds_extra' => 60,
+            'einvoices_extra' => 30, // bozze di fattura elettronica
             'storage_mb' => 300,
         ],
     ],
