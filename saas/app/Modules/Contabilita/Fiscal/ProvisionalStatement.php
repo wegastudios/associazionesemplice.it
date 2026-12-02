@@ -74,7 +74,11 @@ final readonly class ProvisionalStatement
         return $sum + ['result' => $sum['income'] - $sum['expense']];
     }
 
-    /** L'anno fiscale che contiene la data, senza crearlo. @return array{year: int, starts_on: string, ends_on: string, status: string}|null */
+    /**
+     * L'anno fiscale che contiene la data, senza crearlo.
+     *
+     * @return array{year: int, starts_on: string, ends_on: string, status: string}|null
+     */
     public function yearOf(string $date): ?array
     {
         foreach ($this->years->all() as $fy) {

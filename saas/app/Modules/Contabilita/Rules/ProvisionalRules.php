@@ -91,7 +91,11 @@ final class ProvisionalRules
         return max(0, min(12, $months));
     }
 
-    /** I 12 mesi («AAAA-MM») dell'anno fiscale che inizia il giorno $startsOn. @return list<string> */
+    /**
+     * I 12 mesi («AAAA-MM») dell'anno fiscale che inizia il giorno $startsOn.
+     *
+     * @return list<string>
+     */
     public static function months(string $startsOn): array
     {
         $first = new DateTimeImmutable(substr($startsOn, 0, 7).'-01');
@@ -103,7 +107,11 @@ final class ProvisionalRules
         return $out;
     }
 
-    /** Primo e ultimo giorno di un mese «AAAA-MM». @return array{0: string, 1: string} */
+    /**
+     * Primo e ultimo giorno di un mese «AAAA-MM».
+     *
+     * @return array{0: string, 1: string}
+     */
     public static function monthRange(string $month): array
     {
         $first = new DateTimeImmutable($month.'-01');
