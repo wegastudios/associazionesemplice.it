@@ -28,7 +28,7 @@ interface NewsletterGateway
     /**
      * Liste o pubblici tra cui scegliere: id => nome.
      *
-     * @return array<string, string>
+     * @return array<int|string, string> (le chiavi numeriche di PHP diventano interi)
      */
     public function lists(): array;
 
