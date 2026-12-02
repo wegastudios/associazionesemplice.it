@@ -14,6 +14,10 @@ interface OrgDirectory
 
     public function portalRef(string $orgId): ?string;
 
+    /**
+     * Il nome di terzo livello è preso: riservato, di un'associazione (anche chiusa) o di un'altra fonte registrata
+     * ({@see SubdomainNameSource}, per esempio un sito). È il controllo unico del «nome libero» per tutto il jolly.
+     */
     public function slugTaken(string $slug): bool;
 
     /**

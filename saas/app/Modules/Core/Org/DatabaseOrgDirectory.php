@@ -8,6 +8,7 @@ use App\Modules\Core\Access\OrgMembers;
 use App\Modules\Core\Contracts\OrgAccessChanged;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\SubdomainNameSource;
 use App\Modules\Core\Models\Org;
 use Illuminate\Database\DatabaseManager;
 
@@ -52,7 +53,17 @@ final readonly class DatabaseOrgDirectory implements OrgDirectory
             return true;
         }
 
-        return Org::withTrashed()->where('slug', $slug)->exists();
+        if (Org::withTrashed()->where('slug', $slug)->exists()) {
+            return true;
+        }
+        // Gli altri indirizzi di terzo livello (per esempio i siti): un solo spazio di nomi per tutto il jolly.
+        foreach (app()->tagged(SubdomainNameSource::TAG) as $source) {
+            if ($source instanceof SubdomainNameSource && $source->taken(strtolower($slug))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function activeBySlug(string $slug): ?array
