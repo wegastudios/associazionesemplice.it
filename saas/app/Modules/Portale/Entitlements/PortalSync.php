@@ -39,11 +39,16 @@ final readonly class PortalSync
      */
     public function provision(string $token): array
     {
-        $claims = ClaimsValidator::provision($this->verify($token, 'provision'));
+        $raw = $this->verify($token, 'provision');
+        $claims = ClaimsValidator::provision($raw);
 
         $existing = $this->orgs->findByPortalRef($claims['ref']);
         if ($existing !== null) {
             return ['org_id' => $existing, 'created' => false];
+        }
+        // Contratto v3: il nome tenuto per questo ordine («il nome è libero?») ora lo prende l'associazione.
+        if (is_string($raw['order'] ?? null) && $raw['order'] !== '') {
+            app(NameHolds::class)->release($claims['org']['slug'], $raw['order']);
         }
         if ($this->orgs->slugTaken($claims['org']['slug'])) {
             throw new SlugTaken;
@@ -118,6 +123,100 @@ final readonly class PortalSync
         }
 
         return array_map(static fn (array $a): array => ['code' => $a['code'], 'qty' => $a['qty'], 'version' => $a['version'] ?? $owned[$a['code']] ?? null], $requested);
+    }
+
+    /**
+     * Applica un abbonamento v3 (righe): i diritti vengono dalle righe che valgono oggi (SubscriptionLines), le righe
+     * intere restano nei diritti salvati e nella foto, così ogni notte refreshLines() toglie gli add-on scaduti o ritirati
+     * anche senza un nuovo invio del portale.
+     *
+     * @return array{rev: int, plan: string, plan_version: int}
+     *
+     * @throws UnknownPlan
+     * @throws UnknownAddon
+     * @throws AddonNotAllowed
+     */
+    public function applySubscriptionV3(string $token, ?string $orgId = null): array
+    {
+        $c = ClaimsValidator::subscriptionV3($this->verify($token, 'subscription_v3'));
+        $this->checkOrg($c['sub'], $c['ref'], $orgId);
+
+        $derived = $this->deriveV3($c['lines'], $c['members']);
+        $claims = [
+            'sub' => $c['sub'], 'ref' => $c['ref'], 'rev' => $c['rev'], 'status' => $c['status'], 'until' => $c['until'],
+            'trial_ends' => $c['trial_ends'], 'members' => $c['members'],
+            'operators' => max(1, $derived['limits']['operators']), 'storage_gb' => $derived['limits']['storage_gb'],
+            'packages' => $derived['limits']['packages'], 'partner' => $c['partner'],
+        ];
+        $checked = ClaimsValidator::entitlements($claims);
+        $subscription = ['v' => 3, 'plan' => $derived['plan']['code'], 'plan_version' => $derived['plan']['version'], 'addons' => $derived['limits']['addons'],
+            'bundle' => $c['bundle'], 'lines' => $c['lines']];
+        $stored = $claims + ['members_limit' => $derived['limits']['members_limit'], 'subscription' => $subscription];
+        $snapshot = $subscription + ['members' => $c['members'], 'recharges' => $derived['recharges'],
+            'limits' => ['operators' => $claims['operators'], 'storage_gb' => $claims['storage_gb'], 'packages' => $claims['packages'], 'members_limit' => $derived['limits']['members_limit']]];
+
+        $this->store($checked, $stored, $token, ['plan' => $derived['plan']['code'], 'plan_version' => $derived['plan']['version'], 'contract' => 3], $snapshot);
+
+        return ['rev' => $c['rev'], 'plan' => $derived['plan']['code'], 'plan_version' => $derived['plan']['version']];
+    }
+
+    /**
+     * Ogni notte, per le associazioni con l'abbonamento v3: ricalcola i diritti dalle righe salvate (stessa revisione). Se
+     * cambiano (una riga scaduta o ritirata, una ricarica finita) li aggiorna e lo scrive nel registro. Ritorna se ha
+     * cambiato qualcosa.
+     */
+    public function refreshLines(string $orgId): bool
+    {
+        $connection = $this->db->connection('pgsql');
+
+        return $connection->transaction(function () use ($connection, $orgId): bool {
+            $row = $connection->table('core.org_entitlements')->where('org_id', $orgId)->lockForUpdate()->first(['claims']);
+            $raw = $row === null ? null : ($row->claims ?? null);
+            $stored = is_string($raw) ? json_decode($raw, true) : null;
+            $subscription = is_array($stored) && is_array($stored['subscription'] ?? null) ? $stored['subscription'] : [];
+            if (! is_array($stored) || ($subscription['v'] ?? null) !== 3 || ! is_array($subscription['lines'] ?? null)) {
+                return false;
+            }
+            /** @var list<array{id: string, kind: string, code: string, version: int, qty: int, period: string|null, net_cents: int|null, starts_on: string, ends_on: string, retired_on: string|null, for: string|null}> $lines */
+            $lines = $subscription['lines'];
+            $derived = $this->deriveV3($lines, is_int($stored['members'] ?? null) ? $stored['members'] : 0);
+            $before = is_array($stored['packages'] ?? null) ? array_keys($stored['packages']) : [];
+            $after = array_keys($derived['limits']['packages']);
+            sort($before);
+            sort($after);
+            if ($before === $after && ($stored['operators'] ?? null) === max(1, $derived['limits']['operators'])
+                && ($stored['storage_gb'] ?? null) === $derived['limits']['storage_gb']) {
+                return false;
+            }
+            $stored['operators'] = max(1, $derived['limits']['operators']);
+            $stored['storage_gb'] = $derived['limits']['storage_gb'];
+            $stored['packages'] = $derived['limits']['packages'];
+            $stored['members_limit'] = $derived['limits']['members_limit'];
+            $subscription['addons'] = $derived['limits']['addons'];
+            $subscription['plan'] = $derived['plan']['code'];
+            $subscription['plan_version'] = $derived['plan']['version'];
+            $stored['subscription'] = $subscription;
+            $connection->table('core.org_entitlements')->where('org_id', $orgId)
+                ->update(['claims' => json_encode($stored, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+            $this->reader->forget($orgId);
+            $this->context->run($orgId, fn () => $this->audit->record('subscription.lines_refreshed', null, null, ['before' => $before, 'after' => $after]));
+
+            return true;
+        });
+    }
+
+    /**
+     * @param  list<array{id: string, kind: string, code: string, version: int, qty: int, period: string|null, net_cents: int|null, starts_on: string, ends_on: string, retired_on: string|null, for: string|null}>  $lines
+     * @return array{plan: array{code: string, version: int}, limits: array{operators: int, storage_gb: int, packages: array<string, array<string, mixed>>, members_limit: int|null, addons: list<array{code: string, qty: int, version: int}>}, recharges: list<array{id: string, for: string, qty: int, ends_on: string}>}
+     */
+    private function deriveV3(array $lines, int $members): array
+    {
+        $today = now()->toDateString();
+        $grace = $this->config->graceDays();
+        $plan = SubscriptionLines::plan($lines, $today, $grace);
+        $limits = $this->limits->resolve($plan['code'], $plan['version'], SubscriptionLines::addons($lines, $today, $grace), $members);
+
+        return ['plan' => ['code' => $plan['code'], 'version' => $plan['version']], 'limits' => $limits, 'recharges' => SubscriptionLines::recharges($lines, $today)];
     }
 
     private function checkOrg(string $sub, string $ref, ?string $orgId): void

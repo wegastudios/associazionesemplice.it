@@ -7,6 +7,7 @@ namespace App\Modules\Portale\Http\Controllers;
 use App\Modules\Piattaforma\Contracts\AddonNotAllowed;
 use App\Modules\Piattaforma\Contracts\UnknownAddon;
 use App\Modules\Piattaforma\Contracts\UnknownPlan;
+use App\Modules\Portale\Entitlements\NameHolds;
 use App\Modules\Portale\Entitlements\PortalSync;
 use App\Modules\Portale\Entitlements\RevisionJumpTooLarge;
 use App\Modules\Portale\Entitlements\SlugTaken;
@@ -24,7 +25,7 @@ use InvalidArgumentException;
  */
 final readonly class PortalApiController
 {
-    public function __construct(private PortalSync $sync) {}
+    public function __construct(private PortalSync $sync, private NameHolds $names) {}
 
     public function provision(Request $request): JsonResponse
     {
@@ -54,6 +55,22 @@ final readonly class PortalApiController
 
             return new JsonResponse(['org_id' => $org] + $result);
         });
+    }
+
+    /** Abbonamento v3 (righe, contratto del 2/12/2026): per le associazioni nuove o migrate; il v2 resta per le altre. */
+    public function subscriptionV3(Request $request, string $org): JsonResponse
+    {
+        return $this->guard($request, function (string $token) use ($org): JsonResponse {
+            $result = $this->sync->applySubscriptionV3($token, $org);
+
+            return new JsonResponse(['org_id' => $org] + $result);
+        });
+    }
+
+    /** «Il nome è libero?» con la riserva per l'ordine (contratto v3, §3.4). */
+    public function nameCheck(Request $request): JsonResponse
+    {
+        return $this->guard($request, fn (string $token): JsonResponse => new JsonResponse($this->names->check($token)));
     }
 
     /** @param  Closure(string): JsonResponse  $action */
