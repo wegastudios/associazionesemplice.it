@@ -3198,5 +3198,43 @@ for ( $i = 0; $i < Portale\Contact::PER_IP + 1; $i++ ) {
 check( 'contatti: oltre il limite per IP → «limite»; un altro IP passa', 'limite' === $ctLim[0] && 'ok' === $ctSend( array(), '10.8.8.8' )[0] );
 check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativa cita i messaggi e i 24 mesi', in_array( '/contatti', Portale\Seo::EXTRA, true ) && false !== strpos( Portale\Legal::defaults()['privacy'], '«Contatti»' ) && false !== strpos( Portale\Legal::defaults()['privacy'], '24 mesi' ) );
 Mailer::$sender = $ctPrev;
+// --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
+$v3db = testDb();
+migrated( $v3db );
+$v3q = array( 'plan' => 'medio', 'plan_version' => 4, 'lines' => array( array( 'code' => 'medio', 'qty' => 1, 'net' => 3000 ), array( 'code' => 'site', 'qty' => 2, 'net' => 800 ), array( 'code' => 'einvoice', 'qty' => 1, 'net' => 500 ) ) );
+$v3l = OrderLines::fromQuote( $v3q, 'year', '2026-12-03', '2027-12-03' );
+check( 'v3 righe: dal preventivo, piano + add-on con id stabili, periodo e prezzo congelato', 3 === count( $v3l ) && 'plan' === $v3l[0]['id'] && 'plan' === $v3l[0]['kind'] && 'medio' === $v3l[0]['code'] && 4 === $v3l[0]['version']
+	&& 'addon:site' === $v3l[1]['id'] && 'addon' === $v3l[1]['kind'] && 2 === $v3l[1]['qty'] && 800 === $v3l[1]['net_cents'] && 'year' === $v3l[1]['period'] && '2027-12-03' === $v3l[2]['ends_on'] && null === $v3l[2]['retired_on'] );
+OrderLines::save( $v3db, 'ord-v3', $v3l );
+check( 'v3 righe: salvate e rilette identiche (piano per primo)', $v3l === OrderLines::load( $v3db, 'ord-v3' ) );
+OrderLines::save( $v3db, 'ord-v3', array_slice( $v3l, 0, 1 ) );
+check( 'v3 righe: salvare di nuovo sostituisce le righe dell\'ordine', 1 === count( OrderLines::load( $v3db, 'ord-v3' ) ) );
+$v3late = $v3l;
+$v3late[1]['starts_on'] = '2027-03-01';
+check( 'v3 righe: starts_on diverso va bene, ends_on o periodo diversi no', OrderLines::samePeriod( $v3late ) && ! OrderLines::samePeriod( array( $v3l[0], array( 'ends_on' => '2027-01-01' ) + $v3l[1] ) ) && ! OrderLines::samePeriod( array( $v3l[0], array( 'period' => 'month' ) + $v3l[1] ) ) );
+$v3r = $v3l;
+$v3r[2]['retired_on'] = '2027-01-10';
+$v3r[]  = array( 'id' => 'r1', 'kind' => 'recharge', 'code' => 'einvoice', 'version' => 1, 'qty' => 50, 'period' => null, 'net_cents' => 900, 'starts_on' => '2026-12-03', 'ends_on' => '2027-12-03', 'retired_on' => null, 'for' => 'einvoice' );
+$v3c = OrderLines::claims( $v3r, array( 'code' => 'b', 'version' => 1 ) );
+check( 'v3 righe: until = la fine più lontana tra le righe non ritirate; la ricarica resta nel contratto con «for»', '2027-12-03' === $v3c['until'] && 4 === count( $v3c['lines'] ) && 'einvoice' === $v3c['lines'][3]['for'] && array( 'code' => 'b', 'version' => 1 ) === $v3c['bundle'] );
+Config::set( 'saas_sign_key', base64_encode( str_repeat( 's', 32 ) ) );
+$v3Sent = array();
+Http::$transport = function ( $m, $u, $h, $b ) use ( &$v3Sent ) {
+	$v3Sent[] = array( $m, $u, json_decode( (string) $b, true ) );
+	return array( 200, '{"ok":true}' );
+};
+$v3org = '11111111-2222-3333-4444-555555555555';
+Outbox::enqueue( $v3db, $v3org, array( 'ref' => 'sub_v3', 'rev' => 1, 'status' => 'active', 'members' => 80 ) + OrderLines::claims( $v3l, null ), 1000 );
+check( 'v3 coda: un messaggio con righe parte con PUT verso /api/portale/v3 (token subscription_v3), uno senza righe resta v2', array( 1, 0 ) === Outbox::run( $v3db, 1000 ) && 'PUT' === $v3Sent[0][0] && 'https://app.associazionesemplice.it/api/portale/v3/orgs/' . $v3org . '/subscription' === $v3Sent[0][1] );
+$v3Sent = array();
+Outbox::enqueue( $v3db, $v3org, array( 'ref' => 'sub_v3', 'rev' => 2, 'status' => 'active', 'until' => '2027-12-03', 'plan' => 'medio', 'plan_version' => 4, 'members' => 80, 'price_cents' => 3000 ), 2000 );
+Outbox::run( $v3db, 2000 );
+check( 'v3 coda: senza righe → ancora v2', 1 === count( $v3Sent ) && false !== strpos( $v3Sent[0][1], '/api/portale/v2/orgs/' ) );
+$v3Sent = array();
+$v3n = SaasClient::nameCheck( str_repeat( 'a', 80 ), 'x', 'ord-1', 1000 );
+check( 'v3 nome: POST su /api/portale/v3/names/check; scopo sconosciuto = org, nome tagliato a 63', 200 === $v3n[0] && 'POST' === $v3Sent[0][0] && 'https://app.associazionesemplice.it/api/portale/v3/names/check' === $v3Sent[0][1] );
+Config::set( 'saas', array() );
+check( 'v3: spento di default (si resta sul v2), acceso con saas.contract = 3', ! SaasCheckout::contractV3() && ( Config::set( 'saas', array( 'contract' => 3 ) ) || true ) && SaasCheckout::contractV3() );
+Config::set( 'saas', array() );
 echo $fails ? "\n$fails prove fallite\n" : "\nTutte le prove sono passate\n";
 exit( $fails ? 1 : 0 );

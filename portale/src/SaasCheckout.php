@@ -602,6 +602,21 @@ final class SaasCheckout {
 	private static function push( Db $db, array $o, array $org, string $status, string $until, ?int $now ): void {
 		$db->run( 'UPDATE saas_orgs SET rev = rev + 1 WHERE ref = ?', array( $org['ref'] ) );
 		$rev    = (int) ( $db->one( 'SELECT rev FROM saas_orgs WHERE ref = ?', array( $org['ref'] ) )['rev'] ?? 1 );
+		if ( self::contractV3() ) {
+			// Contratto v3: righe congelate dall'ordine (un periodo per ordine); le righe già salvate valgono finché l'ordine non cambia.
+			$lines = OrderLines::load( $db, (string) $o['id'] );
+			if ( array() === $lines ) {
+				$quote = (array) $o['quote'] + array( 'plan' => (string) $o['plan'], 'plan_version' => (int) $o['plan_version'] );
+				$lines = OrderLines::fromQuote( $quote, (string) $o['period'], gmdate( 'Y-m-d', $now ?? time() ), $until );
+				OrderLines::save( $db, (string) $o['id'], $lines );
+			}
+			$claims = array(
+				'ref' => (string) $org['ref'], 'rev' => $rev, 'status' => $status, 'trial_ends' => ( 'active' !== $status && ! empty( $o['trial_ends'] ) ) ? (string) $o['trial_ends'] : null,
+				'members' => (int) $o['members'],
+			) + OrderLines::claims( $lines, null );
+			Outbox::enqueue( $db, (string) $org['org_id'], $claims, $now );
+			return;
+		}
 		$addons = array();
 		foreach ( array_slice( (array) ( $o['quote']['lines'] ?? array() ), 1 ) as $l ) {
 			$addons[] = array( 'code' => (string) $l['code'], 'qty' => (int) $l['qty'] );
@@ -615,6 +630,12 @@ final class SaasCheckout {
 			$claims['promo'] = (string) $o['quote']['promo'];
 		}
 		Outbox::enqueue( $db, (string) $org['org_id'], $claims, $now );
+	}
+
+	/** Contratto v3 acceso (`saas.contract` = 3 nella configurazione): spento di default, il portale parla ancora v2. */
+	public static function contractV3(): bool {
+		$saas = (array) Config::get( 'saas', array() );
+		return 3 === (int) ( $saas['contract'] ?? 2 );
 	}
 
 	private static function until( string $period, ?int $now ): string {

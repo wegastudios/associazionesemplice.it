@@ -72,7 +72,17 @@ final class SaasClient {
 		return self::request( 'PUT', '/api/portale/v2/orgs/' . self::id( $orgId ) . '/subscription', 'subscription', array( 'sub' => $orgId ) + $claims, $now );
 	}
 
-	/** «Vale?» (contratto §3.3): non consuma niente. */
+	/** Abbonamento v3 a righe (contratto §3.7): per le associazioni nuove o migrate. */
+	public static function subscriptionV3( string $orgId, array $claims, ?int $now = null ): array {
+		return self::request( 'PUT', '/api/portale/v3/orgs/' . self::id( $orgId ) . '/subscription', 'subscription_v3', array( 'sub' => $orgId ) + $claims, $now );
+	}
+
+	/** Nome libero? Se sì, il SaaS lo tiene 30 minuti per quell'ordine (contratto §3.7). */
+	public static function nameCheck( string $name, string $purpose, string $orderId, ?int $now = null ): array {
+		return self::request( 'POST', '/api/portale/v3/names/check', 'name_check', array( 'name' => mb_substr( $name, 0, 63 ), 'purpose' => 'site' === $purpose ? 'site' : 'org', 'order' => $orderId ), $now );
+	}
+
+$1: non consuma niente. */
 	public static function promoCheck( string $code, string $plan, int $planVersion, string $period, ?string $ref = null, ?int $now = null ): array {
 		$c = array( 'code' => mb_substr( $code, 0, 40 ), 'plan' => $plan, 'plan_version' => $planVersion, 'period' => $period );
 		if ( null !== $ref && '' !== $ref ) {
