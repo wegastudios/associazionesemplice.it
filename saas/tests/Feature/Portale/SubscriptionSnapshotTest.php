@@ -21,6 +21,8 @@ require_once dirname(__DIR__).'/Piattaforma/StaffHelpers.php';
 
 beforeEach(function (): void {
     Notification::fake();
+    // Come dopo un rilascio: il catalogo iniziale è già una revisione (serve per ritrovare le versioni vecchie).
+    app(DbCatalog::class)->align();
     $this->portal = fakePortal();
     $this->orgId = (string) $this->postJson('/api/portale/v1/orgs', ['token' => portalToken($this->portal, 'provision', [
         'ref' => 'sub_123',
@@ -80,7 +82,8 @@ it('ogni abbonamento ricevuto lascia una foto con versioni, soci, prezzo e limit
         ->and($snapshot['plan_version'])->toBe(1)
         ->and($snapshot['members'])->toBe(150)
         ->and($snapshot['price_cents'])->toBe(29000)
-        ->and($snapshot['addons'])->toBe([
+        // jsonb non conserva l'ordine delle chiavi: si confronta il contenuto.
+        ->and($snapshot['addons'])->toEqual([
             ['code' => 'operators_extra', 'qty' => 2, 'version' => 1],
             ['code' => 'member_area', 'qty' => 1, 'version' => 1],
             ['code' => 'resources_hourly_web', 'qty' => 1, 'version' => 1],
