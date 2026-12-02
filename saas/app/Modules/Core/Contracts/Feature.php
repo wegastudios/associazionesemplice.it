@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Core\Contracts;
 
+use App\Modules\Portale\Contracts\Package;
+
 /**
  * Le funzioni che si accendono e si spengono per singola associazione (decisione del titolare del 1/12/2026). Il valore
  * di partenza per tutte è la variabile d'ambiente (configurazione saas.<valore>.enabled); l'impostazione
@@ -20,6 +22,13 @@ enum Feature: string
     case FundWatch = 'fund_watch';
     case PersonDelete = 'person_delete';
 
+    // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
+    case Communications = 'communications';
+    case AssociationLife = 'association_life';
+    case Sport = 'sport';
+    case EInvoice = 'einvoice';
+    case Site = 'site';
+
     public function label(): string
     {
         return match ($this) {
@@ -31,6 +40,11 @@ enum Feature: string
             self::LedgerAttachments => 'Allegati della prima nota',
             self::FundWatch => 'Spese ai fondi e quadratura',
             self::PersonDelete => 'Elimina persona e conservazione dei certificati',
+            self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
+            self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
+            self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
+            self::EInvoice => 'Fattura elettronica',
+            self::Site => 'Sito dell\'associazione',
         };
     }
 
@@ -44,6 +58,22 @@ enum Feature: string
         return match ($this) {
             self::FundWatch => [self::Funds],
             default => [],
+        };
+    }
+
+    /**
+     * Il pacchetto (add-on) che l'associazione deve avere comprato perché la funzione lavori; null = nessun pacchetto
+     * (funzione della base, o ancora senza add-on deciso). Lo controlla solo {@see AddOns}.
+     */
+    public function package(): ?Package
+    {
+        return match ($this) {
+            self::Communications => Package::Communications,
+            self::AssociationLife => Package::AssociationLife,
+            self::Sport => Package::Sport,
+            self::EInvoice => Package::EInvoice,
+            self::Site => Package::Site,
+            default => null,
         };
     }
 

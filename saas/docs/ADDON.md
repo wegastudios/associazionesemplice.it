@@ -1,0 +1,53 @@
+# Add-on del gestionale e lavoro in parallelo
+
+Piano del 2/12/2026 (richiesta del titolare): tutte le funzioni diventano **add-on indipendenti**, venduti da soli o in
+bundle. Ogni add-on nuovo si costruisce in un suo modulo, da una sessione diversa, senza toccare i file delle altre.
+
+## Il controllo unico
+
+Una funzione lavora per un'associazione solo se lo dice `Core\Contracts\AddOns::enabled(Feature)`:
+
+1. il suo **interruttore di rilascio** è acceso (`Features`: per associazione dal pannello «Gestisci SaaS», o globale con
+   la variabile `SAAS_<FUNZIONE>`);
+2. e, se la funzione ha un pacchetto (`Feature::package()`), l'associazione **l'ha comprato** (diritti firmati dal
+   portale), oppure l'interruttore è «acceso anche fuori piano» (associazione di prova, demo).
+
+Nelle rotte: middleware `addon:<valore>` (404 se non lavora). Nel menu: `org.features` e le voci dei moduli. Niente
+controlli propri su piani o pacchetti nei moduli.
+
+## Moduli già pronti, vuoti
+
+| Modulo | Funzione (`Feature`) | Pacchetto | Variabile | Cosa contiene |
+|---|---|---|---|---|
+| `Comunicazioni` | `communications` | `communications` | `SAAS_COMMUNICATIONS` | email a gruppi con storico, SMS, newsletter |
+| `VitaAssociativa` | `association_life` | `association_life` | `SAAS_ASSOCIATION_LIFE` | assemblee, deleghe, numero legale, votazioni, verbali, documenti, inventario, convenzioni |
+| `Sport` | `sport` | `sport` | `SAAS_SPORT` | discipline, affiliazioni, assicurazioni, lavoro sportivo |
+| `Fatturazione` | `einvoice` | `einvoice` | `SAAS_EINVOICE` | fattura elettronica attiva e passiva, SDI tramite il portale, conservazione |
+| `Sito` | `site` | `site` | `SAAS_SITE` | editor e generatore del sito ([SITI.md](SITI.md)) |
+
+Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/routes.php` con il gruppo
+`['web', 'auth', 'two-factor', 'operator', 'addon:<valore>']` e il prefisso `/gestionale`.
+
+## Regole per chi lavora su un modulo
+
+- **Si tocca solo la cartella del proprio modulo** (`app/Modules/<Modulo>`, le sue pagine in `resources/js/pages/<Modulo>`,
+  i test in `tests/Feature/<Modulo>`). Migrazioni solo nel proprio modulo, schema delle associazioni (`Org`).
+- **Menu**: le voci si dichiarano dal provider del modulo con una classe che implementa `Core\Contracts\MenuSection`
+  (tag `MenuSection::TAG`), una `MenuLink` per voce: gruppo, indirizzo, etichetta, icona (tra `MenuLink::ICONS`),
+  permesso e funzione. Con `create: true` la voce va nel foglio «Nuovo». `AppLayout.vue` non si tocca.
+- **Bacheca, esportazione completa, demo, cancellazione di una persona**: con i tag già esistenti (`HomeWidget`,
+  `DataExport`, `DemoSeeder`, `PersonDeletionCheck`, `FeatureData`).
+- **Altri moduli**: solo dalle loro `Contracts`. Se serve un contratto nuovo in un altro modulo, o un cambio a Core, al
+  catalogo, all'enum `Package` o al contratto con il portale, si chiede alla sessione Gestionale.
+- **Dal plugin**: le classi *Rules e i calcoli si copiano con i loro test ([PORTING_DAL_PLUGIN.md](PORTING_DAL_PLUGIN.md));
+  i servizi si riscrivono tenendo la logica e i casi di prova; i testi si riprendono.
+- **Regole di legge** (lavoro sportivo, IVA, L.398): dalle norme, con la fonte nel commento; il controllo dei consulenti
+  si fa prima di accendere, non prima di scrivere.
+- A CI verde si unisce. La funzione resta **spenta** in produzione finché non è completa e il titolare non dice di
+  accenderla.
+
+## Dopo lo scheletro (sessione Gestionale)
+
+Versioni degli add-on, bundle nel catalogo (`catalogo/v2`) e «foto» di ciò che ogni cliente ha comprato
+(`core.org_subscriptions`): piano nella cartella delle note, «piano-addon-composer-e-foto.md». Composer e prezzi
+aspettano il titolare.

@@ -5,8 +5,8 @@ import FlashMessages from '../components/ui/FlashMessages.vue';
 import Avatar from '../components/ui/Avatar.vue';
 import Sheet from '../components/ui/Sheet.vue';
 import {
-    Banknote, BookOpen, CalendarDays, ChartColumn, ChevronRight, Coins, CreditCard, Download, Ellipsis, FileText, House, Landmark, LogOut,
-    MapPin, Plus, Receipt, Settings, ShieldCheck, UserPlus, UserRound, Users, Wallet,
+    Banknote, BookOpen, CalendarDays, ChartColumn, ChevronRight, ClipboardList, Coins, CreditCard, Download, Ellipsis, FileText, Globe, House, Inbox, Landmark,
+    ListChecks, LogOut, Mail, MapPin, Megaphone, Plus, Receipt, Settings, ShieldCheck, Trophy, UserPlus, UserRound, Users, Vote, Wallet,
 } from '../components/ui/icons.js';
 
 const page = usePage();
@@ -44,7 +44,23 @@ const groups = [
         { href: '/gestionale/configurazione', label: 'Configurazione guidata', icon: Settings, can: 'org.settings' },
     ] },
 ];
-const visibleGroups = computed(() => groups.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.coins ? { ...i, label: org.value.coins } : i)) })).filter((g) => g.items.length));
+// Voci dei moduli nuovi (dal server, già filtrate per permesso e add-on): nel gruppo con lo stesso nome o in un gruppo nuovo prima di «Gestione».
+const iconByName = { BookOpen, CalendarDays, ClipboardList, FileText, Globe, Inbox, Landmark, ListChecks, Mail, Megaphone, Receipt, Trophy, Users, Vote };
+const moduleLinks = computed(() => (org.value?.menu ?? []).map((l) => ({ ...l, icon: iconByName[l.icon] ?? FileText })));
+const allGroups = computed(() => {
+    const out = groups.map((g) => ({ ...g, items: [...g.items] }));
+    for (const l of moduleLinks.value.filter((m) => !m.create)) {
+        let g = out.find((x) => x.label === l.group);
+        if (!g) {
+            g = { label: l.group, items: [] };
+            const at = out.findIndex((x) => x.label === 'Gestione');
+            out.splice(at < 0 ? out.length : at, 0, g);
+        }
+        g.items.push(l);
+    }
+    return out;
+});
+const visibleGroups = computed(() => allGroups.value.map((g) => ({ ...g, items: g.items.filter(allowed).map((i) => (i.coins ? { ...i, label: org.value.coins } : i)) })).filter((g) => g.items.length));
 const flat = computed(() => visibleGroups.value.flatMap((g) => g.items));
 
 // Cosa si può creare, in base ai permessi.
@@ -54,7 +70,7 @@ const creates = computed(() => [
     { href: '/gestionale/prima-nota?nuovo=spesa', label: 'Registra una spesa', hint: 'Affitto, materiali, utenze', icon: Receipt, can: 'accounting.edit' },
     { href: '/gestionale/attivita/nuova', label: 'Nuovo corso o evento', hint: 'Lezioni, serate, gite', icon: BookOpen, can: 'people.edit' },
     { href: '/gestionale/risorse/nuova', label: 'Nuova risorsa', hint: 'Campo, sala, posto barca', icon: MapPin, can: 'people.edit', pkg: 'resources' },
-].filter(allowed));
+].filter(allowed).concat(moduleLinks.value.filter((m) => m.create)));
 
 // Barra in basso: Home, fino a tre sezioni scelte per permessi e pacchetti, poi «Altro».
 const tabs = computed(() => {

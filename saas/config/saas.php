@@ -243,6 +243,24 @@ return [
         'enabled' => filter_var(env('SAAS_CREDITS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Add-on in costruzione (piano del 2/12/2026, saas/docs/ADDON.md): ognuno nel suo modulo, spento finché non è completo.
+    // Acceso vale solo per chi ha comprato il pacchetto con lo stesso nome (Core\Contracts\AddOns).
+    'communications' => [
+        'enabled' => filter_var(env('SAAS_COMMUNICATIONS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'association_life' => [
+        'enabled' => filter_var(env('SAAS_ASSOCIATION_LIFE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'sport' => [
+        'enabled' => filter_var(env('SAAS_SPORT', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'einvoice' => [
+        'enabled' => filter_var(env('SAAS_EINVOICE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'site' => [
+        'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico
     // punto che lo decide); con qualunque altro ambiente nessun accesso pubblico e nessuna restrizione.
     // `saas:demo:reset` cancella il database e lo ricrea con dati finti; gli accessi sono pubblici per ruolo.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Portale\Providers;
 
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\OrgAccessChanged;
 use App\Modules\Portale\Console\ImportPortalDbCommand;
 use App\Modules\Portale\Console\PurgeExpiredCommand;
@@ -16,10 +17,12 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\LifecyclePolicy;
 use App\Modules\Portale\Contracts\PortalNotifier;
 use App\Modules\Portale\Contracts\StaffAccess;
+use App\Modules\Portale\Entitlements\AddOnGate;
 use App\Modules\Portale\Entitlements\CatalogLifecyclePolicy;
 use App\Modules\Portale\Entitlements\DomainDns;
 use App\Modules\Portale\Entitlements\EntitlementReader;
 use App\Modules\Portale\Entitlements\SystemDns;
+use App\Modules\Portale\Http\Middleware\RequireAddOn;
 use App\Modules\Portale\Http\Middleware\RequireFullAccount;
 use App\Modules\Portale\Http\Middleware\RequirePackage;
 use App\Modules\Portale\Notifications\PortalNotifications;
@@ -40,6 +43,8 @@ final class PortaleServiceProvider extends ServiceProvider
         // Una copia per richiesta o per lavoro in coda: i diritti letti non restano in memoria oltre.
         $this->app->scoped(EntitlementReader::class);
         $this->app->scoped(Entitlements::class, static fn (Application $app): EntitlementReader => $app->make(EntitlementReader::class));
+        // Controllo unico degli add-on (interruttore e pacchetto): una copia per richiesta, come i diritti.
+        $this->app->scoped(AddOns::class, AddOnGate::class);
         $this->app->scoped(LifecyclePolicy::class, CatalogLifecyclePolicy::class);
         $this->app->singleton(PortalNotifier::class, PortalNotifications::class);
         $this->app->singleton(StaffAccess::class, PortalStaffAccess::class);
@@ -54,6 +59,7 @@ final class PortaleServiceProvider extends ServiceProvider
         });
 
         $router->aliasMiddleware('package', RequirePackage::class);
+        $router->aliasMiddleware('addon', RequireAddOn::class);
         $router->aliasMiddleware('exports.allowed', RequireFullAccount::class);
 
         // Solo il catalogo pubblico (senza firma); le API firmate hanno i due secchi di ThrottlePortalApi.

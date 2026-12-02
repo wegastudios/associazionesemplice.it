@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\VitaAssociativa\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Add-on «association_life» (saas/docs/ADDON.md). Vita associativa: assemblee con deleghe e numero legale, votazioni, verbali, archivio documenti, inventario, convenzioni.
+ * Modulo in costruzione: le voci di menu si registrano qui con il tag MenuSection::TAG, le rotte stanno in Http/routes.php.
+ */
+final class VitaAssociativaServiceProvider extends ServiceProvider
+{
+    public function register(): void {}
+
+    public function boot(): void
+    {
+        $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+    }
+}
