@@ -27,19 +27,20 @@ final readonly class ActivitySiteController
 
     public function update(Request $request, string $activity): RedirectResponse
     {
-        $data = $request->validate([
+        $request->validate([
             'on_site' => ['required', 'boolean'],
             'description' => ['nullable', 'string', 'max:3000'],
             'poster' => ['nullable', 'file'],
             'remove_poster' => ['nullable', 'boolean'],
         ]);
+        $description = $request->input('description');
 
         try {
-            $this->site->update($activity, (bool) $data['on_site'], is_string($data['description'] ?? null) ? $data['description'] : null);
+            $this->site->update($activity, $request->boolean('on_site'), is_string($description) ? $description : null);
             $poster = $request->file('poster');
             if ($poster instanceof UploadedFile) {
                 $this->site->setPoster($activity, $poster);
-            } elseif (($data['remove_poster'] ?? false) === true || ($data['remove_poster'] ?? null) === '1') {
+            } elseif ($request->boolean('remove_poster')) {
                 $this->site->removePoster($activity);
             }
         } catch (ActivityError $e) {
