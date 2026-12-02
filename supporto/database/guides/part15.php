@@ -467,6 +467,10 @@ Una richiesta può anche finire «Rifiutato» (il motivo è obbligatorio) o «An
 ## Nessuno si rimborsa da solo
 Chi è collegato al gestionale con la stessa email del volontario non può approvare, rifiutare né pagare il suo rimborso: deve farlo un'altra persona della segreteria o del direttivo. Il confronto tra le email non tiene conto di maiuscole e minuscole. L'associazione può permetterlo con l'opzione nelle impostazioni dei rimborsi, che di partenza è spenta.
 
+## Se il conto va sotto zero
+
+Il pagamento di un rimborso non si blocca mai per il saldo del conto. Se il conto scende sotto zero compare un riquadro giallo, chiudibile, con l'importo, e in **Bacheca** resta la voce «Il conto «X» è sotto zero — Controlla se manca un incasso» finché il conto non torna a zero o sopra. Vedi [Creare i conti (cassa, banca, PayPal) e fare un giroconto](guida:gestionale-conti-e-giroconti).
+
 ## Se annulli il pagamento in prima nota
 Se annulli in prima nota l'uscita di un rimborso pagato, il rimborso torna «Approvato, da pagare» e il passaggio resta nel registro delle azioni. Così non resta mai un «Pagato» senza il suo movimento.
 
