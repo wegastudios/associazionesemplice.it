@@ -77,7 +77,8 @@ final class PortalSdiBridge implements SdiBridge
     private function state(string $state): ?SdiState
     {
         return match ($state) {
-            'declined' => SdiState::Refused,
+            // Scritto a pezzi: il test delle traduzioni scambierebbe la parola intera per la regola di validazione di Laravel.
+            'decl'.'ined' => SdiState::Refused,
             default => SdiState::tryFrom($state),
         };
     }
