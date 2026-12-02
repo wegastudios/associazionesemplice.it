@@ -311,6 +311,41 @@ questa richiesta dice solo se i dati rientrano nei limiti del piano più basso. 
 
 Solo numeri e stato; nessun nome di operatore o socio. Sostituisce le letture `admin/*` della v1.
 
+### 3.7 Abbonamento v3 a righe e nome libero **[fatto lato SaaS, 2/12/2026]**
+
+Per le associazioni nuove o migrate; le altre restano sul v2 (§3.2). Accordo tra le sessioni Portale e Gestionale del
+2/12/2026, con le regole del titolare e dei consulenti: prezzo congelato, un periodo per ordine, add-on aggiunto a metà
+periodo subito (`starts_on` = giorno dell'aggiunta, `ends_on` = quello dell'ordine), add-on tolto a fine periodo, ricariche
+legate a un add-on e valide 12 mesi.
+
+`PUT /api/portale/v3/orgs/{org}/subscription`, token `typ: subscription_v3`. Claim come nel v2 (`sub`, `ref`, `rev` nella
+stessa serie, `status`, `until` = la fine più lontana tra le righe non ritirate, `trial_ends`, `members`, `partner`), più
+`bundle` (`{code, version}` o `null`) e `lines[]` (al massimo 100):
+
+| Campo | Regola |
+|---|---|
+| `id` | stabile tra i rinnovi, `[A-Za-z0-9_.:-]{1,64}`, unico nell'abbonamento |
+| `kind` | `plan` (almeno una riga), `addon`, `recharge` |
+| `code`, `version` | codice e versione del catalogo (`plan_version` o `addon_version`) |
+| `qty` | da 1 a 100.000 |
+| `period` | `month` o `year`; `null` per le ricariche |
+| `net_cents` | prezzo netto congelato per periodo, con lo sconto del bundle; informativo |
+| `starts_on`, `ends_on` | periodo in corso (ricarica: acquisto e acquisto + 12 mesi) |
+| `retired_on` | ultimo giorno pagato di una riga tolta, o `null` |
+| `for` | solo ricariche: `einvoice`, `communications` o `site` |
+
+Una riga vale da `starts_on` a `ends_on` più i giorni di tolleranza del v2 (il rinnovo arriva dal webhook di Stripe) e, se
+ritirata, fino a `retired_on` compreso. I diritti vengono dal piano in corso e dagli add-on in corso (stesso add-on su più
+righe: quantità sommate). Ogni notte (`saas:portal:refresh-lines`, 00:53) il SaaS li ricalcola dalle righe salvate: un
+add-on ritirato smette di lavorare il giorno dopo l'ultimo pagato anche senza un nuovo invio. Errori come il v2; riga del
+piano assente o campi non validi: `422 invalid_claims`.
+
+`POST /api/portale/v3/names/check`, token `typ: name_check`, claim `name`, `purpose` (`org` o `site`), `order` (id
+dell'ordine). Risposta `{free: true, held_until}`: il nome resta tenuto per quell'ordine **30 minuti** (come la sessione di
+pagamento di Stripe); un secondo controllo dello stesso ordine rinnova la riserva. Oppure `{free: false, reason}` con
+`reason` = `reserved`, `taken` o `invalid`. Il provisioning (§3.1) con la claim facoltativa `order` consuma la riserva;
+senza, il nome tenuto risulta preso (`409 slug_taken`).
+
 ## 4. SaaS → portale
 
 ### 4.1 Consumi **[fatto, invariati]**

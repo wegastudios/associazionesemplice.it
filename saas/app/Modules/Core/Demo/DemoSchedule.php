@@ -49,6 +49,7 @@ final class DemoSchedule
         'saas:portal:purge-expired' => 'ciclo di vita',
         'saas:portal:lifecycle-notices' => 'ciclo di vita: avvisi',
         'saas:portal:verify-domains' => 'domini personalizzati: verifica verso l\'esterno',
+        'saas:portal:refresh-lines' => 'abbonamenti v3 dal portale: nella demo non ce ne sono',
     ];
 
     public static function allowed(?string $command): bool
