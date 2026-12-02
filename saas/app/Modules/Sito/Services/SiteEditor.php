@@ -96,9 +96,10 @@ final readonly class SiteEditor
         }
         $props = is_array($at['sec']['props'] ?? null) ? $at['sec']['props'] : [];
         $this->assign($props, explode('.', $path), $value);
-        $spec['pages'][$at['p']]['sections'][$at['s']]['props'] = $props;
-        $spec['pages'][$at['p']]['sections'][$at['s']]['locked'] = true;
-        $this->save($site, $spec);
+        $sec = $at['sec'];
+        $sec['props'] = $props;
+        $sec['locked'] = true;
+        $this->save($site, $this->replaceSection($spec, $at['p'], $at['s'], $sec));
     }
 
     /**
@@ -110,8 +111,27 @@ final readonly class SiteEditor
     {
         $spec = $this->draft($site, $orgName);
         $at = $this->locate($spec, $page, $section);
-        $spec['pages'][$at['p']]['sections'][$at['s']]['locked'] = $locked;
-        $this->save($site, $spec);
+        $sec = $at['sec'];
+        $sec['locked'] = $locked;
+        $this->save($site, $this->replaceSection($spec, $at['p'], $at['s'], $sec));
+    }
+
+    /**
+     * @param  array<string, mixed>  $spec
+     * @param  array<mixed>  $sec
+     * @return array<string, mixed>
+     */
+    private function replaceSection(array $spec, int|string $p, int|string $s, array $sec): array
+    {
+        $pages = is_array($spec['pages'] ?? null) ? $spec['pages'] : [];
+        $pg = is_array($pages[$p] ?? null) ? $pages[$p] : [];
+        $sections = is_array($pg['sections'] ?? null) ? $pg['sections'] : [];
+        $sections[$s] = $sec;
+        $pg['sections'] = $sections;
+        $pages[$p] = $pg;
+        $spec['pages'] = $pages;
+
+        return $spec;
     }
 
     /**

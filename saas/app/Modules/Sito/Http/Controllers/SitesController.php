@@ -122,6 +122,6 @@ final readonly class SitesController
 
     private function orgName(): string
     {
-        return $this->operator->get()?->orgName ?? 'La nostra associazione';
+        return $this->operator->get()->orgName;
     }
 }
