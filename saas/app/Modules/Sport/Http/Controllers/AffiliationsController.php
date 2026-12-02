@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 /** Affiliazioni dell'associazione agli enti e tessere dei soci presso gli enti. */
 final readonly class AffiliationsController
@@ -112,13 +113,27 @@ final readonly class AffiliationsController
     /** @return array<string, mixed> */
     private function affiliationInput(Request $request): array
     {
-        return $request->only(['body', 'body_label', 'code', 'disciplines', 'season', 'expires_on', 'cost']);
+        return self::pick($request, ['body', 'body_label', 'code', 'disciplines', 'season', 'expires_on', 'cost']);
     }
 
     /** @return array<string, mixed> */
     private function cardInput(Request $request): array
     {
-        return $request->only(['body', 'body_label', 'card_number', 'card_type', 'season', 'issued_on', 'expires_on', 'cost']);
+        return self::pick($request, ['body', 'body_label', 'card_number', 'card_type', 'season', 'issued_on', 'expires_on', 'cost']);
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return array<string, mixed>
+     */
+    private static function pick(Request $request, array $keys): array
+    {
+        $out = [];
+        foreach ($keys as $key) {
+            $out[$key] = $request->input($key);
+        }
+
+        return $out;
     }
 
     /** @return list<array{value: string, label: string}> */
@@ -133,13 +148,15 @@ final readonly class AffiliationsController
         return array_map(static fn (string $s): array => ['value' => $s, 'label' => Expiry::label($s)], [Expiry::VALID, Expiry::EXPIRING, Expiry::EXPIRED]);
     }
 
-    /** Un errore di regola diventa un messaggio sul modulo, non una pagina di errore. */
+    /**
+     * Un errore di regola diventa un messaggio sul modulo, non una pagina di errore.
+     *
+     * @param  Closure(): RedirectResponse  $action
+     */
     private static function attempt(Closure $action): RedirectResponse
     {
         try {
-            $result = $action();
-
-            return $result instanceof RedirectResponse ? $result : back();
+            return $action();
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['form' => $e->getMessage()]);
         }

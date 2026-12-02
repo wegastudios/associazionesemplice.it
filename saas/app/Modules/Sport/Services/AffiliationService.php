@@ -208,7 +208,7 @@ final readonly class AffiliationService
     }
 
     /**
-     * @param  list<mixed>  $ids
+     * @param  array<mixed>  $ids
      * @return array<string, string> id => «Cognome Nome»
      */
     private function names(array $ids): array
