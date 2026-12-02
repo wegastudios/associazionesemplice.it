@@ -26,16 +26,16 @@ final readonly class DisciplinesController
 
     public function add(Request $request): RedirectResponse
     {
-        $data = $request->validate(['text' => ['required', 'string', 'max:4000']]);
-        $n = $this->catalog->add(is_string($data['text'] ?? null) ? $data['text'] : '');
+        $data = Input::of($request->validate(['text' => ['required', 'string', 'max:4000']]));
+        $n = $this->catalog->add(Input::string($data, 'text'));
 
         return back()->with('status', $n === 0 ? 'Nessuno sport nuovo: erano già nell\'elenco.' : ($n === 1 ? 'Aggiunto 1 sport.' : "Aggiunti {$n} sport."));
     }
 
     public function remove(Request $request): RedirectResponse
     {
-        $data = $request->validate(['sport' => ['required', 'string', 'max:60']]);
-        $this->catalog->remove(is_string($data['sport'] ?? null) ? $data['sport'] : '');
+        $data = Input::of($request->validate(['sport' => ['required', 'string', 'max:60']]));
+        $this->catalog->remove(Input::string($data, 'sport'));
 
         return back()->with('status', 'Sport tolto dall\'elenco. Le attività che lo usano lo tengono.');
     }
