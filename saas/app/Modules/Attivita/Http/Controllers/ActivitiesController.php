@@ -19,6 +19,7 @@ use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
+use App\Modules\Attivita\Services\PublicActivityService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Contabilita\Contracts\Funds;
@@ -27,6 +28,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
@@ -39,6 +41,7 @@ use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -489,6 +492,9 @@ final readonly class ActivitiesController
         $totals = $activity === null ? ['income' => 0, 'expense' => 0] : ($this->ledger->activityTotals([$activity->id])[$activity->id] ?? ['income' => 0, 'expense' => 0]);
 
         return Inertia::render('Attivita/Scheda', [
+            // Sezione «Sul sito»: solo con l'add-on Sito, a chi può modificare, per un'attività già salvata.
+            'site' => $activity !== null && app(AddOns::class)->enabled(Feature::Site) && Gate::allows('people.edit')
+                ? app(PublicActivityService::class)->settings($activity->id) : null,
             'activity' => $activity === null ? null : [
                 'id' => $activity->id,
                 'name' => $activity->name,

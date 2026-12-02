@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Attivita\Http\Controllers\ActivitiesController;
+use App\Modules\Attivita\Http\Controllers\ActivitySiteController;
 use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
 use Illuminate\Support\Facades\Route;
@@ -65,4 +66,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         });
     Route::middleware(['can:accounting.edit', 'can:accounting.expense'])
         ->post('/attivita/{activity}/spese', [ActivitiesController::class, 'expense'])->whereUuid('activity')->name('activities.expense');
+
+    // «Sul sito» (add-on Sito): senza l'add-on queste rotte rispondono 404.
+    Route::middleware(['addon:site', 'can:people.edit'])->group(function (): void {
+        Route::post('/attivita/{activity}/sito', [ActivitySiteController::class, 'update'])->whereUuid('activity')->name('activities.site.update');
+        Route::get('/attivita/{activity}/sito/locandina', [ActivitySiteController::class, 'poster'])->whereUuid('activity')->name('activities.site.poster');
+    });
 });
