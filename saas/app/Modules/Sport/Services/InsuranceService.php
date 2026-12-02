@@ -106,7 +106,7 @@ final readonly class InsuranceService
     {
         $rows = Policy::query()->orderByDesc('valid_to')->get();
         $names = [];
-        $ids = array_values(array_unique($rows->pluck('person_id')->all()));
+        $ids = array_values(array_unique(array_map(static fn (Policy $p): string => $p->person_id, $rows->all())));
         if ($ids !== []) {
             foreach ($this->connection()->table('app.people')->whereIn('id', $ids)->get(['id', 'first_name', 'last_name']) as $p) {
                 if (is_string($p->id ?? null)) {
