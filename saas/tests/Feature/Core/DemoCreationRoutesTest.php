@@ -64,7 +64,8 @@ function demoExemptions(): array
     ];
 
     // Allegati della prima nota (E9a).
-    $files = ['gestionale/prima-nota/{transaction}/allegati'];
+    // Attività sul sito (add-on Sito): scelta e descrizione su un'attività che c'è già, più la locandina (un file).
+    $files = ['gestionale/prima-nota/{transaction}/allegati', 'gestionale/attivita/{activity}/sito'];
 
     return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD) + array_fill_keys($files, DEMO_FILES);
 }
