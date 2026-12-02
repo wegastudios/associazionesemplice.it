@@ -161,7 +161,8 @@ final readonly class EInvoicesController
     public function show(Request $request, string $invoice): Response
     {
         $row = EInvoice::query()->findOrFail($invoice);
-        $problems = $row->status === 'draft' ? InvoiceRules::validate(InvoiceCodec::fromArray($row->invoice)) : [];
+        // La bozza non ha ancora il numero: si controlla con uno provvisorio, il vero si assegna all'emissione.
+        $problems = $row->status === 'draft' ? InvoiceRules::validate(InvoiceCodec::fromArray(array_merge($row->invoice, ['number' => '0/'.$row->year]))) : [];
 
         return Inertia::render('Fatturazione/Dettaglio', [
             'invoice' => $this->row($row) + [
