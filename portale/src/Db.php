@@ -148,6 +148,11 @@ final class Db {
 			// Ultimi consumi comunicati dal gestionale per abbonamento (contratto §4.1): solo numeri.
 			'CREATE TABLE IF NOT EXISTS saas_usage (ref VARCHAR(64) PRIMARY KEY, org_id VARCHAR(64) NOT NULL, members INTEGER NOT NULL, operators INTEGER NOT NULL, einvoices_year INTEGER NOT NULL, day VARCHAR(10) NOT NULL, updated_at VARCHAR(19) NOT NULL)',
 			'CREATE TABLE IF NOT EXISTS seen_jti (jti VARCHAR(64) PRIMARY KEY, exp INTEGER NOT NULL)',
+			// Vendita componibile (contratto v3, 2/12/2026): righe della foto di ogni ordine, spunte delle condizioni, fatture e note di credito.
+			'CREATE TABLE IF NOT EXISTS order_lines (order_id VARCHAR(32) NOT NULL, line_id VARCHAR(64) NOT NULL, kind VARCHAR(8) NOT NULL, code VARCHAR(40) NOT NULL, version INTEGER NOT NULL, qty INTEGER NOT NULL, period VARCHAR(8) NULL, net_cents INTEGER NOT NULL, starts_on VARCHAR(10) NOT NULL, ends_on VARCHAR(10) NOT NULL, retired_on VARCHAR(10) NULL, for_code VARCHAR(40) NULL, stripe_item VARCHAR(120) NULL, PRIMARY KEY (order_id, line_id))',
+			'CREATE TABLE IF NOT EXISTS terms_acceptances (id VARCHAR(32) PRIMARY KEY, customer_id VARCHAR(32) NOT NULL, order_id VARCHAR(32) NULL, doc VARCHAR(40) NOT NULL, version VARCHAR(40) NOT NULL, accepted_at VARCHAR(19) NOT NULL, ip_hash VARCHAR(64) NOT NULL)',
+			'CREATE TABLE IF NOT EXISTS invoices (id VARCHAR(32) PRIMARY KEY, order_id VARCHAR(32) NOT NULL, number VARCHAR(30) NOT NULL, kind VARCHAR(12) NOT NULL, amount_cents INTEGER NOT NULL, vat_cents INTEGER NOT NULL, issued_at VARCHAR(19) NOT NULL, pdf_ref VARCHAR(190) NULL, stripe_ref VARCHAR(120) NULL)',
+			'CREATE TABLE IF NOT EXISTS credit_notes (id VARCHAR(32) PRIMARY KEY, invoice_id VARCHAR(32) NOT NULL, amount_cents INTEGER NOT NULL, reason VARCHAR(255) NOT NULL, issued_at VARCHAR(19) NOT NULL)',
 			// Associazioni del SaaS create dal portale: `ref` è l'identificativo stabile mandato al SaaS, `rev` cresce a ogni messaggio `subscription`.
 			'CREATE TABLE IF NOT EXISTS saas_orgs (ref VARCHAR(64) PRIMARY KEY, customer_id VARCHAR(32) NOT NULL, org_id VARCHAR(64) NULL, name VARCHAR(150) NOT NULL, slug VARCHAR(40) NOT NULL, rev INTEGER NOT NULL DEFAULT 0, created_at VARCHAR(19) NOT NULL)',
 			'ALTER TABLE orders ADD COLUMN org_ref VARCHAR(64) NULL',

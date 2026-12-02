@@ -282,7 +282,7 @@ it('CREATE sul database si toglie solo con una voce diretta del proprietario, al
 function withTestPortalRole(Connection $owner, Connection $admin, string $group, Closure $test): void
 {
     $portal = 'zz_portale_prova';
-    $created = array_values(array_filter(['mail_outbox', 'saas_usage'], static fn (string $t): bool => $owner->selectOne("SELECT to_regclass('portal.{$t}') AS t")->t === null));
+    $created = array_values(array_filter(['mail_outbox', 'saas_usage', 'order_lines', 'terms_acceptances', 'invoices', 'credit_notes'], static fn (string $t): bool => $owner->selectOne("SELECT to_regclass('portal.{$t}') AS t")->t === null));
     $admin->statement("CREATE ROLE {$portal} LOGIN");
     try {
         foreach ($created as $table) {
@@ -385,7 +385,7 @@ function withBarePortalRole(Closure $test): void
 {
     withTestGroup(function (Connection $owner, string $group, Connection $admin) use ($test): void {
         $portal = 'zz_portale_nudo';
-        $created = array_values(array_filter(['mail_outbox', 'saas_usage'], static fn (string $t): bool => $owner->selectOne("SELECT to_regclass('portal.{$t}') AS t")->t === null));
+        $created = array_values(array_filter(['mail_outbox', 'saas_usage', 'order_lines', 'terms_acceptances', 'invoices', 'credit_notes'], static fn (string $t): bool => $owner->selectOne("SELECT to_regclass('portal.{$t}') AS t")->t === null));
         $admin->statement("CREATE ROLE {$portal} LOGIN");
         foreach ($created as $table) {
             $owner->statement("CREATE TABLE portal.{$table} (id text PRIMARY KEY)");

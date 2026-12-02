@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sport\Http\Controllers;
+
+use App\Modules\Core\Contracts\Input;
+use App\Modules\Sport\Rules\AffiliationRules;
+use App\Modules\Sport\Rules\Expiry;
+use App\Modules\Sport\Services\AffiliationService;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use InvalidArgumentException;
+
+/** Affiliazioni dell'associazione agli enti e tessere dei soci presso gli enti. */
+final readonly class AffiliationsController
+{
+    public function __construct(private AffiliationService $service) {}
+
+    public function affiliations(Request $request): Response
+    {
+        $body = $request->string('ente')->toString();
+        $status = $request->string('stato')->toString();
+
+        return Inertia::render('Sport/Affiliazioni', [
+            'rows' => $this->service->affiliations($body, $status),
+            'bodies' => self::bodies(),
+            'statuses' => self::statuses(),
+            'filters' => ['body' => $body, 'status' => $status],
+            'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
+            'canEdit' => $request->user()?->can('people.edit') ?? false,
+        ]);
+    }
+
+    public function storeAffiliation(Request $request): RedirectResponse
+    {
+        return self::attempt(function () use ($request): RedirectResponse {
+            $this->service->saveAffiliation(null, $this->affiliationInput($request));
+
+            return back()->with('status', 'Affiliazione aggiunta.');
+        });
+    }
+
+    public function updateAffiliation(Request $request, string $affiliation): RedirectResponse
+    {
+        return self::attempt(function () use ($request, $affiliation): RedirectResponse {
+            $this->service->saveAffiliation($affiliation, $this->affiliationInput($request));
+
+            return back()->with('status', 'Affiliazione salvata.');
+        });
+    }
+
+    public function deleteAffiliation(string $affiliation): RedirectResponse
+    {
+        return self::attempt(function () use ($affiliation): RedirectResponse {
+            $this->service->deleteAffiliation($affiliation);
+
+            return back()->with('status', 'Affiliazione tolta.');
+        });
+    }
+
+    public function cards(Request $request): Response
+    {
+        $filters = ['body' => $request->string('ente')->toString(), 'season' => $request->string('stagione')->toString(), 'status' => $request->string('stato')->toString()];
+
+        return Inertia::render('Sport/Tessere', [
+            'rows' => $this->service->cards($filters),
+            'bodies' => self::bodies(),
+            'statuses' => self::statuses(),
+            'seasons' => $this->service->seasons(),
+            'filters' => $filters,
+            'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
+            'canEdit' => $request->user()?->can('people.edit') ?? false,
+        ]);
+    }
+
+    public function storeCard(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['person_id' => ['required', 'uuid']]));
+
+        return self::attempt(function () use ($request, $data): RedirectResponse {
+            $this->service->addCard(Input::string($data, 'person_id'), $this->cardInput($request));
+
+            return back()->with('status', 'Tessera aggiunta.');
+        });
+    }
+
+    public function updateCard(Request $request, string $card): RedirectResponse
+    {
+        return self::attempt(function () use ($request, $card): RedirectResponse {
+            $this->service->updateCard($card, [
+                'card_number' => $request->input('card_number', ''), 'card_type' => $request->input('card_type', ''),
+                'issued_on' => $request->input('issued_on'), 'expires_on' => $request->input('expires_on'),
+            ]);
+
+            return back()->with('status', 'Tessera salvata.');
+        });
+    }
+
+    public function deleteCard(string $card): RedirectResponse
+    {
+        return self::attempt(function () use ($card): RedirectResponse {
+            $this->service->deleteCard($card);
+
+            return back()->with('status', 'Tessera tolta.');
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function affiliationInput(Request $request): array
+    {
+        return self::pick($request, ['body', 'body_label', 'code', 'disciplines', 'season', 'expires_on', 'cost']);
+    }
+
+    /** @return array<string, mixed> */
+    private function cardInput(Request $request): array
+    {
+        return self::pick($request, ['body', 'body_label', 'card_number', 'card_type', 'season', 'issued_on', 'expires_on', 'cost']);
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return array<string, mixed>
+     */
+    private static function pick(Request $request, array $keys): array
+    {
+        $out = [];
+        foreach ($keys as $key) {
+            $out[$key] = $request->input($key);
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private static function bodies(): array
+    {
+        return array_map(static fn (string $k, string $v): array => ['value' => $k, 'label' => $v], array_keys(AffiliationRules::bodies()), AffiliationRules::bodies());
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private static function statuses(): array
+    {
+        return array_map(static fn (string $s): array => ['value' => $s, 'label' => Expiry::label($s)], [Expiry::VALID, Expiry::EXPIRING, Expiry::EXPIRED]);
+    }
+
+    /**
+     * Un errore di regola diventa un messaggio sul modulo, non una pagina di errore.
+     *
+     * @param  Closure(): RedirectResponse  $action
+     */
+    private static function attempt(Closure $action): RedirectResponse
+    {
+        try {
+            return $action();
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['form' => $e->getMessage()]);
+        }
+    }
+}

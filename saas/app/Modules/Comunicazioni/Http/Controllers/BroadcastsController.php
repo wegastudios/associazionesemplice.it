@@ -88,7 +88,7 @@ final readonly class BroadcastsController
     public function retry(string $broadcast): RedirectResponse
     {
         try {
-            $n = $this->service->retryFailed(Broadcast::query()->findOrFail($broadcast)->id);
+            $n = $this->service->retryFailed(Broadcast::query()->where('channel', 'email')->findOrFail($broadcast)->id);
         } catch (BroadcastError $e) {
             return back()->withErrors(['broadcast' => $e->getMessage()]);
         }
@@ -96,11 +96,11 @@ final readonly class BroadcastsController
         return back()->with('status', $n === 0 ? 'Nessuna email da rimandare.' : ($n === 1 ? 'Rimessa in coda 1 email.' : "Rimesse in coda {$n} email."));
     }
 
-    /** @return array{id: string, subject: string, audience: string, status: string, total: int, sent: int, failed: int, no_email: int, created_at: string, finished_at: string|null} */
+    /** @return array{id: string, channel: string, subject: string, audience: string, status: string, total: int, sent: int, failed: int, no_email: int, created_at: string, finished_at: string|null} */
     private function row(Broadcast $b): array
     {
         return [
-            'id' => $b->id, 'subject' => $b->subject, 'audience' => BroadcastService::audienceLabels()[$b->audience] ?? $b->audience, 'status' => $b->status,
+            'id' => $b->id, 'channel' => $b->channel, 'subject' => $b->subject, 'audience' => BroadcastService::audienceLabels()[$b->audience] ?? $b->audience, 'status' => $b->status,
             'total' => $b->total, 'sent' => $b->sent, 'failed' => $b->failed, 'no_email' => $b->no_email,
             'created_at' => $b->created_at->toIso8601String(), 'finished_at' => $b->finished_at?->toIso8601String(),
         ];
