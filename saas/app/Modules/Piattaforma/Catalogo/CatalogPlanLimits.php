@@ -44,7 +44,9 @@ final readonly class CatalogPlanLimits implements PlanLimits
                 ?? throw new UnknownAddon($requested['code']);
             $resolved[] = ['code' => $requested['code'], 'qty' => $requested['qty'], 'version' => PublishedCatalog::addonVersion($addon)];
             foreach (is_array($addon['requires'] ?? null) ? $addon['requires'] : [] as $needed) {
-                $requires[(string) $needed] = $requested['code'];
+                if (is_string($needed)) {
+                    $requires[$needed] = $requested['code'];
+                }
             }
             // Un catalogo vecchio senza `plans` ammette il pacchetto su ogni piano.
             if (is_array($addon['plans'] ?? null) && ! in_array($plan, $addon['plans'], true)) {

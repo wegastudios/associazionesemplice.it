@@ -173,11 +173,12 @@ final readonly class CatalogPublisher
             if (! is_array($addon) || ! is_string($addon['code'] ?? null)) {
                 continue;
             }
+            $code = $addon['code'];
             /** @var array<string, mixed> $addon */
             $version = PublishedCatalog::addonVersion($addon);
-            $existing = $this->catalog->addon($addon['code'], $version);
+            $existing = $this->catalog->addon($code, $version);
             if ($existing !== null && self::canonical(PublishedCatalog::addonContent($existing)) !== self::canonical(PublishedCatalog::addonContent($addon))) {
-                throw new InvalidArgumentException("La versione {$version} del pacchetto {$addon['code']} è già pubblicata e non si modifica: crea la versione successiva.");
+                throw new InvalidArgumentException("La versione {$version} del pacchetto {$code} è già pubblicata e non si modifica: crea la versione successiva.");
             }
         }
     }
