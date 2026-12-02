@@ -136,7 +136,7 @@ final class BroadcastService
         if (mb_strlen($subject) > self::MAX_SUBJECT || mb_strlen($body) > self::MAX_BODY) {
             throw new BroadcastError('Messaggio troppo lungo: oggetto fino a '.self::MAX_SUBJECT.' caratteri, testo fino a '.self::MAX_BODY.'.');
         }
-        $last24h = Broadcast::query()->where('created_at', '>=', now()->subDay())->count();
+        $last24h = Broadcast::query()->where('channel', 'email')->where('created_at', '>=', now()->subDay())->count();
         if ($last24h >= self::MAX_PER_DAY) {
             throw new BroadcastError('Sono già state inviate '.self::MAX_PER_DAY.' comunicazioni nelle ultime 24 ore: riprova più tardi.');
         }
@@ -286,7 +286,7 @@ final class BroadcastService
     /** @return \Illuminate\Database\Eloquent\Collection<int, Broadcast> */
     public function recent(int $limit = 30): \Illuminate\Database\Eloquent\Collection
     {
-        return Broadcast::query()->orderByDesc('created_at')->limit($limit)->get();
+        return Broadcast::query()->where('channel', 'email')->orderByDesc('created_at')->limit($limit)->get();
     }
 
     private function refresh(string $broadcastId): void

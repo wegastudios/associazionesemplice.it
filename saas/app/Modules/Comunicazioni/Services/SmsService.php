@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Comunicazioni\Services;
+
+use App\Modules\Attivita\Contracts\ActivityParticipants;
+use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Comunicazioni\Contracts\BroadcastError;
+use App\Modules\Comunicazioni\Gateways\BrevoSms;
+use App\Modules\Comunicazioni\Gateways\SmsGateway;
+use App\Modules\Comunicazioni\Gateways\TwilioSms;
+use App\Modules\Comunicazioni\Jobs\SendBroadcastSms;
+use App\Modules\Comunicazioni\Models\Broadcast;
+use App\Modules\Comunicazioni\Models\CommunicationSettings;
+use App\Modules\Comunicazioni\Rules\SmsRules;
+use App\Modules\Core\Contracts\OrgContacts;
+use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Soci\Contracts\AudienceGroup;
+use App\Modules\Soci\Contracts\Audiences;
+use App\Modules\Soci\Contracts\ConsentChannel;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\JoinClause;
+
+/**
+ * SMS a gruppi (dal Sms del plugin). Partono solo a chi ha dato il consenso agli SMS e ha un cellulare valido; il
+ * fornitore e le sue chiavi sono scelti dall'associazione (CommunicationSettings). Gli SMS contano a pezzi: si registra
+ * quanti pezzi ha occupato ogni messaggio, per il consumo. Nessun prezzo qui: i prezzi sono del catalogo.
+ *
+ * Gli invii manuali sono fermi finché mancano i contatti della segreteria.
+ *
+ * @phpstan-import-type Recipient from Audiences
+ */
+final class SmsService
+{
+    /** Fornitori disponibili: id => classe. */
+    private const PROVIDERS = ['brevo' => BrevoSms::class, 'twilio' => TwilioSms::class];
+
+    public function __construct(
+        private readonly OrgContext $context,
+        private readonly DatabaseManager $db,
+        private readonly Audiences $audiences,
+        private readonly ActivityParticipants $participants,
+        private readonly OrgContacts $contacts,
+        private readonly AuditLog $audit,
+    ) {}
+
+    /** @return array<string, string> id => nome dei fornitori tra cui scegliere */
+    public static function providers(): array
+    {
+        $out = [];
+        foreach (self::PROVIDERS as $id => $class) {
+            $out[$id] = (new $class([]))->label();
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, string> campi di un fornitore: chiave => etichetta */
+    public static function fieldsOf(string $provider): array
+    {
+        $class = self::PROVIDERS[$provider] ?? null;
+
+        return $class === null ? [] : $class::fields();
+    }
+
+    /** Il fornitore configurato, o null se manca o è incompleto. */
+    public function gateway(): ?SmsGateway
+    {
+        $s = CommunicationSettings::query()->first();
+        $class = $s === null || $s->sms_provider === null ? null : (self::PROVIDERS[$s->sms_provider] ?? null);
+        if ($s === null || $class === null) {
+            return null;
+        }
+        $gateway = new $class($s->sms_config ?? []);
+
+        return $gateway->missing() === '' ? $gateway : null;
+    }
+
+    /**
+     * Salva fornitore, mittente e chiavi. Una chiave lasciata vuota resta com'era (le chiavi non tornano al browser).
+     *
+     * @param  array<string, string>  $keys
+     */
+    public function saveSettings(string $provider, string $sender, array $keys): void
+    {
+        $class = self::PROVIDERS[$provider] ?? throw new BroadcastError('Fornitore di SMS non valido.');
+        $clean = SmsRules::cleanSender($sender);
+        if ($clean === '') {
+            throw new BroadcastError('Il mittente va da 1 a 11 lettere o cifre, oppure è un numero.');
+        }
+        $s = CommunicationSettings::query()->first() ?? new CommunicationSettings;
+        $config = $s->sms_provider === $provider ? ($s->sms_config ?? []) : [];
+        foreach (array_keys($class::fields()) as $key) {
+            $value = trim($keys[$key] ?? '');
+            if ($value !== '') {
+                $config[$key] = $value;
+            }
+        }
+        $s->sms_provider = $provider;
+        $s->sms_sender = $clean;
+        $s->sms_config = $config;
+        $s->save();
+        $this->audit->record('sms.settings', 'app.communication_settings', $s->id, ['provider' => $provider]); // senza le chiavi
+    }
+
+    /**
+     * Chi riceverebbe l'SMS: persone del gruppo con consenso e cellulare valido, un SMS per numero.
+     *
+     * @return array{people: list<Recipient>, no_consent: int, no_phone: int}
+     */
+    public function recipients(string $audience, ?string $ref = null, ?string $date = null): array
+    {
+        $group = AudienceGroup::tryFrom($audience);
+        if ($group !== null) {
+            $rows = $this->audiences->group($group);
+        } elseif ($audience === BroadcastService::ENROLLED || $audience === BroadcastService::BOOKED) {
+            if ($ref === null || $ref === '') {
+                throw new BroadcastError('Scegli il corso o l\'evento.');
+            }
+            $ids = $audience === BroadcastService::ENROLLED ? $this->participants->enrolled($ref, $date) : $this->participants->booked($ref, $date);
+            $rows = $this->audiences->people($ids);
+        } else {
+            throw new BroadcastError('Gruppo di destinatari non valido.');
+        }
+
+        $ok = array_flip($this->audiences->withConsent(ConsentChannel::Sms, array_map(static fn (array $r): string => $r['id'], $rows)));
+        $seen = [];
+        $people = [];
+        $noConsent = 0;
+        $noPhone = 0;
+        foreach ($rows as $row) {
+            if (! isset($ok[$row['id']])) {
+                $noConsent++;
+
+                continue;
+            }
+            $phone = $row['phone'] === null ? '' : SmsRules::e164($row['phone']);
+            if ($phone === '') {
+                $noPhone++;
+
+                continue;
+            }
+            if (isset($seen[$phone])) {
+                continue;
+            }
+            $seen[$phone] = true;
+            $people[] = $row;
+        }
+
+        return ['people' => $people, 'no_consent' => $noConsent, 'no_phone' => $noPhone];
+    }
+
+    /** Crea la comunicazione e mette in coda un SMS per destinatario. @return string id */
+    public function create(string $body, string $audience, ?string $ref = null, ?string $date = null, ?string $actorId = null): string
+    {
+        if (! $this->contacts->complete()) {
+            throw new BroadcastError('Prima di scrivere ai soci inserisci email e telefono della segreteria nei Dati dell\'ente: partono solo gli avvisi automatici.');
+        }
+        if ($this->gateway() === null) {
+            throw new BroadcastError('Scegli il fornitore di SMS e inserisci le sue chiavi nelle impostazioni.');
+        }
+        $body = trim(str_replace("\r\n", "\n", $body));
+        $error = SmsRules::checkText($body);
+        if ($error !== null) {
+            throw new BroadcastError($error);
+        }
+        $r = $this->recipients($audience, $ref, $date);
+        if ($r['people'] === []) {
+            throw new BroadcastError('Nessun destinatario con il consenso agli SMS e un cellulare valido in questo gruppo.');
+        }
+        $orgId = $this->context->require()->id;
+
+        $broadcast = $this->connection()->transaction(function () use ($body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
+            $b = Broadcast::create([
+                'channel' => 'sms', 'subject' => 'SMS', 'body' => $body, 'audience' => $audience,
+                'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_consent'] + $r['no_phone'], 'created_by' => $actorId,
+            ]);
+            foreach (array_chunk($r['people'], 500) as $chunk) {
+                $this->connection()->table('app.broadcast_recipients')->insert(array_map(
+                    static fn (array $p): array => ['org_id' => $orgId, 'broadcast_id' => $b->id, 'person_id' => $p['id'], 'status' => 'queued'],
+                    $chunk,
+                ));
+            }
+            $this->audit->record('sms.created', 'app.broadcasts', $b->id, ['audience' => $audience, 'recipients' => count($r['people'])]); // senza il testo
+
+            return $b;
+        });
+        foreach ($r['people'] as $p) {
+            SendBroadcastSms::dispatch($orgId, $broadcast->id, $p['id']);
+        }
+
+        return $broadcast->id;
+    }
+
+    /**
+     * Manda l'SMS a una persona (dal lavoro in coda). Il consenso si ricontrolla al momento dell'invio.
+     *
+     * @return int|null minuti di attesa prima di riprovare; null = finito (partito o fallito)
+     */
+    public function sendOne(string $broadcastId, string $personId): ?int
+    {
+        $broadcast = Broadcast::query()->find($broadcastId);
+        $r = (array) $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->first();
+        if ($broadcast === null || ($r['status'] ?? null) !== 'queued') {
+            return null;
+        }
+        $person = $this->audiences->people([$personId])[0] ?? null;
+        if ($person === null || $person['anonymized'] || $this->audiences->withConsent(ConsentChannel::Sms, [$personId]) === []) {
+            $this->markFailed($broadcastId, $personId, 'senza consenso agli SMS');
+
+            return null;
+        }
+        $phone = $person['phone'] === null ? '' : SmsRules::e164($person['phone']);
+        $gateway = $this->gateway();
+        $sender = CommunicationSettings::query()->value('sms_sender');
+        if ($phone === '' || $gateway === null) {
+            $this->markFailed($broadcastId, $personId, $phone === '' ? 'cellulare non valido' : 'fornitore non configurato');
+
+            return null;
+        }
+
+        $text = SmsRules::personalize($broadcast->body, $person['first_name'], $this->orgName());
+        $res = $gateway->send($phone, $text, is_string($sender) ? $sender : '');
+        $attempts = (is_numeric($r['attempts'] ?? null) ? (int) $r['attempts'] : 0) + 1;
+        $row = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId);
+        if ($res['ok']) {
+            $row->update(['status' => 'sent', 'sent_at' => now(), 'error' => null, 'attempts' => $attempts, 'parts' => max(1, $res['parts'])]);
+            $this->refresh($broadcastId);
+
+            return null;
+        }
+        $wait = SmsRules::retryAfterMinutes($attempts, $res['permanent']);
+        if ($wait === null) {
+            $row->update(['attempts' => $attempts]);
+            $this->markFailed($broadcastId, $personId, $res['error'] !== '' ? $res['error'] : 'invio non riuscito');
+
+            return null;
+        }
+        $row->update(['attempts' => $attempts, 'error' => mb_substr($res['error'], 0, 240)]);
+
+        return $wait;
+    }
+
+    public function markFailed(string $broadcastId, string $personId, string $reason = 'invio non riuscito'): void
+    {
+        $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->where('status', 'queued')
+            ->update(['status' => 'failed', 'sent_at' => now(), 'error' => mb_substr($reason, 0, 240)]);
+        $this->refresh($broadcastId);
+    }
+
+    /** @return int pezzi di SMS partiti dall'inizio del mese corrente: il consumo */
+    public function partsThisMonth(): int
+    {
+        $v = $this->connection()->table('app.broadcast_recipients as r')
+            ->join('app.broadcasts as b', static fn (JoinClause $j) => $j->on('b.org_id', '=', 'r.org_id')->on('b.id', '=', 'r.broadcast_id'))
+            ->where('b.channel', 'sms')->where('r.status', 'sent')->where('r.sent_at', '>=', now()->startOfMonth())->sum('r.parts');
+
+        return is_numeric($v) ? (int) $v : 0;
+    }
+
+    private function refresh(string $broadcastId): void
+    {
+        $counts = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)
+            ->selectRaw("count(*) filter (where status = 'sent') as sent, count(*) filter (where status = 'failed') as failed, count(*) filter (where status = 'queued') as queued, coalesce(sum(parts), 0) as parts")->first();
+        $n = (array) $counts;
+        $queued = is_numeric($n['queued'] ?? null) ? (int) $n['queued'] : 0;
+        Broadcast::query()->whereKey($broadcastId)->update([
+            'sent' => is_numeric($n['sent'] ?? null) ? (int) $n['sent'] : 0,
+            'failed' => is_numeric($n['failed'] ?? null) ? (int) $n['failed'] : 0,
+            'parts' => is_numeric($n['parts'] ?? null) ? (int) $n['parts'] : 0,
+            'status' => $queued > 0 ? 'sending' : 'done',
+            'finished_at' => $queued > 0 ? null : now(),
+        ]);
+    }
+
+    private function orgName(): string
+    {
+        $name = $this->connection()->table('app.orgs')->value('name');
+
+        return is_string($name) ? $name : '';
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        return $this->db->connection($this->context->require()->connection);
+    }
+}

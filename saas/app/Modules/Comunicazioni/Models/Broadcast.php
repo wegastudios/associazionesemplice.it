@@ -20,6 +20,8 @@ use App\Modules\Core\Contracts\OrgModel;
  * @property int $sent
  * @property int $failed
  * @property int $no_email
+ * @property string $channel
+ * @property int $parts
  * @property string|null $created_by
  * @property \Illuminate\Support\Carbon $created_at
  * @property \Illuminate\Support\Carbon|null $finished_at
@@ -31,11 +33,11 @@ final class Broadcast extends OrgModel
     protected $table = 'app.broadcasts';
 
     /** @var list<string> */
-    protected $fillable = ['subject', 'body', 'audience', 'audience_ref', 'audience_date', 'status', 'total', 'sent', 'failed', 'no_email', 'created_by', 'finished_at'];
+    protected $fillable = ['subject', 'body', 'audience', 'audience_ref', 'audience_date', 'status', 'total', 'sent', 'failed', 'no_email', 'created_by', 'finished_at', 'channel', 'parts'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'no_email' => 'integer', 'created_at' => 'datetime', 'finished_at' => 'datetime'];
+        return ['total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'no_email' => 'integer', 'parts' => 'integer', 'created_at' => 'datetime', 'finished_at' => 'datetime'];
     }
 }
