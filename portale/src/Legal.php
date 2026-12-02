@@ -120,6 +120,7 @@ Il titolare del trattamento è {titolare_completo}. Per qualsiasi richiesta scri
 - Indirizzo email e dominio del sito che indichi quando chiedi una licenza o acquisti un piano.
 - Chiave di licenza, piano, scadenza e stato dei pagamenti.
 - Se ci scrivi dal sito di supporto: nome, indirizzo email, oggetto e testo della richiesta, eventuali allegati, le risposte che ti inviamo e il momento in cui hai accettato questa informativa.
+- Se ci scrivi dal modulo «Contatti»: nome, indirizzo email e testo del messaggio. Arrivano solo nella nostra casella di posta e non sono salvati altrove.
 - Dati tecnici di navigazione necessari al funzionamento del sito (cookie tecnici).
 
 I dati della carta di credito non passano da noi: i pagamenti sono gestiti da Stripe e da PayPal.
@@ -134,7 +135,7 @@ Solo a fornitori che ci permettono di erogare il servizio: Stripe e PayPal per i
 Il plugin gratuito scaricato da WordPress.org non invia nulla al nostro server: si aggiorna tramite WordPress.org. Se invece lo scarichi da questo sito, per sapere se esiste un aggiornamento contatta questo sito di norma una volta al giorno e invia solo il nome del prodotto e il numero di versione; si può spegnere dalle impostazioni del plugin. Come in ogni richiesta web, ci arrivano l'indirizzo IP del server del tuo sito e l'identificativo di WordPress, che di norma include l'indirizzo del sito. Il plugin Pro, per funzionare, contatta ogni giorno questo sito per verificare la licenza e, di norma una volta al giorno, per sapere se esiste un aggiornamento. In queste richieste inviamo solo la chiave di licenza, l'indirizzo del sito (dominio) e il numero di versione del plugin. Non inviamo dati dei soci, dei pagamenti dell'associazione né altri contenuti del tuo sito. Per limitare gli abusi conserviamo per breve tempo l'indirizzo IP da cui arrivano le richieste e il numero di richieste. L'aggiornamento diretto si può spegnere dalle impostazioni del plugin e il pacchetto scaricato è firmato: il plugin lo controlla prima di installarlo.
 
 ## Per quanto tempo li conserviamo
-Le richieste di supporto e le relative risposte si conservano per la durata del rapporto e per il tempo necessario a gestire eventuali ulteriori richieste; si cancellano su richiesta. Gli altri dati si conservano per tutta la durata del rapporto e, dopo, per il tempo richiesto dalla legge per le scritture contabili e fiscali (di norma 10 anni). I dati di accesso inutilizzati si cancellano su richiesta.
+I messaggi scritti dal modulo «Contatti» e le nostre risposte si conservano nella casella di posta per 24 mesi, poi si cancellano. Le richieste di supporto e le relative risposte si conservano per la durata del rapporto e per il tempo necessario a gestire eventuali ulteriori richieste; si cancellano su richiesta. Gli altri dati si conservano per tutta la durata del rapporto e, dopo, per il tempo richiesto dalla legge per le scritture contabili e fiscali (di norma 10 anni). I dati di accesso inutilizzati si cancellano su richiesta.
 
 ## I tuoi diritti
 Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opporti al trattamento scrivendo a {email}. Hai anche il diritto di proporre reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).
