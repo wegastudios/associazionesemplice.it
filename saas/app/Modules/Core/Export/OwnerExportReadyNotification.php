@@ -26,7 +26,7 @@ final class OwnerExportReadyNotification extends Notification
             ->greeting("Ciao {$notifiable->name},")
             ->line("abbiamo preparato una copia completa dei dati di {$this->orgName}: soci, movimenti, ricevute, rendiconti, documenti e certificati medici.")
             ->line("Puoi scaricarla fino al {$this->until}: entra nel gestionale, apri «Copie di sicurezza» e conferma la tua password.")
-            ->action('Apri le copie di sicurezza', rtrim((string) config('app.url'), '/').'/gestionale/esportazione')
+            ->action('Apri le copie di sicurezza', rtrim(config()->string('app.url'), '/').'/gestionale/esportazione')
             ->line('Il file è un archivio ZIP che si apre con qualsiasi computer. Conservalo in un posto sicuro: contiene dati personali.');
     }
 }
