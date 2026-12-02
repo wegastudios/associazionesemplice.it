@@ -86,6 +86,7 @@ final class MailchimpNewsletter implements NewsletterGateway
         return new RuntimeException('Mailchimp: '.$msg);
     }
 
+    /** @return array<int|string, string> */
     public function lists(): array
     {
         $r = $this->call('GET', '/lists?count=100&fields=lists.id,lists.name');

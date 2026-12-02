@@ -3162,5 +3162,41 @@ foreach ( array( '/robots.txt', '/', '/prova', '/confronto' ) as $headPath ) {
 }
 $headMissing = $headApp( 'GET', '/non-esiste-davvero' );
 check( 'rotta che non esiste: stessa pagina di errore con GET e con HEAD', $headMissing === $headApp( 'HEAD', '/non-esiste-davvero' ) );
+// --- Modulo contatti (/contatti) ---------------------------------------------------------------------------------------------
+$ctDb = testDb();
+migrated( $ctDb );
+Config::set( 'app_key', base64_encode( str_repeat( 'k', 32 ) ) );
+$ctPrev = Mailer::$sender;
+$ctMail = array();
+Mailer::$sender = function ( $to, $subject, $body ) use ( &$ctMail ) {
+	$ctMail[] = array( $to, $subject, $body );
+	return true;
+};
+$ctNow  = 2000000000;
+$ctForm = function ( array $o = array() ) use ( $ctNow ) {
+	return $o + array( 'motivo' => 'vendite', 'nome' => 'Mario Rossi', 'email' => 'mario@esempio.it', 'messaggio' => 'Vorrei sapere come passare al piano Medio.', 'privacy' => '1', 'sito' => '', 't' => Portale\Contact::stamp( $ctNow - 30 ) );
+};
+$ctSend = function ( array $o = array(), string $ip = '10.0.0.1' ) use ( $ctDb, $ctForm, $ctNow ) {
+	return Portale\Contact::submit( $ctDb, $ctForm( $o ), $ip, $ctNow );
+};
+$ctR = $ctSend();
+check( 'contatti: messaggio valido → ok, una email alla casella dell\'ente con motivo nell\'oggetto e email del mittente nel testo', 'ok' === $ctR[0] && 1 === count( $ctMail ) && 'info@associazionesemplice.it' === $ctMail[0][0]
+	&& false !== strpos( $ctMail[0][1], 'Vendite e piani' ) && false !== strpos( $ctMail[0][2], 'mario@esempio.it' ) && false !== strpos( $ctMail[0][2], 'piano Medio' ) );
+check( 'contatti: nessuna email di conferma al mittente', 1 === count( $ctMail ) && 'mario@esempio.it' !== $ctMail[0][0] );
+$ctN = count( $ctMail );
+check( 'contatti: campo trappola compilato → finto ok, nessuna email', 'ok' === $ctSend( array( 'sito' => 'http://spam.example' ) )[0] && $ctN === count( $ctMail ) );
+check( 'contatti: troppo in fretta, marca falsa o scaduta → errore, nessuna email', 'errore' === $ctSend( array( 't' => Portale\Contact::stamp( $ctNow - 1 ) ) )[0] && 'errore' === $ctSend( array( 't' => '2000000000.' . str_repeat( 'a', 32 ) ) )[0]
+	&& 'errore' === $ctSend( array( 't' => '' ) )[0] && 'errore' === $ctSend( array( 't' => Portale\Contact::stamp( $ctNow - 90000 ) ) )[0] && $ctN === count( $ctMail ) );
+check( 'contatti: motivo, nome, email, messaggio e spunta privacy obbligatori', 'errore' === $ctSend( array( 'motivo' => 'x' ) )[0] && 'errore' === $ctSend( array( 'nome' => ' ' ) )[0] && 'errore' === $ctSend( array( 'email' => 'non-una-email' ) )[0]
+	&& 'errore' === $ctSend( array( 'messaggio' => 'corto' ) )[0] && 'errore' === $ctSend( array( 'messaggio' => str_repeat( 'a', Portale\Contact::MAX_BODY + 1 ) ) )[0] && 'errore' === $ctSend( array( 'privacy' => '' ) )[0] && $ctN === count( $ctMail ) );
+check( 'contatti: oltre 2 link → errore; 2 link vanno bene', 'errore' === $ctSend( array( 'messaggio' => 'Guardate http://a.it e http://b.it e anche www.c.it per favore' ) )[0] && 'ok' === $ctSend( array( 'messaggio' => 'Guardate http://a.it e http://b.it per favore, grazie' ), '10.0.0.2' )[0] );
+check( 'contatti: a-capo nel nome non entrano nell\'oggetto dell\'email', 'ok' === $ctSend( array( 'nome' => "Mario\r\nBcc: x@y.it" ), '10.0.0.3' )[0] && false === strpos( end( $ctMail )[1], "\n" ) );
+$ctLim = null;
+for ( $i = 0; $i < Portale\Contact::PER_IP + 1; $i++ ) {
+	$ctLim = $ctSend( array(), '10.9.9.9' );
+}
+check( 'contatti: oltre il limite per IP → «limite»; un altro IP passa', 'limite' === $ctLim[0] && 'ok' === $ctSend( array(), '10.8.8.8' )[0] );
+check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativa cita i messaggi e i 24 mesi', in_array( '/contatti', Portale\Seo::EXTRA, true ) && false !== strpos( Portale\Legal::defaults()['privacy'], '«Contatti»' ) && false !== strpos( Portale\Legal::defaults()['privacy'], '24 mesi' ) );
+Mailer::$sender = $ctPrev;
 echo $fails ? "\n$fails prove fallite\n" : "\nTutte le prove sono passate\n";
 exit( $fails ? 1 : 0 );

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Generator;
 
+use App\Modules\Sito\Contracts\PublicCourse;
+use App\Modules\Sito\Contracts\PublicEvent;
+use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Spec\FontSet;
 use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\SectionType;
 use App\Modules\Sito\Spec\SpecValidator;
 use Closure;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -24,8 +28,9 @@ final class SiteGenerator
      * @param  array<mixed>  $spec
      * @return array<string, string> percorso relativo => contenuto
      */
-    public function generate(array $spec, SiteIdentity $identity): array
+    public function generate(array $spec, SiteIdentity $identity, ?SiteContent $content = null): array
     {
+        $content ??= new SiteContent;
         $errors = SpecValidator::validate($spec);
         if ($errors !== []) {
             throw new InvalidArgumentException('Specifica non valida: '.$errors[0]);
@@ -48,10 +53,63 @@ final class SiteGenerator
         foreach ($pages as $page) {
             $slug = self::str($page, 'slug');
             $path = $slug === 'home' ? 'index.html' : $slug.'/index.html';
-            $files[$path] = $this->page($page, $site, $action, $nav, $identity);
+            $files[$path] = $this->page($page, $site, $action, $nav, $identity, $content);
+        }
+
+        foreach ($content->events as $event) {
+            $files['eventi/'.self::slugFor($event->name, $event->id).'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity);
+        }
+        foreach ($content->courses as $course) {
+            $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
         }
 
         return $files;
+    }
+
+    /**
+     * @param  array<mixed>  $site
+     * @param  array<mixed>|null  $action
+     * @param  list<array{slug: string, title: string}>  $nav
+     */
+    private function eventPage(PublicEvent $e, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    {
+        $body = '<article class="section"><div class="wrap"><h1>'.self::e($e->name).'</h1>'
+            .'<p class="lead">'.self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</p>'
+            .'<p>'.self::e(self::price($e->feeCents)).($e->seatsFree !== null ? ' · '.self::e(self::seats($e->seatsFree)) : '').'</p>'
+            .self::paragraphs($e->description)
+            .($e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'">' : '')
+            .'</div></article>';
+        $ld = [
+            '@context' => 'https://schema.org', '@type' => 'Event', 'name' => $e->name, 'description' => $e->description,
+            'startDate' => str_replace(' ', 'T', $e->startsAt),
+            'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
+            'organizer' => ['@type' => 'Organization', 'name' => $identity->name],
+        ];
+        if ($e->endsAt !== null) {
+            $ld['endDate'] = str_replace(' ', 'T', $e->endsAt);
+        }
+        if ($e->place !== null && $e->place !== '') {
+            $ld['location'] = ['@type' => 'Place', 'name' => $e->place];
+        }
+
+        return $this->shell($e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, '../../', '', $body, $site, $action, $nav, $identity, self::jsonLd($ld));
+    }
+
+    /**
+     * @param  array<mixed>  $site
+     * @param  array<mixed>|null  $action
+     * @param  list<array{slug: string, title: string}>  $nav
+     */
+    private function coursePage(PublicCourse $c, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    {
+        $body = '<article class="section"><div class="wrap"><h1>'.self::e($c->name).'</h1>'
+            .'<p class="lead">'.self::e(self::schedule($c->schedule)).($c->place !== null && $c->place !== '' ? ' · '.self::e($c->place) : '').'</p>'
+            .'<p>'.self::e(self::price($c->feeCents)).($c->seatsFree !== null ? ' · '.self::e(self::seats($c->seatsFree)) : '').'</p>'
+            .self::paragraphs($c->description)
+            .($c->posterUrl !== null ? '<img src="'.self::e($c->posterUrl).'" alt="Locandina: '.self::e($c->name).'">' : '')
+            .'</div></article>';
+
+        return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity);
     }
 
     /**
@@ -60,24 +118,35 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function page(array $page, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    private function page(array $page, array $site, ?array $action, array $nav, SiteIdentity $identity, SiteContent $content): string
     {
         $slug = self::str($page, 'slug');
         $siteName = self::str($site, 'name');
         $title = self::str($page, 'title');
         $description = self::str($page, 'description') !== '' ? self::str($page, 'description') : self::str($site, 'tagline');
         $fullTitle = $slug === 'home' ? $siteName : "$title — $siteName";
-        $depth = $slug === 'home' ? '' : '../';
-
-        $menu = '';
-        foreach ($nav as $item) {
-            $current = $item['slug'] === $slug ? ' aria-current="page"' : '';
-            $menu .= '<a href="'.self::e(self::pageHref($item['slug'])).'"'.$current.'>'.self::e($item['title']).'</a>';
-        }
-
         $body = '';
         foreach (self::list($page, 'sections') as $section) {
-            $body .= $this->section($section);
+            $body .= $this->section($section, $content);
+        }
+
+        return $this->shell($fullTitle, $description, $slug === 'home' ? '' : '../', $slug, $body, $site, $action, $nav, $identity);
+    }
+
+    /**
+     * La cornice di ogni pagina: intestazione, menu, piè di pagina con i dati legali, pulsante d'azione fisso.
+     *
+     * @param  array<mixed>  $site
+     * @param  array<mixed>|null  $action
+     * @param  list<array{slug: string, title: string}>  $nav
+     */
+    private function shell(string $fullTitle, string $description, string $depth, string $currentSlug, string $body, array $site, ?array $action, array $nav, SiteIdentity $identity, string $head = ''): string
+    {
+        $siteName = self::str($site, 'name');
+        $menu = '';
+        foreach ($nav as $item) {
+            $current = $item['slug'] === $currentSlug ? ' aria-current="page"' : '';
+            $menu .= '<a href="'.self::e(self::pageHref($item['slug'])).'"'.$current.'>'.self::e($item['title']).'</a>';
         }
 
         $actionHtml = '';
@@ -90,6 +159,7 @@ final class SiteGenerator
             .'<title>'.self::e($fullTitle).'</title>'
             .'<meta name="description" content="'.self::e($description).'">'
             .'<link rel="stylesheet" href="'.$depth.'assets/theme.css"><link rel="stylesheet" href="'.$depth.'assets/site.css">'
+            .$head
             .'</head><body><a class="skip" href="#contenuto">Vai al contenuto</a>'
             .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
             .'<nav class="nav" aria-label="Menu principale">'.$menu.'</nav></div></header>'
@@ -98,7 +168,7 @@ final class SiteGenerator
     }
 
     /** @param  array<mixed>  $section */
-    private function section(array $section): string
+    private function section(array $section, SiteContent $content): string
     {
         $type = SectionType::from(self::str($section, 'type'));
         $variant = isset($section['variant']) && is_int($section['variant']) ? $section['variant'] : 1;
@@ -128,11 +198,105 @@ final class SiteGenerator
             SectionType::Community => $this->heading($props).self::paragraphs(self::str($props, 'body'))
                 .'<ul class="links">'.$this->each($props, fn (array $i): string => '<li><a class="btn" '.self::href(self::str($i, 'link')).'>'
                     .self::e(self::str($i, 'label')).'</a></li>').'</ul>',
+            SectionType::Events => $this->events($props, $variant, $content),
+            SectionType::Courses => $this->courses($props, $content),
             SectionType::Cta => $this->heading($props).self::paragraphs(self::str($props, 'body'))
                 .'<p><a class="btn" '.self::href(self::str($props, 'link')).'>'.self::e(self::str($props, 'label')).'</a></p>',
         };
 
         return $open.$inner.'</div></section>';
+    }
+
+    /**
+     * Eventi del gestionale: schede (variante 1) o calendario in elenco (variante 2).
+     *
+     * @param  array<mixed>  $props
+     */
+    private function events(array $props, int $variant, SiteContent $content): string
+    {
+        $limit = (int) (self::str($props, 'limit') !== '' ? self::str($props, 'limit') : '6');
+        $out = $this->heading($props).self::paragraphs(self::str($props, 'intro'));
+        $events = array_slice($content->events, 0, $limit);
+        if ($events === []) {
+            return $out.'<p>Nessun evento in programma al momento.</p>';
+        }
+        $out .= '<ul class="cards v'.$variant.'">';
+        foreach ($events as $e) {
+            $out .= '<li>'.($variant === 1 && $e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'" loading="lazy">' : '')
+                .'<h3><a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'/">'.self::e($e->name).'</a></h3>'
+                .'<p>'.self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</p>'
+                .'<p>'.self::e(self::price($e->feeCents)).'</p></li>';
+        }
+
+        return $out.'</ul>';
+    }
+
+    /**
+     * Corsi del gestionale con i loro orari.
+     *
+     * @param  array<mixed>  $props
+     */
+    private function courses(array $props, SiteContent $content): string
+    {
+        $out = $this->heading($props).self::paragraphs(self::str($props, 'intro'));
+        if ($content->courses === []) {
+            return $out.'<p>I corsi saranno pubblicati a breve.</p>';
+        }
+        $out .= '<ul class="cards">';
+        foreach ($content->courses as $c) {
+            $out .= '<li><h3><a href="/corsi/'.self::e(self::slugFor($c->name, $c->id)).'/">'.self::e($c->name).'</a></h3>'
+                .'<p>'.self::e(self::schedule($c->schedule)).($c->place !== null && $c->place !== '' ? ' · '.self::e($c->place) : '').'</p>'
+                .(($props['show_prices'] ?? false) === true ? '<p>'.self::e(self::price($c->feeCents)).'</p>' : '').'</li>';
+        }
+
+        return $out.'</ul>';
+    }
+
+    /** Indirizzo stabile di una pagina: il nome più le prime cifre dell'identificativo. */
+    private static function slugFor(string $name, string $id): string
+    {
+        $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(Str::ascii($name))), '-');
+
+        return ($base !== '' ? substr($base, 0, 50).'-' : '').substr(str_replace('-', '', $id), 0, 8);
+    }
+
+    /** «5 dicembre 2026, ore 18:30» da «Y-m-d H:i». */
+    private static function when(string $startsAt): string
+    {
+        $months = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/', $startsAt, $m) !== 1) {
+            return $startsAt;
+        }
+
+        return ((int) $m[3]).' '.$months[((int) $m[2]) - 1].' '.$m[1].', ore '.$m[4];
+    }
+
+    private static function price(int $cents): string
+    {
+        return $cents === 0 ? 'Gratuito' : number_format($cents / 100, 2, ',', '.').' €';
+    }
+
+    private static function seats(int $free): string
+    {
+        return $free <= 0 ? 'Posti esauriti' : ($free === 1 ? '1 posto disponibile' : "$free posti disponibili");
+    }
+
+    /** @param  list<array{weekday: int, from: string, to: string}>  $schedule */
+    private static function schedule(array $schedule): string
+    {
+        $days = [1 => 'Lunedì', 2 => 'Martedì', 3 => 'Mercoledì', 4 => 'Giovedì', 5 => 'Venerdì', 6 => 'Sabato', 7 => 'Domenica'];
+        $parts = [];
+        foreach ($schedule as $s) {
+            $parts[] = ($days[$s['weekday']] ?? '').' '.$s['from'].'–'.$s['to'];
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private static function jsonLd(array $data): string
+    {
+        return '<script type="application/ld+json">'.json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).'</script>';
     }
 
     /** @param  array<mixed>  $props */
