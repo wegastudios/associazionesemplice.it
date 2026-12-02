@@ -32,7 +32,8 @@ Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/
 
 | Funzione | Pacchetto | Note |
 |---|---|---|
-| `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | poi anche preventivo e report di gestione |
+| `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | |
+| `budget` | `treasury` (Tesoreria) | bilancio preventivo e report di gestione (`SAAS_BUDGET`, spenti); dati in `app.budgets`, ritiro con `BudgetAddOnData` |
 | `fund_watch` | `fiscal` (Fiscale) | poi anche IVA completa, 5 per mille, L.398 |
 | `credits` | — | AssoCrediti resta come prima: Media e Grande con l'area soci (`CreditService`) |
 | le altre | — | nella base |
