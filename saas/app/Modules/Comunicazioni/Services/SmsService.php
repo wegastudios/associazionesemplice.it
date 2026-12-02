@@ -251,6 +251,37 @@ final class SmsService
         $this->refresh($broadcastId);
     }
 
+    /**
+     * Le impostazioni per la pagina: mai le chiavi, solo se ci sono.
+     *
+     * @return array{provider: string|null, sender: string, keys: array<string, bool>, ready: bool}
+     */
+    public function settingsView(): array
+    {
+        $s = CommunicationSettings::query()->first();
+        $cfg = $s?->sms_config ?? [];
+        $keys = [];
+        foreach (self::PROVIDERS as $class) {
+            foreach (array_keys($class::fields()) as $key) {
+                $keys[$key] = ($cfg[$key] ?? '') !== '';
+            }
+        }
+
+        return ['provider' => $s?->sms_provider, 'sender' => $s?->sms_sender ?? '', 'keys' => $keys, 'ready' => $this->gateway() !== null];
+    }
+
+    /**
+     * Prova di collegamento con il fornitore scelto: non manda messaggi.
+     *
+     * @return array{ok: bool, message: string, credits: string|null}
+     */
+    public function check(): array
+    {
+        $gateway = $this->gateway();
+
+        return $gateway === null ? ['ok' => false, 'message' => 'Scegli il fornitore e inserisci le sue chiavi.', 'credits' => null] : $gateway->check();
+    }
+
     /** @return int pezzi di SMS partiti dall'inizio del mese corrente: il consumo */
     public function partsThisMonth(): int
     {
