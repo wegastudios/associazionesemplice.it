@@ -30,7 +30,7 @@ final class BodyCard extends OrgModel
     protected $table = 'app.sport_cards';
 
     /** @var list<string> */
-    protected $fillable = ['person_id', 'body', 'body_label', 'card_number', 'card_type', 'season', 'issued_on', 'expires_on', 'cost_cents'];
+    protected $fillable = ['person_id', 'body', 'body_label', 'card_number', 'card_type', 'season', 'issued_on', 'expires_on', 'cost_cents', 'deleted_at'];
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -28,7 +28,7 @@ final class Affiliation extends OrgModel
     protected $table = 'app.sport_affiliations';
 
     /** @var list<string> */
-    protected $fillable = ['body', 'body_label', 'code', 'disciplines', 'season', 'expires_on', 'cost_cents'];
+    protected $fillable = ['body', 'body_label', 'code', 'disciplines', 'season', 'expires_on', 'cost_cents', 'deleted_at'];
 
     /** @return array<string, string> */
     protected function casts(): array
