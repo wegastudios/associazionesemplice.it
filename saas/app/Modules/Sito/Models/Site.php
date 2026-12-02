@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sito\Models;
+
+use App\Modules\Core\Contracts\OrgModel;
+use Carbon\CarbonImmutable;
+
+/**
+ * Un sito dell'associazione (ogni sito è un add-on): indirizzo di terzo livello, profilo di partenza, specifica in
+ * lavorazione e versione pubblicata.
+ *
+ * @property string $id
+ * @property string $label
+ * @property string $subdomain
+ * @property CarbonImmutable|null $subdomain_changed_at
+ * @property string|null $custom_domain dominio proprio (uno per sito)
+ * @property string $profile aps|asd|odv
+ * @property string $status draft|published|offline
+ * @property array<string, mixed>|null $draft_spec
+ * @property string|null $published_version_id
+ * @property CarbonImmutable $created_at
+ */
+final class Site extends OrgModel
+{
+    protected $table = 'sites.sites';
+
+    /** @var list<string> */
+    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'published_version_id'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'draft_spec' => 'array',
+            'subdomain_changed_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+        ];
+    }
+}
