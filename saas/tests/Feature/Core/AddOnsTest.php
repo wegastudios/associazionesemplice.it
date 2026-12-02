@@ -73,11 +73,38 @@ it('una funzione senza pacchetto segue solo il suo interruttore, come prima', fu
     $alfa = $this->createOrg('Polisportiva Alfa');
     fakePackages([$alfa->id => []]);
 
-    config(['saas.funds.enabled' => true]);
-    expect(Feature::Funds->package())->toBeNull()
-        ->and(addOns()->enabled(Feature::Funds, $alfa->id))->toBeTrue();
-    config(['saas.funds.enabled' => false]);
+    config(['saas.ledger_attachments.enabled' => true]);
+    expect(Feature::LedgerAttachments->package())->toBeNull()
+        ->and(addOns()->enabled(Feature::LedgerAttachments, $alfa->id))->toBeTrue();
+    config(['saas.ledger_attachments.enabled' => false]);
+    expect(addOns()->enabled(Feature::LedgerAttachments, $alfa->id))->toBeFalse();
+});
+
+it('fondi e rimborsi ai volontari vanno con la Tesoreria, le spese ai fondi con il Fiscale', function (): void {
+    $alfa = $this->createOrg('Polisportiva Alfa');
+    config(['saas.funds.enabled' => true, 'saas.volunteer_refunds.enabled' => true, 'saas.fund_watch.enabled' => true]);
+
+    fakePackages([$alfa->id => ['treasury']]);
+    expect(addOns()->enabled(Feature::Funds, $alfa->id))->toBeTrue()
+        ->and(addOns()->enabled(Feature::VolunteerRefunds, $alfa->id))->toBeTrue()
+        ->and(addOns()->enabled(Feature::FundWatch, $alfa->id))->toBeFalse();
+
+    fakePackages([$alfa->id => ['treasury', 'fiscal']]);
+    expect(addOns()->enabled(Feature::FundWatch, $alfa->id))->toBeTrue();
+
+    fakePackages([$alfa->id => []]);
     expect(addOns()->enabled(Feature::Funds, $alfa->id))->toBeFalse();
+});
+
+it('un\'associazione senza abbonamento dal portale segue solo gli interruttori', function (): void {
+    $alfa = $this->createOrg('Polisportiva Alfa');
+    config(['saas.funds.enabled' => true, 'saas.sport.enabled' => true]);
+    app()->forgetScopedInstances();
+
+    // Diritti veri dal database: nessun abbonamento ricevuto (rev 0).
+    expect(app(Entitlements::class)->for($alfa->id)->rev)->toBe(0)
+        ->and(addOns()->enabled(Feature::Funds, $alfa->id))->toBeTrue()
+        ->and(addOns()->enabled(Feature::Sport, $alfa->id))->toBeTrue();
 });
 
 it('ogni add-on in costruzione ha il suo pacchetto e parte spento', function (): void {

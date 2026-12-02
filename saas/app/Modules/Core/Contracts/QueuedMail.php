@@ -101,7 +101,7 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
 
     public function handle(): void
     {
-        if ($this->feature !== null && $this->featureOrg !== null && ! app(Features::class)->enabled($this->feature, $this->featureOrg)) {
+        if ($this->feature !== null && $this->featureOrg !== null && ! app(AddOns::class)->enabled($this->feature, $this->featureOrg)) {
             return;
         }
         if ($this->mailable !== null && $this->to !== null) {

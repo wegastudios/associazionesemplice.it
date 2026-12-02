@@ -9,10 +9,10 @@ use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonExceptionService;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CourseCoins;
 use App\Modules\Crediti\Contracts\Credits;
@@ -32,7 +32,7 @@ final readonly class DemoLessonsAndFunds implements DemoSeeder
         private Ledger $ledger,
         private DatabaseManager $db,
         private OrgContext $context,
-        private Features $features,
+        private AddOns $features,
     ) {}
 
     public function order(): int

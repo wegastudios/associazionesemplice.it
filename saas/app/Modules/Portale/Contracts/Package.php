@@ -17,4 +17,10 @@ enum Package: string
     case AdvancedAccounting = 'advanced_accounting';
     case AssociationLife = 'association_life';
     case Sport = 'sport';
+
+    // Add-on delle funzioni che c'erano già (piano add-on del 2/12/2026, proposte approvate dal titolare):
+    // Tesoreria = fondi e rimborsi ai volontari (poi preventivo e report di gestione); Fiscale = la parte fiscale
+    // (spese ai fondi e quadratura, poi IVA, 5 per mille, L.398).
+    case Treasury = 'treasury';
+    case Fiscal = 'fiscal';
 }

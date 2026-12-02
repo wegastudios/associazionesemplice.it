@@ -9,7 +9,6 @@ use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContacts;
@@ -62,7 +61,7 @@ final class HandleInertiaRequests extends Middleware
                     // Moneta interna: il nome plurale per la voce di menu, o null se la funzione è spenta.
                     'coins' => app(OrgContext::class)->current() !== null && app(Credits::class)->enabled() ? app(Credits::class)->coinName()->plural : null,
                     // Rimborsi ai volontari (E8): la voce di menu solo con l'interruttore acceso per questa associazione.
-                    'volunteer_refunds' => app(Features::class)->enabled(Feature::VolunteerRefunds, $operator->orgId),
+                    'volunteer_refunds' => app(AddOns::class)->enabled(Feature::VolunteerRefunds, $operator->orgId),
                     // Le funzioni accese per questa associazione (interruttori per associazione), per le voci che ne dipendono.
                     // Con gli add-on: accese E comprate (AddOns); per le funzioni senza pacchetto vale solo l'interruttore.
                     'features' => array_values(array_map(static fn (Feature $f): string => $f->value,

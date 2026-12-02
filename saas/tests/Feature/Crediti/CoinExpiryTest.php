@@ -40,7 +40,7 @@ beforeEach(function (): void {
     {
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null);
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'treasury' => [], 'fiscal' => []], null);
         }
     });
     $this->org = $this->createOrg('Circolo Sigma');

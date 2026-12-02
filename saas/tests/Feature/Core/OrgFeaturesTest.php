@@ -155,7 +155,7 @@ it('«accesa anche fuori piano» supera il controllo del piano solo per quell\'a
     {
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null, null, 'piccola');
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'treasury' => [], 'fiscal' => []], null, null, 'piccola');
         }
     });
     $alfa = $this->createOrg('Polisportiva Alfa');

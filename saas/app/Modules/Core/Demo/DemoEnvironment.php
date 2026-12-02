@@ -164,7 +164,7 @@ final readonly class DemoEnvironment
         $claims = [
             'sub' => $orgId, 'ref' => 'demo', 'rev' => 1, 'status' => 'active', 'until' => '2099-12-31', 'trial_ends' => null,
             'members' => $members, 'operators' => 20, 'storage_gb' => 1, 'partner' => null,
-            'packages' => ['member_area' => [], 'resources' => $kinds, 'site' => [], 'communications' => [], 'advanced_accounting' => [], 'association_life' => [], 'sport' => [], 'einvoice' => ['yearly' => 1000]],
+            'packages' => ['member_area' => [], 'resources' => $kinds, 'site' => [], 'communications' => [], 'advanced_accounting' => [], 'association_life' => [], 'sport' => [], 'einvoice' => ['yearly' => 1000], 'treasury' => [], 'fiscal' => []],
         ];
         $this->db->connection('pgsql')->table('core.org_entitlements')->upsert([[
             'org_id' => $orgId, 'rev' => 1, 'status' => 'active', 'until' => '2099-12-31',
