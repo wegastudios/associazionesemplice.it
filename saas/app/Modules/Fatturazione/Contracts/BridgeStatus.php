@@ -10,5 +10,6 @@ final readonly class BridgeStatus
     public function __construct(
         public SdiState $state,
         public ?string $notice = null,
+        public ?string $updatedAt = null,
     ) {}
 }

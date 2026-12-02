@@ -66,14 +66,14 @@ final class QuotaService implements EInvoiceUsage
         }
     }
 
-    /** Segna una fattura come inviata: consuma una unità della quota (una sola volta per fattura). */
-    public function recordSent(EInvoice $invoice): void
+    /** Segna una fattura come inviata: consuma una unità della quota dell'anno in cui parte (una sola volta per fattura). */
+    public function recordSent(EInvoice $invoice, ?int $year = null): void
     {
         $exists = EInvoiceEntry::query()->where('kind', 'sent')->where('einvoice_id', $invoice->id)->exists();
         if ($exists) {
             return;
         }
-        EInvoiceEntry::create(['year' => $invoice->year, 'kind' => 'sent', 'delta' => -1, 'einvoice_id' => $invoice->id]);
+        EInvoiceEntry::create(['year' => $year ?? $invoice->year, 'kind' => 'sent', 'delta' => -1, 'einvoice_id' => $invoice->id]);
     }
 
     public function addTopup(int $year, int $count): void

@@ -132,7 +132,7 @@ it('il contatore per il portale conta le inviate dell\'anno, senza le scartate',
 it('il ponte finto simula invio, notifiche, rifiuti e fatture passive', function (): void {
     $bridge = app(SdiBridge::class);
     expect($bridge)->toBeInstanceOf(FakeSdiBridge::class);
-    $id = $bridge->send($this->orgA->id, 'IT12345678903_00001.xml', '<x/>');
+    $id = $bridge->send($this->orgA->id, 'ref-1', 'IT12345678903_00001.xml', '<x/>');
     expect($bridge->status($this->orgA->id, $id)->state)->toBe(SdiState::Queued);
     $bridge->simulate($id, SdiState::Rejected, '00305: IdFiscaleIVA non valido');
     $st = $bridge->status($this->orgA->id, $id);
@@ -141,7 +141,7 @@ it('il ponte finto simula invio, notifiche, rifiuti e fatture passive', function
     // Un'altra associazione non vede l'invio.
     expect(fn () => $bridge->status($this->orgB->id, $id))->toThrow(SdiBridgeError::class);
     $bridge->failNext('Ponte non raggiungibile.');
-    expect(fn () => $bridge->send($this->orgA->id, 'a.xml', '<x/>'))->toThrow(SdiBridgeError::class, 'Ponte non raggiungibile.');
+    expect(fn () => $bridge->send($this->orgA->id, 'ref-2', 'a.xml', '<x/>'))->toThrow(SdiBridgeError::class, 'Ponte non raggiungibile.');
 
     $bridge->receive($this->orgA->id, new IncomingInvoice('p1', 'IT01_1.xml', '<a/>'));
     $bridge->receive($this->orgA->id, new IncomingInvoice('p2', 'IT01_2.xml', '<b/>'));
