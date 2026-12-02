@@ -19,9 +19,12 @@ Sub-account cPanel del reseller (produzione `associazionesemplice`, staging a pa
 
 - **Cartella pubblica** del sottodominio `app.associazionesemplice.it` (cPanel → Domini): `saas/current/public`.
   Tutto il resto è fuori dal web.
-- **Area soci** (pacchetto Area soci): `https://<slug>.associazionesemplice.it/area`. Serve un **sottodominio jolly**
-  `*.associazionesemplice.it` con la stessa cartella pubblica `saas/current/public` e il certificato jolly (AutoSSL
-  con validazione DNS), e nel `.env` `SAAS_MEMBERS_DOMAIN=associazionesemplice.it` (è anche il valore predefinito).
+- **Area soci** (pacchetto Area soci): `https://<slug>.associazionesemplice.it/area`. In produzione c'è il
+  **sottodominio jolly** `*.associazionesemplice.it` (dal 2/12/2026, azione di manutenzione `jolly-area-soci`) sulla
+  stessa cartella pubblica `saas/current/public`, con il certificato jolly Let's Encrypt che AutoSSL rinnova da solo
+  (validazione DNS: la zona è nel cPanel dell'hosting). Nessun passo per cliente: lo slug dato alla creazione basta.
+  I sottodomini espliciti (www, app, supporto, demo, demosaas, mail, webmail, cpanel…) vincono sul jolly e sono tra i
+  nomi riservati. Nel `.env` `SAAS_MEMBERS_DOMAIN=associazionesemplice.it` (è anche il valore predefinito).
   I nomi riservati (`app`, `www`, `portale`…) non diventano mai associazioni; un sottodominio senza associazione
   attiva con il pacchetto risponde 404. Le email di accesso dei soci partono con la posta della piattaforma.
 - **Cron**, una sola riga (la aggiunge il rilascio):
