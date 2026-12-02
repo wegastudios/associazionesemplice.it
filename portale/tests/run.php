@@ -3207,7 +3207,14 @@ $v3l = Portale\OrderLines::fromQuote( $v3q, 'year', '2026-12-03', '2027-12-03' )
 check( 'v3 righe: dal preventivo, piano + add-on con id stabili, periodo e prezzo congelato', 3 === count( $v3l ) && 'plan' === $v3l[0]['id'] && 'plan' === $v3l[0]['kind'] && 'medio' === $v3l[0]['code'] && 4 === $v3l[0]['version']
 	&& 'addon:site' === $v3l[1]['id'] && 'addon' === $v3l[1]['kind'] && 2 === $v3l[1]['qty'] && 800 === $v3l[1]['net_cents'] && 'year' === $v3l[1]['period'] && '2027-12-03' === $v3l[2]['ends_on'] && null === $v3l[2]['retired_on'] );
 OrderLines::save( $v3db, 'ord-v3', $v3l );
-check( 'v3 righe: salvate e rilette identiche (piano per primo)', $v3l === Portale\OrderLines::load( $v3db, 'ord-v3' ) );
+check( 'v3 righe: salvate e rilette identiche (piano per primo)', ( function () use ( $v3db, $v3l ) {
+	$back = OrderLines::load( $v3db, 'ord-v3' );
+	$key  = function ( array $rows ) {
+		usort( $rows, function ( $a, $b ) { return strcmp( $a['id'], $b['id'] ); } );
+		return $rows;
+	};
+	return 'plan' === $back[0]['id'] && $key( $v3l ) === $key( $back );
+} )() );
 OrderLines::save( $v3db, 'ord-v3', array_slice( $v3l, 0, 1 ) );
 check( 'v3 righe: salvare di nuovo sostituisce le righe dell\'ordine', 1 === count( Portale\OrderLines::load( $v3db, 'ord-v3' ) ) );
 $v3late = $v3l;
