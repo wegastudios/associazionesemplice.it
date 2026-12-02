@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -92,6 +92,7 @@ newfile() { # prefisso: crea il file vuoto (600) e ne stampa il percorso
 prune_files() { # prefisso: tiene i 5 file più recenti
   ls -1t "$BASE"/shared/"$1"-*.txt 2>/dev/null | tail -n +6 | while read -r old; do rm -f "$old"; done
 }
+FEATURES_ON="SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_PERSON_DELETE"
 onoff() { case "$1" in 1|true|on|yes) echo acceso ;; "") echo "non impostato" ;; *) echo spento ;; esac; }
 
 # --- stato delle variabili: inizio (testata in saas/tests/shell/ops-variabili.sh) ---
@@ -1034,6 +1035,29 @@ case "$ACTION" in
     for v in SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_FUND_WATCH SAAS_PERSON_DELETE; do set_var "$v" false; done
     refresh
     echo "demo-spegni-funzioni: eseguita."
+    ;;
+  accendi-funzioni)
+    # Solo produzione, su ordine del titolare (2/12/2026, «accendi»): accende per tutte le associazioni il valore di partenza
+    # di 7 funzioni. AssoCrediti resta solo per chi ha l'area soci nei piani Media e Grande (controllo nel codice). Spese ai
+    # fondi e quadratura (SAAS_FUND_WATCH) NON si tocca: scelta di prodotto ancora aperta (Pro Fiscale nel plugin).
+    # Le impostazioni della singola associazione (core.org_features, da «Gestisci SaaS») restano e vincono sul valore di
+    # partenza: nel log solo i conteggi, senza nomi. Si spegne con spegni-funzioni.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    for v in $FEATURES_ON; do set_var "$v" true; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $FEATURES_ON SAAS_FUND_WATCH; do echo "$v: $(onoff "$(get "$v")")"; done
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='foreach (DB::connection("pgsql")->table("core.org_features")->selectRaw("feature, value, count(*) as n")->groupBy("feature", "value")->orderBy("feature")->get() as $r) { echo "impostazione di singola associazione: ", $r->feature, " = ", $r->value, " (", $r->n, ")", PHP_EOL; }' 2>/dev/null) || true
+    echo "accendi-funzioni: eseguita."
+    ;;
+  spegni-funzioni)
+    # Solo produzione: rimette spente tutte le 8 funzioni come valore di partenza (le impostazioni per associazione restano).
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    for v in $FEATURES_ON SAAS_FUND_WATCH; do set_var "$v" false; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $FEATURES_ON SAAS_FUND_WATCH; do echo "$v: $(onoff "$(get "$v")")"; done
+    echo "spegni-funzioni: eseguita."
     ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
