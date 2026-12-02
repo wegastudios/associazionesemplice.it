@@ -50,7 +50,7 @@ Lavori giornalieri: `bin/cron.php` (avvisi di scadenza), installato da `deploy.s
 - Stripe → `https://…/webhook/stripe`: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
 - PayPal → `https://…/webhook/paypal`: `BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`, `BILLING.SUBSCRIPTION.PAYMENT.FAILED`, `BILLING.SUBSCRIPTION.CANCELLED`, `…EXPIRED`, `…SUSPENDED`.
 
-Ogni evento si elabora una volta sola (tabella `events`); se l'elaborazione fallisce risponde 500 e il provider riprova.
+Ogni evento si elabora una volta sola (tabella `events`); se l'elaborazione fallisce risponde 500 e il provider riprova. Mentre un evento è in lavorazione la tabella ha anche la sua riga `run:<id>` con l'ora d'inizio (nessuna colonna in più, nessun permesso in più): si toglie a lavoro finito o al rilascio. Se lavoro e rilascio falliscono, la riga resta: una riconsegna entro 10 minuti riceve 500 (`Db::EVENT_LEASE`), dopo i 10 minuti l'evento si riprende e il lavoro riparte.
 Il rinnovo chiama `POST /licenses/renew` (non si ripete in automatico su errore 5xx: il server aggiungerebbe i giorni due volte; riprova il provider).
 PayPal manda `PAYMENT.SALE.COMPLETED` anche per il primo pagamento: conta come rinnovo solo negli ultimi `renew_window_days` di validità.
 
