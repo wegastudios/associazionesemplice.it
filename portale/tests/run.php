@@ -3199,6 +3199,7 @@ check( 'contatti: oltre il limite per IP → «limite»; un altro IP passa', 'li
 check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativa cita i messaggi e i 24 mesi', in_array( '/contatti', Portale\Seo::EXTRA, true ) && false !== strpos( Portale\Legal::defaults()['privacy'], '«Contatti»' ) && false !== strpos( Portale\Legal::defaults()['privacy'], '24 mesi' ) );
 Mailer::$sender = $ctPrev;
 // --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
+use Portale\OrderLines;
 $v3db = testDb();
 migrated( $v3db );
 $v3q = array( 'plan' => 'medio', 'plan_version' => 4, 'lines' => array( array( 'code' => 'medio', 'qty' => 1, 'net' => 3000 ), array( 'code' => 'site', 'qty' => 2, 'net' => 800 ), array( 'code' => 'einvoice', 'qty' => 1, 'net' => 500 ) ) );
