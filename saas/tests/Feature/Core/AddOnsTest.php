@@ -24,6 +24,9 @@ use Inertia\Testing\AssertableInertia as Assert;
 /** @param  array<string, list<string>>  $packagesByOrg */
 function fakePackages(array $packagesByOrg): void
 {
+    // Prima si dimenticano le copie per richiesta (anche il controllo degli add-on), poi si mette il finto: Entitlements è
+    // «scoped», e dimenticarle dopo toglierebbe anche il finto.
+    app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class($packagesByOrg) implements Entitlements
     {
         /** @param  array<string, list<string>>  $byOrg */
@@ -36,7 +39,6 @@ function fakePackages(array $packagesByOrg): void
             return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, $packages, null, null, 'media');
         }
     });
-    app()->forgetScopedInstances();
 }
 
 function addOns(): AddOns
@@ -99,7 +101,7 @@ it('le rotte con addon:x rispondono 404 senza funzione o senza pacchetto', funct
     $this->actingAs($anna)->get('/gestionale/prova-addon')->assertOk();
 
     config(['saas.sport.enabled' => false]);
-    app()->forgetScopedInstances();
+    fakePackages([$alfa->id => ['sport']]);
     $this->actingAs($anna)->get('/gestionale/prova-addon')->assertNotFound();
 });
 
