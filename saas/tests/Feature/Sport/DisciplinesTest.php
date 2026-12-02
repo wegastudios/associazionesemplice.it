@@ -72,7 +72,7 @@ it('l\'elenco di un\'associazione non si vede nell\'altra', function (): void {
 
 it('il menu mostra la voce Sport solo con l\'add-on', function (): void {
     $this->actingAs($this->anna)->get('/gestionale/soci')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('org.menu.0.href', '/gestionale/sport/discipline'));
+        ->has('org.menu', 3)->where('org.menu.0.href', '/gestionale/sport/affiliazioni'));
     sportPackages([$this->alfa->id => []]);
     $this->actingAs($this->anna)->get('/gestionale/soci')->assertOk()->assertInertia(fn (Assert $page) => $page->where('org.menu', []));
 });

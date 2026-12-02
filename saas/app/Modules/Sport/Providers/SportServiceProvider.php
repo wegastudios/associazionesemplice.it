@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Providers;
 
+use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Soci\Contracts\PersonDeleted;
+use App\Modules\Sport\Export\SportDataExport;
 use App\Modules\Sport\Menu\SportMenu;
+use App\Modules\Sport\Services\AffiliationService;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -17,10 +22,13 @@ final class SportServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([SportMenu::class], MenuSection::TAG);
+        $this->app->tag([SportDataExport::class], DataExport::TAG);
     }
 
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+        // Persona eliminata: le sue tessere degli enti si cancellano.
+        Event::listen(PersonDeleted::class, [AffiliationService::class, 'onPersonDeleted']);
     }
 }
