@@ -3,9 +3,10 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
+import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean,
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null },
 });
 
 const a = props.activity ?? {};
@@ -200,6 +201,8 @@ const label = 'space-y-1 text-sm';
                 <Link v-if="activity && !activity.archived && refunds && canEdit" :href="`/gestionale/attivita/${activity.id}/annulla-attivita`" class="btn btn-danger">Annulla l'attività</Link>
             </div>
         </form>
+
+        <SitoAttivita v-if="activity && site" :activity-id="activity.id" :site="site" />
 
         <p v-if="activity" class="mt-4 flex flex-wrap gap-4 text-sm">
             <Link :href="`/gestionale/attivita/${activity.id}/presenze`" class="font-semibold text-accent hover:underline">Registro presenze</Link>
