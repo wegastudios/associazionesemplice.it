@@ -111,7 +111,7 @@ prima dell'invio si evita di pagare la validazione dell'intermediario: **circa 0
 
 **Al cliente, a pacchetti**:
 - **50 fatture emesse all'anno incluse** nell'addon; si azzerano a ogni rinnovo;
-- **ricariche** acquistabili quando servono, che **non scadono**;
+- **ricariche** acquistabili quando servono, che seguono l'abbonamento del servizio e, se non usate, **scadono 12 mesi dopo l'acquisto** (risposta dei consulenti, 2/12/2026);
 - consumo e saldo visibili in ogni momento, avvisi all'80% e al 100%;
 - a credito esaurito si blocca solo **l'emissione**: la **ricezione** delle fatture passive non si ferma mai.
 
@@ -297,7 +297,7 @@ dall'una all'altra in qualsiasi momento.
 | Operatore aggiuntivo | 3 €/mese l'uno |
 | Dominio personalizzato (collegamento e certificato; registrazione a carico del cliente) | 3 €/mese |
 | Database dedicato | 25 €/mese |
-| Ricarica fatture elettroniche (non scadono) | 50 fatture 15 € · 200 fatture 40 € |
+| Ricarica fatture elettroniche (scadono 12 mesi dopo l'acquisto) | 50 fatture 15 € · 200 fatture 40 € |
 | SMS | circa 0,10 € l'uno, da tarare sul costo del fornitore |
 | Rigenerazioni del sito oltre quelle incluse | 10 rigenerazioni 5 € |
 | Spazio file oltre quello incluso | 10 GB 3 €/mese |

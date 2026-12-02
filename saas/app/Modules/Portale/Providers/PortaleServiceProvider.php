@@ -16,6 +16,7 @@ use App\Modules\Portale\Console\VerifyDomainsCommand;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\LifecyclePolicy;
 use App\Modules\Portale\Contracts\PortalNotifier;
+use App\Modules\Portale\Contracts\PortalSigner;
 use App\Modules\Portale\Contracts\StaffAccess;
 use App\Modules\Portale\Entitlements\AddOnGate;
 use App\Modules\Portale\Entitlements\CatalogLifecyclePolicy;
@@ -25,6 +26,7 @@ use App\Modules\Portale\Entitlements\SystemDns;
 use App\Modules\Portale\Http\Middleware\RequireAddOn;
 use App\Modules\Portale\Http\Middleware\RequireFullAccount;
 use App\Modules\Portale\Http\Middleware\RequirePackage;
+use App\Modules\Portale\Jwt\ConfigPortalSigner;
 use App\Modules\Portale\Notifications\PortalNotifications;
 use App\Modules\Portale\Staff\PortalStaffAccess;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -47,6 +49,7 @@ final class PortaleServiceProvider extends ServiceProvider
         $this->app->scoped(AddOns::class, AddOnGate::class);
         $this->app->scoped(LifecyclePolicy::class, CatalogLifecyclePolicy::class);
         $this->app->singleton(PortalNotifier::class, PortalNotifications::class);
+        $this->app->singleton(PortalSigner::class, ConfigPortalSigner::class);
         $this->app->singleton(StaffAccess::class, PortalStaffAccess::class);
         $this->app->singleton(DomainDns::class, SystemDns::class);
     }
