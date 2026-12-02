@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Menu;
+
+use App\Modules\Core\Contracts\Ability;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\MenuLink;
+use App\Modules\Core\Contracts\MenuSection;
+
+/** Le voci di menu dell'add-on Fiscale, nel gruppo «Cassa e conti». */
+final readonly class FiscalMenu implements MenuSection
+{
+    public function links(): array
+    {
+        return [
+            new MenuLink('Cassa e conti', '/gestionale/cinque-per-mille', '5 per mille', 'Receipt', Ability::ViewAccounting, Feature::FivePerMille),
+        ];
+    }
+}
