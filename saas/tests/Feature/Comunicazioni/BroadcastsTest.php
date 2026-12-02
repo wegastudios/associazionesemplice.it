@@ -35,7 +35,7 @@ it('crea la comunicazione con una email per persona, senza doppioni né chi non 
         Person::create(['first_name' => 'Gino', 'last_name' => 'Bianchi']); // senza email
         $s = app(BroadcastService::class);
 
-        $id = $s->create("Assemblea\ndel 12", "Ciao {nome}, ti aspettiamo.", 'all');
+        $id = $s->create("Assemblea\ndel 12", 'Ciao {nome}, ti aspettiamo.', 'all');
         $b = Broadcast::query()->findOrFail($id);
 
         expect($b->subject)->toBe('Assemblea del 12')
