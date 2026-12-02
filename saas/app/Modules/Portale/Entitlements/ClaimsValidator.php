@@ -88,8 +88,9 @@ final class ClaimsValidator
             Package::Resources => self::RESOURCE_KINDS,
             Package::EInvoice => ['yearly'],
             Package::CustomDomain => ['domain'],
-            // Sito (decisione del titolare 2/12/2026): quanti siti, e per ogni sito i tetti di pagine e di spazio.
-            Package::Site => ['sites', 'pages', 'storage_mb'],
+            // Sito (decisioni del titolare 2/12/2026): quanti siti e il tetto di pagine per sito. Lo spazio no: è unico e
+            // condiviso da tutta l'associazione (storage_gb), e lo spazio in più si compra a parte.
+            Package::Site => ['sites', 'pages'],
             default => [],
         };
         foreach (array_keys($limits) as $key) {
