@@ -156,7 +156,7 @@ it('oltre la quota l\'invio si blocca con l\'invito alla ricarica, e con la rica
         $svc->send($ids[1]);
         expect(fn () => $svc->send($ids[2]))->toThrow(QuotaExceeded::class, 'ricarica');
         expect(EInvoice::query()->findOrFail($ids[2])->status)->toBe('issued');
-        app(QuotaService::class)->addTopup($this->year, 5);
+        app(QuotaService::class)->addTopup(5);
         expect($svc->send($ids[2])->status)->toBe('queued');
     });
 });
