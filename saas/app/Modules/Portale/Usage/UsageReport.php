@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Portale\Usage;
 
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Portale\Jwt\EdDsaJwt;
 use App\Modules\Portale\PortalConfig;
 use App\Modules\Soci\Contracts\Members;
@@ -27,6 +28,7 @@ final readonly class UsageReport
         private PortalConfig $config,
         private Factory $http,
         private Members $members,
+        private EInvoiceUsage $einvoices,
     ) {}
 
     /** @return list<array{org_id: string, ref: string, members: int, operators: int, einvoices_year: int}> */
@@ -47,7 +49,8 @@ final readonly class UsageReport
                 'ref' => $org->portal_ref,
                 'members' => $members,
                 'operators' => $this->db->connection('pgsql')->table('core.org_users')->where('org_id', $org->id)->count(),
-                'einvoices_year' => 0,
+                // Fatture elettroniche inviate nell'anno solare (le scartate non contano): dal modulo Fatturazione.
+                'einvoices_year' => $this->einvoices->sentThisYear($org->id),
             ];
         }
 
