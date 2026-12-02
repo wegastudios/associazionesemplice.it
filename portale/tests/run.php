@@ -2105,8 +2105,22 @@ $onceEv->setAccessible( true );
 $evRan = false;
 check( 'webhook: se l\'evento non si può registrare risponde 500 e non fa il lavoro', 500 === $onceEv->invoke( $whEv, 'stripe', 'evt_y', function () use ( &$evRan ) { $evRan = true; } ) && ! $evRan );
 $whOk = new Portale\Webhooks( $evDb, new Billing( $evDb, new WegaClient( 'https://license.test/api/v1', 't' ) ) );
+$evDb->completeEvent( 'stripe', 'evt_1' ); // il lavoro dell'evento ritirato sopra è finito
 check( 'webhook: duplicato → 200 senza rifare il lavoro; lavoro fallito → 500 e l\'evento torna ritirabile', 200 === $onceEv->invoke( $whOk, 'stripe', 'evt_1', function () { throw new RuntimeException( 'non deve partire' ); } )
 	&& 500 === $onceEv->invoke( $whOk, 'stripe', 'evt_z', function () { throw new RuntimeException( 'x' ); } ) && $evDb->claimEvent( 'stripe', 'evt_z' ) );
+// Eventi «in corso» con scadenza: un lavoro iniziato e mai chiuso non blocca l'evento per sempre.
+$evRows = static function ( Db $d, string $id ): int {
+	return (int) $d->one( 'SELECT COUNT(*) AS n FROM events WHERE provider = ? AND event_id IN (?, ?)', array( 'stripe', $id, 'run:' . $id ) )['n'];
+};
+$evOwn = ownerOf( $evDb );
+check( 'eventi in corso: il lavoro riuscito lascia solo la riga dell\'evento (la riga «in corso» si toglie)', 200 === $onceEv->invoke( $whOk, 'stripe', 'evt_ok', function () {} ) && 1 === $evRows( $evDb, 'evt_ok' ) && ! $evDb->claimEvent( 'stripe', 'evt_ok' ) && ! $evDb->busyClaim() );
+check( 'eventi in corso: una seconda consegna mentre il lavoro è in corso risponde 500 e non lo rifà', $evDb->claimEvent( 'stripe', 'evt_run' ) && ! $evDb->claimEvent( 'stripe', 'evt_run' ) && $evDb->busyClaim() && 500 === $onceEv->invoke( $whOk, 'stripe', 'evt_run', function () use ( &$evRan ) { $evRan = 'rifatto'; } ) && 'rifatto' !== $evRan );
+$evOwn->run( 'UPDATE events SET processed_at = ? WHERE provider = ? AND event_id = ?', array( gmdate( 'Y-m-d H:i:s', time() - Db::EVENT_LEASE - 5 ), 'stripe', 'run:evt_run' ) );
+$evRun = false;
+check( 'eventi in corso: scaduto il tempo la riconsegna riprende l\'evento e il lavoro riparte', 200 === $onceEv->invoke( $whOk, 'stripe', 'evt_run', function () use ( &$evRun ) { $evRun = true; } ) && $evRun && 1 === $evRows( $evDb, 'evt_run' ) );
+check( 'eventi in corso: il rilascio toglie evento e riga «in corso»', $evDb->claimEvent( 'stripe', 'evt_rel' ) && 2 === $evRows( $evDb, 'evt_rel' ) && null === $evDb->releaseEvent( 'stripe', 'evt_rel' ) && 0 === $evRows( $evDb, 'evt_rel' ) );
+$evOwn->run( 'INSERT INTO events (provider, event_id, processed_at) VALUES (?,?,?)', array( 'stripe', 'run:evt_old', gmdate( 'Y-m-d H:i:s', time() - Db::EVENT_LEASE - 5 ) ) );
+check( 'eventi in corso: una riga «in corso» vecchia senza evento non blocca un evento nuovo con lo stesso numero', $evDb->claimEvent( 'stripe', 'evt_old' ) && 2 === $evRows( $evDb, 'evt_old' ) );
 $ratePdo = testDb();
 migrated( $ratePdo );
 // Ora e secondo fissi (il secondo non è multiplo di 16): la pulizia delle ore vecchie, che scatta ogni 16 secondi, non può cancellare il contenitore a metà prova.

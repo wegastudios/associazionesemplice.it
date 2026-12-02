@@ -156,10 +156,12 @@ final class Webhooks {
 			return 500;
 		}
 		if ( ! $claimed ) {
-			return 200;
+			// Ancora in corso (un'altra consegna sta lavorando, o il lavoro è fallito e il rilascio no): errore, così il provider riprova; scaduto il tempo l'evento si riprende.
+			return $this->db->busyClaim() ? 500 : 200;
 		}
 		try {
 			$work();
+			$this->db->completeEvent( $provider, $eventId );
 		} catch ( \Throwable $e ) {
 			error_log( '[portale] webhook ' . $provider . ' ' . $eventId . ': ' . $e->getMessage() );
 			try {

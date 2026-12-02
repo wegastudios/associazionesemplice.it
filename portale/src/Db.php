@@ -290,18 +290,96 @@ final class Db {
 		return $still;
 	}
 
-	/** Segna un evento dei provider come elaborato; false se lo era già (i provider ripetono le consegne). */
+	/** Secondi dopo cui un evento «in corso» (lavoro iniziato e mai chiuso né rilasciato) si considera abbandonato e si può riprendere. */
+	public const EVENT_LEASE = 600;
+
+	/** @var bool vero se l'ultimo claimEvent() non è riuscito perché un altro lavoro sullo stesso evento è ancora in corso */
+	private $claimBusy = false;
+
+	/** Riga «in corso» di un evento: stessa tabella, nome con prefisso, nessuna colonna nuova e nessun permesso in più. */
+	private static function runId( string $eventId ): string {
+		return 'run:' . substr( $eventId, 0, 115 );
+	}
+
+	/**
+	 * Segna un evento dei provider come elaborato; false se lo era già (i provider ripetono le consegne).
+	 * Insieme alla riga dell'evento scrive una riga «in corso» con l'ora d'inizio: si toglie a lavoro finito (completeEvent) o al rilascio.
+	 * Se il lavoro è fallito e anche il rilascio, la riga resta e dopo EVENT_LEASE secondi la riconsegna del provider riprende l'evento;
+	 * prima di allora un evento ancora in corso fa rispondere un errore (busyClaim()), così il provider riprova più tardi.
+	 */
 	public function claimEvent( string $provider, string $eventId ): bool {
+		$this->claimBusy = false;
+		$run             = self::runId( $eventId );
 		try {
 			$this->run( 'INSERT INTO events (provider, event_id, processed_at) VALUES (?,?,?)', array( $provider, $eventId, self::now() ) );
-			return true;
 		} catch ( \PDOException $e ) {
 			if ( self::isDuplicate( $e ) ) {
-				return false;
+				return $this->takeOverStale( $provider, $run );
 			}
 			// Ogni altro errore (permessi, tabella, connessione) NON vuol dire «già elaborato»: si propaga e il chiamante risponde con un errore, così il provider riconsegna.
 			error_log( '[portale] eventi: scrittura non riuscita (SQLSTATE ' . $e->getCode() . ')' );
 			throw $e;
+		}
+		try {
+			// Una riga «in corso» vecchia rimasta senza la riga dell'evento (rilascio a metà) non deve bloccare un evento nuovo.
+			$this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ? AND processed_at < ?', array( $provider, $run, gmdate( 'Y-m-d H:i:s', time() - self::EVENT_LEASE ) ) );
+			$this->run( 'INSERT INTO events (provider, event_id, processed_at) VALUES (?,?,?)', array( $provider, $run, self::now() ) );
+		} catch ( \Throwable $e ) {
+			// Senza la riga «in corso» l'evento resterebbe segnato per sempre se il lavoro fallisse: meglio non cominciare.
+			try {
+				$this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ?', array( $provider, $eventId ) );
+			} catch ( \Throwable $r ) {
+				error_log( '[portale] eventi: riga evento non tolta dopo un errore (' . get_class( $r ) . ')' );
+			}
+			if ( $e instanceof \PDOException && self::isDuplicate( $e ) ) {
+				$this->claimBusy = true;
+				return false;
+			}
+			error_log( '[portale] eventi: scrittura non riuscita (' . get_class( $e ) . ')' );
+			throw $e;
+		}
+		return true;
+	}
+
+	/** L'evento risulta già segnato: riga «in corso» scaduta = lo si riprende (vero); recente = è ancora in corso (falso, busyClaim); assente = è davvero finito (falso). */
+	private function takeOverStale( string $provider, string $run ): bool {
+		$row = $this->one( 'SELECT processed_at FROM events WHERE provider = ? AND event_id = ?', array( $provider, $run ) );
+		if ( ! $row ) {
+			return false;
+		}
+		if ( (string) $row['processed_at'] >= gmdate( 'Y-m-d H:i:s', time() - self::EVENT_LEASE ) ) {
+			$this->claimBusy = true;
+			return false;
+		}
+		error_log( '[portale] eventi: ripreso un evento rimasto in corso da più di ' . self::EVENT_LEASE . ' secondi' );
+		$taken = $this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ? AND processed_at = ?', array( $provider, $run, (string) $row['processed_at'] ) )->rowCount();
+		if ( 1 !== $taken ) {
+			$this->claimBusy = true; // l'ha ripreso un'altra richiesta nello stesso momento
+			return false;
+		}
+		try {
+			$this->run( 'INSERT INTO events (provider, event_id, processed_at) VALUES (?,?,?)', array( $provider, $run, self::now() ) );
+		} catch ( \PDOException $e ) {
+			if ( self::isDuplicate( $e ) ) {
+				$this->claimBusy = true;
+				return false;
+			}
+			throw $e;
+		}
+		return true;
+	}
+
+	/** Vero se l'ultimo claimEvent() è fallito perché l'evento è ancora in corso: il provider deve riprovare, non considerarlo fatto. */
+	public function busyClaim(): bool {
+		return $this->claimBusy;
+	}
+
+	/** Lavoro finito bene: l'evento resta segnato e la riga «in corso» si toglie. Un errore qui non annulla il lavoro già fatto: si scrive nel registro. */
+	public function completeEvent( string $provider, string $eventId ): void {
+		try {
+			$this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ?', array( $provider, self::runId( $eventId ) ) );
+		} catch ( \Throwable $e ) {
+			error_log( '[portale] eventi: riga «in corso» non tolta (' . get_class( $e ) . ')' );
 		}
 	}
 
@@ -321,5 +399,6 @@ final class Db {
 	/** Se l'elaborazione fallisce l'evento va rilasciato, così la riconsegna del provider lo riprova. */
 	public function releaseEvent( string $provider, string $eventId ): void {
 		$this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ?', array( $provider, $eventId ) );
+		$this->run( 'DELETE FROM events WHERE provider = ? AND event_id = ?', array( $provider, self::runId( $eventId ) ) );
 	}
 }
