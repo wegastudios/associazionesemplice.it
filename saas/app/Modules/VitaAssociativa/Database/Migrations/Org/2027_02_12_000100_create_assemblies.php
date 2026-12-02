@@ -107,7 +107,8 @@ return new class extends Migration
                 CHECK (delegator_id <> delegate_id)
             )
         SQL);
-        DB::statement('CREATE INDEX assembly_proxies_delegate ON app.assembly_proxies (org_id, assembly_id, delegate_id)');
+        DB::statement('CREATE INDEX assembly_proxies_delegator ON app.assembly_proxies (org_id, delegator_id)');
+        DB::statement('CREATE INDEX assembly_proxies_delegate ON app.assembly_proxies (org_id, delegate_id)');
         OrgSchema::isolate('app.assembly_proxies');
         OrgSchema::grant('app.assembly_proxies', ['SELECT', 'INSERT', 'DELETE']);
     }
