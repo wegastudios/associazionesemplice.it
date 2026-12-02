@@ -18,24 +18,24 @@ beforeEach(function (): void {
     $this->org = $this->createOrg('Polisportiva Alfa');
 });
 
-function nlFake(array $stubs): void
+function nlsFake(array $stubs): void
 {
     Http::swap(new Illuminate\Http\Client\Factory);
     Http::preventStrayRequests();
     Http::fake($stubs);
 }
 
-function nlSetup(): NewsletterService
+function nlsSetup(): NewsletterService
 {
     $s = app(NewsletterService::class);
     $s->saveSettings('brevo', ['newsletter_brevo_key' => 'chiave-segreta']);
-    nlFake(['*api.brevo.com/v3/contacts/lists?*' => Http::response(['lists' => [['id' => 7, 'name' => 'Soci']]], 200)]);
+    nlsFake(['*api.brevo.com/v3/contacts/lists?*' => Http::response(['lists' => [['id' => 7, 'name' => 'Soci']]], 200)]);
     $s->chooseList('7');
 
     return $s;
 }
 
-function nlPerson(string $first, ?string $email, bool $consent = true): Person
+function nlsPerson(string $first, ?string $email, bool $consent = true): Person
 {
     $p = Person::create(['first_name' => $first, 'last_name' => 'Rossi', 'email' => $email]);
     if ($consent) {
@@ -47,7 +47,7 @@ function nlPerson(string $first, ?string $email, bool $consent = true): Person
 
 it('salva le chiavi cifrate e sceglie solo una lista che esiste nel suo account', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $s = nlSetup();
+        $s = nlsSetup();
         expect($s->gateway())->not->toBeNull()
             ->and($s->settingsView())->toMatchArray(['provider' => 'brevo', 'list' => '7', 'ready' => true])
             ->and(bin2hex((string) stream_get_contents(DB::table('app.communication_settings')->value('newsletter_config_enc'))))->not->toContain(bin2hex('chiave-segreta'));
@@ -58,11 +58,11 @@ it('salva le chiavi cifrate e sceglie solo una lista che esiste nel suo account'
 
 it('iscrive chi ha il consenso e un\'email valida, e non richiama il servizio per chi non è cambiato', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $s = nlSetup();
-        nlPerson('Anna', 'anna@example.test');
-        nlPerson('Gino', null);                          // senza email
-        nlPerson('Pia', 'pia@example.test', consent: false); // senza consenso
-        nlFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
+        $s = nlsSetup();
+        nlsPerson('Anna', 'anna@example.test');
+        nlsPerson('Gino', null);                          // senza email
+        nlsPerson('Pia', 'pia@example.test', consent: false); // senza consenso
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
 
         expect($s->sync('2026-12-02'))->toMatchArray(['subscribed' => 1, 'removed' => 0, 'errors' => 0]);
         expect($s->sync('2026-12-02'))->toMatchArray(['subscribed' => 0, 'kept' => 1]);
@@ -74,9 +74,9 @@ it('iscrive chi ha il consenso e un\'email valida, e non richiama il servizio pe
 
 it('chi revoca il consenso esce dalla lista e il suo indirizzo non resta qui', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $s = nlSetup();
-        $anna = nlPerson('Anna', 'anna@example.test');
-        nlFake(['*api.brevo.com/v3/contacts' => Http::response('', 201), '*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
+        $s = nlsSetup();
+        $anna = nlsPerson('Anna', 'anna@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201), '*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
         $s->sync('2026-12-02');
 
         app(ConsentService::class)->set($anna->id, ConsentChannel::Newsletter, false, ConsentSource::Paper);
@@ -91,9 +91,9 @@ it('chi revoca il consenso esce dalla lista e il suo indirizzo non resta qui', f
 
 it('chi cambia indirizzo esce con il vecchio ed entra con il nuovo', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $s = nlSetup();
-        $anna = nlPerson('Anna', 'anna@example.test');
-        nlFake(['*api.brevo.com/v3/contacts' => Http::response('', 201), '*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
+        $s = nlsSetup();
+        $anna = nlsPerson('Anna', 'anna@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201), '*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
         $s->sync('2026-12-02');
 
         $anna->update(['email' => 'anna.nuova@example.test']);
@@ -105,10 +105,10 @@ it('chi cambia indirizzo esce con il vecchio ed entra con il nuovo', function ()
 
 it('un errore del fornitore su una persona si registra e non ferma le altre; si riprova la notte dopo', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
-        $s = nlSetup();
-        nlPerson('Anna', 'anna@example.test');
-        nlPerson('Gino', 'gino@example.test');
-        nlFake(['*api.brevo.com/v3/contacts' => Http::sequence()->push(['message' => 'Boom'], 500)->push('', 201)->push('', 201)]);
+        $s = nlsSetup();
+        nlsPerson('Anna', 'anna@example.test');
+        nlsPerson('Gino', 'gino@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::sequence()->push(['message' => 'Boom'], 500)->push('', 201)->push('', 201)]);
 
         expect($s->sync('2026-12-02'))->toMatchArray(['subscribed' => 1, 'errors' => 1]);
         expect($s->settingsView()['errors'])->toBe(1);
@@ -120,9 +120,9 @@ it('senza fornitore o lista non fa nulla; cambiando fornitore riparte da zero', 
     $this->orgContext()->run($this->org->id, function (): void {
         $s = app(NewsletterService::class);
         expect($s->sync())->toBeNull();
-        $s = nlSetup();
-        nlPerson('Anna', 'anna@example.test');
-        nlFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
+        $s = nlsSetup();
+        nlsPerson('Anna', 'anna@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
         $s->sync('2026-12-02');
         expect(NewsletterSync::query()->count())->toBe(1);
 
