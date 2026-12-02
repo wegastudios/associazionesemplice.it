@@ -33,6 +33,7 @@ final class Site {
 			'/prezzi'    => 'Il plugin è gratuito; i piani Pro aggiungono pagamenti online, contabilità e parte fiscale. Rinnovo mensile o annuale, si disdice dall\'area riservata.',
 			'/confronto' => 'Funzione per funzione, cosa include la versione gratuita e cosa aggiungono i piani Pro: soci, eventi, cassa, pagamenti online, contabilità e fiscalità.',
 			'/domande'   => 'Le risposte alle domande più comuni su Associazione Semplice: licenza e dominio, passaggio al Pro, rinnovo, pagamenti e cosa succede ai tuoi dati.',
+			'/contatti'  => 'Scrivi ad Associazione Semplice: vendite e piani, supporto, privacy e dati personali. Rispondiamo all\'indirizzo che ci lasci.',
 			'/free'      => 'Ottieni la licenza gratuita di Associazione Semplice: crei il tuo account e accedi al supporto. Non serve la carta di credito.',
 			'/accedi'    => 'Area riservata di Associazione Semplice: chiave di licenza, dominio, pacchetti da scaricare, cambio di piano e disdetta.',
 			'/saas'      => 'Il gestionale SaaS di Associazione Semplice: soci, quote, attività e prima nota dal browser, con l\'area soci su un indirizzo dedicato alla tua associazione.',
