@@ -17,6 +17,14 @@ Con Pro puoi tenere più conti (cassa contanti, banca, carta, Stripe, PayPal…)
 3. Per **chiudere** un conto il saldo deve essere zero: prima sposta i soldi con un giroconto. I conti chiusi non accettano movimenti, ma restano nei rendiconti dei periodi in cui hanno lavorato.
 4. Puoi riaprire un conto chiuso.
 
+## Se un conto va sotto zero
+
+Un conto sotto zero non blocca mai una registrazione: il plugin ti avvisa e basta. Dopo il salvataggio compare un riquadro giallo, che puoi chiudere, con l'importo: «Il conto «X» (-1,00 €) è sotto zero: controlla se manca un incasso.» (con più conti: «I conti … sono sotto zero»). Lo vede chi ha registrato, anche senza il permesso sui saldi.
+
+In **Bacheca** resta una voce per conto: «Il conto «X» è sotto zero — Controlla se manca un incasso». Sparisce quando il conto torna a zero o sopra. L'importo lo vede solo chi ha il permesso sui saldi.
+
+Vale da ogni punto che scrive in prima nota: rimborsi, fondi, corsi, importazioni, restituzioni. Per i pagamenti online e i lavori notturni c'è solo la voce in Bacheca.
+
 ## Commissione di incasso
 
 Su un conto, per esempio un POS fisico, puoi indicare la **commissione di incasso**: una cifra fissa più una percentuale. A ogni incasso la spesa va in prima nota. Per gli incassi online le tariffe sono in **Pagamenti online**.
