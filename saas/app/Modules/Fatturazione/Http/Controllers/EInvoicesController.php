@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Fatturazione\Http\Controllers;
 
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Fatturazione\Contracts\SdiBridgeError;
 use App\Modules\Fatturazione\Data\Invoice;
@@ -18,6 +21,7 @@ use App\Modules\Fatturazione\Rules\InvoiceRules;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Services\EInvoiceService;
 use App\Modules\Fatturazione\Services\InvoiceInvalid;
+use App\Modules\Fatturazione\Services\InvoiceLedger;
 use App\Modules\Fatturazione\Services\QuotaExceeded;
 use App\Modules\Fatturazione\Services\QuotaService;
 use App\Modules\Fatturazione\Services\SellerProfile;
@@ -35,6 +39,8 @@ final readonly class EInvoicesController
         private EInvoiceService $service,
         private QuotaService $quota,
         private SellerProfile $seller,
+        private Ledger $ledger,
+        private InvoiceLedger $invoiceLedger,
     ) {}
 
     public function index(Request $request): Response
@@ -176,7 +182,53 @@ final readonly class EInvoicesController
                 ->map(fn (EInvoiceEvent $e): array => ['kind' => $e->kind, 'detail' => $e->detail, 'at' => $e->created_at->toIso8601String()])->values()->all(),
             'quota' => $this->quota->snapshot((int) now('Europe/Rome')->format('Y')),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'ledger' => [
+                'registered' => $row->ledger_ids !== null,
+                'at' => $row->ledger_at?->toIso8601String(),
+                // Si può registrare una fattura emessa, non scartata, non ancora registrata.
+                'can' => $row->seq !== null && $row->status !== 'rejected' && $row->ledger_ids === null,
+                'accounts' => $this->ledger->openAccounts(),
+                'categories' => $this->ledger->incomeCategories(),
+                'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
+                'today' => now('Europe/Rome')->toDateString(),
+            ],
         ]);
+    }
+
+    public function registerLedger(Request $request, string $invoice): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'account_id' => ['required', 'uuid'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'method' => ['nullable', 'string', 'max:20'],
+            'category_id' => ['nullable', 'uuid'],
+        ]));
+        $category = Input::optionalString($data, 'category_id');
+
+        try {
+            $this->invoiceLedger->register(
+                EInvoice::query()->findOrFail($invoice)->id,
+                Input::string($data, 'account_id'),
+                Input::string($data, 'date'),
+                PaymentMethod::tryFrom(Input::optionalString($data, 'method') ?? ''),
+                $category,
+            );
+        } catch (LedgerError|RuntimeException $e) {
+            return back()->withErrors(['invoice' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Registrata nella prima nota.');
+    }
+
+    public function removeLedger(string $invoice): RedirectResponse
+    {
+        try {
+            $this->invoiceLedger->unregister(EInvoice::query()->findOrFail($invoice)->id);
+        } catch (LedgerError|RuntimeException $e) {
+            return back()->withErrors(['invoice' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Tolta dalla prima nota: i movimenti sono stati stornati.');
     }
 
     public function issue(string $invoice): RedirectResponse
