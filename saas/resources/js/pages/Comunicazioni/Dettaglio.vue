@@ -1,0 +1,37 @@
+<script setup>
+import { Head, Link, router } from '@inertiajs/vue3';
+import AppLayout from '../../layouts/AppLayout.vue';
+
+const props = defineProps({ broadcast: Object, recipients: Array, canEdit: Boolean });
+
+const labels = { queued: 'In coda', sent: 'Partita', failed: 'Non partita' };
+const retry = () => router.post(`/gestionale/comunicazioni/${props.broadcast.id}/riprova`, {}, { preserveScroll: true });
+</script>
+
+<template>
+    <Head :title="broadcast.subject" />
+    <AppLayout>
+        <p class="mb-2 text-sm"><Link href="/gestionale/comunicazioni" class="text-accent hover:underline">← Email ai soci</Link></p>
+        <div class="mb-6">
+            <h1 class="text-2xl font-bold">{{ broadcast.subject }}</h1>
+            <p class="text-sm text-muted">
+                {{ broadcast.audience }} · {{ broadcast.sent }} partite su {{ broadcast.total }}<span v-if="broadcast.failed"> · {{ broadcast.failed }} non partite</span><span v-if="broadcast.no_email"> · {{ broadcast.no_email }} senza indirizzo</span><span v-if="broadcast.status === 'sending'"> · invio in corso</span>
+            </p>
+        </div>
+
+        <div class="card mb-6 whitespace-pre-wrap p-4 text-sm">{{ broadcast.body }}</div>
+
+        <div v-if="canEdit && broadcast.failed" class="mb-4">
+            <button type="button" class="btn btn-secondary" @click="retry">Rimanda quelle non partite</button>
+        </div>
+
+        <h2 class="mb-2 text-lg font-semibold">Destinatari</h2>
+        <p v-if="!recipients.length" class="text-sm text-muted">L’elenco dei destinatari si conserva 24 mesi dalla fine dell’invio, poi si cancella: restano solo i totali.</p>
+        <ul v-else class="card divide-y divide-line text-sm" aria-label="Destinatari">
+            <li v-for="r in recipients" :key="r.person_id" class="flex justify-between gap-3 p-2">
+                <span>{{ r.name }}</span>
+                <span :class="r.status === 'failed' ? 'text-danger' : 'text-muted'">{{ labels[r.status] ?? r.status }}<span v-if="r.error"> ({{ r.error }})</span></span>
+            </li>
+        </ul>
+    </AppLayout>
+</template>
