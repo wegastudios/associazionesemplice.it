@@ -45,8 +45,9 @@ final readonly class BudgetDataExport implements DataExport
             ->leftJoin('app.categories as k', static fn (JoinClause $j) => $j->on('k.org_id', '=', 'l.org_id')->on('k.id', '=', 'l.category_id'))
             ->orderBy('b.year')->orderBy('l.type')->orderBy('k.name')
             ->get(['b.year', 'b.title', 'b.status', 'b.approved_on', 'b.approved_by', 'k.name', 'l.type', 'l.planned_cents', 'l.notes']) as $r) {
+            $type = ['income' => 'Entrata', 'expense' => 'Uscita'][$s($r->type ?? '')] ?? '';
             $rows[] = [$s($r->year ?? ''), $s($r->title ?? ''), $statuses[$s($r->status ?? '')] ?? '', substr($s($r->approved_on ?? ''), 0, 10), $s($r->approved_by ?? ''),
-                $s($r->name ?? ''), match ($s($r->type ?? '')) { 'income' => 'Entrata', 'expense' => 'Uscita', default => '' },
+                $s($r->name ?? ''), $type,
                 is_numeric($r->planned_cents ?? null) ? Money::plain((int) $r->planned_cents) : '', $s($r->notes ?? '')];
         }
 

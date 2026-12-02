@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Providers;
 
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
+use App\Modules\Contabilita\Budget\BudgetAddOnData;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
 use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
@@ -26,7 +27,6 @@ use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Demo\DemoFiscalYear;
 use App\Modules\Contabilita\Demo\DemoLedger;
 use App\Modules\Contabilita\Demo\DemoVolunteerRefunds;
-use App\Modules\Contabilita\Budget\BudgetAddOnData;
 use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
