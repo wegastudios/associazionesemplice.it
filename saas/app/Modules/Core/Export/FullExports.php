@@ -197,8 +197,10 @@ final readonly class FullExports implements OwnerExports
             $stored = $this->files->store($orgId, $path, 'copia-di-sicurezza.zip', 'application/zip');
             $keepDays = self::int($row->keep_days ?? null);
             $expires = $keepDays !== null ? now()->addDays($keepDays) : now()->addHours(self::keepHours());
-            // Promemoria: percorso del file cifrato e, sulla seconda riga, la scadenza (secondi dal 1970).
-            if (file_put_contents(self::marker($orgId, $id), $stored->path."\n".$expires->getTimestamp()) === false) {
+            // Promemoria: percorso del file cifrato. Solo le copie per il titolare (giorni) hanno sulla seconda riga la
+            // scadenza (secondi dal 1970); le altre scadono con l'età del promemoria, come sempre.
+            $marker = $keepDays !== null ? $stored->path."\n".$expires->getTimestamp() : $stored->path;
+            if (file_put_contents(self::marker($orgId, $id), $marker) === false) {
                 $this->files->delete($orgId, $stored);
 
                 throw new RuntimeException('Promemoria della scadenza non scritto.');
