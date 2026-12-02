@@ -287,7 +287,7 @@ final class SiteGenerator
         $days = [1 => 'Lunedì', 2 => 'Martedì', 3 => 'Mercoledì', 4 => 'Giovedì', 5 => 'Venerdì', 6 => 'Sabato', 7 => 'Domenica'];
         $parts = [];
         foreach ($schedule as $s) {
-            $parts[] = ($days[$s['weekday']] ?? '').' '.$s['from'].'–'.$s['to'];
+            $parts[] = ($days[$s['weekday']] ?? '').($s['from'] !== '' && $s['to'] !== '' ? ' '.$s['from'].'–'.$s['to'] : ($s['from'] !== '' ? ' dalle '.$s['from'] : ''));
         }
 
         return implode(', ', $parts);
