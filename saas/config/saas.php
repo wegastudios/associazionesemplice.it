@@ -257,6 +257,9 @@ return [
     'einvoice' => [
         'enabled' => filter_var(env('SAAS_EINVOICE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Ponte SDI della fattura elettronica (saas/docs/FATTURA_ELETTRONICA.md): «fake» (di partenza, nessuna chiamata) o
+    // «portal» (il ponte del portale, firmato con PortalSigner). Il fornitore vero sta solo nel portale.
+    'einvoice_bridge' => in_array(env('SAAS_EINVOICE_BRIDGE', 'fake'), ['fake', 'portal'], true) ? env('SAAS_EINVOICE_BRIDGE', 'fake') : 'fake',
     'site' => [
         'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
     ],
