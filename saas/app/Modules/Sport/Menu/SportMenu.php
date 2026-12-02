@@ -17,6 +17,7 @@ final readonly class SportMenu implements MenuSection
         return [
             new MenuLink('Sport', '/gestionale/sport/affiliazioni', 'Affiliazioni', 'Trophy', Ability::ViewPeople, Feature::Sport),
             new MenuLink('Sport', '/gestionale/sport/tessere', 'Tessere degli enti', 'Trophy', Ability::ViewPeople, Feature::Sport),
+            new MenuLink('Sport', '/gestionale/sport/assicurazioni', 'Assicurazioni dei volontari', 'Trophy', Ability::ViewPeople, Feature::Sport),
             new MenuLink('Sport', '/gestionale/sport/discipline', 'Sport e discipline', 'Trophy', Ability::ViewPeople, Feature::Sport),
         ];
     }
