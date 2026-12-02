@@ -66,7 +66,12 @@ final readonly class CatalogPlanLimits implements PlanLimits
                 default => null,
             };
             if ($package !== null) {
+                $sites = self::int($packages[$package]['sites'] ?? null);
                 $packages[$package] = self::map(array_replace_recursive($packages[$package] ?? [], self::map($grants['limits'] ?? null)));
+                // Sito: ogni sito è un add-on (decisione del titolare 2/12/2026), quindi i siti sono la quantità comprata.
+                if ($package === 'site') {
+                    $packages[$package]['sites'] = $sites + $requested['qty'];
+                }
             }
         }
 
