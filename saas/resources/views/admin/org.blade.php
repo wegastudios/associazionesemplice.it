@@ -53,4 +53,17 @@
             @endif
         </form>
     </div>
+
+    @if ($canWrite)
+        <div class="card">
+            <h2>Copia completa per il titolare</h2>
+            <p class="muted">Prepara la copia completa dei dati (soci, movimenti, ricevute, rendiconti, documenti e certificati medici) e la mette a disposizione del titolare nel gestionale, nella pagina «Copie di sicurezza». La scarica solo lui, con la sua password; riceve un'email quando è pronta. Da usare se chiudiamo il servizio o il titolare lo chiede. Resta nel registro.</p>
+            <form method="post" action="{{ route('platform.orgs.owner-export', ['org' => $org['id']]) }}">
+                @csrf
+                <label for="days">Scaricabile per (giorni)</label>
+                <input id="days" name="days" type="number" min="1" max="60" value="30" required>
+                <button class="primary" type="submit">Prepara la copia</button>
+            </form>
+        </div>
+    @endif
 @endsection

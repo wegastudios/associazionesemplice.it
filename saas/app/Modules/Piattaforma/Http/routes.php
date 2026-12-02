@@ -69,6 +69,9 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
         Route::get('associazioni/{org}', [AdminOrgsController::class, 'show'])->whereUuid('org')->name('platform.orgs.show');
         Route::post('associazioni/{org}/funzioni', [AdminOrgsController::class, 'saveFeatures'])->whereUuid('org')
             ->middleware(['platform.staff:write', 'throttle:30,1'])->name('platform.orgs.features');
+        // Copia completa per il titolare (chiusura del servizio, o su sua richiesta): Core\Contracts\OwnerExports.
+        Route::post('associazioni/{org}/copia-titolare', [AdminOrgsController::class, 'ownerExport'])->whereUuid('org')
+            ->middleware(['platform.staff:write', 'throttle:10,1'])->name('platform.orgs.owner-export');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');
