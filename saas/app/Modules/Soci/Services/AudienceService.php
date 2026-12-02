@@ -54,7 +54,7 @@ final readonly class AudienceService implements Audiences
                 ->whereColumn('c.person_id', 'app.people.id')->where('c.channel', ConsentChannel::Rules->value)->where('c.granted', true)),
         };
 
-        return $this->rows($query->orderBy('last_name')->orderBy('first_name')->pluck('id')->filter(is_string(...))->values()->all());
+        return $this->rows(array_values(array_filter($query->orderBy('last_name')->orderBy('first_name')->pluck('id')->all(), is_string(...))));
     }
 
     public function people(array $personIds): array
