@@ -20,12 +20,12 @@ final class BroadcastMail extends Mailable
         public readonly string $subjectLine,
         public readonly string $text,
         public readonly string $contactLine,
-        public readonly ?string $replyTo = null,
+        public readonly ?string $replyEmail = null,
     ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->subjectLine, replyTo: $this->replyTo === null ? [] : [new Address($this->replyTo, $this->orgName)]);
+        return new Envelope(subject: $this->subjectLine, replyTo: $this->replyEmail === null ? [] : [new Address($this->replyEmail, $this->orgName)]);
     }
 
     public function content(): Content

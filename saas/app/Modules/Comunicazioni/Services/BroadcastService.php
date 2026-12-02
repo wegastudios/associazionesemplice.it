@@ -175,7 +175,7 @@ final class BroadcastService
     {
         $broadcast = Broadcast::query()->find($broadcastId);
         $row = $this->recipientRow($broadcastId, $personId);
-        if ($broadcast === null || $row === null || $row->status !== 'queued') {
+        if ($broadcast === null || $row === null || ($row['status'] ?? null) !== 'queued') {
             return; // già mandata (un secondo lavoro per la stessa persona non manda due volte) o cancellata
         }
         $person = $this->audiences->people([$personId])[0] ?? null;
@@ -260,17 +260,27 @@ final class BroadcastService
     public function recipientsOf(string $broadcastId): array
     {
         $rows = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->orderBy('person_id')->get(['person_id', 'status', 'error']);
+        $ids = [];
+        foreach ($rows as $r) {
+            $ids[] = is_string($r->person_id ?? null) ? $r->person_id : '';
+        }
         $names = [];
-        foreach ($this->audiences->people($rows->pluck('person_id')->map(static fn (mixed $id): string => is_string($id) ? $id : '')->all()) as $p) {
+        foreach ($this->audiences->people($ids) as $p) {
             $names[$p['id']] = trim($p['first_name'].' '.$p['last_name']);
         }
 
-        return $rows->map(static fn (object $r): array => [
-            'person_id' => is_string($r->person_id ?? null) ? $r->person_id : '',
-            'name' => $names[is_string($r->person_id ?? null) ? $r->person_id : ''] ?? '—',
-            'status' => is_string($r->status ?? null) ? $r->status : '',
-            'error' => is_string($r->error ?? null) ? $r->error : null,
-        ])->values()->all();
+        $out = [];
+        foreach ($rows as $r) {
+            $id = is_string($r->person_id ?? null) ? $r->person_id : '';
+            $out[] = [
+                'person_id' => $id,
+                'name' => $names[$id] ?? '—',
+                'status' => is_string($r->status ?? null) ? $r->status : '',
+                'error' => is_string($r->error ?? null) ? $r->error : null,
+            ];
+        }
+
+        return $out;
     }
 
     /** @return \Illuminate\Database\Eloquent\Collection<int, Broadcast> */
@@ -283,18 +293,22 @@ final class BroadcastService
     {
         $counts = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)
             ->selectRaw("count(*) filter (where status = 'sent') as sent, count(*) filter (where status = 'failed') as failed, count(*) filter (where status = 'queued') as queued")->first();
-        $queued = (int) (is_numeric($counts->queued ?? null) ? $counts->queued : 0);
+        $n = (array) $counts;
+        $queued = is_numeric($n['queued'] ?? null) ? (int) $n['queued'] : 0;
         Broadcast::query()->whereKey($broadcastId)->update([
-            'sent' => (int) (is_numeric($counts->sent ?? null) ? $counts->sent : 0),
-            'failed' => (int) (is_numeric($counts->failed ?? null) ? $counts->failed : 0),
+            'sent' => is_numeric($n['sent'] ?? null) ? (int) $n['sent'] : 0,
+            'failed' => is_numeric($n['failed'] ?? null) ? (int) $n['failed'] : 0,
             'status' => $queued > 0 ? 'sending' : 'done',
             'finished_at' => $queued > 0 ? null : now(),
         ]);
     }
 
-    private function recipientRow(string $broadcastId, string $personId): ?object
+    /** @return array<string, mixed>|null */
+    private function recipientRow(string $broadcastId, string $personId): ?array
     {
-        return $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->first();
+        $row = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->first();
+
+        return $row === null ? null : (array) $row;
     }
 
     private function personalize(string $body, string $firstName): string
