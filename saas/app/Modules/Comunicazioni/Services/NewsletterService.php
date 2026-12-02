@@ -214,7 +214,7 @@ final class NewsletterService
                 $this->remove($gateway, $list, $row, $out);
             }
         }
-        $this->audit->record('newsletter.synced', 'app.communication_settings', (string) CommunicationSettings::query()->value('id'), $out);
+        $this->audit->record('newsletter.synced', 'app.communication_settings', CommunicationSettings::query()->firstOrFail()->id, $out);
 
         return $out;
     }
