@@ -88,6 +88,8 @@ final class ClaimsValidator
             Package::Resources => self::RESOURCE_KINDS,
             Package::EInvoice => ['yearly'],
             Package::CustomDomain => ['domain'],
+            // Sito (decisione del titolare 2/12/2026): quanti siti, e per ogni sito i tetti di pagine e di spazio.
+            Package::Site => ['sites', 'pages', 'storage_mb'],
             default => [],
         };
         foreach (array_keys($limits) as $key) {
@@ -104,6 +106,7 @@ final class ClaimsValidator
             Package::EInvoice => ['yearly' => self::int($limits['yearly'] ?? null, 'einvoice.yearly', 0, 1_000_000)],
             // Nella v2 il dominio si imposta a parte (domain.set): il pacchetto può esserci senza.
             Package::CustomDomain => isset($limits['domain']) ? ['domain' => self::domain($limits['domain'])] : [],
+            Package::Site => array_map(static fn (mixed $n): int => self::int($n, 'site', 0, 10_000_000), $limits),
             default => [],
         };
     }
