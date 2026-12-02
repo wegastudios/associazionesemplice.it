@@ -20,5 +20,5 @@ it('ogni profilo parte da una specifica valida che si genera in HTML', function 
 it('senza nome usa un nome di cortesia e taglia i nomi troppo lunghi', function (): void {
     expect(ProfileTemplates::starter(Profile::Aps, '  ')['site'])->toMatchArray(['name' => 'La nostra associazione']);
     $long = ProfileTemplates::starter(Profile::Odv, str_repeat('a', 300));
-    expect(mb_strlen($long['site']['name']))->toBe(120)->and(SpecValidator::validate($long))->toBe([]);
+    expect(mb_strlen($long['site']['name']))->toBe(100)->and(SpecValidator::validate($long))->toBe([]);
 });

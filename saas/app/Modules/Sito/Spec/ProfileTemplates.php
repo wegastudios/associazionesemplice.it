@@ -13,7 +13,7 @@ final class ProfileTemplates
     /** @return array<string, mixed> specifica valida (SpecValidator) */
     public static function starter(Profile $profile, string $orgName): array
     {
-        $name = trim($orgName) !== '' ? trim($orgName) : 'La nostra associazione';
+        $name = trim($orgName) !== '' ? mb_substr(trim($orgName), 0, 100) : 'La nostra associazione';
 
         return [
             'version' => SpecValidator::VERSION,
@@ -23,7 +23,7 @@ final class ProfileTemplates
                 Profile::Asd => 'mare',
                 Profile::Odv => 'bosco',
             }, 'font' => 'moderno'],
-            'site' => ['name' => mb_substr($name, 0, 120), 'tagline' => match ($profile) {
+            'site' => ['name' => $name, 'tagline' => match ($profile) {
                 Profile::Aps => 'Cultura, incontri e attività da vivere insieme',
                 Profile::Asd => 'Sport per tutte le età',
                 Profile::Odv => 'Insieme per chi ha bisogno',
