@@ -15,6 +15,7 @@ final readonly class FiscalMenu implements MenuSection
     public function links(): array
     {
         return [
+            new MenuLink('Cassa e conti', '/gestionale/rendiconto-provvisorio', 'Rendiconto provvisorio', 'FileText', Ability::ViewAccounting, Feature::ProvisionalStatement),
             new MenuLink('Cassa e conti', '/gestionale/cinque-per-mille', '5 per mille', 'Receipt', Ability::ViewAccounting, Feature::FivePerMille),
         ];
     }

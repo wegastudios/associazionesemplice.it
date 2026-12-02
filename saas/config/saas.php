@@ -221,6 +221,9 @@ return [
 
     // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService): spenti finché il
     // titolare non li accende. Spenti, niente pagine né rotte; i preventivi già scritti restano.
+    'provisional_statement' => [
+        'enabled' => filter_var(env('SAAS_PROVISIONAL_STATEMENT', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'five_per_mille' => [
         'enabled' => filter_var(env('SAAS_FIVE_PER_MILLE', false), FILTER_VALIDATE_BOOLEAN),
     ],

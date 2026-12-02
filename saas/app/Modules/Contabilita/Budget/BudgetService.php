@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\BudgetRules;
+use App\Modules\Contabilita\Rules\ProvisionalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Factory as Auth;
@@ -214,15 +215,15 @@ final readonly class BudgetService
      *
      * @return array<string, int> category_id => centesimi
      */
-    public function actuals(int $year): array
+    public function actuals(int $year, ?string $to = null): array
     {
         $out = [];
         foreach ($this->connection()->select(<<<'SQL'
             SELECT t.category_id, sum(CASE WHEN t.reversal THEN -t.amount_cents ELSE t.amount_cents END) AS cents
             FROM app.transactions t
-            WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.type IN ('income', 'expense')
+            WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.type IN ('income', 'expense') AND (?::date IS NULL OR t.tx_date <= ?::date)
             GROUP BY t.category_id
-        SQL, [$year]) as $r) {
+        SQL, [$year, $to, $to]) as $r) {
             if (is_object($r) && is_string($r->category_id ?? null) && is_numeric($r->cents ?? null)) {
                 $out[$r->category_id] = (int) $r->cents;
             }
@@ -233,13 +234,14 @@ final readonly class BudgetService
 
     /**
      * Il preventivo messo a confronto con il consuntivo, voce per voce (con il nome della categoria): prima le entrate,
-     * poi le uscite, per nome.
+     * poi le uscite, per nome. Con $to e $completedMonths (rendiconto provvisorio): consuntivo fino a quella data contro la
+     * quota del preventivo per i mesi conclusi.
      *
      * @return array{rows: list<NamedRow>, totals: Totals}
      *
      * @throws LedgerError
      */
-    public function compare(string $id): array
+    public function compare(string $id, ?string $to = null, ?int $completedMonths = null): array
     {
         $b = $this->get($id) ?? throw new LedgerError('Preventivo non trovato.');
         $cats = $this->categories(withDeleted: true);
@@ -250,7 +252,7 @@ final readonly class BudgetService
             $notes[$l['category_id']] = $l['notes'];
         }
         $rows = [];
-        foreach (BudgetRules::merge(array_map(static fn (array $l): array => ['category_id' => $l['category_id'], 'type' => $l['type'], 'planned' => $l['planned']], $lines), $this->actuals($b['year']), $types) as $r) {
+        foreach (BudgetRules::merge(array_map(static fn (array $l): array => ['category_id' => $l['category_id'], 'type' => $l['type'], 'planned' => $completedMonths === null ? $l['planned'] : ProvisionalRules::plannedShare($l['planned'], $completedMonths)], $lines), $this->actuals($b['year'], $to), $types) as $r) {
             $rows[] = $r + ['name' => $cats[$r['category_id']]['name'] ?? 'Categoria eliminata', 'notes' => $notes[$r['category_id']] ?? ''];
         }
         usort($rows, static fn (array $a, array $c): int => [$a['type'] === BudgetRules::INCOME ? 0 : 1, $a['name']] <=> [$c['type'] === BudgetRules::INCOME ? 0 : 1, $c['name']]);
