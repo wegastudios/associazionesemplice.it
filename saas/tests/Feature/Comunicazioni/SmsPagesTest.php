@@ -35,6 +35,7 @@ beforeEach(function (): void {
 });
 
 it('senza pacchetto le pagine SMS non esistono', function (): void {
+    app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements
@@ -42,7 +43,6 @@ it('senza pacchetto le pagine SMS non esistono', function (): void {
             return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, [], null, null, 'media');
         }
     });
-    app()->forgetScopedInstances();
     $this->actingAs($this->anna)->get('/gestionale/comunicazioni/sms')->assertNotFound();
 });
 
