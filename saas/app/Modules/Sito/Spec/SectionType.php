@@ -20,6 +20,8 @@ enum SectionType: string
     case Contact = 'contact';
     case Support = 'support';
     case Community = 'community';
+    case Events = 'events';
+    case Courses = 'courses';
     case Cta = 'cta';
 
     /** Quante varianti grafiche ha (1..n). */
@@ -66,6 +68,8 @@ enum SectionType: string
                     'label' => Field::text(40, true), 'link' => Field::link(true),
                 ]),
             ],
+            self::Events => ['title' => Field::text(100), 'intro' => Field::long(600), 'limit' => Field::choice(['3', '6', '9', '12'])],
+            self::Courses => ['title' => Field::text(100), 'intro' => Field::long(600), 'show_prices' => Field::flag()],
             self::Cta => ['title' => Field::text(100, true), 'body' => Field::long(400), 'label' => Field::text(30, true), 'link' => Field::link(true)],
         };
     }

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Sito\Contracts\PublicCourse;
+use App\Modules\Sito\Contracts\PublicEvent;
+use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Generator\SiteIdentity;
 use App\Modules\Sito\Spec\Palette;
@@ -100,4 +103,32 @@ it('ha palette con contrasto AA tra testo e sfondo, e tra pulsante e testo', fun
             expect(Palette::contrast($c[$fg], $c[$bg]))->toBeGreaterThanOrEqual(4.5, "{$palette->value}: $fg su $bg");
         }
     }
+});
+
+it('mette eventi e corsi del gestionale nelle sezioni e genera una pagina per ciascuno', function (): void {
+    $spec = sitoSpec();
+    $spec['pages'][0]['sections'][] = ['id' => 'eventi', 'type' => 'events', 'props' => ['title' => 'Prossimi eventi', 'limit' => '3']];
+    $spec['pages'][0]['sections'][] = ['id' => 'corsi', 'type' => 'courses', 'props' => ['title' => 'Corsi', 'show_prices' => true]];
+    expect(SpecValidator::validate($spec))->toBe([]);
+
+    $content = new SiteContent(
+        [new PublicEvent('11111111-aaaa-4bbb-8ccc-222222222222', 'Concerto <di Natale>', "Una serata.\n\nIngresso libero.", '2026-12-20 21:00', null, 'Sala Grande', 0, 12, null, '2026-12-01 10:00:00')],
+        [new PublicCourse('33333333-aaaa-4bbb-8ccc-444444444444', 'Yoga', 'Per tutti.', [['weekday' => 1, 'from' => '18:00', 'to' => '19:00']], null, 2500, null, null, '2026-12-01 10:00:00')],
+    );
+    $files = (new SiteGenerator)->generate($spec, new SiteIdentity('Circolo'), $content);
+
+    expect($files['index.html'])->toContain('Concerto &lt;di Natale&gt;')->toContain('20 dicembre 2026, ore 21:00')
+        ->toContain('Gratuito')->toContain('href="/eventi/concerto-di-natale-11111111/"')
+        ->toContain('Lunedì 18:00–19:00')->toContain('25,00 €')->not->toContain('<di Natale>');
+    expect($files['eventi/concerto-di-natale-11111111/index.html'])->toContain('12 posti disponibili')
+        ->toContain('application/ld+json')->toContain('"startDate":"2026-12-20T21:00"')->toContain('href="../../assets/site.css"');
+    expect($files)->toHaveKey('corsi/yoga-33333333/index.html');
+});
+
+it('senza eventi mostra un testo di cortesia, non una sezione rotta', function (): void {
+    $spec = sitoSpec();
+    $spec['pages'][0]['sections'][] = ['id' => 'eventi', 'type' => 'events', 'props' => []];
+    $files = (new SiteGenerator)->generate($spec, new SiteIdentity('Circolo'));
+
+    expect($files['index.html'])->toContain('Nessun evento in programma al momento.');
 });
