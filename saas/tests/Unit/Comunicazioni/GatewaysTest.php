@@ -26,7 +26,7 @@ function gwRequests(): array
 }
 
 it('manda un SMS con Brevo e legge crediti e errori', function (): void {
-    Http::fake(['api.brevo.com/*' => Http::response(['messageId' => 'm1', 'smsCount' => 2, 'remainingCredits' => 40], 201)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['messageId' => 'm1', 'smsCount' => 2, 'remainingCredits' => 40], 201)]);
     $sms = new BrevoSms(['sms_brevo_key' => 'k']);
     $r = $sms->send('+393331234567', 'Ciao', 'ASSOC');
     expect($r)->toMatchArray(['ok' => true, 'ref' => 'm1', 'parts' => 2, 'permanent' => false]);
@@ -35,19 +35,19 @@ it('manda un SMS con Brevo e legge crediti e errori', function (): void {
         ->and($req->data()['recipient'])->toBe('393331234567')
         ->and($req->data()['sender'])->toBe('ASSOC');
 
-    Http::fake(['api.brevo.com/*' => Http::response(['message' => 'Invalid phone number'], 400)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['message' => 'Invalid phone number'], 400)]);
     expect((new BrevoSms(['sms_brevo_key' => 'k']))->send('+39333', 'x', ''))->toMatchArray(['ok' => false, 'permanent' => true]);
 
-    Http::fake(['api.brevo.com/*' => Http::response('', 503)]);
+    gwFake(['*api.brevo.com/*' => Http::response('', 503)]);
     expect((new BrevoSms(['sms_brevo_key' => 'k']))->send('+39333', 'x', ''))->toMatchArray(['ok' => false, 'permanent' => false]);
 
-    Http::fake(['api.brevo.com/*' => Http::response(['plan' => [['type' => 'free', 'credits' => 10], ['type' => 'sms', 'credits' => 75]]], 200)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['plan' => [['type' => 'free', 'credits' => 10], ['type' => 'sms', 'credits' => 75]]], 200)]);
     expect((new BrevoSms(['sms_brevo_key' => 'k']))->check())->toMatchArray(['ok' => true, 'credits' => '75']);
     expect((new BrevoSms([]))->missing())->not->toBe('');
 });
 
 it('manda un SMS con Twilio, con mittente e errori permanenti', function (): void {
-    Http::fake(['api.twilio.com/*' => Http::response(['sid' => 'SM1', 'num_segments' => '1'], 201)]);
+    gwFake(['*api.twilio.com/*' => Http::response(['sid' => 'SM1', 'num_segments' => '1'], 201)]);
     $cfg = ['sms_twilio_sid' => 'AC1', 'sms_twilio_token' => 't', 'sms_twilio_from' => '+15005550006'];
     expect((new TwilioSms($cfg))->send('+393331234567', 'Ciao', ''))->toMatchArray(['ok' => true, 'ref' => 'SM1', 'parts' => 1]);
     $req = gwRequests()[0];
@@ -55,18 +55,18 @@ it('manda un SMS con Twilio, con mittente e errori permanenti', function (): voi
         ->and($req->data()['To'])->toBe('+393331234567')
         ->and($req->data()['From'])->toBe('+15005550006');
 
-    Http::fake(['api.twilio.com/*' => Http::response(['code' => 21211, 'message' => 'Invalid To'], 400)]);
+    gwFake(['*api.twilio.com/*' => Http::response(['code' => 21211, 'message' => 'Invalid To'], 400)]);
     expect((new TwilioSms($cfg))->send('+39', 'x', ''))->toMatchArray(['ok' => false, 'permanent' => true]);
 
     expect((new TwilioSms(['sms_twilio_sid' => 'AC1', 'sms_twilio_token' => 't']))->send('+39333', 'x', ''))
         ->toMatchArray(['ok' => false, 'permanent' => true]); // senza mittente è inutile riprovare
 
-    Http::fake(['api.twilio.com/*' => Http::response(['balance' => '12.50', 'currency' => 'EUR'], 200)]);
+    gwFake(['*api.twilio.com/*' => Http::response(['balance' => '12.50', 'currency' => 'EUR'], 200)]);
     expect((new TwilioSms($cfg))->check())->toMatchArray(['ok' => true, 'credits' => '12.50 EUR']);
 });
 
 it('iscrive e toglie i contatti con Brevo', function (): void {
-    Http::fake(['api.brevo.com/*' => Http::response(['id' => 5], 201)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['id' => 5], 201)]);
     $nl = new BrevoNewsletter(['newsletter_brevo_key' => 'k']);
     $nl->subscribe(gwContact(), '7', false);
     $nl->subscribe(gwContact(), '7', true);
@@ -78,15 +78,15 @@ it('iscrive e toglie i contatti con Brevo', function (): void {
         ->and($reqs[1]->data()['attributes']['STATO_TESSERA'])->toBe('attiva')
         ->and($reqs[2]->url())->toContain('/v3/contacts/lists/7/contacts/remove');
 
-    Http::fake(['api.brevo.com/*' => Http::response(['lists' => [['id' => 7, 'name' => 'Soci']]], 200)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['lists' => [['id' => 7, 'name' => 'Soci']]], 200)]);
     expect((new BrevoNewsletter(['newsletter_brevo_key' => 'k']))->lists())->toBe(['7' => 'Soci']);
 
-    Http::fake(['api.brevo.com/*' => Http::response(['message' => 'bad'], 400)]);
+    gwFake(['*api.brevo.com/*' => Http::response(['message' => 'bad'], 400)]);
     expect(fn () => (new BrevoNewsletter(['newsletter_brevo_key' => 'k']))->subscribe(gwContact(), '7', false))->toThrow(RuntimeException::class);
 });
 
 it('con Mailchimp non reiscrive mai chi si è disiscritto', function (): void {
-    Http::fake(['*.api.mailchimp.com/*' => Http::response([], 200)]);
+    gwFake(['*.api.mailchimp.com/*' => Http::response([], 200)]);
     $nl = new MailchimpNewsletter(['newsletter_mailchimp_key' => 'abc-us21']);
     $nl->subscribe(gwContact(), 'LST', false);
     $reqs = gwRequests();
@@ -103,3 +103,11 @@ it('con Mailchimp non reiscrive mai chi si è disiscritto', function (): void {
     expect($last->method())->toBe('PATCH')->and($last->data()['status'])->toBe('unsubscribed');
     expect((new MailchimpNewsletter(['newsletter_mailchimp_key' => 'senza-datacenter']))->missing())->not->toBe('');
 });
+
+/** Risposte finte per questa prova: una fabbrica nuova a ogni chiamata (le risposte precedenti non pesano) e nessuna chiamata vera. @param array<string, mixed> $stubs */
+function gwFake(array $stubs): void
+{
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::preventStrayRequests();
+    Http::fake($stubs);
+}
