@@ -28,6 +28,18 @@ controlli propri su piani o pacchetti nei moduli.
 Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/routes.php` con il gruppo
 `['web', 'auth', 'two-factor', 'operator', 'addon:<valore>']` e il prefisso `/gestionale`.
 
+## Funzioni di prima legate a un add-on
+
+| Funzione | Pacchetto | Note |
+|---|---|---|
+| `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | poi anche preventivo e report di gestione |
+| `fund_watch` | `fiscal` (Fiscale) | poi anche IVA completa, 5 per mille, L.398 |
+| `credits` | — | AssoCrediti resta come prima: Media e Grande con l'area soci (`CreditService`) |
+| le altre | — | nella base |
+
+Un'associazione **senza abbonamento dal portale** (creata a mano dalla piattaforma, `rev` 0) segue solo gli interruttori:
+non ha comprato niente, e la piattaforma accende per lei quello che serve. I clienti hanno sempre un abbonamento.
+
 ## Regole per chi lavora su un modulo
 
 - **Si tocca solo la cartella del proprio modulo** (`app/Modules/<Modulo>`, le sue pagine in `resources/js/pages/<Modulo>`,

@@ -6,8 +6,8 @@ namespace App\Modules\Contabilita\Console;
 
 use App\Modules\Cifratura\Contracts\OrgBatch;
 use App\Modules\Contabilita\Watch\YearEndCheck;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use Illuminate\Console\Command;
@@ -25,7 +25,7 @@ final class FundWatchYearEndMailCommand extends Command
 
     protected $description = 'Ricorda alla segreteria le discrepanze dei fondi da verificare prima della fine dell\'anno fiscale';
 
-    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace, Features $features): int
+    public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace, AddOns $features): int
     {
         $failed = 0;
         foreach ($pace->paced($directory->activeIds()) as $orgId) {

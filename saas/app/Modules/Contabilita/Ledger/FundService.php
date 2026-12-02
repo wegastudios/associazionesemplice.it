@@ -13,8 +13,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Rules\FundYears;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
@@ -48,7 +48,7 @@ final readonly class FundService implements Funds
         private Auth $auth,
         private Ledger $ledger,
         private OrgSettings $settings,
-        private Features $features,
+        private AddOns $features,
     ) {}
 
     public function enabled(): bool

@@ -47,7 +47,7 @@ beforeEach(function (): void {
     {
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'resources' => ['hourly' => ['tier' => 2, 'web' => true]]], null);
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'treasury' => [], 'fiscal' => [], 'resources' => ['hourly' => ['tier' => 2, 'web' => true]]], null);
         }
     });
     $this->org = $this->createOrg('Circolo Beta');

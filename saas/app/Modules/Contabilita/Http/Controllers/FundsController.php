@@ -9,8 +9,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\Credits;
@@ -32,7 +32,7 @@ final readonly class FundsController
         private FundService $funds,
         private Ledger $ledger,
         private OrgSettings $settings,
-        private Features $features,
+        private AddOns $features,
     ) {}
 
     public function index(Request $request): Response

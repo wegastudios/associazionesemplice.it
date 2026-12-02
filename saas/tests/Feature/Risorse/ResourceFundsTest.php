@@ -35,7 +35,7 @@ function resourcePackageFunds(array $resources): void
 
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['resources' => $this->resources], null);
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['resources' => $this->resources, 'treasury' => [], 'fiscal' => []], null);
         }
     });
 }

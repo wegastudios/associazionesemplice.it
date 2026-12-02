@@ -33,6 +33,13 @@ final readonly class AddOnGate implements AddOns
             return false;
         }
 
-        return $this->features->ignoresPlan($feature, $orgId) || $this->entitlements->for($orgId)->has($package);
+        if ($this->features->ignoresPlan($feature, $orgId)) {
+            return true;
+        }
+        $rights = $this->entitlements->for($orgId);
+
+        // Associazione senza abbonamento dal portale (creata a mano dalla piattaforma: nessun cliente pagante): non ha
+        // comprato niente, decide solo l'interruttore, che la piattaforma accende per lei. I clienti hanno sempre rev > 0.
+        return $rights->rev === 0 || $rights->has($package);
     }
 }

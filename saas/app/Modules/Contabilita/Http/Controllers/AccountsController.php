@@ -10,8 +10,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Ledger\AccountService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +25,7 @@ final readonly class AccountsController
     public function __construct(
         private AccountService $accounts,
         private Ledger $ledger,
-        private Features $features,
+        private AddOns $features,
     ) {}
 
     public function index(Request $request): Response

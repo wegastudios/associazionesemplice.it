@@ -10,8 +10,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Rules\FundWatchRules;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
-use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Documenti\Contracts\Csv;
 use Illuminate\Contracts\Auth\Factory as Auth;
@@ -48,7 +48,7 @@ final readonly class ExpenseFundService
         private Auth $auth,
         private FundService $funds,
         private WatchSettings $settings,
-        private Features $features,
+        private AddOns $features,
     ) {}
 
     public function enabled(): bool

@@ -73,6 +73,8 @@ enum Feature: string
             self::Sport => Package::Sport,
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
+            self::Funds, self::VolunteerRefunds => Package::Treasury,
+            self::FundWatch => Package::Fiscal,
             default => null,
         };
     }
