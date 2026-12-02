@@ -239,7 +239,7 @@ final class CatalogValidator
         $out = [];
         $seen = [];
         foreach (self::list($value, 'addons', 0) as $i => $item) {
-            $a = self::object($item, "addons.{$i}", ['code', 'name', 'kind', 'visible', 'plans', 'grants', 'prices']);
+            $a = self::object($item, "addons.{$i}", ['code', 'addon_version', 'name', 'kind', 'visible', 'plans', 'grants', 'prices', 'requires']);
             $code = self::code($a['code'] ?? null, "addons.{$i}.code", 40);
             if (isset($seen[$code])) {
                 throw new InvalidArgumentException("addon duplicato: {$code}");
@@ -252,8 +252,10 @@ final class CatalogValidator
             $grants = self::object($a['grants'] ?? null, "addons.{$code}.grants", ['operators', 'members', 'storage_gb', 'package', 'limits']);
             $grantsOut = self::grants($grants, $kind, $code);
             $allowed = self::addonPlans($a['plans'] ?? null, $code, $plans, $grantsOut);
-            $out[] = [
+            $addon = [
                 'code' => $code,
+                // Versione (piano add-on del 2/12/2026): chi l'ha comprata resta su questa; i cataloghi di prima valgono 1.
+                'addon_version' => array_key_exists('addon_version', $a) ? self::int($a['addon_version'], "addons.{$code}.addon_version", 1, 100_000) : 1,
                 'name' => self::text($a['name'] ?? null, "addons.{$code}.name", 80),
                 'kind' => $kind,
                 'visible' => self::bool($a['visible'] ?? null, "addons.{$code}.visible"),
@@ -261,9 +263,66 @@ final class CatalogValidator
                 'grants' => $grantsOut,
                 'prices' => self::prices($a['prices'] ?? null, "addons.{$code}.prices"),
             ];
+            $requires = self::requires($a['requires'] ?? null, $code);
+            if ($requires !== []) {
+                $addon['requires'] = $requires;
+            }
+            $out[] = $addon;
         }
+        self::checkRequires($out, $plans);
 
         return $out;
+    }
+
+    /**
+     * I pacchetti senza i quali l'addon non serve (per esempio AssoCrediti senza l'area soci): si comprano insieme.
+     *
+     * @return list<string>
+     */
+    private static function requires(mixed $value, string $code): array
+    {
+        if ($value === null) {
+            return [];
+        }
+        $out = [];
+        foreach (self::list($value, "addons.{$code}.requires", 0) as $package) {
+            $out[] = self::code($package, "addons.{$code}.requires", 40);
+        }
+        if (count($out) > 10) {
+            throw new InvalidArgumentException("addons.{$code}.requires: troppi pacchetti");
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * Ogni pacchetto richiesto deve esistere: dato da un piano o da un altro addon.
+     *
+     * @param  list<array<string, mixed>>  $addons
+     * @param  list<array<string, mixed>>  $plans
+     */
+    private static function checkRequires(array $addons, array $plans): void
+    {
+        $known = [];
+        foreach ($plans as $plan) {
+            $limits = is_array($plan['limits'] ?? null) ? $plan['limits'] : [];
+            foreach (is_array($limits['packages'] ?? null) ? array_keys($limits['packages']) : [] as $package) {
+                $known[(string) $package] = true;
+            }
+        }
+        foreach ($addons as $addon) {
+            $grants = is_array($addon['grants'] ?? null) ? $addon['grants'] : [];
+            if (is_string($grants['package'] ?? null)) {
+                $known[$grants['package']] = true;
+            }
+        }
+        foreach ($addons as $addon) {
+            foreach (is_array($addon['requires'] ?? null) ? $addon['requires'] : [] as $package) {
+                if (! is_string($package) || ! isset($known[$package])) {
+                    throw new InvalidArgumentException('addons.'.(is_string($addon['code'] ?? null) ? $addon['code'] : '?').'.requires: pacchetto sconosciuto');
+                }
+            }
+        }
     }
 
     /**

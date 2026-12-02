@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Piattaforma\Catalogo;
 
 use App\Modules\Piattaforma\Contracts\Catalog;
+use App\Modules\Piattaforma\Contracts\PublishedCatalog;
 use InvalidArgumentException;
 
 /**
@@ -280,6 +281,7 @@ final readonly class CatalogDraftEditor
         };
         $addon = [
             'code' => $code,
+            'addon_version' => is_array($existing) ? PublishedCatalog::addonVersion($existing) : 1,
             'name' => $this->str($input['name'] ?? null),
             'kind' => $kind,
             'visible' => ($input['visible'] ?? null) === '1',
@@ -288,6 +290,16 @@ final readonly class CatalogDraftEditor
             'grants' => $grants,
             'prices' => CatalogForm::prices($input['prices'] ?? null),
         ];
+        // Le dipendenze non hanno un campo nel modulo: restano quelle della versione di partenza.
+        if (is_array($existing) && is_array($existing['requires'] ?? null) && $existing['requires'] !== []) {
+            $addon['requires'] = $existing['requires'];
+        }
+        // Come per i piani: una versione già pubblicata non si modifica. Se cambia cosa dà o quanto costa, è la successiva;
+        // chi ha comprato la versione di prima la tiene (foto del cliente).
+        $published = $this->catalog->addon($code, $addon['addon_version']);
+        if ($published !== null && self::canonical(PublishedCatalog::addonContent($published)) !== self::canonical(PublishedCatalog::addonContent($addon))) {
+            $addon['addon_version']++;
+        }
 
         $out = [];
         $replaced = false;

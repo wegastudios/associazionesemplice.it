@@ -71,7 +71,7 @@ final readonly class PortalSync
         $c = ClaimsValidator::subscription($raw);
         $this->checkOrg($c['sub'], $c['ref'], $orgId);
 
-        $limits = $this->limits->resolve($c['plan'], $c['plan_version'], $c['addons'], $c['members']);
+        $limits = $this->limits->resolve($c['plan'], $c['plan_version'], $this->pinnedAddons($c['sub'], $c['addons']), $c['members']);
         $claims = [
             'sub' => $c['sub'],
             'ref' => $c['ref'],
@@ -87,11 +87,37 @@ final readonly class PortalSync
         ];
         // Controllo finale con le stesse regole dei diritti v1 (pacchetti e limiti ammessi).
         $checked = ClaimsValidator::entitlements($claims);
-        $stored = $claims + ['members_limit' => $limits['members_limit'], 'subscription' => ['plan' => $c['plan'], 'plan_version' => $c['plan_version'], 'addons' => $c['addons'], 'promo' => $c['promo'], 'price_cents' => $c['price_cents']]];
+        $subscription = ['plan' => $c['plan'], 'plan_version' => $c['plan_version'], 'addons' => $limits['addons'], 'promo' => $c['promo'], 'price_cents' => $c['price_cents']];
+        $stored = $claims + ['members_limit' => $limits['members_limit'], 'subscription' => $subscription];
+        // Foto di ciò che il cliente ha comprato (piano add-on del 2/12/2026): una riga per ogni abbonamento ricevuto.
+        $snapshot = $subscription + ['members' => $c['members'], 'limits' => ['operators' => $claims['operators'], 'storage_gb' => $claims['storage_gb'], 'packages' => $claims['packages'], 'members_limit' => $limits['members_limit']]];
 
-        $this->store($checked, $stored, $token, ['plan' => $c['plan'], 'plan_version' => $c['plan_version']]);
+        $this->store($checked, $stored, $token, ['plan' => $c['plan'], 'plan_version' => $c['plan_version']], $snapshot);
 
         return ['rev' => $c['rev'], 'plan' => $c['plan'], 'plan_version' => $c['plan_version']];
+    }
+
+    /**
+     * Gli addon chiesti, con la versione già comprata (foto del cliente): un rinnovo o un cambio di quantità non porta il
+     * cliente sulla versione nuova di un addon. Se il portale manda la versione, vale quella; per un addon nuovo, nessuna
+     * versione (si prende quella in vendita).
+     *
+     * @param  list<array{code: string, qty: int, version: int|null}>  $requested
+     * @return list<array{code: string, qty: int, version: int|null}>
+     */
+    private function pinnedAddons(string $orgId, array $requested): array
+    {
+        $raw = $this->db->connection('pgsql')->table('core.org_entitlements')->where('org_id', $orgId)->value('claims');
+        $stored = is_string($raw) ? json_decode($raw, true) : null;
+        $subscription = is_array($stored) && is_array($stored['subscription'] ?? null) ? $stored['subscription'] : [];
+        $owned = [];
+        foreach (is_array($subscription['addons'] ?? null) ? $subscription['addons'] : [] as $addon) {
+            if (is_array($addon) && is_string($addon['code'] ?? null) && is_int($addon['version'] ?? null)) {
+                $owned[$addon['code']] = $addon['version'];
+            }
+        }
+
+        return array_map(static fn (array $a): array => ['code' => $a['code'], 'qty' => $a['qty'], 'version' => $a['version'] ?? $owned[$a['code']] ?? null], $requested);
     }
 
     private function checkOrg(string $sub, string $ref, ?string $orgId): void
@@ -111,11 +137,12 @@ final readonly class PortalSync
      * @param  array{sub: string, ref: string, rev: int, status: string, until: string, trial_ends: string|null, members: int, operators: int, storage_gb: int, packages: array<string, array<string, mixed>>, partner: string|null}  $claims
      * @param  array<string, mixed>  $raw  ciò che si conserva
      * @param  array<string, int|string>  $auditExtra
+     * @param  array<string, mixed>|null  $snapshot  foto dell'abbonamento (solo dai push v2)
      */
-    private function store(array $claims, array $raw, string $token, array $auditExtra): void
+    private function store(array $claims, array $raw, string $token, array $auditExtra, ?array $snapshot = null): void
     {
         $connection = $this->db->connection('pgsql');
-        $connection->transaction(function () use ($connection, $claims, $raw, $token, $auditExtra): void {
+        $connection->transaction(function () use ($connection, $claims, $raw, $token, $auditExtra, $snapshot): void {
             $existing = $connection->table('core.org_entitlements')->where('org_id', $claims['sub'])->lockForUpdate()->first(['rev', 'until']);
             $current = $existing !== null && is_numeric($existing->rev ?? null) ? (int) $existing->rev : 0;
             if ($claims['rev'] <= $current) {
@@ -141,6 +168,16 @@ final readonly class PortalSync
                 'token' => $token,
                 'received_at' => now(),
             ]], ['org_id'], ['rev', 'status', 'until', 'claims', 'token', 'received_at']);
+            if ($snapshot !== null) {
+                // Tabella in sola aggiunta: lo storico di ciò che il cliente ha avuto, revisione per revisione.
+                $connection->table('core.org_subscriptions')->insert([
+                    'org_id' => $claims['sub'],
+                    'rev' => $claims['rev'],
+                    'status' => $claims['status'],
+                    'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    'received_at' => now(),
+                ]);
+            }
             $this->reader->forget($claims['sub']);
 
             $this->orgs->setStatus($claims['sub'], self::orgStatus($claims['status'], $claims['until'], $this->config->graceDays()));

@@ -7,6 +7,7 @@ namespace App\Modules\Piattaforma\Catalogo;
 use App\Modules\Piattaforma\Contracts\AddonNotAllowed;
 use App\Modules\Piattaforma\Contracts\Catalog;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
+use App\Modules\Piattaforma\Contracts\PublishedCatalog;
 use App\Modules\Piattaforma\Contracts\UnknownAddon;
 use App\Modules\Piattaforma\Contracts\UnknownPlan;
 
@@ -34,8 +35,17 @@ final readonly class CatalogPlanLimits implements PlanLimits
             $packages[(string) $code] = self::map($packageLimits);
         }
 
+        $resolved = [];
+        $requires = [];
         foreach ($addons as $requested) {
-            $addon = $this->catalog->published()->addon($requested['code']) ?? throw new UnknownAddon($requested['code']);
+            // Con la versione (foto del cliente) vale quella, anche se il catalogo è cambiato; senza, quella in vendita.
+            $version = $requested['version'] ?? null;
+            $addon = (is_int($version) ? $this->catalog->addon($requested['code'], $version) : $this->catalog->published()->addon($requested['code']))
+                ?? throw new UnknownAddon($requested['code']);
+            $resolved[] = ['code' => $requested['code'], 'qty' => $requested['qty'], 'version' => PublishedCatalog::addonVersion($addon)];
+            foreach (is_array($addon['requires'] ?? null) ? $addon['requires'] : [] as $needed) {
+                $requires[(string) $needed] = $requested['code'];
+            }
             // Un catalogo vecchio senza `plans` ammette il pacchetto su ogni piano.
             if (is_array($addon['plans'] ?? null) && ! in_array($plan, $addon['plans'], true)) {
                 throw new AddonNotAllowed($requested['code'], $plan);
@@ -58,7 +68,14 @@ final readonly class CatalogPlanLimits implements PlanLimits
             }
         }
 
-        return ['operators' => $operators, 'storage_gb' => $storageGb, 'packages' => $packages, 'members_limit' => $membersLimit];
+        // Dipendenze: un addon che ne richiede un altro (AssoCrediti senza area soci) non si vende da solo.
+        foreach ($requires as $needed => $by) {
+            if (! array_key_exists($needed, $packages)) {
+                throw new AddonNotAllowed($by, $plan);
+            }
+        }
+
+        return ['operators' => $operators, 'storage_gb' => $storageGb, 'packages' => $packages, 'members_limit' => $membersLimit, 'addons' => $resolved];
     }
 
     /** @return array<string, mixed> */

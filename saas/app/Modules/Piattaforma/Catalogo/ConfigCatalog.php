@@ -34,4 +34,11 @@ final class ConfigCatalog implements Catalog
     {
         return $this->published()->plan($code, $version);
     }
+
+    public function addon(string $code, int $version): ?array
+    {
+        $addon = $this->published()->addon($code);
+
+        return $addon !== null && PublishedCatalog::addonVersion($addon) === $version ? $addon : null;
+    }
 }

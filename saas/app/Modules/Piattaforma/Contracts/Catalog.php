@@ -16,4 +16,12 @@ interface Catalog
      * @return array<string, mixed>|null
      */
     public function plan(string $code, int $version): ?array;
+
+    /**
+     * Una versione di un addon tra tutte quelle mai pubblicate (anche non più in vendita), o null se non è mai esistita.
+     * È ciò che ha comprato chi l'ha comprata: non cambia con il catalogo.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function addon(string $code, int $version): ?array;
 }

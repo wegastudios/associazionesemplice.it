@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Piattaforma\Catalogo;
 
 use App\Modules\Piattaforma\Admin\PlatformAudit;
+use App\Modules\Piattaforma\Contracts\PublishedCatalog;
 use App\Modules\Portale\Contracts\PortalNotifier;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
@@ -165,6 +166,18 @@ final readonly class CatalogPublisher
             $existing = $this->catalog->plan($plan['code'], $plan['plan_version']);
             if ($existing !== null && self::canonical($existing) !== self::canonical($plan)) {
                 throw new InvalidArgumentException("La versione {$plan['plan_version']} del piano {$plan['code']} è già pubblicata e non si modifica: crea la versione successiva.");
+            }
+        }
+        // Lo stesso per gli addon (piano add-on del 2/12/2026): cosa danno e quanto costano. Nome e visibilità sono liberi.
+        foreach (is_array($document['addons'] ?? null) ? $document['addons'] : [] as $addon) {
+            if (! is_array($addon) || ! is_string($addon['code'] ?? null)) {
+                continue;
+            }
+            /** @var array<string, mixed> $addon */
+            $version = PublishedCatalog::addonVersion($addon);
+            $existing = $this->catalog->addon($addon['code'], $version);
+            if ($existing !== null && self::canonical(PublishedCatalog::addonContent($existing)) !== self::canonical(PublishedCatalog::addonContent($addon))) {
+                throw new InvalidArgumentException("La versione {$version} del pacchetto {$addon['code']} è già pubblicata e non si modifica: crea la versione successiva.");
             }
         }
     }
