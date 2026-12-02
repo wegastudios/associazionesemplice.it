@@ -2172,7 +2172,7 @@ check( 'ponte SDI: after non numerico → 400', 400 === $sdiGet( 'passive', arra
 // Firma e richiesta.
 $sdiBody = (string) json_encode( $sdiB );
 check( 'ponte SDI: senza token, con tipo o operazione sbagliati, scaduto o senza associazione → 401', 401 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', '', array(), $sdiBody, 1000000 )[0]
-	&& 401 === $sdiSend( $sdiB, array( 'typ' => 'usage' ) )[0] && 401 === $sdiGet( 'stato', array( 'bridge_id' => $o1['bridge_id'] ), array( 'op' => 'passive' ) )[0] && 401 === PortaleSdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', $sdiBody ), array(), $sdiBody, 1005000 )[0] && 401 === $sdiSend( $sdiB, array( 'org' => '' ) )[0] );
+	&& 401 === $sdiSend( $sdiB, array( 'typ' => 'usage' ) )[0] && 401 === $sdiGet( 'stato', array( 'bridge_id' => $o1['bridge_id'] ), array( 'op' => 'passive' ) )[0] && 401 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', $sdiBody ), array(), $sdiBody, 1005000 )[0] && 401 === $sdiSend( $sdiB, array( 'org' => '' ) )[0] );
 $sdiOne = $sdiTok( 'send', $sdiBody );
 check( 'ponte SDI: la firma vale una sola volta (jti) e deve corrispondere al corpo', 200 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiOne, array(), $sdiBody, 1000000 )[0]
 	&& 'firma_gia_usata' === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiOne, array(), $sdiBody, 1000000 )[1]['code']
