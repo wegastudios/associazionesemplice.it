@@ -92,9 +92,11 @@ final readonly class BudgetController
 
     public function lines(Request $request, string $budget): RedirectResponse
     {
-        $data = $request->validate(['amounts' => ['array', 'max:500'], 'amounts.*' => ['nullable', 'string', 'max:20'], 'notes' => ['array', 'max:500'], 'notes.*' => ['nullable', 'string', 'max:255']]);
-        $amounts = is_array($data['amounts'] ?? null) ? $data['amounts'] : [];
-        $notes = is_array($data['notes'] ?? null) ? $data['notes'] : [];
+        $data = Input::of($request->validate(['amounts' => ['array', 'max:500'], 'amounts.*' => ['nullable', 'string', 'max:20'], 'notes' => ['array', 'max:500'], 'notes.*' => ['nullable', 'string', 'max:255']]));
+        $amounts = Input::raw($data, 'amounts');
+        $notes = Input::raw($data, 'notes');
+        $amounts = is_array($amounts) ? $amounts : [];
+        $notes = is_array($notes) ? $notes : [];
 
         return $this->attempt(fn () => $this->budgets->setLines($budget, $amounts, $notes), 'Voci salvate.');
     }
@@ -159,8 +161,7 @@ final readonly class BudgetController
         }
         $liq = $this->report->liquidity();
         $y = $this->report->year($year);
-        $center = static fn (array $c): array => ['name' => $c['name'], 'income' => Money::format($c['income']), 'expense' => Money::format($c['expense']),
-            'margin' => Money::format($c['margin']), 'negative' => $c['margin'] < 0];
+        $center = self::center(...);
 
         return Inertia::render('Contabilita/ReportGestione', [
             'years' => $years,
@@ -212,7 +213,17 @@ final readonly class BudgetController
         return $y;
     }
 
-    /** @param array<string, mixed> $data già validato come intero */
+    /**
+     * @param  array{name: string, income: int, expense: int, margin: int}  $c
+     * @return array{name: string, income: string, expense: string, margin: string, negative: bool}
+     */
+    private static function center(array $c): array
+    {
+        return ['name' => $c['name'], 'income' => Money::format($c['income']), 'expense' => Money::format($c['expense']),
+            'margin' => Money::format($c['margin']), 'negative' => $c['margin'] < 0];
+    }
+
+    /** @param array<mixed> $data già validato come intero */
     private static function int(array $data, string $key): int
     {
         $v = Input::raw($data, $key);
@@ -220,6 +231,7 @@ final readonly class BudgetController
         return is_numeric($v) ? (int) $v : 0;
     }
 
+    /** @param Closure(): mixed $fn */
     private function attempt(Closure $fn, string $success): RedirectResponse
     {
         try {
