@@ -19,7 +19,6 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
-        $this->loadViewsFrom(dirname(__DIR__).'/Resources/views', 'comunicazioni');
 
         if ($this->app->runningInConsole()) {
             $this->commands([PurgeBroadcastsCommand::class]);

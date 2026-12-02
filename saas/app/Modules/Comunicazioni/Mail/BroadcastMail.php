@@ -30,6 +30,6 @@ final class BroadcastMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'comunicazioni::mail.broadcast');
+        return new Content(text: 'mail.comunicazioni-gruppo');
     }
 }
