@@ -51,6 +51,13 @@ function servicesCatalog(array $extra = []): Catalog
         {
             return $this->catalog->plan($code, $version);
         }
+
+        public function addon(string $code, int $version): ?array
+        {
+            $addon = $this->catalog->addon($code);
+
+            return $addon !== null && PublishedCatalog::addonVersion($addon) === $version ? $addon : null;
+        }
     };
 }
 

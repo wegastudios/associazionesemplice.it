@@ -24,6 +24,10 @@ function draftWithNewVersion(string $name = 'Gestionale 2'): array
     $catalog['plans'] = [$plan];
     // Con un solo piano, i pacchetti non possono più indicare gli altri.
     foreach ($catalog['addons'] as $i => $addon) {
+        // Cambiare dove si vende cambia l'addon: è la sua versione successiva (quella pubblicata non si modifica).
+        if (array_key_exists('plans', $addon)) {
+            $catalog['addons'][$i]['addon_version'] = 2;
+        }
         unset($catalog['addons'][$i]['plans']);
     }
 

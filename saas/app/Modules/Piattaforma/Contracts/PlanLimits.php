@@ -8,8 +8,11 @@ namespace App\Modules\Piattaforma\Contracts;
 interface PlanLimits
 {
     /**
-     * @param  list<array{code: string, qty: int}>  $addons
-     * @return array{operators: int, storage_gb: int, packages: array<string, array<string, mixed>>, members_limit: int|null}
+     * Un addon con `version` si legge da quella versione (anche non più in vendita: è la foto del cliente); senza, da
+     * quella in vendita. In `addons` torna l'elenco con la versione usata per ciascuno.
+     *
+     * @param  list<array{code: string, qty: int, version?: int|null}>  $addons
+     * @return array{operators: int, storage_gb: int, packages: array<string, array<string, mixed>>, members_limit: int|null, addons: list<array{code: string, qty: int, version: int}>}
      *
      * @throws UnknownPlan
      * @throws UnknownAddon
