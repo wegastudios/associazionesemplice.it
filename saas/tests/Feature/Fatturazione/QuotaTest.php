@@ -15,6 +15,7 @@ use App\Modules\Fatturazione\Services\QuotaExceeded;
 use App\Modules\Fatturazione\Services\QuotaService;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use Carbon\CarbonImmutable;
 
 // Quota di fatture, separazione tra associazioni e ponte finto. Dati inventati.
 
