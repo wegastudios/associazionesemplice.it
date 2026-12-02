@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sport\Menu;
+
+use App\Modules\Core\Contracts\Ability;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\MenuLink;
+use App\Modules\Core\Contracts\MenuSection;
+
+/** Le voci di menu dell'add-on Sport. */
+final readonly class SportMenu implements MenuSection
+{
+    public function links(): array
+    {
+        return [
+            new MenuLink('Sport', '/gestionale/sport/discipline', 'Sport e discipline', 'Trophy', Ability::ViewPeople, Feature::Sport),
+        ];
+    }
+}
