@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\SubdomainNameSource;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -25,7 +26,7 @@ final readonly class SiteNames implements SubdomainNameSource
     public function taken(string $name): bool
     {
         return $this->central()->table('core.site_names')->where('name', $name)
-            ->where(static fn ($q) => $q->whereNull('released_at')->orWhere('released_at', '>', now()->subMonths(self::BLOCK_MONTHS)))
+            ->where(static fn (Builder $q) => $q->whereNull('released_at')->orWhere('released_at', '>', now()->subMonths(self::BLOCK_MONTHS)))
             ->exists();
     }
 
