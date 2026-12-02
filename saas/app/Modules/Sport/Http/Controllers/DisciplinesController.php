@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Http\Controllers;
 
+use App\Modules\Core\Contracts\Input;
 use App\Modules\Sport\Services\SportCatalogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
