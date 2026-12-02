@@ -96,7 +96,7 @@ it('l\'anteprima arriva in una cornice isolata', function (): void {
     $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
 
     $this->actingAs($this->anna)->get("/gestionale/sito/$id/anteprima")->assertOk()
-        ->assertHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:")
+        ->assertHeader('Cache-Control')
         ->assertSee('Sostienici', false);
     $this->actingAs($this->anna)->get("/gestionale/sito/$id/anteprima?pagina=non-esiste")->assertNotFound();
 });

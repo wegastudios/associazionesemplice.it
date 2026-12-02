@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ site: Object, pages: Array });
@@ -20,6 +20,12 @@ const saveText = (page, section, field, value) => {
         onError: (e) => { error.value = e.value ?? 'Non è stato possibile salvare.'; },
     });
 };
+const frameHtml = ref('');
+const loadPreview = async () => {
+    const res = await fetch(previewUrl.value, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+    frameHtml.value = res.ok ? await res.text() : '<p>Anteprima non disponibile.</p>';
+};
+watch(previewUrl, loadPreview, { immediate: true });
 const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.site.id}/blocco`, { page, section, locked }, {
     preserveScroll: true,
 });
@@ -62,7 +68,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
             </div>
 
             <div>
-                <iframe :key="previewKey" :src="previewUrl" title="Anteprima del sito" class="h-[75vh] w-full rounded border border-line bg-white" sandbox=""></iframe>
+                <iframe :srcdoc="frameHtml" title="Anteprima del sito" class="h-[75vh] w-full rounded border border-line bg-white" sandbox=""></iframe>
             </div>
         </div>
     </AppLayout>

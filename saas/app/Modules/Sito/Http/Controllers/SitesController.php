@@ -115,7 +115,6 @@ final readonly class SitesController
         return new PlainResponse($html, 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:",
-            'X-Frame-Options' => 'SAMEORIGIN',
             'Cache-Control' => 'no-store',
         ]);
     }
