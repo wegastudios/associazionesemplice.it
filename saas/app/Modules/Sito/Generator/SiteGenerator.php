@@ -127,7 +127,7 @@ final class SiteGenerator
         $fullTitle = $slug === 'home' ? $siteName : "$title — $siteName";
         $body = '';
         foreach (self::list($page, 'sections') as $section) {
-            $body .= $this->section($section, $content);
+            $body .= $this->section($section, $content, $identity);
         }
 
         return $this->shell($fullTitle, $description, $slug === 'home' ? '' : '../', $slug, $body, $site, $action, $nav, $identity);
@@ -168,7 +168,7 @@ final class SiteGenerator
     }
 
     /** @param  array<mixed>  $section */
-    private function section(array $section, SiteContent $content): string
+    private function section(array $section, SiteContent $content, SiteIdentity $identity): string
     {
         $type = SectionType::from(self::str($section, 'type'));
         $variant = isset($section['variant']) && is_int($section['variant']) ? $section['variant'] : 1;
@@ -198,6 +198,21 @@ final class SiteGenerator
             SectionType::Community => $this->heading($props).self::paragraphs(self::str($props, 'body'))
                 .'<ul class="links">'.$this->each($props, fn (array $i): string => '<li><a class="btn" '.self::href(self::str($i, 'link')).'>'
                     .self::e(self::str($i, 'label')).'</a></li>').'</ul>',
+            SectionType::Hours => $this->heading($props).'<dl class="hours">'.$this->each($props, static fn (array $i): string => '<dt>'
+                .self::e(self::str($i, 'label')).'</dt><dd>'.self::e(self::str($i, 'hours')).'</dd>').'</dl>',
+            SectionType::Places => $this->heading($props).self::paragraphs(self::str($props, 'body')).'<ul class="cards">'
+                .$this->each($props, fn (array $i): string => '<li>'.$this->image($i, 'image', true).'<h3>'.self::e(self::str($i, 'name')).'</h3>'
+                    .(self::str($i, 'address') !== '' ? '<p>'.self::e(self::str($i, 'address')).'</p>' : '')
+                    .(self::str($i, 'capacity') !== '' ? '<p>Capienza: '.self::e(self::str($i, 'capacity')).'</p>' : '')
+                    .self::paragraphs(self::str($i, 'description')).'</li>').'</ul>',
+            SectionType::Documents => $this->heading($props).self::paragraphs(self::str($props, 'body')).'<ul class="docs">'
+                .$this->each($props, static fn (array $i): string => '<li><a '.self::href(self::str($i, 'link')).'>'.self::e(self::str($i, 'title')).'</a>'
+                    .(self::str($i, 'description') !== '' ? ' <span>'.self::e(self::str($i, 'description')).'</span>' : '').'</li>').'</ul>',
+            SectionType::Join => $this->heading($props).self::paragraphs(self::str($props, 'body')).$this->join($props, $content, $identity),
+            SectionType::Sponsors => $this->heading($props).'<ul class="sponsors">'.$this->each($props, fn (array $i): string => '<li>'
+                .(self::str($i, 'link') !== '' ? '<a '.self::href(self::str($i, 'link')).'>' : '')
+                .(isset($i['logo']) ? $this->image($i, 'logo', true) : self::e(self::str($i, 'name')))
+                .(self::str($i, 'link') !== '' ? '</a>' : '').'</li>').'</ul>',
             SectionType::Events => $this->events($props, $variant, $content),
             SectionType::Courses => $this->courses($props, $content),
             SectionType::Cta => $this->heading($props).self::paragraphs(self::str($props, 'body'))
@@ -205,6 +220,24 @@ final class SiteGenerator
         };
 
         return $open.$inner.'</div></section>';
+    }
+
+    /**
+     * «Iscriviti»: con l'area soci porta lì; senza, diventa «chiedi informazioni» (email dell'ente, o un'àncora ai contatti).
+     *
+     * @param  array<mixed>  $props
+     */
+    private function join(array $props, SiteContent $content, SiteIdentity $identity): string
+    {
+        $label = self::str($props, 'label') !== '' ? self::str($props, 'label') : 'Iscriviti';
+        if ($content->memberAreaUrl !== null) {
+            return '<p><a class="btn" href="'.self::e($content->memberAreaUrl).'">'.self::e($label).'</a></p>';
+        }
+        if ($identity->email !== null && $identity->email !== '') {
+            return '<p><a class="btn" href="mailto:'.self::e($identity->email).'">Chiedi informazioni</a></p>';
+        }
+
+        return '<p>Scrivici per avere informazioni su come iscriverti.</p>';
     }
 
     /**
