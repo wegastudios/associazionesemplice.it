@@ -171,7 +171,8 @@ final readonly class PortalSync
 
         return $connection->transaction(function () use ($connection, $orgId): bool {
             $row = $connection->table('core.org_entitlements')->where('org_id', $orgId)->lockForUpdate()->first(['claims']);
-            $stored = is_string($row->claims ?? null) ? json_decode($row->claims, true) : null;
+            $raw = $row === null ? null : ($row->claims ?? null);
+            $stored = is_string($raw) ? json_decode($raw, true) : null;
             $subscription = is_array($stored) && is_array($stored['subscription'] ?? null) ? $stored['subscription'] : [];
             if (! is_array($stored) || ($subscription['v'] ?? null) !== 3 || ! is_array($subscription['lines'] ?? null)) {
                 return false;
