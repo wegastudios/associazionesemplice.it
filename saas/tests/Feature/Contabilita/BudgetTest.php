@@ -162,7 +162,7 @@ it('le pagine: spente rispondono 404; accese mostrano elenco, confronto e report
     $this->actingAs($op)->get("/gestionale/preventivo/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/Preventivo')
         ->where('budget.title', 'Preventivo della stagione')->where('budget.rows.0.planned', '300,00 €')->where('budget.planned.'.$donation.'.amount', '300,00'));
     $csv = $this->actingAs($op)->get("/gestionale/preventivo/{$id}/esporta")->assertOk()->getContent();
-    expect((string) $csv)->toContain('Voce;Tipo;Preventivo 2026;Consuntivo')->toContain('Risultato');
+    expect((string) $csv)->toContain('Voce;Tipo;"Preventivo 2026";Consuntivo')->toContain('"Erogazione liberale";Entrata;300,00;0,00')->toContain('Risultato');
 
     $this->actingAs($op)->get('/gestionale/report-di-gestione')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/ReportGestione')
         ->where('year', 2026)->where('budget.approved', false)->has('liquidity.accounts', 1));
