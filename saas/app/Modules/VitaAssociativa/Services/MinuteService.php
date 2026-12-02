@@ -97,7 +97,12 @@ final readonly class MinuteService
     /** @return list<int> gli anni dei numeri presenti, dal più recente */
     public function years(): array
     {
-        return array_values(array_map(intval(...), Minute::query()->whereNull('deleted_at')->distinct()->orderByDesc('number_year')->pluck('number_year')->all()));
+        $years = [];
+        foreach (Minute::query()->whereNull('deleted_at')->distinct()->orderByDesc('number_year')->pluck('number_year') as $y) {
+            $years[] = (int) $y;
+        }
+
+        return $years;
     }
 
     /** @return MinuteRow */

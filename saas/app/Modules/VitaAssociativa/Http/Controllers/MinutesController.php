@@ -63,9 +63,19 @@ final readonly class MinutesController
     /** @return array<string, mixed> */
     private function input(Request $request): array
     {
-        return $request->only(['kind', 'meeting_date', 'place', 'title', 'attendees', 'agenda', 'body', 'approved_on']);
+        $out = [];
+        foreach (['kind', 'meeting_date', 'place', 'title', 'attendees', 'agenda', 'body', 'approved_on'] as $key) {
+            $out[$key] = $request->input($key);
+        }
+
+        return $out;
     }
 
+    /**
+     * Un errore di regola diventa un messaggio sul modulo, non una pagina di errore.
+     *
+     * @param  Closure(): RedirectResponse  $action
+     */
     private static function attempt(Closure $action): RedirectResponse
     {
         try {
