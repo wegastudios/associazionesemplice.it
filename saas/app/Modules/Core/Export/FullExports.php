@@ -12,6 +12,9 @@ use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\JobQueues;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OwnerExportFailed;
+use App\Modules\Core\Contracts\OwnerExports;
 use App\Modules\Core\Jobs\BuildFullExport;
 use App\Modules\Core\Models\User;
 use Closure;
@@ -32,7 +35,7 @@ use Throwable;
  * chi l'ha chiesta, decifrata da PHP mentre la manda, fino alla scadenza (keepHours()); poi il file si cancella
  * (saas:tmp:purge). Una copia in preparazione per associazione alla volta.
  */
-final readonly class FullExports
+final readonly class FullExports implements OwnerExports
 {
     /** Secondi massimi del lavoro in coda: quelli di un lavoro lungo. */
     public const TIMEOUT = JobQueues::LONG_TIMEOUT;
@@ -70,6 +73,38 @@ final readonly class FullExports
      */
     public function request(Operator $operator, bool $withCertificates, ?int $year): string
     {
+        return $this->queue($operator, $withCertificates, $year, null, null);
+    }
+
+    public function prepareForOwner(string $orgId, int $days, ?string $staffId): string
+    {
+        $days = max(1, min(OwnerExports::MAX_DAYS, $days));
+
+        return $this->context->run($orgId, function () use ($orgId, $days, $staffId): string {
+            // Il titolare attivo più vecchio: è lui che scarica, dal gestionale, con la sua password.
+            $owner = $this->db->connection('pgsql')->table('core.org_users')->where('org_id', $orgId)->where('role', OrgRole::Owner->value)
+                ->orderBy('created_at')->value('user_id');
+            $operator = is_string($owner) ? $this->memberships->find($owner, $orgId) : null;
+            if ($operator === null || ! $operator->can(Ability::ManageSettings)) {
+                throw new OwnerExportFailed('L\'associazione non ha un titolare attivo a cui preparare la copia.');
+            }
+            try {
+                $id = $this->queue($operator, true, null, $days, $staffId);
+            } catch (ExportUnavailable|ExportTooLarge $e) {
+                throw new OwnerExportFailed($e->getMessage());
+            }
+            $this->audit->record('backup.prepared_for_owner', null, null, ['export' => $id, 'days' => $days, 'staff' => $staffId]);
+
+            return $id;
+        });
+    }
+
+    /**
+     * @throws ExportTooLarge
+     * @throws ExportUnavailable
+     */
+    private function queue(Operator $operator, bool $withCertificates, ?int $year, ?int $keepDays, ?string $staffId): string
+    {
         if ($year === null) {
             $this->export->assertFits($operator, $withCertificates);
         }
@@ -86,7 +121,8 @@ final readonly class FullExports
         $this->table()->where('user_id', $operator->userId)->where('status', 'ready')->update(['file_path' => null]);
 
         $id = (string) Str::uuid7();
-        $this->table()->insert(['id' => $id, 'org_id' => $orgId, 'user_id' => $operator->userId, 'status' => 'queued', 'year' => $year, 'with_certificates' => $withCertificates]);
+        $this->table()->insert(['id' => $id, 'org_id' => $orgId, 'user_id' => $operator->userId, 'status' => 'queued', 'year' => $year, 'with_certificates' => $withCertificates,
+            'keep_days' => $keepDays, 'requested_by_staff' => $staffId]);
         BuildFullExport::dispatch($orgId, $id);
 
         return $id;
@@ -159,7 +195,10 @@ final readonly class FullExports
             ));
             // A riposo la copia è cifrata con la chiave dell'associazione, come gli allegati; l'archivio in chiaro si toglie.
             $stored = $this->files->store($orgId, $path, 'copia-di-sicurezza.zip', 'application/zip');
-            if (file_put_contents(self::marker($orgId, $id), $stored->path) === false) {
+            $keepDays = self::int($row->keep_days ?? null);
+            $expires = $keepDays !== null ? now()->addDays($keepDays) : now()->addHours(self::keepHours());
+            // Promemoria: percorso del file cifrato e, sulla seconda riga, la scadenza (secondi dal 1970).
+            if (file_put_contents(self::marker($orgId, $id), $stored->path."\n".$expires->getTimestamp()) === false) {
                 $this->files->delete($orgId, $stored);
 
                 throw new RuntimeException('Promemoria della scadenza non scritto.');
@@ -175,8 +214,13 @@ final readonly class FullExports
         $this->table()->where('id', $id)->update([
             'status' => 'ready', 'files' => $result['files'], 'certificates' => $result['certificates'],
             'file_path' => $stored->path, 'file_size' => $stored->size, 'file_sha256' => $stored->sha256,
-            'finished_at' => now(), 'expires_at' => now()->addHours(self::keepHours()),
+            'finished_at' => now(), 'expires_at' => $expires,
         ]);
+        // Chiesta dalla piattaforma: il titolare riceve un'email (non è lui ad aspettare sulla pagina).
+        if (self::int($row->keep_days ?? null) !== null) {
+            $user = User::query()->find($userId);
+            $user?->notify(new OwnerExportReadyNotification($operator->orgName, $expires->format('d/m/Y')));
+        }
     }
 
     /**
@@ -188,10 +232,13 @@ final readonly class FullExports
         $limit = time() - self::keepHours() * 3600;
         $removed = 0;
         foreach (glob(self::directory().'/*/*.cifrata') ?: [] as $marker) {
-            if ((int) @filemtime($marker) >= $limit) {
+            [$stored, $until] = array_pad(explode("\n", (string) @file_get_contents($marker), 2), 2, '');
+            // Con la scadenza scritta (copie per il titolare, giorni) vale quella; senza, l'età del promemoria (ore).
+            $expired = is_numeric($until) ? time() >= (int) $until : (int) @filemtime($marker) < $limit;
+            if (! $expired) {
                 continue;
             }
-            $this->forget(basename(dirname($marker)), basename($marker, '.cifrata'), (string) @file_get_contents($marker));
+            $this->forget(basename(dirname($marker)), basename($marker, '.cifrata'), $stored);
             $removed++;
         }
         // Archivi in chiaro e file di lavoro di un lavoro interrotto: oltre il tempo massimo del lavoro non servono più.
