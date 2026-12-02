@@ -46,24 +46,28 @@ it('parte dall\'elenco di base del CONI', function (): void {
         ->component('Sport/Discipline')->where('isDefault', true)->where('canEdit', true)->has('sports', count(SportCatalog::defaults())));
 });
 
+/** @return array{0: list<string>, 1: bool} gli sport e se l'elenco è quello di base */
+function sportList(string $orgId): array
+{
+    return test()->orgContext()->run($orgId, static fn (): array => [app(SportCatalogService::class)->sports(), app(SportCatalogService::class)->isDefault()]);
+}
+
 it('aggiunge e toglie sport e torna all\'elenco di base', function (): void {
     $this->actingAs($this->anna)->post('/gestionale/sport/discipline', ['text' => "Yoga dolce\nJudo"])->assertRedirect();
-    $this->orgContext()->enter($this->alfa->id);
-    $sports = app(SportCatalogService::class)->sports();
-    expect($sports)->toContain('Yoga dolce', 'Judo')->and(count($sports))->toBe(count(SportCatalog::defaults()) + 1)
-        ->and(app(SportCatalogService::class)->isDefault())->toBeFalse();
+    [$sports, $default] = sportList($this->alfa->id);
+    expect($sports)->toContain('Yoga dolce', 'Judo')->and(count($sports))->toBe(count(SportCatalog::defaults()) + 1)->and($default)->toBeFalse();
 
     $this->actingAs($this->anna)->post('/gestionale/sport/discipline/togli', ['sport' => 'Yoga dolce'])->assertRedirect();
-    expect(app(SportCatalogService::class)->sports())->not->toContain('Yoga dolce');
+    expect(sportList($this->alfa->id)[0])->not->toContain('Yoga dolce');
 
     $this->actingAs($this->anna)->post('/gestionale/sport/discipline/base')->assertRedirect();
-    expect(app(SportCatalogService::class)->isDefault())->toBeTrue();
+    expect(sportList($this->alfa->id)[1])->toBeTrue();
 });
 
 it('l\'elenco di un\'associazione non si vede nell\'altra', function (): void {
     $this->actingAs($this->anna)->post('/gestionale/sport/discipline', ['text' => 'Sport segreto'])->assertRedirect();
-    $this->orgContext()->enter($this->beta->id);
-    expect(app(SportCatalogService::class)->sports())->not->toContain('Sport segreto')->and(app(SportCatalogService::class)->isDefault())->toBeTrue();
+    [$sports, $default] = sportList($this->beta->id);
+    expect($sports)->not->toContain('Sport segreto')->and($default)->toBeTrue();
 });
 
 it('il menu mostra la voce Sport solo con l\'add-on', function (): void {

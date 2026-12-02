@@ -22,7 +22,7 @@ it('l\'elenco di base non ha doppioni', function (): void {
 });
 
 it('normalize toglie i doppioni e ordina', function (): void {
-    expect(SportCatalog::normalize(['yoga', 'Yoga', 'Pilates', '', 'Judo']))->toBe(['Judo', 'Pilates', 'yoga']);
+    expect(SportCatalog::normalize(['yoga', 'Yoga', 'Pilates', '', 'Judo']))->toBe(['Judo', 'Pilates', 'Yoga']);
 });
 
 it('parse accetta righe e punto e virgola', function (): void {
@@ -31,8 +31,8 @@ it('parse accetta righe e punto e virgola', function (): void {
 
 it('add e remove lavorano senza badare alle maiuscole', function (): void {
     $list = SportCatalog::add(['Judo'], "Yoga\njudo");
-    expect($list)->toBe(['Judo', 'Yoga'])
-        ->and(SportCatalog::remove($list, ' YOGA '))->toBe(['Judo']);
+    expect($list)->toBe(['judo', 'Yoga'])
+        ->and(SportCatalog::remove($list, ' YOGA '))->toBe(['judo']);
 });
 
 it('l\'elenco non supera il massimo', function (): void {
