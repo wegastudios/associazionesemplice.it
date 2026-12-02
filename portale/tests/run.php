@@ -2132,7 +2132,7 @@ $sdiSend = function ( array $b, array $over = array(), int $now = 1000000 ) use 
 	return Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', $body, $over, $now ), array(), $body, $now );
 };
 $sdiGet = function ( string $path, array $q, array $over = array(), int $now = 1000000 ) use ( $cdb, $sdiTok ) {
-	return Portale\SdiBridge::handle( $cdb, 'GET', '/api/saas/v1/sdi/' . $path, $sdiTok( $path, '', $over, $now ), $q, '', $now );
+	return Portale\SdiBridge::handle( $cdb, 'GET', '/api/saas/v1/sdi/' . $path, $sdiTok( 'stato' === $path ? 'status' : $path, '', $over, $now ), $q, '', $now );
 };
 $sdiB = array( 'file_name' => 'IT01234567890_00001.xml', 'xml' => $sdiXml, 'client_ref' => 'fatt-1' );
 check( 'ponte SDI: spento di default (404 «ponte_spento»), nessuna riga scritta', 404 === $sdiSend( $sdiB )[0] && 'ponte_spento' === $sdiSend( $sdiB )[1]['code'] && 0 === (int) $cdb->one( "SELECT COUNT(*) AS n FROM events WHERE provider LIKE 'sdisim:%'" )['n'] );
