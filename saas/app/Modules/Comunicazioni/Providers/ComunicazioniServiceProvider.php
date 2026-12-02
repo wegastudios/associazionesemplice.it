@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comunicazioni\Providers;
 
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
+use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
 use App\Modules\Core\Contracts\MenuSection;
 use Illuminate\Console\Scheduling\Schedule;
@@ -26,10 +27,12 @@ final class ComunicazioniServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeBroadcastsCommand::class]);
+            $this->commands([PurgeBroadcastsCommand::class, SyncNewsletterCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // L'elenco dei destinatari si conserva 24 mesi dalla fine dell'invio; ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:broadcasts:purge')->dailyAt('04:47')->withoutOverlapping(60);
+                // La newsletter si allinea una volta a notte con il fornitore scelto dall'associazione.
+                $schedule->command('saas:newsletter:sync')->dailyAt('05:17')->withoutOverlapping(120);
             });
         }
     }
