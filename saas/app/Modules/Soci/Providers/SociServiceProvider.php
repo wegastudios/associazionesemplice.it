@@ -23,6 +23,7 @@ use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MembershipRealignment;
 use App\Modules\Soci\Contracts\People;
 use App\Modules\Soci\Contracts\Supporters;
+use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Demo\DemoMembers;
 use App\Modules\Soci\Export\SociDataExport;
 use App\Modules\Soci\Export\SociReadableExport;
@@ -38,6 +39,7 @@ use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleDirectory;
 use App\Modules\Soci\Services\PersonDeleteFeatureData;
 use App\Modules\Soci\Services\SupporterService;
+use App\Modules\Soci\Services\VotingMembersService;
 use App\Modules\Soci\Setup\ApplicationsStep;
 use App\Modules\Soci\Setup\MembershipStep;
 use App\Modules\Soci\Setup\SocialYearStep;
@@ -64,6 +66,7 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->bind(People::class, PeopleDirectory::class);
         $this->app->bind(GroupPeople::class, GroupPeopleService::class);
         $this->app->bind(Audiences::class, AudienceService::class);
+        $this->app->bind(VotingMembers::class, VotingMembersService::class);
         $this->app->bind(MemberProfiles::class, MemberProfilesService::class);
         $this->app->bind(Supporters::class, SupporterService::class);
     }
