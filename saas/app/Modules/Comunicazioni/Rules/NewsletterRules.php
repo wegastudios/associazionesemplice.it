@@ -108,13 +108,13 @@ final class NewsletterRules
      */
     public static function hash(array $contact, bool $extra): string
     {
-        return md5((string) json_encode([$contact, $extra]));
+        return hash('sha256', (string) json_encode([$contact, $extra]));
     }
 
     /** Impronta dell'indirizzo come la vuole Mailchimp. */
     public static function mailchimpHash(string $email): string
     {
-        return md5(strtolower(trim($email)));
+        return hash('md5', strtolower(trim($email))); // lo vuole così l'API di Mailchimp (identificativo, non sicurezza)
     }
 
     /**

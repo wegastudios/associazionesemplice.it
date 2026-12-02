@@ -85,7 +85,7 @@ it('prepara il contatto e lo stato della tessera', function (): void {
         ->and(N::cardState(nlPerson(['suspended_at' => '2026-01-01']), $today))->toBe('sospesa')
         ->and(N::cardState(nlPerson(['type' => 'guest']), $today))->toBe('nessuna')
         ->and(N::cardState(nlPerson(['type' => 'founder', 'active_until' => null]), $today))->toBe('attiva')
-        ->and(N::mailchimpHash(' Anna@Example.it '))->toBe(md5('anna@example.it'))
+        ->and(N::mailchimpHash(' Anna@Example.it '))->toBe(hash('md5', 'anna@example.it'))
         ->and(N::mailchimpDc('abcdef-us21'))->toBe('us21')
         ->and(N::mailchimpDc('abcdef'))->toBe('');
 });
