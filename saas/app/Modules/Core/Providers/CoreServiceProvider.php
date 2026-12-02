@@ -17,6 +17,7 @@ use App\Modules\Core\Console\HealthCommand;
 use App\Modules\Core\Console\InviteOperatorCommand;
 use App\Modules\Core\Console\MigrateAllCommand;
 use App\Modules\Core\Console\NightCommand;
+use App\Modules\Core\Console\PrepareOwnerExportsCommand;
 use App\Modules\Core\Console\PurgeTmpCommand;
 use App\Modules\Core\Console\ResetUserTwoFactorCommand;
 use App\Modules\Core\Console\SelfTestPurgeCommand;
@@ -31,12 +32,14 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgPurger;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OwnerExports;
 use App\Modules\Core\Contracts\PlatformSettingsStore;
 use App\Modules\Core\Contracts\StaffCount;
 use App\Modules\Core\Database\DatabaseRegistry;
 use App\Modules\Core\Demo\DemoMailGuard;
 use App\Modules\Core\Demo\DemoSchedule;
 use App\Modules\Core\Export\CoreDataExport;
+use App\Modules\Core\Export\FullExports;
 use App\Modules\Core\Http\Middleware\ResolveProxyClient;
 use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
@@ -91,6 +94,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(OrgFeatures::class);
         $this->app->alias(OrgFeatures::class, Features::class);
         $this->app->bind(StaffCount::class, EmployeeCounter::class);
+        $this->app->bind(OwnerExports::class, FullExports::class);
     }
 
     public function boot(): void
@@ -192,7 +196,7 @@ final class CoreServiceProvider extends ServiceProvider
                     DemoSchedule::restrict($app->make(Schedule::class));
                 });
             }
-            $this->commands([MigrateAllCommand::class, DatabaseEmptyCommand::class, DatabaseRevokeGroupCommand::class, DatabaseGrantsCopyCommand::class, DatabaseNarrowPortalCommand::class, CreateOrgCommand::class, InviteOperatorCommand::class, HealthCommand::class, DemoResetCommand::class, DemoCheckEnvCommand::class, SelfTestPurgeCommand::class, PurgeTmpCommand::class, ResetUserTwoFactorCommand::class, NightCommand::class, WebRefreshCommand::class]);
+            $this->commands([MigrateAllCommand::class, DatabaseEmptyCommand::class, DatabaseRevokeGroupCommand::class, DatabaseGrantsCopyCommand::class, DatabaseNarrowPortalCommand::class, CreateOrgCommand::class, InviteOperatorCommand::class, HealthCommand::class, DemoResetCommand::class, DemoCheckEnvCommand::class, SelfTestPurgeCommand::class, PurgeTmpCommand::class, ResetUserTwoFactorCommand::class, NightCommand::class, WebRefreshCommand::class, PrepareOwnerExportsCommand::class]);
 
             // Code su Postgres: lavoratori a giro di cron, che si fermano quando la coda è vuota o dopo 50 secondi (sul
             // server non ci sono processi sempre attivi). Code per tipo di lavoro e quanti lavoratori: JobQueues.

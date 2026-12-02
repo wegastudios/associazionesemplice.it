@@ -11,7 +11,7 @@ const retry = () => router.post(`/gestionale/comunicazioni/${props.broadcast.id}
 <template>
     <Head :title="broadcast.subject" />
     <AppLayout>
-        <p class="mb-2 text-sm"><Link href="/gestionale/comunicazioni" class="text-accent hover:underline">← Email ai soci</Link></p>
+        <p class="mb-2 text-sm"><Link :href="broadcast.channel === 'sms' ? '/gestionale/comunicazioni/sms' : '/gestionale/comunicazioni'" class="text-accent hover:underline">← {{ broadcast.channel === 'sms' ? 'SMS ai soci' : 'Email ai soci' }}</Link></p>
         <div class="mb-6">
             <h1 class="text-2xl font-bold">{{ broadcast.subject }}</h1>
             <p class="text-sm text-muted">
@@ -21,7 +21,7 @@ const retry = () => router.post(`/gestionale/comunicazioni/${props.broadcast.id}
 
         <div class="card mb-6 whitespace-pre-wrap p-4 text-sm">{{ broadcast.body }}</div>
 
-        <div v-if="canEdit && broadcast.failed" class="mb-4">
+        <div v-if="canEdit && broadcast.failed && broadcast.channel !== 'sms'" class="mb-4">
             <button type="button" class="btn btn-secondary" @click="retry">Rimanda quelle non partite</button>
         </div>
 

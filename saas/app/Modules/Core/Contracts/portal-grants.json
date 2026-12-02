@@ -12,6 +12,10 @@
         "settings": ["SELECT", "INSERT", "DELETE"],
         "email_templates": ["SELECT", "INSERT", "DELETE"],
         "audit": ["SELECT", "INSERT"],
-        "events": ["SELECT", "INSERT", "DELETE"]
+        "events": ["SELECT", "INSERT", "DELETE"],
+        "order_lines": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+        "terms_acceptances": ["SELECT", "INSERT"],
+        "invoices": ["SELECT", "INSERT", "UPDATE"],
+        "credit_notes": ["SELECT", "INSERT"]
     }
 }

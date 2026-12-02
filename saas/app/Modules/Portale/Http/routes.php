@@ -24,6 +24,11 @@ Route::prefix('api/portale/v1')->middleware(ThrottlePortalApi::class)->group(fun
 Route::put('api/portale/v2/orgs/{org}/subscription', [PortalApiController::class, 'subscription'])
     ->whereUuid('org')->middleware(ThrottlePortalApi::class);
 
+// Contratto v3 (2/12/2026): abbonamento a righe e «il nome è libero?» con la riserva per l'ordine.
+Route::put('api/portale/v3/orgs/{org}/subscription', [PortalApiController::class, 'subscriptionV3'])
+    ->whereUuid('org')->middleware(ThrottlePortalApi::class);
+Route::post('api/portale/v3/names/check', [PortalApiController::class, 'nameCheck'])->middleware(ThrottlePortalApi::class);
+
 // Promozioni, cambio di piano, dominio e stato (§3.3-§3.6).
 Route::prefix('api/portale/v2')->middleware(ThrottlePortalApi::class)->group(function (): void {
     Route::post('promo/check', [PortalServicesController::class, 'promoCheck']);

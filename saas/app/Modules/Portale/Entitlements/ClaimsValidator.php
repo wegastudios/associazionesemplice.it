@@ -112,6 +112,102 @@ final class ClaimsValidator
         };
     }
 
+    /** Tipi di riga dell'abbonamento v3. */
+    public const LINE_KINDS = ['plan', 'addon', 'recharge'];
+
+    /** Add-on a cui può appartenere una ricarica. */
+    public const RECHARGE_FOR = ['einvoice', 'communications', 'site'];
+
+    /**
+     * Abbonamento v3 (contratto del 2/12/2026, CONTRATTO_PORTALE.md §3.3): righe con periodo, prezzo congelato, inizio,
+     * fine e ritiro; ricariche legate a un add-on, valide 12 mesi dall'acquisto.
+     *
+     * @param  array<string, mixed>  $claims
+     * @return array{sub: string, ref: string, rev: int, status: string, until: string, trial_ends: string|null, members: int, partner: string|null, bundle: array{code: string, version: int}|null, lines: list<array{id: string, kind: string, code: string, version: int, qty: int, period: string|null, net_cents: int|null, starts_on: string, ends_on: string, retired_on: string|null, for: string|null}>}
+     */
+    public static function subscriptionV3(array $claims): array
+    {
+        $unknown = array_diff(array_keys($claims), ['iss', 'aud', 'typ', 'iat', 'exp', 'jti', 'sub', 'ref', 'rev', 'status', 'until', 'trial_ends', 'members', 'partner', 'bundle', 'lines']);
+        if ($unknown !== []) {
+            throw new InvalidArgumentException('campo sconosciuto: '.implode(', ', array_map('strval', $unknown)));
+        }
+        $base = self::entitlements($claims + ['operators' => 1, 'storage_gb' => 0, 'packages' => []]);
+
+        $bundle = null;
+        if (($claims['bundle'] ?? null) !== null) {
+            $b = self::object($claims['bundle'], 'bundle');
+            if (array_diff(array_keys($b), ['code', 'version']) !== []) {
+                throw new InvalidArgumentException('bundle: campo sconosciuto');
+            }
+            $bundle = ['code' => self::code($b['code'] ?? null, 'bundle.code'), 'version' => self::int($b['version'] ?? null, 'bundle.version', 1, 100_000)];
+        }
+
+        $list = $claims['lines'] ?? null;
+        if (! is_array($list) || ! array_is_list($list) || $list === [] || count($list) > 100) {
+            throw new InvalidArgumentException('lines non valido');
+        }
+        $lines = [];
+        $ids = [];
+        $plans = 0;
+        foreach ($list as $item) {
+            $l = self::object($item, 'lines');
+            if (array_diff(array_keys($l), ['id', 'kind', 'code', 'version', 'qty', 'period', 'net_cents', 'starts_on', 'ends_on', 'retired_on', 'for']) !== []) {
+                throw new InvalidArgumentException('lines: campo sconosciuto');
+            }
+            $id = $l['id'] ?? null;
+            if (! is_string($id) || preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $id) !== 1 || isset($ids[$id])) {
+                throw new InvalidArgumentException('lines.id non valido');
+            }
+            $ids[$id] = true;
+            $kind = $l['kind'] ?? null;
+            if (! is_string($kind) || ! in_array($kind, self::LINE_KINDS, true)) {
+                throw new InvalidArgumentException('lines.kind non valido');
+            }
+            $plans += $kind === 'plan' ? 1 : 0;
+            $period = $l['period'] ?? null;
+            if ($kind === 'recharge' ? $period !== null : ! in_array($period, ['month', 'year'], true)) {
+                throw new InvalidArgumentException('lines.period non valido');
+            }
+            $for = $l['for'] ?? null;
+            if ($kind === 'recharge' ? ! in_array($for, self::RECHARGE_FOR, true) : $for !== null) {
+                throw new InvalidArgumentException('lines.for non valido');
+            }
+            $starts = self::date($l['starts_on'] ?? null, 'lines.starts_on');
+            $ends = self::date($l['ends_on'] ?? null, 'lines.ends_on');
+            if ($ends < $starts) {
+                throw new InvalidArgumentException('lines.ends_on prima di starts_on');
+            }
+            $retired = ($l['retired_on'] ?? null) === null ? null : self::date($l['retired_on'], 'lines.retired_on');
+            $net = $l['net_cents'] ?? null;
+            $lines[] = [
+                'id' => $id,
+                'kind' => $kind,
+                'code' => self::code($l['code'] ?? null, 'lines.code'),
+                'version' => self::int($l['version'] ?? null, 'lines.version', 1, 100_000),
+                'qty' => self::int($l['qty'] ?? null, 'lines.qty', 1, 100_000),
+                'period' => is_string($period) ? $period : null,
+                'net_cents' => $net === null ? null : self::int($net, 'lines.net_cents', 0, 100_000_000),
+                'starts_on' => $starts,
+                'ends_on' => $ends,
+                'retired_on' => $retired,
+                'for' => is_string($for) ? $for : null,
+            ];
+        }
+        if ($plans === 0) {
+            throw new InvalidArgumentException('lines: manca la riga del piano');
+        }
+
+        return [
+            'sub' => $base['sub'], 'ref' => $base['ref'], 'rev' => $base['rev'], 'status' => $base['status'], 'until' => $base['until'],
+            'trial_ends' => $base['trial_ends'], 'members' => $base['members'], 'partner' => $base['partner'], 'bundle' => $bundle, 'lines' => $lines,
+        ];
+    }
+
+    private static function code(mixed $value, string $name): string
+    {
+        return is_string($value) && preg_match('/^[a-z][a-z0-9_]{1,39}$/', $value) === 1 ? $value : throw new InvalidArgumentException("{$name} non valido");
+    }
+
     /**
      * Abbonamento v2 (CONTRATTO_PORTALE.md §3.2): il fatto commerciale; i limiti li ricava il SaaS dal piano.
      *

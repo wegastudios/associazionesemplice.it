@@ -7,6 +7,8 @@ namespace App\Modules\Piattaforma\Http\Controllers;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FeatureSetting;
+use App\Modules\Core\Contracts\OwnerExportFailed;
+use App\Modules\Core\Contracts\OwnerExports;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Piattaforma\Admin\PlatformAudit;
 use App\Modules\Piattaforma\Admin\SuperAdmins;
@@ -171,6 +173,25 @@ final readonly class AdminOrgsController
         return redirect()->route('platform.orgs.show', ['org' => $org])
             ->with('status', $changes === [] ? 'Nessuna modifica.' : 'Funzioni salvate.')
             ->with('warnings', $warnings);
+    }
+
+    public function ownerExport(Request $request, string $org): RedirectResponse
+    {
+        $this->find($org);
+        $staff = $this->staff();
+        $days = $request->integer('days', 30);
+        if ($days < 1 || $days > OwnerExports::MAX_DAYS) {
+            throw ValidationException::withMessages(['days' => 'I giorni vanno da 1 a '.OwnerExports::MAX_DAYS.'.']);
+        }
+        try {
+            $id = app(OwnerExports::class)->prepareForOwner($org, $days, $staff->id);
+        } catch (OwnerExportFailed $e) {
+            throw ValidationException::withMessages(['days' => $e->getMessage()]);
+        }
+        $this->audit->record('org.owner_export_requested', $staff->id, $org, ['export' => $id, 'days' => $days], $request);
+
+        return redirect()->route('platform.orgs.show', ['org' => $org])
+            ->with('status', 'Copia in preparazione: il titolare riceve un\'email quando è pronta.');
     }
 
     /** Elenco «associazione → funzioni», per lo staff: per ogni funzione accesa o spenta e da dove viene. */
