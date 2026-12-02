@@ -210,7 +210,7 @@ final readonly class EInvoicesController
                 EInvoice::query()->findOrFail($invoice)->id,
                 Input::string($data, 'account_id'),
                 Input::string($data, 'date'),
-                PaymentMethod::tryFrom(Input::string($data, 'method')),
+                PaymentMethod::tryFrom(Input::optionalString($data, 'method') ?? ''),
                 $category,
             );
         } catch (LedgerError|RuntimeException $e) {
