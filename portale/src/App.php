@@ -64,6 +64,19 @@ final class App {
 				echo json_encode( $out );
 				return;
 			}
+			if ( SdiBridge::handles( $path ) ) {
+				// Ponte SDI simulato per il gestionale: senza sessione né CSRF, vale la firma (spento di default).
+				$tok = (string) ( $_SERVER['HTTP_X_SDI_TOKEN'] ?? '' );
+				if ( '' === $tok && 0 === strpos( (string) ( $_SERVER['HTTP_AUTHORIZATION'] ?? '' ), 'Bearer ' ) ) {
+					$tok = substr( (string) $_SERVER['HTTP_AUTHORIZATION'], 7 );
+				}
+				list( $code, $out ) = SdiBridge::handle( $this->db, $method, $path, trim( $tok ), $_GET, 'POST' === $method ? (string) file_get_contents( 'php://input', false, null, 0, SdiBridge::MAX_BODY + 1 ) : '' );
+				http_response_code( $code );
+				header( 'Content-Type: application/json; charset=utf-8' );
+				header( 'Cache-Control: no-store' );
+				echo json_encode( $out );
+				return;
+			}
 			if ( 0 === strpos( $path, '/api/license/' ) || 0 === strpos( $path, '/api/plugin/' ) || '/.well-known/jwks.json' === $path ) {
 				$this->licenseApi( $method, $path );
 				return;

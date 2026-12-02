@@ -97,6 +97,7 @@ return array(
 	'saas_sale' => array( 'enabled' => false ), // vendita del gestionale SaaS sul sito (prezzi, piani, prova, confronto, menu): spenta dal 16/11/2026 finché non si lancia; si accende anche da /account/impostazioni
 	'seo' => array( 'google_verification' => '' ), // codice del meta tag di verifica di Google Search Console (solo il valore di content=), vuoto finché non serve
 	'saas_v2' => array( 'enabled' => false, 'domain' => false ), // 'domain': dominio personalizzato ai clienti, solo quando i certificati sono decisi
+	'sdi' => array( 'mode' => 'off' ), // ponte della fattura elettronica per il gestionale: 'off' (default) o 'simulated' (solo prove: stati finti, nessun fornitore, nessuna fattura vera)
 
 	// Catalogo del SaaS (piani, prezzi, promo): chiave pubblica con cui il SaaS firma, come «kid => x» (si legge con `php artisan saas:keys:generate` / dal SaaS).
 	// Senza chiavi il portale non scarica il catalogo e /saas non mostra prezzi. Indirizzo opzionale: 'saas_catalog_url' (default {saas_api_url}/api/catalogo/v1).

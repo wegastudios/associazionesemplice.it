@@ -2121,6 +2121,77 @@ check( 'eventi in corso: scaduto il tempo la riconsegna riprende l\'evento e il 
 check( 'eventi in corso: il rilascio toglie evento e riga «in corso»', $evDb->claimEvent( 'stripe', 'evt_rel' ) && 2 === $evRows( $evDb, 'evt_rel' ) && null === $evDb->releaseEvent( 'stripe', 'evt_rel' ) && 0 === $evRows( $evDb, 'evt_rel' ) );
 $evOwn->run( 'INSERT INTO events (provider, event_id, processed_at) VALUES (?,?,?)', array( 'stripe', 'run:evt_old', gmdate( 'Y-m-d H:i:s', time() - Db::EVENT_LEASE - 5 ) ) );
 check( 'eventi in corso: una riga «in corso» vecchia senza evento non blocca un evento nuovo con lo stesso numero', $evDb->claimEvent( 'stripe', 'evt_old' ) && 2 === $evRows( $evDb, 'evt_old' ) );
+// --- Ponte SDI simulato (spento di default) ---------------------------------------------------------------------------------
+$sdiXml = '<?xml version="1.0" encoding="UTF-8"?><p:FatturaElettronica versione="FPR12" xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2"><FatturaElettronicaHeader/></p:FatturaElettronica>';
+$sdiTok = function ( string $op, string $body = '', array $over = array(), int $now = 1000000 ) use ( $cseed ) {
+	return PortalAttestation::sign( $over + array( 'iss' => 'https://app.associazionesemplice.it', 'aud' => 'https://portale.test', 'typ' => 'sdi', 'iat' => $now, 'exp' => $now + 120, 'jti' => bin2hex( random_bytes( 8 ) ),
+		'org' => 'org-sdi', 'op' => $op, 'sha256' => hash( 'sha256', $body ) ), $cseed );
+};
+$sdiSend = function ( array $b, array $over = array(), int $now = 1000000 ) use ( $cdb, $sdiTok ) {
+	$body = (string) json_encode( $b );
+	return Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', $body, $over, $now ), array(), $body, $now );
+};
+$sdiGet = function ( string $path, array $q, array $over = array(), int $now = 1000000 ) use ( $cdb, $sdiTok ) {
+	return Portale\SdiBridge::handle( $cdb, 'GET', '/api/saas/v1/sdi/' . $path, $sdiTok( $path, '', $over, $now ), $q, '', $now );
+};
+$sdiB = array( 'file_name' => 'IT01234567890_00001.xml', 'xml' => $sdiXml, 'client_ref' => 'fatt-1' );
+check( 'ponte SDI: spento di default (404 «ponte_spento»), nessuna riga scritta', 404 === $sdiSend( $sdiB )[0] && 'ponte_spento' === $sdiSend( $sdiB )[1]['code'] && 0 === (int) $cdb->one( "SELECT COUNT(*) AS n FROM events WHERE provider LIKE 'sdisim:%'" )['n'] );
+Config::set( 'sdi', array( 'mode' => 'simulated' ) );
+list( $s1, $o1 ) = $sdiSend( $sdiB );
+list( $s2, $o2 ) = $sdiSend( $sdiB );
+check( 'ponte SDI: invio ok e lo stesso client_ref dà lo stesso bridge_id senza una seconda riga', 200 === $s1 && 200 === $s2 && $o1 === $o2 && 1 === preg_match( '/^sim-[0-9a-f]{32}$/', $o1['bridge_id'] )
+	&& 1 === (int) $cdb->one( 'SELECT COUNT(*) AS n FROM events WHERE event_id = ?', array( $o1['bridge_id'] ) )['n'] );
+check( 'ponte SDI: client_ref diverso, bridge_id diverso', $o1['bridge_id'] !== $sdiSend( array( 'client_ref' => 'fatt-2' ) + $sdiB )[1]['bridge_id'] );
+// Il tempo passa: le chiamate a ore diverse (iat/exp seguono l'ora) leggono lo stesso invio fatto a 1000000.
+$st = function ( string $id, int $dt ) use ( $sdiGet ) {
+	list( $c, $o ) = $sdiGet( 'stato', array( 'bridge_id' => $id ), array(), 1000000 + $dt );
+	return 200 === $c ? $o['state'] : $c;
+};
+check( 'ponte SDI: stati nel tempo (queued → sent → delivered → accepted)', 'queued' === $st( $o1['bridge_id'], 2 ) && 'sent' === $st( $o1['bridge_id'], 10 ) && 'delivered' === $st( $o1['bridge_id'], 30 ) && 'accepted' === $st( $o1['bridge_id'], 90 ) );
+list( , $ost ) = $sdiGet( 'stato', array( 'bridge_id' => $o1['bridge_id'] ), array(), 1000090 );
+check( 'ponte SDI: lo stato porta l\'avviso e l\'ora dell\'ultimo cambio', 'accepted' === $ost['state'] && is_string( $ost['notice'] ) && gmdate( 'Y-m-d\TH:i:s\Z', 1000060 ) === $ost['updated_at'] );
+$sdiCase = function ( string $marker ) use ( $sdiSend, $sdiB, $sdiXml, $st ) {
+	$x  = str_replace( '<FatturaElettronicaHeader/>', '<FatturaElettronicaHeader/><!-- ' . $marker . ' -->', $sdiXml );
+	$id = $sdiSend( array( 'xml' => $x, 'client_ref' => $marker ) + $sdiB )[1]['bridge_id'];
+	return array( $st( $id, 10 ), $st( $id, 30 ), $st( $id, 90 ), $st( $id, 200 ) );
+};
+check( 'ponte SDI: SIM_SCARTO → rejected', array( 'rejected', 'rejected', 'rejected', 'rejected' ) === $sdiCase( 'SIM_SCARTO' ) );
+check( 'ponte SDI: SIM_MANCATA → undelivered', array( 'sent', 'undelivered', 'undelivered', 'undelivered' ) === $sdiCase( 'SIM_MANCATA' ) );
+check( 'ponte SDI: SIM_RIFIUTO → delivered poi declined', array( 'sent', 'delivered', 'declined', 'declined' ) === $sdiCase( 'SIM_RIFIUTO' ) );
+check( 'ponte SDI: SIM_IMPOSSIBILE → undelivered poi impossible', array( 'sent', 'undelivered', 'undelivered', 'impossible' ) === $sdiCase( 'SIM_IMPOSSIBILE' ) );
+check( 'ponte SDI: bridge_id sconosciuto o storto → 404', 404 === $sdiGet( 'stato', array( 'bridge_id' => 'sim-' . str_repeat( '0', 32 ) ) )[0] && 404 === $sdiGet( 'stato', array( 'bridge_id' => 'x' ) )[0] );
+// Passive: una all'ora, ultime sei, in ordine crescente, con cursore.
+list( $pc, $po ) = $sdiGet( 'passive', array() );
+$pids = array_map( 'intval', array_column( $po['items'], 'id' ) );
+list( , $po2 ) = $sdiGet( 'passive', array( 'after' => (string) $pids[2], 'limit' => '2' ) );
+list( , $po3 ) = $sdiGet( 'passive', array( 'after' => (string) end( $pids ) ) );
+check( 'ponte SDI: passive in ordine crescente (sei al primo giro), con after e limit; dopo l\'ultima nessuna', 200 === $pc && 6 === count( $pids ) && $pids[0] < $pids[5] && $pids === array_values( array_unique( $pids ) )
+	&& array( $pids[3], $pids[4] ) === array_map( 'intval', array_column( $po2['items'], 'id' ) ) && array() === $po3['items'] );
+check( 'ponte SDI: ogni passiva è un XML ben formato con radice FatturaElettronica e il nome del file nel formato SDI', null === Portale\SdiBridge::xmlProblem( $po['items'][0]['xml'] ) && 1 === preg_match( '/^[A-Z]{2}[A-Za-z0-9]{2,28}_[A-Za-z0-9]{1,5}\.xml$/', $po['items'][0]['file_name'] ) );
+check( 'ponte SDI: after non numerico → 400', 400 === $sdiGet( 'passive', array( 'after' => 'x' ) )[0] );
+// Firma e richiesta.
+$sdiBody = (string) json_encode( $sdiB );
+check( 'ponte SDI: senza token, con tipo o operazione sbagliati, scaduto o senza associazione → 401', 401 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', '', array(), $sdiBody, 1000000 )[0]
+	&& 401 === $sdiSend( $sdiB, array( 'typ' => 'usage' ) )[0] && 401 === $sdiGet( 'stato', array( 'bridge_id' => $o1['bridge_id'] ), array( 'op' => 'passive' ) )[0] && 401 === PortaleSdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', $sdiBody ), array(), $sdiBody, 1005000 )[0] && 401 === $sdiSend( $sdiB, array( 'org' => '' ) )[0] );
+$sdiOne = $sdiTok( 'send', $sdiBody );
+check( 'ponte SDI: la firma vale una sola volta (jti) e deve corrispondere al corpo', 200 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiOne, array(), $sdiBody, 1000000 )[0]
+	&& 'firma_gia_usata' === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiOne, array(), $sdiBody, 1000000 )[1]['code']
+	&& 401 === Portale\SdiBridge::handle( $cdb, 'POST', '/api/saas/v1/sdi/invia', $sdiTok( 'send', 'altro corpo' ), array(), $sdiBody, 1000000 )[0] );
+check( 'ponte SDI: metodo sbagliato → 405, percorso sconosciuto → 404', 405 === Portale\SdiBridge::handle( $cdb, 'GET', '/api/saas/v1/sdi/invia', $sdiTok( 'send' ), array(), '', 1000000 )[0] && 404 === Portale\SdiBridge::handle( $cdb, 'GET', '/api/saas/v1/sdi/altro', $sdiTok( 'altro' ), array(), '', 1000000 )[0] );
+check( 'ponte SDI: corpo senza campi → 400; nome file fuori formato, XML storto, radice sbagliata o DOCTYPE → 422', 400 === $sdiSend( array( 'file_name' => 'a' ) )[0]
+	&& 422 === $sdiSend( array( 'file_name' => 'nome.xml' ) + $sdiB )[0] && 'nome_file_non_valido' === $sdiSend( array( 'file_name' => 'nome.xml' ) + $sdiB )[1]['code']
+	&& 422 === $sdiSend( array( 'xml' => '<a><b></a>' ) + $sdiB )[0] && 422 === $sdiSend( array( 'xml' => '<Altro/>' ) + $sdiB )[0]
+	&& 422 === $sdiSend( array( 'xml' => '<!DOCTYPE x [<!ENTITY e "x">]><FatturaElettronica>&e;</FatturaElettronica>' ) + $sdiB )[0] );
+check( 'ponte SDI: XML oltre i 5 MB → 413; client_ref troppo lungo → 400', 413 === $sdiSend( array( 'xml' => str_repeat( 'a', Portale\SdiBridge::MAX_XML + 1 ) ) + $sdiB )[0] && 400 === $sdiSend( array( 'client_ref' => str_repeat( 'r', 65 ) ) + $sdiB )[0] );
+// Limite orario per associazione (429 con retry_after): un'altra associazione non ne risente.
+$cdb->run( 'DELETE FROM rate_limits' );
+$sdiOver = null;
+for ( $i = 0; $i <= Portale\SdiBridge::PER_HOUR && ( null === $sdiOver || 429 !== $sdiOver[0] ); $i++ ) {
+	$sdiOver = $sdiGet( 'passive', array( 'limit' => '1' ), array( 'org' => 'org-lenta' ) );
+}
+check( 'ponte SDI: oltre il limite orario → 429 con retry_after; un\'altra associazione passa', 429 === $sdiOver[0] && isset( $sdiOver[1]['retry_after'] ) && $sdiOver[1]['retry_after'] > 0 && 200 === $sdiGet( 'passive', array( 'limit' => '1' ), array( 'org' => 'org-altra' ) )[0] );
+Config::set( 'sdi', array( 'mode' => 'off' ) );
+
 $ratePdo = testDb();
 migrated( $ratePdo );
 // Ora e secondo fissi (il secondo non è multiplo di 16): la pulizia delle ore vecchie, che scatta ogni 16 secondi, non può cancellare il contenitore a metà prova.
