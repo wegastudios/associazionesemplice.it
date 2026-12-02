@@ -54,6 +54,8 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
         // Sport: l'elenco degli sport è un'impostazione (una riga di testo), non aggiunge righe.
         'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        // Comunicazioni: al più 20 al giorno (BroadcastService::MAX_PER_DAY), una riga per destinatario, la demo si azzera ogni notte e la sua posta è scartata.
+        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',

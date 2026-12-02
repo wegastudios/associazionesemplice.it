@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Comunicazioni\Providers;
 
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
+use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
+use App\Modules\Core\Contracts\MenuSection;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
@@ -14,7 +16,10 @@ use Illuminate\Support\ServiceProvider;
  */
 final class ComunicazioniServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
+    }
 
     public function boot(): void
     {
