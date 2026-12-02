@@ -116,6 +116,10 @@ Il **volontario** lo chiede dall'area soci, sezione **«Rimborsi spese»** (anch
 
 Il volontario riceve un'email quando il rimborso è approvato, rifiutato o pagato, e può **ritirare la richiesta** finché non è decisa.
 
+## Se il conto va sotto zero
+
+Il pagamento di un rimborso non si blocca mai per il saldo del conto. Se il conto scende sotto zero compare un riquadro giallo, chiudibile, con l'importo, e in **Bacheca** resta la voce «Il conto «X» è sotto zero — Controlla se manca un incasso» finché il conto non torna a zero o sopra. Vedi [Conti, fondi e giroconti](guida:conti-fondi-e-giroconti).
+
 ## Chi approva e chi paga
 
 Chi approva o paga **non può farlo per un rimborso a proprio nome**. Se nel tuo ente una persona sola gestisce la cassa, l'amministratore può attivare in **Impostazioni** l'opzione **«Chi ha chiesto il rimborso può anche approvarlo e pagarlo»** (spenta di partenza). Le impostazioni le cambia solo l'amministratore.

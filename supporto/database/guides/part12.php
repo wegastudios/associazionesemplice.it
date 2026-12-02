@@ -620,6 +620,14 @@ In **Conti** dichiari dove stanno i soldi dell'associazione: la cassa, il conto 
 Per spostare soldi tra due conti usa il **Giroconto tra conti** dalla **Prima nota**.
 
 Un conto che non usi più si chiude con **Chiudi il conto**: finché è chiuso non puoi registrarci movimenti, e lo riapri con **Riattiva il conto**.
+
+## Se un conto va sotto zero
+
+Un conto sotto zero non blocca mai una registrazione: il gestionale ti avvisa e basta. Dopo il salvataggio compare un riquadro giallo, che puoi chiudere, con l'importo: «Il conto «X» (-1,00 €) è sotto zero: controlla se manca un incasso.» (con più conti: «I conti … sono sotto zero»). Lo vede chi ha registrato, anche senza il permesso sui saldi.
+
+In **Bacheca** resta una voce per conto: «Il conto «X» è sotto zero — Controlla se manca un incasso». Sparisce quando il conto torna a zero o sopra. L'importo lo vede solo chi ha il permesso sui saldi.
+
+Vale da ogni punto che scrive in prima nota: rimborsi, fondi, corsi, importazioni, restituzioni. Per i pagamenti online e i lavori notturni c'è solo la voce in Bacheca.
 MD,
     ],
     [

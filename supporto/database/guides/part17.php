@@ -154,4 +154,11 @@ MD,
 Non c'è una regola uguale per tutte le associazioni: dipende dall'attività e da come ti organizzi (assicurazione, regolamento). Di partenza i certificati scaduti si cancellano dopo 12 mesi dalla scadenza. Se ti serve più tempo, cambia i mesi in **Certificati medici → Impostazioni**; per i dubbi chiedi al tuo consulente. Vedi [Certificati medici: quanto si conservano](guida:certificati-medici-quanto-si-conservano).
 MD,
     ],
+    [
+        'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'perche-compare-il-riquadro-giallo-conto-sotto-zero',
+        'title' => 'Perché compare «Il conto è sotto zero»?',
+        'body' => <<<'MD'
+Dopo una registrazione, un conto è andato sotto zero: succede, per esempio, se manca l'incasso di una quota o di un contributo. Non è un errore e la registrazione è già salvata: il riquadro giallo, che puoi chiudere, ti ricorda di controllare se manca un incasso. In Bacheca resta una voce per conto finché il conto non torna a zero o sopra. L'importo lo vede chi ha il permesso sui saldi. Vedi [Conti, fondi e giroconti](guida:conti-fondi-e-giroconti).
+MD,
+    ],
 ];
