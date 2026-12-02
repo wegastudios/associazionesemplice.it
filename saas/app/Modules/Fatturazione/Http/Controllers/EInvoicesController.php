@@ -238,7 +238,17 @@ final readonly class EInvoicesController
     private function row(EInvoice $i): array
     {
         $buyer = $i->invoice['buyer'] ?? [];
-        $name = is_array($buyer) ? trim((string) ($buyer['name'] ?? '').' '.(string) ($buyer['first_name'] ?? '').' '.(string) ($buyer['last_name'] ?? '')) : '';
+        $name = '';
+        if (is_array($buyer)) {
+            $parts = [];
+            foreach (['name', 'first_name', 'last_name'] as $key) {
+                $v = $buyer[$key] ?? null;
+                if (is_string($v) && $v !== '') {
+                    $parts[] = $v;
+                }
+            }
+            $name = implode(' ', $parts);
+        }
 
         return [
             'id' => $i->id, 'type' => $i->type, 'number' => $i->number, 'issue_date' => $i->issue_date, 'status' => $i->status,
