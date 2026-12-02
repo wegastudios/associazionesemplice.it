@@ -66,6 +66,7 @@ return new class extends Migration
         OrgSchema::isolate('sites.released_names');
         OrgSchema::grant('sites.released_names', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
         DB::statement('ALTER TABLE sites.sites ADD FOREIGN KEY (org_id, published_version_id) REFERENCES sites.site_versions(org_id, id)');
+        DB::statement('CREATE INDEX sites_published_version ON sites.sites (org_id, published_version_id)');
 
         DB::statement(<<<'SQL'
             CREATE TABLE sites.site_assets (
