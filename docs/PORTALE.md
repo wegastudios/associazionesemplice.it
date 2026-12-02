@@ -411,3 +411,9 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 - `GET /api/saas/v1/sdi/passive?after=&limit=` → {items:[{id, file_name, received_at, xml}]}: una passiva finta all'ora, al massimo le ultime sei, in ordine crescente, `limit` fino a 50.
 - Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
 - Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
+
+## Modulo contatti `/contatti` (2/12/2026)
+
+Pagina pubblica con modulo: motivo (vendite, supporto, privacy, altro), nome, email, messaggio, spunta sull'informativa. Il messaggio parte per email alla casella dell'ente (Pagine legali → email, di norma info@), con il motivo nell'oggetto e l'email del mittente nel testo; priorità bassa (`Mailer::BULK`). **Non si salva nel database** e **non c'è email di conferma** al mittente. La PEC non si mostra. Conservazione: 24 mesi nella casella, scritto nell'informativa privacy (testo di base in `Legal.php`; se l'informativa è stata modificata dal pannello, il paragrafo va aggiunto a mano).
+
+Anti-spam senza CAPTCHA (`src/Contact.php`): campo trappola `sito` (finto «ok», nessun invio), tempo minimo 4 secondi dall'apertura (marca firmata con `app_key`, valida un giorno), massimo 5 messaggi/ora per IP e 60/ora in tutto, massimo 2 link, 10–5000 caratteri, a-capo tolti da nome e oggetto. È nel footer, nella sitemap e nelle descrizioni SEO.

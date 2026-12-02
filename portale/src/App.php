@@ -19,7 +19,7 @@ final class App {
 	}
 
 	/** Pagine pubbliche di sola lettura: la HEAD segue il GET (stesso codice e stesse intestazioni, il server web toglie il corpo). */
-	private const HEAD_LIKE_GET = array( '/', '/plugin', '/piani', '/prezzi', '/funzioni', '/domande', '/prova', '/confronto', '/confronto-demo', '/free', '/acquista', '/accedi', '/account', '/robots.txt', '/sitemap.xml', '/api/piani', '/api/stato' );
+	private const HEAD_LIKE_GET = array( '/', '/plugin', '/piani', '/prezzi', '/funzioni', '/domande', '/prova', '/confronto', '/confronto-demo', '/contatti', '/free', '/acquista', '/accedi', '/account', '/robots.txt', '/sitemap.xml', '/api/piani', '/api/stato' );
 
 	/**
 	 * Solo per le pagine pubbliche qui sopra, le sezioni /saas e /wordpress e le pagine legali: ogni altra HEAD resta com'era. Scarichi,
@@ -219,6 +219,10 @@ final class App {
 			require __DIR__ . '/../views/confronto.php';
 		} elseif ( '/saas/acquista' === $path ) {
 			$this->saasBuy( $get );
+		} elseif ( $get && '/contatti' === $path ) {
+			View::render( 'contatti', array( 'title' => 'Contatti', 'error' => '', 'old' => array() ) );
+		} elseif ( ! $get && '/contatti' === $path ) {
+			$this->contactSubmit();
 		} elseif ( $get && '/free' === $path ) {
 			View::render( 'free', array( 'title' => 'Licenza gratuita' ) );
 		} elseif ( ! $get && '/free' === $path ) {
@@ -734,6 +738,21 @@ final class App {
 			http_response_code( 429 );
 			throw new UserError( 'Troppe richieste da questo indirizzo: riprova tra un\'ora.' );
 		}
+	}
+
+	/** Invio del modulo /contatti: gli errori ripropongono il modulo con quanto scritto; l'esito buono mostra solo un ringraziamento. */
+	private function contactSubmit(): void {
+		$in = array();
+		foreach ( array( 'motivo', 'nome', 'email', 'messaggio', 'privacy', 'sito', 't' ) as $k ) {
+			$in[ $k ] = is_string( $_POST[ $k ] ?? null ) ? (string) $_POST[ $k ] : '';
+		}
+		list( $state, $text ) = Contact::submit( $this->db, $in, $this->clientIp() );
+		if ( 'ok' === $state ) {
+			View::render( 'message', array( 'title' => 'Messaggio inviato', 'text' => 'Grazie: abbiamo ricevuto il tuo messaggio e ti risponderemo all\'indirizzo che ci hai lasciato.' ) );
+			return;
+		}
+		http_response_code( 'limite' === $state ? 429 : 422 );
+		View::render( 'contatti', array( 'title' => 'Contatti', 'error' => $text, 'old' => $in ) );
 	}
 
 	/** Modulo di accesso staff di /wordpress/admin: la password la controlla il SaaS (solo con l'accesso unico acceso). */
