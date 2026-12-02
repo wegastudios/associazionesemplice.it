@@ -21,6 +21,7 @@ use App\Modules\Soci\Contracts\Audiences;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\JoinClause;
 
 /**
  * SMS a gruppi (dal Sms del plugin). Partono solo a chi ha dato il consenso agli SMS e ha un cellulare valido; il
