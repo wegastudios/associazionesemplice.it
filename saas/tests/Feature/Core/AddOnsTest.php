@@ -154,10 +154,13 @@ it('le voci di menu dei moduli compaiono solo con il permesso e l\'add-on attivo
 
     fakePackages([$alfa->id => ['association_life']]);
     $this->actingAs($anna)->get('/gestionale/soci')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->has('org.menu', 2)
-        ->where('org.menu.0.href', '/gestionale/assemblee')
-        ->where('org.menu.0.group', 'Vita associativa')
-        ->where('org.menu.1.create', true)
+        ->where('org.menu', function ($menu): bool { // le voci finte della prova più quelle vere del modulo
+            $m = collect($menu);
+
+            return $m->firstWhere('href', '/gestionale/assemblee')['group'] === 'Vita associativa'
+                && $m->firstWhere('href', '/gestionale/assemblee/nuova')['create'] === true
+                && $m->firstWhere('href', '/gestionale/vita-associativa/verbali') !== null;
+        })
         ->where('org.features', fn ($f): bool => in_array('association_life', collect($f)->all(), true)));
 });
 

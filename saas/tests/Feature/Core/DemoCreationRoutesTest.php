@@ -38,6 +38,8 @@ function demoExemptions(): array
         // Add-on Sport: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
+        // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
+        'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',

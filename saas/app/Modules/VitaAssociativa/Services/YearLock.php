@@ -12,7 +12,7 @@ use InvalidArgumentException;
 /**
  * L'anno fiscale chiuso è chiuso, assemblee e verbali compresi (docs/ANNUALITA_CHIUSE.md): una riunione o una
  * votazione con la data in un esercizio chiuso non si crea, non si modifica, non si cancella. Come per le lezioni
- * ({@see \App\Modules\Attivita\Services\LessonExceptionService}) si legge lo stato dell'esercizio da app.fiscal_years.
+ * di Attività si legge lo stato dell'esercizio da app.fiscal_years.
  */
 final readonly class YearLock
 {
