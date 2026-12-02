@@ -7,7 +7,9 @@ namespace App\Modules\Fatturazione\Providers;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
+use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
 use App\Modules\Fatturazione\Services\QuotaService;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -19,7 +21,10 @@ final class FatturazioneServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(SdiBridge::class, FakeSdiBridge::class);
+        // `saas.einvoice_bridge`: «fake» (di partenza, nessun invio esce) o «portal» (ponte del portale, simulato o vero).
+        $this->app->singleton(SdiBridge::class, fn (Application $app): SdiBridge => config('saas.einvoice_bridge', 'fake') === 'portal'
+            ? $app->make(PortalSdiBridge::class)
+            : $app->make(FakeSdiBridge::class));
         $this->app->singleton(QuotaService::class);
         $this->app->bind(EInvoiceUsage::class, QuotaService::class);
     }
