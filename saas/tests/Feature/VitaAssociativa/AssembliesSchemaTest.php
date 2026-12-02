@@ -56,7 +56,7 @@ it('una presenza o una delega non può puntare a un\'assemblea o a una persona d
 
     $this->orgContext()->run($this->orgB->id, function () use ($assemblyOfA): void {
         $carla = Person::create(['first_name' => 'Carla', 'last_name' => 'Gialli', 'email' => 'carla@example.com']);
-        expect(fn () => AssemblyAttendee::create(['assembly_id' => $assemblyOfA['assembly']->id, 'person_id' => $carla->id, 'marked_at' => now()]))
+        expect(fn () => DB::transaction(fn () => AssemblyAttendee::create(['assembly_id' => $assemblyOfA['assembly']->id, 'person_id' => $carla->id, 'marked_at' => now()])))
             ->toThrow(QueryException::class);
     });
 });
