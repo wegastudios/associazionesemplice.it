@@ -254,7 +254,7 @@ final class SmsService
     public function partsThisMonth(): int
     {
         $v = $this->connection()->table('app.broadcast_recipients as r')
-            ->join('app.broadcasts as b', static fn ($j) => $j->on('b.org_id', '=', 'r.org_id')->on('b.id', '=', 'r.broadcast_id'))
+            ->join('app.broadcasts as b', static fn (JoinClause $j) => $j->on('b.org_id', '=', 'r.org_id')->on('b.id', '=', 'r.broadcast_id'))
             ->where('b.channel', 'sms')->where('r.status', 'sent')->where('r.sent_at', '>=', now()->startOfMonth())->sum('r.parts');
 
         return is_numeric($v) ? (int) $v : 0;
