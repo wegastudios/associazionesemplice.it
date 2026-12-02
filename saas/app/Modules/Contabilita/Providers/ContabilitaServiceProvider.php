@@ -30,7 +30,10 @@ use App\Modules\Contabilita\Demo\DemoVolunteerRefunds;
 use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
+use App\Modules\Contabilita\Export\FivePerMilleDataExport;
 use App\Modules\Contabilita\Export\RefundsDataExport;
+use App\Modules\Contabilita\Fiscal\FivePerMilleAddOnData;
+use App\Modules\Contabilita\Fiscal\FivePerMilleHome;
 use App\Modules\Contabilita\Home\AccountingHome;
 use App\Modules\Contabilita\Home\RefundsHome;
 use App\Modules\Contabilita\Http\Middleware\FlashOverdraft;
@@ -43,6 +46,7 @@ use App\Modules\Contabilita\Ledger\OverdraftNotices;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Contabilita\Listeners\FixReceiptFile;
 use App\Modules\Contabilita\Listeners\SeedAccounting;
+use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
 use App\Modules\Contabilita\Payments\DonationDues;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
@@ -75,13 +79,13 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class], AddOnData::TAG);
-        $this->app->tag([TreasuryMenu::class], MenuSection::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class], AddOnData::TAG);
+        $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
         $this->app->tag([DemoFiscalYear::class, DemoLedger::class, DemoVolunteerRefunds::class], DemoSeeder::TAG);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
 use App\Modules\Contabilita\Http\Controllers\BudgetController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
+use App\Modules\Contabilita\Http\Controllers\FivePerMilleController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
 use App\Modules\Contabilita\Http\Controllers\FundWatchController;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
@@ -32,6 +33,17 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->pr
         Route::post('/preventivo/{budget}/approva', [BudgetController::class, 'approve'])->whereUuid('budget')->name('budgets.approve');
         Route::post('/preventivo/{budget}/riapri', [BudgetController::class, 'reopen'])->whereUuid('budget')->name('budgets.reopen');
         Route::delete('/preventivo/{budget}', [BudgetController::class, 'destroy'])->whereUuid('budget')->name('budgets.destroy');
+    });
+});
+
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
+    Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
+    Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::post('/cinque-per-mille', [FivePerMilleController::class, 'store'])->name('five-per-mille.store');
+        Route::post('/cinque-per-mille/{contribution}/rendiconto', [FivePerMilleController::class, 'report'])->whereUuid('contribution')->name('five-per-mille.report');
+        Route::post('/cinque-per-mille/{contribution}/{what}', [FivePerMilleController::class, 'mark'])->whereUuid('contribution')->whereIn('what', ['trasmesso', 'pubblicato'])->name('five-per-mille.mark');
+        Route::delete('/cinque-per-mille/{contribution}', [FivePerMilleController::class, 'destroy'])->whereUuid('contribution')->name('five-per-mille.destroy');
     });
 });
 
