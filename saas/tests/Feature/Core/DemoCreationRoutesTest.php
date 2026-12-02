@@ -55,7 +55,7 @@ function demoExemptions(): array
         // Sport: l'elenco degli sport è un'impostazione (una riga di testo), non aggiunge righe.
         'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         // Comunicazioni: al più 20 al giorno (BroadcastService::MAX_PER_DAY), una riga per destinatario, la demo si azzera ogni notte e la sua posta è scartata.
-        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova',
+        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',

@@ -16,6 +16,7 @@ final readonly class ComunicazioniMenu implements MenuSection
     {
         return [
             new MenuLink('Comunicazioni', '/gestionale/comunicazioni', 'Email ai soci', 'Mail', Ability::ViewPeople, Feature::Communications),
+            new MenuLink('Comunicazioni', '/gestionale/comunicazioni/sms', 'SMS ai soci', 'Megaphone', Ability::ViewPeople, Feature::Communications),
         ];
     }
 }
