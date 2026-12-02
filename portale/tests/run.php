@@ -3200,8 +3200,7 @@ check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativ
 Mailer::$sender = $ctPrev;
 // --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
 use Portale\OrderLines;
-$v3db = testDb();
-migrated( $v3db );
+$v3db = $ctDb; // stesso database delle prove dei contatti: ogni testDb() tiene aperte connessioni e il ruolo ristretto ne ha poche
 $v3q = array( 'plan' => 'medio', 'plan_version' => 4, 'lines' => array( array( 'code' => 'medio', 'qty' => 1, 'net' => 3000 ), array( 'code' => 'site', 'qty' => 2, 'net' => 800 ), array( 'code' => 'einvoice', 'qty' => 1, 'net' => 500 ) ) );
 $v3l = Portale\OrderLines::fromQuote( $v3q, 'year', '2026-12-03', '2027-12-03' );
 check( 'v3 righe: dal preventivo, piano + add-on con id stabili, periodo e prezzo congelato', 3 === count( $v3l ) && 'plan' === $v3l[0]['id'] && 'plan' === $v3l[0]['kind'] && 'medio' === $v3l[0]['code'] && 4 === $v3l[0]['version']
