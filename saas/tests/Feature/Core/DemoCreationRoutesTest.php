@@ -35,6 +35,8 @@ function demoExemptions(): array
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
+        // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
+        'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',

@@ -9,7 +9,7 @@ use App\Modules\Core\Contracts\FeatureData;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\DatabaseManager;
 
-/** Quanti dati ha l'associazione corrente per fondi, rimborsi ai volontari, allegati e spese ai fondi (vedi FeatureData). */
+/** Quanti dati ha l'associazione corrente per fondi, rimborsi ai volontari, allegati, spese ai fondi e preventivi (vedi FeatureData). */
 final readonly class AccountingFeatureData implements FeatureData
 {
     public function __construct(private DatabaseManager $db, private OrgContext $context) {}
@@ -23,6 +23,7 @@ final readonly class AccountingFeatureData implements FeatureData
             Feature::VolunteerRefunds->value => $c->table('app.volunteer_refunds')->count(),
             Feature::LedgerAttachments->value => $c->table('app.transaction_attachments')->whereNull('removed_at')->count(),
             Feature::FundWatch->value => $c->table('app.expense_funds')->whereNull('undone_at')->count(),
+            Feature::Budget->value => $c->table('app.budgets')->count(),
         ];
     }
 }
