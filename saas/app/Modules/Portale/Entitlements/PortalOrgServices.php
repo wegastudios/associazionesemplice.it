@@ -55,7 +55,8 @@ final readonly class PortalOrgServices
         $addons = [];
         foreach (is_array($subscription['addons'] ?? null) ? $subscription['addons'] : [] as $addon) {
             if (is_array($addon) && is_string($addon['code'] ?? null) && is_int($addon['qty'] ?? null)) {
-                $addons[] = ['code' => $addon['code'], 'qty' => $addon['qty']];
+                // Gli addon restano nella versione comprata (foto del cliente) anche cambiando piano.
+                $addons[] = ['code' => $addon['code'], 'qty' => $addon['qty'], 'version' => is_int($addon['version'] ?? null) ? $addon['version'] : null];
             }
         }
 

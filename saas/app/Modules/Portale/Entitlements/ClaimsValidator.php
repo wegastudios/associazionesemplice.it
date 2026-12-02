@@ -112,7 +112,7 @@ final class ClaimsValidator
      * Abbonamento v2 (CONTRATTO_PORTALE.md §3.2): il fatto commerciale; i limiti li ricava il SaaS dal piano.
      *
      * @param  array<string, mixed>  $claims
-     * @return array{sub: string, ref: string, rev: int, status: string, until: string, trial_ends: string|null, plan: string, plan_version: int, members: int, addons: list<array{code: string, qty: int}>, promo: string|null, price_cents: int|null, partner: string|null}
+     * @return array{sub: string, ref: string, rev: int, status: string, until: string, trial_ends: string|null, plan: string, plan_version: int, members: int, addons: list<array{code: string, qty: int, version: int|null}>, promo: string|null, price_cents: int|null, partner: string|null}
      */
     public static function subscription(array $claims): array
     {
@@ -136,10 +136,13 @@ final class ClaimsValidator
             if (! is_string($code) || preg_match('/^[a-z][a-z0-9_]{1,39}$/', $code) !== 1) {
                 throw new InvalidArgumentException('addons.code non valido');
             }
-            if (array_diff(array_keys($addon), ['code', 'qty']) !== []) {
+            if (array_diff(array_keys($addon), ['code', 'qty', 'version']) !== []) {
                 throw new InvalidArgumentException('addons: campo sconosciuto');
             }
-            $addons[] = ['code' => $code, 'qty' => self::int($addon['qty'] ?? null, 'addons.qty', 1, 1000)];
+            // `version` facoltativa: il portale la manda quando sceglie una versione precisa; senza, il gestionale tiene
+            // quella già comprata (foto del cliente) o, per un addon nuovo, quella in vendita.
+            $addons[] = ['code' => $code, 'qty' => self::int($addon['qty'] ?? null, 'addons.qty', 1, 1000),
+                'version' => array_key_exists('version', $addon) ? self::int($addon['version'], 'addons.version', 1, 100_000) : null];
         }
         $promo = $claims['promo'] ?? null;
         if ($promo !== null && (! is_string($promo) || preg_match('/^[A-Z0-9_-]{2,40}$/', $promo) !== 1)) {

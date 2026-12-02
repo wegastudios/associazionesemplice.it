@@ -182,6 +182,25 @@ final class DbCatalog implements Catalog
         return is_array($decoded) ? $decoded : null;
     }
 
+    public function addon(string $code, int $version): ?array
+    {
+        $current = $this->published()->addon($code);
+        if ($current !== null && PublishedCatalog::addonVersion($current) === $version) {
+            return $current;
+        }
+
+        // I cataloghi di prima non scrivono la versione: valgono come versione 1.
+        $found = $this->db->connection('pgsql')->selectOne(
+            'SELECT a.value AS addon FROM core.catalog_revisions r, jsonb_array_elements(r.document->\'addons\') AS a(value)
+             WHERE a.value->>\'code\' = ? AND COALESCE((a.value->>\'addon_version\')::int, 1) = ? ORDER BY r.rev DESC LIMIT 1',
+            [$code, $version],
+        );
+        $decoded = $found instanceof stdClass && is_string($found->addon) ? json_decode($found->addon, true) : null;
+
+        /** @var array<string, mixed>|null */
+        return is_array($decoded) ? $decoded : null;
+    }
+
     /** Dimentica la copia in memoria e quella tra le richieste (dopo una pubblicazione). */
     public function refresh(): void
     {

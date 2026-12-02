@@ -36,7 +36,38 @@ final readonly class PublishedCatalog
         return null;
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * La versione di un addon (piano add-on del 2/12/2026). I cataloghi di prima non la scrivono: valgono come versione 1.
+     *
+     * @param  array<string, mixed>  $addon
+     */
+    public static function addonVersion(array $addon): int
+    {
+        return is_int($addon['addon_version'] ?? null) ? $addon['addon_version'] : 1;
+    }
+
+    /**
+     * Ciò che un addon dà e costa: se cambia, è un'altra versione. Nome e visibilità si cambiano senza nuova versione.
+     *
+     * @param  array<string, mixed>  $addon
+     * @return array<string, mixed>
+     */
+    public static function addonContent(array $addon): array
+    {
+        return [
+            'kind' => $addon['kind'] ?? null,
+            'plans' => $addon['plans'] ?? null,
+            'grants' => $addon['grants'] ?? null,
+            'prices' => $addon['prices'] ?? null,
+            'requires' => is_array($addon['requires'] ?? null) ? $addon['requires'] : [],
+        ];
+    }
+
+    /**
+     * L'addon oggi in vendita con quel codice (l'ultima versione), o null.
+     *
+     * @return array<string, mixed>|null
+     */
     public function addon(string $code): ?array
     {
         foreach (is_array($this->document['addons'] ?? null) ? $this->document['addons'] : [] as $addon) {
