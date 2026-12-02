@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
@@ -143,4 +144,54 @@ it('rifiuta quantità e prezzi che non sono numeri e un\'altra associazione non 
     $this->addOperator($beta, $bea, OrgRole::Owner);
     einvPackages([$this->alfa->id, $beta->id]);
     $this->actingAs($bea)->get("/gestionale/fatture/{$row->id}")->assertNotFound();
+});
+
+it('registra la fattura emessa nella prima nota senza ricevuta, una volta sola, e la toglie', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date))->assertSessionHasNoErrors();
+    $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    [$account, $category] = $this->orgContext()->run($this->alfa->id, fn () => [
+        app(Ledger::class)->openAccounts()[0]['id'], app(Ledger::class)->incomeCategories()[0]['id'],
+    ]);
+    $form = ['account_id' => $account, 'date' => $this->date, 'method' => 'bank_transfer', 'category_id' => $category];
+
+    // Una bozza non si registra.
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/prima-nota", $form)->assertSessionHasErrors('invoice');
+
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/emetti");
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/prima-nota", $form)->assertSessionHasNoErrors();
+    $reg = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    expect($reg->ledger_ids)->toHaveCount(1);
+    $live = $this->orgContext()->run($this->alfa->id, fn () => app(Ledger::class)->liveAmounts($reg->ledger_ids));
+    expect($live)->toBe([$reg->ledger_ids[0] => 61000]);
+
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/prima-nota", $form)->assertSessionHasErrors('invoice');
+    $this->actingAs($this->anna)->get("/gestionale/fatture/{$row->id}")->assertInertia(fn (Assert $page) => $page->where('ledger.registered', true)->where('ledger.can', false));
+
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/prima-nota/togli")->assertSessionHasNoErrors();
+    expect($this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole()->ledger_ids))->toBeNull();
+    expect($this->orgContext()->run($this->alfa->id, fn () => app(Ledger::class)->liveAmounts($reg->ledger_ids)))->toBe([]);
+});
+
+it('la nota di credito si registra come storno solo se la fattura è in prima nota, e si toglie prima la nota', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date));
+    $inv = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$inv->id}/emetti");
+    [$account, $category] = $this->orgContext()->run($this->alfa->id, fn () => [
+        app(Ledger::class)->openAccounts()[0]['id'], app(Ledger::class)->incomeCategories()[0]['id'],
+    ]);
+    $form = ['account_id' => $account, 'date' => $this->date, 'category_id' => $category];
+
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date, ['type' => 'TD04', 'related_id' => $inv->id]));
+    $note = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->where('type', 'TD04')->sole());
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$note->id}/emetti");
+    // La fattura non è ancora in prima nota.
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$note->id}/prima-nota", $form)->assertSessionHasErrors('invoice');
+
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$inv->id}/prima-nota", $form)->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$note->id}/prima-nota", $form)->assertSessionHasNoErrors();
+    expect($this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->findOrFail($note->id)->ledger_ids))->toHaveCount(1);
+
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$inv->id}/prima-nota/togli")->assertSessionHasErrors('invoice');
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$note->id}/prima-nota/togli")->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->post("/gestionale/fatture/{$inv->id}/prima-nota/togli")->assertSessionHasNoErrors();
 });

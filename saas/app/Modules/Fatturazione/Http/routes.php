@@ -19,6 +19,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->
         Route::post('/fatture/{invoice}/emetti', [EInvoicesController::class, 'issue'])->whereUuid('invoice')->name('fatture.issue');
         Route::post('/fatture/{invoice}/invia', [EInvoicesController::class, 'send'])->whereUuid('invoice')->name('fatture.send');
         Route::post('/fatture/{invoice}/stato', [EInvoicesController::class, 'refresh'])->whereUuid('invoice')->name('fatture.refresh');
-        Route::delete('/fatture/{invoice}', [EInvoicesController::class, 'destroy'])->whereUuid('invoice')->name('fatture.destroy');
+        Route::post('/fatture/{invoice}/prima-nota', [EInvoicesController::class, 'registerLedger'])->whereUuid('invoice')->name('fatture.ledger');
+        Route::post('/fatture/{invoice}/prima-nota/togli', [EInvoicesController::class, 'removeLedger'])->whereUuid('invoice')->name('fatture.ledger.remove');
+        Route::delete('/fatture/{invoice}',[EInvoicesController::class, 'destroy'])->whereUuid('invoice')->name('fatture.destroy');
     });
 });

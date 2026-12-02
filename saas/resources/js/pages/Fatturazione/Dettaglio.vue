@@ -1,9 +1,9 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ invoice: Object, problems: Array, events: Array, quota: Object, canEdit: Boolean });
+const props = defineProps({ invoice: Object, problems: Array, events: Array, quota: Object, canEdit: Boolean, ledger: Object });
 
 const errors = computed(() => usePage().props.errors ?? {});
 const statusLabel = {
@@ -30,6 +30,10 @@ const remove = () => {
     if (window.confirm('Eliminare la bozza?')) {
         router.delete(`/gestionale/fatture/${props.invoice.id}`);
     }
+};
+const ledgerForm = reactive({ account_id: props.ledger.accounts[0]?.id ?? '', date: props.ledger.today, method: '', category_id: '' });
+const registerLedger = () => {
+    router.post(`/gestionale/fatture/${props.invoice.id}/prima-nota`, { ...ledgerForm }, { preserveScroll: true });
 };
 const buyer = computed(() => props.invoice.data.buyer ?? {});
 const lines = computed(() => props.invoice.data.lines ?? []);
@@ -92,6 +96,48 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
             <button v-if="waiting" type="button" class="btn btn-secondary" @click="post('stato')">Aggiorna lo stato</button>
             <a v-if="invoice.has_xml" :href="`/gestionale/fatture/${invoice.id}/xml`" class="btn btn-secondary">Scarica il file XML</a>
         </div>
+
+        <section v-if="invoice.status !== 'draft'" class="card mb-6 p-4">
+            <h2 class="mb-1 text-lg font-semibold">Prima nota</h2>
+            <template v-if="ledger.registered">
+                <p class="text-sm">Registrata nella prima nota il {{ when(ledger.at) }}. Il documento fiscale è questa fattura: non si emette una ricevuta in più.</p>
+                <button v-if="canEdit" type="button" class="btn btn-secondary mt-3" @click="post('prima-nota/togli', 'Togliere la fattura dalla prima nota? I movimenti vengono stornati.')">Togli dalla prima nota</button>
+            </template>
+            <template v-else-if="ledger.can && canEdit">
+                <p class="mb-3 text-sm text-muted">
+                    {{ invoice.type === 'TD04' ? 'Registra la restituzione: è lo storno dell’entrata della fattura che corregge.' : 'Registra l’incasso quando i soldi sono arrivati: scegli il conto, la data e la voce d’entrata.' }}
+                </p>
+                <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="registerLedger">
+                    <div>
+                        <label for="la" class="mb-1 block text-sm font-semibold">Conto</label>
+                        <select id="la" v-model="ledgerForm.account_id" class="input w-full" required>
+                            <option value="">Scegli…</option>
+                            <option v-for="a in ledger.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ld" class="mb-1 block text-sm font-semibold">Data</label>
+                        <input id="ld" v-model="ledgerForm.date" type="date" class="input w-full" required />
+                    </div>
+                    <div>
+                        <label for="lm" class="mb-1 block text-sm font-semibold">Modalità</label>
+                        <select id="lm" v-model="ledgerForm.method" class="input w-full">
+                            <option value="">Non indicare</option>
+                            <option v-for="m in ledger.methods" :key="m.value" :value="m.value">{{ m.label }}</option>
+                        </select>
+                    </div>
+                    <div v-if="invoice.type === 'TD01'">
+                        <label for="lc" class="mb-1 block text-sm font-semibold">Voce d’entrata</label>
+                        <select id="lc" v-model="ledgerForm.category_id" class="input w-full" required>
+                            <option value="">Scegli…</option>
+                            <option v-for="c in ledger.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
+                </form>
+            </template>
+            <p v-else class="text-sm text-muted">Una fattura scartata dallo SDI non si registra: va corretta e rifatta.</p>
+        </section>
 
         <h2 class="mb-2 text-lg font-semibold">Passaggi</h2>
         <ul class="card divide-y divide-line text-sm">

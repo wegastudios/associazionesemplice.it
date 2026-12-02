@@ -24,6 +24,8 @@ use Carbon\CarbonImmutable;
  * @property string|null $bridge_id
  * @property string|null $last_error
  * @property string|null $related_id
+ * @property list<string>|null $ledger_ids
+ * @property CarbonImmutable|null $ledger_at
  * @property string|null $created_by
  * @property CarbonImmutable $created_at
  */
@@ -34,7 +36,7 @@ final class EInvoice extends OrgModel
     /** @var list<string> */
     protected $fillable = [
         'year', 'type', 'seq', 'number', 'issue_date', 'status', 'total_cents', 'invoice', 'file_name', 'xml', 'bridge_id',
-        'last_error', 'related_id', 'created_by',
+        'last_error', 'related_id', 'created_by', 'ledger_ids', 'ledger_at',
     ];
 
     /** @return array<string, string> */
@@ -45,6 +47,8 @@ final class EInvoice extends OrgModel
             'seq' => 'integer',
             'total_cents' => 'integer',
             'invoice' => 'array',
+            'ledger_ids' => 'array',
+            'ledger_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }
