@@ -69,6 +69,7 @@ return new class extends Migration
             )
         SQL);
         DB::statement('CREATE INDEX assemblies_first_call ON app.assemblies (org_id, first_call_at)');
+        DB::statement('CREATE INDEX assemblies_minutes ON app.assemblies (org_id, minutes_id) WHERE minutes_id IS NOT NULL');
         OrgSchema::isolate('app.assemblies');
         OrgSchema::grant('app.assemblies', ['SELECT', 'INSERT', 'UPDATE']);
 
