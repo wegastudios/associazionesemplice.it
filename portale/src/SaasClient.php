@@ -82,7 +82,7 @@ final class SaasClient {
 		return self::request( 'POST', '/api/portale/v3/names/check', 'name_check', array( 'name' => mb_substr( $name, 0, 63 ), 'purpose' => 'site' === $purpose ? 'site' : 'org', 'order' => $orderId ), $now );
 	}
 
-$1: non consuma niente. */
+	/** «Vale?» (contratto §3.3): non consuma niente. */
 	public static function promoCheck( string $code, string $plan, int $planVersion, string $period, ?string $ref = null, ?int $now = null ): array {
 		$c = array( 'code' => mb_substr( $code, 0, 40 ), 'plan' => $plan, 'plan_version' => $planVersion, 'period' => $period );
 		if ( null !== $ref && '' !== $ref ) {
