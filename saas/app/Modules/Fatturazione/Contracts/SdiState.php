@@ -18,7 +18,7 @@ enum SdiState: string
     /** Notifica di esito: accettata dal committente (NE, EC01). */
     case Accepted = 'accepted';
     /** Notifica di esito: rifiutata dal committente (NE, EC02). */
-    case Declined = 'declined';
+    case Refused = 'refused';
     /** Notifica di scarto (NS): non è mai stata emessa, va corretta e rinviata. */
     case Rejected = 'rejected';
     /** Impossibilità di recapito (AT). */
@@ -26,7 +26,7 @@ enum SdiState: string
 
     public function final(): bool
     {
-        return in_array($this, [self::Accepted, self::Declined, self::Rejected, self::Impossible, self::Undelivered], true);
+        return in_array($this, [self::Accepted, self::Refused, self::Rejected, self::Impossible, self::Undelivered], true);
     }
 
     /** Lo scarto non conta come fattura emessa: la quota si restituisce. */

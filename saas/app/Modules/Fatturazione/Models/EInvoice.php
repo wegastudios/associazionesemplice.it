@@ -16,7 +16,7 @@ use Carbon\CarbonImmutable;
  * @property int|null $seq
  * @property string|null $number
  * @property string $issue_date
- * @property string $status draft|issued|queued|sent|delivered|undelivered|accepted|declined|rejected|impossible
+ * @property string $status draft|issued|queued|sent|delivered|undelivered|accepted|refused|rejected|impossible
  * @property int $total_cents
  * @property array<string, mixed> $invoice
  * @property string|null $file_name

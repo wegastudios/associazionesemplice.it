@@ -29,7 +29,7 @@ return new class extends Migration
                 seq          integer     CHECK (seq >= 1),
                 number       text        CHECK (length(number) <= 20),
                 issue_date   date        NOT NULL,
-                status       text        NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'issued', 'queued', 'sent', 'delivered', 'undelivered', 'accepted', 'declined', 'rejected', 'impossible')),
+                status       text        NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'issued', 'queued', 'sent', 'delivered', 'undelivered', 'accepted', 'refused', 'rejected', 'impossible')),
                 total_cents  integer     NOT NULL DEFAULT 0,
                 invoice      jsonb       NOT NULL,
                 file_name    text        CHECK (length(file_name) <= 60),
@@ -47,6 +47,7 @@ return new class extends Migration
             )
         SQL);
         DB::statement('CREATE INDEX einvoices_recent ON app.einvoices (org_id, created_at)');
+        DB::statement('CREATE INDEX einvoices_related ON app.einvoices (org_id, related_id)');
         OrgSchema::isolate('app.einvoices');
         OrgSchema::grant('app.einvoices', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
 
