@@ -40,6 +40,14 @@ final class NewsletterRules
         'supporter' => 'Sostenitore (non socio)',
     ];
 
+    /** @param  array<string, mixed>  $person */
+    private static function str(array $person, string $key): string
+    {
+        $v = $person[$key] ?? '';
+
+        return is_scalar($v) ? (string) $v : '';
+    }
+
     /**
      * @param  array<string, mixed>  $person
      */
@@ -48,7 +56,7 @@ final class NewsletterRules
         if (! $consent || ! empty($person['anonymized_at'])) {
             return false;
         }
-        $email = trim((string) ($person['email'] ?? ''));
+        $email = trim(self::str($person, 'email'));
 
         return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
     }
@@ -60,7 +68,7 @@ final class NewsletterRules
      */
     public static function cardState(array $person, string $today): string
     {
-        $type = (string) ($person['type'] ?? '');
+        $type = self::str($person, 'type');
         if (! in_array($type, self::MEMBER_TYPES, true)) {
             return 'nessuna';
         }
@@ -71,7 +79,7 @@ final class NewsletterRules
             return 'attiva';
         }
 
-        return ! empty($person['active_until']) && (string) $person['active_until'] >= $today ? 'attiva' : 'scaduta';
+        return ! empty($person['active_until']) && self::str($person, 'active_until') >= $today ? 'attiva' : 'scaduta';
     }
 
     /**
@@ -82,12 +90,12 @@ final class NewsletterRules
      */
     public static function contact(array $person, string $today): array
     {
-        $type = (string) ($person['type'] ?? '');
+        $type = self::str($person, 'type');
 
         return [
-            'email' => mb_strtolower(trim((string) $person['email'])),
-            'first_name' => mb_substr(trim((string) ($person['first_name'] ?? '')), 0, 100),
-            'last_name' => mb_substr(trim((string) ($person['last_name'] ?? '')), 0, 100),
+            'email' => mb_strtolower(trim(self::str($person, 'email'))),
+            'first_name' => mb_substr(trim(self::str($person, 'first_name')), 0, 100),
+            'last_name' => mb_substr(trim(self::str($person, 'last_name')), 0, 100),
             'type' => self::LABELS[$type] ?? '',
             'card' => self::cardState($person, $today),
         ];
