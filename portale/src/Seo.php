@@ -9,7 +9,7 @@ namespace Portale;
 final class Seo {
 
 	/** Pagine pubbliche indicizzabili, oltre a quelle di presentazione (Site::MARKETING). */
-	const EXTRA = array( '/privacy', '/cookie', '/termini', '/wordpress/changelog' );
+	const EXTRA = array( '/privacy', '/cookie', '/termini', '/contatti', '/wordpress/changelog' );
 
 	/** Pagine che non vanno mai nell'indice anche se «di presentazione»: accesso e simili. */
 	const NEVER = array( '/accedi' );
