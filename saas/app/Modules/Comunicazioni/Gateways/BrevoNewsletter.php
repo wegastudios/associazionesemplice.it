@@ -75,6 +75,7 @@ final class BrevoNewsletter implements NewsletterGateway
         return new RuntimeException('Brevo: '.$msg);
     }
 
+    /** @return array<int|string, string> */
     public function lists(): array
     {
         $r = $this->call('GET', '/v3/contacts/lists?limit=50&offset=0');
