@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -1066,6 +1066,53 @@ case "$ACTION" in
       && echo "prova-area-soci: fatto (dettagli in $F)." \
       || { echo "prova-area-soci: non riuscita, dettagli in $F" >&2; exit 1; }
     prune_files prova-area-soci
+    ;;
+  jolly-area-soci)
+    # Solo produzione, sì del titolare (2/12/2026, «si ok il jolly»): sottodominio jolly *.associazionesemplice.it sulla
+    # cartella pubblica del gestionale (area soci di ogni cliente: <slug>.associazionesemplice.it/area), poi AutoSSL.
+    # I sottodomini espliciti restano e vincono sul jolly. Nome fisso; se esiste già non lo ricrea. Dettaglio su file.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    command -v uapi >/dev/null 2>&1 || { echo "jolly-area-soci: uapi non disponibile: va fatto da cPanel." >&2; exit 1; }
+    F="$(newfile jolly-area-soci)"
+    DOCROOT="${BASE#"$HOME"/}/current/public"
+    LIST="$(uapi --output=json DomainInfo list_domains 2>&1 || true)"
+    printf '%s\n' "$LIST" >>"$F"
+    if printf '%s' "$LIST" | grep -q '"\*\.associazionesemplice\.it"'; then
+      echo "jolly-area-soci: il jolly esiste già."
+    else
+      ADD="$(uapi --output=json SubDomain addsubdomain domain='*' rootdomain=associazionesemplice.it dir="$DOCROOT" 2>&1 || true)"
+      printf '%s\n' "$ADD" >>"$F"
+      if printf '%s' "$ADD" | grep -q '"status":1'; then
+        echo "jolly-area-soci: creato su $DOCROOT."
+      else
+        echo "jolly-area-soci: cPanel non l'ha creato, dettagli in $F" >&2; exit 1
+      fi
+    fi
+    uapi --output=json SSL start_autossl_check >>"$F" 2>&1 && echo "jolly-area-soci: controllo AutoSSL avviato." \
+      || echo "jolly-area-soci: AutoSSL non avviato da qui, dettagli in $F."
+    prune_files jolly-area-soci
+    ;;
+  prova-sottodominio-togli)
+    # Solo produzione (2/12/2026, passo 5 del piano del jolly): toglie il sottodominio esplicito
+    # prova-non-cliente.associazionesemplice.it, così l'associazione di prova passa dal jolly. Nome fisso; si ricrea con
+    # prova-sottodominio. Non tocca nessun altro sottodominio.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    F="$(newfile prova-sottodominio-togli)"
+    SUB="prova-non-cliente.associazionesemplice.it"
+    DEL="$( (uapi --output=json SubDomain delete_subdomain domain="$SUB" 2>&1) || true)"
+    printf '%s\n' "$DEL" >>"$F"
+    if printf '%s' "$DEL" | grep -q '"status":1'; then
+      echo "prova-sottodominio-togli: tolto."
+    else
+      DEL2="$( (cpapi2 --output=json SubDomain delsubdomain domain="$SUB" 2>&1) || true)"
+      printf '%s\n' "$DEL2" >>"$F"
+      if printf '%s' "$DEL2" | grep -qE '"result":1|"result":"1"'; then
+        echo "prova-sottodominio-togli: tolto."
+      else
+        echo "prova-sottodominio-togli: cPanel non l'ha tolto, dettagli in $F" >&2; exit 1
+      fi
+    fi
+    prune_files prova-sottodominio-togli
     ;;
   prova-sottodominio)
     # Solo produzione, su ordine del titolare (1/12/2026, «ssh»): il sottodominio dell'area soci dell'associazione di
