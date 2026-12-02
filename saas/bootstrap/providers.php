@@ -7,14 +7,19 @@ use App\Modules\Attivita\Providers\AttivitaServiceProvider;
 use App\Modules\Audit\Providers\AuditServiceProvider;
 use App\Modules\Backup\Providers\BackupServiceProvider;
 use App\Modules\Cifratura\Providers\CifraturaServiceProvider;
+use App\Modules\Comunicazioni\Providers\ComunicazioniServiceProvider;
 use App\Modules\Contabilita\Providers\ContabilitaServiceProvider;
 use App\Modules\Core\Providers\AuthServiceProvider;
 use App\Modules\Core\Providers\CoreServiceProvider;
 use App\Modules\Crediti\Providers\CreditiServiceProvider;
+use App\Modules\Fatturazione\Providers\FatturazioneServiceProvider;
 use App\Modules\Piattaforma\Providers\PiattaformaServiceProvider;
 use App\Modules\Portale\Providers\PortaleServiceProvider;
 use App\Modules\Risorse\Providers\RisorseServiceProvider;
+use App\Modules\Sito\Providers\SitoServiceProvider;
 use App\Modules\Soci\Providers\SociServiceProvider;
+use App\Modules\Sport\Providers\SportServiceProvider;
+use App\Modules\VitaAssociativa\Providers\VitaAssociativaServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
@@ -32,4 +37,10 @@ return [
     RisorseServiceProvider::class,
     CreditiServiceProvider::class,
     AreaSociServiceProvider::class,
+    // Add-on in costruzione (saas/docs/ADDON.md): ognuno lavorato da una sessione diversa, solo dentro il suo modulo.
+    ComunicazioniServiceProvider::class,
+    VitaAssociativaServiceProvider::class,
+    SportServiceProvider::class,
+    FatturazioneServiceProvider::class,
+    SitoServiceProvider::class,
 ];
