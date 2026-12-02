@@ -1,0 +1,323 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Comunicazioni\Services;
+
+use App\Modules\Attivita\Contracts\ActivityParticipants;
+use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Comunicazioni\Contracts\BroadcastError;
+use App\Modules\Comunicazioni\Jobs\SendBroadcastEmail;
+use App\Modules\Comunicazioni\Mail\BroadcastMail;
+use App\Modules\Comunicazioni\Models\Broadcast;
+use App\Modules\Core\Contracts\OrgContacts;
+use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Soci\Contracts\AudienceGroup;
+use App\Modules\Soci\Contracts\Audiences;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * Comunicazioni a gruppi (dal Broadcasts del plugin): un messaggio email a un gruppo di persone, una email per persona
+ * (nessun indirizzo visibile agli altri). Ogni destinatario è un lavoro in coda sulla posta massiva (tetti orari, nuovi
+ * tentativi, attese del server di posta: li gestisce MailQueue). Nel database restano solo gli identificativi: indirizzo
+ * e nome si ricavano al momento dell'invio.
+ *
+ * Gli invii manuali sono fermi finché mancano i contatti della segreteria (OrgContacts): partono solo quelli automatici.
+ *
+ * @phpstan-import-type Recipient from Audiences
+ */
+final class BroadcastService
+{
+    public const MAX_SUBJECT = 120;
+
+    public const MAX_BODY = 5000;
+
+    public const MAX_PER_DAY = 20;
+
+    /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
+    public const KEEP_RECIPIENTS_MONTHS = 24;
+
+    private const CHUNK = 500;
+
+    /** Gruppi legati a un'attività: iscritti a un corso, prenotati a un evento (a una data, se data). */
+    public const ENROLLED = 'enrolled';
+
+    public const BOOKED = 'booked';
+
+    public function __construct(
+        private readonly OrgContext $context,
+        private readonly DatabaseManager $db,
+        private readonly Audiences $audiences,
+        private readonly ActivityParticipants $participants,
+        private readonly OrgContacts $contacts,
+        private readonly AuditLog $audit,
+    ) {}
+
+    /**
+     * Gruppi tra cui scegliere: chiave => etichetta.
+     *
+     * @return array<string, string>
+     */
+    public static function audienceLabels(): array
+    {
+        return [
+            AudienceGroup::Active->value => 'Soci con la tessera in regola',
+            AudienceGroup::All->value => 'Tutte le persone in anagrafica',
+            AudienceGroup::Expiring->value => 'Soci con la tessera in scadenza',
+            AudienceGroup::Expired->value => 'Soci con la tessera scaduta',
+            AudienceGroup::Volunteers->value => 'Soci e volontari',
+            AudienceGroup::Guests->value => 'Ospiti',
+            AudienceGroup::WithoutRules->value => 'Persone che non hanno accettato il regolamento',
+            self::ENROLLED => 'Iscritti a un corso',
+            self::BOOKED => 'Prenotati a un evento o a una lezione',
+        ];
+    }
+
+    /**
+     * Le persone di un gruppo con un indirizzo email (la propria o, per un ospite, quello di chi lo ospita), senza
+     * doppioni di indirizzo.
+     *
+     * @return array{people: list<Recipient>, no_email: int}
+     */
+    public function recipients(string $audience, ?string $ref = null, ?string $date = null): array
+    {
+        $group = AudienceGroup::tryFrom($audience);
+        if ($group !== null) {
+            $rows = $this->audiences->group($group);
+        } elseif ($audience === self::ENROLLED || $audience === self::BOOKED) {
+            if ($ref === null || $ref === '') {
+                throw new BroadcastError('Scegli il corso o l\'evento.');
+            }
+            $ids = $audience === self::ENROLLED ? $this->participants->enrolled($ref, $date) : $this->participants->booked($ref, $date);
+            $rows = $this->audiences->people($ids);
+        } else {
+            throw new BroadcastError('Gruppo di destinatari non valido.');
+        }
+
+        $seen = [];
+        $people = [];
+        $noEmail = 0;
+        foreach ($rows as $row) {
+            $email = $row['email'] === null ? '' : mb_strtolower(trim($row['email']));
+            if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $noEmail++;
+
+                continue;
+            }
+            if (isset($seen[$email])) {
+                continue;
+            }
+            $seen[$email] = true;
+            $people[] = $row;
+        }
+
+        return ['people' => $people, 'no_email' => $noEmail];
+    }
+
+    /** Senza i contatti della segreteria non parte nessun invio manuale. */
+    public function assertCanSendManually(): void
+    {
+        if (! $this->contacts->complete()) {
+            throw new BroadcastError('Prima di scrivere ai soci inserisci email e telefono della segreteria nei Dati dell\'ente: partono solo gli avvisi automatici.');
+        }
+    }
+
+    /** Crea la comunicazione e mette in coda una email per destinatario. @return string id della comunicazione */
+    public function create(string $subject, string $body, string $audience, ?string $ref = null, ?string $date = null, ?string $actorId = null): string
+    {
+        $this->assertCanSendManually();
+        $subject = trim((string) preg_replace('/\s+/', ' ', $subject)); // una sola riga: niente a capo nell'oggetto
+        $body = trim(str_replace("\r\n", "\n", $body));
+        if ($subject === '' || $body === '') {
+            throw new BroadcastError('Scrivi l\'oggetto e il testo del messaggio.');
+        }
+        if (mb_strlen($subject) > self::MAX_SUBJECT || mb_strlen($body) > self::MAX_BODY) {
+            throw new BroadcastError('Messaggio troppo lungo: oggetto fino a '.self::MAX_SUBJECT.' caratteri, testo fino a '.self::MAX_BODY.'.');
+        }
+        $last24h = Broadcast::query()->where('created_at', '>=', now()->subDay())->count();
+        if ($last24h >= self::MAX_PER_DAY) {
+            throw new BroadcastError('Sono già state inviate '.self::MAX_PER_DAY.' comunicazioni nelle ultime 24 ore: riprova più tardi.');
+        }
+
+        $r = $this->recipients($audience, $ref, $date);
+        if ($r['people'] === []) {
+            throw new BroadcastError('Nessun destinatario con un indirizzo email in questo gruppo.');
+        }
+        $orgId = $this->context->require()->id;
+
+        $broadcast = $this->connection()->transaction(function () use ($subject, $body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
+            $b = Broadcast::create([
+                'subject' => $subject, 'body' => $body, 'audience' => $audience, 'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_email'], 'created_by' => $actorId,
+            ]);
+            foreach (array_chunk($r['people'], self::CHUNK) as $chunk) {
+                $this->connection()->table('app.broadcast_recipients')->insert(array_map(
+                    static fn (array $p): array => ['org_id' => $orgId, 'broadcast_id' => $b->id, 'person_id' => $p['id'], 'status' => 'queued'],
+                    $chunk,
+                ));
+            }
+            $this->audit->record('broadcast.created', 'app.broadcasts', $b->id, ['audience' => $audience, 'recipients' => count($r['people'])]); // senza il testo
+
+            return $b;
+        });
+
+        foreach ($r['people'] as $p) {
+            SendBroadcastEmail::dispatch($orgId, $broadcast->id, $p['id']);
+        }
+
+        return $broadcast->id;
+    }
+
+    /** Manda la email a una persona (dal lavoro in coda). Un errore di posta si rilancia: la coda riprova. */
+    public function sendOne(string $broadcastId, string $personId): void
+    {
+        $broadcast = Broadcast::query()->find($broadcastId);
+        $row = $this->recipientRow($broadcastId, $personId);
+        if ($broadcast === null || $row === null || $row->status !== 'queued') {
+            return; // già mandata (un secondo lavoro per la stessa persona non manda due volte) o cancellata
+        }
+        $person = $this->audiences->people([$personId])[0] ?? null;
+        $email = $person === null ? null : $person['email'];
+        if ($person === null || $email === null || $email === '' || $person['anonymized']) {
+            $this->markFailed($broadcastId, $personId, 'senza indirizzo email');
+
+            return;
+        }
+
+        Mail::to($email)->send($this->mail($broadcast->subject, $this->personalize($broadcast->body, $person['first_name'])));
+        $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)
+            ->update(['status' => 'sent', 'sent_at' => now(), 'error' => null]);
+        $this->refresh($broadcastId);
+    }
+
+    /** La email non è partita nemmeno dopo i nuovi tentativi della coda. */
+    public function markFailed(string $broadcastId, string $personId, string $reason = 'invio non riuscito'): void
+    {
+        $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->where('status', 'queued')
+            ->update(['status' => 'failed', 'sent_at' => now(), 'error' => mb_substr($reason, 0, 240)]);
+        $this->refresh($broadcastId);
+    }
+
+    /** Una prova al solo indirizzo indicato (non viene registrata). */
+    public function sendTest(string $subject, string $body, string $to, string $firstName = ''): void
+    {
+        $this->assertCanSendManually();
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
+            throw new BroadcastError('Il tuo utente non ha un indirizzo email valido.');
+        }
+        $subject = trim((string) preg_replace('/\s+/', ' ', $subject));
+        if ($subject === '' || trim($body) === '') {
+            throw new BroadcastError('Scrivi l\'oggetto e il testo del messaggio.');
+        }
+        Mail::to($to)->send($this->mail('[Prova] '.$subject, $this->personalize(trim($body), $firstName)));
+    }
+
+    /** Rimette in coda le email non partite. @return int rimesse in coda */
+    public function retryFailed(string $broadcastId): int
+    {
+        $this->assertCanSendManually();
+        $ids = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('status', 'failed')->pluck('person_id')->all();
+        if ($ids === []) {
+            return 0;
+        }
+        $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('status', 'failed')->update(['status' => 'queued', 'error' => null, 'sent_at' => null]);
+        Broadcast::query()->whereKey($broadcastId)->update(['status' => 'sending', 'finished_at' => null]);
+        $orgId = $this->context->require()->id;
+        foreach ($ids as $id) {
+            if (is_string($id)) {
+                SendBroadcastEmail::dispatch($orgId, $broadcastId, $id);
+            }
+        }
+        $this->refresh($broadcastId);
+
+        return count($ids);
+    }
+
+    /**
+     * Lavoro giornaliero: cancella i destinatari delle comunicazioni finite da oltre 24 mesi. Le comunicazioni restano
+     * con i loro totali. Non tocca quelle in corso.
+     *
+     * @return int destinatari cancellati
+     */
+    public function purgeRecipients(): int
+    {
+        $cutoff = now()->subMonths(self::KEEP_RECIPIENTS_MONTHS);
+        $done = Broadcast::query()->where('status', 'done')->whereRaw('COALESCE(finished_at, created_at) < ?', [$cutoff])->pluck('id')->all();
+        if ($done === []) {
+            return 0;
+        }
+
+        return $this->connection()->table('app.broadcast_recipients')->whereIn('broadcast_id', $done)->delete();
+    }
+
+    /**
+     * L'elenco di chi ha ricevuto una comunicazione, con i nomi di oggi (finché la persona esiste e non è anonimizzata).
+     *
+     * @return list<array{person_id: string, name: string, status: string, error: string|null}>
+     */
+    public function recipientsOf(string $broadcastId): array
+    {
+        $rows = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->orderBy('person_id')->get(['person_id', 'status', 'error']);
+        $names = [];
+        foreach ($this->audiences->people($rows->pluck('person_id')->map(static fn (mixed $id): string => is_string($id) ? $id : '')->all()) as $p) {
+            $names[$p['id']] = trim($p['first_name'].' '.$p['last_name']);
+        }
+
+        return $rows->map(static fn (object $r): array => [
+            'person_id' => is_string($r->person_id ?? null) ? $r->person_id : '',
+            'name' => $names[is_string($r->person_id ?? null) ? $r->person_id : ''] ?? '—',
+            'status' => is_string($r->status ?? null) ? $r->status : '',
+            'error' => is_string($r->error ?? null) ? $r->error : null,
+        ])->values()->all();
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Collection<int, Broadcast> */
+    public function recent(int $limit = 30): \Illuminate\Database\Eloquent\Collection
+    {
+        return Broadcast::query()->orderByDesc('created_at')->limit($limit)->get();
+    }
+
+    private function refresh(string $broadcastId): void
+    {
+        $counts = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)
+            ->selectRaw("count(*) filter (where status = 'sent') as sent, count(*) filter (where status = 'failed') as failed, count(*) filter (where status = 'queued') as queued")->first();
+        $queued = (int) (is_numeric($counts->queued ?? null) ? $counts->queued : 0);
+        Broadcast::query()->whereKey($broadcastId)->update([
+            'sent' => (int) (is_numeric($counts->sent ?? null) ? $counts->sent : 0),
+            'failed' => (int) (is_numeric($counts->failed ?? null) ? $counts->failed : 0),
+            'status' => $queued > 0 ? 'sending' : 'done',
+            'finished_at' => $queued > 0 ? null : now(),
+        ]);
+    }
+
+    private function recipientRow(string $broadcastId, string $personId): ?object
+    {
+        return $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)->first();
+    }
+
+    private function personalize(string $body, string $firstName): string
+    {
+        return strtr($body, ['{nome}' => $firstName, '{associazione}' => $this->orgName()]);
+    }
+
+    private function mail(string $subject, string $text): BroadcastMail
+    {
+        $c = $this->contacts->all();
+
+        return new BroadcastMail($this->orgName(), $subject, $text, $c === null ? '' : OrgContacts::line($c['email'], $c['phone']), $c['email'] ?? null);
+    }
+
+    private function orgName(): string
+    {
+        $name = $this->connection()->table('app.orgs')->value('name');
+
+        return is_string($name) ? $name : '';
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        return $this->db->connection($this->context->require()->connection);
+    }
+}
