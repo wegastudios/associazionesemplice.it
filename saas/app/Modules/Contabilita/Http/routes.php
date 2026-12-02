@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
+use App\Modules\Contabilita\Http\Controllers\BudgetController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
 use App\Modules\Contabilita\Http\Controllers\FundWatchController;
@@ -14,6 +15,25 @@ use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
 use Illuminate\Support\Facades\Route;
+
+// Bilancio preventivo e report di gestione (add-on Tesoreria): senza interruttore acceso o senza il pacchetto, 404.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/preventivo', [BudgetController::class, 'index'])->name('budgets');
+        Route::get('/preventivo/{budget}', [BudgetController::class, 'index'])->whereUuid('budget')->name('budgets.show');
+        Route::get('/preventivo/{budget}/esporta', [BudgetController::class, 'export'])->whereUuid('budget')->middleware(['exports.allowed', 'throttle:10,1'])->name('budgets.export');
+        Route::get('/report-di-gestione/{year?}', [BudgetController::class, 'report'])->whereNumber('year')->middleware('db.long')->name('management.report');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::post('/preventivo', [BudgetController::class, 'store'])->name('budgets.store');
+        Route::put('/preventivo/{budget}', [BudgetController::class, 'update'])->whereUuid('budget')->name('budgets.update');
+        Route::put('/preventivo/{budget}/voci', [BudgetController::class, 'lines'])->whereUuid('budget')->name('budgets.lines');
+        Route::post('/preventivo/{budget}/copia', [BudgetController::class, 'copy'])->whereUuid('budget')->name('budgets.copy');
+        Route::post('/preventivo/{budget}/approva', [BudgetController::class, 'approve'])->whereUuid('budget')->name('budgets.approve');
+        Route::post('/preventivo/{budget}/riapri', [BudgetController::class, 'reopen'])->whereUuid('budget')->name('budgets.reopen');
+        Route::delete('/preventivo/{budget}', [BudgetController::class, 'destroy'])->whereUuid('budget')->name('budgets.destroy');
+    });
+});
 
 Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {

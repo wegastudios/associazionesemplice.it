@@ -44,6 +44,7 @@ final class DemoSchedule
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
+        'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
         'saas:portal:usage' => 'portale: nessun collegamento',
         'saas:portal:suspend-expired' => 'ciclo di vita: nessun collegamento col portale',
         'saas:portal:purge-expired' => 'ciclo di vita',

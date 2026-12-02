@@ -35,9 +35,12 @@ function demoExemptions(): array
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
+        // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
+        'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/sito', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
+        'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
@@ -56,7 +59,9 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
         // Comunicazioni: al più 20 al giorno (BroadcastService::MAX_PER_DAY), una riga per destinatario, la demo si azzera ogni notte e la sua posta è scartata.
-        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento',
+        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento', 'gestionale/comunicazioni/newsletter/impostazioni', 'gestionale/comunicazioni/newsletter/lista', 'gestionale/comunicazioni/newsletter/collegamento',
+        // Fattura elettronica: azioni su una fattura esistente, ponte finto nella demo.
+        'gestionale/fatture/{invoice}/emetti', 'gestionale/fatture/{invoice}/invia', 'gestionale/fatture/{invoice}/stato',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',

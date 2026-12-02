@@ -219,6 +219,12 @@ return [
         'enabled' => filter_var(env('SAAS_VOLUNTEER_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService): spenti finché il
+    // titolare non li accende. Spenti, niente pagine né rotte; i preventivi già scritti restano.
+    'budget' => [
+        'enabled' => filter_var(env('SAAS_BUDGET', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Allegati ai movimenti di prima nota (passo E9a, dal plugin Attachments): spenti finché non ci sono tutti. Spenti, niente
     // pagine né rotte; i file già caricati restano e finiscono comunque nella copia di sicurezza.
     'ledger_attachments' => [
@@ -296,6 +302,7 @@ return [
             'resources_extra' => 20,
             'funds_extra' => 60,
             'refunds_extra' => 60,
+            'einvoices_extra' => 30, // bozze di fattura elettronica
             'storage_mb' => 300,
         ],
     ],

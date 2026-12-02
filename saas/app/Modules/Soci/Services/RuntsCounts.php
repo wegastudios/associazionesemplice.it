@@ -77,6 +77,29 @@ final readonly class RuntsCounts
     }
 
     /**
+     * Chi conta in at(): soci con diritto di voto quel giorno (persone fisiche maggiorenni ed enti). Lo usa anche
+     * VotingMembers, così assemblee e RUNTS seguono la stessa regola.
+     *
+     * @return list<string>
+     */
+    public function voterIds(string $date): array
+    {
+        $noVote = MemberLevel::query()->where('votes', false)->pluck('id')->all();
+        $out = [];
+        foreach ($this->book->peopleEntering([$date, $date]) as $p) {
+            if (! $p->type->hasVotingRights() || ($p->level_id !== null && in_array($p->level_id, $noVote, true))) {
+                continue;
+            }
+            if (! $p->is_entity && Age::isMinor($p->birth_date?->format('Y-m-d'), $date)) {
+                continue;
+            }
+            $out[] = $p->id;
+        }
+
+        return $out;
+    }
+
+    /**
      * L'avviso «sotto il minimo», come nel plugin: guarda i soci con tessera valida OGGI (chi non ha rinnovato è
      * cessato di fatto fino al rinnovo), non il 31 dicembre. Mostra anche chi ha la tessera scaduta da poco.
      *
