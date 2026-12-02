@@ -22,6 +22,11 @@ enum SectionType: string
     case Community = 'community';
     case Events = 'events';
     case Courses = 'courses';
+    case Hours = 'hours';
+    case Places = 'places';
+    case Documents = 'documents';
+    case Join = 'join';
+    case Sponsors = 'sponsors';
     case Cta = 'cta';
 
     /** Quante varianti grafiche ha (1..n). */
@@ -70,6 +75,26 @@ enum SectionType: string
             ],
             self::Events => ['title' => Field::text(100), 'intro' => Field::long(600), 'limit' => Field::choice(['3', '6', '9', '12'])],
             self::Courses => ['title' => Field::text(100), 'intro' => Field::long(600), 'show_prices' => Field::flag()],
+            self::Hours => [
+                'title' => Field::text(100),
+                'items' => Field::items(14, ['label' => Field::text(60, true), 'hours' => Field::text(120, true)], true),
+            ],
+            self::Places => [
+                'title' => Field::text(100), 'body' => Field::long(600),
+                'items' => Field::items(12, [
+                    'name' => Field::text(100, true), 'address' => Field::text(200), 'capacity' => Field::text(40),
+                    'description' => Field::long(600), 'image' => Field::image(),
+                ], true),
+            ],
+            self::Documents => [
+                'title' => Field::text(100), 'body' => Field::long(600),
+                'items' => Field::items(30, ['title' => Field::text(120, true), 'description' => Field::text(200), 'link' => Field::link(true)], true),
+            ],
+            self::Join => ['title' => Field::text(100, true), 'body' => Field::long(1000), 'label' => Field::text(30)],
+            self::Sponsors => [
+                'title' => Field::text(100),
+                'items' => Field::items(24, ['name' => Field::text(100, true), 'link' => Field::link(), 'logo' => Field::image()], true),
+            ],
             self::Cta => ['title' => Field::text(100, true), 'body' => Field::long(400), 'label' => Field::text(30, true), 'link' => Field::link(true)],
         };
     }

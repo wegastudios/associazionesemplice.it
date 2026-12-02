@@ -132,3 +132,25 @@ it('senza eventi mostra un testo di cortesia, non una sezione rotta', function (
 
     expect($files['index.html'])->toContain('Nessun evento in programma al momento.');
 });
+
+it('genera orari, sedi, documenti, sponsor e iscrizione', function (): void {
+    $spec = sitoSpec();
+    $asset = '0b6c8a2e-0000-4000-8000-000000000002';
+    $spec['pages'][0]['sections'] = [
+        ['id' => 'orari', 'type' => 'hours', 'props' => ['title' => 'Orari', 'items' => [['label' => 'Lun-Ven', 'hours' => '17-20']]]],
+        ['id' => 'sale', 'type' => 'places', 'props' => ['items' => [['name' => 'Sala <Grande>', 'address' => 'Via Roma 1', 'capacity' => '80', 'image' => ['asset' => $asset, 'alt' => 'La sala']]]]],
+        ['id' => 'documenti', 'type' => 'documents', 'props' => ['items' => [['title' => 'Statuto', 'link' => 'https://example.org/statuto.pdf', 'description' => 'PDF']]]],
+        ['id' => 'sponsor', 'type' => 'sponsors', 'props' => ['items' => [['name' => 'Bar Centrale', 'link' => 'https://example.org'], ['name' => 'Ditta Rossi', 'logo' => ['asset' => $asset, 'alt' => 'Rossi']]]]],
+        ['id' => 'iscriviti', 'type' => 'join', 'props' => ['title' => 'Diventa socio', 'label' => 'Iscriviti ora']],
+    ];
+    expect(SpecValidator::validate($spec))->toBe([]);
+
+    $identity = new SiteIdentity('Circolo', null, null, null, 'info@example.org');
+    $without = (new SiteGenerator)->generate($spec, $identity)['index.html'];
+    expect($without)->toContain('<dt>Lun-Ven</dt><dd>17-20</dd>')->toContain('Sala &lt;Grande&gt;')->toContain('Capienza: 80')
+        ->toContain('href="https://example.org/statuto.pdf"')->toContain('Bar Centrale')->toContain('alt="Rossi"')
+        ->toContain('Chiedi informazioni')->toContain('mailto:info@example.org')->not->toContain('Iscriviti ora');
+
+    $with = (new SiteGenerator)->generate($spec, $identity, new SiteContent([], [], 'https://circolo.associazionesemplice.it/area'))['index.html'];
+    expect($with)->toContain('href="https://circolo.associazionesemplice.it/area">Iscriviti ora</a>')->not->toContain('Chiedi informazioni');
+});
