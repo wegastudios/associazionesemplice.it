@@ -22,6 +22,7 @@ return new class extends Migration
                 label                 text        NOT NULL CHECK (length(btrim(label)) BETWEEN 1 AND 120),
                 subdomain             text        NOT NULL CHECK (subdomain ~ '^[a-z0-9]([a-z0-9-]{0,60}[a-z0-9])?$'),
                 subdomain_changed_at  timestamptz,
+                custom_domain         text        CHECK (custom_domain ~ '^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$'),
                 profile               text        NOT NULL CHECK (profile IN ('aps', 'asd', 'odv')),
                 status                text        NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'offline')),
                 draft_spec            jsonb       CHECK (jsonb_typeof(draft_spec) = 'object'),
@@ -32,6 +33,7 @@ return new class extends Migration
             )
         SQL);
         DB::statement('CREATE UNIQUE INDEX sites_subdomain ON sites.sites (subdomain)');
+        DB::statement('CREATE UNIQUE INDEX sites_custom_domain ON sites.sites (custom_domain) WHERE custom_domain IS NOT NULL');
         OrgSchema::isolate('sites.sites');
         OrgSchema::grant('sites.sites', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
 
@@ -52,6 +54,17 @@ return new class extends Migration
         SQL);
         OrgSchema::isolate('sites.site_versions');
         OrgSchema::grant('sites.site_versions', ['SELECT', 'INSERT', 'DELETE']);
+        // Nomi dei siti cancellati: restano bloccati 12 mesi dalla cancellazione.
+        DB::statement(<<<'SQL'
+            CREATE TABLE sites.released_names (
+                org_id     uuid        NOT NULL REFERENCES app.orgs(id),
+                subdomain  text        NOT NULL,
+                deleted_at timestamptz NOT NULL DEFAULT now(),
+                PRIMARY KEY (org_id, subdomain)
+            )
+        SQL);
+        OrgSchema::isolate('sites.released_names');
+        OrgSchema::grant('sites.released_names', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
         DB::statement('ALTER TABLE sites.sites ADD FOREIGN KEY (org_id, published_version_id) REFERENCES sites.site_versions(org_id, id)');
 
         DB::statement(<<<'SQL'
@@ -78,6 +91,7 @@ return new class extends Migration
     public function down(): void
     {
         DB::statement('ALTER TABLE sites.sites DROP COLUMN published_version_id');
+        DB::statement('DROP TABLE sites.released_names');
         DB::statement('DROP TABLE sites.site_assets');
         DB::statement('DROP TABLE sites.site_versions');
         DB::statement('DROP TABLE sites.sites');

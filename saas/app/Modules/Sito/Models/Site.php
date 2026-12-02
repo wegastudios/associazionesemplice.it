@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
  * @property string $label
  * @property string $subdomain
  * @property CarbonImmutable|null $subdomain_changed_at
+ * @property string|null $custom_domain dominio proprio (uno per sito)
  * @property string $profile aps|asd|odv
  * @property string $status draft|published|offline
  * @property array<string, mixed>|null $draft_spec
@@ -26,7 +27,7 @@ final class Site extends OrgModel
     protected $table = 'sites.sites';
 
     /** @var list<string> */
-    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'profile', 'status', 'draft_spec', 'published_version_id'];
+    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'published_version_id'];
 
     /** @return array<string, string> */
     protected function casts(): array
