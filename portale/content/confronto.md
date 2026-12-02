@@ -112,6 +112,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Incassi con calcolo del resto | ✓ | ✓ | ✓ |
 | Spese con scontrini e fatture allegati | ✓ | ✓ | ✓ |
 | Importazione ed esportazione della prima nota | ✓ | ✓ | ✓ |
+| Conto sotto zero: avviso, mai blocco :: Se un conto scende sotto zero lo vedi subito, con l'importo, dopo il salvataggio, e una voce in Bacheca resta finché il conto non torna a zero o sopra; l'operazione non viene mai bloccata | ✓ | ✓ | ✓ |
 | Donazioni con PayPal | ✓ | ✓ | ✓ |
 | Donazioni dal pagamento del sito, anche per i non soci :: Con Stripe, PayPal, SumUp o Satispay attivi il modulo è aperto a tutti; la donazione si registra da sola in prima nota come «Erogazione liberale», con ricevuta ed email di ringraziamento. Chi non è socio diventa «Sostenitore (non socio)», fuori dal libro soci | — | ✓ | ✓ |
 | Invito a donare :: Una riga con il link alla pagina delle donazioni: sulla pagina dell'evento «Non puoi partecipare? Sostienici con una donazione»; nella conferma dell'iscrizione, nell'area soci e nelle email «Vuoi sostenere … ? Fai una donazione». Spenta di partenza, si sceglie dove mostrarla | ✓ | ✓ | ✓ |
