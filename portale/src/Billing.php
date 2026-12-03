@@ -532,25 +532,47 @@ final class Billing {
 		if ( ! $sub ) {
 			throw new UserError( 'Licenza non trovata.' );
 		}
-		if ( 'stripe' !== $sub['provider'] || empty( $sub['provider_ref'] ) ) {
-			throw new UserError( 'Dal portale si rimborsano i pagamenti Stripe. Questa licenza non ha un pagamento Stripe: se serve, rimborsa dal provider.' );
+		if ( ! in_array( $sub['provider'], array( 'stripe', 'paypal' ), true ) || empty( $sub['provider_ref'] ) ) {
+			throw new UserError( 'Dal portale si rimborsano i pagamenti Stripe e PayPal. Questa licenza non ha un pagamento online: se serve, rimborsa dal provider.' );
 		}
 		if ( null !== $cents && $cents < 50 ) {
 			throw new UserError( 'L\'importo da rimborsare è troppo basso: indica almeno 0,50 €, oppure lascia vuoto per rimborsare tutto.' );
 		}
 		$ref    = (string) $sub['provider_ref'];
-		$refund = Stripe::refundLatest( $ref, $cents, $subId );
-		$notes  = array();
-		// Scadenza: l'ultimo secondo del giorno prima del rimborso (UTC).
+		$refund = 'paypal' === $sub['provider'] ? PayPal::refundLatest( $ref, $cents ) : Stripe::refundLatest( $ref, $cents, $subId );
+		return array( 'refund' => $refund, 'notes' => $this->interruptAfterRefund( $subId, $now ) );
+	}
+
+	/**
+	 * Dopo un rimborso (fatto dal portale o direttamente sul provider): la licenza si chiude subito, la chiave scade a fine giorno prima
+	 * (sul portale e sul server licenze), l'abbonamento si annulla sul provider. Idempotente. Nessuna email al cliente.
+	 *
+	 * @return string[] avvisi per lo staff
+	 */
+	public function interruptAfterRefund( string $subId, ?int $now = null ): array {
+		$sub = $this->subscription( $subId );
+		if ( ! $sub ) {
+			return array();
+		}
+		$notes   = array();
 		$expires = gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
+		// Già chiusa con una scadenza uguale o precedente: niente da rifare (webhook dopo il rimborso dal portale, rimborsi ripetuti).
+		if ( 'canceled' === $sub['status'] && ! empty( $sub['expires_at'] ) && $sub['expires_at'] <= $expires ) {
+			return array();
+		}
+		$ref = (string) ( $sub['provider_ref'] ?? '' );
 		// «Disdetta» già segnata e licenza chiusa in locale, così il webhook di chiusura non manda al cliente l'email di disdetta.
 		$this->setStatus( $subId, 'canceled', true );
 		$this->db->run( 'UPDATE subscriptions SET expires_at = ?, updated_at = ? WHERE id = ?', array( $expires, Db::now(), $subId ) );
-		if ( $this->isRecurring( $sub ) && 0 === strpos( $ref, 'sub_' ) ) {
+		if ( $this->isRecurring( $sub ) && '' !== $ref ) {
 			try {
-				Stripe::cancelNow( $ref );
+				if ( 'paypal' === $sub['provider'] ) {
+					PayPal::cancel( $ref );
+				} elseif ( 0 === strpos( $ref, 'sub_' ) ) {
+					Stripe::cancelNow( $ref );
+				}
 			} catch ( \Throwable $e ) {
-				$notes[] = 'Il rimborso è stato fatto, ma Stripe non ha chiuso l\'abbonamento (forse era già chiuso): controlla su Stripe che non si riaddebiti.';
+				$notes[] = 'Il rimborso è stato fatto, ma ' . ( 'paypal' === $sub['provider'] ? 'PayPal' : 'Stripe' ) . ' non ha chiuso l\'abbonamento (forse era già chiuso): controllalo sul provider, che non si riaddebiti.';
 			}
 		}
 		if ( ! empty( $sub['license_id'] ) ) {
