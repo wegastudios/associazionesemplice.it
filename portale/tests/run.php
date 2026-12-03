@@ -904,6 +904,18 @@ $mbil->refund( 'sr1', null, $rfNow );
 check( 'rimborso: API recenti (pagamento fuori dalla fattura) → letto da invoice_payments', false !== strpos( $rfSeen[2][2], 'payment_intent=pi_2' ) );
 $rfInv = array( 'data' => array() );
 check( 'rimborso: nessun pagamento riuscito → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) );
+// Eliminazione dell'account da parte del cliente.
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cd1','Mio@Esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sd1','cd1','free','free','free','active','mio.it','L7','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cd2','altro@esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sd2','cd2','full','year','stripe','sub_5','active','altro.it','L6','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+check( 'account: senza ostacoli si può eliminare', null === $mbil->accountBlocker( 'cd1' ) );
+check( 'account: con un rinnovo automatico attivo prima si disdice', false !== strpos( (string) $mbil->accountBlocker( 'cd2' ), 'disdicilo' ) && null !== throwsUser( function () use ( $mbil ) { $mbil->deleteOwnAccount( 'cd2', 'altro@esempio.it' ); } ) && null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd2'" ) );
+check( 'account: email di conferma sbagliata → non si elimina nulla', null !== throwsUser( function () use ( $mbil ) { $mbil->deleteOwnAccount( 'cd1', 'sbagliata@esempio.it' ); } ) && null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd1'" ) );
+$rfSeen = array();
+check( 'account: eliminato (email in qualsiasi maiuscola), con una licenza', 1 === $mbil->deleteOwnAccount( 'cd1', 'MIO@esempio.it' ) );
+check( 'account: sparisce il cliente con le sue licenze, la chiave è revocata su Wega', null === $mdb->one( "SELECT id FROM customers WHERE id = 'cd1'" ) && null === $mdb->one( "SELECT id FROM subscriptions WHERE customer_id = 'cd1'" ) && false !== strpos( implode( '|', array_column( $rfSeen, 1 ) ), '/licenses/L7/revoke' ) );
+check( 'account: un altro cliente non è toccato', null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd2'" ) );
 check( 'differenze: licenze identiche', array() === Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'active' ), array( 'domain' => 'www.a.it', 'expires_at' => '2027-01-01T00:00:00Z', 'state' => 'ACTIVE' ) ) );
 check( 'differenze: dominio, scadenza e stato diversi', 3 === count( Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'canceled' ), array( 'domain' => 'b.it', 'expires_at' => '2027-03-01T00:00:00Z', 'state' => 'ACTIVE' ) ) ) );
 

@@ -172,4 +172,5 @@ $csrf = Portale\App::csrf();
 		<p class="hint">Dopo il cambio il vecchio dominio smette di funzionare, di norma, nel giro di un paio di giorni. Il cambio è libero, ma poi la chiave resta legata al nuovo dominio per <?php echo (int) Portale\Settings::limit( 'domain_lock_days' ); ?> giorni: dopo puoi cambiarlo di nuovo.</p>
 	</div>
 	<?php endforeach; ?>
+	<p class="muted small" style="margin-top:28px"><a href="/account/elimina">Elimina il mio account</a></p>
 </div></section>

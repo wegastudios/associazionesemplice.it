@@ -722,6 +722,48 @@ final class Billing {
 		return $sub;
 	}
 
+	/**
+	 * Perché un cliente non può eliminare da solo il proprio account, o null se può. Con un rinnovo automatico ancora attivo si disdice prima
+	 * (altrimenti continuerebbe a pagare); chi ha un gestionale, ordini già registrati o l'accesso alla gestione passa dallo staff.
+	 */
+	public function accountBlocker( string $customerId ): ?string {
+		$c = $this->db->one( 'SELECT email FROM customers WHERE id = ?', array( $customerId ) );
+		if ( ! $c ) {
+			return 'Account non trovato.';
+		}
+		if ( null !== Staff::role( $this->db, (string) $c['email'] ) || '' !== Staff::saas( $this->db, (string) $c['email'] ) ) {
+			return 'Questo account ha accesso alla gestione: non si elimina da qui.';
+		}
+		if ( $this->db->one( 'SELECT id FROM orders WHERE customer_id = ?', array( $customerId ) ) ) {
+			return 'Hai un ordine del gestionale registrato: per eliminare l\'account scrivici dalla pagina Contatti, così sistemiamo insieme anche i documenti contabili.';
+		}
+		foreach ( $this->db->all( 'SELECT * FROM subscriptions WHERE customer_id = ?', array( $customerId ) ) as $s ) {
+			if ( $reason = $this->undeletableReason( $s ) ) {
+				return $s['domain'] . ': ' . $reason;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Eliminazione dell'account decisa dal cliente: cancella licenze (revocate su Wega), link di accesso, registro degli scarichi e i suoi dati.
+	 * Chiede di riscrivere l'email dell'account. @return int licenze eliminate
+	 * @throws UserError
+	 */
+	public function deleteOwnAccount( string $customerId, string $typedEmail ): int {
+		$c = $this->db->one( 'SELECT email FROM customers WHERE id = ?', array( $customerId ) );
+		if ( ! $c ) {
+			throw new UserError( 'Account non trovato.' );
+		}
+		if ( $reason = $this->accountBlocker( $customerId ) ) {
+			throw new UserError( $reason );
+		}
+		if ( 0 !== strcasecmp( trim( $typedEmail ), (string) $c['email'] ) ) {
+			throw new UserError( 'Per confermare scrivi l\'email del tuo account, uguale a come la vedi sopra.' );
+		}
+		return $this->deleteCustomer( $customerId );
+	}
+
 	/** Elimina il cliente con licenze, link di accesso e registro degli scarichi. @return int licenze eliminate */
 	public function deleteCustomer( string $customerId ): int {
 		$subs = $this->db->all( 'SELECT * FROM subscriptions WHERE customer_id = ?', array( $customerId ) );
