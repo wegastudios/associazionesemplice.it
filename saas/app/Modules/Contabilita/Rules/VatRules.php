@@ -152,6 +152,22 @@ final class VatRules
         return ['taxable' => $s['net'], 'vat' => $s['vat']];
     }
 
+    /**
+     * L'IVA detraibile di un acquisto (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE AI CONSULENTI. Fonti:
+     * - spesa in uso promiscuo (DPR 633/72 art. 19 c. 4; per gli enti non commerciali art. 19-ter): si detrae solo la quota
+     *   imputabile all'attività commerciale, con la percentuale scritta sulla spesa ($expenseBp; vuota = tutta);
+     * - pro-rata (art. 19 c. 5 e art. 19-bis): con operazioni esenti la detrazione si riduce alla percentuale dell'anno
+     *   ($prorataBp; vuota = nessun pro-rata). La percentuale la calcola il commercialista; qui si scrive.
+     * Le due riduzioni si applicano una dopo l'altra, arrotondando al centesimo. La parte non detraibile è un costo.
+     * Percentuali in centesimi di punto (10000 = 100%).
+     */
+    public static function deductible(int $vat, ?int $expenseBp, ?int $prorataBp): int
+    {
+        $d = $expenseBp === null ? $vat : (int) round($vat * $expenseBp / 10000);
+
+        return $prorataBp === null ? $d : (int) round($d * $prorataBp / 10000);
+    }
+
     /** Il periodo («AAAA-MM» o «AAAA-Tn») è valido per l'anno e la periodicità? */
     public static function validPeriod(string $key, int $year, string $regime): bool
     {

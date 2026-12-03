@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 
 const props = defineProps({
-    hasVat: Boolean, years: Array, year: Number, regime: String, opening: String, regimes: Object, locked: Boolean,
+    hasVat: Boolean, years: Array, year: Number, regime: String, opening: String, prorata: String, regimes: Object, locked: Boolean,
     rows: Array, period: String, periodLabel: String, registers: Object, canEdit: Boolean,
 });
 
@@ -13,7 +13,7 @@ const field = 'field';
 const tabs = [
     { key: 'sales', label: 'Vendite', file: 'vendite', what: 'Fatture emesse registrate dalla Fatturazione e le loro note di credito.' },
     { key: 'fees', label: 'Corrispettivi', file: 'corrispettivi', what: 'Gli altri incassi con l’aliquota, sommati per giorno e per aliquota, meno le restituzioni.' },
-    { key: 'purchases', label: 'Acquisti', file: 'acquisti', what: 'Le spese con l’aliquota, contate detraibili. Le spese dell’attività istituzionale si registrano senza aliquota.' },
+    { key: 'purchases', label: 'Acquisti', file: 'acquisti', what: 'Le spese con l’aliquota. In liquidazione conta l’IVA detraibile: tutta, oppure la percentuale scritta sulla spesa in uso promiscuo e il pro-rata dell’anno. Le spese dell’attività istituzionale si registrano senza aliquota.' },
     { key: 'reverse_charge', label: 'Reverse charge', file: 'reverse-charge', what: 'Spese in reverse charge: la prima nota non ha la loro IVA, la integra il commercialista.' },
 ];
 const tab = ref('sales');
@@ -21,6 +21,8 @@ const current = computed(() => tabs.find((t) => t.key === tab.value));
 
 const yearForm = useForm({ regime: props.regime, opening: props.opening });
 const saveYear = () => yearForm.put(`/gestionale/registri-iva/${props.year}`, { preserveScroll: true });
+const prorataForm = useForm({ prorata: props.prorata.replace('%', '') });
+const saveProrata = () => prorataForm.put(`/gestionale/registri-iva/${props.year}/pro-rata`, { preserveScroll: true });
 const goYear = (y) => router.get('/gestionale/registri-iva', { anno: y });
 const goPeriod = (p) => router.get('/gestionale/registri-iva', { anno: props.year, periodo: p }, { preserveScroll: true, preserveState: true });
 const close = (r) => {
@@ -63,8 +65,13 @@ const print = () => window.print();
                             <input v-model="yearForm.opening" type="text" inputmode="decimal" :class="field" class="max-w-36" :disabled="!canEdit || locked" /></label>
                         <button v-if="canEdit && !locked" type="submit" class="btn btn-secondary" :disabled="yearForm.processing">Salva</button>
                     </form>
+                    <form class="flex flex-wrap items-end gap-2" @submit.prevent="saveProrata">
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Pro-rata dell’anno (%)</span>
+                            <input v-model="prorataForm.prorata" type="text" inputmode="decimal" :class="field" class="max-w-24" placeholder="nessuno" :disabled="!canEdit" /></label>
+                        <button v-if="canEdit" type="submit" class="btn btn-secondary" :disabled="prorataForm.processing">Salva il pro-rata</button>
+                    </form>
                 </div>
-                <p class="mt-2 text-xs text-muted">La periodicità trimestrale è un’opzione che si comunica nella dichiarazione IVA e ha dei limiti di volume d’affari: chiedi al commercialista. Il credito di inizio anno si propone da solo se l’anno prima è stato liquidato qui. <span v-if="locked">Con liquidazioni chiuse queste scelte non si cambiano: riapri prima le liquidazioni, dall’ultima.</span></p>
+                <p class="mt-2 text-xs text-muted">La periodicità trimestrale è un’opzione che si comunica nella dichiarazione IVA e ha dei limiti di volume d’affari: chiedi al commercialista. Il credito di inizio anno si propone da solo se l’anno prima è stato liquidato qui. Il pro-rata (chi ha anche operazioni esenti) lo calcola il commercialista: scrivilo qui e riduce l’IVA detraibile di tutti gli acquisti dell’anno; lascialo vuoto se non serve. Si può cambiare anche dopo: le liquidazioni chiuse restano com’erano e si segnalano. <span v-if="locked">Con liquidazioni chiuse queste scelte non si cambiano: riapri prima le liquidazioni, dall’ultima.</span></p>
             </section>
 
             <section class="mt-6">
@@ -131,18 +138,20 @@ const print = () => window.print();
                 <div v-else class="card overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="text-left text-muted"><tr><th class="px-3 py-3">Data</th><th class="px-3 py-3">Documento</th><th class="px-3 py-3">Descrizione</th>
-                            <th class="px-3 py-3 text-right">Aliquota</th><th class="px-3 py-3 text-right">Imponibile</th><th class="px-3 py-3 text-right">IVA</th><th class="px-3 py-3 text-right">Totale</th></tr></thead>
+                            <th class="px-3 py-3 text-right">Aliquota</th><th class="px-3 py-3 text-right">Imponibile</th><th class="px-3 py-3 text-right">IVA</th><th v-if="tab === 'purchases'" class="px-3 py-3 text-right">IVA detraibile</th><th class="px-3 py-3 text-right">Totale</th></tr></thead>
                         <tbody>
                             <tr v-for="l in registers[tab].lines" :key="l.id" class="border-t border-line">
                                 <td class="px-3 py-2">{{ l.date }}</td><td class="px-3 py-2">{{ l.ref }}<span v-if="l.credit_note" class="ml-1 text-xs text-muted">nota di credito</span></td>
                                 <td class="px-3 py-2">{{ l.description }}</td><td class="px-3 py-2 text-right">{{ l.rate }}</td>
-                                <td class="px-3 py-2 text-right tabular-nums">{{ l.taxable }}</td><td class="px-3 py-2 text-right tabular-nums">{{ l.vat }}</td><td class="px-3 py-2 text-right tabular-nums">{{ l.total }}</td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ l.taxable }}</td><td class="px-3 py-2 text-right tabular-nums">{{ l.vat }}</td>
+                                <td v-if="tab === 'purchases'" class="px-3 py-2 text-right tabular-nums" :class="l.partial ? 'font-semibold' : ''">{{ l.deductible }}</td><td class="px-3 py-2 text-right tabular-nums">{{ l.total }}</td>
                             </tr>
                         </tbody>
                         <tfoot v-if="registers[tab].summary.length" class="border-t-2 border-line">
                             <tr v-for="s in registers[tab].summary" :key="s.rate" class="font-semibold">
                                 <td class="px-3 py-2" colspan="3">Totale aliquota {{ s.rate }}</td><td></td>
-                                <td class="px-3 py-2 text-right tabular-nums">{{ s.taxable }}</td><td class="px-3 py-2 text-right tabular-nums">{{ s.vat }}</td><td class="px-3 py-2 text-right tabular-nums">{{ s.total }}</td>
+                                <td class="px-3 py-2 text-right tabular-nums">{{ s.taxable }}</td><td class="px-3 py-2 text-right tabular-nums">{{ s.vat }}</td>
+                                <td v-if="tab === 'purchases'" class="px-3 py-2 text-right tabular-nums">{{ s.deductible }}</td><td class="px-3 py-2 text-right tabular-nums">{{ s.total }}</td>
                             </tr>
                         </tfoot>
                     </table>

@@ -93,6 +93,8 @@ const expense = useForm({
     description: '',
     document_ref: '',
     vat_rate: defaultRate,
+    // Spesa in uso promiscuo (attività istituzionale e commerciale): la percentuale dell'IVA che si detrae; vuota = tutta.
+    vat_deductible: '',
     activity_id: '',
     files: [],
     // Spese ai fondi: con la spunta accesa il gestionale sceglie da solo; spenta, si scelgono chi ha anticipato e il fondo.
@@ -368,6 +370,10 @@ const label = 'block space-y-1.5 text-sm';
                 <label v-if="fiscal?.hasVat" :class="label"><span class="font-semibold">Aliquota IVA della spesa</span>
                     <select v-model="expense.vat_rate" class="field"><option v-for="o in expenseRateOptions" :key="o.value" :value="o.value">{{ o.label }}</option></select></label>
                 <p v-if="grossText(expense.amount, expense.vat_rate)" class="text-sm font-semibold">Totale con IVA: {{ grossText(expense.amount, expense.vat_rate) }}</p>
+                <label v-if="fiscal?.hasVat && Number(expense.vat_rate) > 0" :class="label"><span class="font-semibold">IVA detraibile (%)</span>
+                    <input v-model="expense.vat_deductible" type="text" inputmode="decimal" class="field max-w-24" placeholder="100" />
+                    <span class="text-xs text-muted">Solo per una spesa che serve sia all’attività istituzionale sia a quella commerciale: scrivi la parte commerciale, che si detrae. Vuoto = tutta detraibile. La parte non detraibile diventa costo. Da far controllare al commercialista.</span></label>
+                <p v-if="expense.errors.vat_deductible" class="text-sm font-semibold text-danger">{{ expense.errors.vat_deductible }}</p>
                 <label :class="label"><span class="font-semibold">Voce</span>
                     <select v-model="expense.category_id" class="field"><option v-for="c in expenseCategories" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
                 <label :class="label"><span class="font-semibold">Da quale conto</span>

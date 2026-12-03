@@ -57,6 +57,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
     });
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::put('/registri-iva/{year}', [VatRegistersController::class, 'year'])->whereNumber('year')->name('vat.year');
+        Route::put('/registri-iva/{year}/pro-rata', [VatRegistersController::class, 'prorata'])->whereNumber('year')->name('vat.prorata');
         Route::post('/registri-iva/{year}/{period}/chiudi', [VatRegistersController::class, 'close'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.close');
         Route::post('/registri-iva/{year}/{period}/riapri', [VatRegistersController::class, 'reopen'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.reopen');
         Route::put('/registri-iva/{year}/{period}/versamento', [VatRegistersController::class, 'paid'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.paid');

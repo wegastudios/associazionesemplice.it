@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\AssetRules;
 use App\Modules\Contabilita\Rules\ChartRules;
+use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Database\ConnectionInterface;
@@ -81,14 +82,17 @@ final readonly class AssetRegister
     {
         $out = [];
         foreach ($this->connection()->select(<<<'SQL'
-            SELECT t.id, t.tx_date, t.description, t.amount_cents - t.vat_cents AS net FROM app.transactions t
+            SELECT t.id, t.tx_date, t.description, t.amount_cents, t.vat_cents, t.vat_deductible_bp, y.prorata_bp FROM app.transactions t
+            LEFT JOIN app.vat_years y ON y.org_id = t.org_id AND y.year = extract(year FROM t.tx_date)::int
             WHERE t.fiscal_year = ? AND t.type = 'expense' AND NOT t.reversal AND t.voided_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM app.gl_assets a WHERE a.org_id = t.org_id AND a.tx_id = t.id)
               AND NOT EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout')
             ORDER BY t.tx_date DESC, t.created_at DESC LIMIT 300
         SQL, [$year]) as $r) {
-            if (is_object($r) && is_string($r->id ?? null) && is_string($r->tx_date ?? null) && is_numeric($r->net ?? null)) {
-                $out[] = ['id' => $r->id, 'date' => substr($r->tx_date, 0, 10), 'description' => is_string($r->description ?? null) ? $r->description : '', 'net' => (int) $r->net];
+            if (is_object($r) && is_string($r->id ?? null) && is_string($r->tx_date ?? null) && is_numeric($r->amount_cents ?? null) && is_numeric($r->vat_cents ?? null)) {
+                $n = static fn (string $k): ?int => is_numeric($r->{$k} ?? null) ? (int) $r->{$k} : null;
+                $out[] = ['id' => $r->id, 'date' => substr($r->tx_date, 0, 10), 'description' => is_string($r->description ?? null) ? $r->description : '',
+                    'net' => (int) $r->amount_cents - VatRules::deductible((int) $r->vat_cents, $n('vat_deductible_bp'), $n('prorata_bp'))];
             }
         }
 
@@ -119,7 +123,7 @@ final readonly class AssetRegister
         }
         $c = $this->connection();
         if ($txId !== null) {
-            $tx = $c->table('app.transactions')->where('id', $txId)->first(['tx_date', 'type', 'reversal', 'voided_at', 'amount_cents', 'vat_cents']);
+            $tx = $c->table('app.transactions')->where('id', $txId)->first(['tx_date', 'type', 'reversal', 'voided_at', 'amount_cents', 'vat_cents', 'vat_deductible_bp']);
             if (! is_object($tx) || ($tx->type ?? '') !== 'expense' || (bool) ($tx->reversal ?? false) || ($tx->voided_at ?? null) !== null
                 || ! is_string($tx->tx_date ?? null) || ! is_numeric($tx->amount_cents ?? null) || ! is_numeric($tx->vat_cents ?? null)) {
                 throw new LedgerError('Scegli una spesa valida della prima nota.');
@@ -127,8 +131,9 @@ final readonly class AssetRegister
             if ($c->table('app.gl_assets')->where('tx_id', $txId)->exists()) {
                 throw new LedgerError('Questa spesa è già collegata a un bene.');
             }
-            $cost = (int) $tx->amount_cents - (int) $tx->vat_cents;
             $acquiredOn = substr($tx->tx_date, 0, 10);
+            // Il costo del bene comprende l'IVA che non si detrae (spesa promiscua, pro-rata dell'anno), come in partita doppia.
+            $cost = (int) $tx->amount_cents - $this->deductibleVat((int) $tx->vat_cents, is_numeric($tx->vat_deductible_bp ?? null) ? (int) $tx->vat_deductible_bp : null, (int) substr($acquiredOn, 0, 4));
             $prior = 0;
             if ($cost <= $this->smallThreshold()) {
                 throw new LedgerError('Bene di piccolo valore (fino a '.Money::format($this->smallThreshold()).'): il costo va tutto nell\'anno e non nel registro. La soglia si cambia nel registro dei cespiti.');
@@ -224,6 +229,14 @@ final readonly class AssetRegister
         if (is_numeric($closed)) {
             throw new LedgerError('L\'anno fiscale '.$closed.' è chiuso: questo bene cambierebbe le sue scritture.');
         }
+    }
+
+    /** L'IVA detraibile di una spesa, con il pro-rata dell'anno IVA della data. */
+    private function deductibleVat(int $vat, ?int $bp, int $year): int
+    {
+        $prorata = $this->connection()->table('app.vat_years')->where('year', $year)->value('prorata_bp');
+
+        return VatRules::deductible($vat, $bp, is_numeric($prorata) ? (int) $prorata : null);
     }
 
     private function connection(): ConnectionInterface

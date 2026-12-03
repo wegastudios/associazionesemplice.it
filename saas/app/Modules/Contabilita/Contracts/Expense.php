@@ -21,5 +21,7 @@ final readonly class Expense
         public ?string $refundOf = null, // l'incasso che questa uscita restituisce (cancellazioni e rimborsi)
         // Storno dell'entrata: la restituzione di un incasso, sulla voce d'entrata dell'incasso (nel rendiconto si sottrae dall'entrata).
         public bool $reversal = false,
+        // Spesa in uso promiscuo: la percentuale dell'IVA detraibile, in centesimi di punto (null = tutta detraibile).
+        public ?int $vatDeductibleBp = null,
     ) {}
 }
