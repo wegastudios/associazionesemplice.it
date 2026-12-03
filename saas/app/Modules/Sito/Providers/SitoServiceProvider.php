@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Sito\Providers;
 
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\SubdomainNameSource;
+use App\Modules\Sito\Menu\SitoMenu;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteNames;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +24,7 @@ final class SitoServiceProvider extends ServiceProvider
         // Gli indirizzi dei siti contano nel controllo «nome libero» anche con l'add-on spento.
         $this->app->tag([SiteNames::class], SubdomainNameSource::TAG);
         $this->app->tag([SiteAddOnData::class], AddOnData::TAG);
+        $this->app->tag([SitoMenu::class], MenuSection::TAG);
     }
 
     public function boot(): void
