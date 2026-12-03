@@ -161,5 +161,5 @@ it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le r
         ->and($files['fatture-elettroniche/ricevute-sdi.csv'])->toContain('accepted');
 
     // Chi non vede la contabilità non riceve nulla; un'associazione senza fatture non ha file.
-    expect($this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Member))))->toBe([]);
+    expect($this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Custom, null, 'Solo anagrafica', []))))->toBe([]);
 });

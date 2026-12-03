@@ -69,7 +69,16 @@ ricevute e i file che non si leggono si registrano a mano. Per i tipi di documen
 debito, parcella e acconto la pagina avvisa (mai blocca). Da far controllare ai consulenti: testo sul Cassetto
 fiscale, trattamento dei tipi di documento particolari.
 
+## Conservazione
+
+Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno
+nell'esportazione completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`,
+`elenco-emesse.csv`, `elenco-ricevute.csv`, `ricevute-sdi.csv`), anche con la funzione spenta se ci sono dati, e nelle
+copie di sicurezza di tutto il database. La cancellazione a 12 mesi dal ritiro dell'add-on (`AddOnData`) **non è
+registrata** per questo modulo: fatture emesse e ricevute sono documenti da conservare (10 anni, da far confermare ai
+consulenti); proposta all'Audit: cancellare solo le bozze.
+
 ## Da fare ancora
 
-Conservazione di XML e ricevute, PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
+PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
 piattaforma per le passive).
