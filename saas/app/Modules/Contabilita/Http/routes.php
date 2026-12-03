@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FivePerMilleController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
 use App\Modules\Contabilita\Http\Controllers\FundWatchController;
+use App\Modules\Contabilita\Http\Controllers\L398Controller;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
@@ -58,6 +59,20 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
         Route::post('/registri-iva/{year}/{period}/chiudi', [VatRegistersController::class, 'close'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.close');
         Route::post('/registri-iva/{year}/{period}/riapri', [VatRegistersController::class, 'reopen'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.reopen');
         Route::put('/registri-iva/{year}/{period}/versamento', [VatRegistersController::class, 'paid'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.paid');
+    });
+});
+
+// Regime L.398 per le ASD (add-on Fiscale): prospetto dalla prima nota, tipi di provento, versamenti, plusvalenze.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/legge-398', [L398Controller::class, 'index'])->middleware('db.long')->name('l398');
+        Route::get('/legge-398/{year}/esporta', [L398Controller::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('l398.export');
+    });
+    Route::put('/legge-398/opzione', [L398Controller::class, 'option'])->middleware('can:org.settings')->name('l398.option');
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
+        Route::put('/legge-398/{year}/plusvalenze', [L398Controller::class, 'gains'])->whereNumber('year')->name('l398.gains');
+        Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
     });
 });
 

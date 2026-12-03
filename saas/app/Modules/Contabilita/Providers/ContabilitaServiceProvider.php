@@ -32,11 +32,14 @@ use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Export\FivePerMilleDataExport;
+use App\Modules\Contabilita\Export\L398DataExport;
 use App\Modules\Contabilita\Export\ProvisionalDataExport;
 use App\Modules\Contabilita\Export\RefundsDataExport;
 use App\Modules\Contabilita\Export\VatDataExport;
 use App\Modules\Contabilita\Fiscal\FivePerMilleAddOnData;
 use App\Modules\Contabilita\Fiscal\FivePerMilleHome;
+use App\Modules\Contabilita\Fiscal\L398AddOnData;
+use App\Modules\Contabilita\Fiscal\L398Home;
 use App\Modules\Contabilita\Fiscal\ProvisionalAddOnData;
 use App\Modules\Contabilita\Fiscal\ProvisionalHome;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
@@ -86,12 +89,12 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);

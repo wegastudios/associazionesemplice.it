@@ -27,6 +27,7 @@ final readonly class AccountingFeatureData implements FeatureData
             Feature::FivePerMille->value => $c->table('app.five_per_mille')->count(),
             Feature::ProvisionalStatement->value => $c->table('app.balance_snapshots')->count(),
             Feature::VatRegisters->value => $c->table('app.vat_settlements')->count(),
+            Feature::L398->value => $c->table('app.l398_categories')->count() + $c->table('app.l398_years')->count(),
         ];
     }
 }

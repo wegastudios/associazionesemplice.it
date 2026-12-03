@@ -29,6 +29,8 @@ enum Feature: string
     case ProvisionalStatement = 'provisional_statement';
     // Registri IVA (vendite, corrispettivi, acquisti) e liquidazione mensile o trimestrale, stampa e CSV (add-on Fiscale).
     case VatRegisters = 'vat_registers';
+    // Regime della L. 398/1991 per le ASD: tipi di provento, prospetto mensile, versamento trimestrale, contatore dei 400.000 € (add-on Fiscale).
+    case L398 = 'l398';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -52,6 +54,7 @@ enum Feature: string
             self::FivePerMille => '5 per mille',
             self::ProvisionalStatement => 'Rendiconto provvisorio',
             self::VatRegisters => 'Registri e liquidazione IVA',
+            self::L398 => 'Regime L.398',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
@@ -86,7 +89,7 @@ enum Feature: string
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
-            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters => Package::Fiscal,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
             default => null,
         };
     }

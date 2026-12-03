@@ -228,6 +228,10 @@ return [
     'vat_registers' => [
         'enabled' => filter_var(env('SAAS_VAT_REGISTERS', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Regime L.398 per le ASD (add-on Fiscale): da far controllare ai consulenti prima di accenderlo.
+    'l398' => [
+        'enabled' => filter_var(env('SAAS_L398', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'five_per_mille' => [
         'enabled' => filter_var(env('SAAS_FIVE_PER_MILLE', false), FILTER_VALIDATE_BOOLEAN),
     ],
