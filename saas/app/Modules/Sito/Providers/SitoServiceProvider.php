@@ -10,12 +10,15 @@ use App\Modules\Core\Contracts\SiteHosts;
 use App\Modules\Core\Contracts\SubdomainNameSource;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Contracts\SiteWriter;
+use App\Modules\Sito\Http\Middleware\ServeSiteOnOwnDomain;
 use App\Modules\Sito\Menu\SitoMenu;
 use App\Modules\Sito\Services\CentralSiteModeration;
 use App\Modules\Sito\Services\FakeSiteWriter;
 use App\Modules\Sito\Services\PublishedSiteHosts;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteNames;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -42,5 +45,10 @@ final class SitoServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+        // Il sito sull'indirizzo proprio dell'associazione si serve prima del routing.
+        $kernel = $this->app->make(HttpKernel::class);
+        if ($kernel instanceof Kernel) {
+            $kernel->prependMiddleware(ServeSiteOnOwnDomain::class);
+        }
     }
 }

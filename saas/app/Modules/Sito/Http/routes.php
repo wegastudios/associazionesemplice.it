@@ -36,13 +36,6 @@ Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it
     ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
     ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');
 
-// Lo stesso sito sull'indirizzo proprio dell'associazione (quello verificato per l'area soci): mai i nostri indirizzi, solo GET.
-$own = array_filter([is_string($domain) ? $domain : 'associazionesemplice.it', parse_url(is_string(config('app.url')) ? config('app.url') : '', PHP_URL_HOST)], is_string(...));
-$ours = implode('|', array_map(static fn (string $d): string => preg_quote($d, '/'), $own));
-Route::domain('{host}')->middleware('throttle:240,1')
-    ->where(['host' => '(?!(?:[a-z0-9-]+\.)*(?:'.$ours.')$)[a-z0-9]([a-z0-9.-]{2,251}[a-z0-9])?', 'path' => ReservedPaths::routePattern()])
-    ->get('/{path?}', [PublicSiteController::class, 'showOnDomain'])->name('site.public.domain');
-
 // Segnalazione pubblica di un sito: sull'indirizzo dell'applicazione (i siti non hanno moduli), poche per indirizzo.
 Route::middleware(['web', 'cookie-session'])->group(static function (): void {
     Route::get('/segnala/{site}', [SiteReportController::class, 'show'])->where('site', '[a-z0-9-]{3,63}')->name('site.report');

@@ -34,9 +34,9 @@ beforeEach(function (): void {
 });
 
 it('senza indirizzo verificato non si può usare', function (): void {
-    expect(fn () => app(SiteService::class)->useOwnDomain($this->site, true))->toThrow(SiteError::class, 'verificato');
+    expect(fn () => app(SiteService::class)->useOwnDomain($this->site, true))->toThrow(SiteError::class, 'verificarlo');
     ($this->state)('pending');
-    expect(fn () => app(SiteService::class)->useOwnDomain($this->site, true))->toThrow(SiteError::class, 'verificato');
+    expect(fn () => app(SiteService::class)->useOwnDomain($this->site, true))->toThrow(SiteError::class, 'verificarlo');
 });
 
 it('con l\'indirizzo verificato il sito pubblicato risponde anche lì, con indirizzi suoi', function (): void {
@@ -61,10 +61,12 @@ it('se l\'indirizzo non è più verificato o il sito è ritirato, non risponde',
 
     ($this->state)('pending');
     $this->get('http://circoloalfa.it/')->assertNotFound();
+    $this->orgContext()->enter($this->alfa->id);
 
     ($this->state)('active');
     app(PublishService::class)->unpublish(Site::query()->findOrFail($this->site->id));
     $this->get('http://circoloalfa.it/')->assertNotFound();
+    $this->orgContext()->enter($this->alfa->id);
 });
 
 it('l\'indirizzo va a un sito solo; si può togliere', function (): void {

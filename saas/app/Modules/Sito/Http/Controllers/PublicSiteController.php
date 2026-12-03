@@ -152,7 +152,7 @@ final readonly class PublicSiteController
         $versionId = $site->published_version_id;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId.':'.md5($baseUrl), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub): array {
+        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
             $appUrl = config('app.url');
