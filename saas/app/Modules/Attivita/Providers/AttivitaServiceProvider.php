@@ -23,6 +23,7 @@ use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityParticipantsService;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\AttestatoService;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\ForgetDeletedPerson;
 use App\Modules\Attivita\Services\GroupBookingService;
@@ -80,6 +81,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [LessonCreditService::class, 'onPersonDeleted']);
         // Persona eliminata: richieste di iscrizione in attesa chiuse e «pagato da» dei corsi tolto.
         Event::listen(PersonDeleted::class, [ForgetDeletedPerson::class, 'handle']);
+        Event::listen(PersonDeleted::class, [AttestatoService::class, 'onPersonDeleted']);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendCreditNoticesCommand::class]);
