@@ -23,6 +23,7 @@ controlli propri su piani o pacchetti nei moduli.
 | `VitaAssociativa` | `association_life` | `association_life` | `SAAS_ASSOCIATION_LIFE` | assemblee, deleghe, numero legale, votazioni, verbali, documenti, inventario, convenzioni |
 | `Sport` | `sport` | `sport` | `SAAS_SPORT` | discipline, affiliazioni, assicurazioni, lavoro sportivo |
 | `Fatturazione` | `einvoice` | `einvoice` | `SAAS_EINVOICE` | fattura elettronica attiva e passiva, SDI tramite il portale, conservazione |
+| `Fatturazione` | `einvoice_archive` | `einvoice_archive` | `SAAS_EINVOICE_ARCHIVE` | Archivio di legge (3/12/2026): conservazione delle fatture per 10 anni, richiede `einvoice`; strada A (servizio gratuito dell'Agenzia delle Entrate) + registro impronte e pacchetto con indice. L'esportazione completa delle fatture NON dipende da nessun add-on (decisione del titolare: l'associazione la ha sempre, anche con Fattura spento) |
 | `Sito` | `site` | `site` | `SAAS_SITE` | editor e generatore del sito ([SITI.md](SITI.md)) |
 | `AreaSoci` | `member_app` | `member_app` | `SAAS_MEMBER_APP` | app dei soci: area soci installabile (PWA), notifiche push e tessera nel Wallet (Wallet: sì del titolare del 3/12); add-on a sé, pacchetti e prezzo da decidere (3/12/2026) |
 | `Ai` | `ai_byok` | `ai_byok` | `SAAS_AI_BYOK` | AI con la propria chiave per tutte le funzioni AI: voce a parte, gratuita (3/12/2026, [AI.md](AI.md)) |
