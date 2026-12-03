@@ -73,6 +73,41 @@ final readonly class SiteService
         return $site;
     }
 
+    /** L'indirizzo proprio verificato dell'associazione (quello dell'area soci), se c'è. */
+    public function ownDomain(): ?string
+    {
+        $domain = DB::connection('pgsql')->table('core.org_domains')->where('org_id', $this->context->require()->id)->where('state', 'active')->value('domain');
+
+        return is_string($domain) ? $domain : null;
+    }
+
+    /**
+     * Il sito risponde anche sull'indirizzo proprio verificato dell'associazione (uno solo per associazione: va a un sito solo).
+     *
+     * @throws SiteError
+     */
+    public function useOwnDomain(Site $site, bool $use): Site
+    {
+        if (! $use) {
+            $site->custom_domain = null;
+        } else {
+            $domain = $this->ownDomain();
+            if ($domain === null) {
+                throw new SiteError('Per usare un indirizzo tuo devi prima collegarlo e verificarlo (area soci → indirizzo personalizzato).');
+            }
+            if (Site::query()->where('custom_domain', $domain)->where('id', '!=', $site->id)->exists()) {
+                throw new SiteError('Questo indirizzo è già usato da un altro tuo sito: toglilo da lì prima.');
+            }
+            $site->custom_domain = $domain;
+        }
+        $site->save();
+        if ($site->status === 'published') {
+            $this->index->setDomain($site->id, $site->custom_domain);
+        }
+
+        return $site;
+    }
+
     /** Cancella il sito con le sue versioni e i suoi file; il suo nome resta bloccato 12 mesi. */
     public function delete(Site $site): void
     {

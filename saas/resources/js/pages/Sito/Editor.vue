@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -49,10 +49,11 @@ const note = ref('');
 const pubError = ref('');
 const put = (url, data = {}) => {
     pubError.value = '';
-    router.put(url, data, { preserveScroll: true, onError: (e) => { pubError.value = e.publish ?? 'Operazione non riuscita.'; } });
+    router.put(url, data, { preserveScroll: true, onError: (e) => { pubError.value = e.publish ?? e.domain ?? 'Operazione non riuscita.'; } });
 };
 const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
+const useDomain = (use) => put(`/gestionale/sito/${props.site.id}/dominio`, { use });
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
 const imageAlt = ref('');
 const imageError = ref('');
@@ -124,6 +125,12 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                 <input v-model="note" class="field max-w-sm" type="text" maxlength="255" placeholder="Nota sulla versione (facoltativa)" aria-label="Nota sulla versione" />
                 <button type="button" class="btn btn-primary" @click="publish">Pubblica</button>
                 <button v-if="site.status === 'published'" type="button" class="btn btn-secondary" @click="unpublish">Ritira dal pubblico</button>
+            </div>
+            <div v-if="ownDomain || site.customDomain" class="space-y-1 text-sm">
+                <p v-if="site.customDomain">Il sito risponde anche su <strong>{{ site.customDomain }}</strong>.
+                    <button type="button" class="btn btn-secondary ml-2" @click="useDomain(false)">Togli questo indirizzo</button></p>
+                <p v-else>Hai già collegato e verificato <strong>{{ ownDomain }}</strong> per l'area soci: il sito può rispondere anche lì.
+                    <button type="button" class="btn btn-secondary ml-2" @click="useDomain(true)">Usa questo indirizzo</button></p>
             </div>
             <p v-if="pubError" class="text-sm font-semibold text-danger" role="alert">{{ pubError }}</p>
             <ul v-if="versions.length" class="divide-y divide-line text-sm">
