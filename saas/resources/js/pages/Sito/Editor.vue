@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -78,6 +78,18 @@ const chooseImage = (slot, asset) => {
         onError: (e) => { slotError.value = e.image_slot ?? 'Non è stato possibile cambiare l’immagine.'; },
     });
 };
+const imagePrompt = ref('');
+const generating = ref(false);
+const generateImage = () => {
+    imageError.value = '';
+    generating.value = true;
+    router.post(`/gestionale/sito/${props.site.id}/immagini/genera`, { prompt: imagePrompt.value, alt: imageAlt.value }, {
+        preserveScroll: true,
+        onSuccess: () => { imagePrompt.value = ''; imageAlt.value = ''; },
+        onError: (e) => { imageError.value = e.image ?? 'Non è stato possibile creare l’immagine.'; },
+        onFinish: () => { generating.value = false; },
+    });
+};
 const removeImage = (id) => {
     imageError.value = '';
     router.delete(`/gestionale/sito/${props.site.id}/immagini/${id}`, { preserveScroll: true, onError: (e) => { imageError.value = e.image ?? 'Non è stato possibile togliere l’immagine.'; } });
@@ -134,6 +146,14 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                     <label for="img-file" class="block text-sm font-semibold">Aggiungi un’immagine</label>
                     <input id="img-file" class="field" type="file" accept="image/jpeg,image/png,image/gif,image/webp" @change="uploadImage" />
                 </div>
+            </div>
+            <div v-if="imageAi" class="mt-3 space-y-1">
+                <label for="img-prompt" class="block text-sm font-semibold">Oppure falla creare all’AI (per esempio un logo semplice)</label>
+                <div class="flex flex-wrap gap-2">
+                    <input id="img-prompt" v-model="imagePrompt" class="field max-w-xl flex-1" type="text" maxlength="1000" placeholder="Un logo con una quercia stilizzata, colori caldi" />
+                    <button type="button" class="btn btn-secondary" :disabled="generating || !imagePrompt.trim()" @click="generateImage">{{ generating ? 'Sto creando…' : 'Crea con l’AI' }}</button>
+                </div>
+                <p class="text-xs text-muted">Usa la tua chiave (OpenAI o Gemini); al massimo 30 immagini al mese.</p>
             </div>
             <p v-if="imageError" class="mt-3 text-sm font-semibold text-danger" role="alert">{{ imageError }}</p>
             <ul v-if="assets.length" class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Http\Controllers;
 
+use App\Modules\Ai\Contracts\AiError;
+use App\Modules\Ai\Contracts\ImageGeneration;
 use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
@@ -38,6 +40,7 @@ final readonly class SitesController
         private PublishService $publisher,
         private SiteAssets $assets,
         private TextGeneration $ai,
+        private ImageGeneration $imageAi,
         private CurrentOperator $operator,
         private OrgContext $context,
     ) {}
@@ -90,6 +93,7 @@ final readonly class SitesController
             'assets' => $this->assetList($model),
             'slots' => $this->editor->imageSlots($spec),
             'ownKey' => $this->ai->available(),
+            'imageAi' => $this->imageAi->available(),
         ]);
     }
 
@@ -183,6 +187,23 @@ final readonly class SitesController
             }
             $this->assets->add(Site::query()->findOrFail($site), $raw, is_string($alt) ? $alt : '');
         } catch (SiteError $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** Fa creare un'immagine o un logo all'AI con la chiave dell'associazione (solo OpenAI e Gemini) e la mette nella libreria. */
+    public function generateImage(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['prompt' => ['required', 'string', 'max:1000'], 'alt' => ['nullable', 'string', 'max:200']]);
+        $prompt = $request->input('prompt');
+        $alt = $request->input('alt');
+        $model = Site::query()->findOrFail($site);
+        try {
+            $image = $this->imageAi->generate(is_string($prompt) ? $prompt : '');
+            $this->assets->add($model, $image->bytes, is_string($alt) && trim($alt) !== '' ? $alt : (is_string($prompt) ? mb_substr($prompt, 0, 200) : ''));
+        } catch (AiError|SiteError $e) {
             throw ValidationException::withMessages(['image' => $e->getMessage()]);
         }
 
