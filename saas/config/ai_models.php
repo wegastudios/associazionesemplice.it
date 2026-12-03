@@ -18,6 +18,11 @@ return [
         'gemini' => ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
         'mistral' => ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
     ],
+    // Modello per le immagini e i loghi, solo per i fornitori che le sanno fare (gli altri: «non disponibile per le immagini»).
+    'image' => [
+        'openai' => 'gpt-image-1',
+        'gemini' => 'gemini-2.5-flash-image',
+    ],
     'exclude' => [
         '/embed|embedding/i',
         '/whisper|transcribe|tts|speech|audio|realtime|voice/i',
