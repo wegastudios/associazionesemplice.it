@@ -7,6 +7,7 @@ namespace App\Modules\AreaSoci\Http\Controllers;
 use App\Modules\AreaSoci\Models\PaymentSettings;
 use App\Modules\AreaSoci\Payments\OnlinePayments;
 use App\Modules\AreaSoci\Payments\PayPalGateway;
+use App\Modules\AreaSoci\Payments\SatispayGateway;
 use App\Modules\AreaSoci\Payments\StripeGateway;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -33,6 +34,7 @@ final readonly class PaymentSettingsController
         private Ledger $ledger,
         private StripeGateway $stripe,
         private PayPalGateway $paypal,
+        private SatispayGateway $satispay,
         private OrgContext $context,
         private DatabaseManager $db,
         private OrgDonations $donations,
@@ -74,7 +76,8 @@ final readonly class PaymentSettingsController
             'settings' => [
                 'stripe_enabled' => $s->stripe_enabled ?? false, 'stripe_secret_set' => $s?->stripe_secret !== null, 'stripe_webhook_set' => $s?->stripe_webhook !== null,
                 'paypal_enabled' => $s->paypal_enabled ?? false, 'paypal_client_id' => $s->paypal_client_id ?? '', 'paypal_secret_set' => $s?->paypal_secret !== null,
-                'paypal_live' => $s->paypal_live ?? false, 'account_id' => $s->account_id ?? '', 'ready' => $s?->providers() ?? [],
+                'paypal_live' => $s->paypal_live ?? false, 'satispay_enabled' => $s->satispay_enabled ?? false, 'satispay_live' => $s->satispay_live ?? false,
+                'satispay_connected' => $s?->satispay_private_key !== null && $s->satispay_key_id !== null, 'account_id' => $s->account_id ?? '', 'ready' => $s?->providers() ?? [],
             ],
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
@@ -83,7 +86,7 @@ final readonly class PaymentSettingsController
             'accounts' => $this->ledger->openAccounts(),
             'payments' => array_map(static fn (array $p): array => [
                 'id' => $p['id'], 'date' => date('d/m/Y H:i', (int) strtotime($p['created_at'])), 'person' => $names[$p['person_id']] ?? '', 'person_id' => $p['person_id'],
-                'provider' => $p['provider'] === 'stripe' ? 'Stripe' : 'PayPal', 'status' => $p['status'], 'amount' => Money::format($p['amount_cents']),
+                'provider' => OnlinePayments::label($p['provider'], true), 'status' => $p['status'], 'amount' => Money::format($p['amount_cents']),
                 'items' => implode(', ', array_column($p['items'], 'label')), 'receipts' => implode(', ', $p['receipts']), 'error' => $p['error'],
                 'refundable' => $p['status'] === 'review' && $p['paid_cents'] !== null ? max(0, $p['paid_cents'] - $p['refunded_cents']) : 0, 'refunded' => Money::format($p['refunded_cents']), 'has_receipts' => $p['receipts'] !== [] || $p['held'] !== [], 'stays_note' => OnlinePayments::staysNote($p['items']),
                 'voidable' => ($p['receipts'] !== [] || $p['held'] !== []) && in_array($p['status'], ['settled', 'review'], true) && $p['paid_cents'] !== null && $p['paid_cents'] - $p['refunded_cents'] > 0,
@@ -104,9 +107,11 @@ final readonly class PaymentSettingsController
             'paypal_client_id' => ['nullable', 'string', 'max:200'],
             'paypal_secret' => ['nullable', 'string', 'max:255'],
             'paypal_live' => ['boolean'],
+            'satispay_enabled' => ['boolean'],
+            'satispay_live' => ['boolean'],
             'account_id' => ['nullable', 'uuid'],
             'forget' => ['array'],
-            'forget.*' => ['in:stripe_secret,stripe_webhook,paypal_secret'],
+            'forget.*' => ['in:stripe_secret,stripe_webhook,paypal_secret,satispay_private_key'],
         ]));
         $account = Input::optionalString($data, 'account_id');
         if ($account !== null && ! in_array($account, array_column($this->ledger->openAccounts(), 'id'), true)) {
@@ -118,6 +123,7 @@ final readonly class PaymentSettingsController
         $s->fill([
             'stripe_enabled' => Input::bool($data, 'stripe_enabled', false), 'paypal_enabled' => Input::bool($data, 'paypal_enabled', false),
             'paypal_client_id' => Input::optionalString($data, 'paypal_client_id'), 'paypal_live' => Input::bool($data, 'paypal_live', false), 'account_id' => $account,
+            'satispay_enabled' => Input::bool($data, 'satispay_enabled', false), 'satispay_live' => Input::bool($data, 'satispay_live', false),
         ]);
         // Un segreto vuoto resta com'è; si toglie solo chiedendolo.
         foreach (['stripe_secret', 'stripe_webhook', 'paypal_secret'] as $k) {
@@ -129,6 +135,9 @@ final readonly class PaymentSettingsController
         foreach (is_array($data['forget'] ?? null) ? $data['forget'] : [] as $k) {
             if (is_string($k)) {
                 $s->setAttribute($k, null);
+                if ($k === 'satispay_private_key') {
+                    $s->setAttribute('satispay_key_id', null);
+                }
             }
         }
         $s->save();
@@ -196,6 +205,9 @@ final readonly class PaymentSettingsController
         try {
             if ($provider === 'stripe') {
                 $this->stripe->test((string) ($s->stripe_secret ?? throw new RuntimeException('Manca la chiave segreta di Stripe.')));
+            } elseif ($provider === 'satispay') {
+                $this->satispay->test($s->satispay_live ?? false, (string) ($s->satispay_key_id ?? throw new RuntimeException('Satispay non è ancora collegato.')),
+                    (string) ($s->satispay_private_key ?? throw new RuntimeException('Satispay non è ancora collegato.')));
             } else {
                 $this->paypal->token($s->paypal_live ?? false, (string) ($s->paypal_client_id ?? throw new RuntimeException('Manca il Client ID di PayPal.')),
                     (string) ($s->paypal_secret ?? throw new RuntimeException('Manca il segreto di PayPal.')));
@@ -205,6 +217,23 @@ final readonly class PaymentSettingsController
         }
 
         return back()->with('status', 'Prova riuscita: le chiavi funzionano.');
+    }
+
+    /** Collega Satispay: il codice di attivazione (monouso) registra la chiave pubblica; la privata si salva solo cifrata. */
+    public function connectSatispay(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['token' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9]+$/'], 'live' => ['boolean']]));
+        $live = Input::bool($data, 'live', false);
+        try {
+            $keys = $this->satispay->connect($live, Input::string($data, 'token'));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+        $s = $this->payments->settings() ?? new PaymentSettings;
+        $s->fill(['satispay_live' => $live, 'satispay_key_id' => $keys['key_id'], 'satispay_private_key' => $keys['private_key']]);
+        $s->save();
+
+        return back()->with('status', 'Satispay è collegato. Attivalo e scegli il conto degli incassi, poi premi «Salva».');
     }
 
     public function reviewed(string $payment): RedirectResponse

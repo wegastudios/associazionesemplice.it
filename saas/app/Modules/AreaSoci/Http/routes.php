@@ -104,7 +104,11 @@ Route::middleware(['web', 'cookie-session'])->group(function (): void {
 // Webhook di Stripe, sul sottodominio dell'associazione: niente sessione né CSRF, vale la firma.
 Route::domain('{org}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->where(['org' => '[a-z0-9-]{3,40}'])
     ->middleware(['member-org', 'throttle:120,1'])
-    ->post('/area/webhook/stripe', [MemberPaymentsController::class, 'stripeWebhook'])->name('member.webhook.stripe');
+    ->group(function (): void {
+        Route::post('/area/webhook/stripe', [MemberPaymentsController::class, 'stripeWebhook'])->name('member.webhook.stripe');
+        // Avviso di Satispay: senza sessione né CSRF; l'esito si rilegge da Satispay con la nostra firma.
+        Route::match(['GET', 'POST'], '/area/webhook/satispay', [MemberPaymentsController::class, 'satispayCallback'])->name('member.webhook.satispay');
+    });
 
 // Gestionale: link d'accesso preparato dalla segreteria, uscita da tutti i dispositivi.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:people.edit'])->prefix('gestionale')->group(function (): void {
@@ -118,7 +122,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
-    Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal'])->middleware('can:org.settings')->name('payments.online.test');
+    Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay'])->middleware('can:org.settings')->name('payments.online.test');
+    Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');
     Route::post('/pagamenti-online/{payment}/rimborso', [PaymentSettingsController::class, 'refund'])->whereUuid('payment')->middleware(['can:accounting.refund', 'password.confirm'])->name('payments.online.refund');
 });

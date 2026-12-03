@@ -35,7 +35,7 @@ final readonly class FormatUpgrader
      */
     public const FIELDS = [
         'app.people' => ['tax_code', 'birth_date', 'birth_place', 'address', 'phone', 'iban', 'notes'],
-        'app.payment_settings' => ['stripe_secret', 'stripe_webhook', 'paypal_secret'],
+        'app.payment_settings' => ['stripe_secret', 'stripe_webhook', 'paypal_secret', 'satispay_private_key'],
     ];
 
     public const BACKUPS = 'app.crypt_format_backups';
