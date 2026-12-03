@@ -1179,6 +1179,22 @@ case "$ACTION" in
     (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
       || echo "prova-fatture: esito negativo (vedi sopra)."
     ;;
+  versione-openssl)
+    # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
+    # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
+    # Nessun segreto: chiave e certificato sono di prova, generati al momento.
+    "$PHP" -r 'echo "PHP: ", PHP_VERSION, PHP_EOL, "OpenSSL di PHP: ", OPENSSL_VERSION_TEXT, PHP_EOL;'
+    command -v openssl >/dev/null 2>&1 && echo "openssl a riga di comando: $(openssl version 2>&1)" || echo "openssl a riga di comando: non c'è"
+    T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+    if command -v openssl >/dev/null 2>&1 \
+      && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/k.pem" -out "$T/c.pem" -days 1 -subj "/CN=prova" >/dev/null 2>&1 \
+      && { openssl pkcs12 -export -legacy -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1 \
+        || openssl pkcs12 -export -descert -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1; }; then
+      P12="$T/p.p12" "$PHP" -r '$ok = openssl_pkcs12_read((string) file_get_contents(getenv("P12")), $c, "prova"); echo "PHP legge un .p12 con algoritmi vecchi: ", $ok ? "sì" : "NO (serve il caricamento PEM)", PHP_EOL;'
+    else
+      echo "Prova del .p12 vecchio non eseguita (openssl a riga di comando assente o senza -legacy)."
+    fi
+    ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.
     [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
