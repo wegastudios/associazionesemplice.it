@@ -1018,6 +1018,36 @@ check( 'rimborso parziale fatto su Stripe: nessuna email (la licenza non si chiu
 Portale\Emails::reset( $mdb, 'refund_issued' );
 Mailer::$sender = $rmPrev;
 check( 'disdetta: la riga «rispondi a questa email» è tornata', false !== strpos( Portale\Emails::events()['canceled']['body'], 'rispondere a questa email' ) );
+// Layout HTML Indaco: stesso testo, incorniciato; il testo semplice parte sempre insieme.
+$lyHtml = array();
+$lyText = array();
+Mailer::$sender = function ( $to, $s, $b, $rt = null, $html = null ) use ( &$lyHtml, &$lyText ) { $lyText[ $s ] = $b; $lyHtml[ $s ] = $html; return true; };
+Portale\Emails::send( $mdb, 'login_link', 'ly@esempio.it', array( 'link' => 'https://associazionesemplice.it/entra/abc?x=1&y=2' ) );
+$lyS = Portale\Emails::events()['login_link']['subject'];
+check( 'layout: testo semplice invariato (modello + firma) e HTML sempre presente', false !== strpos( $lyText[ $lyS ], 'Vale 15 minuti:' ) && false !== strpos( $lyText[ $lyS ], '— Associazione Semplice' ) && is_string( $lyHtml[ $lyS ] ) && 0 === strpos( $lyHtml[ $lyS ], '<!DOCTYPE html>' ) );
+check( 'layout: pulsante a tabella con l\'indirizzo (e commerciale protetta), anteprima, versione scura e striscia del tono', false !== strpos( $lyHtml[ $lyS ], 'href="https://associazionesemplice.it/entra/abc?x=1&amp;y=2"' ) && false !== strpos( $lyHtml[ $lyS ], e( 'Entra nell\'area riservata' ) ) && false !== strpos( $lyHtml[ $lyS ], 'display:none;max-height:0' ) && false !== strpos( $lyHtml[ $lyS ], 'prefers-color-scheme: dark' ) && false !== strpos( $lyHtml[ $lyS ], '#1f218c' ) );
+check( 'layout: il titolo è l\'oggetto e il testo del modello è dentro l\'HTML', false !== strpos( $lyHtml[ $lyS ], '<h1' ) && false !== strpos( $lyHtml[ $lyS ], e( $lyS ) ) && false !== strpos( $lyHtml[ $lyS ], 'Non hai chiesto tu di entrare?' ) );
+Portale\Emails::send( $mdb, 'payment_failed', 'ly@esempio.it', array( 'dominio' => 'x.it', 'piano' => 'Pro', 'scadenza' => '1 gennaio 2027', 'account_url' => 'https://associazionesemplice.it/account' ) );
+$lyS2 = Portale\EmailLayout::render( 'T', "Ciao,\nuna riga <b>strana</b> & https://a.it/x.\n\n- uno\n- due\n\nImporto: 5 €\nValido fino al: 1 gennaio\n\nhttps://a.it/uno\n\nhttps://a.it/due", array( 'tone' => 'danger', 'button' => 'Vai' ) );
+check( 'layout: HTML protetto, elenco, riquadro dati; un solo pulsante (gli altri indirizzi sono link)', false !== strpos( $lyS2, '&lt;b&gt;strana&lt;/b&gt;' ) && false === strpos( $lyS2, '<b>strana' ) && false !== strpos( $lyS2, '<li' ) && false !== strpos( $lyS2, '<strong>Importo:</strong>' ) && 1 === substr_count( $lyS2, 'display:inline-block;padding:14px 28px' ) && false !== strpos( $lyS2, '#b42318' ) );
+$lyM = Mailer::mime( "uno\n.due", '<p>ciao</p>' );
+check( 'posta: multipart/alternative con testo e HTML in base64', 0 === strpos( $lyM['headers'], 'Content-Type: multipart/alternative' ) && false !== strpos( $lyM['body'], base64_encode( "uno\r\n.due" ) ) && false !== strpos( $lyM['body'], base64_encode( '<p>ciao</p>' ) ) && 'Content-Type: text/plain; charset=UTF-8' === Mailer::mime( 'x', null )['headers'] );
+// L'HTML segue il messaggio anche in coda.
+Mailer::$sender = null;
+$lyPrevDb = Mailer::$db;
+$lyPrevTr = Mailer::$transport;
+Mailer::$db = $mdb;
+$lyGot      = null;
+$lyOk       = false;
+Mailer::$transport = function ( $t, $to, $s, $b, $rt = null, $html = null ) use ( &$lyGot, &$lyOk ) { $lyGot = $html; return $lyOk; };
+Mailer::send( 'ly2@esempio.it', 'Coda HTML', 'testo', Mailer::URGENT, strtotime( '2032-01-01 10:00:00 UTC' ), null, '<p>html in coda</p>' );
+check( 'posta: l\'HTML di un messaggio in coda è conservato', '<p>html in coda</p>' === $mdb->one( "SELECT html FROM mail_outbox WHERE to_addr = 'ly2@esempio.it'" )['html'] );
+$lyOk = true;
+Mailer::drain( $mdb, strtotime( '2032-01-01 12:00:00 UTC' ) );
+check( 'posta: dalla coda parte con il suo HTML', '<p>html in coda</p>' === $lyGot );
+Mailer::$db        = $lyPrevDb;
+Mailer::$transport = $lyPrevTr;
+Mailer::$sender    = $rmPrev;
 Config::set( 'paypal.client_id', $prevPpId );
 Config::set( 'paypal.secret', $prevPpSc );
 // Eliminazione dell'account da parte del cliente.

@@ -16,6 +16,39 @@ final class Emails {
 		return false !== filter_var( $a, FILTER_VALIDATE_EMAIL ) ? $a : null;
 	}
 
+	/** Tono e testo del pulsante di ogni evento nel layout HTML (default: informativo, «Apri»). */
+	const STYLE = array(
+		'login_link'          => array( 'info', 'Entra nell\'area riservata' ),
+		'register_confirm'    => array( 'info', 'Conferma la mia email' ),
+		'free_confirm'        => array( 'info', 'Conferma e ricevi la chiave' ),
+		'welcome'             => array( 'ok', 'Vedi la mia chiave' ),
+		'renewed'             => array( 'ok', 'Vai all\'area riservata' ),
+		'payment_failed'      => array( 'danger', 'Controlla il pagamento' ),
+		'canceled'            => array( 'warn', 'Vai all\'area riservata' ),
+		'refund_issued'       => array( 'info', 'Vai all\'area riservata' ),
+		'plan_upgraded'       => array( 'ok', 'Vai all\'area riservata' ),
+		'plan_downgrade_scheduled' => array( 'warn', 'Vai all\'area riservata' ),
+		'plan_downgraded'     => array( 'warn', 'Vai all\'area riservata' ),
+		'expiring'            => array( 'warn', 'Rinnova adesso' ),
+		'trial_started'       => array( 'ok', 'Vai all\'area riservata' ),
+		'trial_ending'        => array( 'warn', 'Scegli un piano' ),
+		'domain_changed'      => array( 'info', 'Vai all\'area riservata' ),
+		'saas_welcome'        => array( 'ok', 'Scegli la tua password' ),
+		'saas_ready'          => array( 'ok', 'Apri il gestionale' ),
+		'saas_renewed'        => array( 'ok', 'Vai all\'area riservata' ),
+		'saas_payment_failed' => array( 'danger', 'Controlla il pagamento' ),
+		'saas_expiring'       => array( 'warn', 'Rinnova adesso' ),
+		'saas_trial_started'  => array( 'ok', 'Scegli la tua password' ),
+		'saas_trial_offer'    => array( 'promo', 'Scegli il piano' ),
+		'saas_cancelled'      => array( 'warn', 'Vai all\'area riservata' ),
+	);
+
+	/** Versione HTML (tema Indaco) del testo di un'email: stesso contenuto, solo incorniciato. */
+	private static function html( string $event, string $subject, string $text, array $vars ): string {
+		$st = self::STYLE[ $event ] ?? array( 'info', 'Apri' );
+		return EmailLayout::render( $subject, $text, array( 'tone' => $st[0], 'button' => $st[1], 'help_url' => (string) ( $vars['supporto_url'] ?? SupportSso::supportUrl() ) ) );
+	}
+
 	public static function footer( array $vars = array() ): string {
 		return self::render( self::FOOTER, $vars + array( 'supporto_url' => SupportSso::supportUrl() ) );
 	}
@@ -184,7 +217,8 @@ final class Emails {
 		}
 		$vars += array( 'email' => $to, 'account_url' => rtrim( (string) Config::get( 'base_url' ), '/' ) . '/account', 'supporto_url' => SupportSso::supportUrl() );
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n", null, null, self::replyTo() );
+		$text = self::render( $t['body'], $vars );
+		return Mailer::send( $to, $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
 	}
 
 	/** Invia il modello com'è adesso (anche se spento) con dati di esempio: serve a vedere l'effetto prima di usarlo. */
@@ -194,7 +228,8 @@ final class Emails {
 			return false;
 		}
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, '[PROVA] ' . $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n", null, null, self::replyTo() );
+		$text = self::render( $t['body'], $vars );
+		return Mailer::send( $to, '[PROVA] ' . $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, '[PROVA] ' . $subject, $text, $vars ) );
 	}
 
 	public static function save( Db $db, string $event, string $subject, string $body, bool $enabled ): void {
