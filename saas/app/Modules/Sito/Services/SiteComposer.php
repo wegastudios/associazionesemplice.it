@@ -11,6 +11,7 @@ use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\SpecValidator;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Scrive o riscrive la bozza di un sito con l'AI (saas/docs/SITI.md §3). Ogni chiamata costa una rigenerazione, che si
@@ -39,7 +40,7 @@ final readonly class SiteComposer
             }
             try {
                 $spec = $this->writer->write(new WriterRequest(Profile::from($site->profile), $orgName, $brief, $instruction, $current));
-            } catch (\RuntimeException) {
+            } catch (RuntimeException) {
                 throw new SiteError('Non è stato possibile scrivere il sito adesso. Non è stata consumata nessuna rigenerazione: riprova tra poco.');
             }
             $spec = $this->keepLocked($current, $spec);
