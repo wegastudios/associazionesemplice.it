@@ -95,6 +95,21 @@ final class ExpenseFunds {
 		return $funds;
 	}
 
+	/**
+	 * Le spese attribuite a ogni fondo (attribuzioni attive, movimenti non annullati): sommate danno la colonna «Documentato» di {@see ExpenseFunds::coverage()}.
+	 *
+	 * @return array<int,array[]> fund_id => [tx_id, tx_date, description, cents]
+	 */
+	public static function documented_by_fund(): array {
+		$x   = Db::t( 'expense_funds' );
+		$t   = Db::t( 'transactions' );
+		$out = array();
+		foreach ( self::db()->get_results( "SELECT x.fund_id, x.tx_id, x.cents, t.tx_date, t.description FROM $x x JOIN $t t ON t.id = x.tx_id AND t.voided_at IS NULL WHERE x.undone_at IS NULL AND x.fund_id > 0 ORDER BY t.tx_date, x.id", ARRAY_A ) ?: array() as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabelle interne
+			$out[ (int) $r['fund_id'] ][] = array( 'tx_id' => (int) $r['tx_id'], 'tx_date' => (string) $r['tx_date'], 'description' => (string) $r['description'], 'cents' => (int) $r['cents'] );
+		}
+		return $out;
+	}
+
 	/** Attribuzioni attive di una spesa. @return array[] fund_id, cents, source, name */
 	public static function allocations( int $tx_id ): array {
 		$db = self::db();

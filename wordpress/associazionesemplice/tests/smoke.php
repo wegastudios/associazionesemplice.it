@@ -12086,6 +12086,13 @@ asem_ok( array( $wt_fm => 400 ) === $wt_alloc( $wt_man ), 'fondo scelto a mano a
 // pagine, CSV, privacy, azzeramento
 asem_render( array( Admin\AccountsPage::class, 'render' ), 'Spese documentate non rimborsate' );
 asem_render( array( Admin\AccountsPage::class, 'render' ), 'Fondi accantonati non documentati' );
+$df_doc = \AssociazioneSemplice\ExpenseFunds::documented_by_fund();
+$df_ok  = true;
+foreach ( \AssociazioneSemplice\ExpenseFunds::coverage() as $df_f ) {
+	$df_ok = $df_ok && (int) $df_f['documented'] === array_sum( array_column( $df_doc[ (int) $df_f['id'] ] ?? array(), 'cents' ) );
+}
+asem_ok( $df_ok && ! empty( $df_doc ), 'fondi: le spese del dettaglio sommate danno la colonna «Documentato» di ogni fondo' );
+asem_render( array( Admin\AccountsPage::class, 'render' ), 'Dettagli: fondo per fondo' );
 asem_render( array( Admin\ExpensePage::class, 'render' ), 'Fondo da coprire' );
 asem_ok( false !== strpos( \AssociazioneSemplice\ExpenseFunds::uncovered_csv(), 'Non attribuito' ) && false !== strpos( \AssociazioneSemplice\ExpenseFunds::undocumented_csv(), 'Da documentare' ), 'fondi: i due elenchi si esportano in CSV' );
 asem_ok( isset( \AssociazioneSemplice\Privacy::export( $wt_vol )['spese_attribuite_ai_fondi'] ), 'privacy: l\'esportazione comprende le spese attribuite ai fondi' );
@@ -14775,6 +14782,7 @@ require __DIR__ . '/smoke_iscrizione_prima_lezione.php'; // iscrizione non pagat
 require __DIR__ . '/smoke_restituzione_prima_lezione.php'; // prima della prima lezione: la lezione annullata già restituita non si restituisce due volte
 require __DIR__ . '/smoke_conto_sotto_zero.php'; // conto sotto zero: solo un avviso dopo il salvataggio e in Bacheca, mai un blocco
 require __DIR__ . '/smoke_dettaglio_da_incassare.php'; // riepilogo di corsi ed eventi: il dettaglio di chi deve ancora pagare
+require __DIR__ . '/smoke_dettaglio_fondi.php'; // fondi: dettaglio fondo per fondo e spese che formano i totali
 require __DIR__ . '/smoke_rimborso_annullato.php'; // rimborso pagato con l'uscita annullata: torna «Approvato, da pagare»
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
