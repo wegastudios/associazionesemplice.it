@@ -48,3 +48,10 @@ Ogni scopo nuovo va in `TextGeneration::PURPOSES` e in `saas.ai.caps`.
 - **«Altri modelli»**: l'elenco preso dal fornitore con la chiave dell'associazione (`AiProvider::listModels()`), preso alla prova di collegamento (e al salvataggio, se il modello scelto non è in lista breve), messo in cache per chiave (`cache_hours`) e mostrato sotto la lista breve.
 - **Filtro** dei modelli non adatti ai testi (immagini, audio, embedding, moderazione, in dismissione): una sola regola, `ModelCatalog::usable()`, con le espressioni in `config/ai_models.php`, `exclude`.
 - **Se la chiamata fallisce o il formato cambia** non si ferma nulla: resta la lista breve (o l'ultimo elenco in cache).
+
+## Immagini e loghi
+
+- Contratto `Ai\Contracts\ImageGeneration` (`available()`, `generate($prompt)`): restituisce un `GeneratedImage` (byte e tipo). **Non salva nulla**: chi chiama (il Sito) la elabora (formato, EXIF) e la salva nello spazio dell'associazione. Prima di consegnarla si controlla `StorageQuota::assertRoom`.
+- Solo OpenAI e Gemini (`config/ai_models.php`, `image`); con gli altri fornitori risulta «non disponibile per le immagini».
+- Scopo `image`, tetto tecnico 30 al mese (`saas.ai.caps.image`), restituito se il fornitore sbaglia o l'immagine non è valida (controllo sul contenuto, tipo png/jpeg/webp, al massimo 10 MB).
+- I tetti per scopo stanno in `Ai\Services\AiCaps`, usato da testo e immagini.

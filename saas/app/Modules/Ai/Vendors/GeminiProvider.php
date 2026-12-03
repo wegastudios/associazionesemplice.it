@@ -9,7 +9,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-final class GeminiProvider implements AiProvider
+final class GeminiProvider implements AiProvider, ImageProvider
 {
     public static function id(): string
     {
@@ -72,5 +72,31 @@ final class GeminiProvider implements AiProvider
         }
 
         return $text;
+    }
+
+    public function generateImage(string $apiKey, string $model, string $prompt): array
+    {
+        try {
+            $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(180)
+                ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
+                    'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                    'generationConfig' => ['responseModalities' => ['IMAGE']],
+                ]);
+        } catch (ConnectionException) {
+            throw new RuntimeException('Il fornitore non risponde.');
+        }
+        Failures::check($r->status());
+        $parts = $r->json('candidates.0.content.parts');
+        foreach (is_array($parts) ? $parts : [] as $part) {
+            $inline = is_array($part) ? ($part['inlineData'] ?? $part['inline_data'] ?? null) : null;
+            $data = is_array($inline) ? ($inline['data'] ?? null) : null;
+            $mime = is_array($inline) ? ($inline['mimeType'] ?? $inline['mime_type'] ?? 'image/png') : 'image/png';
+            $bytes = is_string($data) ? base64_decode($data, true) : false;
+            if ($bytes !== false && $bytes !== '' && is_string($mime)) {
+                return ['bytes' => $bytes, 'mime' => $mime];
+            }
+        }
+
+        throw new RuntimeException('Il fornitore non ha prodotto un\'immagine.');
     }
 }
