@@ -9,6 +9,7 @@ use App\Modules\Piattaforma\Http\Controllers\AdminLoginController;
 use App\Modules\Piattaforma\Http\Controllers\AdminOrgsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminOwnerExportsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSettingsController;
+use App\Modules\Piattaforma\Http\Controllers\AdminSiteModerationController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSubscriptionsController;
 use App\Modules\Piattaforma\Http\Controllers\StaffSsoController;
 use App\Modules\Piattaforma\Http\Middleware\UsePlatformSession;
@@ -77,6 +78,12 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
         Route::get('copie-titolari', [AdminOwnerExportsController::class, 'index'])->name('platform.owner-exports');
         Route::post('copie-titolari/tutte', [AdminOwnerExportsController::class, 'prepareAll'])
             ->middleware(['platform.staff:write', 'throttle:3,1'])->name('platform.owner-exports.all');
+        // Moderazione dei siti pubblicati (copyright e segnalazioni): sospendi e riattiva con il motivo.
+        Route::get('moderazione-siti', [AdminSiteModerationController::class, 'index'])->name('platform.sites');
+        Route::post('moderazione-siti/{org}/{site}/sospendi', [AdminSiteModerationController::class, 'suspend'])->whereUuid(['org', 'site'])
+            ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.suspend');
+        Route::post('moderazione-siti/{org}/{site}/riattiva', [AdminSiteModerationController::class, 'resume'])->whereUuid(['org', 'site'])
+            ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.resume');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');
