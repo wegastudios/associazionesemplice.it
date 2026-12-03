@@ -9,8 +9,17 @@ namespace App\Modules\Contabilita\Rules;
  * Fonti:
  * - codice civile art. 2426 c. 1 n. 2: il costo delle immobilizzazioni a uso durevole si ammortizza ogni anno secondo la
  *   residua possibilità di utilizzazione; OIC 16 (materiali) e OIC 24 (immateriali); OIC 35 per gli enti del Terzo settore;
- * - aliquote proposte: coefficienti del D.M. 31/12/1988, usati di solito come riferimento anche nel bilancio civilistico;
- * - primo anno a metà: art. 102 c. 2 del TUIR; OIC 16 lo ammette quando la quota rappresenta bene l'uso del primo anno.
+ * - aliquote proposte: coefficienti del D.M. 31/12/1988 (modificato dai D.M. 7/11/1992 e 28/3/1996), usati di solito come
+ *   riferimento anche nel bilancio civilistico. Ricontrollate il 3/12/2026 su fonti secondarie (iperammortamenti.it,
+ *   fiscomania.com; il testo ufficiale in PDF non si legge in automatico): Gruppo XXIII specie 2ª «Altre attività» e Gruppo XX
+ *   specie 1ª (campi sportivi): edifici 3%, impianti termotecnici ed elettrici 10%, attrezzature 15,5% (XX; 15% le
+ *   «attrezzature varie» del XXIII), mobili e macchine ordinarie d'ufficio 12% (arredamento 15%), macchine d'ufficio
+ *   elettroniche 20%, autoveicoli da trasporto 20%, autovetture 25%. Nessuna tabella nuova trovata;
+ * - dal 1/1/2027 il nuovo TUIR (D.Lgs. 19/6/2026 n. 117, G.U. n. 152 del 3/7/2026, S.O. n. 26) sostituisce il DPR 917/1986:
+ *   secondo le fonti secondarie l'ammortamento dei beni materiali passa dall'art. 102 all'art. 111. DA VERIFICARE sul testo
+ *   ufficiale, insieme all'articolo che riprende i beni fino a 516,46 €;
+ * - primo anno a metà: art. 102 c. 2 del TUIR (dal 2027 art. 111 del D.Lgs. 117/2026, da verificare); OIC 16 lo ammette
+ *   quando la quota rappresenta bene l'uso del primo anno.
  * L'associazione può cambiare aliquota e metà del primo anno bene per bene.
  *
  * @phpstan-type Kind array{label: string, account: string, rate_bp: int}
@@ -30,9 +39,13 @@ final class AssetRules
     /** Piano di ammortamento: quote decrescenti sul valore residuo (DA FAR CONTROLLARE AI CONSULENTI). */
     public const DECLINING = 'declining';
 
+    /** Il provento di un bene ricevuto in dono, al valore normale: erogazioni liberali (A.R4 del Mod. B). DA FAR CONTROLLARE AI CONSULENTI. */
+    public const DONATION_REVENUE = 'RG.A.R4';
+
     /**
      * Beni di costo unitario non superiore a 516,46 €: il costo va tutto nell'anno, non nel registro (DPR 917/1986, TUIR,
-     * art. 102 c. 5). Valore di partenza: l'ente lo può cambiare (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE
+     * art. 102 c. 5; dal 2027 il nuovo TUIR, D.Lgs. 117/2026, articolo da verificare). Valore di partenza: l'ente lo può
+     * cambiare (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE
      * AI CONSULENTI.
      */
     public const SMALL_VALUE = 51646;
@@ -42,7 +55,7 @@ final class AssetRules
         'buildings' => ['label' => 'Fabbricati', 'account' => self::TANGIBLE, 'rate_bp' => 300],
         'plant' => ['label' => 'Impianti', 'account' => self::TANGIBLE, 'rate_bp' => 1000],
         'equipment' => ['label' => 'Attrezzature (anche sportive)', 'account' => self::TANGIBLE, 'rate_bp' => 1550],
-        'furniture' => ['label' => 'Mobili e arredi', 'account' => self::TANGIBLE, 'rate_bp' => 1200],
+        'furniture' => ['label' => 'Mobili e macchine ordinarie d\'ufficio', 'account' => self::TANGIBLE, 'rate_bp' => 1200],
         'electronics' => ['label' => 'Computer e macchine d\'ufficio elettroniche', 'account' => self::TANGIBLE, 'rate_bp' => 2000],
         'vehicles' => ['label' => 'Automezzi e furgoni', 'account' => self::TANGIBLE, 'rate_bp' => 2000],
         'cars' => ['label' => 'Autovetture', 'account' => self::TANGIBLE, 'rate_bp' => 2500],
