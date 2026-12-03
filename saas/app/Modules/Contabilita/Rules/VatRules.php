@@ -99,6 +99,7 @@ final class VatRules
         if (in_array($d->format('m-d'), ['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '11-01', '12-08', '12-25', '12-26'], true)) {
             return true;
         }
+
         return $d->format('Y-m-d') === self::easter((int) $d->format('Y'))->modify('+1 day')->format('Y-m-d');
     }
 

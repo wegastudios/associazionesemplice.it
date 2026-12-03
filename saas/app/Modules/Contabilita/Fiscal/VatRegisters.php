@@ -375,7 +375,7 @@ final readonly class VatRegisters
         foreach ($c->table('app.vat_years')->pluck('year') as $y) {
             $years[] = is_numeric($y) ? (int) $y : 0;
         }
-        foreach ($c->select("SELECT DISTINCT extract(year FROM tx_date)::int AS y FROM app.transactions WHERE voided_at IS NULL AND (vat_rate IS NOT NULL OR vat_reverse_charge)") as $r) {
+        foreach ($c->select('SELECT DISTINCT extract(year FROM tx_date)::int AS y FROM app.transactions WHERE voided_at IS NULL AND (vat_rate IS NOT NULL OR vat_reverse_charge)') as $r) {
             $years[] = is_object($r) && is_numeric($r->y ?? null) ? (int) $r->y : 0;
         }
         $years = array_values(array_unique(array_filter($years, static fn (int $y): bool => $y >= 2000)));
