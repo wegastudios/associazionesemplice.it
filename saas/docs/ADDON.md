@@ -54,8 +54,11 @@ non ha comprato niente, e la piattaforma accende per lei quello che serve. I cli
 - **Dati di un add-on tolto** (decisione del titolare del 2/12/2026): a fine periodo i dati non si vedono e non si
   esportano più, restano 12 mesi, poi si cancellano. Ogni modulo add-on implementa `Core\Contracts\AddOnData` (tag
   `AddOnData::TAG`): `feature()`, `count()` e `purge()`. `purge()` cancella solo le tabelle e i file del modulo per
-  l'associazione corrente; la prima nota non si tocca mai. Il ritiro, gli avvisi e il lavoro notturno che la chiama
-  li scrive la sessione Gestionale.
+  l'associazione corrente; la prima nota non si tocca mai. Il ritiro, gli avvisi e la cancellazione li fa
+  `saas:addons:retire` (ogni notte alle 01:07, tabella `core.addon_retirements`). Avvisi e cancellazione partono solo con
+  `SAAS_ADDON_PURGE` acceso, che si accende solo con il sì del titolare. Le pagine spariscono da sole con il controllo
+  degli add-on. **L'esportazione completa del modulo (`DataExport`) deve saltare i dati quando
+  `AddOns::enabled(<funzione>)` è falso**: è la regola «non esportabili».
 - **Altri moduli**: solo dalle loro `Contracts`. Se serve un contratto nuovo in un altro modulo, o un cambio a Core, al
   catalogo, all'enum `Package` o al contratto con il portale, si chiede alla sessione Gestionale.
 - **Dal plugin**: le classi *Rules e i calcoli si copiano con i loro test ([PORTING_DAL_PLUGIN.md](PORTING_DAL_PLUGIN.md));

@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\SubdomainNameSource;
 use App\Modules\Portale\Console\ImportPortalDbCommand;
 use App\Modules\Portale\Console\PurgeExpiredCommand;
 use App\Modules\Portale\Console\RefreshSubscriptionLinesCommand;
+use App\Modules\Portale\Console\RetireAddOnsCommand;
 use App\Modules\Portale\Console\SendLifecycleNoticesCommand;
 use App\Modules\Portale\Console\SendUsageCommand;
 use App\Modules\Portale\Console\SuspendExpiredCommand;
@@ -77,13 +78,15 @@ final class PortaleServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendUsageCommand::class, SuspendExpiredCommand::class, PurgeExpiredCommand::class, SendLifecycleNoticesCommand::class, VerifyDomainsCommand::class, ImportPortalDbCommand::class, TrialMemberAreaCommand::class, RefreshSubscriptionLinesCommand::class]);
+            $this->commands([SendUsageCommand::class, SuspendExpiredCommand::class, PurgeExpiredCommand::class, SendLifecycleNoticesCommand::class, VerifyDomainsCommand::class, ImportPortalDbCommand::class, TrialMemberAreaCommand::class, RefreshSubscriptionLinesCommand::class, RetireAddOnsCommand::class]);
 
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:portal:usage')->dailyAt('04:23')->withoutOverlapping()->appendOutputTo(storage_path('logs/portal-usage.log'));
                 $schedule->command('saas:portal:suspend-expired')->dailyAt('00:41')->withoutOverlapping();
                 // Abbonamenti v3: add-on ritirati o scaduti tolti il giorno dopo l'ultimo pagato, anche senza invii del portale.
                 $schedule->command('saas:portal:refresh-lines')->dailyAt('00:53')->withoutOverlapping();
+                // Add-on tolti: dopo il ricalcolo delle righe; avvisi e cancellazione solo con saas.addons.purge_enabled.
+                $schedule->command('saas:addons:retire')->dailyAt('01:07')->withoutOverlapping();
                 // La cancellazione dei dati scaduti parte solo con l'interruttore acceso (saas.portal.purge_enabled).
                 $schedule->command('saas:portal:purge-expired')->dailyAt('01:17')->withoutOverlapping()->when(static fn (): bool => config('saas.portal.purge_enabled') === true);
                 // Alle 9: alle 8 manda la sua posta il portale, che conta sullo stesso tetto orario dell'account di posta.
