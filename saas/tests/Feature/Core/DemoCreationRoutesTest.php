@@ -40,6 +40,8 @@ function demoExemptions(): array
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
+        // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
+        'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
         'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',
