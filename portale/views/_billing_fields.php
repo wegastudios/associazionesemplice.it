@@ -5,13 +5,14 @@ $v   = static function ( string $k ) use ( $old ) {
 	return e( (string) ( $old[ $k ] ?? '' ) );
 };
 $kind = (string) ( $old['kind'] ?? 'ente' );
+$sel  = isset( Portale\Registration::KINDS[ $kind ] ) ? $kind : 'ente';
 ?>
-<label for="kind">Chi acquista</label>
-<select id="kind" name="kind" required>
-	<?php foreach ( Portale\Registration::KINDS as $k => $label ) : ?>
-		<option value="<?php echo e( $k ); ?>"<?php echo $kind === $k ? ' selected' : ''; ?>><?php echo e( $label ); ?></option>
+<label>Chi acquista</label>
+<div class="choice">
+	<?php $kindHints = array( 'ente' => 'Associazioni, enti del Terzo settore e simili', 'professional' => 'Con partita IVA' ); foreach ( Portale\Registration::KINDS as $k => $label ) : ?>
+		<label><input type="radio" name="kind" value="<?php echo e( $k ); ?>"<?php echo $sel === $k ? ' checked' : ''; ?>><span><?php echo e( $label ); ?><small class="muted" style="display:block;font-weight:400"><?php echo e( $kindHints[ $k ] ?? '' ); ?></small></span></label>
 	<?php endforeach; ?>
-</select>
+</div>
 <label for="name">Nome e cognome, o ragione sociale</label>
 <input id="name" type="text" name="name" value="<?php echo $v( 'name' ); ?>" maxlength="150" autocomplete="organization" required>
 <div class="form-grid two">
