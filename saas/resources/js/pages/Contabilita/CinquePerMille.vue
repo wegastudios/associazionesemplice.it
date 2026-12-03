@@ -4,11 +4,12 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 
 const props = defineProps({
-    text: String, customText: String, taxCodeMissing: Boolean, rows: Array, today: String, suggestedYear: Number, canEdit: Boolean, canSettings: Boolean,
+    text: String, customText: String, reminders: Boolean, taxCodeMissing: Boolean, rows: Array, today: String, suggestedYear: Number, canEdit: Boolean, canSettings: Boolean,
 });
 
 const textForm = useForm({ text: props.customText });
 const saveText = () => textForm.put('/gestionale/cinque-per-mille/messaggio', { preserveScroll: true });
+const toggleReminders = (e) => router.put('/gestionale/cinque-per-mille/promemoria', { on: e.target.checked }, { preserveScroll: true });
 const copyText = () => navigator.clipboard?.writeText(props.text);
 
 const add = useForm({ tax_year: props.suggestedYear, amount: '', choices: 0, received_on: props.today });
@@ -42,6 +43,12 @@ const field = 'field';
                     <textarea v-model="textForm.text" rows="3" maxlength="1000" :class="field"></textarea></label>
                 <button type="submit" class="btn btn-secondary btn-sm">Salva il messaggio</button>
             </form>
+        </section>
+
+        <section class="mt-4 card p-4 sm:p-5">
+            <label class="flex items-start gap-2 text-sm"><input type="checkbox" :checked="reminders" :disabled="!canSettings" class="mt-1" @change="toggleReminders" />
+                <span><span class="font-semibold">Promemoria delle scadenze in Bacheca</span>
+                    <span class="block text-muted">Rendiconto, trasmissione e pubblicazione sul sito. Accesi di partenza; spegnili se l’associazione non aderisce al 5 per mille.</span></span></label>
         </section>
 
         <section class="mt-8">
