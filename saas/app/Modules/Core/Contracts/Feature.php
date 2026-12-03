@@ -36,6 +36,9 @@ enum Feature: string
     case Sport = 'sport';
     case EInvoice = 'einvoice';
     case Site = 'site';
+    // AI con la propria chiave (decisione del titolare del 3/12/2026): voce a parte, per tutti, senza costo nostro, fuori dal
+    // prezzo del Sito. Il modulo (chiavi cifrate, prova di collegamento, fornitori) sta in Sito.
+    case SiteByok = 'site_byok';
 
     public function label(): string
     {
@@ -57,6 +60,7 @@ enum Feature: string
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
             self::EInvoice => 'Fattura elettronica',
             self::Site => 'Sito dell\'associazione',
+            self::SiteByok => 'AI con la propria chiave',
         };
     }
 
@@ -85,6 +89,7 @@ enum Feature: string
             self::Sport => Package::Sport,
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
+            self::SiteByok => Package::SiteByok,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters => Package::Fiscal,
             default => null,

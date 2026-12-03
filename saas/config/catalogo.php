@@ -173,6 +173,8 @@ $catalog = [
             'prices' => $memberTiers(500, [['up_to' => 150, 'unit_cents' => 6], ['up_to' => 400, 'unit_cents' => 4], ['up_to' => null, 'unit_cents' => 2]]),
         ],
         $package('site', 'Sito', 1900),
+        // AI con la propria chiave (3/12/2026): voce a parte, a 0 €, nascosta finché la funzione non è completa.
+        array_replace($package('site_byok', 'AI con la propria chiave', 0), ['visible' => false]),
         array_replace($package('einvoice', "Fattura elettronica (50 fatture all'anno)", 700, ['yearly' => 50]), ['plans' => ['gestionale', 'piccola']]),
         array_replace($package('communications', 'Email e SMS ai soci', 900), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         array_replace($package('advanced_accounting', 'Contabilità avanzata', 1900), ['visible' => false]),
