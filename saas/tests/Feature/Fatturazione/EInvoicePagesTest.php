@@ -195,3 +195,13 @@ it('la nota di credito si registra come storno solo se la fattura è in prima no
     $this->actingAs($this->anna)->post("/gestionale/fatture/{$note->id}/prima-nota/togli")->assertSessionHasNoErrors();
     $this->actingAs($this->anna)->post("/gestionale/fatture/{$inv->id}/prima-nota/togli")->assertSessionHasNoErrors();
 });
+
+it('la prova da riga di comando emette e invia una fattura inventata, e si rifiuta con la funzione spenta', function (): void {
+    $this->artisan('saas:einvoice:trial', ['slug' => $this->alfa->slug, '--waits' => 1])
+        ->expectsOutputToContain('Esito: queued')->assertExitCode(1);
+    $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    expect($row->status)->toBe('queued')->and($row->number)->toBe('1/'.$row->year)->and($row->invoice['seller']['name'])->toBe('Polisportiva Alfa');
+
+    config(['saas.einvoice.enabled' => false]);
+    $this->artisan('saas:einvoice:trial', ['slug' => $this->alfa->slug])->expectsOutputToContain('spenta')->assertExitCode(1);
+});

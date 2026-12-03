@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Fatturazione\Providers;
 
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Fatturazione\Console\TrialCommand;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
 use App\Modules\Fatturazione\Menu\FatturazioneMenu;
@@ -35,5 +36,8 @@ final class FatturazioneServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+        if ($this->app->runningInConsole()) {
+            $this->commands([TrialCommand::class]);
+        }
     }
 }
