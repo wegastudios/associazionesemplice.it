@@ -261,7 +261,7 @@ const print = () => window.print();
                                 <th class="px-3 py-3 text-right">Fondo a fine anno</th><th class="px-3 py-3 text-right">Residuo</th><th class="px-3 py-3"></th></tr></thead>
                             <tbody>
                                 <tr v-for="a in assets" :key="a.id" class="border-t border-line align-top">
-                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span></td>
+                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span><span v-if="a.disposed_on && a.disposed_on.endsWith(String(year))" class="mt-1 block text-xs text-warn-ink">Anno della dismissione: niente quota di ammortamento (regola di partenza, da verificare con il commercialista).</span></td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ a.cost }}</td><td class="px-3 py-2 text-muted">{{ a.rate }}</td>
                                     <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ a.quota }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.fund }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.residual }}</td>
                                     <td class="px-3 py-2 text-right print:hidden">
@@ -276,6 +276,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
+                    <p v-if="assets.length" class="mt-2 text-xs text-muted">Alla dismissione il valore residuo del bene esce dal registro tra gli oneri. Se il bene è venduto, registra l’incasso nella prima nota: plusvalenza o minusvalenza le indica il commercialista e si scrivono a mano con una scrittura libera.</p>
                 </div>
 
                 <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="addAsset">

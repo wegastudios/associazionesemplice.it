@@ -119,7 +119,7 @@ final readonly class AssetBook
                     $out[] = ['code' => AssetRules::fundFor($a['account']), 'debit' => $fund, 'credit' => 0, 'detail' => ''];
                 }
                 if ($a['cost'] - $fund > 0) {
-                    $out[] = ['code' => ChartRules::DISPOSAL_LOSS, 'debit' => $a['cost'] - $fund, 'credit' => 0, 'detail' => 'Valore residuo'];
+                    $out[] = ['code' => ChartRules::DISPOSAL_LOSS, 'debit' => $a['cost'] - $fund, 'credit' => 0, 'detail' => 'Valore residuo eliminato (vendita e plusvalenza a mano)'];
                 }
                 $out[] = ['code' => $a['account'], 'debit' => 0, 'credit' => $a['cost'], 'detail' => ''];
                 $entries[] = ['id' => 'dismissione-'.$a['id'], 'date' => $a['disposed_on'], 'ref' => '', 'description' => 'Dismissione del bene: '.$a['name'], 'source' => self::DISPOSAL, 'lines' => $out];

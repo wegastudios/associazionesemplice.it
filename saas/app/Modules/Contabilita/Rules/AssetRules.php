@@ -59,7 +59,8 @@ final class AssetRules
     /**
      * Le quote di ammortamento anno per anno, da $from a $to compresi.
      * Prima di $from il bene ha già $prior di ammortamento (fatto prima di usare il gestionale); nell'anno d'acquisto
-     * la quota è a metà se $halfFirst; nell'anno della dismissione e dopo, niente quota; mai oltre il costo.
+     * la quota è a metà se $halfFirst; nell'anno della dismissione e dopo, niente quota (regola di partenza: la pagina lo
+     * segnala e il commercialista applica le norme in vigore, decisione del titolare 3/12/2026); mai oltre il costo.
      *
      * @return array<int, int> anno => quota in centesimi
      */
