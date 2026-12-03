@@ -129,7 +129,8 @@ final class ActivityReset {
 		$out['income_void']['receipts'] = array_keys( $out['income_void']['receipts'] );
 		$fund = $db->get_var( $db->prepare( 'SELECT id FROM ' . $t( 'funds' ) . ' WHERE activity_id = %d', $activity_id ) );
 		if ( $fund ) {
-			$out['fund_cents'] = (int) $db->get_var( $db->prepare( 'SELECT COALESCE(SUM(cents),0) FROM ' . $t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'share'", (int) $fund ) );
+			$f                 = Plugin::funds()->get( (int) $fund );
+			$out['fund_cents'] = $f && null === $f['closed_at'] ? max( 0, (int) $f['balance'] ) : 0; // quanto resta oggi nel fondo del referente: all'eliminazione si libera (meno le quote degli incassi che si annullano)
 		}
 		ksort( $out['years'] );
 		foreach ( array( 'years', 'years_income', 'years_income_open', 'years_income_void', 'years_expense', 'years_refund_exp' ) as $yk ) {
@@ -396,18 +397,42 @@ final class ActivityReset {
 				}
 			}
 		}
-		// Eliminare l'evento riscrive la descrizione di TUTTI i suoi movimenti, anche di quelli già fruiti che restano, e cancella le quote accantonate:
-		// se uno è in un esercizio chiuso (il cui rendiconto è fotografato) l'evento non si elimina, finché l'esercizio non si riapre.
+		// Eliminare l'evento riscrive la descrizione di TUTTI i suoi movimenti, anche di quelli già fruiti che restano: se uno è in un esercizio chiuso
+		// (il cui rendiconto è fotografato) l'evento non si elimina, finché l'esercizio non si riapre. Le quote accantonate non si toccano più
+		// (regola del 3/12/2026): il residuo del fondo si libera alla data di oggi.
 		$db     = self::db();
 		$closed = YearLock::closed_year_with( 'transactions', 'tx_date', $db->prepare( 'activity_id = %d AND voided_at IS NULL', $activity_id ) );
-		$fund   = (int) $db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'funds' ) . ' WHERE activity_id = %d', $activity_id ) );
-		if ( null === $closed && $fund ) {
-			$closed = YearLock::closed_year_with( 'fund_entries', 'entry_date', $db->prepare( "fund_id = %d AND kind = 'share'", $fund ) );
-		}
 		if ( null !== $closed ) {
-			$out[] = FiscalYears::closed_message( $closed ) . ' (L\'evento ha movimenti o somme accantonate in quell\'anno: eliminarlo li modificherebbe.)';
+			$out[] = FiscalYears::closed_message( $closed ) . ' (L\'evento ha movimenti in quell\'anno: eliminarlo li modificherebbe.)';
 		}
 		return (array) apply_filters( 'asem_activity_delete_blockers', $out, $activity_id ); // chi incassa online segnala un pagamento in corso
+	}
+
+	/**
+	 * Evento eliminato: libera quello che resta da rimborsare nel fondo del referente e chiude il fondo se va a zero (senza moneta interna).
+	 * Se la data di oggi è in un anno fiscale chiuso la liberazione non si fa: il fondo resta aperto e si sistema dalla sua scheda. @return int centesimi liberati
+	 */
+	private static function release_fund_rest( int $fund_id, string $name ): int {
+		$funds = Plugin::funds();
+		$f     = $funds->get( $fund_id );
+		if ( ! $f ) {
+			return 0;
+		}
+		$cents = (int) $f['balance'];
+		if ( $cents > 0 && null === $f['closed_at'] ) {
+			try {
+				$funds->release( $fund_id, $cents, Db::today(), mb_substr( 'Liberato: evento eliminato (' . $name . ')', 0, 255 ) );
+			} catch ( \InvalidArgumentException $e ) {
+				return 0;
+			}
+		} else {
+			$cents = 0;
+		}
+		$f = $funds->get( $fund_id );
+		if ( $f && null === $f['closed_at'] && 0 === (int) $f['balance'] && 0 === (int) ( $f['coins'] ?? 0 ) ) {
+			self::db()->update( Db::t( 'funds' ), array( 'closed_at' => Db::now() ), array( 'id' => $fund_id ) );
+		}
+		return $cents;
 	}
 
 	/** Persone con l'email a cui avvisare dell'annullamento (prenotate o iscritte). @return array<int,array> */
@@ -549,7 +574,7 @@ final class ActivityReset {
 		$ledger = Plugin::ledger();
 		$sessions = array_map( 'intval', $db->get_col( $db->prepare( 'SELECT id FROM ' . Db::t( 'sessions' ) . ' WHERE activity_id = %d', $activity_id ) ) );
 		$mail_to  = ! empty( $opts['notify'] ) ? self::recipients( $activity_id, $sessions ) : array();
-		$sum      = array( 'sessions' => count( $sessions ), 'bookings' => $p['bookings'], 'income_count' => self::REFUND === $mode ? $p['income_open']['count'] : $p['income_void']['count'], 'income_cents' => self::REFUND === $mode ? $p['income_open']['cents'] : $p['income_void']['cents'], 'kept_count' => $p['income_fruited']['count'], 'kept_cents' => $p['income_fruited']['cents'] - $p['income_partial']['cents'], 'refunds' => 0, 'refund_cents' => 0, 'favor_cents' => 0, 'voided' => 0, 'expenses_voided' => 0, 'notified' => 0, 'name' => $name );
+		$sum      = array( 'sessions' => count( $sessions ), 'bookings' => $p['bookings'], 'income_count' => self::REFUND === $mode ? $p['income_open']['count'] : $p['income_void']['count'], 'income_cents' => self::REFUND === $mode ? $p['income_open']['cents'] : $p['income_void']['cents'], 'kept_count' => $p['income_fruited']['count'], 'kept_cents' => $p['income_fruited']['cents'] - $p['income_partial']['cents'], 'refunds' => 0, 'refund_cents' => 0, 'favor_cents' => 0, 'voided' => 0, 'expenses_voided' => 0, 'notified' => 0, 'fund_released' => 0, 'name' => $name );
 		$favor_to = array(); // persona => importi a favore restituiti (per l'avviso)
 
 		$ledger->in_batch(
@@ -615,15 +640,16 @@ final class ActivityReset {
 				$db->query( $db->prepare( "UPDATE $tx SET description = LEFT(CONCAT('[Evento eliminato: ', %s, '] ', description), 255), activity_id = NULL, session_id = NULL WHERE activity_id = %d AND description NOT LIKE '[Evento eliminato:%%'", $name, $activity_id ) );
 				$db->query( $db->prepare( "UPDATE $tx SET activity_id = NULL, session_id = NULL WHERE activity_id = %d", $activity_id ) );
 
-				// Fondo di rimborso del referente: le quote accantonate per questo evento cadono; il fondo si toglie se resta vuoto.
-				$fund = (int) $db->get_var( $db->prepare( 'SELECT id FROM ' . Db::t( 'funds' ) . ' WHERE activity_id = %d', $activity_id ) );
-				if ( $fund ) {
-					$db->query( $db->prepare( 'DELETE FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'share'", $fund ) );
+				// Fondo di rimborso del referente (regola del titolare, 3/12/2026): gli accantonamenti non si cancellano. Quelli degli incassi annullati qui
+				// sopra smettono di contare da soli; quello che resta da rimborsare si libera («Liberato: evento eliminato») e il fondo si chiude se va a zero.
+				// Un fondo senza alcun movimento si toglie. Liberazioni e rimborsi già fatti restano: il fondo non va più sotto zero per l'eliminazione.
+				foreach ( array_map( 'intval', $db->get_col( $db->prepare( 'SELECT id FROM ' . Db::t( 'funds' ) . ' WHERE activity_id = %d', $activity_id ) ) ?: array() ) as $fund ) {
 					if ( 0 === (int) $db->get_var( $db->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'fund_entries' ) . ' WHERE fund_id = %d', $fund ) ) ) {
 						$db->delete( Db::t( 'funds' ), array( 'id' => $fund ) );
-					} else {
-						$db->update( Db::t( 'funds' ), array( 'activity_id' => null ), array( 'id' => $fund ) );
+						continue;
 					}
+					$sum['fund_released'] = ( $sum['fund_released'] ?? 0 ) + self::release_fund_rest( $fund, $name );
+					$db->update( Db::t( 'funds' ), array( 'activity_id' => null ), array( 'id' => $fund ) );
 				}
 
 				do_action( 'asem_activity_deleting', $activity_id, $mode ); // prima di cancellare: chi ha bisogno di lezioni fissate, dovuti e importi a favore li trova ancora (la moneta interna)

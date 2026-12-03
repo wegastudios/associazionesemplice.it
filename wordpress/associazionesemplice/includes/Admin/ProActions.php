@@ -48,6 +48,7 @@ final class ProActions {
 		'asem_fund_deposit' => array( 'fund_deposit', 'funds', false ),
 		'asem_fund_release' => array( 'fund_release', 'funds', false ),
 		'asem_fund_settle' => array( 'fund_settle', 'funds', false ),
+		'asem_fund_bring_to_zero' => array( 'fund_bring_to_zero', 'funds', false ),
 		'asem_fund_coins_convert' => array( 'fund_coins_convert', 'funds', false ),
 		'asem_fund_coins_credit' => array( 'fund_coins_credit', 'funds', false ),
 		'asem_receipt_email' => array( 'receipt_email', 'receipts', false ),
@@ -404,6 +405,15 @@ final class ProActions {
 	public static function fund_settle( array $p ): array {
 		$tx = Plugin::funds()->settle( (int) ( $p['id'] ?? 0 ), (int) ( $p['account_id'] ?? 0 ), (string) ( $p['method'] ?? '' ), (string) ( $p['date'] ?? current_time( 'Y-m-d' ) ) );
 		return array( Ui::url( 'asem-accounts' ), $tx ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.' );
+	}
+
+	/** Fondo sotto zero (rimborsi o liberazioni oltre l'accantonato): la differenza diventa un accantonamento della data scelta (regola del titolare, 3/12/2026). */
+	public static function fund_bring_to_zero( array $p ): array {
+		if ( ! method_exists( Plugin::funds(), 'bring_to_zero' ) ) {
+			throw new \InvalidArgumentException( 'Aggiorna Associazione Semplice per usare questa funzione.' );
+		}
+		$cents = Plugin::funds()->bring_to_zero( (int) ( $p['id'] ?? 0 ), (string) ( $p['date'] ?? current_time( 'Y-m-d' ) ) );
+		return array( Ui::url( 'asem-accounts' ), 'Fondo portato a zero: ' . Money::format( $cents ) . ' contati come accantonamento.' );
 	}
 
 	public static function close_account( array $p ): array {

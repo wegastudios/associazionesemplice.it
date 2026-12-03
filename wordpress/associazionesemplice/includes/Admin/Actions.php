@@ -494,6 +494,7 @@ final class Actions {
 		$msg .= (int) $s['favor_cents'] > 0 ? ' ' . \AssociazioneSemplice\Texts::t( 'Di queste restituzioni, {cents} sono importi a favore: la parte versata per lezioni non tenute (comprese quelle annullate) dei mesi già cominciati.', array( 'cents' => Money::format( (int) $s['favor_cents'] ) ) ) : '';
 		$msg .= $s['voided'] ? ' Annullati ' . (int) $s['voided'] . ' incassi (' . Money::format( (int) $s['income_cents'] ) . '): non risultano più in prima nota.' : '';
 		$msg .= $s['expenses_voided'] ? ' Annullate ' . (int) $s['expenses_voided'] . ' spese.' : '';
+		$msg .= (int) ( $s['fund_released'] ?? 0 ) > 0 ? ' ' . \AssociazioneSemplice\Texts::t( 'Liberati {cents} rimasti nel fondo per il rimborso del referente: tornano all\'associazione.', array( 'cents' => Money::format( (int) $s['fund_released'] ) ) ) : '';
 		$msg .= $s['kept_count'] ? ' ' . ( 1 === (int) $s['kept_count'] ? 'Un incasso' : (int) $s['kept_count'] . ' incassi' ) . ' (' . Money::format( (int) $s['kept_cents'] ) . ') di date o mesi già svolti ' . ( 1 === (int) $s['kept_count'] ? 'resta' : 'restano' ) . ' in prima nota, senza restituzione.' : '';
 		$msg .= $s['notified'] ? ( 1 === (int) $s['notified'] ? ' Avvisata 1 persona.' : ' Avvisate ' . (int) $s['notified'] . ' persone.' ) : '';
 		return array( Ui::url( 'asem-activities' ), $msg );

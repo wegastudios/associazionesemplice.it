@@ -14783,6 +14783,7 @@ require __DIR__ . '/smoke_restituzione_prima_lezione.php'; // prima della prima 
 require __DIR__ . '/smoke_conto_sotto_zero.php'; // conto sotto zero: solo un avviso dopo il salvataggio e in Bacheca, mai un blocco
 require __DIR__ . '/smoke_dettaglio_da_incassare.php'; // riepilogo di corsi ed eventi: il dettaglio di chi deve ancora pagare
 require __DIR__ . '/smoke_dettaglio_fondi.php'; // fondi: dettaglio fondo per fondo e spese che formano i totali
+require __DIR__ . '/smoke_regola_fondi.php'; // fondi: rimborso annullato riapre, evento eliminato libera il residuo, rimborso oltre l'accantonato
 require __DIR__ . '/smoke_rimborso_annullato.php'; // rimborso pagato con l'uscita annullata: torna «Approvato, da pagare»
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione

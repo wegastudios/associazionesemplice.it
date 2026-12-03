@@ -3199,6 +3199,16 @@
   "Per 1 incasso di un mese già cominciato viene registrata, a oggi, l'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents}, come storno sulla stessa voce dell'incasso. L'incasso resta in prima nota e il denaro va riconsegnato a chi l'ha versato." : "For 1 receipt of a month already started, a refund expense dated today is recorded for the part paid for lessons not held (cancelled ones included): {cents}, under «Restituzione quote». The receipt stays in the cash book and the money must be given back to whoever paid it.",
   "Per {n} incassi di mesi già cominciati viene registrata, a oggi, l'uscita di restituzione della parte versata per lezioni non tenute (comprese quelle annullate): {cents} in tutto, come storno sulla stessa voce dell'incasso. Gli incassi restano in prima nota e il denaro va riconsegnato a chi l'ha versato." : "For {n} receipts of months already started, a refund expense dated today is recorded for the part paid for lessons not held (cancelled ones included): {cents} in all, under «Restituzione quote». The receipts stay in the cash book and the money must be given back to whoever paid it.",
   "Per i pagamenti online ({cents}) il rimborso va fatto a mano dal pannello del fornitore." : "For online payments ({cents}) the refund must be made by hand from the provider's dashboard.",
-  "Per gli incassi annullati nessuna restituzione viene registrata e il denaro già incassato non viene restituito:" : "For the voided receipts no refund is recorded and the money already collected is not given back:"
+  "Per gli incassi annullati nessuna restituzione viene registrata e il denaro già incassato non viene restituito:" : "For the voided receipts no refund is recorded and the money already collected is not given back:",
+  "Liberati {cents} rimasti nel fondo per il rimborso del referente: tornano all'associazione." : "Released {cents} left in the coordinator's reimbursement fund: they go back to the association.",
+  "quanto resta nel fondo per il rimborso del referente (oggi {cents}) si libera e torna all'associazione; le quote degli incassi che si annullano smettono di contare da sole" : "what is left in the coordinator's reimbursement fund (today {cents}) is released and goes back to the association; the shares of the receipts being voided stop counting on their own",
+  "Rimborsi pagati oltre l'accantonato (fondi)" : "Reimbursements paid beyond the provision (funds)",
+  "Fondi sotto zero" : "Funds below zero",
+  "Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell'anno del pagamento («Rimborsi pagati oltre l'accantonato»). Con «Porta a zero» la differenza diventa invece un accantonamento della data che scegli e il fondo torna a zero." : "More was reimbursed or released than is still set aside, usually because a receipt was voided after the reimbursement. In the financial statement the excess already counts as an expense of the payment year («Reimbursements paid beyond the provision»). With «Bring to zero» the difference becomes a provision on the date you choose instead, and the fund goes back to zero.",
+  "Porta a zero" : "Bring to zero",
+  "(chiuso)" : "(closed)",
+  "fondo sotto zero" : "fund below zero",
+  "Il fondo non è sotto zero." : "The fund is not below zero.",
+  "Portato a zero: rimborsi o liberazioni oltre l'accantonato" : "Brought to zero: reimbursements or releases beyond the provision"
  }
 }

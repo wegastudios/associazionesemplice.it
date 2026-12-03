@@ -120,6 +120,32 @@ final class AccountsPage {
 		echo '</details></div>';
 	}
 
+	/** Fondi sotto zero, aperti o chiusi: rimborsi o liberazioni oltre l'accantonato (per esempio dopo l'annullo di un incasso). «Porta a zero» lo sistema a mano. */
+	private static function funds_below_zero( string $back, string $today ): void {
+		if ( ! method_exists( Plugin::funds(), 'bring_to_zero' ) ) {
+			return;
+		}
+		$neg = array_filter(
+			Plugin::funds()->all( true ),
+			function ( $f ) {
+				return (int) $f['balance'] < 0;
+			}
+		);
+		if ( ! $neg ) {
+			return;
+		}
+		echo '<h2>Fondi sotto zero</h2><p class="description">Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell\'anno del pagamento («Rimborsi pagati oltre l\'accantonato»). Con «Porta a zero» la differenza diventa invece un accantonamento della data che scegli e il fondo torna a zero.</p><div class="asem-grid">';
+		foreach ( $neg as $f ) {
+			echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . ( null !== $f['closed_at'] ? ' <span class="description">(chiuso)</span>' : '' ) . '</h2><p class="asem-big">' . Ui::money( (int) $f['balance'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			self::fund_entries( $f );
+			Ui::form_open( 'asem_fund_bring_to_zero', $back );
+			echo Ui::hidden( 'id', $f['id'] ) . '<p>Data <input type="date" name="date" value="' . esc_attr( $today ) . '" required> <button class="button" onclick="return confirm(\'Contare la differenza come accantonamento e portare il fondo a zero?\')">Porta a zero</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			Ui::form_close();
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+
 	public static function render(): void {
 		$back  = Ui::url( 'asem-accounts' );
 		$today = current_time( 'Y-m-d' );
@@ -156,6 +182,7 @@ final class AccountsPage {
 			echo '<p>Nessun fondo aperto. Si creano da soli quando incassi un corso o un evento con una parte per il rimborso (si imposta nella scheda dell\'attività), oppure a mano con "Nuovo fondo" qui sotto.</p>';
 		}
 
+		self::funds_below_zero( $back, $today );
 		ReportsPage::funds_by_year();
 		WatchPage::funds_lists(); // spese documentate non rimborsate e fondi non documentati (Pro Fiscale)
 

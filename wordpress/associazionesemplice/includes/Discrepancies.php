@@ -20,6 +20,7 @@ final class Discrepancies {
 		'alert'             => 'sbilancio di fine anno oltre le soglie',
 		'budget'            => 'voce fuori preventivo',
 		'uncategorized'     => 'movimento senza una voce precisa',
+		'fund_below_zero'   => 'fondo sotto zero',
 	);
 
 	private static function db(): \wpdb {
@@ -82,6 +83,11 @@ final class Discrepancies {
 		if ( (int) $s['year'] === $year ) {
 			foreach ( $s['alerts'] as $a ) {
 				$add( 'alert', $a['kind'], (int) $a['gap'], BalanceWatchRules::title( $a['kind'] ), Admin\Ui::url( 'asem-watch' ) );
+			}
+			foreach ( Plugin::funds()->all( true ) as $f ) { // rimborsi o liberazioni oltre l'accantonato: si sistema con «Porta a zero» (stato di oggi, solo nell'anno in corso)
+				if ( (int) $f['balance'] < 0 ) {
+					$add( 'fund_below_zero', $f['id'], -(int) $f['balance'], (string) $f['name'], $accounts );
+				}
 			}
 		}
 		if ( Edition::has( 'budget' ) ) {
