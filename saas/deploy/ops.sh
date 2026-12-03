@@ -1164,14 +1164,17 @@ case "$ACTION" in
   prova-fatture)
     # Solo produzione, su ordine del titolare (3/12/2026, «fai la prova fatture»): una fattura inventata dell'associazione
     # di prova (prova-non-cliente) passa dal ponte del portale (simulato) fino all'esito. Fattura elettronica e ponte del
-    # portale restano accesi solo per la durata del comando: all'uscita, anche in caso di errore, si rimettono spenti
-    # (SAAS_EINVOICE=false, SAAS_EINVOICE_BRIDGE=fake). Nessun'altra associazione ha il pacchetto, quindi nessuna la vede.
+    # portale restano accesi solo per la durata del comando, e il pacchetto Fattura elettronica (saas:org:prova-fatture,
+    # solo prova-non-cliente, sì del titolare dello stesso giorno) c'è solo per quella durata: all'uscita, anche in caso
+    # di errore, si toglie il pacchetto e si rimettono spenti SAAS_EINVOICE=false e SAAS_EINVOICE_BRIDGE=fake.
     [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
     einvoice_off() {
+      (cd "$BASE/current" && "$PHP" artisan saas:org:prova-fatture --togli) || echo "prova-fatture: pacchetto NON tolto, va tolto a mano." >&2
       set_var SAAS_EINVOICE false; set_var SAAS_EINVOICE_BRIDGE fake; refresh
       echo "prova-fatture: rimesse spente. SAAS_EINVOICE: $(onoff "$(get SAAS_EINVOICE)"), ponte: $(get SAAS_EINVOICE_BRIDGE)"
     }
     trap einvoice_off EXIT
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-fatture) || { echo "prova-fatture: pacchetto non dato, mi fermo." >&2; exit 1; }
     set_var SAAS_EINVOICE true; set_var SAAS_EINVOICE_BRIDGE portal; refresh
     (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
       || echo "prova-fatture: esito negativo (vedi sopra)."
