@@ -59,7 +59,7 @@ final class TrialFeatureCommand extends Command
                     'action' => 'org_features.changed',
                     'subject' => $org->id,
                     'details' => json_encode([
-                        'feature' => $feature->value, 'before' => $old?->value ?? 'global', 'after' => $new?->value ?? 'global',
+                        'feature' => $feature->value, 'before' => $old->value ?? 'global', 'after' => $new->value ?? 'global',
                         'slug' => TrialMemberAreaCommand::SLUG,
                     ], JSON_THROW_ON_ERROR),
                     'ip' => null,
