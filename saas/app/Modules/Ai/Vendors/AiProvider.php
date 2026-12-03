@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Ai\Vendors;
 
 use RuntimeException;
+use SensitiveParameter;
 
 /** Un fornitore di AI raggiungibile con la chiave dell'associazione. Nessun prezzo, nessun costo nostro. */
 interface AiProvider
@@ -25,7 +26,7 @@ interface AiProvider
      *
      * @throws RuntimeException con un messaggio leggibile (mai la chiave né il corpo della risposta)
      */
-    public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string;
+    public function complete(#[SensitiveParameter] string $apiKey, string $model, string $system, string $user, bool $json = true): string;
 
     /**
      * L'elenco dei modelli che il fornitore offre a questa chiave (identificativi, non ancora filtrati).
@@ -34,5 +35,5 @@ interface AiProvider
      *
      * @throws RuntimeException con un messaggio leggibile, anche se il formato della risposta non è quello atteso
      */
-    public function listModels(string $apiKey): array;
+    public function listModels(#[SensitiveParameter] string $apiKey): array;
 }

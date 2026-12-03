@@ -6,12 +6,13 @@ use App\Modules\Ai\Http\Controllers\AiKeysController;
 use App\Modules\Ai\Http\Controllers\QuestionsController;
 use Illuminate\Support\Facades\Route;
 
-// AI con la propria chiave (pacchetto gratuito «ai_byok»): fornitore, modello e chiave per tutte le funzioni AI.
+// AI con la propria chiave (pacchetto gratuito «ai_byok»): fornitore, modello e chiave per tutte le funzioni AI. Salvare e
+// togliere la chiave chiedono la password, come per i pagamenti (scelta del titolare del 3/12/2026).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:ai_byok', 'can:org.settings'])->prefix('gestionale')->group(static function (): void {
     Route::get('/ai', [AiKeysController::class, 'index'])->name('ai.keys');
-    Route::put('/ai', [AiKeysController::class, 'save'])->name('ai.keys.save');
+    Route::put('/ai', [AiKeysController::class, 'save'])->middleware('password.confirm')->name('ai.keys.save');
     Route::post('/ai/prova', [AiKeysController::class, 'check'])->name('ai.keys.check');
-    Route::delete('/ai', [AiKeysController::class, 'clear'])->name('ai.keys.clear');
+    Route::delete('/ai', [AiKeysController::class, 'clear'])->middleware('password.confirm')->name('ai.keys.clear');
 });
 
 // Domande sui dati (funzione «ai_questions»): ognuno vede solo le metriche dei suoi permessi e solo la sua cronologia.

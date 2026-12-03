@@ -8,6 +8,7 @@ use App\Modules\Ai\Services\ModelCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 final class AnthropicProvider implements AiProvider
 {
@@ -27,7 +28,7 @@ final class AnthropicProvider implements AiProvider
         return ModelCatalog::recommended(self::id());
     }
 
-    public function listModels(string $apiKey): array
+    public function listModels(#[SensitiveParameter] string $apiKey): array
     {
         try {
             $r = Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->acceptJson()->timeout(20)->get('https://api.anthropic.com/v1/models', ['limit' => 100]);
@@ -39,7 +40,7 @@ final class AnthropicProvider implements AiProvider
         return Failures::ids($r->json('data'), 'id');
     }
 
-    public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string
+    public function complete(#[SensitiveParameter] string $apiKey, string $model, string $system, string $user, bool $json = true): string
     {
         try {
             $r = Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->acceptJson()->timeout(120)

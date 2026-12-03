@@ -8,6 +8,7 @@ use App\Modules\Ai\Services\ModelCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 final class OpenAiProvider extends ChatCompletionsProvider implements ImageProvider
 {
@@ -37,7 +38,7 @@ final class OpenAiProvider extends ChatCompletionsProvider implements ImageProvi
         return 'https://api.openai.com/v1/models';
     }
 
-    public function generateImage(string $apiKey, string $model, string $prompt): array
+    public function generateImage(#[SensitiveParameter] string $apiKey, string $model, string $prompt): array
     {
         try {
             $r = Http::withToken($apiKey)->acceptJson()->timeout(180)->post('https://api.openai.com/v1/images/generations', ['model' => $model, 'prompt' => $prompt, 'size' => '1024x1024', 'n' => 1]);
