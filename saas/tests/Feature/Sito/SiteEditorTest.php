@@ -100,3 +100,30 @@ it('l\'anteprima arriva in una cornice isolata', function (): void {
         ->assertSee('Sostienici', false);
     $this->actingAs($this->anna)->get("/gestionale/sito/$id/anteprima?pagina=non-esiste")->assertNotFound();
 });
+
+it('salva le risposte del questionario (solo le domande del profilo) e riscrive il sito', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/sito', ['label' => 'Q', 'profile' => 'asd', 'subdomain' => 'alfa-questionario']);
+    $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
+
+    $this->actingAs($this->anna)->put("/gestionale/sito/$id/questionario", ['brief' => [
+        'slogan' => '  Si gioca insieme  ', 'discipline' => 'Minivolley', 'servizi' => 'non è di questo profilo', 'storia' => '   ', 'altro' => 'x',
+    ]])->assertRedirect();
+    $brief = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($id)->brief);
+    expect($brief)->toBe(['slogan' => 'Si gioca insieme', 'discipline' => 'Minivolley']);
+
+    $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page
+        ->where('brief.slogan', 'Si gioca insieme')->where('remaining', 20)->where('ownKey', false)->has('questions', 7));
+
+    $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera", ['instruction' => 'Più giovane'])->assertRedirect()->assertSessionHasNoErrors();
+    $tagline = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($id)->draft_spec['site']['tagline'] ?? null);
+    expect($tagline)->toBe('Si gioca insieme');
+    $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page->where('remaining', 19));
+});
+
+it('senza rigenerazioni rimaste mostra l\'errore sul pulsante', function (): void {
+    config(['saas.site.ai_monthly' => 0]);
+    $this->actingAs($this->anna)->post('/gestionale/sito', ['label' => 'Q', 'profile' => 'aps', 'subdomain' => 'alfa-senza-crediti']);
+    $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
+
+    $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera")->assertSessionHasErrors('regenerate');
+});

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Http\Controllers;
 
+use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Services\AiQuota;
+use App\Modules\Sito\Services\Questionnaire;
+use App\Modules\Sito\Services\SiteComposer;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
@@ -25,6 +29,9 @@ final readonly class SitesController
     public function __construct(
         private SiteService $sites,
         private SiteEditor $editor,
+        private SiteComposer $composer,
+        private AiQuota $quota,
+        private TextGeneration $ai,
         private CurrentOperator $operator,
         private OrgContext $context,
     ) {}
@@ -70,7 +77,37 @@ final readonly class SitesController
         return Inertia::render('Sito/Editor', [
             'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status],
             'pages' => $this->editor->editable($spec),
+            'questions' => Questionnaire::questions(Profile::from($model->profile)),
+            'brief' => (object) $model->brief,
+            'remaining' => $this->quota->remaining(),
+            'ownKey' => $this->ai->available(),
         ]);
+    }
+
+    public function setBrief(Request $request, string $site): RedirectResponse
+    {
+        $model = Site::query()->findOrFail($site);
+        $answers = $request->input('brief');
+        $model->brief = Questionnaire::clean(Profile::from($model->profile), is_array($answers) ? $answers : []);
+        $model->save();
+
+        return back();
+    }
+
+    /** Fa riscrivere la bozza all'AI con le risposte del questionario e, se c'è, un'indicazione in parole. */
+    public function regenerate(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['instruction' => ['nullable', 'string', 'max:1000']]);
+        $model = Site::query()->findOrFail($site);
+        $given = $request->input('instruction');
+        $instruction = is_string($given) ? trim($given) : '';
+        try {
+            $this->composer->regenerate($model, $this->orgName(), $model->brief, $instruction !== '' ? $instruction : null);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['regenerate' => $e->getMessage()]);
+        }
+
+        return back();
     }
 
     public function setText(Request $request, string $site): RedirectResponse
