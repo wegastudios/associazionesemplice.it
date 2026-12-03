@@ -287,18 +287,22 @@ final class App {
 			}
 			View::render( 'buy', array( 'cust' => $cust,
 				'plan' => $plan, 'period' => $period, 'price' => $price, 'label' => Config::get( 'plans.' . $plan . '.label' ),
-				'methods' => $this->billing->methods( $price ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
+				'methods' => $this->billing->methods( $price, false ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
 			) );
 		} elseif ( ! $get && '/acquista' === $path ) {
 			$this->formLimit();
 			list( $provider, $mode ) = array_pad( explode( ':', (string) $this->in( 'method' ), 2 ), 2, '' );
+			// Solo con rinnovo automatico (3/12/2026): il rinnovo si disdice dopo, dall'area riservata.
+			if ( 'recurring' !== $mode ) {
+				throw new UserError( 'Si acquista solo con rinnovo automatico: puoi disdirlo in ogni momento dall\'area riservata.' );
+			}
 			// Si compra solo da registrati e con i dati di fattura completi: l'email è quella dell'account.
 			$cid  = $this->customerId();
 			$cust = $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( $cid ) ) ?: array();
 			if ( ! Registration::billingComplete( $cust ) ) {
 				throw new UserError( 'Prima di pagare completa i dati di fatturazione del tuo account.' );
 			}
-			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, (string) $this->in( 'promo' ) );
+			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, '' ); // il codice sconto valeva solo col pagamento singolo: non si chiede più
 			header( 'Location: ' . $url, true, 303 );
 		} elseif ( $get && '/paypal/ritorno' === $path ) {
 			$this->paypalReturn( (string) ( $_GET['token'] ?? '' ) );
