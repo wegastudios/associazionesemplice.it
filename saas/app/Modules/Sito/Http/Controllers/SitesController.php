@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\AiQuota;
+use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteComposer;
 use App\Modules\Sito\Services\SiteEditor;
@@ -31,6 +32,7 @@ final readonly class SitesController
         private SiteEditor $editor,
         private SiteComposer $composer,
         private AiQuota $quota,
+        private PublishService $publisher,
         private TextGeneration $ai,
         private CurrentOperator $operator,
         private OrgContext $context,
@@ -80,6 +82,7 @@ final readonly class SitesController
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
             'remaining' => $this->quota->remaining(),
+            'versions' => $this->publisher->versions($model),
             'ownKey' => $this->ai->available(),
         ]);
     }
@@ -134,6 +137,38 @@ final readonly class SitesController
             $this->editor->setLocked(Site::query()->findOrFail($site), $this->orgName(), Input::string($data, 'page'), Input::string($data, 'section'), Input::bool($data, 'locked', false));
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['section' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    public function publish(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['note' => ['nullable', 'string', 'max:255']]);
+        $note = $request->input('note');
+        try {
+            $this->publisher->publish(Site::query()->findOrFail($site), $this->orgName(), is_string($note) && trim($note) !== '' ? $note : null, $this->operator->get()?->userId);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['publish' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    public function unpublish(string $site): RedirectResponse
+    {
+        $this->publisher->unpublish(Site::query()->findOrFail($site));
+
+        return back();
+    }
+
+    /** Riporta in bozza una vecchia versione; per metterla in linea si pubblica di nuovo. */
+    public function restore(string $site, string $version): RedirectResponse
+    {
+        try {
+            $this->publisher->restore(Site::query()->findOrFail($site), $version);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['publish' => $e->getMessage()]);
         }
 
         return back();

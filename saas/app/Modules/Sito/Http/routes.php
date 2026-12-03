@@ -15,4 +15,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/blocco', [SitesController::class, 'setLocked'])->whereUuid('site')->name('site.lock');
     Route::put('/sito/{site}/questionario', [SitesController::class, 'setBrief'])->whereUuid('site')->name('site.brief');
     Route::post('/sito/{site}/rigenera', [SitesController::class, 'regenerate'])->whereUuid('site')->name('site.regenerate');
+    Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');
+    Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
+    Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });

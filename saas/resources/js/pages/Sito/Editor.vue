@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -45,6 +45,15 @@ const regenerate = () => {
         onError: () => { busy.value = false; },
     });
 };
+const note = ref('');
+const pubError = ref('');
+const put = (url, data = {}) => {
+    pubError.value = '';
+    router.put(url, data, { preserveScroll: true, onError: (e) => { pubError.value = e.publish ?? 'Operazione non riuscita.'; } });
+};
+const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
+const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
+const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
 const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.site.id}/blocco`, { page, section, locked }, {
     preserveScroll: true,
 });
@@ -64,6 +73,26 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
         <nav class="mb-4 flex flex-wrap gap-2" aria-label="Pagine del sito">
             <button v-for="p in pages" :key="p.page" type="button" class="btn" :class="p.page === current ? 'btn-primary' : 'btn-secondary'" @click="current = p.page">{{ p.title }}</button>
         </nav>
+
+        <section class="card mb-4 space-y-3 p-4">
+            <h2 class="font-semibold">Pubblicazione</h2>
+            <p class="text-sm text-muted">
+                Stato: <strong>{{ { draft: 'solo bozza', published: 'in linea', offline: 'ritirato' }[site.status] }}</strong>.
+                Pubblicando salvi una copia numerata della bozza: eventi e corsi si aggiornano da soli.
+            </p>
+            <div class="flex flex-wrap items-end gap-2">
+                <input v-model="note" class="field max-w-sm" type="text" maxlength="255" placeholder="Nota sulla versione (facoltativa)" aria-label="Nota sulla versione" />
+                <button type="button" class="btn btn-primary" @click="publish">Pubblica</button>
+                <button v-if="site.status === 'published'" type="button" class="btn btn-secondary" @click="unpublish">Ritira dal pubblico</button>
+            </div>
+            <p v-if="pubError" class="text-sm font-semibold text-danger" role="alert">{{ pubError }}</p>
+            <ul v-if="versions.length" class="divide-y divide-line text-sm">
+                <li v-for="v in versions" :key="v.id" class="flex items-center justify-between gap-3 py-2">
+                    <span>Versione {{ v.number }}<span v-if="v.live" class="ml-2 font-semibold">(in linea)</span><span v-if="v.note" class="text-muted"> — {{ v.note }}</span></span>
+                    <button type="button" class="btn btn-secondary" @click="restore(v.id)">Riporta in bozza</button>
+                </li>
+            </ul>
+        </section>
 
         <details class="card mb-4 p-4">
             <summary class="cursor-pointer font-semibold">Fai scrivere il sito all’AI</summary>
