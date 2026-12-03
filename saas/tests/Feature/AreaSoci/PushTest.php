@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
+use App\Modules\AreaSoci\Models\PushSubscription;
+use App\Modules\AreaSoci\Push\MemberPush;
+use App\Modules\AreaSoci\Push\WebPushCrypto;
+use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Soci\Contracts\PersonDeleted;
+use App\Modules\Soci\Models\Person;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
+
+// Notifiche push dell'area soci: spente di default, chiavi cifrate, dispositivi per socio. Servizio di push simulato (nessuna rete). Dati inventati.
+
+beforeEach(function (): void {
+    app()->instance(Entitlements::class, new class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null);
+        }
+    });
+    $this->org = $this->createOrg('Circolo Zeta');
+    $this->host = 'http://'.$this->org->slug.'.associazionesemplice.it';
+    $this->owner = $this->createUser('own@example.com', twoFactor: true);
+    $this->addOperator($this->org, $this->owner, OrgRole::Owner);
+    $this->anna = $this->orgContext()->run($this->org->id, fn () => Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com']));
+});
+
+function pshFake(array $stubs): void
+{
+    Http::swap(new Factory);
+    Http::preventStrayRequests();
+    Http::fake($stubs);
+}
+
+function pshCookie(object $test): string
+{
+    $link = (string) $test->actingAs($test->owner)->withSession(['auth.password_confirmed_at' => time()])->postJson("/gestionale/soci/{$test->anna->id}/area-soci/link")->json('link');
+    $path = substr($link, strlen(StaffLinkController::baseUrl($test->org->slug)));
+
+    return (string) $test->post($test->host.$path)->getCookie('as_socio', false)?->getValue();
+}
+
+function pshTurnOn(object $test): void
+{
+    $test->actingAs($test->owner)->put('/gestionale/area-soci/app', ['enabled' => true, 'push' => true])->assertSessionHas('status');
+}
+
+/** @return array{endpoint: string, p256dh: string, auth: string} un dispositivo finto con chiavi vere */
+function pshDevice(string $name = 'a'): array
+{
+    $k = WebPushCrypto::newKeypair();
+
+    return ['endpoint' => 'https://fcm.googleapis.com/fcm/send/'.$name, 'p256dh' => WebPushCrypto::b64u($k['public']), 'auth' => WebPushCrypto::b64u(random_bytes(16))];
+}
+
+it('è spenta di default: nessuna chiave, nessun dispositivo, le rotte non esistono', function (): void {
+    $cookie = pshCookie($this);
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area')->assertInertia(fn (Assert $page) => $page->where('member.push', null));
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice())->assertNotFound();
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche/prova')->assertNotFound();
+    // L'app accesa ma le notifiche no: restano spente.
+    $this->actingAs($this->owner)->put('/gestionale/area-soci/app', ['enabled' => true, 'push' => false])->assertSessionHas('status');
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area')->assertInertia(fn (Assert $page) => $page->where('member.push', null));
+    $this->orgContext()->run($this->org->id, fn () => expect(DB::table('app.push_keys')->count())->toBe(0));
+    // Le notifiche non vanno accese senza l'app.
+    $this->actingAs($this->owner)->put('/gestionale/area-soci/app', ['enabled' => false, 'push' => true])->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, fn () => expect(app(MemberPush::class)->enabled())->toBeFalse());
+});
+
+it('accese: chiave pubblica al browser, privata cifrata e mai in chiaro nel database', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area')->assertInertia(fn (Assert $p) => $p->where('member.push.devices', 0)->has('member.push.key'));
+    $key = $this->orgContext()->run($this->org->id, fn () => (string) DB::table('app.push_keys')->value('public_key'));
+    expect(strlen(WebPushCrypto::unb64u($key)))->toBe(65);
+
+    $this->orgContext()->run($this->org->id, function () use ($key): void {
+        $raw = (string) json_encode(DB::table('app.push_keys')->get());
+        expect(DB::table('app.push_keys')->count())->toBe(1)->and($raw)->toContain($key)->and($raw)->not->toContain('PRIVATE KEY')->and($raw)->not->toContain(base64_encode('PRIVATE KEY'));
+        // Alla seconda visita la chiave è la stessa.
+        expect(app(MemberPush::class)->publicKey())->toBe($key);
+    });
+});
+
+it('il socio attiva e toglie i dispositivi: indirizzo e chiavi cifrati, uno stesso dispositivo non si raddoppia, massimo dieci', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $a = pshDevice('aaa');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $a)->assertSessionHas('status');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $a)->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, function () use ($a): void {
+        $raw = (string) json_encode(DB::table('app.push_subscriptions')->get());
+        expect(PushSubscription::query()->count())->toBe(1)->and($raw)->not->toContain('fcm.googleapis.com')->and($raw)->not->toContain($a['auth'])
+            ->and(PushSubscription::query()->sole()->sub)->toBe($a);
+    });
+
+    // Indirizzi non riconosciuti e chiavi sbagliate si rifiutano.
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', ['endpoint' => 'https://evil.example.com/x'] + $a)->assertSessionHasErrors('push');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', ['p256dh' => 'AAAA'] + $a)->assertSessionHasErrors('push');
+
+    for ($i = 1; $i < 10; $i++) {
+        $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('d'.$i))->assertSessionHas('status');
+    }
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('undicesimo'))->assertSessionHasErrors('push');
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(10));
+
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche/togli', ['endpoint' => $a['endpoint']])->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(9));
+});
+
+it('invia con cifratura e firma VAPID, toglie i dispositivi che non esistono più e dopo cinque errori', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $ok = pshDevice('ok');
+    $gone = pshDevice('gone');
+    $bad = pshDevice('bad');
+    foreach ([$ok, $gone, $bad] as $d) {
+        $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $d)->assertSessionHas('status');
+    }
+    pshFake(['https://fcm.googleapis.com/fcm/send/ok' => Http::response('', 201), 'https://fcm.googleapis.com/fcm/send/gone' => Http::response('', 410), 'https://fcm.googleapis.com/fcm/send/bad' => Http::response('', 500)]);
+
+    $sent = $this->orgContext()->run($this->org->id, fn () => app(MemberPush::class)->notify([$this->anna->id], 'Circolo Zeta', '<b>Nuovo</b> evento sabato', '/area/eventi'));
+    expect($sent)->toBe(1);
+    $request = null;
+    foreach (Http::recorded() as [$r]) {
+        if (str_ends_with($r->url(), '/ok')) {
+            $request = $r;
+        }
+    }
+    expect($request->header('Content-Encoding')[0])->toBe('aes128gcm')->and($request->header('Authorization')[0])->toStartWith('vapid t=')->toContain(', k=')
+        ->and(strlen($request->body()))->toBeGreaterThan(86);
+    $this->orgContext()->run($this->org->id, function () use ($gone, $bad): void {
+        $left = PushSubscription::query()->get();
+        expect($left->count())->toBe(2)->and($left->pluck('endpoint_hash')->all())->not->toContain(hash('sha256', $gone['endpoint']))
+            ->and($left->firstWhere('endpoint_hash', hash('sha256', $bad['endpoint']))->failures)->toBe(1);
+    });
+    for ($i = 0; $i < 4; $i++) {
+        $this->orgContext()->run($this->org->id, fn () => app(MemberPush::class)->notify([$this->anna->id], 'Circolo Zeta', 'Ancora'));
+    }
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(1));
+});
+
+it('la prova arriva a chi è entrato e un invio senza dispositivi non fa nulla', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    pshFake(['https://fcm.googleapis.com/fcm/send/prova' => Http::response('', 201)]);
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche/prova')->assertSessionHasErrors('push');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('prova'))->assertSessionHas('status');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche/prova')->assertSessionHas('status');
+    expect(Http::recorded())->toHaveCount(1);
+});
+
+it('rifare le chiavi chiede la password e toglie i dispositivi; eliminare la persona toglie i suoi', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('x'))->assertSessionHas('status');
+    $before = $this->orgContext()->run($this->org->id, fn () => (string) DB::table('app.push_keys')->value('public_key'));
+
+    $op = $this->createUser('seg@example.com', twoFactor: true);
+    $this->addOperator($this->org, $op, OrgRole::Operator);
+    $this->actingAs($op)->withSession(['auth.password_confirmed_at' => time()])->delete('/gestionale/area-soci/app/chiavi')->assertForbidden();
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => 0])->delete('/gestionale/area-soci/app/chiavi');
+    $this->orgContext()->run($this->org->id, fn () => expect((string) DB::table('app.push_keys')->value('public_key'))->toBe($before)->and(PushSubscription::query()->count())->toBe(1));
+
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->delete('/gestionale/area-soci/app/chiavi')->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, fn () => expect(DB::table('app.push_keys')->count())->toBe(0)->and(PushSubscription::query()->count())->toBe(0));
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(MemberPush::class)->subscribe($this->anna->id, pshDevice('y'));
+        expect(PushSubscription::query()->count())->toBe(1);
+        event(new PersonDeleted($this->anna->id, 'Anna Verdi'));
+        expect(PushSubscription::query()->count())->toBe(0);
+    });
+});

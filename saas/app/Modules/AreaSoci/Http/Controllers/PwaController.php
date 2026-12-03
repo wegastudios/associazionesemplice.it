@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Http\Controllers;
 
+use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Pwa\AreaApp;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,7 @@ use Illuminate\Http\Response;
 /** App installabile dell'area soci: i tre file (manifest, service worker, pagina offline) e l'interruttore del gestionale. */
 final readonly class PwaController
 {
-    public function __construct(private AreaApp $app) {}
+    public function __construct(private AreaApp $app, private MemberPush $push) {}
 
     public function manifest(Request $request): Response
     {
@@ -44,10 +45,18 @@ final readonly class PwaController
     /** Dal gestionale: accende o spegne l'app e ne sceglie il nome. */
     public function update(Request $request): RedirectResponse
     {
-        $data = Input::of($request->validate(['enabled' => ['boolean'], 'name' => ['nullable', 'string', 'max:45'], 'short_name' => ['nullable', 'string', 'max:12']]));
-        $this->app->save(Input::bool($data, 'enabled', false), Input::optionalString($data, 'name'), Input::optionalString($data, 'short_name'));
+        $data = Input::of($request->validate(['enabled' => ['boolean'], 'push' => ['boolean'], 'name' => ['nullable', 'string', 'max:45'], 'short_name' => ['nullable', 'string', 'max:12']]));
+        $this->app->save(Input::bool($data, 'enabled', false), Input::optionalString($data, 'name'), Input::optionalString($data, 'short_name'), Input::bool($data, 'push', false));
 
         return back()->with('status', 'App dei soci salvata.');
+    }
+
+    /** Nuove chiavi per le notifiche: i dispositivi attivi smettono di riceverle e i soci le riattivano. Chiede la password. */
+    public function resetKeys(): RedirectResponse
+    {
+        $this->push->resetKeys();
+
+        return back()->with('status', 'Chiavi delle notifiche rifatte: i soci devono riattivare le notifiche sul loro telefono.');
     }
 
     private function org(Request $request): string

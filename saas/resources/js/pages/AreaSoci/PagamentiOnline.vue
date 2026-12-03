@@ -19,7 +19,9 @@ const form = useForm({
 const satispayToken = ref('');
 const connectSatispay = () => router.post('/gestionale/pagamenti-online/satispay/collega', { token: satispayToken.value, live: form.satispay_live }, { preserveScroll: true, onSuccess: () => { satispayToken.value = ''; } });
 const give = useForm({ checkout: props.donations.checkout, deductible: props.donations.deductible, invite_event: props.donations.invite_event, invite_confirm: props.donations.invite_confirm, invite_area: props.donations.invite_area, invite_email: props.donations.invite_email, amount: props.donations.amount });
-const appForm = useForm({ enabled: props.app.enabled, name: props.app.name, short_name: props.app.short_name });
+const appForm = useForm({ enabled: props.app.enabled, push: props.app.push, name: props.app.name, short_name: props.app.short_name });
+const resetPushKeys = () => window.confirm('Rifare le chiavi? I dispositivi dei soci smettono di ricevere le notifiche finché non le riattivano.')
+    && router.delete('/gestionale/area-soci/app/chiavi', { preserveScroll: true });
 const saveApp = () => appForm.put('/gestionale/area-soci/app', { preserveScroll: true });
 const saveGive = () => give.put('/gestionale/pagamenti-online/donazioni', { preserveScroll: true });
 const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key', 'forget') });
@@ -154,9 +156,15 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
             <label class="flex items-start gap-2"><input v-model="appForm.enabled" type="checkbox" class="mt-1" />
                 <span>I soci possono installare l'area soci come app sul telefono
                     <span class="block text-muted">Spenta, non cambia nulla. Accesa, l'area soci propone l'installazione e mostra una pagina «Sei offline» senza connessione; le pagine con i dati personali non si salvano mai sul telefono.</span></span></label>
+            <label class="flex items-start gap-2"><input v-model="appForm.push" type="checkbox" class="mt-1" :disabled="!appForm.enabled" />
+                <span>Notifiche sul telefono dei soci
+                    <span class="block text-muted">Ogni socio le attiva dal suo profilo, su ogni dispositivo. Le email continuano a partire come sempre. Le chiavi si creano da sole e restano cifrate.</span></span></label>
             <label class="block max-w-sm space-y-1"><span class="font-semibold">Nome dell'app</span><input v-model="appForm.name" class="field" maxlength="45" placeholder="Il nome dell'associazione" /></label>
             <label class="block max-w-xs space-y-1"><span class="font-semibold">Nome corto (sotto l'icona)</span><input v-model="appForm.short_name" class="field" maxlength="12" /></label>
-            <button type="submit" class="btn btn-primary" :disabled="appForm.processing">Salva</button>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn btn-primary" :disabled="appForm.processing">Salva</button>
+                <button v-if="app.push" type="button" class="btn btn-ghost text-danger" @click="resetPushKeys">Rifai le chiavi delle notifiche</button>
+            </div>
         </form>
 
         <section class="card overflow-x-auto p-5" aria-labelledby="l">

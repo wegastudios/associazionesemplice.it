@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import PushNotifications from '../../components/PushNotifications.vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
 const props = defineProps({ card: Object, details: Object, member: Object, twoFactor: Object, bookableByOthers: { type: Boolean, default: true } });
@@ -116,6 +117,7 @@ const tfaError = computed(() => usePage().props.errors?.tfa ?? null);
                     <span class="block text-muted">Serve il tuo cognome e il numero di tessera. Ricevi un'email e puoi toglierti fino all'inizio dell'evento; il contributo è a carico di chi prenota. In un corso chi ti iscrive paga il primo mese, poi paghi tu; puoi ritirarti dalla tua area soci.</span></span>
             </label>
         </section>
+        <PushNotifications v-if="own && member.push" :push="member.push" />
         <section v-if="own" class="card p-4 sm:p-5 text-sm">
             <h2 class="mb-2 text-lg font-bold">Accessi</h2>
             <p class="mb-3 text-muted">Hai perso il telefono o hai usato un computer non tuo? Esci da tutti i dispositivi.</p>

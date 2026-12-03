@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Pwa;
 
+use App\Modules\AreaSoci\Push\WebPushCrypto;
 use App\Modules\Core\Contracts\OrgSettings;
 
 /**
@@ -14,6 +15,8 @@ use App\Modules\Core\Contracts\OrgSettings;
 final readonly class AreaApp
 {
     public const ENABLED = 'area.pwa_enabled';
+
+    public const PUSH = 'area.push_enabled';
 
     public const NAME = 'area.pwa_name';
 
@@ -28,8 +31,20 @@ final readonly class AreaApp
         return $this->settings->get(self::ENABLED, false) === true;
     }
 
-    public function save(bool $enabled, ?string $name, ?string $shortName): void
+    /** Le notifiche push: spente di default, servono l'app accesa e openssl. */
+    public function pushEnabled(): bool
     {
+        return $this->enabled() && $this->settings->get(self::PUSH, false) === true && WebPushCrypto::supported();
+    }
+
+    public function pushSetting(): bool
+    {
+        return $this->settings->get(self::PUSH, false) === true;
+    }
+
+    public function save(bool $enabled, ?string $name, ?string $shortName, bool $push = false): void
+    {
+        $this->settings->set(self::PUSH, $enabled && $push);
         $this->settings->set(self::ENABLED, $enabled);
         $this->settings->set(self::NAME, $name === null || trim($name) === '' ? null : mb_substr(trim($name), 0, 45));
         $this->settings->set(self::SHORT_NAME, $shortName === null || trim($shortName) === '' ? null : mb_substr(trim($shortName), 0, 12));
@@ -102,6 +117,8 @@ const CACHE = 'area-app-%VER%';
 const OFFLINE = '/area/offline';
 const AREA_PATHS = ['/area', '/area/'];
 const ASSETS = '/build/assets/';
+const NAME = %NAME%;
+const ICON = '/assets/brand/icona-192.png';
 self.addEventListener('install', function (e) {
 	e.waitUntil(caches.open(CACHE).then(function (c) { return c.add(new Request(OFFLINE, { cache: 'reload' })); }).then(function () { return self.skipWaiting(); }));
 });
@@ -130,9 +147,30 @@ self.addEventListener('fetch', function (e) {
 		}));
 	}
 });
+self.addEventListener('push', function (e) {
+	var d = {};
+	try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+	e.waitUntil(self.registration.showNotification(d.title || NAME, { body: d.body || '', icon: d.icon || ICON, badge: d.icon || ICON, data: { url: d.url || '/area' } }));
+});
+self.addEventListener('notificationclick', function (e) {
+	e.notification.close();
+	var url = self.location.origin + '/area';
+	try {
+		var u = new URL((e.notification.data && e.notification.data.url) || '/area', self.location.origin);
+		/* solo indirizzi dell'area soci: un messaggio non può mandare altrove */
+		if (u.origin === self.location.origin && (u.pathname === '/area' || u.pathname.indexOf('/area/') === 0)) { url = u.href; }
+	} catch (err) {}
+	e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+		for (var i = 0; i < list.length; i++) { if (list[i].url === url && 'focus' in list[i]) { return list[i].focus(); } }
+		return self.clients.openWindow(url);
+	}));
+});
 JS;
 
-        return strtr($js, ['%VER%' => substr(hash('sha256', $this->name($org).'|1'), 0, 8)]);
+        return strtr($js, [
+            '%VER%' => substr(hash('sha256', $this->name($org).'|2'), 0, 8),
+            '%NAME%' => (string) json_encode($this->name($org), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
+        ]);
     }
 
     public function offlinePage(string $org): string
