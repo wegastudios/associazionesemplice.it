@@ -73,3 +73,16 @@ it('lo stato di scadenza: senza data in regola, in scadenza nel preavviso, scadu
         ->and(Expiry::status('2026-05-31', '2026-06-01'))->toBe(Expiry::EXPIRED)
         ->and(Expiry::itDate('2026-03-09'))->toBe('09/03/2026');
 });
+
+it('sesso e luogo di nascita si leggono dal codice fiscale, anche con l\'omocodia', function (): void {
+    expect(R::sexFromTaxCode('RSSMRA85T10A562S'))->toBe('M')->and(R::sexFromTaxCode('RSSMRA85T50A562S'))->toBe('F')
+        ->and(R::sexFromTaxCode('RSSMRA85T1LA56NS'))->toBe('M')->and(R::birthPlaceCode('RSSMRA85T1LA56NS'))->toBe('A562')
+        ->and(R::sexFromTaxCode('troppo corto'))->toBe('')->and(R::birthPlaceCode(''))->toBe('');
+});
+
+it('una riga del file per i portali ha le stesse colonne dell\'intestazione', function (): void {
+    $row = R::csvRow(['first_name' => 'Mario', 'last_name' => 'Rossi', 'tax_code' => 'rssmra85t10a562s', 'birth_date' => '1985-12-10', 'address' => ' Via Roma 1, 00100 Roma ',
+        'email' => 'm@example.com', 'phone' => '333'], 'Socio', ['discipline' => 'Yoga']);
+    expect($row)->toBe(['Mario', 'Rossi', 'RSSMRA85T10A562S', '10/12/1985', 'A562', 'M', 'Via Roma 1, 00100 Roma', 'm@example.com', '333', 'Socio', '', 'Yoga'])
+        ->and(count($row))->toBe(count(R::csvHeader()));
+});

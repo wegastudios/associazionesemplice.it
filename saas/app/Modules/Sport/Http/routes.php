@@ -36,6 +36,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::post('/sport/lavoro/compensi', [WorkController::class, 'storePayment'])->name('sport.work.payments.store');
         Route::post('/sport/lavoro/compensi/{payment}/togli', [WorkController::class, 'deletePayment'])->whereUuid('payment')->name('sport.work.payments.delete');
         Route::post('/sport/lavoro/altri-compensi', [WorkController::class, 'declareOther'])->name('sport.work.other');
+        Route::get('/sport/tessere/portali.csv', [AffiliationsController::class, 'portalCsv'])->name('sport.cards.portal');
         Route::post('/sport/tessere', [AffiliationsController::class, 'storeCard'])->name('sport.cards.store');
         Route::put('/sport/tessere/{card}', [AffiliationsController::class, 'updateCard'])->whereUuid('card')->name('sport.cards.update');
         Route::post('/sport/tessere/{card}/togli', [AffiliationsController::class, 'deleteCard'])->whereUuid('card')->name('sport.cards.delete');

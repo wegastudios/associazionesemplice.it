@@ -110,3 +110,9 @@ it('quando una persona è eliminata le sue tessere si cancellano', function (): 
         expect(app(AffiliationService::class)->cards())->toBe([]);
     });
 });
+
+it('il file per i portali degli enti ha una riga per tessera', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $this->person, 'body' => 'coni', 'season' => '2025/26', 'card_number' => 'T-1', 'card_type' => 'Socio ordinario', 'expires_on' => '2099-12-31'])->assertRedirect();
+    $csv = $this->actingAs($this->anna)->get('/gestionale/sport/tessere/portali.csv')->assertOk()->getContent();
+    expect($csv)->toContain('Codice fiscale')->toContain('Franca')->toContain('Fondatrice')->toContain('Socio ordinario');
+});

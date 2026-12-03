@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Sport\Http\Controllers;
 
 use App\Modules\Core\Contracts\Input;
+use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Sport\Rules\AffiliationRules;
 use App\Modules\Sport\Rules\Expiry;
 use App\Modules\Sport\Services\AffiliationService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -61,6 +63,15 @@ final readonly class AffiliationsController
 
             return back()->with('status', 'Affiliazione tolta.');
         });
+    }
+
+    /** File per i portali degli enti, con gli stessi filtri dell'elenco delle tessere. Contiene dati personali: solo a chi modifica le schede. */
+    public function portalCsv(Request $request): HttpResponse
+    {
+        $rows = $this->service->portalRows(['body' => $request->string('ente')->toString(), 'season' => $request->string('stagione')->toString(), 'status' => $request->string('stato')->toString()]);
+        $header = array_shift($rows) ?? [];
+
+        return response(Csv::build($header, $rows), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="tessere-per-i-portali.csv"']);
     }
 
     public function cards(Request $request): Response
