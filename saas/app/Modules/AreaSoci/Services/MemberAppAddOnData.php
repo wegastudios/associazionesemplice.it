@@ -6,6 +6,8 @@ namespace App\Modules\AreaSoci\Services;
 
 use App\Modules\AreaSoci\Models\PushKeys;
 use App\Modules\AreaSoci\Models\PushSubscription;
+use App\Modules\AreaSoci\Models\WalletSettings;
+use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\Feature;
@@ -17,7 +19,7 @@ use App\Modules\Core\Contracts\Feature;
  */
 final readonly class MemberAppAddOnData implements AddOnData
 {
-    public function __construct(private AuditLog $audit) {}
+    public function __construct(private AuditLog $audit, private MemberWallet $wallet) {}
 
     public function feature(): Feature
     {
@@ -26,7 +28,7 @@ final readonly class MemberAppAddOnData implements AddOnData
 
     public function count(): int
     {
-        return PushSubscription::query()->count() + PushKeys::query()->count();
+        return PushSubscription::query()->count() + PushKeys::query()->count() + WalletSettings::query()->count();
     }
 
     public function purge(): int
@@ -34,17 +36,24 @@ final readonly class MemberAppAddOnData implements AddOnData
         return $this->revokeNow();
     }
 
-    /** Cancella subito dispositivi e chiavi. Restituisce quante righe ha tolto. */
+    /**
+     * Cancella subito dispositivi, chiavi delle notifiche, certificati e chiavi del Wallet. Restituisce quante righe ha tolto.
+     * Le tessere già aggiunte ai telefoni non si possono revocare da qui: non teniamo l'elenco di quelle emesse né un servizio
+     * di aggiornamento verso Apple o Google; il codice QR resta quello firmato, che si verifica ogni volta.
+     */
     public function revokeNow(): int
     {
-        $n = PushSubscription::query()->count() + PushKeys::query()->count();
-        if ($n === 0) {
-            return 0;
+        $push = PushSubscription::query()->count() + PushKeys::query()->count();
+        $wallet = WalletSettings::query()->count();
+        if ($push > 0) {
+            PushSubscription::query()->delete();
+            PushKeys::query()->delete();
+            $this->audit->record('push.revoked_no_addon', 'app.push_keys', null, ['rows' => $push]);
         }
-        PushSubscription::query()->delete();
-        PushKeys::query()->delete();
-        $this->audit->record('push.revoked_no_addon', 'app.push_keys', null, ['rows' => $n]);
+        if ($wallet > 0) {
+            $this->wallet->clear();
+        }
 
-        return $n;
+        return $push + $wallet;
     }
 }

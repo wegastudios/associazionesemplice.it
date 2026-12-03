@@ -6,19 +6,23 @@ use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Models\PushKeys;
 use App\Modules\AreaSoci\Models\PushSubscription;
+use App\Modules\AreaSoci\Models\WalletSettings;
 use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Push\WebPushCrypto;
 use App\Modules\AreaSoci\Services\MemberAppAddOnData;
+use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\MenuLink;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\PersonDeletion;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Add-on «App dei soci» (member_app): PWA e notifiche push esistono solo con l'add-on; senza, dispositivi e chiavi si cancellano. Dati inventati.
@@ -171,3 +175,15 @@ function mapLinks(): array
 
     return $out;
 }
+
+it('togliendo l\'add-on si cancellano anche certificati e chiavi del Wallet e la funzione si spegne', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        WalletSettings::query()->create(['google_issuer' => '3388000000012345678', 'google_email' => 'wallet@progetto.iam.gserviceaccount.com', 'google_key' => 'chiave-finta']);
+        app(OrgSettings::class)->set(MemberWallet::ENABLED, true);
+        $data = app(MemberAppAddOnData::class);
+        expect($data->count())->toBe(1)->and(DB::selectOne("SELECT encode(google_key_enc, 'hex') AS h FROM app.wallet_settings")->h)->not->toContain(bin2hex('chiave-finta'));
+
+        expect($data->revokeNow())->toBe(1)->and(WalletSettings::query()->count())->toBe(0)->and(app(OrgSettings::class)->get(MemberWallet::ENABLED, false))->toBeFalse()
+            ->and($data->count())->toBe(0)->and($data->revokeNow())->toBe(0);
+    });
+});
