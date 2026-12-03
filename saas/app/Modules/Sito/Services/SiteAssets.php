@@ -42,8 +42,12 @@ final readonly class SiteAssets
         } catch (StorageFull $e) {
             throw new SiteError($e->getMessage());
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'sito');
-        if ($tmp === false || file_put_contents($tmp, $image['bytes']) === false) {
+        $dir = storage_path('app/tmp');
+        if (! is_dir($dir) && ! mkdir($dir, 0700, true) && ! is_dir($dir)) {
+            throw new SiteError('Non è stato possibile salvare l\'immagine.');
+        }
+        $tmp = $dir.'/sito-'.bin2hex(random_bytes(16));
+        if (file_put_contents($tmp, $image['bytes']) === false) {
             throw new SiteError('Non è stato possibile salvare l\'immagine.');
         }
         try {
