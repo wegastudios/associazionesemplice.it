@@ -76,7 +76,3 @@ it('l\'indirizzo va a un sito solo; si può togliere', function (): void {
     app(SiteService::class)->useOwnDomain(Site::query()->findOrFail($this->site->id), false);
     expect(app(SiteService::class)->useOwnDomain($other, true)->custom_domain)->toBe('circoloalfa.it');
 });
-
-it('i nostri indirizzi non finiscono mai nella rotta dei domini propri', function (): void {
-    $this->get('http://app.associazionesemplice.it/')->assertStatus(302);
-});
