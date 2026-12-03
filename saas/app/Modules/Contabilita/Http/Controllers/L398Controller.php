@@ -53,6 +53,9 @@ final readonly class L398Controller
             'proceeds' => Money::format($y['proceeds']),
             'cap' => Money::format(L398Rules::CAP),
             'counter' => $y['counter'],
+            'dismissed' => $y['dismissed'],
+            'warnFrom' => Money::format(L398Rules::WARN_FROM),
+            'fixedFrom' => Money::format(L398Rules::FIXED_FROM),
             'percent' => (int) floor(max(0, $y['proceeds']) * 100 / L398Rules::CAP),
             'endsFrom' => $y['ends_from'],
             'previous' => Money::format($y['previous']),
@@ -82,6 +85,12 @@ final readonly class L398Controller
         }
 
         return $this->attempt(fn () => $this->l398->saveCategories($kinds), 'Tipi di provento salvati.');
+    }
+
+    /** Chiude per l'anno l'avviso dei 300.000 € (non quello dei 380.000 €). */
+    public function dismiss(int $year): RedirectResponse
+    {
+        return $this->attempt(fn () => $this->l398->dismissWarning($year), 'Avviso chiuso per il '.$year.'.');
     }
 
     public function paid(Request $request, int $year, int $quarter): RedirectResponse

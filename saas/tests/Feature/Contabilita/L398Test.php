@@ -96,9 +96,20 @@ it('per qualunque ente con la partita IVA, spento di partenza; il contatore avvi
         $cash = Account::query()->where('type', 'cash')->sole()->id;
         $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
         app(Ledger::class)->recordIncome(new Income('2027-05-02', $cash, [new IncomeLine($donation, 44_000_000, 'Grande evento', null, 22)], receipt: false));
+        // 362.005,74 € al netto dell'IVA: oltre i 300.000 €, avviso chiudibile per l'anno.
         $y = $l398->year(2027);
-        expect($y['counter'])->toBe(L398Rules::NEAR)->and($y['crossed'])->toBeNull();
+        expect($y['counter'])->toBe(L398Rules::NEAR)->and($y['crossed'])->toBeNull()->and($y['dismissed'])->toBeFalse();
         expect(array_column($l398->alerts('2027-05-20'), 'kind'))->toContain('near');
+        $l398->dismissWarning(2027);
+        expect(array_column($l398->alerts('2027-05-20'), 'kind'))->not->toContain('near')
+            ->and($l398->dismissed(2027))->toBeTrue()->and($l398->dismissed(2028))->toBeFalse();
+
+        // Altri 20.000 € netti: oltre i 380.000 €, l'avviso torna e non si chiude.
+        app(Ledger::class)->recordIncome(new Income('2027-05-03', $cash, [new IncomeLine($donation, 2_440_000, 'Secondo evento', null, 22)], receipt: false));
+        $alerts = $l398->alerts('2027-05-20');
+        expect($l398->year(2027)['counter'])->toBe(L398Rules::CLOSE)
+            ->and(array_column($alerts, 'kind'))->toContain('close')
+            ->and(fn () => $l398->dismissWarning(2027))->toThrow(LedgerError::class, 'dai 380.000 €');
 
         expect(fn () => $l398->saveCategories(['00000000-0000-0000-0000-000000000000' => 'general']))->toThrow(LedgerError::class, 'non trovata')
             ->and(fn () => $l398->saveCategories([$donation => 'altro']))->toThrow(LedgerError::class, 'non valido');
@@ -119,6 +130,7 @@ it('le pagine: spente 404; accese mostrano il prospetto, salvano e scaricano il 
         ->where('proceeds', '1.350,00 €')->where('counter', 'ok')->where('canEdit', true));
 
     $this->actingAs($op)->put('/gestionale/legge-398/2027/1/versamento', ['paid_on' => '2027-05-14'])->assertSessionHas('success', 'Versamento registrato.');
+    $this->actingAs($op)->put('/gestionale/legge-398/2027/avviso')->assertSessionHas('error');
     $this->actingAs($op)->put('/gestionale/legge-398/opzione', ['since' => 'ieri'])->assertSessionHas('error');
 
     $csv = (string) $this->actingAs($op)->get('/gestionale/legge-398/2027/esporta')->assertOk()->getContent();
