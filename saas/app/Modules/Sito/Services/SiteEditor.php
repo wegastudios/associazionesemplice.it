@@ -103,6 +103,118 @@ final readonly class SiteEditor
     }
 
     /**
+     * I posti dove va un'immagine (apertura, testo e immagine, elementi di una galleria...), con quella scelta ora.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return list<array{page: string, section: string, label: string, path: string, asset: string|null}>
+     */
+    public function imageSlots(array $spec): array
+    {
+        $out = [];
+        foreach ($this->list($spec['pages'] ?? []) as $page) {
+            foreach ($this->list($page['sections'] ?? []) as $section) {
+                $type = SectionType::tryFrom(is_string($section['type'] ?? null) ? $section['type'] : '');
+                $props = is_array($section['props'] ?? null) ? $section['props'] : [];
+                if ($type === null) {
+                    continue;
+                }
+                foreach ($this->imagePaths($type->fields(), $props, '') as $slot) {
+                    $out[] = [
+                        'page' => is_string($page['slug'] ?? null) ? $page['slug'] : '', 'section' => is_string($section['id'] ?? null) ? $section['id'] : '',
+                        'label' => $this->label($type).($slot['path'] === 'image' ? '' : ' · '.$slot['path']), 'path' => $slot['path'], 'asset' => $slot['asset'],
+                    ];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Mette (o toglie, con $asset nullo) un'immagine in un posto della sezione: la sezione si blocca.
+     *
+     * @throws SiteError
+     */
+    public function setImage(Site $site, string $orgName, string $page, string $section, string $path, ?string $asset, string $alt = ''): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $at = $this->locate($spec, $page, $section);
+        $type = SectionType::tryFrom(is_string($at['sec']['type'] ?? null) ? $at['sec']['type'] : '');
+        if ($type === null || preg_match('/^(image|items\.\d{1,2}\.image)$/', $path) !== 1 || ! $this->isImagePath($type->fields(), $path)) {
+            throw new SiteError('Qui non si può mettere un\'immagine.');
+        }
+        $props = is_array($at['sec']['props'] ?? null) ? $at['sec']['props'] : [];
+        $parts = explode('.', $path);
+        $value = $asset === null ? null : ['asset' => $asset, 'alt' => mb_substr(trim($alt), 0, 200)];
+        if (count($parts) === 1) {
+            $this->putImage($props, $parts[0], $value);
+        } else {
+            $items = is_array($props['items'] ?? null) ? $props['items'] : [];
+            $i = (int) $parts[1];
+            if (! isset($items[$i]) || ! is_array($items[$i])) {
+                throw new SiteError('Posto non trovato.');
+            }
+            $this->putImage($items[$i], 'image', $value);
+            $props['items'] = $items;
+        }
+        $sec = $at['sec'];
+        $sec['props'] = $props;
+        $sec['locked'] = true;
+        $this->save($site, $this->replaceSection($spec, $at['p'], $at['s'], $sec));
+    }
+
+    /**
+     * @param  array<mixed>  $target
+     * @param  array<string, mixed>|null  $value
+     */
+    private function putImage(array &$target, string $key, ?array $value): void
+    {
+        if ($value === null) {
+            unset($target[$key]);
+        } else {
+            $target[$key] = $value;
+        }
+    }
+
+    /** @param  array<string, Field>  $fields */
+    private function isImagePath(array $fields, string $path): bool
+    {
+        $parts = explode('.', $path);
+        if (count($parts) === 1) {
+            return ($fields[$parts[0]] ?? null)?->kind === FieldKind::Image;
+        }
+
+        $items = $fields['items'] ?? null;
+
+        return $items !== null && $items->kind === FieldKind::Items && ($items->items['image'] ?? null)?->kind === FieldKind::Image;
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<mixed>  $props
+     * @return list<array{path: string, asset: string|null}>
+     */
+    private function imagePaths(array $fields, array $props, string $prefix): array
+    {
+        $out = [];
+        foreach ($fields as $name => $field) {
+            $value = $props[$name] ?? null;
+            if ($field->kind === FieldKind::Image) {
+                $asset = is_array($value) && is_string($value['asset'] ?? null) ? $value['asset'] : null;
+                $out[] = ['path' => $prefix.$name, 'asset' => $asset];
+            } elseif ($field->kind === FieldKind::Items && is_array($value)) {
+                foreach (array_values($value) as $i => $item) {
+                    if (is_array($item)) {
+                        array_push($out, ...$this->imagePaths($field->items, $item, $prefix.$name.'.'.$i.'.'));
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Sblocca una sezione (o la blocca): la prossima rigenerazione con l'AI potrà riscrivere solo le sbloccate.
      *
      * @throws SiteError

@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -66,6 +66,16 @@ const uploadImage = (event) => {
         onSuccess: () => { imageAlt.value = ''; },
         onError: (e) => { imageError.value = e.image ?? 'Non è stato possibile caricare l’immagine.'; },
         onFinish: () => { event.target.value = ''; },
+    });
+};
+const slotError = ref('');
+const pageSlots = computed(() => (props.slots ?? []).filter((s) => s.page === current.value));
+const chooseImage = (slot, asset) => {
+    slotError.value = '';
+    router.put(`/gestionale/sito/${props.site.id}/immagine`, { page: slot.page, section: slot.section, path: slot.path, asset: asset || null }, {
+        preserveScroll: true,
+        onSuccess: () => { previewKey.value += 1; },
+        onError: (e) => { slotError.value = e.image_slot ?? 'Non è stato possibile cambiare l’immagine.'; },
     });
 };
 const removeImage = (id) => {
@@ -158,6 +168,18 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
         <div class="grid gap-6 lg:grid-cols-2">
             <div class="space-y-4">
                 <p class="text-sm text-muted">Modifica i testi: l’anteprima si aggiorna. Un testo che hai scritto tu resta com’è anche quando il sito viene rigenerato.</p>
+                <section v-if="pageSlots.length" class="card space-y-3 p-4">
+                    <h2 class="font-semibold">Immagini di questa pagina</h2>
+                    <p v-if="slotError" class="text-sm font-semibold text-danger" role="alert">{{ slotError }}</p>
+                    <div v-for="slot in pageSlots" :key="slot.section + slot.path" class="space-y-1">
+                        <label :for="`slot-${slot.section}-${slot.path}`" class="block text-sm font-semibold">{{ slot.label }}</label>
+                        <select :id="`slot-${slot.section}-${slot.path}`" class="field" :value="slot.asset ?? ''" @change="chooseImage(slot, $event.target.value)">
+                            <option value="">Nessuna immagine</option>
+                            <option v-for="a in assets" :key="a.id" :value="a.id">{{ a.alt || 'Senza descrizione' }} ({{ a.width }}×{{ a.height }})</option>
+                        </select>
+                    </div>
+                    <p v-if="!assets.length" class="text-sm text-muted">Carica prima un’immagine nella sezione «Immagini del sito».</p>
+                </section>
                 <section v-for="s in shown?.sections ?? []" :key="s.id" class="card space-y-3 p-4">
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="font-semibold">{{ s.label }}</h2>
