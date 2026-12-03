@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Pwa;
 
 use App\Modules\AreaSoci\Push\WebPushCrypto;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgSettings;
 
 /**
@@ -24,11 +26,17 @@ final readonly class AreaApp
 
     public const SCOPE = '/area/';
 
-    public function __construct(private OrgSettings $settings) {}
+    public function __construct(private OrgSettings $settings, private AddOns $addOns) {}
+
+    /** L'associazione ha l'add-on «App dei soci» (e l'interruttore di rilascio è acceso)? Senza, niente app né notifiche, qualunque cosa dica l'impostazione. */
+    public function addOn(): bool
+    {
+        return $this->addOns->enabled(Feature::MemberApp);
+    }
 
     public function enabled(): bool
     {
-        return $this->settings->get(self::ENABLED, false) === true;
+        return $this->settings->get(self::ENABLED, false) === true && $this->addOn();
     }
 
     /** Le notifiche push: spente di default, servono l'app accesa e openssl. */

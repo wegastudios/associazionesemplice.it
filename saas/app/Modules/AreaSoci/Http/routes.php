@@ -140,11 +140,16 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::post('/area-soci/wallet/apple', [WalletController::class, 'saveApple'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.apple');
     Route::post('/area-soci/wallet/google', [WalletController::class, 'saveGoogle'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.google');
     Route::delete('/area-soci/wallet', [WalletController::class, 'clear'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.wallet.clear');
-    Route::put('/area-soci/app', [PwaController::class, 'update'])->middleware('can:org.settings')->name('member.staff.pwa');
-    Route::delete('/area-soci/app/chiavi', [PwaController::class, 'resetKeys'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.pwa.keys');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');
     Route::post('/pagamenti-online/{payment}/rimborso', [PaymentSettingsController::class, 'refund'])->whereUuid('payment')->middleware(['can:accounting.refund', 'password.confirm'])->name('payments.online.refund');
+});
+
+// Gestionale: App dei soci (add-on a sé, member_app): installazione sul telefono e notifiche. Senza l'add-on queste rotte non esistono (404).
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'addon:member_app', 'can:org.settings'])->prefix('gestionale')->group(function (): void {
+    Route::get('/area-soci/app', [PwaController::class, 'show'])->name('member.staff.pwa.show');
+    Route::put('/area-soci/app', [PwaController::class, 'update'])->name('member.staff.pwa');
+    Route::delete('/area-soci/app/chiavi', [PwaController::class, 'resetKeys'])->middleware('password.confirm')->name('member.staff.pwa.keys');
 });
