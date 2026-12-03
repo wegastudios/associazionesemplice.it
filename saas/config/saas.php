@@ -293,6 +293,12 @@ return [
     'ai_byok' => [
         'enabled' => filter_var(env('SAAS_AI_BYOK', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
+    'ai_questions' => [
+        'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),
+        // Giorni di conservazione della cronologia delle domande (provvisorio, da confermare a funzione completa).
+        'keep_days' => 90,
+    ],
     // Livello AI condiviso (saas/docs/AI.md): tetti tecnici mensili antiabuso per scopo con la chiave propria (non si pagano,
     // si azzerano ogni mese). Ogni scopo nuovo di TextGeneration::PURPOSES ha qui il suo tetto.
     'ai' => [

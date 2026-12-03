@@ -43,6 +43,8 @@ enum Feature: string
     // AI con la propria chiave (decisione del titolare del 3/12/2026): voce a parte, per tutti, senza costo nostro, fuori dal
     // prezzo del Sito, per tutte le funzioni AI. Chiavi cifrate, prova di collegamento e fornitori stanno nel modulo Ai (docs/AI.md).
     case AiByok = 'ai_byok';
+    // Domande sui dati in linguaggio naturale con l'AI (3/12/2026, docs/AI.md): solo metriche predefinite, solo numeri aggregati.
+    case AiQuestions = 'ai_questions';
 
     public function label(): string
     {
@@ -67,6 +69,7 @@ enum Feature: string
             self::EInvoice => 'Fattura elettronica',
             self::Site => 'Sito dell\'associazione',
             self::AiByok => 'AI con la propria chiave',
+            self::AiQuestions => 'Domande sui dati con l\'AI',
         };
     }
 
@@ -79,6 +82,7 @@ enum Feature: string
     {
         return match ($this) {
             self::FundWatch => [self::Funds],
+            self::AiQuestions => [self::AiByok],
             default => [],
         };
     }
@@ -95,7 +99,7 @@ enum Feature: string
             self::Sport => Package::Sport,
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
-            self::AiByok => Package::AiByok,
+            self::AiByok, self::AiQuestions => Package::AiByok,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
             self::DoubleEntry => Package::AdvancedAccounting,
