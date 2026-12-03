@@ -74,6 +74,8 @@ function demoExemptions(): array
         'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento', 'gestionale/comunicazioni/newsletter/impostazioni', 'gestionale/comunicazioni/newsletter/lista', 'gestionale/comunicazioni/newsletter/collegamento',
         // Fattura elettronica: azioni su una fattura esistente, ponte finto nella demo.
         'gestionale/fatture/{invoice}/emetti', 'gestionale/fatture/{invoice}/invia', 'gestionale/fatture/{invoice}/stato', 'gestionale/fatture/{invoice}/prima-nota/togli',
+        // Fatture ricevute: scarico dal ponte finto e azioni su righe che ci sono già.
+        'gestionale/fatture-ricevute/scarica', 'gestionale/fatture-ricevute/{item}/prima-nota/togli', 'gestionale/fatture-ricevute/{item}/metti-da-parte', 'gestionale/fatture-ricevute/{item}/ripristina',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
