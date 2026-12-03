@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Providers;
 
+use App\Modules\AreaSoci\Console\CheckSumUpPaymentsCommand;
 use App\Modules\AreaSoci\Console\PruneMemberAccessCommand;
 use App\Modules\AreaSoci\Console\RequeueWebhookEventsCommand;
 use App\Modules\AreaSoci\Console\RevokeMemberAppCommand;
@@ -85,10 +86,12 @@ final class AreaSociServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class, RevokeMemberAppCommand::class]);
+            $this->commands([CheckSumUpPaymentsCommand::class, PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class, RevokeMemberAppCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Incassi online (H14): gli eventi del webhook rimasti in coda senza lavoro tornano in coda.
                 $schedule->command('saas:payments:requeue-webhooks')->everyFiveMinutes()->withoutOverlapping(10);
+                // SumUp: i pagamenti rimasti in attesa si rileggono dal fornitore (chi ha pagato e chiuso la pagina prima del ritorno).
+                $schedule->command('saas:sumup:check-pending')->everyFifteenMinutes()->withoutOverlapping(10);
                 // Link, codici e sessioni scaduti da 30 giorni: la mattina presto, dopo i lavori della notte e prima
                 // che i soci entrino.
                 // Chi ha perso l'add-on «App dei soci»: dispositivi delle notifiche e chiavi VAPID cancellati subito.

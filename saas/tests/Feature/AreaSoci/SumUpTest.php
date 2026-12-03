@@ -16,6 +16,7 @@ use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -190,4 +191,52 @@ it('le regole di SumUp: importo in euro, stati, valuta diversa e rifiuti con par
         $message = $e->getMessage();
     }
     expect($message)->not->toContain('sup_sk_chiave-finta')->and(mb_strlen($message))->toBeLessThanOrEqual(160);
+});
+
+it('chi paga su SumUp e chiude la pagina viene registrato dall\'avviso di SumUp, riletto dal server; un avviso falso non registra nulla', function (): void {
+    supFake(supStubs(['*/v0.1/checkouts' => Http::response(['id' => 'chk-1', 'hosted_checkout_url' => 'https://checkout.sumup.com/pay/chk-1']),
+        '*/v0.1/checkouts/chk-1' => Http::sequence()->push(['id' => 'chk-1', 'status' => 'PENDING'])->push(['id' => 'chk-1', 'status' => 'PAID', 'amount' => 25.0, 'currency' => 'EUR'])]));
+    supConnect($this);
+    $cookie = supMemberCookie($this);
+    [$id] = supPay($this, $cookie);
+    $created = null;
+    foreach (Http::recorded() as [$request]) {
+        if ($request->method() === 'POST' && str_ends_with($request->url(), '/v0.1/checkouts')) {
+            $created = $request;
+        }
+    }
+    expect($created['return_url'])->toBe($this->host.'/area/webhook/sumup');
+
+    // Id che non è nostro o vuoto: niente. Ancora in attesa: l'avviso da solo non basta.
+    $this->postJson($this->host.'/area/webhook/sumup', ['id' => 'inventato'])->assertOk();
+    $this->postJson($this->host.'/area/webhook/sumup', [])->assertOk();
+    $this->postJson($this->host.'/area/webhook/sumup', ['event_type' => 'checkout.status.changed', 'id' => 'chk-1', 'status' => 'PAID'])->assertOk();
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('pending')->and(Transaction::query()->where('method', 'sumup')->count())->toBe(0));
+
+    // SumUp conferma: registrato una volta sola, anche se l'avviso arriva due volte.
+    cache()->forget('online-payment-check|'.$id);
+    $this->postJson($this->host.'/area/webhook/sumup', ['id' => 'chk-1'])->assertOk();
+    cache()->forget('online-payment-check|'.$id);
+    $this->postJson($this->host.'/area/webhook/sumup', ['id' => 'chk-1'])->assertOk();
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('settled')->and(Transaction::query()->where('method', 'sumup')->count())->toBe(1));
+});
+
+it('il controllo ogni 15 minuti rilegge i pagamenti SumUp in attesa da più di 10 minuti, non gli altri', function (): void {
+    supFake(supStubs(['*/v0.1/checkouts' => Http::response(['id' => 'chk-1', 'hosted_checkout_url' => 'https://checkout.sumup.com/pay/chk-1']),
+        '*/v0.1/checkouts/chk-1' => Http::response(['id' => 'chk-1', 'status' => 'PAID', 'amount' => 25.0, 'currency' => 'EUR'])]));
+    supConnect($this);
+    $cookie = supMemberCookie($this);
+    [$id] = supPay($this, $cookie);
+
+    // Troppo recente: non si rilegge.
+    expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('pending'));
+
+    $this->travel(11)->minutes();
+    expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('settled')->and(Transaction::query()->where('method', 'sumup')->count())->toBe(1));
+
+    // Una seconda passata non registra niente di nuovo.
+    expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
+    $this->orgContext()->run($this->org->id, fn () => expect(Transaction::query()->where('method', 'sumup')->count())->toBe(1));
 });

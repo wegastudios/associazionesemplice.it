@@ -45,6 +45,7 @@ final class DemoSchedule
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
         'saas:provisional:snapshots' => 'situazione di fine mese del rendiconto provvisorio: inutile su dati che si azzerano ogni notte',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
+        'saas:sumup:check-pending' => 'pagamenti online: nessun SumUp nella demo',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
         'saas:einvoice:fetch' => 'fattura elettronica: nessun ponte con lo SDI nella demo',
