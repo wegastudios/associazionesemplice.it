@@ -47,8 +47,7 @@ The plugin includes a copy of the Public Suffix List (https://publicsuffix.org, 
 == Changelog ==
 
 = 1.3.31 =
-* Nuovo: nei fondi per i rimborsi, sotto «Fondi per anno fiscale», il dettaglio fondo per fondo. Se il totale da rimborsare non coincide con i fondi aperti, una riga spiega la differenza: fondi chiusi o eliminati con somme ancora da rimborsare, oppure fondi sotto zero.
-* Nuovo: sotto «Fondi accantonati non documentati» e «Volontari in credito», l'elenco delle spese che formano i totali.
+* Nuovo: nei fondi per i rimborsi, il dettaglio fondo per fondo con una riga che spiega le differenze tra i totali, e l'elenco delle spese che formano «Fondi accantonati non documentati» e «Volontari in credito».
 Da fare dopo l'aggiornamento:
 * Aggiorna anche Associazione Semplice alla 1.3.48.
 Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
