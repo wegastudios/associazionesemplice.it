@@ -143,3 +143,22 @@ it('beni di piccolo valore: fino alla soglia (di partenza 516,46 €) il costo v
         expect($reg->smallThreshold())->toBe(51646);
     });
 });
+
+it('bene ricevuto in dono: al valore normale sul conto del bene, provento in A.R4, poi le quote come gli altri', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        asLedger();
+        $reg = app(AssetRegister::class);
+        $de = app(DoubleEntry::class);
+
+        expect(fn () => $reg->add('Defibrillatore', 'equipment', 2000, true, ChartRules::DEPRECIATION, null, 150000, '2026-04-10', 0, 'straight', true))->toThrow(LedgerError::class, 'prima di usare il gestionale')
+            ->and(fn () => $reg->add('Defibrillatore', 'equipment', 2000, true, ChartRules::DEPRECIATION, null, 0, '2027-04-10', 0, 'straight', true))->toThrow(LedgerError::class, 'valore normale');
+        $reg->add('Defibrillatore', 'equipment', 2000, true, ChartRules::DEPRECIATION, null, 150000, '2027-04-10', 0, 'straight', true);
+
+        $gift = array_values(array_filter($de->journal(2027), static fn (array $e): bool => str_starts_with($e['id'], 'dono-')))[0];
+        expect($gift['date'])->toBe('2027-04-10')
+            ->and($gift['lines'])->toBe([['code' => 'SP.B.II', 'debit' => 150000, 'credit' => 0, 'detail' => 'Defibrillatore'], ['code' => 'RG.A.R4', 'debit' => 0, 'credit' => 150000, 'detail' => 'Valore normale del bene']])
+            ->and($de->trialBalance(2027)['balanced'])->toBeTrue();
+        $row = array_column($reg->register(2027), null, 'name')['Defibrillatore'];
+        expect($row)->toMatchArray(['donated' => true, 'linked' => false, 'quota' => 15000]);
+    });
+});

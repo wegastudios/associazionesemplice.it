@@ -30,6 +30,9 @@ final class AssetRules
     /** Piano di ammortamento: quote decrescenti sul valore residuo (DA FAR CONTROLLARE AI CONSULENTI). */
     public const DECLINING = 'declining';
 
+    /** Il provento di un bene ricevuto in dono, al valore normale: erogazioni liberali (A.R4 del Mod. B). DA FAR CONTROLLARE AI CONSULENTI. */
+    public const DONATION_REVENUE = 'RG.A.R4';
+
     /**
      * Beni di costo unitario non superiore a 516,46 €: il costo va tutto nell'anno, non nel registro (DPR 917/1986, TUIR,
      * art. 102 c. 5). Valore di partenza: l'ente lo può cambiare (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE
