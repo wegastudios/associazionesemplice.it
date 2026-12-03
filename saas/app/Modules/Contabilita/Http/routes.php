@@ -169,7 +169,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     });
 });
 
-// Partita doppia e competenza (add-on Contabilità avanzata, fase F1): scritture ricavate dalla prima nota, mai salvate.
+// Partita doppia e competenza (add-on Contabilità avanzata): scritture ricavate dalla prima nota (F1), scritture di assestamento e libere (F2).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/partita-doppia', [DoubleEntryController::class, 'index'])->middleware('db.long')->name('double-entry');
@@ -180,5 +180,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
         Route::put('/partita-doppia/conti', [DoubleEntryController::class, 'categories'])->name('double-entry.categories');
         Route::post('/partita-doppia/sottoconti', [DoubleEntryController::class, 'addSubaccount'])->name('double-entry.subaccounts.add');
         Route::delete('/partita-doppia/sottoconti/{code}', [DoubleEntryController::class, 'removeSubaccount'])->where('code', '[A-Z0-9.]{4,24}')->name('double-entry.subaccounts.remove');
+        Route::post('/partita-doppia/{year}/scritture', [DoubleEntryController::class, 'addEntry'])->whereNumber('year')->name('double-entry.entries.add');
+        Route::put('/partita-doppia/scritture/{entry}/annulla', [DoubleEntryController::class, 'voidEntry'])->whereUuid('entry')->name('double-entry.entries.void');
+        Route::post('/partita-doppia/{year}/assestamento', [DoubleEntryController::class, 'adjust'])->whereNumber('year')->name('double-entry.adjust');
     });
 });

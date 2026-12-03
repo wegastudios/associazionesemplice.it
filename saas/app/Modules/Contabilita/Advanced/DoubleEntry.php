@@ -29,6 +29,7 @@ use Illuminate\Database\DatabaseManager;
  * - apertura: i saldi dei conti a inizio anno contro le riserve di avanzi (fino alla fase F4, che porta lo stato
  *   patrimoniale di partenza completo);
  * - fondi: a fine anno l'accantonamento dell'anno (meno il liberato), come nel rendiconto per cassa.
+ * - scritture salvate (fase F2, {@see StoredEntries}): assestamento e scritture libere, con lo storno a inizio anno dopo.
  *
  * @phpstan-import-type Account from ChartRules
  *
@@ -50,6 +51,7 @@ final readonly class DoubleEntry
         private AuditLog $audit,
         private AddOns $features,
         private FundYearClose $funds,
+        private StoredEntries $stored,
     ) {}
 
     public function enabled(): bool
@@ -145,6 +147,11 @@ final readonly class DoubleEntry
         if ($c->table('app.gl_category_accounts')->where('code', $code)->exists()) {
             throw new LedgerError('Il sottoconto è legato a una categoria: cambia prima il conto della categoria.');
         }
+        $used = $c->selectOne('SELECT EXISTS (SELECT 1 FROM app.gl_entry_lines l JOIN app.gl_entries e ON e.org_id = l.org_id AND e.id = l.entry_id
+            WHERE l.code = ? AND e.voided_at IS NULL) AS used', [$code]);
+        if (is_object($used) && (bool) ($used->used ?? false)) {
+            throw new LedgerError('Il sottoconto è usato in una scrittura: annullala prima.');
+        }
         $c->table('app.gl_subaccounts')->where('code', $code)->delete();
         $this->audit->record('double_entry.subaccount_removed', 'app.gl_subaccounts', null, ['code' => $code]);
     }
@@ -213,7 +220,7 @@ final readonly class DoubleEntry
      */
     public function journal(int $year): array
     {
-        $fy = $this->year($year);
+        $fy = $this->fiscalYear($year);
         // Solo i conti scelti: per gli altri il conto di partenza segue il verso del movimento (le rettifiche di cassa).
         $map = [];
         foreach ($this->categories() as $cat) {
@@ -280,6 +287,9 @@ final readonly class DoubleEntry
         }
         foreach ($transfers as $t) {
             $entries[] = $t;
+        }
+        foreach ($this->stored->forYear($fy) as $e) {
+            $entries[] = $e;
         }
         $f = $this->funds->inPeriod($fy['starts_on'], $fy['ends_on']);
         $net = $f['accrued'] - $f['released'];
@@ -357,19 +367,35 @@ final readonly class DoubleEntry
         return $out;
     }
 
+    /**
+     * @return array{year: int, starts_on: string, ends_on: string, status: string}
+     *
+     * @throws LedgerError
+     */
+    public function fiscalYear(int $year): array
+    {
+        foreach ($this->years() as $y) {
+            if ($y['year'] === $year) {
+                return $y;
+            }
+        }
+
+        throw new LedgerError('L\'anno fiscale '.$year.' non esiste.');
+    }
+
     public function count(): int
     {
         $c = $this->connection();
 
-        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count();
+        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count();
     }
 
-    /** I dati dell'add-on, per il ritiro: sottoconti e legami delle categorie. La prima nota non si tocca. */
+    /** I dati dell'add-on, per il ritiro: scritture salvate, sottoconti e legami delle categorie. La prima nota non si tocca. */
     public function purge(): int
     {
         $c = $this->connection();
 
-        return $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
+        return $c->table('app.gl_entries')->delete() + $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
     }
 
     /**
@@ -405,22 +431,6 @@ final readonly class DoubleEntry
         }
 
         return ['id' => 'apertura-'.$fy['year'], 'date' => $fy['starts_on'], 'ref' => '', 'description' => 'Apertura: saldi dei conti a inizio anno', 'source' => self::OPENING, 'lines' => $lines];
-    }
-
-    /**
-     * @return array{year: int, starts_on: string, ends_on: string, status: string}
-     *
-     * @throws LedgerError
-     */
-    private function year(int $year): array
-    {
-        foreach ($this->years() as $y) {
-            if ($y['year'] === $year) {
-                return $y;
-            }
-        }
-
-        throw new LedgerError('L\'anno fiscale '.$year.' non esiste.');
     }
 
     /** Il numero del sottoconto: l'ultima parte del codice. */

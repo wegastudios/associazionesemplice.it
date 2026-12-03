@@ -8,6 +8,7 @@ const props = defineProps({
     year: { type: Number, default: null }, years: Array, month: String, months: Array, journal: Array, trial: { type: Object, default: null },
     account: { type: String, default: null }, accountName: { type: String, default: null }, ledger: Array,
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
+    yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
 });
 
 const field = 'field';
@@ -29,6 +30,23 @@ const removeSub = (a) => {
         router.delete(`/gestionale/partita-doppia/sottoconti/${a.code}`, { preserveScroll: true });
     }
 };
+const entryForm = useForm({ template: 'invoice_to_receive', date: props.yearEnd ?? '', description: '', code: '', amount: '', reverse_next: false,
+    lines: [{ code: '', debit: '', credit: '', detail: '' }, { code: '', debit: '', credit: '', detail: '' }] });
+const isFree = computed(() => entryForm.template === 'free');
+const templateAccounts = computed(() => {
+    const t = props.templates[entryForm.template];
+    return t ? props.chart.filter((a) => a.nature === t.economic) : [];
+});
+const addLine = () => entryForm.lines.push({ code: '', debit: '', credit: '', detail: '' });
+const removeLine = (i) => entryForm.lines.splice(i, 1);
+const saveEntry = () => entryForm.post(`/gestionale/partita-doppia/${props.year}/scritture`, { preserveScroll: true, onSuccess: () => entryForm.reset('description', 'code', 'amount', 'lines') });
+const voidEntry = (e) => {
+    if (confirm(`Annullare la scrittura «${e.description}»?`)) {
+        router.put(`/gestionale/partita-doppia/scritture/${e.id}/annulla`, {}, { preserveScroll: true });
+    }
+};
+const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
+const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
 const sectionOf = (a) => props.sections[a.section] ?? '';
 const print = () => window.print();
 </script>
@@ -36,7 +54,7 @@ const print = () => window.print();
 <template>
     <Head title="Partita doppia" />
     <AppLayout>
-        <PageHeader title="Partita doppia" subtitle="Le scritture in partita doppia ricavate dalla prima nota, sul piano dei conti degli schemi di bilancio degli enti del Terzo settore. La prima nota resta l’unica cosa da scrivere: qui si legge, si controlla e si scarica per il commercialista.">
+        <PageHeader title="Partita doppia" subtitle="Le scritture in partita doppia ricavate dalla prima nota, sul piano dei conti degli schemi di bilancio degli enti del Terzo settore. Si scrivono a mano solo le scritture che non muovono denaro (crediti, debiti, ratei e risconti); il resto viene dalla prima nota.">
             <template #actions>
                 <button type="button" class="btn btn-secondary btn-sm print:hidden" @click="print">Stampa</button>
             </template>
@@ -51,7 +69,7 @@ const print = () => window.print();
                 <label class="space-y-1 text-sm"><span class="block font-semibold">Anno</span>
                     <select :class="field" :value="year" @change="go({ anno: $event.target.value, mese: undefined, conto: undefined })"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select></label>
                 <div class="flex gap-1" role="tablist">
-                    <button v-for="t in [['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
+                    <button v-for="t in [['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
                         :aria-selected="tab === t[0]" class="btn btn-sm" :class="tab === t[0] ? 'btn-primary' : 'btn-secondary'" @click="tab = t[0]">{{ t[1] }}</button>
                 </div>
             </div>
@@ -139,6 +157,73 @@ const print = () => window.print();
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </section>
+            <section v-if="tab === 'scritture'" class="mt-6 space-y-6">
+                <p v-if="!yearOpen" class="card p-4 text-sm text-muted">L’anno fiscale {{ year }} è chiuso: le sue scritture si leggono soltanto.</p>
+
+                <div v-if="proposals.length" class="card space-y-3 p-4 sm:p-5">
+                    <h2 class="text-lg font-bold">Assestamento di fine anno</h2>
+                    <p class="text-sm text-muted">Movimenti del {{ year }} con il mese di competenza nell’anno dopo: la loro parte si rinvia con un risconto, registrato all’ultimo giorno dell’anno e stornato da solo il primo giorno dell’anno dopo. È una proposta da far controllare al commercialista.</p>
+                    <label v-for="p in proposals" :key="p.key" class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm">
+                        <span><input v-if="canEdit && yearOpen && !p.done" v-model="chosenProposals" type="checkbox" :value="p.key" class="mr-2" />{{ p.label }}: <span class="text-xs text-muted">{{ p.code }}</span> {{ p.name }}</span>
+                        <span class="tabular-nums">{{ p.amount }}<span v-if="p.done" class="ml-2 text-xs text-muted">già registrato</span></span>
+                    </label>
+                    <button v-if="canEdit && yearOpen && proposals.some((p) => !p.done)" type="button" class="btn btn-primary" :disabled="!chosenProposals.length" @click="adjust">Registra i risconti scelti</button>
+                </div>
+
+                <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="saveEntry">
+                    <h2 class="text-lg font-bold">Nuova scrittura</h2>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Modello</span>
+                            <select v-model="entryForm.template" :class="field" class="max-w-80">
+                                <option v-for="(t, key) in templates" :key="key" :value="key">{{ t.label }}</option><option value="free">Scrittura libera</option></select></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Data</span><input v-model="entryForm.date" type="date" required :class="field" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Descrizione</span><input v-model="entryForm.description" type="text" maxlength="200" :required="isFree" :class="field" /></label>
+                    </div>
+                    <p v-if="!isFree" class="text-sm text-muted">{{ templates[entryForm.template]?.hint }} Si storna da sola il primo giorno dell’anno dopo.</p>
+                    <div v-if="!isFree" class="flex flex-wrap items-end gap-3">
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">{{ templates[entryForm.template]?.economic === 'cost' ? 'Conto di costo' : 'Conto di ricavo' }}</span>
+                            <select v-model="entryForm.code" :class="field" class="max-w-96" required><option value="" disabled>Scegli</option><option v-for="a in templateAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Importo</span><input v-model="entryForm.amount" type="text" inputmode="decimal" required :class="field" class="max-w-40" /></label>
+                    </div>
+                    <div v-else class="space-y-2">
+                        <div v-for="(l, i) in entryForm.lines" :key="i" class="flex flex-wrap items-end gap-2">
+                            <select v-model="l.code" :class="field" class="max-w-80" :aria-label="`Conto della riga ${i + 1}`"><option value="">Conto</option><option v-for="a in chart" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select>
+                            <input v-model="l.debit" type="text" inputmode="decimal" placeholder="Dare" :class="field" class="max-w-32" :aria-label="`Dare della riga ${i + 1}`" />
+                            <input v-model="l.credit" type="text" inputmode="decimal" placeholder="Avere" :class="field" class="max-w-32" :aria-label="`Avere della riga ${i + 1}`" />
+                            <input v-model="l.detail" type="text" maxlength="120" placeholder="Dettaglio" :class="field" class="max-w-48" :aria-label="`Dettaglio della riga ${i + 1}`" />
+                            <button v-if="entryForm.lines.length > 2" type="button" class="text-xs text-muted hover:underline" @click="removeLine(i)">togli</button>
+                        </div>
+                        <button type="button" class="text-sm hover:underline" @click="addLine">+ riga</button>
+                        <label class="flex items-center gap-2 text-sm"><input v-model="entryForm.reverse_next" type="checkbox" /> Stornala da sola il primo giorno dell’anno dopo</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary" :disabled="entryForm.processing">Registra</button>
+                </form>
+
+                <div>
+                    <h2 class="mb-3 text-lg font-bold">Scritture del {{ year }}</h2>
+                    <p v-if="!manual.length" class="card p-4 text-sm text-muted">Nessuna scrittura scritta a mano.</p>
+                    <div v-else class="card overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="text-left text-muted"><tr><th class="px-3 py-3">Data</th><th class="px-3 py-3">Conto</th><th class="px-3 py-3 text-right">Dare</th><th class="px-3 py-3 text-right">Avere</th></tr></thead>
+                            <tbody>
+                                <template v-for="e in manual" :key="e.id">
+                                    <tr class="border-t border-line bg-surface-2" :class="e.voided ? 'text-muted line-through' : ''">
+                                        <td class="px-3 py-2">{{ e.date }}</td>
+                                        <td colspan="2" class="px-3 py-2 font-semibold">{{ e.description }} <span class="text-xs font-normal text-muted">{{ e.template }}<template v-if="e.reverse_next"> · si storna il primo giorno dell’anno dopo</template></span></td>
+                                        <td class="px-3 py-2 text-right"><span v-if="e.voided" class="text-xs">annullata</span>
+                                            <button v-else-if="canEdit && yearOpen" type="button" class="text-xs text-muted hover:underline print:hidden" @click="voidEntry(e)">annulla</button></td>
+                                    </tr>
+                                    <tr v-for="(l, i) in e.lines" :key="e.id + '-' + i" :class="e.voided ? 'text-muted line-through' : ''">
+                                        <td></td>
+                                        <td class="px-3 py-1" :class="l.credit ? 'pl-8' : ''"><span class="text-xs text-muted">{{ l.code }}</span> {{ l.name }}<span v-if="l.detail" class="ml-1 text-xs text-muted">· {{ l.detail }}</span></td>
+                                        <td class="px-3 py-1 text-right tabular-nums">{{ l.debit }}</td><td class="px-3 py-1 text-right tabular-nums">{{ l.credit }}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </template>

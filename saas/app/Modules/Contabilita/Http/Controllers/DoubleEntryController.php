@@ -6,9 +6,11 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Advanced\DoubleEntry;
 use App\Modules\Contabilita\Advanced\DoubleEntryCsv;
+use App\Modules\Contabilita\Advanced\ManualEntries;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\ChartRules;
+use App\Modules\Contabilita\Rules\EntryTemplates;
 use App\Modules\Core\Contracts\Input;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 final readonly class DoubleEntryController
 {
-    public function __construct(private DoubleEntry $ledger) {}
+    public function __construct(private DoubleEntry $ledger, private ManualEntries $manual) {}
 
     public function index(Request $request): Response
     {
@@ -68,8 +70,95 @@ final readonly class DoubleEntryController
             'sections' => ChartRules::SECTIONS,
             'natures' => ChartRules::NATURE_LABELS,
             'categories' => array_map(static fn (array $c): array => $c + ['default_name' => $names[ChartRules::defaultFor($c['kind'], $c['income'])] ?? ''], $this->ledger->categories()),
+            'yearOpen' => $year !== null && $this->ledger->fiscalYear($year)['status'] === 'open',
+            'yearEnd' => $year === null ? null : $this->ledger->fiscalYear($year)['ends_on'],
+            'templates' => array_map(static fn (array $t): array => ['label' => $t['label'], 'hint' => $t['hint'], 'economic' => $t['economic']], EntryTemplates::all()),
+            'manual' => $year === null ? [] : array_map(static fn (array $e): array => [
+                'id' => $e['id'], 'date' => self::d($e['date']), 'description' => $e['description'], 'reverse_next' => $e['reverse_next'], 'voided' => $e['voided'],
+                'template' => EntryTemplates::get($e['template'])['label'] ?? 'Scrittura libera',
+                'lines' => array_map(static fn (array $l): array => ['code' => $l['code'], 'name' => $names[$l['code']] ?? $l['code'], 'detail' => $l['detail'],
+                    'debit' => $l['debit'] === 0 ? '' : Money::format($l['debit']), 'credit' => $l['credit'] === 0 ? '' : Money::format($l['credit'])], $e['lines']),
+            ], $this->manual->list($year)),
+            'proposals' => $year === null ? [] : array_map(static fn (array $p): array => [
+                'key' => $p['key'], 'label' => $p['label'], 'name' => $p['name'], 'code' => $p['code'], 'amount' => Money::format($p['cents']), 'done' => $p['done'],
+            ], $this->manual->proposals($year)),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
         ]);
+    }
+
+    /** Una scrittura da modello (modello, conto economico, importo) o libera (righe in dare e in avere). */
+    public function addEntry(Request $request, int $year): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'template' => ['required', 'string', 'max:30'],
+            'date' => ['required', 'string', 'max:10'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'code' => ['nullable', 'string', 'max:24'],
+            'amount' => ['nullable', 'string', 'max:20'],
+            'reverse_next' => ['nullable', 'boolean'],
+            'lines' => ['nullable', 'array', 'max:'.ManualEntries::MAX_LINES],
+            'lines.*.code' => ['nullable', 'string', 'max:24'],
+            'lines.*.debit' => ['nullable', 'string', 'max:20'],
+            'lines.*.credit' => ['nullable', 'string', 'max:20'],
+            'lines.*.detail' => ['nullable', 'string', 'max:120'],
+        ]));
+        $template = Input::string($data, 'template');
+        $date = Input::string($data, 'date');
+        $description = Input::optionalString($data, 'description') ?? '';
+        if ($template !== EntryTemplates::FREE) {
+            $cents = Money::parse(Input::optionalString($data, 'amount'));
+            if ($cents === null) {
+                return back()->with('error', 'Importo non valido.');
+            }
+
+            return $this->attempt(fn () => $this->manual->addFromTemplate($year, $date, $description, $template, Input::optionalString($data, 'code') ?? '', $cents), 'Scrittura registrata.');
+        }
+        $lines = [];
+        foreach (Input::rows($data, 'lines') as $i => $l) {
+            $debit = self::cents($l['debit'] ?? null);
+            $credit = self::cents($l['credit'] ?? null);
+            if ($debit === null || $credit === null) {
+                return back()->with('error', 'Riga '.($i + 1).': importo non valido.');
+            }
+            $lines[] = ['code' => is_string($l['code'] ?? null) ? $l['code'] : '', 'debit' => $debit, 'credit' => $credit, 'detail' => is_string($l['detail'] ?? null) ? $l['detail'] : ''];
+        }
+
+        return $this->attempt(fn () => $this->manual->addFree($year, $date, $description, $lines, Input::bool($data, 'reverse_next', false)), 'Scrittura registrata.');
+    }
+
+    public function voidEntry(string $entry): RedirectResponse
+    {
+        return $this->attempt(fn () => $this->manual->void($entry), 'Scrittura annullata.');
+    }
+
+    /** Assestamento guidato: registra i risconti scelti. */
+    public function adjust(Request $request, int $year): RedirectResponse
+    {
+        $data = Input::of($request->validate(['keys' => ['required', 'array', 'max:200'], 'keys.*' => ['string', 'max:80']]));
+        $raw = Input::raw($data, 'keys');
+        $keys = [];
+        foreach (is_array($raw) ? $raw : [] as $k) {
+            if (is_string($k)) {
+                $keys[] = $k;
+            }
+        }
+        try {
+            $made = $this->manual->acceptProposals($year, $keys);
+        } catch (LedgerError $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return $made === 0 ? back()->with('error', 'Nessuna proposta da registrare.') : back()->with('success', $made === 1 ? 'Registrato un risconto.' : 'Registrati '.$made.' risconti.');
+    }
+
+    /** Un importo facoltativo di una riga: vuoto = zero, null = non valido. */
+    private static function cents(mixed $value): ?int
+    {
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            return 0;
+        }
+
+        return is_string($value) ? Money::parse($value) : null;
     }
 
     public function categories(Request $request): RedirectResponse
