@@ -33,9 +33,31 @@ Ogni scopo nuovo va in `TextGeneration::PURPOSES` e in `saas.ai.caps`.
 ## Chi lo usa
 
 - **Sito** (`site`): `ByokSiteWriter` scrive la specifica del sito, che passa comunque dal validatore. Le rigenerazioni incluse nel Sito restano del Sito (`AiQuota`).
-- **In arrivo:**
-  - domande sui dati (`data_question`): catalogo di metriche, niente SQL, niente righe, numeri stampati dal gestionale, conteggi di persone sotto 5 mostrati come «meno di 5»;
-  - immagini e loghi (Sito).
+- **Domande sui dati** (`data_question`, funzione `ai_questions`, interruttore `SAAS_AI_QUESTIONS` spento): vedi sotto.
+- **In arrivo:** immagini e loghi (Sito).
+
+## Domande sui dati
+
+Pagina `/gestionale/domande-sui-dati`, voce «Domande sui dati» in «Cassa e conti».
+
+- **Cosa riceve l'AI:** solo la domanda e il catalogo delle metriche che l'operatore può usare, mai i dati. Risponde con un JSON: metrica e parametri (`years`, `year`, `date`, `kind`, `aggregate`).
+- **Validazione dei parametri:**
+  - anni tra il 2000 e l'anno dopo quello in corso, al massimo 10; se mancano, gli ultimi 5;
+  - date non nel futuro;
+  - `kind` solo tra i valori ammessi.
+- **Metrica sconosciuta o fuori permesso:** non si esegue.
+- **Chi esegue:** la metrica la esegue il gestionale, dentro l'associazione (RLS), e restituisce solo totali (`MetricTable`).
+- **Chi scrive i numeri:** il gestionale. Anche somma, media e variazione le calcola il gestionale.
+- **Suddivisioni di persone** (`people`): i valori da 1 a 4 diventano «meno di 5», e non si calcolano totali.
+- **Metriche:** ogni modulo dichiara le sue in una `MetricSource` (tag `MetricSource::TAG`), con il permesso e l'eventuale funzione.
+  - Soci: `members.active`, `members.new`, `members.by_type`.
+  - Contabilità: `ledger.totals`, `ledger.monthly`, `ledger.by_category`, `statement.sections`, `accounts.balances`, `ledger.membership_fees`, `ledger.donations`, `activities.results`, `budget.compare` (solo con il preventivo).
+  - Attività: `activities.count`, `activities.participants`.
+- **Cronologia:**
+  - `app.ai_questions`, con la domanda cifrata;
+  - la vede e la cancella solo chi l'ha fatta;
+  - si cancella dopo `saas.ai_questions.keep_days` giorni (90, provvisorio), con `saas:ai:purge-questions` ogni notte.
+- **Registro:** metrica e aggregazione, mai il testo della domanda.
 
 ## Privacy
 

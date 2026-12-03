@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Providers;
 
+use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Core\Contracts\DataExport;
@@ -29,6 +30,7 @@ use App\Modules\Soci\Export\SociDataExport;
 use App\Modules\Soci\Export\SociReadableExport;
 use App\Modules\Soci\Home\SociHome;
 use App\Modules\Soci\Jobs\SendReminderEmail;
+use App\Modules\Soci\Metrics\SociMetricSource;
 use App\Modules\Soci\Payments\MembershipDues;
 use App\Modules\Soci\Services\AudienceService;
 use App\Modules\Soci\Services\GroupPeopleService;
@@ -55,6 +57,7 @@ final class SociServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([SociHome::class], HomeWidget::TAG);
+        $this->app->tag([SociMetricSource::class], MetricSource::TAG);
         $this->app->tag([SociDataExport::class], DataExport::TAG);
         $this->app->tag([PersonDeleteFeatureData::class], FeatureData::TAG);
         $this->app->tag([SociReadableExport::class], ReadableExport::TAG);
