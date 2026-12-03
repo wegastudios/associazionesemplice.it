@@ -73,6 +73,7 @@ function mapTurnOn(object $test): void
 {
     $test->actingAs($test->owner)->put('/gestionale/area-soci/app', ['enabled' => true, 'push' => true])->assertSessionHas('status');
     app(OrgContext::class)->run($test->org->id, function () use ($test): void {
+        app(MemberPush::class)->vapid(); // crea le chiavi, come alla prima visita dell'area soci
         app(MemberPush::class)->subscribe($test->anna->id, mapDevice('uno'));
         expect(PushSubscription::query()->count())->toBe(1)->and(PushKeys::query()->count())->toBe(1);
     });
