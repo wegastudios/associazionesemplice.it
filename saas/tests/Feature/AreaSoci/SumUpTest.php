@@ -229,10 +229,12 @@ it('il controllo ogni 15 minuti rilegge i pagamenti SumUp in attesa da più di 1
     [$id] = supPay($this, $cookie);
 
     // Troppo recente: non si rilegge.
+    $this->orgContext()->run($this->org->id, fn () => DB::table('app.online_payments')->where('id', $id)->update(['created_at' => now()->subMinutes(2)]));
     expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('pending'));
 
-    $this->travel(11)->minutes();
+    // Il pagamento «nasce» 11 minuti fa (created_at lo scrive il database con l'ora vera, il test viaggia nel tempo).
+    $this->orgContext()->run($this->org->id, fn () => DB::table('app.online_payments')->where('id', $id)->update(['created_at' => now()->subMinutes(11)]));
     expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->find($id)['status'])->toBe('settled')->and(Transaction::query()->where('method', 'sumup')->count())->toBe(1));
 
