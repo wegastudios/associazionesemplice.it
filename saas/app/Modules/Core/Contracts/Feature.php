@@ -45,7 +45,7 @@ enum Feature: string
     case AiByok = 'ai_byok';
     // Domande sui dati in linguaggio naturale con l'AI (3/12/2026, docs/AI.md): solo metriche predefinite, solo numeri aggregati.
     case AiQuestions = 'ai_questions';
-    // App dei soci: area soci installabile sul telefono (PWA) e notifiche push (decisione del titolare del 3/12/2026: add-on a sé,
+    // App dei soci: area soci installabile sul telefono (PWA), notifiche push e tessera nel Wallet (decisioni del titolare del 3/12/2026: add-on a sé,
     // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
     case MemberApp = 'member_app';
 
@@ -73,7 +73,7 @@ enum Feature: string
             self::Site => 'Sito dell\'associazione',
             self::AiByok => 'AI con la propria chiave',
             self::AiQuestions => 'Domande sui dati con l\'AI',
-            self::MemberApp => 'App dei soci: installazione sul telefono e notifiche',
+            self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
         };
     }
 
