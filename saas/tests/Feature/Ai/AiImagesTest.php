@@ -111,7 +111,6 @@ it('con lo spazio del piano esaurito non consegna e non conta', function (): voi
             throw new StorageFull('Lo spazio del piano è esaurito.');
         }
     });
-    app()->forgetScopedInstances();
 
     expect(fn () => app(ImageGeneration::class)->generate('Un logo'))->toThrow(AiError::class, 'spazio del piano')
         ->and(AiUsage::query()->where('purpose', 'image')->sole()->used)->toBe(0);
