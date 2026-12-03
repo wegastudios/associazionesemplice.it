@@ -8,6 +8,7 @@ use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Models\EInvoiceDigest;
 use App\Modules\Fatturazione\Models\EInvoiceEvent;
 use App\Modules\Fatturazione\Models\EInvoiceInbox;
+use Generator;
 
 /**
  * Registro delle impronte di XML emessi, XML ricevuti e ricevute SDI (strada A dell'Archivio di legge: la conservazione
@@ -57,9 +58,9 @@ final class DigestService
     }
 
     /**
-     * @return \Generator<int, array{0: string, 1: string, 2: string, 3: string}> origine, id, nome, contenuto
+     * @return Generator<int, array{0: string, 1: string, 2: string, 3: string}> origine, id, nome, contenuto
      */
-    private function files(): \Generator
+    private function files(): Generator
     {
         foreach (EInvoice::query()->whereNotNull('seq')->whereNotNull('xml')->orderBy('created_at')->get() as $i) {
             yield ['issued', $i->id, (string) ($i->file_name ?? $i->number), (string) $i->xml];
