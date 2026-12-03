@@ -87,6 +87,10 @@ final class WebPushCrypto
         $pem = '';
         openssl_pkey_export($res, $pem);
 
+        if (! is_string($pem) || $pem === '') {
+            throw new RuntimeException('Impossibile esportare le chiavi (openssl).');
+        }
+
         return ['pem' => $pem, 'public' => self::publicRaw($res)];
     }
 
@@ -204,7 +208,7 @@ final class WebPushCrypto
         $h = self::b64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256'], JSON_THROW_ON_ERROR));
         $c = self::b64u(json_encode(['aud' => $audience, 'exp' => $exp ?? time() + 12 * 3600, 'sub' => $subject], JSON_THROW_ON_ERROR));
         $der = '';
-        if (! openssl_sign($h.'.'.$c, $der, $privatePem, OPENSSL_ALGO_SHA256)) {
+        if (! openssl_sign($h.'.'.$c, $der, $privatePem, OPENSSL_ALGO_SHA256) || ! is_string($der)) {
             throw new RuntimeException('Firma VAPID non riuscita.');
         }
 
