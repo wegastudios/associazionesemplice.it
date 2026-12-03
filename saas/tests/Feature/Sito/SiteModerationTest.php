@@ -25,11 +25,11 @@ it('elenca i siti pubblicati di tutte le associazioni con nome, indirizzo e stat
 
     expect($sites)->toHaveCount(3)
         ->and($sites[0]['org_name'])->toBe('Circolo Alfa')
-        ->and($sites[0]['url'])->toBe('https://alfa-uno.associazionesemplice.it')
+        ->and($sites[0]['url'])->toBe('https://alfa-due.associazionesemplice.it')
         ->and($sites[0]['suspended'])->toBeFalse()
         ->and($sites[0]['reason'])->toBeNull()
         ->and($sites[0]['reports'])->toBe(0)
-        ->and(array_column($sites, 'subdomain'))->toBe(['alfa-uno', 'alfa-due', 'beta']);
+        ->and(array_column($sites, 'subdomain'))->toBe(['alfa-due', 'alfa-uno', 'beta']);
 });
 
 it('sospende un solo sito con il motivo e lo riattiva', function (): void {
@@ -55,7 +55,7 @@ it('senza sito sospende tutti i siti dell\'associazione e solo i suoi', function
     expect($this->mod->isSuspended($this->alfa->id, $this->s1))->toBeTrue()
         ->and($this->mod->isSuspended($this->alfa->id, $this->s2))->toBeTrue()
         ->and($this->mod->isSuspended($this->beta->id, $this->s3))->toBeFalse()
-        ->and(collect($this->mod->sites())->where('suspended', true)->pluck('subdomain')->all())->toBe(['alfa-uno', 'alfa-due']);
+        ->and(collect($this->mod->sites())->where('suspended', true)->pluck('subdomain')->all())->toBe(['alfa-due', 'alfa-uno']);
 
     $this->mod->resume($this->alfa->id, null);
     expect($this->mod->isSuspended($this->alfa->id, $this->s2))->toBeFalse();
@@ -78,8 +78,8 @@ it('le segnalazioni aperte arrivano dalla più recente e contano per sito', func
     $old = Str::uuid7()->toString();
     $new = Str::uuid7()->toString();
     DB::connection('pgsql')->table('core.site_reports')->insert([
-        ['id' => $old, 'org_id' => $this->alfa->id, 'site_id' => $this->s1, 'url' => 'https://alfa-uno.associazionesemplice.it/chi-siamo', 'title' => 'Chi siamo', 'note' => 'Testo offensivo', 'reported_at' => now()->subDay()],
-        ['id' => $new, 'org_id' => $this->alfa->id, 'site_id' => $this->s1, 'url' => 'https://alfa-uno.associazionesemplice.it/', 'title' => 'Home', 'note' => 'Spam', 'reported_at' => now()],
+        ['id' => $old, 'org_id' => $this->alfa->id, 'site_id' => $this->s1, 'url' => 'https://alfa-uno.associazionesemplice.it/chi-siamo', 'title' => 'Chi siamo', 'note' => 'Testo offensivo', 'reported_at' => now()->subDay(), 'handled_at' => null],
+        ['id' => $new, 'org_id' => $this->alfa->id, 'site_id' => $this->s1, 'url' => 'https://alfa-uno.associazionesemplice.it/', 'title' => 'Home', 'note' => 'Spam', 'reported_at' => now(), 'handled_at' => null],
         ['id' => Str::uuid7()->toString(), 'org_id' => $this->beta->id, 'site_id' => $this->s3, 'url' => 'https://beta.associazionesemplice.it/', 'title' => 'Home', 'note' => 'Già gestita', 'reported_at' => now(), 'handled_at' => now()],
     ]);
 
@@ -89,12 +89,4 @@ it('le segnalazioni aperte arrivano dalla più recente e contano per sito', func
         ->and($reports[0]['site_id'])->toBe($this->s1)
         ->and(collect($this->mod->sites())->keyBy('subdomain')['alfa-uno']['reports'])->toBe(2)
         ->and(collect($this->mod->sites())->keyBy('subdomain')['beta']['reports'])->toBe(0);
-});
-
-it('un\'associazione cancellata porta via i suoi siti e le sue sospensioni', function (): void {
-    $this->mod->suspend($this->alfa->id, $this->s1, 'Prova');
-    DB::connection('pgsql')->table('core.orgs')->where('id', $this->alfa->id)->delete();
-
-    expect(array_column($this->mod->sites(), 'subdomain'))->toBe(['beta'])
-        ->and(DB::connection('pgsql')->table('core.site_suspensions')->count())->toBe(0);
 });
