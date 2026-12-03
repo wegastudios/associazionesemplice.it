@@ -365,6 +365,24 @@ final class Admin {
 				$this->billing->cancel( $id, $sub['customer_id'] );
 				$this->done( 'cancel', 'Rinnovo disdetto per ' . $sub['domain'] . '.', $to, $id );
 				break;
+			case 'rimborsa':
+				// Soldi: solo gli amministratori.
+				if ( Staff::ADMIN !== $this->role ) {
+					http_response_code( 403 );
+					throw new UserError( 'Il rimborso è riservato agli amministratori.' );
+				}
+				$raw   = trim( str_replace( ',', '.', (string) ( $_POST['amount'] ?? '' ) ) );
+				$cents = null;
+				if ( '' !== $raw ) {
+					if ( ! preg_match( '/^\d{1,6}(\.\d{1,2})?$/', $raw ) ) {
+						throw new UserError( 'Importo non valido: scrivi per esempio 48 oppure 48,50, o lascia vuoto per rimborsare tutto.' );
+					}
+					$cents = (int) round( (float) $raw * 100 );
+				}
+				$res  = $this->billing->refund( $id, $cents );
+				$euro = number_format( $res['refund']['cents'] / 100, 2, ',', '.' ) . ' €';
+				$this->done( 'refund', 'Rimborsati ' . $euro . ' a ' . $sub['domain'] . ' (' . $res['refund']['id'] . ').' . ( $res['notes'] ? ' ' . implode( ' ', $res['notes'] ) : '' ), $to, $id );
+				break;
 			case 'stato':
 				$st = (string) ( $_POST['status'] ?? '' );
 				if ( ! in_array( $st, array( 'active', 'canceled' ), true ) ) {

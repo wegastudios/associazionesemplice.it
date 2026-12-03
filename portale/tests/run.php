@@ -856,6 +856,54 @@ $mcode = 404;
 check( 'specchio: operazione non ancora offerta (404) → avviso, si prosegue', '' !== $mbil->mirror( $msub, 'suspend' ) );
 $mcode = 500;
 check( 'specchio: errore vero del server → bloccato', null !== throwsUser( function () use ( $mbil, $msub ) { $mbil->mirror( $msub, 'restore' ); } ) );
+// Rimborso dallo staff (Stripe): rimborsa, interrompe subito l'abbonamento, scadenza al giorno prima, niente più download.
+$rfSeen  = array();
+$rfInv   = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
+$rfPays  = array( 'data' => array( array( 'payment' => array( 'payment_intent' => 'pi_2' ) ) ) );
+$rfRefund = 200;
+Http::$transport = function ( $m, $url, $h, $body ) use ( &$rfSeen, &$rfInv, &$rfPays, &$rfRefund ) {
+	$rfSeen[] = array( $m, $url, (string) $body );
+	if ( 0 === strpos( $url, 'https://license.test' ) ) {
+		return array( 200, '{"data":{}}' );
+	}
+	if ( 'GET' === $m && false !== strpos( $url, '/invoice_payments' ) ) {
+		return array( 200, json_encode( $rfPays ) );
+	}
+	if ( 'GET' === $m ) {
+		return array( 200, json_encode( $rfInv ) );
+	}
+	if ( 'POST' === $m && false !== strpos( $url, '/refunds' ) ) {
+		return 200 === $rfRefund ? array( 200, '{"id":"re_1","amount":4800}' ) : array( $rfRefund, '{"error":{"code":"charge_already_refunded"}}' );
+	}
+	return array( 200, '{}' );
+};
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cr1','rf@esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sr1','cr1','full','year','stripe','sub_9','active','rf.it','L9','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sr2','cr1','full','manual','manual',NULL,'active','rf2.it','L8','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$rfNow = strtotime( '2026-12-03 12:00:00 UTC' );
+check( 'rimborso: licenza senza pagamento Stripe → rifiutato', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr2', null, $rfNow ); } ) && array() === $rfSeen );
+check( 'rimborso: importo sotto 0,50 € → rifiutato', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', 10, $rfNow ); } ) && array() === $rfSeen );
+$rfRefund = 400;
+check( 'rimborso: Stripe rifiuta → errore e la licenza resta com\'era', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) && 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sr1'" )['status'] );
+$rfRefund = 200;
+$rfSeen   = array();
+$rfRes    = $mbil->refund( 'sr1', null, $rfNow );
+$rfRow    = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sr1'" );
+$rfCalls  = array_map( function ( $c ) { return $c[0] . ' ' . preg_replace( '#^https://(api\.stripe\.com/v1|license\.test/api/v1)#', '', explode( '?', $c[1] )[0] ); }, $rfSeen );
+check( 'rimborso: rimborsato l\'ultimo pagamento intero (payment_intent della fattura)', 4800 === $rfRes['refund']['cents'] && 're_1' === $rfRes['refund']['id'] && false !== strpos( $rfSeen[1][2], 'payment_intent=pi_1' ) && false === strpos( $rfSeen[1][2], 'amount=' ) );
+check( 'rimborso: abbonamento Stripe chiuso subito', in_array( 'DELETE /subscriptions/sub_9', $rfCalls, true ) );
+check( 'rimborso: scadenza al giorno prima, in locale e su Wega', '2026-12-02 23:59:59' === $rfRow['expires_at'] && in_array( 'PATCH /licenses/L9', $rfCalls, true ) && false !== strpos( implode( '|', array_column( $rfSeen, 2 ) ), '2026-12-02T23:59:59Z' ) );
+check( 'rimborso: licenza annullata, nessuna email di disdetta dal webhook, nessun avviso', 'canceled' === $rfRow['status'] && 1 === (int) $rfRow['cancel_at_period_end'] && array() === $rfRes['notes'] );
+check( 'rimborso: l\'account non scarica più i pacchetti', array() === Releases::entitled( array( $rfRow ) ) );
+$rfSeen = array();
+$mbil->refund( 'sr1', 1000, $rfNow );
+check( 'rimborso parziale: importo in centesimi a Stripe', false !== strpos( $rfSeen[1][2], 'amount=1000' ) );
+$rfInv = array( 'data' => array( array( 'id' => 'in_1' ) ) );
+$rfSeen = array();
+$mbil->refund( 'sr1', null, $rfNow );
+check( 'rimborso: API recenti (pagamento fuori dalla fattura) → letto da invoice_payments', false !== strpos( $rfSeen[2][2], 'payment_intent=pi_2' ) );
+$rfInv = array( 'data' => array() );
+check( 'rimborso: nessun pagamento riuscito → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) );
 check( 'differenze: licenze identiche', array() === Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'active' ), array( 'domain' => 'www.a.it', 'expires_at' => '2027-01-01T00:00:00Z', 'state' => 'ACTIVE' ) ) );
 check( 'differenze: dominio, scadenza e stato diversi', 3 === count( Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'canceled' ), array( 'domain' => 'b.it', 'expires_at' => '2027-03-01T00:00:00Z', 'state' => 'ACTIVE' ) ) ) );
 
