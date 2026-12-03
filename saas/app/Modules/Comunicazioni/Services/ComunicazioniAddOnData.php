@@ -37,8 +37,10 @@ final readonly class ComunicazioniAddOnData implements AddOnData
         $total = $this->revokeKeys();
         $recipients = $this->db->connection($this->context->require()->connection)->table('app.broadcast_recipients')->delete();
         $total += $recipients;
-        $total += (int) NewsletterSync::query()->delete();
-        $total += (int) Broadcast::query()->delete();
+        $total += NewsletterSync::query()->count();
+        NewsletterSync::query()->delete();
+        $total += Broadcast::query()->count();
+        Broadcast::query()->delete();
 
         return $total;
     }
