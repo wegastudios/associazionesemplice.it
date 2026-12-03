@@ -17,9 +17,11 @@ return new class extends Migration
         DB::statement(<<<'SQL'
             CREATE TABLE sites.ai_usage (
                 org_id  uuid    NOT NULL REFERENCES app.orgs(id),
+                id      uuid    NOT NULL,
                 month   date    NOT NULL CHECK (month = date_trunc('month', month)::date),
                 used    integer NOT NULL DEFAULT 0 CHECK (used >= 0),
-                PRIMARY KEY (org_id, month)
+                PRIMARY KEY (org_id, id),
+                UNIQUE (org_id, month)
             )
         SQL);
         OrgSchema::isolate('sites.ai_usage');
