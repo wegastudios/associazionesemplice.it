@@ -13,13 +13,16 @@ use DateTimeImmutable;
  * istituti stanno nel Testo unico IVA, D.Lgs. 19/1/2026 n. 10, che abroga gli articoli del DPR 633/72 qui citati:
  * la corrispondenza degli articoli va presa dalle tabelle ufficiali):
  * - registri: DPR 633/72 art. 23 (fatture emesse), art. 24 (corrispettivi), art. 25 (acquisti);
- * - liquidazione mensile: DPR 100/98 art. 1 c. 1, versamento entro il 16 del mese dopo; c. 4: se il dovuto non supera
- *   100 € si versa con il mese dopo;
- * - liquidazione trimestrale su opzione: DPR 542/99 art. 7, versamento entro il 16 del secondo mese dopo il trimestre con
- *   gli interessi dell'1%; il quarto trimestre entro il 16 marzo dell'anno dopo, sempre con l'1%;
+ * - liquidazione mensile: DPR 100/98 art. 1 c. 1, versamento entro il 16 del mese dopo;
+ * - liquidazione trimestrale su opzione: DPR 542/99 art. 7, versamento entro il 16 del secondo mese dopo il trimestre; il
+ *   quarto trimestre entro il 16 marzo dell'anno dopo;
  * - proroga di agosto: DL 16/2012 art. 3-quater (i versamenti dal 1° al 20 agosto si fanno entro il 20);
  * - scadenza di sabato o di festivo: si passa al primo giorno lavorativo dopo (DL 70/2011 art. 7 c. 2 lett. l).
- * L'acconto di dicembre (L. 405/1990 art. 6) e la dichiarazione annuale non si calcolano: li cura il commercialista.
+ * La liquidazione definitiva è del commercialista (decisione del titolare, 3/12/2026): il gestionale prepara i registri e
+ * un riepilogo del periodo (IVA a debito, a credito, credito dal periodo prima) con la scadenza come promemoria. Non
+ * calcola gli interessi della trimestrale, il rinvio dei versamenti piccoli né le soglie di volume d'affari, e non
+ * calcola l'acconto di dicembre (L. 405/1990 art. 6) né la dichiarazione annuale: li decide il commercialista. Le colonne
+ * «interest» delle liquidazioni restano a zero (quelle chiuse prima di questa regola restano com'erano).
  *
  * Importi in centesimi.
  *
@@ -32,12 +35,6 @@ final class VatRules
 
     public const QUARTERLY = 'quarterly';
 
-    /** Fino a questo importo il versamento mensile si rinvia al mese dopo (DPR 100/98 art. 1 c. 4). */
-    public const MIN_PAYMENT = 10000;
-
-    /** Interessi della liquidazione trimestrale, in per cento (DPR 542/99 art. 7). */
-    public const QUARTERLY_INTEREST = 1;
-
     private const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
     public static function isRegime(string $regime): bool
@@ -48,7 +45,7 @@ final class VatRules
     /** @return array<string, string> */
     public static function regimeLabels(): array
     {
-        return [self::MONTHLY => 'Mensile', self::QUARTERLY => 'Trimestrale (con gli interessi dell\'1%)'];
+        return [self::MONTHLY => 'Mensile', self::QUARTERLY => 'Trimestrale'];
     }
 
     /**
@@ -125,28 +122,19 @@ final class VatRules
     }
 
     /**
-     * La liquidazione di un periodo. $carriedIn è quanto arriva dal periodo prima: positivo un credito da detrarre,
-     * negativo un debito sotto i 100 € rinviato. Il risultato: interessi e importo da versare, e quanto passa al periodo
-     * dopo (credito positivo, debito rinviato negativo).
+     * Il riepilogo di un periodo, per il commercialista. $carriedIn è quanto arriva dal periodo prima: positivo un credito
+     * da detrarre (negativo solo da liquidazioni chiuse prima del 3/12/2026, con il vecchio rinvio sotto i 100 €). Il
+     * risultato: il saldo a debito indicativo (senza interessi né rinvii: li decide il commercialista) e il credito che
+     * passa al periodo dopo.
      *
      * @return Settlement
      */
     public static function settle(int $debit, int $credit, int $carriedIn, string $regime): array
     {
         $balance = $debit - $credit - $carriedIn;
-        $interest = 0;
-        $payable = 0;
-        $carriedOut = 0;
-        if ($balance <= 0) {
-            $carriedOut = -$balance;
-        } elseif ($regime === self::MONTHLY && $balance <= self::MIN_PAYMENT) {
-            $carriedOut = -$balance;
-        } else {
-            $interest = $regime === self::QUARTERLY ? (int) round($balance * self::QUARTERLY_INTEREST / 100) : 0;
-            $payable = $balance + $interest;
-        }
 
-        return ['debit' => $debit, 'credit' => $credit, 'carried_in' => $carriedIn, 'balance' => $balance, 'interest' => $interest, 'payable' => $payable, 'carried_out' => $carriedOut];
+        return ['debit' => $debit, 'credit' => $credit, 'carried_in' => $carriedIn, 'balance' => $balance, 'interest' => 0,
+            'payable' => max(0, $balance), 'carried_out' => max(0, -$balance)];
     }
 
     /**

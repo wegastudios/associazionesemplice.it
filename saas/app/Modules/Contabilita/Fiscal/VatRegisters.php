@@ -385,7 +385,8 @@ final readonly class VatRegisters
     }
 
     /**
-     * Le scadenze da ricordare: liquidazioni finite e non chiuse, o chiuse e non versate, scadute o vicine.
+     * Promemoria delle scadenze: periodi finiti ancora da chiudere (con o senza saldo a debito: il conto definitivo è del
+     * commercialista), o chiusi con un saldo a debito non segnato come versato; scaduti o vicini.
      *
      * @return list<array{label: string, due: string, payable: int|null, overdue: bool, closed: bool}>
      */
@@ -399,9 +400,13 @@ final readonly class VatRegisters
         $out = [];
         $year = (int) substr($today, 0, 4);
         foreach ([$year - 1, $year] as $y) {
+            // L'anno prima solo se è stato usato qui: senza, ogni mese passato sarebbe un promemoria.
+            if ($y < $year && ! $this->connection()->table('app.vat_years')->where('year', $y)->exists()) {
+                continue;
+            }
             foreach ($this->settlements($y, $today) as $r) {
                 $due = $r['period']['due'];
-                $open = $r['status'] === self::TO_CLOSE && ($r['settlement']['payable'] ?? 0) > 0;
+                $open = $r['status'] === self::TO_CLOSE;
                 $unpaid = $r['status'] === self::CLOSED && $r['paid_on'] === null && ($r['settlement']['payable'] ?? 0) > 0;
                 if (($open || $unpaid) && $due <= $warn) {
                     $out[] = ['label' => $r['period']['label'], 'due' => $due, 'payable' => $r['settlement']['payable'] ?? null, 'overdue' => $due < $today, 'closed' => $unpaid];

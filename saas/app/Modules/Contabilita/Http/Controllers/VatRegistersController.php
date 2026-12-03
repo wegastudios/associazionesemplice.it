@@ -148,7 +148,7 @@ final readonly class VatRegistersController
                 $out[] = [$r['period']['label'], (self::STATUS[$r['status']] ?? ''), Money::plain($r['totals']['sales']), Money::plain($r['totals']['fees']), Money::plain($r['totals']['purchases']),
                     Money::plain($s['carried_in']), Money::plain($s['interest']), Money::plain($s['payable']), Money::plain($s['carried_out']), self::d($r['period']['due']), $r['paid_on'] === null ? '' : self::d($r['paid_on'])];
             }
-            $csv = Csv::build(['Periodo', 'Stato', 'IVA vendite', 'IVA corrispettivi', 'IVA acquisti', 'Dal periodo prima (credito +, debito −)', 'Interessi', 'Da versare', 'Al periodo dopo', 'Scadenza', 'Versata il'], $out);
+            $csv = Csv::build(['Periodo', 'Stato', 'IVA vendite', 'IVA corrispettivi', 'IVA acquisti', 'Dal periodo prima (credito +, debito −)', 'Interessi (solo liquidazioni chiuse prima del 3/12/2026)', 'Saldo a debito (indicativo)', 'Al periodo dopo', 'Scadenza', 'Versata il'], $out);
 
             return self::csv($csv, 'liquidazioni-iva-'.$year.'.csv');
         }
