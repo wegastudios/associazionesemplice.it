@@ -7,7 +7,9 @@ namespace App\Modules\Sito\Providers;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\SubdomainNameSource;
+use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Menu\SitoMenu;
+use App\Modules\Sito\Services\FakeSiteWriter;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteNames;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +23,8 @@ final class SitoServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(SiteNames::class);
+        // Il fornitore AI sta dietro SiteWriter: finché non è scelto, lo scrittore di prova (nessuna chiamata esterna).
+        $this->app->bind(SiteWriter::class, FakeSiteWriter::class);
         // Gli indirizzi dei siti contano nel controllo «nome libero» anche con l'add-on spento.
         $this->app->tag([SiteNames::class], SubdomainNameSource::TAG);
         $this->app->tag([SiteAddOnData::class], AddOnData::TAG);
