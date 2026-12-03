@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Sport\Providers;
 
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Sport\Export\SportDataExport;
+use App\Modules\Sport\Home\SportHome;
 use App\Modules\Sport\Menu\SportMenu;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
@@ -24,6 +26,7 @@ final class SportServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([SportMenu::class], MenuSection::TAG);
+        $this->app->tag([SportHome::class], HomeWidget::TAG);
         $this->app->tag([SportDataExport::class], DataExport::TAG);
     }
 
