@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
+use App\Modules\Sito\Http\Controllers\SiteReportController;
 use App\Modules\Sito\Http\Controllers\SitesController;
 use App\Modules\Sito\Services\ReservedPaths;
 use Illuminate\Support\Facades\Route;
@@ -33,3 +34,9 @@ $domain = config('saas.members_domain');
 Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
     ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
     ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');
+
+// Segnalazione pubblica di un sito: sull'indirizzo dell'applicazione (i siti non hanno moduli), poche per indirizzo.
+Route::middleware(['web', 'cookie-session'])->group(static function (): void {
+    Route::get('/segnala/{site}', [SiteReportController::class, 'show'])->where('site', '[a-z0-9-]{3,63}')->name('site.report');
+    Route::post('/segnala/{site}', [SiteReportController::class, 'store'])->where('site', '[a-z0-9-]{3,63}')->middleware('throttle:5,60')->name('site.report.send');
+});
