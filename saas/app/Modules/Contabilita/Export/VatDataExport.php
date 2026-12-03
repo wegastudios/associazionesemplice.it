@@ -33,6 +33,6 @@ final readonly class VatDataExport implements DataExport
         }
 
         return ['fiscale/liquidazioni-iva.csv' => Csv::build(['Anno', 'Periodo', 'Periodicità', 'Dal', 'Al', 'IVA vendite', 'IVA corrispettivi', 'IVA acquisti',
-            'Dal periodo prima', 'Interessi', 'Da versare', 'Al periodo dopo', 'Scadenza', 'Versata il'], $rows)];
+            'Dal periodo prima', 'Interessi (solo liquidazioni chiuse prima del 3/12/2026)', 'Saldo a debito (indicativo)', 'Al periodo dopo', 'Scadenza', 'Versata il'], $rows)];
     }
 }

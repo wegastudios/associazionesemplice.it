@@ -33,19 +33,20 @@ it('festività: Pasqua e Pasquetta calcolate, feste fisse', function (): void {
         ->and(VatRules::dueDate('2026-04-25'))->toBe('2026-04-27');
 });
 
-it('liquidazione mensile: da versare, rinvio sotto i 100 euro, credito al mese dopo', function (): void {
+it('riepilogo del periodo: saldo a debito indicativo e credito al periodo dopo, senza rinvii né interessi', function (): void {
     expect(VatRules::settle(221000, 110000, 0, VatRules::MONTHLY))->toBe(['debit' => 221000, 'credit' => 110000, 'carried_in' => 0, 'balance' => 111000, 'interest' => 0, 'payable' => 111000, 'carried_out' => 0])
-        ->and(VatRules::settle(15000, 10000, 0, VatRules::MONTHLY))->toMatchArray(['payable' => 0, 'carried_out' => -5000])
-        ->and(VatRules::settle(15000, 0, 5000, VatRules::MONTHLY)['payable'])->toBe(0)
+        // Sotto i 100 € niente rinvio: il saldo resta, il commercialista decide.
+        ->and(VatRules::settle(15000, 10000, 0, VatRules::MONTHLY))->toMatchArray(['payable' => 5000, 'carried_out' => 0])
+        ->and(VatRules::settle(15000, 0, 5000, VatRules::MONTHLY)['payable'])->toBe(10000)
+        // Un debito rinviato da una liquidazione chiusa prima della regola nuova si somma ancora.
         ->and(VatRules::settle(20000, 0, -5000, VatRules::MONTHLY))->toMatchArray(['balance' => 25000, 'payable' => 25000, 'carried_out' => 0])
-        ->and(VatRules::settle(0, 30000, 10000, VatRules::MONTHLY))->toMatchArray(['balance' => -40000, 'payable' => 0, 'carried_out' => 40000])
-        ->and(VatRules::settle(10001, 0, 0, VatRules::MONTHLY)['payable'])->toBe(10001);
+        ->and(VatRules::settle(0, 30000, 10000, VatRules::MONTHLY))->toMatchArray(['balance' => -40000, 'payable' => 0, 'carried_out' => 40000]);
 });
 
-it('liquidazione trimestrale: interessi dell\'1%, senza soglia di rinvio', function (): void {
-    expect(VatRules::settle(100000, 0, 0, VatRules::QUARTERLY))->toMatchArray(['interest' => 1000, 'payable' => 101000])
-        ->and(VatRules::settle(5000, 0, 0, VatRules::QUARTERLY))->toMatchArray(['interest' => 50, 'payable' => 5050])
-        ->and(VatRules::settle(5000, 8000, 0, VatRules::QUARTERLY))->toMatchArray(['interest' => 0, 'payable' => 0, 'carried_out' => 3000]);
+it('trimestrale: niente interessi dell\'1% (li calcola il commercialista)', function (): void {
+    expect(VatRules::settle(100000, 0, 0, VatRules::QUARTERLY))->toMatchArray(['interest' => 0, 'payable' => 100000])
+        ->and(VatRules::settle(5000, 8000, 0, VatRules::QUARTERLY))->toMatchArray(['interest' => 0, 'payable' => 0, 'carried_out' => 3000])
+        ->and(VatRules::regimeLabels()[VatRules::QUARTERLY])->toBe('Trimestrale');
 });
 
 it('scorporo dell\'IVA da un importo IVA compresa; esente e fuori campo senza IVA', function (): void {

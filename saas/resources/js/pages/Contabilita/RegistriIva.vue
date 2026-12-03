@@ -44,7 +44,7 @@ const print = () => window.print();
 <template>
     <Head title="Registri IVA" />
     <AppLayout>
-        <PageHeader title="Registri IVA" subtitle="I registri delle vendite, dei corrispettivi e degli acquisti, letti dalla prima nota, e la liquidazione di ogni periodo con la scadenza del versamento. Niente va all’Agenzia delle Entrate da qui: stampa o scarica i registri per il commercialista, che li controlla.">
+        <PageHeader title="Registri IVA" subtitle="I registri delle vendite, dei corrispettivi e degli acquisti, letti dalla prima nota, e il riepilogo di ogni periodo con la scadenza, come promemoria. Niente va all’Agenzia delle Entrate da qui: stampa o scarica i registri per il commercialista, che li controlla.">
             <template #actions>
                 <button type="button" class="btn btn-secondary btn-sm print:hidden" @click="print">Stampa</button>
             </template>
@@ -64,7 +64,7 @@ const print = () => window.print();
                         <button v-if="canEdit && !locked" type="submit" class="btn btn-secondary" :disabled="yearForm.processing">Salva</button>
                     </form>
                 </div>
-                <p class="mt-2 text-xs text-muted">La liquidazione trimestrale è un’opzione che si comunica nella dichiarazione IVA e ha dei limiti di volume d’affari: chiedi al commercialista. Il credito di inizio anno si propone da solo se l’anno prima è stato liquidato qui. <span v-if="locked">Con liquidazioni chiuse queste scelte non si cambiano: riapri prima le liquidazioni, dall’ultima.</span></p>
+                <p class="mt-2 text-xs text-muted">La periodicità trimestrale è un’opzione che si comunica nella dichiarazione IVA e ha dei limiti di volume d’affari: chiedi al commercialista. Il credito di inizio anno si propone da solo se l’anno prima è stato liquidato qui. <span v-if="locked">Con liquidazioni chiuse queste scelte non si cambiano: riapri prima le liquidazioni, dall’ultima.</span></p>
             </section>
 
             <section class="mt-6">
@@ -76,7 +76,7 @@ const print = () => window.print();
                     <table class="w-full text-sm">
                         <thead class="text-left text-muted"><tr>
                             <th class="px-3 py-3">Periodo</th><th class="px-3 py-3 text-right">IVA vendite e corrispettivi</th><th class="px-3 py-3 text-right">IVA acquisti</th>
-                            <th class="px-3 py-3 text-right">Dal periodo prima</th><th class="px-3 py-3 text-right">Interessi</th><th class="px-3 py-3 text-right">Da versare</th>
+                            <th class="px-3 py-3 text-right">Dal periodo prima</th><th class="px-3 py-3 text-right">Saldo a debito (indicativo)</th>
                             <th class="px-3 py-3">Scadenza</th><th class="px-3 py-3">Stato</th><th class="px-3 py-3 print:hidden"></th>
                         </tr></thead>
                         <tbody>
@@ -86,11 +86,10 @@ const print = () => window.print();
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.sales }} + {{ r.fees }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.purchases }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.carried_in ?? '—' }}</td>
-                                    <td class="px-3 py-2 text-right tabular-nums">{{ r.interest ?? '—' }}</td>
                                     <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ r.payable ?? '—' }}
                                         <span v-if="r.payable_cents === 0 && r.carried_out" class="block text-xs font-normal text-muted">{{ r.carried_debt ? 'rinviati' : 'credito' }} {{ r.carried_out }}</span></td>
                                 </template>
-                                <td v-else colspan="5" class="px-3 py-2 text-right text-muted">—</td>
+                                <td v-else colspan="4" class="px-3 py-2 text-right text-muted">—</td>
                                 <td class="px-3 py-2">{{ r.due }}</td>
                                 <td class="px-3 py-2">
                                     <span :class="r.status === 'to_close' ? 'font-semibold text-warn-ink' : 'text-muted'">{{ r.status_label }}</span>
@@ -112,7 +111,7 @@ const print = () => window.print();
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-2 text-xs text-muted">Sotto i 100 € il versamento mensile si rinvia al mese dopo. Nella trimestrale si aggiungono gli interessi dell’1%. Le scadenze tengono conto della proroga di agosto, dei sabati e dei festivi. L’acconto di dicembre e la dichiarazione annuale li cura il commercialista.</p>
+                <p class="mt-2 text-xs text-muted">Il saldo è un riepilogo: la liquidazione definitiva, con gli interessi della trimestrale, il rinvio dei versamenti piccoli e le soglie, la fa il commercialista. Le scadenze tengono conto della proroga di agosto, dei sabati e dei festivi. L’acconto di dicembre e la dichiarazione annuale li cura il commercialista.</p>
             </section>
 
             <section class="mt-8">

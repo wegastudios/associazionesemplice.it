@@ -103,7 +103,7 @@ it('liquidazioni mensili: da versare, credito portato avanti, chiusura in ordine
         $q = $vat->settlements(2027);
         expect(array_column(array_column($q, 'period'), 'key'))->toBe(['2027-T1', '2027-T2', '2027-T3', '2027-T4'])
             ->and($q[0]['status'])->toBe('to_close')
-            ->and($q[0]['settlement'])->toMatchArray(['debit' => 220500, 'credit' => 134200, 'balance' => 86300, 'interest' => 863, 'payable' => 87163]);
+            ->and($q[0]['settlement'])->toMatchArray(['debit' => 220500, 'credit' => 134200, 'balance' => 86300, 'interest' => 0, 'payable' => 86300]);
 
         $data = app(VatAddOnData::class);
         $vat->close(2027, '2027-T1');
@@ -120,11 +120,15 @@ it('credito di partenza dall\'anno prima, scadenze in Bacheca', function (): voi
         expect($rows[0]['settlement'])->toMatchArray(['carried_in' => 150000, 'balance' => -39000, 'payable' => 0, 'carried_out' => 39000]);
 
         $vat->saveYear(2027, VatRules::MONTHLY, 0);
-        // Il 10 aprile: gennaio e febbraio non chiusi, gennaio scaduto il 16/2 e con importo da versare.
+        // Il 10 aprile: gennaio, febbraio e marzo da chiudere (promemoria anche senza saldo a debito); il 2026 mai usato qui no.
         $alerts = $vat->alerts('2027-04-10');
-        expect($alerts)->toHaveCount(1)->and($alerts[0])->toMatchArray(['label' => 'Gennaio 2027', 'overdue' => true, 'closed' => false, 'payable' => 111000]);
+        expect(array_column($alerts, 'label'))->toBe(['Gennaio 2027', 'Febbraio 2027', 'Marzo 2027'])
+            ->and($alerts[0])->toMatchArray(['overdue' => true, 'closed' => false, 'payable' => 111000])->and($alerts[2]['overdue'])->toBeFalse();
         $vat->close(2027, '2027-01');
         $vat->paid(2027, '2027-01', '2027-02-15');
+        expect(array_column($vat->alerts('2027-04-10'), 'label'))->toBe(['Febbraio 2027', 'Marzo 2027']);
+        $vat->close(2027, '2027-02');
+        $vat->close(2027, '2027-03');
         expect($vat->alerts('2027-04-10'))->toBe([]);
     });
 });
