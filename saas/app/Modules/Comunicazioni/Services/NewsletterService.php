@@ -266,11 +266,11 @@ final class NewsletterService
         $gateway = $this->gateway();
         $list = CommunicationSettings::query()->value('newsletter_list');
         $email = (string) $row->email;
-        if ($gateway !== null && is_string($list) && $list !== '' && $email !== '' && in_array($row->status, [self::ST_SUBSCRIBED, self::ST_REMOVE_ERR], true)) {
+        if ($gateway !== null && is_string($list) && $list !== '' && $email !== '' && in_array($row->status, [NewsletterRules::ST_SUBSCRIBED, NewsletterRules::ST_REMOVE_ERR], true)) {
             try {
                 $gateway->remove($email, $list);
             } catch (Throwable $e) {
-                $row->fill(['status' => self::ST_REMOVE_ERR, 'error' => mb_substr($e->getMessage(), 0, 240), 'synced_at' => now()])->save();
+                $row->fill(['status' => NewsletterRules::ST_REMOVE_ERR, 'error' => mb_substr($e->getMessage(), 0, 240), 'synced_at' => now()])->save();
                 $this->audit->record('newsletter.forget_failed', 'app.newsletter_sync', $row->id, []);
 
                 return;
