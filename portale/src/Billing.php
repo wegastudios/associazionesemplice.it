@@ -583,7 +583,7 @@ final class Billing {
 				$notes[] = 'La scadenza non è stata aggiornata sul server licenze: la chiave lì risulta ancora valida, riprova a sospenderla da «Segna come annullata».';
 			}
 		}
-		return array( 'refund' => $refund, 'notes' => $notes );
+		return $notes;
 	}
 
 	// --- Email --------------------------------------------------------------------------------------------------------------
