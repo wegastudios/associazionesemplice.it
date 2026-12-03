@@ -44,7 +44,8 @@ it('nessuna rotta dei moduli pubblici ha un controllo che riceve file', function
     }
     // Eccezione: lo scontrino del rimborso spese (E8b, dal plugin) lo carica solo un volontario entrato nell'area soci,
     // cifrato come i certificati; nella demo lo ferma comunque DemoFileBarrier (prova qui sotto) e il controller lo rifiuta.
-    $uploads = ['MemberRefundsController.php'];
+    // Anche WalletController: i certificati Apple e Google li carica solo chi gestisce l'associazione, con la password di conferma, cifrati; nella demo li ferma DemoFileBarrier.
+    $uploads = ['MemberRefundsController.php', 'WalletController.php'];
     foreach (glob(base_path('app/Modules/AreaSoci/Http/Controllers/*.php')) ?: [] as $file) {
         if (! in_array(basename($file), $uploads, true)) {
             $sources .= (string) file_get_contents($file);
