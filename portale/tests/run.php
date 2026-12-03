@@ -985,7 +985,7 @@ check( 'rimborso esterno Stripe totale: licenza chiusa e abbonamento Stripe annu
 $mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, mode, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss4','cr1','full','year','stripe','pi_55','once','active','ss4.it','LS4','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
 $ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'payment_intent' => 'pi_55' ) );
 check( 'rimborso esterno Stripe di un pagamento singolo: licenza chiusa', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss4'" )['status'] );
-// Email di conferma del rimborso: spenta di partenza, accesa dal pannello; Reply-To alla casella dell'ente; mai doppia dopo il webhook.
+// Email di conferma del rimborso: accesa di partenza, spegnibile dal pannello; Reply-To alla casella dell'ente; mai doppia dopo il webhook.
 $rmSent = array();
 $rmPrev = Mailer::$sender;
 Mailer::$sender = function ( $to, $s, $b, $rt = null ) use ( &$rmSent ) { $rmSent[] = array( $to, $s, $b, $rt ); return true; };
@@ -996,12 +996,13 @@ $rfRefund = 200;
 $rfInv    = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
 $rmSub( 'ss5', 'sub_88' );
 $mbil->refund( 'ss5', null, $rfNow );
-check( 'rimborso: l\'email al cliente è spenta di partenza', 0 === count( $rmSent ) && false === Portale\Emails::template( $mdb, 'refund_issued' )['enabled'] );
-Portale\Emails::save( $mdb, 'refund_issued', 'Rimborso {importo}', 'Ciao, {importo} per {dominio}.', true );
+check( 'rimborso: l\'email al cliente è accesa di partenza, con i tempi decisi dal titolare', 1 === count( $rmSent ) && true === Portale\Emails::template( $mdb, 'refund_issued' )['enabled'] && false !== strpos( $rmSent[0][2], 'entro 10 giorni lavorativi' ) );
+Portale\Emails::save( $mdb, 'refund_issued', 'Rimborso {importo}', 'Ciao, {importo} per {dominio}.', false );
 $rmSub( 'ss6', 'sub_89' );
 $mbil->refund( 'ss6', null, $rfNow );
 $rmLegal = (string) Portale\Legal::vars()['email'];
-check( 'rimborso: acceso il modello, il cliente riceve la conferma con importo e dominio', 1 === count( $rmSent ) && 'rf@esempio.it' === $rmSent[0][0] && false !== strpos( $rmSent[0][2], '48,00 €' ) && false !== strpos( $rmSent[0][2], 'ss6.it' ) );
+Portale\Emails::reset( $mdb, 'refund_issued' );
+check( 'rimborso: il cliente riceve la conferma con importo e dominio; spento il modello non scrive nessuno', 1 === count( $rmSent ) && 'rf@esempio.it' === $rmSent[0][0] && false !== strpos( $rmSent[0][2], '48,00 €' ) && false !== strpos( $rmSent[0][2], 'ss5.it' ) );
 check( 'email ai clienti: Reply-To alla casella dell\'ente', ( false !== filter_var( $rmLegal, FILTER_VALIDATE_EMAIL ) ? $rmLegal : null ) === $rmSent[0][3] );
 $rfInv = array( 'subscription' => 'sub_89' );
 $ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_9', 'payment_intent' => 'pi_9', 'amount_refunded' => 4800 ) );

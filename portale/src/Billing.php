@@ -550,7 +550,7 @@ final class Billing {
 		return 'canceled' === $sub['status'] && ! empty( $sub['expires_at'] ) && $sub['expires_at'] <= gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
 	}
 
-	/** Email di conferma del rimborso al cliente (il modello è spento di partenza: parte solo se acceso dal pannello). */
+	/** Email di conferma del rimborso al cliente (il modello si può spegnere dal pannello). */
 	public function notifyRefund( array $sub, int $cents ): void {
 		if ( $cents < 1 ) {
 			return;
