@@ -11,6 +11,7 @@ use App\Modules\Sito\Models\SiteAsset;
 use App\Modules\Sito\Services\ImageProcessor;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\SiteAssets;
+use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Spec\Profile;
@@ -113,7 +114,7 @@ it('cancellare il sito toglie anche i file delle immagini', function (): void {
 });
 
 it('mette e toglie un\'immagine in un posto della sezione; solo dove un\'immagine ci sta', function (): void {
-    $editor = app(App\Modules\Sito\Services\SiteEditor::class);
+    $editor = app(SiteEditor::class);
     $asset = $this->assets->add($this->site, pngBytes(40, 40), 'La sede');
     $site = Site::query()->findOrFail($this->site->id);
     $editor->draft($site, 'Circolo Alfa');
