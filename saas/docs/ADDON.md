@@ -35,6 +35,7 @@ Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/
 | `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | |
 | `budget` | `treasury` (Tesoreria) | bilancio preventivo e report di gestione (`SAAS_BUDGET`, spenti); dati in `app.budgets`, ritiro con `BudgetAddOnData` |
 | `fund_watch` | `fiscal` (Fiscale) | poi anche IVA completa, L.398 |
+| `provisional_statement` | `fiscal` (Fiscale) | rendiconto provvisorio: situazione dell'anno in corso, stima di fine anno con avvisi, quota del preventivo, situazione di fine mese (`SAAS_PROVISIONAL_STATEMENT`, spento); dati in `app.balance_snapshots`, ritiro con `ProvisionalAddOnData`; comando `saas:provisional:snapshots` ogni giorno |
 | `five_per_mille` | `fiscal` (Fiscale) | 5 per mille: messaggio ai soci e registro dei contributi con le scadenze dell'art. 16 del D.P.C.M. 23/7/2020 (`SAAS_FIVE_PER_MILLE`, spento; da far controllare ai consulenti prima di accenderlo); dati in `app.five_per_mille`, ritiro con `FivePerMilleAddOnData` |
 | `credits` | — | AssoCrediti resta come prima: Media e Grande con l'area soci (`CreditService`) |
 | le altre | — | nella base |

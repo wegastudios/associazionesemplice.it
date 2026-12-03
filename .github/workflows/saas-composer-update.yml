@@ -1,0 +1,52 @@
+name: SaaS · aggiornamento dipendenze
+
+# Aggiorna un pacchetto PHP del gestionale (per esempio dopo un avviso di sicurezza di `composer audit`) e spinge il nuovo
+# composer.lock su un ramo `saas/composer-<pacchetto>-<run>`. La PR la apre chi ha lanciato il flusso: così partono le
+# prove normali. Niente segreti, niente rilascio.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Pacchetto da aggiornare (per esempio laravel/framework)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: saas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql, pgsql, sodium, intl, mbstring, redis
+          tools: composer:v2
+      - name: Controlla il nome del pacchetto
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          [[ "$PACKAGE" =~ ^[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*$ ]] || { echo "Nome del pacchetto non valido." >&2; exit 1; }
+      - name: Aggiorna
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          composer update "$PACKAGE" --with-all-dependencies --no-interaction --no-progress --no-scripts
+          composer audit --no-interaction || true
+      - name: Spingi il ramo
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          if git diff --quiet -- composer.lock; then echo "Nessun cambio in composer.lock."; exit 0; fi
+          BRANCH="saas/composer-$(echo "$PACKAGE" | tr '/' '-')-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add composer.lock
+          git commit -m "SaaS: aggiorna $PACKAGE (composer update)"
+          git push origin "$BRANCH"
+          echo "Ramo: $BRANCH"

@@ -11,6 +11,7 @@ use App\Modules\Contabilita\Http\Controllers\FundWatchController;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
+use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
@@ -34,6 +35,14 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->pr
         Route::post('/preventivo/{budget}/riapri', [BudgetController::class, 'reopen'])->whereUuid('budget')->name('budgets.reopen');
         Route::delete('/preventivo/{budget}', [BudgetController::class, 'destroy'])->whereUuid('budget')->name('budgets.destroy');
     });
+});
+
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_statement'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/rendiconto-provvisorio', [ProvisionalController::class, 'index'])->middleware('db.long')->name('provisional');
+        Route::get('/rendiconto-provvisorio/esporta/{year?}', [ProvisionalController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('provisional.export');
+    });
+    Route::put('/rendiconto-provvisorio/impostazioni', [ProvisionalController::class, 'settings'])->middleware('can:org.settings')->name('provisional.settings');
 });
 
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
