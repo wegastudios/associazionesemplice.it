@@ -138,3 +138,28 @@ it('un\'altra associazione non vede le fatture ricevute e senza pacchetto le pag
     einvPackages([]);
     $this->actingAs($anna)->get('/gestionale/fatture-ricevute')->assertNotFound();
 });
+
+// Conservazione: le fatture nell'esportazione completa.
+it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le ricevute dello SDI, anche a funzione spenta', function (): void {
+    $this->bridge->receive($this->alfa->id, new IncomingInvoice('p-600', 'IT01234567897_IIIII.xml', passiveXml()));
+    $files = $this->orgContext()->run($this->alfa->id, function () {
+        $note = App\Modules\Fatturazione\Models\EInvoice::create([
+            'year' => 2027, 'type' => 'TD01', 'seq' => 1, 'number' => '1/2027', 'issue_date' => '2027-03-15', 'status' => 'accepted', 'total_cents' => 12200,
+            'invoice' => ['buyer' => ['name' => 'Ditta Rossi S.r.l.']], 'file_name' => 'IT12345678903_00001.xml', 'xml' => '<x/>',
+        ]);
+        App\Modules\Fatturazione\Models\EInvoiceEvent::create(['einvoice_id' => $note->id, 'kind' => 'accepted', 'detail' => 'ok']);
+        app(InboxService::class)->fetch();
+
+        return app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Owner));
+    });
+
+    expect(array_keys($files))->toEqualCanonicalizing([
+        'fatture-elettroniche/elenco-emesse.csv', 'fatture-elettroniche/ricevute-sdi.csv', 'fatture-elettroniche/emesse/IT12345678903_00001.xml',
+        'fatture-elettroniche/elenco-ricevute.csv', 'fatture-elettroniche/ricevute/IT01234567897_IIIII.xml',
+    ])->and($files['fatture-elettroniche/emesse/IT12345678903_00001.xml'])->toBe('<x/>')
+        ->and($files['fatture-elettroniche/elenco-emesse.csv'])->toContain('1/2027')->toContain('Ditta Rossi S.r.l.')
+        ->and($files['fatture-elettroniche/ricevute-sdi.csv'])->toContain('accepted');
+
+    // Chi non vede la contabilità non riceve nulla; un'associazione senza fatture non ha file.
+    expect($this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Custom, null, 'Solo anagrafica', []))))->toBe([]);
+});

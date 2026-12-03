@@ -78,7 +78,12 @@ it('le pagine: spente rispondono 404; accese mostrano il registro e salvano', fu
     config(['saas.five_per_mille.enabled' => true]);
 
     $this->actingAs($op)->get('/gestionale/cinque-per-mille')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/CinquePerMille')
-        ->where('rows', [])->where('suggestedYear', 2024)->where('taxCodeMissing', true)->where('canEdit', true));
+        ->where('rows', [])->where('suggestedYear', 2024)->where('taxCodeMissing', true)->where('canEdit', true)->where('reminders', true));
+    // Promemoria in Bacheca: accesi di partenza, l'ente li spegne e li riaccende.
+    $this->actingAs($op)->put('/gestionale/cinque-per-mille/promemoria', ['on' => false])->assertSessionHas('success', 'Promemoria del 5 per mille spenti.');
+    expect($this->orgContext()->run($this->org->id, static fn (): bool => app(FivePerMilleService::class)->remindersOn()))->toBeFalse();
+    $this->actingAs($op)->put('/gestionale/cinque-per-mille/promemoria', ['on' => true])->assertSessionHas('success', 'Promemoria del 5 per mille accesi.');
+    expect($this->orgContext()->run($this->org->id, static fn (): bool => app(FivePerMilleService::class)->remindersOn()))->toBeTrue();
     $this->actingAs($op)->post('/gestionale/cinque-per-mille', ['tax_year' => 2024, 'amount' => '1.200,00', 'choices' => 40, 'received_on' => '2026-05-02'])
         ->assertRedirect()->assertSessionHas('success', 'Contributo registrato.');
     $id = $this->orgContext()->run($this->org->id, static fn (): mixed => DB::table('app.five_per_mille')->value('id'));

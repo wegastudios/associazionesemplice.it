@@ -70,6 +70,9 @@ final class Webhooks {
 						$this->billing->setStatus( $sub['id'], $sub['status'], ! empty( $o['cancel_at_period_end'] ) );
 					}
 					break;
+				case 'charge.refunded':
+					$this->externalRefund( 'stripe', $o );
+					break;
 				case 'customer.subscription.deleted':
 					if ( SaasCheckout::event( $this->db, 'stripe', (string) ( $o['id'] ?? '' ), 'cancelled' ) ) {
 						break;
@@ -129,6 +132,9 @@ final class Webhooks {
 						$this->billing->notify( 'payment_failed', $sub );
 					}
 					break;
+				case 'PAYMENT.SALE.REFUNDED':
+					$this->externalRefund( 'paypal', $r );
+					break;
 				case 'BILLING.SUBSCRIPTION.CANCELLED':
 				case 'BILLING.SUBSCRIPTION.EXPIRED':
 				case 'BILLING.SUBSCRIPTION.SUSPENDED':
@@ -145,6 +151,31 @@ final class Webhooks {
 					break;
 			}
 		} );
+	}
+
+	/**
+	 * Rimborso fatto direttamente sul provider (non dal portale). Se è totale la licenza si chiude come per il rimborso del portale;
+	 * un rimborso parziale lascia la licenza com'è e resta solo nel registro. Nessuna email al cliente.
+	 *
+	 * @param array $o oggetto charge (Stripe) o rimborso (PayPal) dell'evento
+	 */
+	private function externalRefund( string $provider, array $o ): void {
+		$sub  = null;
+		$full = false;
+		if ( 'stripe' === $provider ) {
+			$full = ! empty( $o['refunded'] );
+			$ref  = Stripe::subscriptionOfCharge( $o );
+			$sub  = $this->billing->byProviderRef( 'stripe', '' !== $ref ? $ref : (string) ( $o['payment_intent'] ?? '' ) );
+		} else {
+			$sale = PayPal::sale( (string) ( $o['sale_id'] ?? '' ) );
+			$full = 'refunded' === strtolower( (string) ( $sale['state'] ?? '' ) );
+			$sub  = $this->billing->byProviderRef( 'paypal', (string) ( $sale['billing_agreement_id'] ?? '' ) );
+		}
+		if ( ! $sub ) {
+			return;
+		}
+		$notes = $full ? $this->billing->interruptAfterRefund( $sub['id'] ) : array();
+		Audit::log( $this->db, 'provider', 'refund_external', ( $full ? 'Rimborso totale' : 'Rimborso parziale' ) . ' fatto su ' . ( 'paypal' === $provider ? 'PayPal' : 'Stripe' ) . ' · ' . $sub['domain'] . ( $full ? ' · licenza chiusa, chiave scaduta a fine giorno prima' : ' · licenza lasciata com\'è' ) . ( $notes ? ' · ' . implode( ' ', $notes ) : '' ) );
 	}
 
 	private function once( string $provider, string $eventId, callable $work ): int {

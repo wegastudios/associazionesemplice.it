@@ -184,12 +184,14 @@ final readonly class MemberAccess
     public function close(string $sessionId): void
     {
         $this->table('app.member_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
+        $this->table('app.push_subscriptions')->where('session_id', $sessionId)->delete(); // le notifiche su questo dispositivo si spengono
     }
 
     /** Chiude tutte le sessioni della persona (anche dalla segreteria). @return int sessioni chiuse */
     public function closeAll(string $personId): int
     {
         $n = $this->table('app.member_sessions')->where('person_id', $personId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $this->table('app.push_subscriptions')->where('person_id', $personId)->delete(); // e su tutti i dispositivi della persona
         $this->audit->record('member.logout_all', 'app.people', $personId, ['sessions' => $n]);
 
         return $n;

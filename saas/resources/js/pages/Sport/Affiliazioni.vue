@@ -3,7 +3,8 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ rows: Array, bodies: Array, statuses: Array, filters: Object, defaultSeason: String, canEdit: Boolean });
+const props = defineProps({ rows: Array, bodies: Array, statuses: Array, filters: Object, defaultSeason: String, reminders: Boolean, canEdit: Boolean });
+const setReminders = (e) => router.post('/gestionale/sport/promemoria', { on: e.target.checked ? 1 : 0 }, { preserveScroll: true });
 
 const editing = ref(null);
 const blank = () => ({ body: 'coni', body_label: '', code: '', disciplines: '', season: props.defaultSeason, expires_on: '', cost: '' });
@@ -35,6 +36,10 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
         <div class="mb-6">
             <h1 class="text-2xl font-bold">Affiliazioni</h1>
             <p class="text-sm text-muted">L’affiliazione dell’associazione al CONI/RAS e agli enti di promozione sportiva: codice, stagione, scadenza e costo.</p>
+            <label v-if="canEdit" class="mt-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" :checked="reminders" @change="setReminders" />
+                Scrivimi un’email quando un’affiliazione o una tessera sta per scadere o è scaduta (una volta per scadenza, all’email della segreteria)
+            </label>
         </div>
 
         <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">

@@ -860,9 +860,30 @@ check( 'specchio: errore vero del server → bloccato', null !== throwsUser( fun
 $rfSeen  = array();
 $rfInv   = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
 $rfPays  = array( 'data' => array( array( 'payment' => array( 'payment_intent' => 'pi_2' ) ) ) );
+$rfTx   = array( 'transactions' => array(
+	array( 'id' => 'CAP1', 'status' => 'COMPLETED', 'time' => '2025-12-03T10:00:00Z', 'amount_with_breakdown' => array( 'gross_amount' => array( 'currency_code' => 'EUR', 'value' => '40.00' ) ) ),
+	array( 'id' => 'CAP2', 'status' => 'COMPLETED', 'time' => '2026-12-03T10:00:00Z', 'amount_with_breakdown' => array( 'gross_amount' => array( 'currency_code' => 'EUR', 'value' => '48.00' ) ) ),
+	array( 'id' => 'CAP3', 'status' => 'DECLINED', 'time' => '2026-12-04T10:00:00Z' ),
+) );
+$rfSale = array( 'state' => 'refunded', 'billing_agreement_id' => 'I-8' );
 $rfRefund = 200;
-Http::$transport = function ( $m, $url, $h, $body ) use ( &$rfSeen, &$rfInv, &$rfPays, &$rfRefund ) {
+Http::$transport = function ( $m, $url, $h, $body ) use ( &$rfSeen, &$rfInv, &$rfPays, &$rfRefund , &$rfTx, &$rfSale ) {
 	$rfSeen[] = array( $m, $url, (string) $body );
+	if ( false !== strpos( $url, 'paypal.com' ) ) {
+		if ( false !== strpos( $url, '/oauth2/token' ) ) {
+			return array( 200, '{"access_token":"tok"}' );
+		}
+		if ( false !== strpos( $url, '/transactions' ) ) {
+			return array( 200, json_encode( $rfTx ) );
+		}
+		if ( false !== strpos( $url, '/captures/' ) ) {
+			return 200 === $rfRefund ? array( 201, '{"id":"RF1"}' ) : array( 422, '{"name":"UNPROCESSABLE_ENTITY","details":[{"issue":"CAPTURE_FULLY_REFUNDED"}]}' );
+		}
+		if ( false !== strpos( $url, '/payments/sale/' ) ) {
+			return array( 200, json_encode( $rfSale ) );
+		}
+		return array( 204, '' );
+	}
 	if ( 0 === strpos( $url, 'https://license.test' ) ) {
 		return array( 200, '{"data":{}}' );
 	}
@@ -904,6 +925,68 @@ $mbil->refund( 'sr1', null, $rfNow );
 check( 'rimborso: API recenti (pagamento fuori dalla fattura) → letto da invoice_payments', false !== strpos( $rfSeen[2][2], 'payment_intent=pi_2' ) );
 $rfInv = array( 'data' => array() );
 check( 'rimborso: nessun pagamento riuscito → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) );
+// Rimborso PayPal dal portale: stessa logica di Stripe (rimborso dell'ultimo pagamento completato, abbonamento chiuso, scadenza al giorno prima).
+$prevPpId = Config::get( 'paypal.client_id', '' );
+$prevPpSc = Config::get( 'paypal.secret', '' );
+Config::set( 'paypal.client_id', 'AbcdefghijklmnopqrstUV' );
+Config::set( 'paypal.secret', 'AbcdefghijklmnopqrstUV' );
+$ppSub = function ( $id, $ref ) use ( $mdb ) {
+	$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES (?,'cr1','full','year','paypal',?,'active',?,'LP','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')", array( $id, $ref, $id . '.it' ) );
+};
+$ppUrls = function () use ( &$rfSeen ) {
+	return array_map( function ( $c ) { return $c[0] . ' ' . preg_replace( '#^https://(api-m\.(sandbox\.)?paypal\.com|license\.test/api/v1)#', '', explode( '?', $c[1] )[0] ); }, $rfSeen );
+};
+$ppSub( 'sp1', 'I-9' );
+$rfSeen = array();
+$rfRefund = 200;
+$ppRes = $mbil->refund( 'sp1', null, $rfNow );
+$ppRow = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sp1'" );
+$ppCalls = $ppUrls();
+check( 'rimborso PayPal: rimborsato l\'ultimo pagamento completato, per intero', in_array( 'POST /v2/payments/captures/CAP2/refund', $ppCalls, true ) && 4800 === $ppRes['refund']['cents'] && 'RF1' === $ppRes['refund']['id'] && ! in_array( 'POST /v2/payments/captures/CAP3/refund', $ppCalls, true ) );
+check( 'rimborso PayPal: abbonamento annullato su PayPal', in_array( 'POST /v1/billing/subscriptions/I-9/cancel', $ppCalls, true ) );
+check( 'rimborso PayPal: scadenza al giorno prima e licenza annullata, nessun avviso', '2026-12-02 23:59:59' === $ppRow['expires_at'] && 'canceled' === $ppRow['status'] && array() === $ppRes['notes'] && array() === Releases::entitled( array( $ppRow ) ) );
+$ppSub( 'sp2', 'I-8' );
+$rfSeen = array();
+$mbil->refund( 'sp2', 1000, $rfNow );
+$ppBodies = implode( '|', array_column( $rfSeen, 2 ) );
+check( 'rimborso PayPal parziale: importo in euro nel corpo', false !== strpos( $ppBodies, '"value":"10.00"' ) );
+$rfRefund = 422;
+$ppSub( 'sp3', 'I-7' );
+check( 'rimborso PayPal: PayPal rifiuta → errore con il motivo, licenza intatta', false !== strpos( (string) throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sp3', null, $rfNow ); } ), 'CAPTURE_FULLY_REFUNDED' ) && 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sp3'" )['status'] );
+$rfRefund = 200;
+$rfTx0 = $rfTx;
+$rfTx  = array( 'transactions' => array() );
+check( 'rimborso PayPal: nessun pagamento completato → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sp3', null, $rfNow ); } ) );
+$rfTx = $rfTx0;
+
+// Rimborsi fatti direttamente su Stripe/PayPal: il portale li ascolta.
+$mhooks = new Webhooks( $mdb, $mbil );
+$ext    = new ReflectionMethod( $mhooks, 'externalRefund' );
+$ext->setAccessible( true );
+$ppSub( 'sp4', 'I-6' );
+$rfSale = array( 'state' => 'partially_refunded', 'billing_agreement_id' => 'I-6' );
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+check( 'rimborso esterno PayPal parziale: la licenza resta com\'è, ma resta nel registro', 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sp4'" )['status'] && null !== $mdb->one( "SELECT id FROM audit WHERE action = 'refund_external' AND detail LIKE '%parziale%sp4.it%'" ) );
+$rfSale = array( 'state' => 'refunded', 'billing_agreement_id' => 'I-6' );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+$sp4 = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sp4'" );
+check( 'rimborso esterno PayPal totale: licenza chiusa, chiave scaduta, abbonamento annullato, nessuna email', 'canceled' === $sp4['status'] && 1 === (int) $sp4['cancel_at_period_end'] && substr( $sp4['expires_at'], 0, 10 ) === gmdate( 'Y-m-d', time() - 86400 ) && in_array( 'POST /v1/billing/subscriptions/I-6/cancel', $ppUrls(), true ) );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+check( 'rimborso esterno: consegna ripetuta o rimborso già gestito → non rifà nulla', ! in_array( 'POST /v1/billing/subscriptions/I-6/cancel', $ppUrls(), true ) );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss3','cr1','full','year','stripe','sub_77','active','ss3.it','LS','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$rfInv = array( 'subscription' => 'sub_77' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => false, 'invoice' => 'in_7', 'payment_intent' => 'pi_7' ) );
+check( 'rimborso esterno Stripe parziale: la licenza resta com\'è', 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss3'" )['status'] );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_7', 'payment_intent' => 'pi_7' ) );
+check( 'rimborso esterno Stripe totale: licenza chiusa e abbonamento Stripe annullato', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss3'" )['status'] && in_array( 'DELETE https://api.stripe.com/v1/subscriptions/sub_77', array_map( function ( $c ) { return $c[0] . ' ' . explode( '?', $c[1] )[0]; }, $rfSeen ), true ) );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, mode, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss4','cr1','full','year','stripe','pi_55','once','active','ss4.it','LS4','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'payment_intent' => 'pi_55' ) );
+check( 'rimborso esterno Stripe di un pagamento singolo: licenza chiusa', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss4'" )['status'] );
+Config::set( 'paypal.client_id', $prevPpId );
+Config::set( 'paypal.secret', $prevPpSc );
 // Eliminazione dell'account da parte del cliente.
 $mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cd1','Mio@Esempio.it','2026-12-01 10:00:00')" );
 $mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sd1','cd1','free','free','free','active','mio.it','L7','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );

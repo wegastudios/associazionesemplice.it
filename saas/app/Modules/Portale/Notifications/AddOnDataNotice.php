@@ -20,6 +20,7 @@ final class AddOnDataNotice extends Notification
         'sport' => 'Sport', 'treasury' => 'Tesoreria', 'fiscal' => 'Fiscale', 'advanced_accounting' => 'Contabilità avanzata',
         'ai_byok' => 'AI con la propria chiave',
         'member_app' => 'App dei soci',
+        'einvoice_archive' => 'Archivio di legge',
     ];
 
     public function __construct(

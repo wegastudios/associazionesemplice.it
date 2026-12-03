@@ -31,6 +31,12 @@ final readonly class FivePerMilleService
 {
     public const TEXT_KEY = 'five_per_mille.text';
 
+    /**
+     * Promemoria delle scadenze in Bacheca: accesi di partenza per chi ha l'add-on, l'ente li spegne (decisione del
+     * titolare, 3/12/2026). Si salva solo lo spento ('off'); vuoto = acceso.
+     */
+    public const REMINDERS_KEY = 'five_per_mille.reminders';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
@@ -164,6 +170,17 @@ final readonly class FivePerMilleService
         }
 
         return $out;
+    }
+
+    public function remindersOn(): bool
+    {
+        return $this->settings->get(self::REMINDERS_KEY) !== 'off';
+    }
+
+    public function saveReminders(bool $on): void
+    {
+        $this->settings->set(self::REMINDERS_KEY, $on ? null : 'off');
+        $this->audit->record('five_per_mille.reminders', null, null, ['on' => $on]);
     }
 
     public function customText(): string

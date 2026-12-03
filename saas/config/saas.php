@@ -300,6 +300,10 @@ return [
     'member_app' => [
         'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Archivio di legge (pacchetto einvoice_archive, 3/12/2026): conservazione delle fatture per 10 anni, richiede la fattura elettronica. Spento di partenza.
+    'einvoice_archive' => [
+        'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),

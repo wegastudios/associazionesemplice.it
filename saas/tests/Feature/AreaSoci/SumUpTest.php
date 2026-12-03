@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
+use App\Modules\AreaSoci\Payments\GatewayUnknown;
 use App\Modules\AreaSoci\Payments\OnlinePayments;
 use App\Modules\AreaSoci\Payments\SumUpGateway;
 use App\Modules\Contabilita\Models\Account;
@@ -14,6 +15,7 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Artisan;
@@ -241,4 +243,22 @@ it('il controllo ogni 15 minuti rilegge i pagamenti SumUp in attesa da più di 1
     // Una seconda passata non registra niente di nuovo.
     expect(Artisan::call('saas:sumup:check-pending'))->toBe(0);
     $this->orgContext()->run($this->org->id, fn () => expect(Transaction::query()->where('method', 'sumup')->count())->toBe(1));
+});
+
+it('se SumUp non risponde: messaggio nostro in creazione, ritorno e prova, mai un errore 500 né la chiave', function (): void {
+    supFake(['*' => static fn () => throw new ConnectionException('cURL error 28: timeout su https://api.sumup.com con sup_sk_chiave-finta')]);
+    $gateway = app(SumUpGateway::class);
+    foreach ([
+        fn () => $gateway->createCheckout('sup_sk_chiave-finta', ['amount' => 1]),
+        fn () => $gateway->retrieveCheckout('sup_sk_chiave-finta', 'chk-1'),
+        fn () => $gateway->test('sup_sk_chiave-finta', 'MFINTO123'),
+    ] as $call) {
+        $message = '';
+        try {
+            $call();
+        } catch (GatewayUnknown $e) {
+            $message = $e->getMessage();
+        }
+        expect($message)->toBe('SumUp non risponde: riprova tra qualche minuto.');
+    }
 });

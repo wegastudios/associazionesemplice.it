@@ -115,12 +115,22 @@ final readonly class WalletController
 
     public function saveApple(Request $request): RedirectResponse
     {
-        $request->validate(['p12' => ['required', 'file', 'max:100'], 'p12_password' => ['nullable', 'string', 'max:200'], 'wwdr' => ['required', 'file', 'max:100']]);
+        $request->validate([
+            'p12' => ['nullable', 'required_without:cert', 'file', 'max:100'], 'p12_password' => ['nullable', 'string', 'max:200'],
+            'cert' => ['nullable', 'required_without:p12', 'file', 'max:100'], 'key' => ['nullable', 'required_with:cert', 'file', 'max:100'],
+            'wwdr' => ['required', 'file', 'max:100'],
+        ]);
         $p12 = $request->file('p12');
+        $cert = $request->file('cert');
+        $key = $request->file('key');
         $wwdr = $request->file('wwdr');
         $password = $request->input('p12_password');
         try {
-            $this->wallet->saveApple((string) $p12?->get(), is_string($password) ? $password : '', (string) $wwdr?->get());
+            if ($p12 !== null) {
+                $this->wallet->saveApple((string) $p12->get(), is_string($password) ? $password : '', (string) $wwdr?->get());
+            } else {
+                $this->wallet->saveApplePem((string) $cert?->get(), (string) $key?->get(), (string) $wwdr?->get());
+            }
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['wallet' => $e->getMessage()]);
         }

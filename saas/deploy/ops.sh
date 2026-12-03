@@ -1179,6 +1179,33 @@ case "$ACTION" in
     (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
       || echo "prova-fatture: esito negativo (vedi sopra)."
     ;;
+  accendi-cinque-per-mille|spegni-cinque-per-mille)
+    # Solo produzione, su ordine del titolare (3/12/2026, «Sì, accendi» dopo la PR 1558): valore di partenza del 5 per mille
+    # (SAAS_FIVE_PER_MILLE). Le impostazioni della singola associazione restano e vincono. Si spegne con spegni-cinque-per-mille.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    if [ "$ACTION" = accendi-cinque-per-mille ]; then set_var SAAS_FIVE_PER_MILLE true; else set_var SAAS_FIVE_PER_MILLE false; fi
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    echo "SAAS_FIVE_PER_MILLE: $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='echo "config saas.five_per_mille.enabled: ", config("saas.five_per_mille.enabled") ? "acceso" : "spento", PHP_EOL;' 2>/dev/null) || true
+    echo "$ACTION: eseguita."
+    ;;
+  versione-openssl)
+    # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
+    # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
+    # Nessun segreto: chiave e certificato sono di prova, generati al momento.
+    "$PHP" -r 'echo "PHP: ", PHP_VERSION, PHP_EOL, "OpenSSL di PHP: ", OPENSSL_VERSION_TEXT, PHP_EOL;'
+    command -v openssl >/dev/null 2>&1 && echo "openssl a riga di comando: $(openssl version 2>&1)" || echo "openssl a riga di comando: non c'è"
+    T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+    if command -v openssl >/dev/null 2>&1 \
+      && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/k.pem" -out "$T/c.pem" -days 1 -subj "/CN=prova" >/dev/null 2>&1 \
+      && { openssl pkcs12 -export -legacy -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1 \
+        || openssl pkcs12 -export -descert -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1; }; then
+      P12="$T/p.p12" "$PHP" -r '$ok = openssl_pkcs12_read((string) file_get_contents(getenv("P12")), $c, "prova"); echo "PHP legge un .p12 con algoritmi vecchi: ", $ok ? "sì" : "NO (serve il caricamento PEM)", PHP_EOL;'
+    else
+      echo "Prova del .p12 vecchio non eseguita (openssl a riga di comando assente o senza -legacy)."
+    fi
+    ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.
     [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }

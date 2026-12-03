@@ -48,6 +48,9 @@ enum Feature: string
     // App dei soci: area soci installabile sul telefono (PWA), notifiche push e tessera nel Wallet (decisioni del titolare del 3/12/2026: add-on a sé,
     // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
     case MemberApp = 'member_app';
+    // Archivio di legge (3/12/2026): conservazione delle fatture elettroniche per 10 anni, add-on a sé che richiede la Fattura elettronica.
+    // Strada A: conservazione a norma col servizio gratuito dell'Agenzia delle Entrate; qui registro delle impronte e pacchetto con indice (modulo Fatturazione).
+    case EInvoiceArchive = 'einvoice_archive';
 
     public function label(): string
     {
@@ -74,6 +77,7 @@ enum Feature: string
             self::AiByok => 'AI con la propria chiave',
             self::AiQuestions => 'Domande sui dati con l\'AI',
             self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
+            self::EInvoiceArchive => 'Archivio di legge: conservazione delle fatture per 10 anni',
         };
     }
 
@@ -87,6 +91,7 @@ enum Feature: string
         return match ($this) {
             self::FundWatch => [self::Funds],
             self::AiQuestions => [self::AiByok],
+            self::EInvoiceArchive => [self::EInvoice],
             default => [],
         };
     }
@@ -105,6 +110,7 @@ enum Feature: string
             self::Site => Package::Site,
             self::AiByok, self::AiQuestions => Package::AiByok,
             self::MemberApp => Package::MemberApp,
+            self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
             self::DoubleEntry => Package::AdvancedAccounting,

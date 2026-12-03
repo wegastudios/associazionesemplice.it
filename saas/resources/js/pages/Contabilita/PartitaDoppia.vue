@@ -10,7 +10,7 @@ const props = defineProps({
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
     yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
     assetKinds: Object, assets: Array, linkable: Array,
-    startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null },
+    startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null }, statementsFrozen: Boolean,
 });
 
 const field = 'field';
@@ -182,7 +182,7 @@ const print = () => window.print();
             <section v-if="tab === 'bilancio' && balanceSheet && operating" class="mt-6 space-y-8">
                 <div>
                     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                        <h2 class="text-lg font-bold">Stato patrimoniale {{ year }} (Mod. A)</h2>
+                        <h2 class="text-lg font-bold">Stato patrimoniale {{ year }} (Mod. A)<span v-if="!statementsFrozen" class="ml-2 rounded bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bozza da confermare con il commercialista</span></h2>
                         <a :href="`/gestionale/partita-doppia/${year}/esporta/stato-patrimoniale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
                     </div>
                     <p v-if="!balanceSheet.balanced" class="mb-3 rounded border border-danger/30 bg-danger-soft p-3 text-sm" role="note">Attivo e passivo non coincidono: segnalacelo.</p>
@@ -204,7 +204,7 @@ const print = () => window.print();
 
                 <div>
                     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                        <h2 class="text-lg font-bold">Rendiconto gestionale {{ year }} (Mod. B)</h2>
+                        <h2 class="text-lg font-bold">Rendiconto gestionale {{ year }} (Mod. B)<span v-if="!statementsFrozen" class="ml-2 rounded bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bozza da confermare con il commercialista</span></h2>
                         <a :href="`/gestionale/partita-doppia/${year}/esporta/rendiconto-gestionale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
                     </div>
                     <div class="card overflow-x-auto">
@@ -225,7 +225,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: le voci e i conti sono una proposta da far controllare al commercialista. Un anno fiscale chiuso si legge dalla sua fotografia e non cambia più.</p>
+                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: una bozza da confermare con il commercialista, che controlla voci e conti. <template v-if="statementsFrozen">Anno fiscale chiuso: Mod. A e B sono quelli salvati alla chiusura e non cambiano più; per correggerli si riapre l’anno (solo l’ultimo chiuso).</template><template v-else>Alla chiusura dell’anno fiscale si salvano così come sono.</template> Il Mod. C (relazione di missione) non è qui.</p>
                 </div>
             </section>
 
