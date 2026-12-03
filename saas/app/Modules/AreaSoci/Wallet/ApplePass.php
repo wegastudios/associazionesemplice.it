@@ -65,7 +65,7 @@ final class ApplePass
         ];
         $manifest = [];
         foreach ($files as $name => $bytes) {
-            $manifest[$name] = sha1($bytes);
+            $manifest[$name] = hash('sha1', $bytes); // SHA-1 lo chiede Apple per il manifesto del pass (non è un uso di sicurezza: la firma copre il manifesto)
         }
         $manifestJson = json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $signature = self::sign($manifestJson, $cfg);
