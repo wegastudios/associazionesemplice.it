@@ -42,9 +42,14 @@ final class ChartRules
 
     public const RESULT = 'SP.PN.IV';
 
-    /** Sezioni degli schemi, nell'ordine di stampa. */
+    public const DEPRECIATION = 'RG.A.C5';
+
+    // Minusvalenza di un bene dismesso prima della fine dell'ammortamento.
+    public const DISPOSAL_LOSS = 'RG.D.C6';
+
     public const NATURE_LABELS = [self::ASSET => 'Attivo', self::LIABILITY => 'Passivo', self::COST => 'Costo', self::REVENUE => 'Ricavo'];
 
+    /** Sezioni degli schemi, nell'ordine di stampa. */
     public const SECTIONS = [
         'SP.A' => 'A) Quote associative o apporti ancora dovuti',
         'SP.B' => 'B) Immobilizzazioni',
@@ -72,7 +77,9 @@ final class ChartRules
         // Stato patrimoniale, attivo.
         ['SP.A', 'Quote associative o apporti ancora dovuti', self::ASSET, 'SP.A'],
         ['SP.B.I', 'Immobilizzazioni immateriali', self::ASSET, 'SP.B'],
+        ['SP.B.I.F', 'Fondo ammortamento delle immobilizzazioni immateriali (in diminuzione)', self::ASSET, 'SP.B'],
         ['SP.B.II', 'Immobilizzazioni materiali', self::ASSET, 'SP.B'],
+        ['SP.B.II.F', 'Fondo ammortamento delle immobilizzazioni materiali (in diminuzione)', self::ASSET, 'SP.B'],
         ['SP.B.III', 'Immobilizzazioni finanziarie', self::ASSET, 'SP.B'],
         ['SP.C.I', 'Rimanenze', self::ASSET, 'SP.C'],
         ['SP.C.II.1', 'Crediti verso utenti e clienti', self::ASSET, 'SP.C'],
@@ -150,6 +157,7 @@ final class ChartRules
         ['RG.E.C2', 'Servizi (supporto generale)', self::COST, 'RG.E'],
         ['RG.E.C3', 'Godimento beni di terzi (supporto generale)', self::COST, 'RG.E'],
         ['RG.E.C4', 'Personale (supporto generale)', self::COST, 'RG.E'],
+        ['RG.E.C5', 'Ammortamenti (supporto generale)', self::COST, 'RG.E'],
         ['RG.E.C7', 'Altri oneri (supporto generale)', self::COST, 'RG.E'],
         ['RG.E.R2', 'Altri proventi di supporto generale', self::REVENUE, 'RG.E'],
         ['RG.I', 'Imposte', self::COST, 'RG.I'],
