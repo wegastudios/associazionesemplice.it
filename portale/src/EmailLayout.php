@@ -59,7 +59,7 @@ final class EmailLayout {
 		// Fascia con il nome e il tono.
 		$h .= '<tr><td class="bg-head" style="background-color:' . $L['head'] . ';padding:18px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
 			. '<td style="font-size:18px;font-weight:800;color:' . $L['headInk'] . '">Associazione <span style="color:' . $L['accent'] . '">Semplice</span></td>'
-			. '<td align="right" style="font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:' . $L['headInk'] . ';opacity:.85">' . e( $toneLabel ) . '</td></tr></table></td></tr>';
+			. '<td align="right" style="font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:' . $L['headInk'] . '">' . e( $toneLabel ) . '</td></tr></table></td></tr>';
 		$h .= '<tr><td height="4" style="height:4px;line-height:4px;font-size:0;background-color:' . $toneColor . '">&nbsp;</td></tr>';
 		$h .= '<tr><td class="pad" style="padding:32px"><h1 class="t-ink" style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:800;color:' . $L['ink'] . '">' . e( $title ) . '</h1>' . $content . '</td></tr>';
 		// Piè di pagina.
