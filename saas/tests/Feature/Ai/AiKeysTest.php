@@ -45,6 +45,7 @@ beforeEach(function (): void {
     $this->alfa = $this->createOrg('Circolo Alfa');
     $this->anna = $this->createUser('anna@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
+    $this->withSession(['auth.password_confirmed_at' => time()]); // salvare e togliere la chiave chiedono la password
     aiPackages(['site', 'ai_byok']);
 });
 
@@ -160,4 +161,24 @@ it('se il fornitore sbaglia la rigenerazione con la chiave propria non si conta'
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class)
         ->and(AiUsage::query()->sum('used'))->toEqual(0)
         ->and(SpecValidator::validate(Site::query()->findOrFail($site->id)->draft_spec ?? []))->toBe([]);
+});
+
+it('salvare e togliere la chiave chiedono la password, e il registro ha il fornitore ma mai la chiave', function (): void {
+    $this->flushSession();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-senza-password'])->assertRedirect(route('password.confirm'));
+    expect($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->count()))->toBe(0);
+
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-nel-registro-no'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->delete('/gestionale/ai')->assertSessionHasNoErrors();
+
+    $log = $this->orgContext()->run($this->alfa->id, fn () => DB::table('audit.log')->whereIn('action', ['ai.key_saved', 'ai.key_removed'])->orderBy('action')->get());
+    expect($log->pluck('action')->all())->toBe(['ai.key_removed', 'ai.key_saved'])
+        ->and(str_contains(print_r($log->all(), true), 'sk-nel-registro-no'))->toBeFalse()
+        ->and($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->count()))->toBe(0);
+});
+
+it('con la validazione fallita la chiave non resta nella sessione', function (): void {
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => str_repeat('m', 81), 'api_key' => 'sk-da-non-ricordare'])->assertSessionHasErrors('model');
+    expect(session()->getOldInput('api_key'))->toBeNull()->and(session()->getOldInput('provider'))->toBe('openai');
 });

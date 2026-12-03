@@ -12,7 +12,8 @@ Livello AI condiviso, modulo `Ai`. Decisioni del titolare del 3/12/2026, riferit
 - **Chiave dell'associazione:** una sola, per tutte le funzioni AI.
   - Sta in `app.ai_keys`, cifrata con la chiave dell'associazione e legata alla riga.
   - Non torna mai al browser.
-  - La gestisce chi ha `org.settings`, dalla pagina `/gestionale/ai`.
+  - La gestisce chi ha `org.settings`, dalla pagina `/gestionale/ai`. Salvarla e toglierla chiedono la password (scelta del titolare del 3/12/2026), e il registro scrive fornitore e modello, mai la chiave.
+  - I parametri con la chiave hanno `#[SensitiveParameter]`; con la validazione fallita la chiave non resta nella sessione (`dontFlash` in `bootstrap/app.php`).
 - **Fornitori:** Anthropic, OpenAI, Gemini, Mistral (`Ai\Vendors\Providers`).
   - I messaggi d'errore non riportano mai la chiave né il corpo della risposta del fornitore.
 - **Tetto tecnico antiabuso per scopo, al mese** (`saas.ai.caps`):

@@ -8,6 +8,7 @@ use App\Modules\Ai\Vendors\Providers;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * I modelli per fornitore: la lista breve consigliata (config/ai_models.php) e, sotto, «altri modelli» presi dal fornitore
@@ -44,7 +45,7 @@ final class ModelCatalog
      *
      * @return list<string>
      */
-    public function others(string $provider, string $apiKey): array
+    public function others(string $provider, #[SensitiveParameter] string $apiKey): array
     {
         $cached = Cache::get($this->key($provider, $apiKey));
 
@@ -56,7 +57,7 @@ final class ModelCatalog
      *
      * @return list<string>
      */
-    public function refresh(string $provider, string $apiKey): array
+    public function refresh(string $provider, #[SensitiveParameter] string $apiKey): array
     {
         $vendor = Providers::make($provider);
         if ($vendor === null || $apiKey === '') {
@@ -77,12 +78,12 @@ final class ModelCatalog
     }
 
     /** Il modello è nella lista breve o tra gli altri già conosciuti per questa chiave. */
-    public function allowed(string $provider, string $model, string $apiKey): bool
+    public function allowed(string $provider, string $model, #[SensitiveParameter] string $apiKey): bool
     {
         return in_array($model, self::recommended($provider), true) || in_array($model, $this->others($provider, $apiKey), true);
     }
 
-    private function key(string $provider, string $apiKey): string
+    private function key(string $provider, #[SensitiveParameter] string $apiKey): string
     {
         // Per associazione e per chiave, senza mai mettere nella cache condivisa un hash nudo del segreto.
         $appKey = config('app.key');

@@ -7,6 +7,7 @@ namespace App\Modules\Ai\Vendors;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 /** Base dei fornitori con l'API «chat completions» (OpenAI, Mistral). */
 abstract class ChatCompletionsProvider implements AiProvider
@@ -15,7 +16,7 @@ abstract class ChatCompletionsProvider implements AiProvider
 
     abstract protected function modelsUrl(): string;
 
-    public function listModels(string $apiKey): array
+    public function listModels(#[SensitiveParameter] string $apiKey): array
     {
         try {
             $r = Http::withToken($apiKey)->acceptJson()->timeout(20)->get($this->modelsUrl());
@@ -27,7 +28,7 @@ abstract class ChatCompletionsProvider implements AiProvider
         return Failures::ids($r->json('data'), 'id');
     }
 
-    public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string
+    public function complete(#[SensitiveParameter] string $apiKey, string $model, string $system, string $user, bool $json = true): string
     {
         $body = ['model' => $model, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]];
         if ($json) {

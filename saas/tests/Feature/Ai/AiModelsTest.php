@@ -18,6 +18,7 @@ beforeEach(function (): void {
     $this->alfa = $this->createOrg('Circolo Alfa');
     $this->anna = $this->createUser('anna@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
+    $this->withSession(['auth.password_confirmed_at' => time()]); // salvare e togliere la chiave chiedono la password
     app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class implements Entitlements
     {

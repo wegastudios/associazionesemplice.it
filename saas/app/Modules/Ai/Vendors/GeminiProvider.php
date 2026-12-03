@@ -8,6 +8,7 @@ use App\Modules\Ai\Services\ModelCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 final class GeminiProvider implements AiProvider, ImageProvider
 {
@@ -27,7 +28,7 @@ final class GeminiProvider implements AiProvider, ImageProvider
         return ModelCatalog::recommended(self::id());
     }
 
-    public function listModels(string $apiKey): array
+    public function listModels(#[SensitiveParameter] string $apiKey): array
     {
         try {
             $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(20)->get('https://generativelanguage.googleapis.com/v1beta/models', ['pageSize' => 1000]);
@@ -50,7 +51,7 @@ final class GeminiProvider implements AiProvider, ImageProvider
         return $out;
     }
 
-    public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string
+    public function complete(#[SensitiveParameter] string $apiKey, string $model, string $system, string $user, bool $json = true): string
     {
         $body = [
             'systemInstruction' => ['parts' => [['text' => $system]]],
@@ -74,7 +75,7 @@ final class GeminiProvider implements AiProvider, ImageProvider
         return $text;
     }
 
-    public function generateImage(string $apiKey, string $model, string $prompt): array
+    public function generateImage(#[SensitiveParameter] string $apiKey, string $model, string $prompt): array
     {
         try {
             $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(180)
