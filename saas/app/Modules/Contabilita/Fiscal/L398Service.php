@@ -220,13 +220,14 @@ final readonly class L398Service
             $out[$r->month][$r->kind]['taxable'] += $sign * $split['taxable'];
             $out[$r->month][$r->kind]['vat'] += $sign * $split['vat'];
         }
+        $result = [];
         foreach ($out as $month => $kinds) {
             foreach ($kinds as $kind => $sums) {
-                $out[$month][$kind]['deduction'] = L398Rules::deduction($sums['vat'], $kind);
+                $result[$month][$kind] = ['taxable' => $sums['taxable'], 'vat' => $sums['vat'], 'deduction' => L398Rules::deduction($sums['vat'], $kind)];
             }
         }
 
-        return $out;
+        return $result;
     }
 
     /** Plusvalenze dell'anno, per la stima del reddito. @throws LedgerError */
