@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
+use App\Modules\Comunicazioni\Jobs\ForgetNewsletterPerson;
 use App\Modules\Comunicazioni\Models\NewsletterSync;
 use App\Modules\Comunicazioni\Services\NewsletterService;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\ConsentService;
+use App\Modules\Soci\Services\PersonDeletion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 // Dati di prova inventati. Newsletter (dal Newsletter del plugin): si iscrive solo chi ha il consenso e un'email valida,
 // non si richiama il servizio per chi non è cambiato, chi revoca o cambia indirizzo esce, l'indirizzo non si conserva.
@@ -129,4 +132,74 @@ it('senza fornitore o lista non fa nulla; cambiando fornitore riparte da zero', 
         $s->saveSettings('mailchimp', ['newsletter_mailchimp_key' => 'abc-us21']);
         expect(NewsletterSync::query()->count())->toBe(0)->and($s->settingsView()['list'])->toBeNull()->and($s->sync())->toBeNull();
     });
+});
+
+it('anonimizzare una persona in lista mette in coda il lavoro che la toglie dal fornitore e cancella la sua riga', function (): void {
+    $ids = $this->orgContext()->run($this->org->id, function (): array {
+        $s = nlsSetup();
+        $anna = nlsPerson('Anna', 'anna@example.test');
+        $gino = nlsPerson('Gino', 'gino@example.test', consent: false); // mai in lista
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201), '*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
+        $s->sync('2026-12-02');
+        expect(NewsletterSync::query()->count())->toBe(1);
+
+        Queue::fake();
+        app(PersonDeletion::class)->delete($gino->id);
+        Queue::assertNotPushed(ForgetNewsletterPerson::class); // senza riga non c'è nulla da togliere
+        app(PersonDeletion::class)->delete($anna->id);
+        Queue::assertPushed(ForgetNewsletterPerson::class, fn (ForgetNewsletterPerson $j): bool => $j->personId === $anna->id && $j->orgId === $this->org->id);
+        expect(NewsletterSync::query()->count())->toBe(1); // finché il lavoro non gira, la riga c'è
+
+        return [$anna->id];
+    });
+
+    (new ForgetNewsletterPerson($this->org->id, $ids[0]))->handle($this->orgContext());
+
+    $this->orgContext()->run($this->org->id, fn () => expect(NewsletterSync::query()->count())->toBe(0)->and(DB::table('app.newsletter_sync')->count())->toBe(0));
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/lists/7/contacts/remove') && $r->data()['emails'] === ['anna@example.test']);
+});
+
+it('se il fornitore non risponde la riga resta da togliere e il passaggio notturno riprova', function (): void {
+    $id = $this->orgContext()->run($this->org->id, function (): string {
+        $s = nlsSetup();
+        $anna = nlsPerson('Anna', 'anna@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
+        $s->sync('2026-12-02');
+        Queue::fake();
+        app(PersonDeletion::class)->delete($anna->id);
+        nlsFake(['*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('errore', 500)]);
+
+        return $anna->id;
+    });
+
+    (new ForgetNewsletterPerson($this->org->id, $id))->handle($this->orgContext());
+    $this->orgContext()->run($this->org->id, function (): void {
+        $row = NewsletterSync::query()->sole();
+        expect($row->status)->toBe('remove_err')->and($row->email)->toBe('anna@example.test');
+
+        // La notte dopo il fornitore risponde: esce e l'indirizzo non resta più.
+        nlsFake(['*api.brevo.com/v3/contacts/lists/7/contacts/remove' => Http::response('', 204)]);
+        expect(app(NewsletterService::class)->sync('2026-12-03'))->toMatchArray(['removed' => 1, 'errors' => 0]);
+        $row = NewsletterSync::query()->sole();
+        expect($row->status)->toBe('removed')->and($row->email)->toBeNull();
+    });
+});
+
+it('senza fornitore pronto (chiavi tolte) la riga si cancella comunque e non parte nessuna richiesta', function (): void {
+    $id = $this->orgContext()->run($this->org->id, function (): string {
+        $s = nlsSetup();
+        $anna = nlsPerson('Anna', 'anna@example.test');
+        nlsFake(['*api.brevo.com/v3/contacts' => Http::response('', 201)]);
+        $s->sync('2026-12-02');
+        $s->clearSettings();
+        nlsFake([]);
+
+        return $anna->id;
+    });
+
+    $this->orgContext()->run($this->org->id, function () use ($id): void {
+        app(NewsletterService::class)->forgetPerson($id);
+        expect(NewsletterSync::query()->count())->toBe(0);
+    });
+    Http::assertNothingSent();
 });

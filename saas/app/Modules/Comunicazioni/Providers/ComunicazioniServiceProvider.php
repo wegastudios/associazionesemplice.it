@@ -9,9 +9,12 @@ use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
 use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
+use App\Modules\Comunicazioni\Services\ForgetDeletedSubscriber;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -29,6 +32,9 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+
+        // Persona eliminata o anonimizzata: esce subito dalla lista della newsletter (il passaggio notturno resta come rete di sicurezza).
+        Event::listen(PersonDeleted::class, [ForgetDeletedSubscriber::class, 'handle']);
 
         if ($this->app->runningInConsole()) {
             $this->commands([PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
