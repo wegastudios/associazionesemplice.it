@@ -95,7 +95,7 @@ final readonly class DoubleEntryController
             'assetKinds' => array_map(static fn (array $k): array => ['label' => $k['label'], 'rate' => self::percent($k['rate_bp'])], AssetRules::kinds()),
             'assets' => $year === null ? [] : array_map(static fn (array $a): array => [
                 'id' => $a['id'], 'name' => $a['name'], 'kind' => AssetRules::kind($a['kind'])['label'] ?? $a['kind'], 'acquired_on' => self::d($a['acquired_on']),
-                'disposed_on' => $a['disposed_on'] === null ? null : self::d($a['disposed_on']), 'linked' => $a['linked'], 'cost' => Money::format($a['cost']),
+                'disposed_on' => $a['disposed_on'] === null ? null : self::d($a['disposed_on']), 'linked' => $a['linked'], 'donated' => $a['donated'], 'cost' => Money::format($a['cost']),
                 'rate' => self::percent($a['rate_bp']).($a['method'] === AssetRules::DECLINING ? ' sul residuo, quote decrescenti' : '').($a['half_first'] ? ' (metà il primo anno)' : ''), 'quota' => Money::format($a['quota']), 'fund' => Money::format($a['fund']), 'residual' => Money::format($a['residual']),
             ], $this->assets->register($year)),
             'smallThreshold' => Money::plain($this->assets->smallThreshold()),
@@ -203,6 +203,7 @@ final readonly class DoubleEntryController
             'acquired_on' => ['nullable', 'string', 'max:10'],
             'prior' => ['nullable', 'string', 'max:20'],
             'method' => ['nullable', 'string', 'in:straight,declining'],
+            'donated' => ['nullable', 'boolean'],
         ]));
         $rate = self::cents(Input::optionalString($data, 'rate'));
         $cost = self::cents(Input::optionalString($data, 'cost'));
@@ -212,7 +213,7 @@ final readonly class DoubleEntryController
         }
 
         return $this->attempt(fn () => $this->assets->add(Input::string($data, 'name'), Input::string($data, 'kind'), $rate, Input::bool($data, 'half_first', false), Input::string($data, 'cost_code'),
-            Input::optionalString($data, 'tx_id'), $cost, Input::optionalString($data, 'acquired_on') ?? '', $prior, Input::optionalString($data, 'method') ?? AssetRules::STRAIGHT), 'Bene aggiunto al registro dei cespiti.');
+            Input::optionalString($data, 'tx_id'), $cost, Input::optionalString($data, 'acquired_on') ?? '', $prior, Input::optionalString($data, 'method') ?? AssetRules::STRAIGHT, Input::bool($data, 'donated', false)), 'Bene aggiunto al registro dei cespiti.');
     }
 
     public function disposeAsset(Request $request, string $asset): RedirectResponse

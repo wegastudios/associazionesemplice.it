@@ -14,6 +14,7 @@ use Illuminate\Database\DatabaseManager;
  * Il registro dei cespiti letto per la partita doppia (fase F3). DA FAR CONTROLLARE AI CONSULENTI (fonti in
  * {@see AssetRules}). Niente si salva oltre al registro: ogni anno si ricavano
  * - l'acquisto: la spesa collegata va sul conto del bene invece che sul costo (lo fa {@see DoubleEntry::journal});
+ * - il bene ricevuto in dono: al valore normale sul conto del bene, con il provento tra le erogazioni liberali (A.R4);
  * - le quote dell'anno, all'ultimo giorno: dare il costo degli ammortamenti, avere il fondo ammortamento;
  * - la dismissione: si chiude il bene contro il fondo, il residuo è una minusvalenza;
  * - l'apertura: costo e fondo dei beni comprati prima dell'anno.
@@ -22,13 +23,15 @@ use Illuminate\Database\DatabaseManager;
  * @phpstan-import-type Entry from DoubleEntry
  * @phpstan-import-type Line from DoubleEntry
  *
- * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, method: string, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null}
+ * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, method: string, donated: bool, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null}
  */
 final readonly class AssetBook
 {
     public const DEPRECIATION = 'ammortamenti';
 
     public const DISPOSAL = 'dismissione';
+
+    public const DONATION = 'dono';
 
     public function __construct(private DatabaseManager $db, private OrgContext $context) {}
 
@@ -58,6 +61,7 @@ final readonly class AssetBook
                 'cost' => is_numeric($r->cost_cents ?? null) ? (int) $r->cost_cents : 0, 'prior' => is_numeric($r->prior_cents ?? null) ? (int) $r->prior_cents : 0,
                 'acquired_on' => $acquired, 'rate_bp' => is_numeric($r->rate_bp ?? null) ? (int) $r->rate_bp : 0, 'half_first' => (bool) ($r->half_first ?? true),
                 'method' => ($r->method ?? null) === AssetRules::DECLINING ? AssetRules::DECLINING : AssetRules::STRAIGHT,
+                'donated' => (bool) ($r->donated ?? false),
                 'tx_id' => is_string($r->tx_id ?? null) ? $r->tx_id : null, 'disposed_on' => $disposed,
                 'acquired_year' => self::yearOf($acquired, $years), 'disposed_year' => $disposed === null ? null : self::yearOf($disposed, $years),
             ];
@@ -109,6 +113,12 @@ final readonly class AssetBook
         $entries = [];
         foreach ($this->assets() as $a) {
             $p = $this->position($a, $fy['year']);
+            // Bene ricevuto in dono: entra al valore normale nel giorno in cui arriva, con il provento tra le erogazioni liberali.
+            if ($a['donated'] && $a['acquired_year'] === $fy['year']) {
+                $entries[] = ['id' => 'dono-'.$a['id'], 'date' => $a['acquired_on'], 'ref' => '', 'description' => 'Bene ricevuto in dono: '.$a['name'], 'source' => self::DONATION,
+                    'lines' => [['code' => $a['account'], 'debit' => $a['cost'], 'credit' => 0, 'detail' => $a['name']],
+                        ['code' => AssetRules::DONATION_REVENUE, 'debit' => 0, 'credit' => $a['cost'], 'detail' => 'Valore normale del bene']]];
+            }
             if ($p['quota'] > 0) {
                 $lines[] = ['code' => $a['cost_code'], 'debit' => $p['quota'], 'credit' => 0, 'detail' => $a['name']];
                 $lines[] = ['code' => AssetRules::fundFor($a['account']), 'debit' => 0, 'credit' => $p['quota'], 'detail' => $a['name']];

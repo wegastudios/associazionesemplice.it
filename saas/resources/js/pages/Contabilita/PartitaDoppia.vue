@@ -50,11 +50,11 @@ const voidEntry = (e) => {
 const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
 const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
 const costAccounts = computed(() => props.chart.filter((a) => a.nature === 'cost'));
-const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, method: 'straight', cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
+const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, method: 'straight', donated: false, cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
 const pickKind = () => {
     assetForm.rate = props.assetKinds[assetForm.kind]?.rate.replace('%', '') ?? '';
 };
-const addAsset = () => assetForm.transform((d) => ({ ...d, tx_id: d.tx_id || null })).post('/gestionale/partita-doppia/cespiti', { preserveScroll: true, onSuccess: () => assetForm.reset('name', 'tx_id', 'cost', 'acquired_on', 'prior') });
+const addAsset = () => assetForm.transform((d) => ({ ...d, tx_id: d.tx_id || null })).post('/gestionale/partita-doppia/cespiti', { preserveScroll: true, onSuccess: () => assetForm.reset('name', 'tx_id', 'cost', 'acquired_on', 'prior', 'donated') });
 const disposeDate = ref({});
 const dispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: disposeDate.value[a.id] ?? '' }, { preserveScroll: true });
 const undispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: '' }, { preserveScroll: true });
@@ -263,7 +263,7 @@ const print = () => window.print();
                                 <th class="px-3 py-3 text-right">Fondo a fine anno</th><th class="px-3 py-3 text-right">Residuo</th><th class="px-3 py-3"></th></tr></thead>
                             <tbody>
                                 <tr v-for="a in assets" :key="a.id" class="border-t border-line align-top">
-                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span><span v-if="a.disposed_on && a.disposed_on.endsWith(String(year))" class="mt-1 block text-xs text-warn-ink">Anno della dismissione: niente quota di ammortamento (regola di partenza, da verificare con il commercialista).</span></td>
+                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="a.donated"> · ricevuto in dono</template><template v-else-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span><span v-if="a.disposed_on && a.disposed_on.endsWith(String(year))" class="mt-1 block text-xs text-warn-ink">Anno della dismissione: niente quota di ammortamento (regola di partenza, da verificare con il commercialista).</span></td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ a.cost }}</td><td class="px-3 py-2 text-muted">{{ a.rate }}</td>
                                     <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ a.quota }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.fund }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.residual }}</td>
                                     <td class="px-3 py-2 text-right print:hidden">
@@ -296,10 +296,11 @@ const print = () => window.print();
                     </div>
                     <label class="block space-y-1 text-sm"><span class="block font-semibold">Spesa della prima nota con cui l’hai comprato</span>
                         <select v-model="assetForm.tx_id" :class="field" class="max-w-xl"><option value="">Comprato prima di usare il gestionale</option><option v-for="t in linkable" :key="t.id" :value="t.id">{{ t.label }}</option></select></label>
+                    <label v-if="!assetForm.tx_id" class="flex items-center gap-2 text-sm"><input v-model="assetForm.donated" type="checkbox" /> Ricevuto in dono (entra al valore normale, con il provento tra le erogazioni liberali)</label>
                     <div v-if="!assetForm.tx_id" class="flex flex-wrap items-end gap-3">
-                        <label class="space-y-1 text-sm"><span class="block font-semibold">Data d’acquisto</span><input v-model="assetForm.acquired_on" type="date" required :class="field" /></label>
-                        <label class="space-y-1 text-sm"><span class="block font-semibold">Costo</span><input v-model="assetForm.cost" type="text" inputmode="decimal" required :class="field" class="max-w-40" /></label>
-                        <label class="space-y-1 text-sm"><span class="block font-semibold">Ammortamento già fatto</span><input v-model="assetForm.prior" type="text" inputmode="decimal" :class="field" class="max-w-40" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">{{ assetForm.donated ? 'Ricevuto il' : 'Data d’acquisto' }}</span><input v-model="assetForm.acquired_on" type="date" required :class="field" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">{{ assetForm.donated ? 'Valore normale' : 'Costo' }}</span><input v-model="assetForm.cost" type="text" inputmode="decimal" required :class="field" class="max-w-40" /></label>
+                        <label v-if="!assetForm.donated" class="space-y-1 text-sm"><span class="block font-semibold">Ammortamento già fatto</span><input v-model="assetForm.prior" type="text" inputmode="decimal" :class="field" class="max-w-40" /></label>
                     </div>
                     <p v-else class="text-sm text-muted">Costo (senza IVA) e data vengono dalla spesa.</p>
                     <button type="submit" class="btn btn-primary" :disabled="assetForm.processing">Aggiungi al registro</button>
