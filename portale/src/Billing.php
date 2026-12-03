@@ -517,6 +517,94 @@ final class Billing {
 		$this->notify( 'canceled', $this->subscription( $subId ) );
 	}
 
+	/**
+	 * Rimborso deciso dallo staff (solo Stripe). Rimborsa l'ultimo pagamento riuscito, tutto o in parte, e interrompe subito
+	 * l'abbonamento (così non si riaddebita): la chiave risulta scaduta alla fine del giorno prima del rimborso (sul portale e su Wega)
+	 * e l'account non scarica più i pacchetti (la licenza non è più «Attiva»). Al cliente non parte nessuna email: lo avvisa lo staff.
+	 *
+	 * @param int|null $cents importo da rimborsare, null = tutto
+	 * @param int|null $now   solo per i test
+	 * @return array `refund` (id, cents) e `notes` (avvisi sui passi che non sono andati a buon fine dopo il rimborso)
+	 * @throws UserError
+	 */
+	public function refund( string $subId, ?int $cents, ?int $now = null ): array {
+		$sub = $this->subscription( $subId );
+		if ( ! $sub ) {
+			throw new UserError( 'Licenza non trovata.' );
+		}
+		if ( ! in_array( $sub['provider'], array( 'stripe', 'paypal' ), true ) || empty( $sub['provider_ref'] ) ) {
+			throw new UserError( 'Dal portale si rimborsano i pagamenti Stripe e PayPal. Questa licenza non ha un pagamento online: se serve, rimborsa dal provider.' );
+		}
+		if ( null !== $cents && $cents < 50 ) {
+			throw new UserError( 'L\'importo da rimborsare è troppo basso: indica almeno 0,50 €, oppure lascia vuoto per rimborsare tutto.' );
+		}
+		$ref    = (string) $sub['provider_ref'];
+		$refund = 'paypal' === $sub['provider'] ? PayPal::refundLatest( $ref, $cents ) : Stripe::refundLatest( $ref, $cents, $subId );
+		$notes = $this->interruptAfterRefund( $subId, $now );
+		$this->notifyRefund( $sub, (int) $refund['cents'] );
+		return array( 'refund' => $refund, 'notes' => $notes );
+	}
+
+	/** La licenza è già stata chiusa da un rimborso (annullata, scadenza a fine giorno prima o prima). */
+	public function refundDone( array $sub, ?int $now = null ): bool {
+		return 'canceled' === $sub['status'] && ! empty( $sub['expires_at'] ) && $sub['expires_at'] <= gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
+	}
+
+	/** Email di conferma del rimborso al cliente (il modello si può spegnere dal pannello). */
+	public function notifyRefund( array $sub, int $cents ): void {
+		if ( $cents < 1 ) {
+			return;
+		}
+		try {
+			$this->notify( 'refund_issued', $sub, array( 'importo' => number_format( $cents / 100, 2, ',', '.' ) . ' €' ) );
+		} catch ( Throwable $e ) {
+			error_log( '[portale] email di rimborso non inviata: ' . get_class( $e ) );
+		}
+	}
+
+	/**
+	 * Dopo un rimborso (fatto dal portale o direttamente sul provider): la licenza si chiude subito, la chiave scade a fine giorno prima
+	 * (sul portale e sul server licenze), l'abbonamento si annulla sul provider. Idempotente. Nessuna email al cliente.
+	 *
+	 * @return string[] avvisi per lo staff
+	 */
+	public function interruptAfterRefund( string $subId, ?int $now = null ): array {
+		$sub = $this->subscription( $subId );
+		if ( ! $sub ) {
+			return array();
+		}
+		$notes   = array();
+		$expires = gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
+		// Già chiusa con una scadenza uguale o precedente: niente da rifare (webhook dopo il rimborso dal portale, rimborsi ripetuti).
+		if ( $this->refundDone( $sub, $now ) ) {
+			return array();
+		}
+		$ref = (string) ( $sub['provider_ref'] ?? '' );
+		// «Disdetta» già segnata e licenza chiusa in locale, così il webhook di chiusura non manda al cliente l'email di disdetta.
+		$this->setStatus( $subId, 'canceled', true );
+		$this->db->run( 'UPDATE subscriptions SET expires_at = ?, updated_at = ? WHERE id = ?', array( $expires, Db::now(), $subId ) );
+		if ( $this->isRecurring( $sub ) && '' !== $ref ) {
+			try {
+				if ( 'paypal' === $sub['provider'] ) {
+					PayPal::cancel( $ref );
+				} elseif ( 0 === strpos( $ref, 'sub_' ) ) {
+					Stripe::cancelNow( $ref );
+				}
+			} catch ( \Throwable $e ) {
+				$notes[] = 'Il rimborso è stato fatto, ma ' . ( 'paypal' === $sub['provider'] ? 'PayPal' : 'Stripe' ) . ' non ha chiuso l\'abbonamento (forse era già chiuso): controllalo sul provider, che non si riaddebiti.';
+			}
+		}
+		if ( ! empty( $sub['license_id'] ) ) {
+			try {
+				$this->wega->patch( (string) $sub['license_id'], array( 'expires_at' => str_replace( ' ', 'T', $expires ) . 'Z' ) );
+			} catch ( WegaException $e ) {
+				error_log( '[portale] rimborso ' . $subId . ': scadenza su Wega non aggiornata ' . $e->errorCode . ' HTTP ' . $e->httpStatus );
+				$notes[] = 'La scadenza non è stata aggiornata sul server licenze: la chiave lì risulta ancora valida, riprova a sospenderla da «Segna come annullata».';
+			}
+		}
+		return $notes;
+	}
+
 	// --- Email --------------------------------------------------------------------------------------------------------------
 
 	/** Manda l'email di un evento al cliente della licenza (rispetta i modelli e l'interruttore del pannello). */
@@ -673,6 +761,48 @@ final class Billing {
 		$sub['_warning'] = $this->mirror( $sub, 'revoke' );
 		$this->db->run( 'DELETE FROM subscriptions WHERE id = ?', array( $subId ) );
 		return $sub;
+	}
+
+	/**
+	 * Perché un cliente non può eliminare da solo il proprio account, o null se può. Con un rinnovo automatico ancora attivo si disdice prima
+	 * (altrimenti continuerebbe a pagare); chi ha un gestionale, ordini già registrati o l'accesso alla gestione passa dallo staff.
+	 */
+	public function accountBlocker( string $customerId ): ?string {
+		$c = $this->db->one( 'SELECT email FROM customers WHERE id = ?', array( $customerId ) );
+		if ( ! $c ) {
+			return 'Account non trovato.';
+		}
+		if ( null !== Staff::role( $this->db, (string) $c['email'] ) || '' !== Staff::saas( $this->db, (string) $c['email'] ) ) {
+			return 'Questo account ha accesso alla gestione: non si elimina da qui.';
+		}
+		if ( $this->db->one( 'SELECT id FROM orders WHERE customer_id = ?', array( $customerId ) ) ) {
+			return 'Hai un ordine del gestionale registrato: per eliminare l\'account scrivici dalla pagina Contatti, così sistemiamo insieme anche i documenti contabili.';
+		}
+		foreach ( $this->db->all( 'SELECT * FROM subscriptions WHERE customer_id = ?', array( $customerId ) ) as $s ) {
+			if ( $reason = $this->undeletableReason( $s ) ) {
+				return $s['domain'] . ': ' . $reason;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Eliminazione dell'account decisa dal cliente: cancella licenze (revocate su Wega), link di accesso, registro degli scarichi e i suoi dati.
+	 * Chiede di riscrivere l'email dell'account. @return int licenze eliminate
+	 * @throws UserError
+	 */
+	public function deleteOwnAccount( string $customerId, string $typedEmail ): int {
+		$c = $this->db->one( 'SELECT email FROM customers WHERE id = ?', array( $customerId ) );
+		if ( ! $c ) {
+			throw new UserError( 'Account non trovato.' );
+		}
+		if ( $reason = $this->accountBlocker( $customerId ) ) {
+			throw new UserError( $reason );
+		}
+		if ( 0 !== strcasecmp( trim( $typedEmail ), (string) $c['email'] ) ) {
+			throw new UserError( 'Per confermare scrivi l\'email del tuo account, uguale a come la vedi sopra.' );
+		}
+		return $this->deleteCustomer( $customerId );
 	}
 
 	/** Elimina il cliente con licenze, link di accesso e registro degli scarichi. @return int licenze eliminate */

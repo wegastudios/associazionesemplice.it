@@ -205,7 +205,7 @@ final readonly class OnlinePayments
                 $payload = SatispayRules::paymentPayload($lines, $id, SatispayRules::callbackUrl(rtrim($baseUrl, '/').'/area/webhook/satispay'), $success, $brand);
                 $res = $this->satispay->createPayment($settings->satispay_live, (string) $settings->satispay_key_id, (string) $settings->satispay_private_key, $payload, $id);
             } elseif ($provider === 'sumup') {
-                $res = $this->sumup->createCheckout((string) $settings->sumup_api_key, SumUpGateway::checkoutPayload($lines, $id, (string) $settings->sumup_merchant_code, $success, $brand));
+                $res = $this->sumup->createCheckout((string) $settings->sumup_api_key, SumUpGateway::checkoutPayload($lines, $id, (string) $settings->sumup_merchant_code, $success, $brand, rtrim($baseUrl, '/').'/area/webhook/sumup'));
             } else {
                 $res = $this->paypal->createOrder($settings->paypal_live, (string) $settings->paypal_client_id, (string) $settings->paypal_secret, PayPalGateway::orderPayload($lines, $id, $success, $cancel, $brand), $id);
             }
@@ -227,10 +227,10 @@ final readonly class OnlinePayments
      *
      * @return Payment|null
      */
-    public function confirm(string $paymentId, string $personId): ?array
+    public function confirm(string $paymentId, ?string $personId): ?array
     {
         $p = $this->find($paymentId);
-        if ($p === null || $p['person_id'] !== $personId) {
+        if ($p === null || ($personId !== null && $p['person_id'] !== $personId)) {
             return null;
         }
         if ($p['status'] !== 'pending' || $p['provider_ref'] === null) {
@@ -269,7 +269,7 @@ final readonly class OnlinePayments
                     $this->settle($p['id'], PayPalGateway::capturedCents($order));
                 }
             }
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException|ConnectionException $e) {
             $this->table()->where('id', $p['id'])->update(['error' => mb_substr($e->getMessage(), 0, 1000), 'updated_at' => now()]);
         }
 
@@ -345,6 +345,61 @@ final readonly class OnlinePayments
         }
 
         return $this->queueSettlement('satispay', 'satispay:'.$ref, $id, SatispayRules::paidEurCents($payment)) ? 200 : 503;
+    }
+
+    /**
+     * Avviso di SumUp (cambio di stato del pagamento): conta solo l'identificativo, che si rilegge da SumUp con la nostra
+     * chiave; il contenuto dell'avviso non si crede. Una richiesta ogni CHECK_SECONDS per pagamento.
+     *
+     * @return int codice HTTP: 200 ricevuto, 503 SumUp o la coda non rispondono (SumUp riprova)
+     */
+    public function sumupCallback(string $checkoutId): int
+    {
+        $ref = SatispayRules::cleanId($checkoutId);
+        $key = $this->settings()?->sumup_api_key;
+        if ($ref === '' || $key === null || $key === '') {
+            return 200;
+        }
+        $id = $this->table()->where('provider', 'sumup')->where('provider_ref', $ref)->whereIn('status', self::SETTLEABLE)->value('id');
+        if (! is_string($id) || ! $this->cache->add('online-payment-check|'.$id, true, self::CHECK_SECONDS)) {
+            return 200;
+        }
+        try {
+            $checkout = $this->sumup->retrieveCheckout($key, $ref);
+        } catch (RuntimeException|ConnectionException) {
+            $this->cache->forget('online-payment-check|'.$id);
+
+            return 503;
+        }
+        if (! SumUpGateway::isPaid($checkout)) {
+            return 200;
+        }
+
+        return $this->queueSettlement('sumup', 'sumup:'.$ref, $id, SumUpGateway::paidEurCents($checkout)) ? 200 : 503;
+    }
+
+    /**
+     * Passata pianificata (ogni 15 minuti): i pagamenti SumUp rimasti «in attesa» da più di 10 minuti e da meno di 48 ore
+     * si rileggono da SumUp. Chi ha pagato e ha chiuso la pagina prima del ritorno viene registrato lo stesso.
+     *
+     * @return int pagamenti riletti
+     */
+    public function recheckSumUp(): int
+    {
+        if (($this->settings()->sumup_api_key ?? '') === '') {
+            return 0;
+        }
+        $ids = $this->table()->where('provider', 'sumup')->where('status', 'pending')->whereNotNull('provider_ref')
+            ->where('created_at', '<', now()->subMinutes(10))->where('created_at', '>', now()->subHours(48))->orderBy('created_at')->limit(200)->pluck('id');
+        $n = 0;
+        foreach ($ids as $id) {
+            if (is_string($id)) {
+                $this->confirm($id, null);
+                $n++;
+            }
+        }
+
+        return $n;
     }
 
     /**

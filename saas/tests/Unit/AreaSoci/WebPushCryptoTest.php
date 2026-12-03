@@ -73,7 +73,8 @@ it('accetta solo gli indirizzi dei servizi di push noti', function (): void {
         expect(W::allowedEndpoint($ok))->toBeTrue($ok);
     }
     foreach (['http://fcm.googleapis.com/x', 'https://evil.example.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evilgoogleapis.com/x', 'https://127.0.0.1/x',
-        'https://user:pw@fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'javascript:alert(1)'] as $bad) {
+        'https://user:pw@fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'javascript:alert(1)',
+        'https://storage.googleapis.com/x', 'https://push.services.mozilla.org/x', 'https://notify.windows.com/x', 'https://push.apple.com/x'] as $bad) {
         expect(W::allowedEndpoint($bad))->toBeFalse($bad);
     }
 });

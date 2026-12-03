@@ -9,7 +9,7 @@ use InvalidArgumentException;
 
 /**
  * Regole delle affiliazioni agli enti (CONI/RAS, UISP, CSEN, ACSI, AICS, altri): enti, stagione, controllo dei dati e
- * tesseramenti in blocco. Portate da AffiliationRules del plugin; logica pura. Il file per i portali degli enti e i
+ * tesseramenti in blocco. Portate da AffiliationRules del plugin; logica pura. Il file per i portali degli enti è qui sotto; i
  * promemoria arrivano in un secondo momento.
  */
 final class AffiliationRules
@@ -215,5 +215,69 @@ final class AffiliationRules
         }
 
         return '';
+    }
+
+    // ---------- File per i portali degli enti ----------
+
+    /** @return list<string> */
+    public static function csvHeader(): array
+    {
+        return ['Nome', 'Cognome', 'Codice fiscale', 'Data di nascita', 'Luogo di nascita (codice catastale)', 'Sesso', 'Indirizzo', 'Email', 'Telefono', 'Tipo tessera', 'Sport', 'Disciplina'];
+    }
+
+    /** Il codice fiscale con le lettere dell'omocodia riportate alle cifre (solo nelle posizioni numeriche); vuoto se non è di 16 caratteri. */
+    private static function plainTaxCode(string $cf): string
+    {
+        $cf = strtoupper((string) preg_replace('/\s+/', '', $cf));
+        if (strlen($cf) !== 16) {
+            return '';
+        }
+        $map = array_flip(str_split('LMNPQRSTUV'));
+        foreach ([6, 7, 9, 10, 12, 13, 14] as $i) {
+            if (isset($map[$cf[$i]])) {
+                $cf[$i] = (string) $map[$cf[$i]];
+            }
+        }
+
+        return $cf;
+    }
+
+    /** Il sesso scritto nel codice fiscale: «M», «F» oppure vuoto se il codice non è leggibile. */
+    public static function sexFromTaxCode(string $cf): string
+    {
+        $p = self::plainTaxCode($cf);
+        if ($p === '' || ! ctype_digit(substr($p, 9, 2))) {
+            return '';
+        }
+        $day = (int) substr($p, 9, 2);
+        if ($day >= 41 && $day <= 71) {
+            return 'F';
+        }
+
+        return $day >= 1 && $day <= 31 ? 'M' : '';
+    }
+
+    /** Il codice catastale del luogo di nascita scritto nel codice fiscale (ad esempio «H501»); vuoto se non leggibile. */
+    public static function birthPlaceCode(string $cf): string
+    {
+        $p = self::plainTaxCode($cf);
+
+        return $p !== '' && preg_match('/^[A-Z][0-9]{3}$/', substr($p, 11, 4)) === 1 ? substr($p, 11, 4) : '';
+    }
+
+    /**
+     * Una riga del file per i portali degli enti (stesse colonne di csvHeader).
+     *
+     * @param  array{first_name: string, last_name: string, tax_code: string|null, birth_date: string|null, address: string|null, email: string|null, phone: string|null}  $p
+     * @param  array{sport?: string, discipline?: string}  $extra
+     * @return list<string>
+     */
+    public static function csvRow(array $p, string $cardType, array $extra = []): array
+    {
+        $cf = strtoupper((string) preg_replace('/\s+/', '', (string) ($p['tax_code'] ?? '')));
+        $birth = (string) ($p['birth_date'] ?? '');
+
+        return [$p['first_name'], $p['last_name'], $cf, Expiry::isDate($birth) ? Expiry::itDate($birth) : '', self::birthPlaceCode($cf), self::sexFromTaxCode($cf),
+            trim((string) ($p['address'] ?? '')), (string) ($p['email'] ?? ''), (string) ($p['phone'] ?? ''), $cardType, $extra['sport'] ?? '', $extra['discipline'] ?? ''];
     }
 }

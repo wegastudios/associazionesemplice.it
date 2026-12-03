@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Fatturazione\Providers;
 
+use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Fatturazione\Console\DigestCommand;
 use App\Modules\Fatturazione\Console\FetchInboxCommand;
 use App\Modules\Fatturazione\Console\TrialCommand;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
+use App\Modules\Fatturazione\Export\EInvoiceDataExport;
 use App\Modules\Fatturazione\Menu\FatturazioneMenu;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
 use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
@@ -33,16 +36,19 @@ final class FatturazioneServiceProvider extends ServiceProvider
         $this->app->singleton(QuotaService::class);
         $this->app->bind(EInvoiceUsage::class, QuotaService::class);
         $this->app->tag([FatturazioneMenu::class], MenuSection::TAG);
+        $this->app->tag([EInvoiceDataExport::class], DataExport::TAG);
     }
 
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         if ($this->app->runningInConsole()) {
-            $this->commands([FetchInboxCommand::class, TrialCommand::class]);
+            $this->commands([DigestCommand::class, FetchInboxCommand::class, TrialCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Le passive si scaricano ogni mezz'ora, solo per chi ha la fattura elettronica accesa; la ricezione non passa dalla quota.
                 $schedule->command('saas:einvoice:fetch')->everyThirtyMinutes()->withoutOverlapping(60);
+                // Le impronte di XML e ricevute si registrano ogni notte e si ricontrollano.
+                $schedule->command('saas:einvoice:digest')->dailyAt('02:17')->withoutOverlapping(60);
             });
         }
     }

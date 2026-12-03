@@ -6,6 +6,8 @@ namespace App\Modules\AreaSoci\Wallet;
 
 use App\Modules\AreaSoci\Models\WalletSettings;
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgSettings;
 use InvalidArgumentException;
 use SensitiveParameter;
@@ -23,7 +25,7 @@ final readonly class MemberWallet
     /** Colore della tessera nel telefono (blu scuro, leggibile con testo bianco). */
     public const COLOR = '#1f4e79';
 
-    public function __construct(private OrgSettings $settings, private AuditLog $audit) {}
+    public function __construct(private OrgSettings $settings, private AuditLog $audit, private AddOns $addOns) {}
 
     public function setting(): bool
     {
@@ -32,7 +34,7 @@ final readonly class MemberWallet
 
     public function enabled(): bool
     {
-        return $this->setting() && WalletCredentials::supported();
+        return $this->setting() && WalletCredentials::supported() && $this->addOns->enabled(Feature::MemberApp);
     }
 
     public function appleReady(): bool
@@ -82,10 +84,30 @@ final readonly class MemberWallet
      */
     public function saveApple(string $p12, #[SensitiveParameter] string $password, string $wwdr): void
     {
+        $this->storeApple(WalletCredentials::fromP12($p12, $password), $wwdr);
+    }
+
+    /**
+     * Certificato e chiave privata in PEM (in alternativa al .p12, che con OpenSSL 3 non si apre se è cifrato con algoritmi
+     * vecchi, come li esporta Accesso Portachiavi). La chiave si cifra come per il .p12 e non tocca il disco.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function saveApplePem(string $cert, #[SensitiveParameter] string $key, string $wwdr): void
+    {
+        $this->storeApple(WalletCredentials::fromPem($cert, $key), $wwdr);
+    }
+
+    /**
+     * @param  array{cert: string, key: string}  $pair
+     *
+     * @throws InvalidArgumentException
+     */
+    private function storeApple(#[SensitiveParameter] array $pair, string $wwdr): void
+    {
         if (! WalletCredentials::supported()) {
             throw new InvalidArgumentException('Questo server non può creare le tessere per Apple Wallet (servono le estensioni zip e openssl di PHP).');
         }
-        $pair = WalletCredentials::fromP12($p12, $password);
         WalletCredentials::checkPair($pair['cert'], $pair['key']);
         $info = WalletCredentials::certInfo($pair['cert']);
         if ($info['pass_type'] === '' || $info['team'] === '') {

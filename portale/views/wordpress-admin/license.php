@@ -64,6 +64,17 @@ $id    = e( $sub['id'] );
 			</form>
 			<?php if ( Portale\Staff::ADMIN === $role ) : ?>			<form method="post" action="/wordpress/admin/licenze/<?php echo $id; ?>/elimina" onsubmit="return confirm('Eliminare questa licenza dal portale? Il dominio torna libero. Il server licenze e il provider non vengono toccati. Non si può annullare.')"><input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>"><button class="btn danger" type="submit">Elimina dal portale</button></form><?php endif; ?>
 		</div>
+		<?php if ( Portale\Staff::ADMIN === $role && in_array( $sub['provider'], array( 'stripe', 'paypal' ), true ) && ! empty( $sub['provider_ref'] ) ) : ?>
+		<?php $pn = 'paypal' === $sub['provider'] ? 'PayPal' : 'Stripe'; ?>
+		<div class="sep"></div>
+		<form method="post" action="/wordpress/admin/licenze/<?php echo $id; ?>/rimborsa" onsubmit="return confirm('Rimborsare su <?php echo $pn; ?> e interrompere subito abbonamento e licenza? Non si può annullare.')">
+			<input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>">
+			<label for="refund" style="margin-top:0">Rimborsa l'ultimo pagamento (€)</label>
+			<input id="refund" type="text" name="amount" inputmode="decimal" placeholder="vuoto = tutto" autocomplete="off" style="max-width:180px">
+			<p class="hint">Il rimborso parte su <?php echo $pn; ?> e arriva al cliente in 5-10 giorni lavorativi. Se rimborsi tutto direttamente dalla dashboard di <?php echo $pn; ?>, il portale lo capisce da solo e fa lo stesso. <strong>Interrompe subito l'abbonamento</strong> (non si riaddebita), porta la scadenza della chiave al giorno prima del rimborso (anche su Wega) e toglie all'account l'accesso ai download. Al cliente parte un'email di conferma (modello «Rimborso effettuato», spegnibile da Email → Modelli). La nota di credito, se serve, la emetti a parte.</p>
+			<div class="row-actions"><button class="btn danger" type="submit">Rimborsa su <?php echo $pn; ?></button></div>
+		</form>
+		<?php endif; ?>
 		<div class="sep"></div>
 		<form method="post" action="/wordpress/admin/licenze/<?php echo $id; ?>/nota">
 			<input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>">

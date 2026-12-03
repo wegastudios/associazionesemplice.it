@@ -6,9 +6,11 @@ namespace App\Modules\Contabilita\Advanced;
 
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\AssetRules;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
@@ -20,18 +22,40 @@ use Illuminate\Support\Str;
  */
 final readonly class AssetRegister
 {
+    /** La soglia dei beni di piccolo valore scelta dall'ente, in centesimi; vuota = {@see AssetRules::SMALL_VALUE}. */
+    public const SMALL_KEY = 'contabilita.small_asset_threshold';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
         private AuditLog $audit,
         private AssetBook $book,
         private DoubleEntry $ledger,
+        private OrgSettings $settings,
     ) {}
+
+    /** Fino a questo costo (compreso) il bene va a costo dell'anno e non nel registro. */
+    public function smallThreshold(): int
+    {
+        $v = $this->settings->get(self::SMALL_KEY);
+
+        return is_numeric($v) ? (int) $v : AssetRules::SMALL_VALUE;
+    }
+
+    /** @throws LedgerError */
+    public function saveSmallThreshold(int $cents): void
+    {
+        if ($cents < 0 || $cents > 100_000_000) {
+            throw new LedgerError('Soglia dei beni di piccolo valore non valida.');
+        }
+        $this->settings->set(self::SMALL_KEY, $cents === AssetRules::SMALL_VALUE ? null : $cents);
+        $this->audit->record('double_entry.small_threshold', null, null, ['cents' => $cents]);
+    }
 
     /**
      * I beni con quota dell'anno, fondo a fine anno e residuo.
      *
-     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
+     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, method: string, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
      */
     public function register(int $year): array
     {
@@ -41,7 +65,7 @@ final readonly class AssetRegister
                 continue;
             }
             $p = $this->book->position($a, $year);
-            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'],
+            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'], 'method' => $a['method'],
                 'acquired_on' => $a['acquired_on'], 'disposed_on' => $a['disposed_on'], 'linked' => $a['tx_id'] !== null] + $p;
         }
 
@@ -77,12 +101,15 @@ final readonly class AssetRegister
      *
      * @throws LedgerError
      */
-    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0): string
+    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0, string $method = AssetRules::STRAIGHT): string
     {
         $name = trim($name);
         $k = AssetRules::kind($kind) ?? throw new LedgerError('Scegli il tipo di bene.');
         if ($name === '' || mb_strlen($name) > 120) {
             throw new LedgerError('Scrivi il nome del bene (al massimo 120 caratteri).');
+        }
+        if (! in_array($method, [AssetRules::STRAIGHT, AssetRules::DECLINING], true)) {
+            throw new LedgerError('Scegli il piano di ammortamento: quote costanti o decrescenti.');
         }
         if ($rateBp < 1 || $rateBp > AssetRules::MAX_RATE_BP) {
             throw new LedgerError('L\'aliquota deve stare tra 0,01% e 100%.');
@@ -103,6 +130,9 @@ final readonly class AssetRegister
             $cost = (int) $tx->amount_cents - (int) $tx->vat_cents;
             $acquiredOn = substr($tx->tx_date, 0, 10);
             $prior = 0;
+            if ($cost <= $this->smallThreshold()) {
+                throw new LedgerError('Bene di piccolo valore (fino a '.Money::format($this->smallThreshold()).'): il costo va tutto nell\'anno e non nel registro. La soglia si cambia nel registro dei cespiti.');
+            }
         } else {
             $first = $c->table('app.fiscal_years')->min('starts_on');
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $acquiredOn) !== 1 || strtotime($acquiredOn) === false) {
@@ -121,7 +151,7 @@ final readonly class AssetRegister
         $this->assertOpenFrom(max($this->book->yearFor($acquiredOn), $this->book->firstYear()));
         $id = (string) Str::uuid();
         $c->table('app.gl_assets')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'name' => $name, 'kind' => $kind, 'account' => $k['account'], 'cost_code' => $costCode,
-            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'tx_id' => $txId]);
+            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'method' => $method, 'tx_id' => $txId]);
         $this->audit->record('double_entry.asset_added', 'app.gl_assets', null, ['id' => $id]);
 
         return $id;

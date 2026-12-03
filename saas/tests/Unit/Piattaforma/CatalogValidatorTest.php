@@ -128,7 +128,7 @@ it('ha tre piani a prezzo fisso per fasce di soci, con i pacchetti inclusi e il 
         ->and($plans['gestionale@1']['visible'])->toBeFalse();
 
     $addons = collect($doc['addons'])->keyBy('code');
-    foreach (['member_area', 'communications', 'association_life', 'advanced_accounting'] as $included) {
+    foreach (['member_area', 'communications', 'association_life', 'advanced_accounting', 'einvoice_archive'] as $included) {
         expect($addons[$included]['visible'])->toBeFalse();
     }
     expect($addons['einvoice']['visible'])->toBeTrue();

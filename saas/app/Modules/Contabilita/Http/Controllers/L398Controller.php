@@ -42,23 +42,24 @@ final readonly class L398Controller
             'categories' => $this->l398->categories(),
             'months' => array_map(static fn (array $m): array => [
                 'month' => $m['month'], 'label' => $m['label'], 'in_regime' => $m['in_regime'],
-                'taxable' => Money::format($m['taxable']), 'vat' => Money::format($m['vat']), 'deduction' => Money::format($m['deduction']),
-                'due' => Money::format($m['due']), 'cumulative' => Money::format($m['cumulative']),
+                'taxable' => Money::format($m['taxable']), 'vat' => Money::format($m['vat']),
+                'cumulative' => Money::format($m['cumulative']),
                 'by_kind' => array_values(array_map(static fn (string $k, array $s): array => ['kind' => $labels[$k] ?? $k, 'taxable' => Money::format($s['taxable']), 'vat' => Money::format($s['vat'])], array_keys($m['kinds']), $m['kinds'])),
             ], $y['months']),
             'quarters' => array_map(static fn (array $q): array => [
-                'quarter' => $q['quarter'], 'amount' => Money::format($q['amount']), 'amount_cents' => $q['amount'], 'due' => self::d($q['due']),
+                'quarter' => $q['quarter'], 'in_regime' => $q['in_regime'], 'due' => self::d($q['due']),
                 'paid_on' => $q['paid_on'] === null ? null : self::d($q['paid_on']), 'ended' => $q['ended'],
             ], $y['quarters']),
             'proceeds' => Money::format($y['proceeds']),
             'cap' => Money::format(L398Rules::CAP),
             'counter' => $y['counter'],
+            'dismissed' => $y['dismissed'],
+            'warnFrom' => Money::format(L398Rules::WARN_FROM),
+            'fixedFrom' => Money::format(L398Rules::FIXED_FROM),
             'percent' => (int) floor(max(0, $y['proceeds']) * 100 / L398Rules::CAP),
             'endsFrom' => $y['ends_from'],
             'previous' => Money::format($y['previous']),
             'previousCounter' => $y['previous_counter'],
-            'gains' => Money::plain($y['capital_gains']),
-            'income' => Money::format($y['income']),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
             'canSettings' => $request->user()?->can('org.settings') ?? false,
         ]);
@@ -86,16 +87,10 @@ final readonly class L398Controller
         return $this->attempt(fn () => $this->l398->saveCategories($kinds), 'Tipi di provento salvati.');
     }
 
-    public function gains(Request $request, int $year): RedirectResponse
+    /** Chiude per l'anno l'avviso dei 300.000 € (non quello dei 380.000 €). */
+    public function dismiss(int $year): RedirectResponse
     {
-        $data = Input::of($request->validate(['gains' => ['nullable', 'string', 'max:20']]));
-        $raw = Input::optionalString($data, 'gains');
-        $cents = $raw === null || trim($raw) === '' ? 0 : Money::parse($raw);
-        if ($cents === null) {
-            return back()->with('error', 'Importo delle plusvalenze non valido.');
-        }
-
-        return $this->attempt(fn () => $this->l398->saveGains($year, $cents), 'Plusvalenze salvate.');
+        return $this->attempt(fn () => $this->l398->dismissWarning($year), 'Avviso chiuso per il '.$year.'.');
     }
 
     public function paid(Request $request, int $year, int $quarter): RedirectResponse
@@ -113,11 +108,10 @@ final readonly class L398Controller
         $rows = [];
         foreach ($this->l398->year($year)['months'] as $m) {
             foreach ($m['kinds'] as $kind => $s) {
-                $rows[] = [$m['month'], $labels[$kind] ?? $kind, Money::plain($s['taxable']), Money::plain($s['vat']), Money::plain($s['deduction']), Money::plain($s['vat'] - $s['deduction']),
-                    $m['in_regime'] ? 'sì' : 'no'];
+                $rows[] = [$m['month'], $labels[$kind] ?? $kind, Money::plain($s['taxable']), Money::plain($s['vat']), $m['in_regime'] ? 'sì' : 'no'];
             }
         }
-        $csv = Csv::build(['Mese', 'Tipo di provento', 'Proventi', 'IVA', 'Detrazione forfettaria', 'IVA dovuta', 'In regime'], $rows);
+        $csv = Csv::build(['Mese', 'Tipo di provento', 'Proventi', 'IVA', 'In regime'], $rows);
 
         return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="prospetto-legge-398-'.$year.'.csv"']);
     }

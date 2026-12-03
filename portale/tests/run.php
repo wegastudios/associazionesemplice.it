@@ -856,6 +856,218 @@ $mcode = 404;
 check( 'specchio: operazione non ancora offerta (404) → avviso, si prosegue', '' !== $mbil->mirror( $msub, 'suspend' ) );
 $mcode = 500;
 check( 'specchio: errore vero del server → bloccato', null !== throwsUser( function () use ( $mbil, $msub ) { $mbil->mirror( $msub, 'restore' ); } ) );
+// Rimborso dallo staff (Stripe): rimborsa, interrompe subito l'abbonamento, scadenza al giorno prima, niente più download.
+$rfSeen  = array();
+$rfInv   = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
+$rfPays  = array( 'data' => array( array( 'payment' => array( 'payment_intent' => 'pi_2' ) ) ) );
+$rfTx   = array( 'transactions' => array(
+	array( 'id' => 'CAP1', 'status' => 'COMPLETED', 'time' => '2025-12-03T10:00:00Z', 'amount_with_breakdown' => array( 'gross_amount' => array( 'currency_code' => 'EUR', 'value' => '40.00' ) ) ),
+	array( 'id' => 'CAP2', 'status' => 'COMPLETED', 'time' => '2026-12-03T10:00:00Z', 'amount_with_breakdown' => array( 'gross_amount' => array( 'currency_code' => 'EUR', 'value' => '48.00' ) ) ),
+	array( 'id' => 'CAP3', 'status' => 'DECLINED', 'time' => '2026-12-04T10:00:00Z' ),
+) );
+$rfSale = array( 'state' => 'refunded', 'billing_agreement_id' => 'I-8' );
+$rfRefund = 200;
+Http::$transport = function ( $m, $url, $h, $body ) use ( &$rfSeen, &$rfInv, &$rfPays, &$rfRefund , &$rfTx, &$rfSale ) {
+	$rfSeen[] = array( $m, $url, (string) $body );
+	if ( false !== strpos( $url, 'paypal.com' ) ) {
+		if ( false !== strpos( $url, '/oauth2/token' ) ) {
+			return array( 200, '{"access_token":"tok"}' );
+		}
+		if ( false !== strpos( $url, '/transactions' ) ) {
+			return array( 200, json_encode( $rfTx ) );
+		}
+		if ( false !== strpos( $url, '/captures/' ) ) {
+			return 200 === $rfRefund ? array( 201, '{"id":"RF1"}' ) : array( 422, '{"name":"UNPROCESSABLE_ENTITY","details":[{"issue":"CAPTURE_FULLY_REFUNDED"}]}' );
+		}
+		if ( false !== strpos( $url, '/payments/sale/' ) ) {
+			return array( 200, json_encode( $rfSale ) );
+		}
+		return array( 204, '' );
+	}
+	if ( 0 === strpos( $url, 'https://license.test' ) ) {
+		return array( 200, '{"data":{}}' );
+	}
+	if ( 'GET' === $m && false !== strpos( $url, '/invoice_payments' ) ) {
+		return array( 200, json_encode( $rfPays ) );
+	}
+	if ( 'GET' === $m ) {
+		return array( 200, json_encode( $rfInv ) );
+	}
+	if ( 'POST' === $m && false !== strpos( $url, '/refunds' ) ) {
+		return 200 === $rfRefund ? array( 200, '{"id":"re_1","amount":4800}' ) : array( $rfRefund, '{"error":{"code":"charge_already_refunded"}}' );
+	}
+	return array( 200, '{}' );
+};
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cr1','rf@esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sr1','cr1','full','year','stripe','sub_9','active','rf.it','L9','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sr2','cr1','full','manual','manual',NULL,'active','rf2.it','L8','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$rfNow = strtotime( '2026-12-03 12:00:00 UTC' );
+check( 'rimborso: licenza senza pagamento Stripe → rifiutato', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr2', null, $rfNow ); } ) && array() === $rfSeen );
+check( 'rimborso: importo sotto 0,50 € → rifiutato', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', 10, $rfNow ); } ) && array() === $rfSeen );
+$rfRefund = 400;
+check( 'rimborso: Stripe rifiuta → errore e la licenza resta com\'era', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) && 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sr1'" )['status'] );
+$rfRefund = 200;
+$rfSeen   = array();
+$rfRes    = $mbil->refund( 'sr1', null, $rfNow );
+$rfRow    = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sr1'" );
+$rfCalls  = array_map( function ( $c ) { return $c[0] . ' ' . preg_replace( '#^https://(api\.stripe\.com/v1|license\.test/api/v1)#', '', explode( '?', $c[1] )[0] ); }, $rfSeen );
+check( 'rimborso: rimborsato l\'ultimo pagamento intero (payment_intent della fattura)', 4800 === $rfRes['refund']['cents'] && 're_1' === $rfRes['refund']['id'] && false !== strpos( $rfSeen[1][2], 'payment_intent=pi_1' ) && false === strpos( $rfSeen[1][2], 'amount=' ) );
+check( 'rimborso: abbonamento Stripe chiuso subito', in_array( 'DELETE /subscriptions/sub_9', $rfCalls, true ) );
+check( 'rimborso: scadenza al giorno prima, in locale e su Wega', '2026-12-02 23:59:59' === $rfRow['expires_at'] && in_array( 'PATCH /licenses/L9', $rfCalls, true ) && false !== strpos( implode( '|', array_column( $rfSeen, 2 ) ), '2026-12-02T23:59:59Z' ) );
+check( 'rimborso: licenza annullata, nessuna email di disdetta dal webhook, nessun avviso', 'canceled' === $rfRow['status'] && 1 === (int) $rfRow['cancel_at_period_end'] && array() === $rfRes['notes'] );
+check( 'rimborso: l\'account non scarica più i pacchetti', array() === Releases::entitled( array( $rfRow ) ) );
+$rfSeen = array();
+$mbil->refund( 'sr1', 1000, $rfNow );
+check( 'rimborso parziale: importo in centesimi a Stripe', false !== strpos( $rfSeen[1][2], 'amount=1000' ) );
+$rfInv = array( 'data' => array( array( 'id' => 'in_1' ) ) );
+$rfSeen = array();
+$mbil->refund( 'sr1', null, $rfNow );
+check( 'rimborso: API recenti (pagamento fuori dalla fattura) → letto da invoice_payments', false !== strpos( $rfSeen[2][2], 'payment_intent=pi_2' ) );
+$rfInv = array( 'data' => array() );
+check( 'rimborso: nessun pagamento riuscito → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sr1', null, $rfNow ); } ) );
+// Rimborso PayPal dal portale: stessa logica di Stripe (rimborso dell'ultimo pagamento completato, abbonamento chiuso, scadenza al giorno prima).
+$prevPpId = Config::get( 'paypal.client_id', '' );
+$prevPpSc = Config::get( 'paypal.secret', '' );
+Config::set( 'paypal.client_id', 'AbcdefghijklmnopqrstUV' );
+Config::set( 'paypal.secret', 'AbcdefghijklmnopqrstUV' );
+$ppSub = function ( $id, $ref ) use ( $mdb ) {
+	$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES (?,'cr1','full','year','paypal',?,'active',?,'LP','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')", array( $id, $ref, $id . '.it' ) );
+};
+$ppUrls = function () use ( &$rfSeen ) {
+	return array_map( function ( $c ) { return $c[0] . ' ' . preg_replace( '#^https://(api-m\.(sandbox\.)?paypal\.com|license\.test/api/v1)#', '', explode( '?', $c[1] )[0] ); }, $rfSeen );
+};
+$ppSub( 'sp1', 'I-9' );
+$rfSeen = array();
+$rfRefund = 200;
+$ppRes = $mbil->refund( 'sp1', null, $rfNow );
+$ppRow = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sp1'" );
+$ppCalls = $ppUrls();
+check( 'rimborso PayPal: rimborsato l\'ultimo pagamento completato, per intero', in_array( 'POST /v2/payments/captures/CAP2/refund', $ppCalls, true ) && 4800 === $ppRes['refund']['cents'] && 'RF1' === $ppRes['refund']['id'] && ! in_array( 'POST /v2/payments/captures/CAP3/refund', $ppCalls, true ) );
+check( 'rimborso PayPal: abbonamento annullato su PayPal', in_array( 'POST /v1/billing/subscriptions/I-9/cancel', $ppCalls, true ) );
+check( 'rimborso PayPal: scadenza al giorno prima e licenza annullata, nessun avviso', '2026-12-02 23:59:59' === $ppRow['expires_at'] && 'canceled' === $ppRow['status'] && array() === $ppRes['notes'] && array() === Releases::entitled( array( $ppRow ) ) );
+$ppSub( 'sp2', 'I-8' );
+$rfSeen = array();
+$mbil->refund( 'sp2', 1000, $rfNow );
+$ppBodies = implode( '|', array_column( $rfSeen, 2 ) );
+check( 'rimborso PayPal parziale: importo in euro nel corpo', false !== strpos( $ppBodies, '"value":"10.00"' ) );
+$rfRefund = 422;
+$ppSub( 'sp3', 'I-7' );
+check( 'rimborso PayPal: PayPal rifiuta → errore con il motivo, licenza intatta', false !== strpos( (string) throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sp3', null, $rfNow ); } ), 'CAPTURE_FULLY_REFUNDED' ) && 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sp3'" )['status'] );
+$rfRefund = 200;
+$rfTx0 = $rfTx;
+$rfTx  = array( 'transactions' => array() );
+check( 'rimborso PayPal: nessun pagamento completato → nulla da rimborsare', null !== throwsUser( function () use ( $mbil, $rfNow ) { $mbil->refund( 'sp3', null, $rfNow ); } ) );
+$rfTx = $rfTx0;
+
+// Rimborsi fatti direttamente su Stripe/PayPal: il portale li ascolta.
+$mhooks = new Webhooks( $mdb, $mbil );
+$ext    = new ReflectionMethod( $mhooks, 'externalRefund' );
+$ext->setAccessible( true );
+$ppSub( 'sp4', 'I-6' );
+$rfSale = array( 'state' => 'partially_refunded', 'billing_agreement_id' => 'I-6' );
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+check( 'rimborso esterno PayPal parziale: la licenza resta com\'è, ma resta nel registro', 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'sp4'" )['status'] && null !== $mdb->one( "SELECT id FROM audit WHERE action = 'refund_external' AND detail LIKE '%parziale%sp4.it%'" ) );
+$rfSale = array( 'state' => 'refunded', 'billing_agreement_id' => 'I-6' );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+$sp4 = $mdb->one( "SELECT * FROM subscriptions WHERE id = 'sp4'" );
+check( 'rimborso esterno PayPal totale: licenza chiusa, chiave scaduta, abbonamento annullato, nessuna email', 'canceled' === $sp4['status'] && 1 === (int) $sp4['cancel_at_period_end'] && substr( $sp4['expires_at'], 0, 10 ) === gmdate( 'Y-m-d', time() - 86400 ) && in_array( 'POST /v1/billing/subscriptions/I-6/cancel', $ppUrls(), true ) );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'paypal', array( 'sale_id' => 'S1' ) );
+check( 'rimborso esterno: consegna ripetuta o rimborso già gestito → non rifà nulla', ! in_array( 'POST /v1/billing/subscriptions/I-6/cancel', $ppUrls(), true ) );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss3','cr1','full','year','stripe','sub_77','active','ss3.it','LS','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$rfInv = array( 'subscription' => 'sub_77' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => false, 'invoice' => 'in_7', 'payment_intent' => 'pi_7' ) );
+check( 'rimborso esterno Stripe parziale: la licenza resta com\'è', 'active' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss3'" )['status'] );
+$rfSeen = array();
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_7', 'payment_intent' => 'pi_7' ) );
+check( 'rimborso esterno Stripe totale: licenza chiusa e abbonamento Stripe annullato', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss3'" )['status'] && in_array( 'DELETE https://api.stripe.com/v1/subscriptions/sub_77', array_map( function ( $c ) { return $c[0] . ' ' . explode( '?', $c[1] )[0]; }, $rfSeen ), true ) );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, mode, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss4','cr1','full','year','stripe','pi_55','once','active','ss4.it','LS4','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'payment_intent' => 'pi_55' ) );
+check( 'rimborso esterno Stripe di un pagamento singolo: licenza chiusa', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss4'" )['status'] );
+// Email di conferma del rimborso: accesa di partenza, spegnibile dal pannello; Reply-To alla casella dell'ente; mai doppia dopo il webhook.
+$rmSent = array();
+$rmPrev = Mailer::$sender;
+Mailer::$sender = function ( $to, $s, $b, $rt = null ) use ( &$rmSent ) { $rmSent[] = array( $to, $s, $b, $rt ); return true; };
+$rmSub = function ( $id, $ref ) use ( $mdb ) {
+	$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES (?,'cr1','full','year','stripe',?,'active',?,'LR','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')", array( $id, $ref, $id . '.it' ) );
+};
+$rfRefund = 200;
+$rfInv    = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
+$rmSub( 'ss5', 'sub_88' );
+$mbil->refund( 'ss5', null, $rfNow );
+check( 'rimborso: l\'email al cliente è accesa di partenza, con i tempi decisi dal titolare', 1 === count( $rmSent ) && true === Portale\Emails::template( $mdb, 'refund_issued' )['enabled'] && false !== strpos( $rmSent[0][2], 'entro 10 giorni lavorativi' ) );
+Portale\Emails::save( $mdb, 'refund_issued', 'Rimborso {importo}', 'Ciao, {importo} per {dominio}.', false );
+$rmSub( 'ss6', 'sub_89' );
+$mbil->refund( 'ss6', null, $rfNow );
+$rmLegal = (string) Portale\Legal::vars()['email'];
+Portale\Emails::reset( $mdb, 'refund_issued' );
+check( 'rimborso: il cliente riceve la conferma con importo e dominio; spento il modello non scrive nessuno', 1 === count( $rmSent ) && 'rf@esempio.it' === $rmSent[0][0] && false !== strpos( $rmSent[0][2], '48,00 €' ) && false !== strpos( $rmSent[0][2], 'ss5.it' ) );
+check( 'email ai clienti: Reply-To alla casella dell\'ente', ( false !== filter_var( $rmLegal, FILTER_VALIDATE_EMAIL ) ? $rmLegal : null ) === $rmSent[0][3] );
+$rfInv = array( 'subscription' => 'sub_89' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_9', 'payment_intent' => 'pi_9', 'amount_refunded' => 4800 ) );
+check( 'rimborso dal portale + suo webhook: una sola email e nessuna riga doppia nel registro', 1 === count( $rmSent ) );
+$rmSub( 'ss7', 'sub_90' );
+$rfInv = array( 'subscription' => 'sub_90' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_10', 'payment_intent' => 'pi_10', 'amount_refunded' => 2500 ) );
+check( 'rimborso totale fatto su Stripe: la conferma parte con l\'importo rimborsato', 2 === count( $rmSent ) && false !== strpos( $rmSent[1][2], '25,00 €' ) );
+$rmSub( 'ss8', 'sub_91' );
+$rfInv = array( 'subscription' => 'sub_91' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => false, 'invoice' => 'in_11', 'payment_intent' => 'pi_11', 'amount_refunded' => 1000 ) );
+check( 'rimborso parziale fatto su Stripe: nessuna email (la licenza non si chiude)', 2 === count( $rmSent ) );
+Portale\Emails::reset( $mdb, 'refund_issued' );
+Mailer::$sender = $rmPrev;
+check( 'disdetta: la riga «rispondi a questa email» è tornata', false !== strpos( Portale\Emails::events()['canceled']['body'], 'rispondere a questa email' ) );
+// Layout HTML Indaco: stesso testo, incorniciato; il testo semplice parte sempre insieme.
+$lyHtml = array();
+$lyText = array();
+Mailer::$sender = function ( $to, $s, $b, $rt = null, $html = null ) use ( &$lyHtml, &$lyText ) { $lyText[ $s ] = $b; $lyHtml[ $s ] = $html; return true; };
+Portale\Emails::send( $mdb, 'login_link', 'ly@esempio.it', array( 'link' => 'https://associazionesemplice.it/entra/abc?x=1&y=2' ) );
+$lyS = Portale\Emails::events()['login_link']['subject'];
+check( 'layout: testo semplice invariato (modello + firma) e HTML sempre presente', false !== strpos( $lyText[ $lyS ], 'Vale 15 minuti:' ) && false !== strpos( $lyText[ $lyS ], '— Associazione Semplice' ) && is_string( $lyHtml[ $lyS ] ) && 0 === strpos( $lyHtml[ $lyS ], '<!DOCTYPE html>' ) );
+check( 'layout: pulsante a tabella con l\'indirizzo (e commerciale protetta), anteprima, versione scura e striscia del tono', false !== strpos( $lyHtml[ $lyS ], 'href="https://associazionesemplice.it/entra/abc?x=1&amp;y=2"' ) && false !== strpos( $lyHtml[ $lyS ], e( 'Entra nell\'area riservata' ) ) && false !== strpos( $lyHtml[ $lyS ], 'display:none;max-height:0' ) && false !== strpos( $lyHtml[ $lyS ], 'prefers-color-scheme: dark' ) && false !== strpos( $lyHtml[ $lyS ], '#1f218c' ) );
+check( 'layout: titolo breve del modello (non l\'oggetto) e testo del modello dentro l\'HTML', false !== strpos( $lyHtml[ $lyS ], '<h1' ) && false !== strpos( $lyHtml[ $lyS ], '>Entra nella tua area riservata</h1>' ) && false === strpos( $lyHtml[ $lyS ], e( $lyS ) ) && false !== strpos( $lyHtml[ $lyS ], 'Non hai chiesto tu di entrare?' ) );
+$lyW = array();
+Mailer::$sender = function ( $to, $s, $b, $rt = null, $html = null ) use ( &$lyW ) { $lyW[ $s ] = $html; return true; };
+Portale\Emails::sendTest( $mdb, 'welcome', 'ly@esempio.it', array( 'dominio' => 'x.it', 'piano' => 'Pro Contabile', 'scadenza' => '1 gennaio 2027', 'link' => 'https://a.it/k', 'email' => 'ly@esempio.it' ) );
+$lyWh = (string) reset( $lyW );
+check( 'layout: nella prova [PROVA] è solo nell\'oggetto, il titolo è «Grazie, il piano … è attivo» senza dominio', 0 === strpos( (string) key( $lyW ), '[PROVA] ' ) && false !== strpos( $lyWh, '>Grazie, il piano Pro Contabile è attivo</h1>' ) && false === strpos( $lyWh, '<h1 class="t-ink" style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:800;color:#181a2e">[PROVA]' ) );
+Mailer::$sender = function ( $to, $s, $b, $rt = null, $html = null ) use ( &$lyHtml, &$lyText ) { $lyText[ $s ] = $b; $lyHtml[ $s ] = $html; return true; };
+Portale\Emails::send( $mdb, 'payment_failed', 'ly@esempio.it', array( 'dominio' => 'x.it', 'piano' => 'Pro', 'scadenza' => '1 gennaio 2027', 'account_url' => 'https://associazionesemplice.it/account' ) );
+$lyS2 = Portale\EmailLayout::render( 'T', "Ciao,\nuna riga <b>strana</b> & https://a.it/x.\n\n- uno\n- due\n\nImporto: 5 €\nValido fino al: 1 gennaio\n\nhttps://a.it/uno\n\nhttps://a.it/due", array( 'tone' => 'danger', 'button' => 'Vai' ) );
+check( 'layout: HTML protetto, elenco, riquadro dati; un solo pulsante (gli altri indirizzi sono link)', false !== strpos( $lyS2, '&lt;b&gt;strana&lt;/b&gt;' ) && false === strpos( $lyS2, '<b>strana' ) && false !== strpos( $lyS2, '<li' ) && false !== strpos( $lyS2, '<strong>Importo:</strong>' ) && 1 === substr_count( $lyS2, 'display:inline-block;padding:14px 28px' ) && false !== strpos( $lyS2, '#b42318' ) );
+$lyM = Mailer::mime( "uno\n.due", '<p>ciao</p>' );
+check( 'posta: multipart/alternative con testo e HTML in base64', 0 === strpos( $lyM['headers'], 'Content-Type: multipart/alternative' ) && false !== strpos( $lyM['body'], base64_encode( "uno\r\n.due" ) ) && false !== strpos( $lyM['body'], base64_encode( '<p>ciao</p>' ) ) && 'Content-Type: text/plain; charset=UTF-8' === Mailer::mime( 'x', null )['headers'] );
+// L'HTML segue il messaggio anche in coda.
+Mailer::$sender = null;
+$lyPrevDb = Mailer::$db;
+$lyPrevTr = Mailer::$transport;
+Mailer::$db = $mdb;
+$lyGot      = null;
+$lyOk       = false;
+Mailer::$transport = function ( $t, $to, $s, $b, $rt = null, $html = null ) use ( &$lyGot, &$lyOk ) { $lyGot = $html; return $lyOk; };
+Mailer::send( 'ly2@esempio.it', 'Coda HTML', 'testo', Mailer::URGENT, strtotime( '2032-01-01 10:00:00 UTC' ), null, '<p>html in coda</p>' );
+check( 'posta: l\'HTML di un messaggio in coda è conservato', '<p>html in coda</p>' === $mdb->one( "SELECT html FROM mail_outbox WHERE to_addr = 'ly2@esempio.it'" )['html'] );
+$lyOk = true;
+Mailer::drain( $mdb, strtotime( '2032-01-01 12:00:00 UTC' ) );
+check( 'posta: dalla coda parte con il suo HTML', '<p>html in coda</p>' === $lyGot );
+Mailer::$db        = $lyPrevDb;
+Mailer::$transport = $lyPrevTr;
+Mailer::$sender    = $rmPrev;
+Config::set( 'paypal.client_id', $prevPpId );
+Config::set( 'paypal.secret', $prevPpSc );
+// Eliminazione dell'account da parte del cliente.
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cd1','Mio@Esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sd1','cd1','free','free','free','active','mio.it','L7','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+$mdb->run( "INSERT INTO customers (id, email, created_at) VALUES ('cd2','altro@esempio.it','2026-12-01 10:00:00')" );
+$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('sd2','cd2','full','year','stripe','sub_5','active','altro.it','L6','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
+check( 'account: senza ostacoli si può eliminare', null === $mbil->accountBlocker( 'cd1' ) );
+check( 'account: con un rinnovo automatico attivo prima si disdice', false !== strpos( (string) $mbil->accountBlocker( 'cd2' ), 'disdicilo' ) && null !== throwsUser( function () use ( $mbil ) { $mbil->deleteOwnAccount( 'cd2', 'altro@esempio.it' ); } ) && null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd2'" ) );
+check( 'account: email di conferma sbagliata → non si elimina nulla', null !== throwsUser( function () use ( $mbil ) { $mbil->deleteOwnAccount( 'cd1', 'sbagliata@esempio.it' ); } ) && null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd1'" ) );
+$rfSeen = array();
+check( 'account: eliminato (email in qualsiasi maiuscola), con una licenza', 1 === $mbil->deleteOwnAccount( 'cd1', 'MIO@esempio.it' ) );
+check( 'account: sparisce il cliente con le sue licenze, la chiave è revocata su Wega', null === $mdb->one( "SELECT id FROM customers WHERE id = 'cd1'" ) && null === $mdb->one( "SELECT id FROM subscriptions WHERE customer_id = 'cd1'" ) && false !== strpos( implode( '|', array_column( $rfSeen, 1 ) ), '/licenses/L7/revoke' ) );
+check( 'account: un altro cliente non è toccato', null !== $mdb->one( "SELECT id FROM customers WHERE id = 'cd2'" ) );
 check( 'differenze: licenze identiche', array() === Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'active' ), array( 'domain' => 'www.a.it', 'expires_at' => '2027-01-01T00:00:00Z', 'state' => 'ACTIVE' ) ) );
 check( 'differenze: dominio, scadenza e stato diversi', 3 === count( Portale\WegaSync::differences( array( 'domain' => 'a.it', 'expires_at' => '2027-01-01 00:00:00', 'status' => 'canceled' ), array( 'domain' => 'b.it', 'expires_at' => '2027-03-01T00:00:00Z', 'state' => 'ACTIVE' ) ) ) );
 
@@ -1501,7 +1713,7 @@ check( 'automatico Stripe: prezzo ricorrente annuale creato al volo con l\'impor
 $abil->startPaid( 'auto2@esempio.it', 'auto-due.it', 'full', 'year', 'paypal', 'recurring' );
 $abil->startPaid( 'auto3@esempio.it', 'auto-tre.it', 'full', 'year', 'paypal', 'recurring' );
 $made = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/billing/plans' ); } );
-$prod = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/catalogs/products' ); } );
+$prod = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/catalogs/products' ) && false === strpos( $c[1], '/billing/catalogs' ); } );
 $subs = array_values( array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/billing/subscriptions' ); } ) );
 $pj   = json_decode( (string) array_values( $made )[0][2], true );
 check( 'automatico PayPal: prodotto e piano creati una volta sola e riusati', 1 === count( $made ) && 1 === count( $prod ) && 2 === count( $subs ) && json_decode( (string) $subs[0][2], true )['plan_id'] === json_decode( (string) $subs[1][2], true )['plan_id'] );
@@ -3169,8 +3381,8 @@ migrated( $ctDb );
 Config::set( 'app_key', base64_encode( str_repeat( 'k', 32 ) ) );
 $ctPrev = Mailer::$sender;
 $ctMail = array();
-Mailer::$sender = function ( $to, $subject, $body ) use ( &$ctMail ) {
-	$ctMail[] = array( $to, $subject, $body );
+Mailer::$sender = function ( $to, $subject, $body, $rt = null ) use ( &$ctMail ) {
+	$ctMail[] = array( $to, $subject, $body, $rt );
 	return true;
 };
 $ctNow  = 2000000000;
@@ -3183,6 +3395,7 @@ $ctSend = function ( array $o = array(), string $ip = '10.0.0.1' ) use ( $ctDb, 
 $ctR = $ctSend();
 check( 'contatti: messaggio valido → ok, una email alla casella dell\'ente con motivo nell\'oggetto e email del mittente nel testo', 'ok' === $ctR[0] && 1 === count( $ctMail ) && 'info@associazionesemplice.it' === $ctMail[0][0]
 	&& false !== strpos( $ctMail[0][1], 'Vendite e piani' ) && false !== strpos( $ctMail[0][2], 'mario@esempio.it' ) && false !== strpos( $ctMail[0][2], 'piano Medio' ) );
+check( 'contatti: Reply-To = il visitatore (premendo «Rispondi» si scrive a lui)', 'mario@esempio.it' === $ctMail[0][3] );
 check( 'contatti: nessuna email di conferma al mittente', 1 === count( $ctMail ) && 'mario@esempio.it' !== $ctMail[0][0] );
 $ctN = count( $ctMail );
 check( 'contatti: campo trappola compilato → finto ok, nessuna email', 'ok' === $ctSend( array( 'sito' => 'http://spam.example' ) )[0] && $ctN === count( $ctMail ) );

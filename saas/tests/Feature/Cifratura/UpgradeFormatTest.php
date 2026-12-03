@@ -7,6 +7,7 @@ use App\Modules\Cifratura\Contracts\Bytea;
 use App\Modules\Cifratura\Contracts\Encrypted;
 use App\Modules\Cifratura\Upgrade\FormatUpgrader;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgModel;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\ConnectionInterface;
@@ -141,7 +142,15 @@ beforeEach(function (): void {
 it('elenca gli stessi campi che i modelli scrivono legati alla riga', function (): void {
     $found = fmtUpIn($this->alfa->id, static function (): array {
         $out = [];
-        foreach ([Person::class, PaymentSettings::class] as $class) {
+        // Trova da solo ogni modello con un campo `bound`: una tabella nuova non può restare fuori dal passaggio di formato.
+        $classes = [];
+        foreach (glob(app_path('Modules/*/Models/*.php')) ?: [] as $file) {
+            $class = 'App\\Modules\\'.basename(dirname($file, 2)).'\\Models\\'.basename($file, '.php');
+            if (class_exists($class) && is_subclass_of($class, OrgModel::class) && ! (new ReflectionClass($class))->isAbstract()) {
+                $classes[] = $class;
+            }
+        }
+        foreach ($classes as $class) {
             $model = new $class;
             $fields = [];
             foreach ($model->getCasts() as $key => $cast) {
@@ -149,7 +158,9 @@ it('elenca gli stessi campi che i modelli scrivono legati alla riga', function (
                     $fields[] = $key;
                 }
             }
-            $out[$model->getTable()] = $fields;
+            if ($fields !== []) {
+                $out[$model->getTable()] = $fields;
+            }
         }
 
         return $out;

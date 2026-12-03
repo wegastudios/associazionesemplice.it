@@ -58,6 +58,7 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
             ->and(fn () => $reg->add('Nuovo', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2027-02-01'))->toThrow(LedgerError::class, 'collega la spesa')
             ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2019-02-01', 2000))->toThrow(LedgerError::class, 'superare il costo')
             ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, 'RG.A.R1', null, 1000, '2019-02-01'))->toThrow(LedgerError::class, 'conto di costo')
+            ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2019-02-01', 0, 'a_caso'))->toThrow(LedgerError::class, 'piano di ammortamento')
             ->and($reg->linkable(2027))->toBe([]);
 
         $journal = $de->journal(2027);
@@ -85,6 +86,9 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
             ->and($t['SP.B.II'])->toBe([170000, 50000])
             ->and($t['SP.B.II.F'])->toBe([30000, 42000])
             ->and($t[ChartRules::DEPRECIATION])->toBe([12000, 0]);
+        // Niente quota nell'anno della dismissione (regola di partenza); il residuo esce tra gli oneri, la vendita si scrive a mano.
+        $disposal = array_values(array_filter($de->journal(2027), static fn (array $e): bool => str_starts_with($e['id'], 'dismissione-')))[0];
+        expect(array_column($disposal['lines'], 'detail', 'code')[ChartRules::DISPOSAL_LOSS])->toBe('Valore residuo eliminato (vendita e plusvalenza a mano)');
 
         app(FiscalYearService::class)->yearFor('2028-01-10');
         $open = $de->journal(2028)[0]['lines'];
@@ -119,4 +123,23 @@ it('la pagina: registro, aggiunta dalla spesa, dismissione e tolto', function ()
     $this->actingAs($op)->put('/gestionale/partita-doppia/cespiti/'.$id.'/dismissione', ['date' => '2027-06-01'])->assertSessionHas('success', 'Bene dismesso.');
     $this->actingAs($op)->put('/gestionale/partita-doppia/cespiti/'.$id.'/dismissione', ['date' => ''])->assertSessionHas('success', 'Dismissione tolta.');
     $this->actingAs($op)->delete('/gestionale/partita-doppia/cespiti/'.$id)->assertSessionHas('success', 'Bene tolto dal registro.');
+});
+
+it('beni di piccolo valore: fino alla soglia (di partenza 516,46 €) il costo va nell\'anno, la soglia la cambia l\'ente', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        asLedger();
+        $bank = app(AccountService::class)->create('Cassa piccola', AccountType::Bank, 100000)->id;
+        $cost = Category::query()->where('kind', CategoryKind::GeneralCost)->sole()->id;
+        $chair = app(Ledger::class)->recordExpense(new Expense('2027-04-01', $bank, $cost, 51646, description: 'Sedia'));
+        $reg = app(AssetRegister::class);
+
+        expect($reg->smallThreshold())->toBe(51646)
+            ->and(fn () => $reg->add('Sedia', 'furniture', 1200, true, ChartRules::DEPRECIATION, $chair))->toThrow(LedgerError::class, 'piccolo valore (fino a 516,46 €)');
+        $reg->saveSmallThreshold(30000);
+        expect($reg->smallThreshold())->toBe(30000)
+            ->and($reg->add('Sedia', 'furniture', 1200, true, ChartRules::DEPRECIATION, $chair))->toBeString()
+            ->and(fn () => $reg->saveSmallThreshold(-1))->toThrow(LedgerError::class, 'non valida');
+        $reg->saveSmallThreshold(51646);
+        expect($reg->smallThreshold())->toBe(51646);
+    });
 });

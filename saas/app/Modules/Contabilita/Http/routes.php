@@ -63,7 +63,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
     });
 });
 
-// Regime L.398 per le ASD (add-on Fiscale): prospetto dalla prima nota, tipi di provento, versamenti, plusvalenze.
+// Regime L.398 (add-on Fiscale): prospetto dei proventi dalla prima nota, tipi di provento, scadenze dei versamenti.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/legge-398', [L398Controller::class, 'index'])->middleware('db.long')->name('l398');
@@ -72,7 +72,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
     Route::put('/legge-398/opzione', [L398Controller::class, 'option'])->middleware('can:org.settings')->name('l398.option');
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
-        Route::put('/legge-398/{year}/plusvalenze', [L398Controller::class, 'gains'])->whereNumber('year')->name('l398.gains');
+        Route::put('/legge-398/{year}/avviso', [L398Controller::class, 'dismiss'])->whereNumber('year')->name('l398.dismiss');
         Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
     });
 });
@@ -80,6 +80,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
     Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
     Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
+    Route::put('/cinque-per-mille/promemoria', [FivePerMilleController::class, 'reminders'])->middleware('can:org.settings')->name('five-per-mille.reminders');
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::post('/cinque-per-mille', [FivePerMilleController::class, 'store'])->name('five-per-mille.store');
         Route::post('/cinque-per-mille/{contribution}/rendiconto', [FivePerMilleController::class, 'report'])->whereUuid('contribution')->name('five-per-mille.report');
@@ -185,6 +186,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
         Route::put('/partita-doppia/scritture/{entry}/annulla', [DoubleEntryController::class, 'voidEntry'])->whereUuid('entry')->name('double-entry.entries.void');
         Route::post('/partita-doppia/{year}/assestamento', [DoubleEntryController::class, 'adjust'])->whereNumber('year')->name('double-entry.adjust');
         Route::post('/partita-doppia/cespiti', [DoubleEntryController::class, 'addAsset'])->name('double-entry.assets.add');
+        Route::put('/partita-doppia/cespiti/soglia', [DoubleEntryController::class, 'smallThreshold'])->name('double-entry.assets.threshold');
         Route::put('/partita-doppia/cespiti/{asset}/dismissione', [DoubleEntryController::class, 'disposeAsset'])->whereUuid('asset')->name('double-entry.assets.dispose');
         Route::delete('/partita-doppia/cespiti/{asset}', [DoubleEntryController::class, 'removeAsset'])->whereUuid('asset')->name('double-entry.assets.remove');
     });

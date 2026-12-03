@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Payments;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -29,7 +30,7 @@ final readonly class SumUpGateway
      * @param  list<Line>  $lines
      * @return array<string, mixed>
      */
-    public static function checkoutPayload(array $lines, string $paymentId, string $merchantCode, string $returnUrl, string $brand): array
+    public static function checkoutPayload(array $lines, string $paymentId, string $merchantCode, string $returnUrl, string $brand, string $notifyUrl = ''): array
     {
         $total = 0;
         $names = [];
@@ -39,7 +40,7 @@ final readonly class SumUpGateway
         }
         $description = mb_substr(trim($brand.' - '.implode(', ', $names), ' -'), 0, 200);
 
-        return [
+        $payload = [
             'checkout_reference' => $paymentId,
             'amount' => (float) (intdiv($total, 100).'.'.sprintf('%02d', $total % 100)),
             'currency' => 'EUR',
@@ -48,6 +49,11 @@ final readonly class SumUpGateway
             'redirect_url' => $returnUrl,
             'hosted_checkout' => ['enabled' => true],
         ];
+        if ($notifyUrl !== '') {
+            $payload['return_url'] = $notifyUrl; // SumUp avvisa qui quando lo stato cambia; l'esito si rilegge sempre dal server
+        }
+
+        return $payload;
     }
 
     /**
@@ -56,7 +62,11 @@ final readonly class SumUpGateway
      */
     public function createCheckout(#[SensitiveParameter] string $key, array $payload): array
     {
-        $res = $this->client($key)->post(self::BASE.'/v0.1/checkouts', $payload);
+        try {
+            $res = $this->client($key)->post(self::BASE.'/v0.1/checkouts', $payload);
+        } catch (ConnectionException) {
+            throw self::unreachable();
+        }
         $id = $res->json('id');
         $url = $res->json('hosted_checkout_url');
         if (! $res->successful() || ! is_string($id) || $id === '') {
@@ -72,7 +82,11 @@ final readonly class SumUpGateway
     /** @return array<string, mixed> */
     public function retrieveCheckout(#[SensitiveParameter] string $key, string $checkoutId): array
     {
-        $res = $this->client($key)->get(self::BASE.'/v0.1/checkouts/'.rawurlencode($checkoutId));
+        try {
+            $res = $this->client($key)->get(self::BASE.'/v0.1/checkouts/'.rawurlencode($checkoutId));
+        } catch (ConnectionException) {
+            throw self::unreachable();
+        }
         $data = $res->json();
         if (! $res->successful() || ! is_array($data)) {
             throw self::fail($res, $key);
@@ -85,10 +99,20 @@ final readonly class SumUpGateway
     /** Prova della chiave: legge i dati del commerciante e controlla che il codice sia il suo. */
     public function test(#[SensitiveParameter] string $key, string $merchantCode): void
     {
-        $res = $this->client($key)->get(self::BASE.'/v0.1/merchants/'.rawurlencode($merchantCode));
+        try {
+            $res = $this->client($key)->get(self::BASE.'/v0.1/merchants/'.rawurlencode($merchantCode));
+        } catch (ConnectionException) {
+            throw self::unreachable();
+        }
         if (! $res->successful()) {
             throw self::fail($res, $key);
         }
+    }
+
+    /** SumUp non risponde (rete, tempo scaduto): un messaggio nostro, mai l'eccezione (che potrebbe contenere l'indirizzo con la chiave). */
+    private static function unreachable(): GatewayUnknown
+    {
+        return new GatewayUnknown('SumUp non risponde: riprova tra qualche minuto.');
     }
 
     /** @param  array<string, mixed>  $checkout */

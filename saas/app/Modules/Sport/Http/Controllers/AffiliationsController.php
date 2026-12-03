@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Sport\Http\Controllers;
 
 use App\Modules\Core\Contracts\Input;
+use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Sport\Rules\AffiliationRules;
 use App\Modules\Sport\Rules\Expiry;
 use App\Modules\Sport\Services\AffiliationService;
+use App\Modules\Sport\Services\ReminderService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,7 +22,7 @@ use InvalidArgumentException;
 /** Affiliazioni dell'associazione agli enti e tessere dei soci presso gli enti. */
 final readonly class AffiliationsController
 {
-    public function __construct(private AffiliationService $service) {}
+    public function __construct(private AffiliationService $service, private ReminderService $reminders) {}
 
     public function affiliations(Request $request): Response
     {
@@ -31,9 +34,17 @@ final readonly class AffiliationsController
             'bodies' => self::bodies(),
             'statuses' => self::statuses(),
             'filters' => ['body' => $body, 'status' => $status],
+            'reminders' => $this->reminders->enabled(),
             'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
+    }
+
+    public function setReminders(Request $request): RedirectResponse
+    {
+        $this->reminders->setEnabled($request->boolean('on'));
+
+        return back()->with('status', $request->boolean('on') ? 'Promemoria email accesi.' : 'Promemoria email spenti.');
     }
 
     public function storeAffiliation(Request $request): RedirectResponse
@@ -63,6 +74,15 @@ final readonly class AffiliationsController
         });
     }
 
+    /** File per i portali degli enti, con gli stessi filtri dell'elenco delle tessere. Contiene dati personali: solo a chi modifica le schede. */
+    public function portalCsv(Request $request): HttpResponse
+    {
+        $rows = $this->service->portalRows(['body' => $request->string('ente')->toString(), 'season' => $request->string('stagione')->toString(), 'status' => $request->string('stato')->toString()]);
+        $header = array_shift($rows) ?? [];
+
+        return response(Csv::build($header, $rows), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="tessere-per-i-portali.csv"']);
+    }
+
     public function cards(Request $request): Response
     {
         $filters = ['body' => $request->string('ente')->toString(), 'season' => $request->string('stagione')->toString(), 'status' => $request->string('stato')->toString()];
@@ -72,6 +92,7 @@ final readonly class AffiliationsController
             'bodies' => self::bodies(),
             'statuses' => self::statuses(),
             'seasons' => $this->service->seasons(),
+            'activities' => $this->service->activities(),
             'filters' => $filters,
             'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
@@ -86,6 +107,28 @@ final readonly class AffiliationsController
             $this->service->addCard(Input::string($data, 'person_id'), $this->cardInput($request));
 
             return back()->with('status', 'Tessera aggiunta.');
+        });
+    }
+
+    public function storeCardsForAll(Request $request): RedirectResponse
+    {
+        return self::attempt(function () use ($request): RedirectResponse {
+            $r = $this->service->addCardsForAllActive($this->cardInput($request));
+            $skipped = $r['skipped'] > 0 ? " ({$r['skipped']} avevano già la tessera)" : '';
+
+            return back()->with('status', "Tessere create: {$r['created']}{$skipped}.");
+        });
+    }
+
+    public function storeCardsForActivity(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['activity_id' => ['required', 'uuid']]));
+
+        return self::attempt(function () use ($request, $data): RedirectResponse {
+            $r = $this->service->addCardsForActivity(Input::string($data, 'activity_id'), $this->cardInput($request));
+            $skipped = $r['skipped'] > 0 ? " ({$r['skipped']} saltati: avevano già la tessera o non sono soci attivi)" : '';
+
+            return back()->with('status', "Tessere create: {$r['created']}{$skipped}.");
         });
     }
 

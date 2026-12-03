@@ -65,6 +65,10 @@ it('partenza, Mod. A e B, fotografia alla chiusura, apertura dell\'anno dopo, ri
 
         app(FiscalYearService::class)->close(2027, true);
         expect($de->snapshot(2027))->not->toBeNull()
+            // Mod. A e B salvati così come sono nella fotografia: l'anno chiuso non è più una bozza.
+            ->and($de->snapshotPayload(2027)['statements']['balance_sheet']['total_assets'] ?? null)->toBe(125000)
+            // toEqual: il jsonb di Postgres riordina le chiavi, i valori restano gli stessi.
+            ->and($fs->frozen(2027))->toBeTrue()->and($fs->balanceSheet(2027))->toEqual($a)
             ->and(app(StartBalances::class)->editable())->toBeFalse()
             ->and(fn () => $start->save(2027, []))->toThrow(LedgerError::class, 'chiuso');
         $membership = Category::query()->where('kind', CategoryKind::Membership)->sole()->id;
@@ -74,13 +78,16 @@ it('partenza, Mod. A e B, fotografia alla chiusura, apertura dell\'anno dopo, ri
         app(FiscalYearService::class)->yearFor('2028-01-10');
         $open = $de->journal(2028)[0];
         expect($open['source'])->toBe(DoubleEntry::OPENING)
-            ->and($open['lines'])->toContain(['code' => ChartRules::OPENING, 'debit' => 0, 'credit' => 113000, 'detail' => ''])
+            // Il risultato del 2027 non va nelle riserve: resta da destinare finché l'assemblea decide.
+            ->and($open['lines'])->toContain(['code' => ChartRules::OPENING, 'debit' => 0, 'credit' => 93000, 'detail' => ''])
+            ->and($open['lines'])->toContain(['code' => ChartRules::PENDING_RESULT, 'debit' => 0, 'credit' => 20000, 'detail' => ''])
             ->and($open['lines'])->toContain(['code' => 'SP.C.II.2', 'debit' => 5000, 'credit' => 0, 'detail' => '']);
         $a = $fs->balanceSheet(2028);
         expect($a['has_previous'])->toBeTrue()->and($a['previous_assets'])->toBe(125000)->and($a['total_assets'])->toBe(125000)->and($a['total_liabilities'])->toBe(125000);
+        expect(array_column($a['liabilities'][0]['rows'], 'current', 'code'))->toMatchArray(['SP.PN.III.1' => 93000, 'SP.PN.IV.P' => 20000]);
 
         app(FiscalYearService::class)->reopen(2027, 'Correzione di prova');
-        expect($fs->operatingStatement(2027)['areas'][0]['revenues'][0]['code'])->toBe('RG.A.R2');
+        expect($fs->operatingStatement(2027)['areas'][0]['revenues'][0]['code'])->toBe('RG.A.R2')->and($fs->frozen(2027))->toBeFalse();
     });
 });
 
@@ -91,7 +98,7 @@ it('la pagina: Mod. A e B, partenza salvata, CSV', function (): void {
 
     $this->actingAs($op)->get('/gestionale/partita-doppia?anno=2027')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/PartitaDoppia')
         ->where('startYear', 2027)->where('startEditable', true)->has('startLines', 3)->where('startLines.0.debit', '50,00')
-        ->where('balanceSheet.total_assets', '1.250,00 €')->where('balanceSheet.balanced', true)->where('operating.result', '200,00 €'));
+        ->where('balanceSheet.total_assets', '1.250,00 €')->where('balanceSheet.balanced', true)->where('operating.result', '200,00 €')->where('statementsFrozen', false));
 
     $this->actingAs($op)->put('/gestionale/partita-doppia/apertura', ['year' => 2027, 'lines' => [['code' => 'SP.DB.12', 'debit' => '', 'credit' => '20,00', 'detail' => '']]])
         ->assertSessionHas('success', 'Partenza della partita doppia salvata.');

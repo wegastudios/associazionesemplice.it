@@ -8,7 +8,9 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Sport\Services\AffiliationService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Affiliazioni agli enti e tessere dei soci (add-on Sport). Dati inventati.
@@ -109,4 +111,41 @@ it('quando una persona è eliminata le sue tessere si cancellano', function (): 
         Event::dispatch(new PersonDeleted($this->person, 'Franca Fondatrice'));
         expect(app(AffiliationService::class)->cards())->toBe([]);
     });
+});
+
+it('il file per i portali degli enti ha una riga per tessera', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $this->person, 'body' => 'coni', 'season' => '2025/26', 'card_number' => 'T-1', 'card_type' => 'Socio ordinario', 'expires_on' => '2099-12-31'])->assertRedirect();
+    $csv = $this->actingAs($this->anna)->get('/gestionale/sport/tessere/portali.csv')->assertOk()->getContent();
+    expect($csv)->toContain('Codice fiscale')->toContain('Franca')->toContain('Fondatrice')->toContain('Socio ordinario');
+});
+
+it('tessera tutti i soci attivi e salta chi ha già la tessera', function (): void {
+    $this->orgContext()->run($this->alfa->id, fn () => Person::create(['type' => 'founder', 'first_name' => 'Gino', 'last_name' => 'Garante']));
+    $this->orgContext()->run($this->alfa->id, fn () => Person::create(['type' => 'guardian', 'first_name' => 'Tina', 'last_name' => 'Tutrice']));
+    $card = ['body' => 'coni', 'season' => '2025/26', 'card_type' => 'Socio', 'expires_on' => '2099-12-31'];
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $this->person, 'card_number' => 'T-1'] + $card)->assertRedirect();
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/tutti', $card)->assertRedirect()->assertSessionHas('status', 'Tessere create: 1 (1 avevano già la tessera).');
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/tutti', $card)->assertSessionHas('status', 'Tessere create: 0 (2 avevano già la tessera).');
+    $this->actingAs($this->anna)->get('/gestionale/sport/tessere')->assertInertia(fn (Assert $page) => $page->has('rows', 2));
+});
+
+it('tessera gli iscritti a una singola attività che sono soci attivi', function (): void {
+    $gino = $this->orgContext()->run($this->alfa->id, fn (): string => Person::create(['type' => 'founder', 'first_name' => 'Gino', 'last_name' => 'Garante'])->id);
+    $tutor = $this->orgContext()->run($this->alfa->id, fn (): string => Person::create(['type' => 'guardian', 'first_name' => 'Tina', 'last_name' => 'Tutrice'])->id);
+    $activity = (string) Str::uuid7();
+    $this->orgContext()->run($this->alfa->id, function () use ($activity, $gino, $tutor): void {
+        $org = $this->alfa->id;
+        DB::table('app.activities')->insert(['org_id' => $org, 'id' => $activity, 'kind' => 'course', 'name' => 'Yoga', 'social_year' => now()->format('Y'), 'created_at' => now(), 'updated_at' => now()]);
+        $rows = [];
+        foreach ([$this->person, $gino, $tutor] as $p) {
+            $rows[] = ['org_id' => $org, 'id' => (string) Str::uuid7(), 'activity_id' => $activity, 'person_id' => $p, 'start_month' => now()->format('Y-m'), 'end_month' => null, 'cancelled_at' => null];
+        }
+        DB::table('app.enrollments')->insert($rows);
+    });
+    $card = ['body' => 'coni', 'season' => '2025/26', 'card_type' => 'Socio', 'expires_on' => '2099-12-31'];
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $gino, 'card_number' => 'T-9'] + $card)->assertRedirect();
+    $this->actingAs($this->anna)->get('/gestionale/sport/tessere')->assertInertia(fn (Assert $page) => $page->where('activities.0.name', 'Yoga')->where('activities.0.count', 3));
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/attivita', ['activity_id' => $activity] + $card)->assertRedirect()
+        ->assertSessionHas('status', 'Tessere create: 1 (2 saltati: avevano già la tessera o non sono soci attivi).');
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/attivita', ['activity_id' => (string) Str::uuid7()] + $card)->assertSessionHasErrors('form');
 });

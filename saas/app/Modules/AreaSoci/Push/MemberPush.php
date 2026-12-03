@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Push;
 
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Models\PushKeys;
 use App\Modules\AreaSoci\Models\PushSubscription;
 use App\Modules\AreaSoci\Pwa\AreaApp;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContacts;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\Factory as Http;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -18,7 +21,7 @@ use Throwable;
  * Spente di default; le email continuano a partire come sempre. Le chiavi VAPID sono per associazione e la privata resta cifrata.
  * Chi consegna è sempre un modulo: da qui un socio non può farsi mandare messaggi con testi suoi.
  */
-final readonly class MemberPush
+final readonly class MemberPush implements MemberNotifications
 {
     public const MAX_PER_PERSON = 10;
 
@@ -47,7 +50,16 @@ final readonly class MemberPush
             return ['public' => $k->public_key, 'pem' => $k->private_key];
         }
         $pair = WebPushCrypto::newKeypair();
-        PushKeys::query()->create(['public_key' => WebPushCrypto::b64u($pair['public']), 'private_key' => $pair['pem']]);
+        $conn = PushKeys::query()->getConnection();
+        try {
+            $conn->transaction(static fn () => PushKeys::query()->create(['public_key' => WebPushCrypto::b64u($pair['public']), 'private_key' => $pair['pem']])); // punto di ripristino: l'errore non rovina la transazione
+        } catch (UniqueConstraintViolationException) {
+            // Un'altra richiesta le ha create nello stesso istante (UNIQUE su org_id): si usano le sue.
+            $k = PushKeys::query()->first();
+            if ($k !== null && $k->private_key !== '') {
+                return ['public' => $k->public_key, 'pem' => $k->private_key];
+            }
+        }
 
         return ['public' => WebPushCrypto::b64u($pair['public']), 'pem' => $pair['pem']];
     }
@@ -72,7 +84,7 @@ final readonly class MemberPush
      *
      * @throws MemberAccessError
      */
-    public function subscribe(string $personId, array $sub, string $userAgent = ''): void
+    public function subscribe(string $personId, array $sub, string $userAgent = '', ?string $sessionId = null): void
     {
         if (! WebPushCrypto::allowedEndpoint($sub['endpoint'])) {
             throw new MemberAccessError('Questo telefono o browser non può ricevere le notifiche.');
@@ -82,7 +94,7 @@ final readonly class MemberPush
             throw new MemberAccessError('Le notifiche non si sono attivate: riprova.');
         }
         $hash = hash('sha256', $sub['endpoint']);
-        $data = ['person_id' => $personId, 'sub' => $sub, 'ua' => mb_substr($userAgent, 0, 190), 'failures' => 0];
+        $data = ['person_id' => $personId, 'session_id' => $sessionId, 'sub' => $sub, 'ua' => mb_substr($userAgent, 0, 190), 'failures' => 0];
         $existing = PushSubscription::query()->where('endpoint_hash', $hash)->first();
         if ($existing !== null) {
             $existing->update($data);
@@ -150,7 +162,7 @@ final readonly class MemberPush
             try {
                 $r = $this->send($s->sub, $payload, $vapid['public'], $vapid['pem'], $subject);
             } catch (Throwable) {
-                continue;
+                $r = ['ok' => false, 'gone' => false, 'code' => 0]; // tempo scaduto o rete: conta come errore
             }
             if ($r['ok']) {
                 $sent++;
@@ -169,7 +181,7 @@ final readonly class MemberPush
      * @param  array{endpoint: string, p256dh: string, auth: string}  $sub
      * @return array{ok: bool, gone: bool, code: int}
      */
-    private function send(array $sub, string $payload, string $vapidPublic, string $vapidPem, string $subject, int $ttl = 86400): array
+    private function send(array $sub, string $payload, string $vapidPublic, #[SensitiveParameter] string $vapidPem, string $subject, int $ttl = 86400): array
     {
         $p = parse_url($sub['endpoint']);
         $audience = (is_array($p) ? ($p['scheme'] ?? 'https') : 'https').'://'.(is_array($p) ? ($p['host'] ?? '') : '');

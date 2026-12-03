@@ -120,14 +120,29 @@ final readonly class DoubleEntry
      */
     public function snapshot(int $year): ?array
     {
+        $saved = $this->snapshotPayload($year);
+        if ($saved === null) {
+            return null;
+        }
+
+        /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
+        return $saved;
+    }
+
+    /**
+     * Tutto quello che la fotografia di un anno chiuso conserva (scritture, nomi, e dal 3/12/2026 anche Mod. A e B).
+     *
+     * @return array<mixed>|null
+     */
+    public function snapshotPayload(int $year): ?array
+    {
         $row = $this->connection()->table('app.gl_year_snapshots')->where('fiscal_year', $year)->whereNull('superseded_at')->orderByDesc('version')->first(['payload']);
         if (! is_object($row) || ! is_string($row->payload ?? null)) {
             return null;
         }
-        /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
         $saved = json_decode($row->payload, true, 512, JSON_THROW_ON_ERROR);
 
-        return $saved;
+        return is_array($saved) ? $saved : null;
     }
 
     /**
@@ -519,7 +534,8 @@ final readonly class DoubleEntry
     /**
      * Apertura. Nel primo anno della partita doppia: i saldi dei conti della prima nota, i beni del registro e lo stato
      * patrimoniale di partenza, a pareggio con le riserve di avanzi. Negli anni dopo: i saldi di chiusura dell'anno
-     * prima, con il suo risultato portato nelle riserve (da far controllare ai consulenti: la destinazione la decide l'assemblea).
+     * prima, con il suo risultato in «avanzo/disavanzo d'esercizi precedenti da destinare» finché l'ente non registra la
+     * delibera dell'assemblea con una scrittura libera (decisione del titolare, 3/12/2026; da far controllare ai consulenti).
      *
      * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
      * @return Entry
@@ -537,7 +553,7 @@ final readonly class DoubleEntry
         }
         $nets = [];
         foreach ($this->closing($previous['year']) as $code => $net) {
-            $code = $code === ChartRules::RESULT ? ChartRules::OPENING : $code;
+            $code = $code === ChartRules::RESULT ? ChartRules::PENDING_RESULT : $code;
             $nets[$code] = ($nets[$code] ?? 0) + $net;
         }
         $lines = [];

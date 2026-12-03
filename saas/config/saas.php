@@ -280,6 +280,9 @@ return [
     ],
     'einvoice' => [
         'enabled' => filter_var(env('SAAS_EINVOICE', false), FILTER_VALIDATE_BOOLEAN),
+        // Codice destinatario (7 caratteri) della piattaforma per le fatture ricevute. Vuoto finché il portale non lo dà:
+        // le passive risultano «non ancora attive».
+        'destination_code' => env('SAAS_EINVOICE_DESTINATION_CODE'),
     ],
     // Ponte SDI della fattura elettronica (saas/docs/FATTURA_ELETTRONICA.md): «fake» (di partenza, nessuna chiamata) o
     // «portal» (il ponte del portale, firmato con PortalSigner). Il fornitore vero sta solo nel portale.
@@ -296,6 +299,10 @@ return [
     // App dei soci (pacchetto member_app, add-on a sé dal 3/12/2026): area soci installabile e notifiche push. Spenta di partenza.
     'member_app' => [
         'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Archivio di legge (pacchetto einvoice_archive, 3/12/2026): conservazione delle fatture per 10 anni, richiede la fattura elettronica. Spento di partenza.
+    'einvoice_archive' => [
+        'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [

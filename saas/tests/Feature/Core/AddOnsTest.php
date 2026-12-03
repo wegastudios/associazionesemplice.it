@@ -114,6 +114,12 @@ it('ogni add-on in costruzione ha il suo pacchetto e parte spento', function ():
     }
 });
 
+it('l\'Archivio di legge ha il suo pacchetto, parte spento e richiede la fattura elettronica', function (): void {
+    expect(Feature::EInvoiceArchive->package()?->value)->toBe('einvoice_archive')
+        ->and(Feature::EInvoiceArchive->requires())->toBe([Feature::EInvoice])
+        ->and(app(Features::class)->globalDefault(Feature::EInvoiceArchive))->toBeFalse();
+});
+
 it('le rotte con addon:x rispondono 404 senza funzione o senza pacchetto', function (): void {
     $alfa = $this->createOrg('Polisportiva Alfa');
     $anna = $this->createUser('anna@example.com', twoFactor: true);

@@ -1,13 +1,25 @@
 <script setup>
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ rows: Array, bodies: Array, statuses: Array, seasons: Array, filters: Object, defaultSeason: String, canEdit: Boolean });
+const props = defineProps({ rows: Array, bodies: Array, statuses: Array, seasons: Array, activities: Array, filters: Object, defaultSeason: String, canEdit: Boolean });
 
 const form = useForm({ person_id: '', body: 'coni', body_label: '', card_number: '', card_type: '', season: props.defaultSeason, issued_on: '', expires_on: '', cost: '' });
 const add = () => form.post('/gestionale/sport/tessere', { preserveScroll: true, onSuccess: () => form.reset('person_id', 'card_number', 'card_type', 'issued_on', 'expires_on', 'cost') });
 
+const activityId = ref('');
+const addActivity = () => {
+    if (window.confirm(`Creare la tessera ${form.season} per i soci attivi iscritti all’attività scelta che non l’hanno già?`)) {
+        form.transform(({ person_id, card_number, ...rest }) => ({ ...rest, activity_id: activityId.value })).post('/gestionale/sport/tessere/attivita', { preserveScroll: true });
+    }
+};
+const addAll = () => {
+    if (window.confirm(`Creare la tessera ${form.season} per tutti i soci attivi che non l’hanno già? Il numero si aggiunge poi, socio per socio.`)) {
+        form.transform(({ person_id, card_number, ...rest }) => rest).post('/gestionale/sport/tessere/tutti', { preserveScroll: true });
+    }
+};
 const filter = (key, value) => router.get('/gestionale/sport/tessere', { ente: props.filters.body, stagione: props.filters.season, stato: props.filters.status, [key]: value }, { preserveState: true, replace: true });
 const remove = (r) => {
     if (window.confirm(`Togliere la tessera ${r.body_name} ${r.season} di ${r.person}?`)) {
@@ -66,6 +78,12 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             </div>
             <p v-if="form.errors.form || form.errors.person_id" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form || form.errors.person_id }}</p>
             <div class="sm:col-span-2 lg:col-span-4">
+                <button type="button" class="btn mr-3" :disabled="form.processing" @click="addAll">Tessera tutti i soci attivi</button>
+                <select v-if="activities.length" v-model="activityId" class="field mr-2" aria-label="Attività">
+                    <option value="">Iscritti a un’attività…</option>
+                    <option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }} ({{ a.count }})</option>
+                </select>
+                <button v-if="activities.length" type="button" class="btn mr-3" :disabled="form.processing || !activityId" @click="addActivity">Tessera gli iscritti</button>
                 <button type="submit" class="btn btn-primary" :disabled="form.processing || !form.person_id">Aggiungi tessera</button>
             </div>
         </form>
@@ -80,6 +98,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             <select class="field" aria-label="Stato" :value="filters.status" @change="filter('stato', $event.target.value)">
                 <option value="">Tutti gli stati</option><option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
+            <a v-if="canEdit" class="btn ml-auto" :href="`/gestionale/sport/tessere/portali.csv?${new URLSearchParams({ ente: filters.body ?? '', stagione: filters.season ?? '', stato: filters.status ?? '' })}`">Scarica il file per i portali degli enti</a>
         </div>
 
         <div class="card overflow-x-auto">

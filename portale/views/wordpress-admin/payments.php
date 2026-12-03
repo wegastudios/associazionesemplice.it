@@ -46,7 +46,7 @@ $group = function ( bool $live, bool $active, callable $inner ) {
 		<div class="sep"></div>
 		<p class="small" style="margin:0"><b>Webhook da creare su Stripe</b> (Sviluppatori → Webhook → Aggiungi endpoint, una volta per modalità):</p>
 		<div class="keybox" style="margin:8px 0"><code><?php echo e( $base ); ?>/webhook/stripe</code><button class="btn alt small" type="button" data-copy="<?php echo e( $base ); ?>/webhook/stripe">Copia</button></div>
-		<p class="hint">Eventi da selezionare: <span class="chip">checkout.session.completed</span> <span class="chip">invoice.paid</span> <span class="chip">invoice.payment_failed</span> <span class="chip">customer.subscription.updated</span> <span class="chip">customer.subscription.deleted</span></p>
+		<p class="hint">Eventi da selezionare: <span class="chip">checkout.session.completed</span> <span class="chip">invoice.paid</span> <span class="chip">invoice.payment_failed</span> <span class="chip">customer.subscription.updated</span> <span class="chip">customer.subscription.deleted</span> <span class="chip">charge.refunded</span></p>
 		<div class="row-actions"><button class="btn" type="submit">Salva</button></div>
 	</form>
 	<div style="margin:-8px 0 20px"><?php $test( 'stripe' ); ?></div>
@@ -70,7 +70,7 @@ $group = function ( bool $live, bool $active, callable $inner ) {
 		<div class="sep"></div>
 		<p class="small" style="margin:0"><b>Webhook da creare su PayPal</b> (nell'app → Webhooks → Add webhook, una volta per modalità):</p>
 		<div class="keybox" style="margin:8px 0"><code><?php echo e( $base ); ?>/webhook/paypal</code><button class="btn alt small" type="button" data-copy="<?php echo e( $base ); ?>/webhook/paypal">Copia</button></div>
-		<p class="hint">Eventi: <span class="chip">BILLING.SUBSCRIPTION.ACTIVATED</span> <span class="chip">BILLING.SUBSCRIPTION.CANCELLED</span> <span class="chip">BILLING.SUBSCRIPTION.EXPIRED</span> <span class="chip">BILLING.SUBSCRIPTION.SUSPENDED</span> <span class="chip">BILLING.SUBSCRIPTION.PAYMENT.FAILED</span> <span class="chip">PAYMENT.SALE.COMPLETED</span> <span class="chip">PAYMENT.CAPTURE.COMPLETED</span></p>
+		<p class="hint">Eventi: <span class="chip">BILLING.SUBSCRIPTION.ACTIVATED</span> <span class="chip">BILLING.SUBSCRIPTION.CANCELLED</span> <span class="chip">BILLING.SUBSCRIPTION.EXPIRED</span> <span class="chip">BILLING.SUBSCRIPTION.SUSPENDED</span> <span class="chip">BILLING.SUBSCRIPTION.PAYMENT.FAILED</span> <span class="chip">PAYMENT.SALE.COMPLETED</span> <span class="chip">PAYMENT.SALE.REFUNDED</span> <span class="chip">PAYMENT.CAPTURE.COMPLETED</span></p>
 		<div class="row-actions"><button class="btn" type="submit">Salva</button></div>
 	</form>
 	<div style="margin:-8px 0 20px"><?php $test( 'paypal' ); ?></div>

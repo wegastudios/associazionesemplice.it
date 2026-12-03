@@ -52,7 +52,37 @@ Gli id dei movimenti restano su `app.einvoices.ledger_ids`. La nota di credito �
 che corregge, e solo se questa è in prima nota con un solo movimento (una sola aliquota): altrimenti lo storno si fa a
 mano. «Togli dalla prima nota» storna i movimenti; non si toglie una fattura finché la sua nota è registrata.
 
+## Fatture ricevute (passive)
+
+`saas:einvoice:fetch` (ogni 30 minuti, solo per chi ha la funzione accesa; spento nella demo) scarica dal ponte le
+fatture passive con `InboxService::fetch` e le tiene in `app.einvoice_inbox`: l'XML com'è arrivato più fornitore,
+numero, data e totale letti da `Xml\PassiveParser` (un file che non si legge, per esempio `.p7m`, resta con l'avviso).
+Il cursore (ultimo identificativo del ponte) è in `OrgSettings` `einvoice.inbox_cursor`; due scarichi dello stesso
+file non fanno due righe. La ricezione non passa mai dalla quota.
+
+Pagine in `/gestionale/fatture-ricevute` («Controlla ora» scarica subito). Finché `SAAS_EINVOICE_DESTINATION_CODE`
+(il codice destinatario della piattaforma, che dà il portale) è vuoto, la pagina dice «la ricezione non è ancora
+attiva»; con il codice indica di registrarlo nel Cassetto fiscale e di comunicarlo ai fornitori. Registrazione come
+spesa (`Services\InboxLedger`) solo su conferma: conto, data, modalità e tipo di costo (generale o di un'attività);
+si registra il totale lordo, senza IVA scorporata: i calcoli fiscali sono del commercialista. Le note di credito
+ricevute e i file che non si leggono si registrano a mano. Per i tipi di documento diversi da fattura, nota di
+debito, parcella e acconto la pagina avvisa (mai blocca). Da far controllare ai consulenti: testo sul Cassetto
+fiscale, trattamento dei tipi di documento particolari.
+
+## Conservazione
+
+Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno
+nell'esportazione completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`,
+`elenco-emesse.csv`, `elenco-ricevute.csv`, `ricevute-sdi.csv`), anche con la funzione spenta se ci sono dati, e nelle
+copie di sicurezza di tutto il database. La cancellazione a 12 mesi dal ritiro dell'add-on (`AddOnData`) **non è
+registrata** per questo modulo: fatture emesse e ricevute sono documenti da conservare (10 anni, da far confermare ai
+consulenti); proposta all'Audit: cancellare solo le bozze.
+
+## Registro delle impronte (Archivio di legge, strada A)
+
+`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione a norma resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
+
 ## Da fare ancora
 
-Ricezione e conservazione delle passive, schermata «passive non ancora attive» (codice destinatario nel Cassetto
-fiscale), contratto v3 con il portale.
+PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
+piattaforma per le passive).

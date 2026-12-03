@@ -12,11 +12,12 @@ use Inertia\Testing\AssertableInertia as Assert;
 // App installabile dell'area soci: spenta di default, manifest e service worker solo sotto /area/. Nomi inventati.
 
 beforeEach(function (): void {
+    config(['saas.member_app.enabled' => true]);
     app()->instance(Entitlements::class, new class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null);
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'member_app' => []], null);
         }
     });
     $this->org = $this->createOrg('Circolo Epsilon');

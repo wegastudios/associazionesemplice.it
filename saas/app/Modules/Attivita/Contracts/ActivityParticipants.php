@@ -25,4 +25,13 @@ interface ActivityParticipants
      * @return list<string>
      */
     public function booked(string $activityId, ?string $date = null): array;
+
+    /**
+     * Le attività non archiviate con gli iscritti attivi nel mese della data (stessa regola di enrolled()), per chi
+     * lavora per attività (es. il tesseramento sportivo degli iscritti a una singola attività). Solo identificativi:
+     * nomi e recapiti da Soci. Righe dell'associazione corrente (RLS); il permesso lo controlla chi chiama.
+     *
+     * @return list<array{id: string, name: string, kind: string, social_year: string, enrolled: list<string>, count: int}>
+     */
+    public function rosters(?string $date = null): array;
 }

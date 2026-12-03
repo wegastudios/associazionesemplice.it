@@ -19,11 +19,12 @@ final readonly class PushController
     public function subscribe(Request $request): RedirectResponse
     {
         $this->guard();
+        $member = $this->current->require();
         $data = Input::of($request->validate(['endpoint' => ['required', 'string', 'max:600'], 'p256dh' => ['required', 'string', 'max:120'], 'auth' => ['required', 'string', 'max:40']]));
         try {
-            $this->push->subscribe($this->current->require()['person'], [
+            $this->push->subscribe($member['person'], [
                 'endpoint' => Input::string($data, 'endpoint'), 'p256dh' => Input::string($data, 'p256dh'), 'auth' => Input::string($data, 'auth'),
-            ], mb_substr((string) $request->userAgent(), 0, 190));
+            ], mb_substr((string) $request->userAgent(), 0, 190), $member['session']);
         } catch (MemberAccessError $e) {
             return back()->withErrors(['push' => $e->getMessage()]);
         }

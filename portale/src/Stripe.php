@@ -125,6 +125,81 @@ final class Stripe {
 		self::call( 'POST', '/subscriptions/' . rawurlencode( $stripeSubscription ), array( 'cancel_at_period_end' => 'true' ) );
 	}
 
+	/** Chiude subito un abbonamento (nessun addebito in più, nessun credito residuo). */
+	public static function cancelNow( string $stripeSubscription ): void {
+		self::call( 'DELETE', '/subscriptions/' . rawurlencode( $stripeSubscription ), array() );
+	}
+
+	/**
+	 * Rimborsa l'ultimo pagamento riuscito di un abbonamento (oppure il pagamento singolo, se il riferimento è già un `pi_…`).
+	 *
+	 * @param int|null $cents importo da rimborsare; null = tutto quello che resta
+	 * @return array `id` del rimborso e `cents` rimborsati
+	 * @throws UserError se non c'è nulla da rimborsare o Stripe rifiuta
+	 */
+	public static function refundLatest( string $ref, ?int $cents, string $subscriptionId = '' ): array {
+		$pi = 0 === strpos( $ref, 'pi_' ) ? $ref : '';
+		if ( '' === $pi ) {
+			$list = self::call( 'GET', '/invoices?subscription=' . rawurlencode( $ref ) . '&status=paid&limit=1', array() );
+			$inv  = $list['data'][0] ?? null;
+			if ( ! is_array( $inv ) || empty( $inv['id'] ) ) {
+				throw new UserError( 'Su Stripe non risulta nessun pagamento riuscito di questo abbonamento: non c\'è nulla da rimborsare.' );
+			}
+			$pi = is_string( $inv['payment_intent'] ?? null ) ? $inv['payment_intent'] : '';
+			if ( '' === $pi ) {
+				// Le versioni recenti dell'API non mettono più il pagamento dentro la fattura: si legge dall'elenco dei pagamenti della fattura.
+				$pays = self::call( 'GET', '/invoice_payments?invoice=' . rawurlencode( (string) $inv['id'] ), array() );
+				foreach ( (array) ( $pays['data'] ?? array() ) as $p ) {
+					if ( is_string( $p['payment']['payment_intent'] ?? null ) ) {
+						$pi = $p['payment']['payment_intent'];
+						break;
+					}
+				}
+			}
+			if ( '' === $pi ) {
+				throw new UserError( 'Non riesco a trovare su Stripe il pagamento da rimborsare: fai il rimborso dalla dashboard di Stripe.' );
+			}
+		}
+		$form = array( 'payment_intent' => $pi, 'reason' => 'requested_by_customer' );
+		if ( null !== $cents ) {
+			$form['amount'] = $cents;
+		}
+		if ( '' !== $subscriptionId ) {
+			$form['metadata[sub_id]'] = $subscriptionId;
+		}
+		try {
+			$r = self::call( 'POST', '/refunds', $form );
+		} catch ( \RuntimeException $e ) {
+			$why = (string) ( self::$lastError['code'] ?? '' );
+			throw new UserError( 'Stripe non ha eseguito il rimborso' . ( '' !== $why ? ' (' . $why . ')' : '' ) . ': controlla l\'importo, o se il pagamento è già stato rimborsato.' );
+		}
+		return array( 'id' => (string) ( $r['id'] ?? '' ), 'cents' => (int) ( $r['amount'] ?? 0 ) );
+	}
+
+	/**
+	 * Da un addebito (charge) risale all'abbonamento Stripe che l'ha generato; '' se è un pagamento singolo o non si trova.
+	 *
+	 * @param array $charge oggetto charge dell'evento charge.refunded
+	 */
+	public static function subscriptionOfCharge( array $charge ): string {
+		$inv = is_string( $charge['invoice'] ?? null ) ? $charge['invoice'] : '';
+		$pi  = is_string( $charge['payment_intent'] ?? null ) ? $charge['payment_intent'] : '';
+		if ( '' === $inv && '' !== $pi ) {
+			$pays = self::call( 'GET', '/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=' . rawurlencode( $pi ), array() );
+			$inv  = (string) ( $pays['data'][0]['invoice'] ?? '' );
+		}
+		if ( '' === $inv ) {
+			return '';
+		}
+		$i = self::call( 'GET', '/invoices/' . rawurlencode( $inv ), array() );
+		foreach ( array( $i['subscription'] ?? null, $i['parent']['subscription_details']['subscription'] ?? null ) as $s ) {
+			if ( is_string( $s ) && '' !== $s ) {
+				return $s;
+			}
+		}
+		return '';
+	}
+
 	/**
 	 * Verifica l'intestazione Stripe-Signature (HMAC-SHA256 su "t.corpo", tolleranza 5 minuti).
 	 *

@@ -808,6 +808,35 @@ case "$ACTION" in
     fi
     exit "$rc"
     ;;
+  schema-public|schema-public-esegui)
+    # Residui D3 (risposta del titolare 3/12/2026: PR sì, esecuzione solo col suo sì scritto): saas:db:public-schema.
+    # «schema-public» = prova (--dry-run, solo conteggi); «schema-public-esegui» = reale, in una transazione con verifica,
+    # dopo una copia dei permessi (copia-permessi) e con le istruzioni di ritorno in shared/ (600). Ritorno: schema-public-ripristina.
+    cd "$BASE/current"
+    F="$(newfile schema-public)"
+    rc=0
+    if [ "$ACTION" = "schema-public-esegui" ]; then
+      C="$BASE/shared/copia-permessi-$(date -u +%Y%m%dT%H%M%S).sql"
+      "$PHP" artisan saas:db:grants-copy "$C" >> "$F" 2>&1 || { echo "Copia dei permessi non riuscita: mi fermo." >&2; exit 1; }
+      R="$BASE/shared/schema-public-ritorno-$(date -u +%Y%m%dT%H%M%S).json"
+      "$PHP" artisan saas:db:public-schema --ritorno="$R" >> "$F" 2>&1 || rc=$?
+      { ls -1t "$BASE"/shared/schema-public-ritorno-*.json 2>/dev/null || true; } | tail -n +6 | while read -r old; do rm -f "$old"; done
+    else
+      "$PHP" artisan saas:db:public-schema --dry-run >> "$F" 2>&1 || rc=$?
+    fi
+    prune_files schema-public
+    # Solo conteggi (nessun nome): si possono mostrare nel log.
+    grep -E "^(database|ripristinate)|non fatto|fatto|verifica" "$F" | grep -v "concesso da" || true
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
+  schema-public-ripristina)
+    # Ritorno di schema-public-esegui: esegue le istruzioni dell'ultimo file di ritorno, in una transazione.
+    cd "$BASE/current"
+    latest="$( { ls -1t "$BASE"/shared/schema-public-ritorno-*.json 2>/dev/null || true; } | head -1)"
+    [ -n "$latest" ] || { echo "Nessun file di ritorno trovato." >&2; exit 1; }
+    "$PHP" artisan saas:db:public-schema --ripristina="$latest"
+    ;;
   copia-permessi)
     # Sola lettura: copia di tutti i permessi negli schemi del gestionale, come istruzioni GRANT, in un file 600 (nomi solo lì).
     # Nel log solo «salvato in» e i conteggi. Al massimo 5 copie.
@@ -1178,6 +1207,56 @@ case "$ACTION" in
     set_var SAAS_EINVOICE true; set_var SAAS_EINVOICE_BRIDGE portal; refresh
     (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
       || echo "prova-fatture: esito negativo (vedi sopra)."
+    ;;
+  accendi-cinque-per-mille|spegni-cinque-per-mille)
+    # Solo produzione. Risposta del titolare del 3/12/2026 (supera il «Sì, accendi» per tutte): il 5 per mille si accende
+    # SOLO per l'associazione di prova «PROVA – non cliente»; il valore globale SAAS_FIVE_PER_MILLE resta spento e non si
+    # tocca. spegni-cinque-per-mille la rimette a seguire il globale.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-cinque-per-mille ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione five_per_mille $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
+    echo "$ACTION: eseguita."
+    ;;
+  accendi-sito-prova|spegni-sito-prova)
+    # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso
+    # SOLO per l'associazione di prova «PROVA – non cliente» (sito pilota); SAAS_SITE globale resta spento e non si tocca.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-sito-prova ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione site $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_SITE (globale): $(onoff "$(get SAAS_SITE)")"
+    echo "$ACTION: eseguita."
+    ;;
+  gd-webp)
+    # Sola lettura: PHP ha GD con WebP (immagini del Sito)? Prova a creare e leggere un'immagine WebP in memoria.
+    "$PHP" -r '
+      echo "GD: ", extension_loaded("gd") ? "sì" : "NO", PHP_EOL;
+      if (! function_exists("gd_info")) { exit(0); }
+      $i = gd_info();
+      echo "versione GD: ", $i["GD Version"] ?? "?", PHP_EOL;
+      echo "WebP: ", ! empty($i["WebP Support"]) ? "sì" : "NO", "; JPEG: ", ! empty($i["JPEG Support"]) ? "sì" : "NO", "; PNG: ", ! empty($i["PNG Support"]) ? "sì" : "NO", "; AVIF: ", ! empty($i["AVIF Support"]) ? "sì" : "no", PHP_EOL;
+      if (function_exists("imagewebp")) {
+        $im = imagecreatetruecolor(8, 8); ob_start(); $ok = imagewebp($im, null, 80); $b = (string) ob_get_clean();
+        $back = $b !== "" && function_exists("imagecreatefromstring") ? @imagecreatefromstring($b) : false;
+        echo "prova WebP (scrittura e lettura): ", $ok && $back !== false ? "riuscita" : "NON riuscita", PHP_EOL;
+      }
+    '
+    ;;
+  versione-openssl)
+    # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
+    # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
+    # Nessun segreto: chiave e certificato sono di prova, generati al momento.
+    "$PHP" -r 'echo "PHP: ", PHP_VERSION, PHP_EOL, "OpenSSL di PHP: ", OPENSSL_VERSION_TEXT, PHP_EOL;'
+    command -v openssl >/dev/null 2>&1 && echo "openssl a riga di comando: $(openssl version 2>&1)" || echo "openssl a riga di comando: non c'è"
+    T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+    if command -v openssl >/dev/null 2>&1 \
+      && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/k.pem" -out "$T/c.pem" -days 1 -subj "/CN=prova" >/dev/null 2>&1 \
+      && { openssl pkcs12 -export -legacy -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1 \
+        || openssl pkcs12 -export -descert -inkey "$T/k.pem" -in "$T/c.pem" -out "$T/p.p12" -passout pass:prova >/dev/null 2>&1; }; then
+      P12="$T/p.p12" "$PHP" -r '$ok = openssl_pkcs12_read((string) file_get_contents(getenv("P12")), $c, "prova"); echo "PHP legge un .p12 con algoritmi vecchi: ", $ok ? "sì" : "NO (serve il caricamento PEM)", PHP_EOL;'
+    else
+      echo "Prova del .p12 vecchio non eseguita (openssl a riga di comando assente o senza -legacy)."
+    fi
     ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.

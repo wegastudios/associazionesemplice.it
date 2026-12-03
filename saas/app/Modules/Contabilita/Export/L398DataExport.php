@@ -25,10 +25,10 @@ final readonly class L398DataExport implements DataExport
         $rows = [];
         foreach ([$year - 1, $year] as $y) {
             foreach ($this->l398->year($y)['months'] as $m) {
-                $rows[] = [$m['month'], $m['in_regime'] ? 'sì' : 'no', Money::plain($m['taxable']), Money::plain($m['vat']), Money::plain($m['deduction']), Money::plain($m['due']), Money::plain($m['cumulative'])];
+                $rows[] = [$m['month'], $m['in_regime'] ? 'sì' : 'no', Money::plain($m['taxable']), Money::plain($m['vat']), Money::plain($m['cumulative'])];
             }
         }
 
-        return ['fiscale/prospetto-legge-398.csv' => Csv::build(['Mese', 'In regime', 'Proventi commerciali', 'IVA', 'Detrazione forfettaria', 'IVA dovuta', 'Proventi dall\'inizio dell\'anno'], $rows)];
+        return ['fiscale/prospetto-legge-398.csv' => Csv::build(['Mese', 'In regime', 'Proventi commerciali', 'IVA', 'Proventi dall\'inizio dell\'anno'], $rows)];
     }
 }

@@ -24,6 +24,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::post('/sport/discipline/togli', [DisciplinesController::class, 'remove'])->name('sport.disciplines.remove');
         Route::post('/sport/discipline/base', [DisciplinesController::class, 'reset'])->name('sport.disciplines.reset');
 
+        Route::post('/sport/promemoria', [AffiliationsController::class, 'setReminders'])->name('sport.reminders');
         Route::post('/sport/affiliazioni', [AffiliationsController::class, 'storeAffiliation'])->name('sport.affiliations.store');
         Route::put('/sport/affiliazioni/{affiliation}', [AffiliationsController::class, 'updateAffiliation'])->whereUuid('affiliation')->name('sport.affiliations.update');
         Route::post('/sport/affiliazioni/{affiliation}/togli', [AffiliationsController::class, 'deleteAffiliation'])->whereUuid('affiliation')->name('sport.affiliations.delete');
@@ -36,6 +37,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::post('/sport/lavoro/compensi', [WorkController::class, 'storePayment'])->name('sport.work.payments.store');
         Route::post('/sport/lavoro/compensi/{payment}/togli', [WorkController::class, 'deletePayment'])->whereUuid('payment')->name('sport.work.payments.delete');
         Route::post('/sport/lavoro/altri-compensi', [WorkController::class, 'declareOther'])->name('sport.work.other');
+        Route::get('/sport/tessere/portali.csv', [AffiliationsController::class, 'portalCsv'])->name('sport.cards.portal');
+        Route::post('/sport/tessere/attivita', [AffiliationsController::class, 'storeCardsForActivity'])->name('sport.cards.store-activity');
+        Route::post('/sport/tessere/tutti', [AffiliationsController::class, 'storeCardsForAll'])->name('sport.cards.store-all');
         Route::post('/sport/tessere', [AffiliationsController::class, 'storeCard'])->name('sport.cards.store');
         Route::put('/sport/tessere/{card}', [AffiliationsController::class, 'updateCard'])->whereUuid('card')->name('sport.cards.update');
         Route::post('/sport/tessere/{card}/togli', [AffiliationsController::class, 'deleteCard'])->whereUuid('card')->name('sport.cards.delete');

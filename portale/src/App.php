@@ -260,6 +260,24 @@ final class App {
 			}
 			$_SESSION['acc_flash'] = 'Dati di fatturazione salvati.';
 			header( 'Location: ' . ( '' !== $next ? $next : '/account' ), true, 303 );
+		} elseif ( $get && '/account/elimina' === $path ) {
+			$cid = $this->customerId();
+			View::render( 'account_elimina', array( 'title' => 'Elimina il tuo account', 'error' => '', 'email' => $this->customerEmail( $cid ), 'blocker' => $this->billing->accountBlocker( $cid ), 'subs' => $this->billing->forCustomer( $cid ) ) );
+		} elseif ( ! $get && '/account/elimina' === $path ) {
+			$cid   = $this->customerId();
+			$email = $this->customerEmail( $cid );
+			try {
+				$n = $this->billing->deleteOwnAccount( $cid, (string) $this->in( 'email' ) );
+			} catch ( UserError $e ) {
+				http_response_code( 422 );
+				View::render( 'account_elimina', array( 'title' => 'Elimina il tuo account', 'error' => $e->getMessage(), 'email' => $email, 'blocker' => $this->billing->accountBlocker( $cid ), 'subs' => $this->billing->forCustomer( $cid ) ) );
+				return;
+			}
+			Audit::log( $this->db, 'cliente', 'account_delete', 'Un cliente ha eliminato il proprio account (' . $n . ' licenze).' );
+			Identity::logout();
+			$_SESSION = array();
+			session_destroy();
+			View::render( 'message', array( 'title' => 'Account eliminato', 'text' => 'Abbiamo eliminato il tuo account e le tue licenze. Se un giorno vorrai tornare, potrai registrarti di nuovo.' ) );
 		} elseif ( ! $get && '/account/conferma-email' === $path ) {
 			$cid  = $this->customerId();
 			$cust = $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( $cid ) );

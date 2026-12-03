@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Modules\Fatturazione\Http\Controllers\EInvoicesController;
+use App\Modules\Fatturazione\Http\Controllers\InboxController;
 use Illuminate\Support\Facades\Route;
 
 // Add-on «einvoice»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->prefix('gestionale')->group(static function (): void {
     Route::middleware('can:accounting.view')->group(static function (): void {
+        Route::get('/fatture-ricevute', [InboxController::class, 'index'])->name('ricevute.index');
+        Route::get('/fatture-ricevute/{item}', [InboxController::class, 'show'])->whereUuid('item')->name('ricevute.show');
+        Route::get('/fatture-ricevute/{item}/xml', [InboxController::class, 'xml'])->whereUuid('item')->name('ricevute.xml');
         Route::get('/fatture', [EInvoicesController::class, 'index'])->name('fatture.index');
         Route::get('/fatture/nuova', [EInvoicesController::class, 'create'])->name('fatture.create');
         Route::get('/fatture/{invoice}', [EInvoicesController::class, 'show'])->whereUuid('invoice')->name('fatture.show');
@@ -15,6 +19,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->
     });
 
     Route::middleware('can:accounting.edit')->group(static function (): void {
+        Route::post('/fatture-ricevute/scarica', [InboxController::class, 'fetch'])->name('ricevute.fetch');
+        Route::post('/fatture-ricevute/{item}/prima-nota', [InboxController::class, 'register'])->whereUuid('item')->name('ricevute.ledger');
+        Route::post('/fatture-ricevute/{item}/prima-nota/togli', [InboxController::class, 'unregister'])->whereUuid('item')->name('ricevute.ledger.remove');
+        Route::post('/fatture-ricevute/{item}/metti-da-parte', [InboxController::class, 'ignore'])->whereUuid('item')->name('ricevute.ignore');
+        Route::post('/fatture-ricevute/{item}/ripristina', [InboxController::class, 'restore'])->whereUuid('item')->name('ricevute.restore');
         Route::post('/fatture', [EInvoicesController::class, 'store'])->name('fatture.store');
         Route::post('/fatture/{invoice}/emetti', [EInvoicesController::class, 'issue'])->whereUuid('invoice')->name('fatture.issue');
         Route::post('/fatture/{invoice}/invia', [EInvoicesController::class, 'send'])->whereUuid('invoice')->name('fatture.send');

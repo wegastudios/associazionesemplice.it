@@ -9,8 +9,8 @@ const props = defineProps({
     account: { type: String, default: null }, accountName: { type: String, default: null }, ledger: Array,
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
     yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
-    assetKinds: Object, assets: Array, linkable: Array,
-    startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null },
+    assetKinds: Object, assets: Array, linkable: Array, smallThreshold: String,
+    startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null }, statementsFrozen: Boolean,
 });
 
 const field = 'field';
@@ -50,7 +50,7 @@ const voidEntry = (e) => {
 const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
 const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
 const costAccounts = computed(() => props.chart.filter((a) => a.nature === 'cost'));
-const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
+const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, method: 'straight', cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
 const pickKind = () => {
     assetForm.rate = props.assetKinds[assetForm.kind]?.rate.replace('%', '') ?? '';
 };
@@ -58,6 +58,8 @@ const addAsset = () => assetForm.transform((d) => ({ ...d, tx_id: d.tx_id || nul
 const disposeDate = ref({});
 const dispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: disposeDate.value[a.id] ?? '' }, { preserveScroll: true });
 const undispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: '' }, { preserveScroll: true });
+const thresholdForm = useForm({ threshold: props.smallThreshold });
+const saveThreshold = () => thresholdForm.put('/gestionale/partita-doppia/cespiti/soglia', { preserveScroll: true });
 const removeAsset = (a) => {
     if (confirm(`Togliere «${a.name}» dal registro dei cespiti?`)) {
         router.delete(`/gestionale/partita-doppia/cespiti/${a.id}`, { preserveScroll: true });
@@ -182,7 +184,7 @@ const print = () => window.print();
             <section v-if="tab === 'bilancio' && balanceSheet && operating" class="mt-6 space-y-8">
                 <div>
                     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                        <h2 class="text-lg font-bold">Stato patrimoniale {{ year }} (Mod. A)</h2>
+                        <h2 class="text-lg font-bold">Stato patrimoniale {{ year }} (Mod. A)<span v-if="!statementsFrozen" class="ml-2 rounded bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bozza da confermare con il commercialista</span></h2>
                         <a :href="`/gestionale/partita-doppia/${year}/esporta/stato-patrimoniale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
                     </div>
                     <p v-if="!balanceSheet.balanced" class="mb-3 rounded border border-danger/30 bg-danger-soft p-3 text-sm" role="note">Attivo e passivo non coincidono: segnalacelo.</p>
@@ -204,7 +206,7 @@ const print = () => window.print();
 
                 <div>
                     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                        <h2 class="text-lg font-bold">Rendiconto gestionale {{ year }} (Mod. B)</h2>
+                        <h2 class="text-lg font-bold">Rendiconto gestionale {{ year }} (Mod. B)<span v-if="!statementsFrozen" class="ml-2 rounded bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn-ink">Bozza da confermare con il commercialista</span></h2>
                         <a :href="`/gestionale/partita-doppia/${year}/esporta/rendiconto-gestionale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
                     </div>
                     <div class="card overflow-x-auto">
@@ -225,7 +227,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: le voci e i conti sono una proposta da far controllare al commercialista. Un anno fiscale chiuso si legge dalla sua fotografia e non cambia più.</p>
+                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: una bozza da confermare con il commercialista, che controlla voci e conti. <template v-if="statementsFrozen">Anno fiscale chiuso: Mod. A e B sono quelli salvati alla chiusura e non cambiano più; per correggerli si riapre l’anno (solo l’ultimo chiuso).</template><template v-else>Alla chiusura dell’anno fiscale si salvano così come sono.</template> Il risultato degli anni prima resta in «avanzo/disavanzo d’esercizi precedenti da destinare» finché non registri la delibera dell’assemblea con una scrittura libera (per esempio verso le riserve di avanzi). Il Mod. C (relazione di missione) non è qui.</p>
                 </div>
             </section>
 
@@ -261,7 +263,7 @@ const print = () => window.print();
                                 <th class="px-3 py-3 text-right">Fondo a fine anno</th><th class="px-3 py-3 text-right">Residuo</th><th class="px-3 py-3"></th></tr></thead>
                             <tbody>
                                 <tr v-for="a in assets" :key="a.id" class="border-t border-line align-top">
-                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span></td>
+                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span><span v-if="a.disposed_on && a.disposed_on.endsWith(String(year))" class="mt-1 block text-xs text-warn-ink">Anno della dismissione: niente quota di ammortamento (regola di partenza, da verificare con il commercialista).</span></td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ a.cost }}</td><td class="px-3 py-2 text-muted">{{ a.rate }}</td>
                                     <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ a.quota }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.fund }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.residual }}</td>
                                     <td class="px-3 py-2 text-right print:hidden">
@@ -276,6 +278,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
+                    <p v-if="assets.length" class="mt-2 text-xs text-muted">Alla dismissione il valore residuo del bene esce dal registro tra gli oneri. Se il bene è venduto, registra l’incasso nella prima nota: plusvalenza o minusvalenza le indica il commercialista e si scrivono a mano con una scrittura libera.</p>
                 </div>
 
                 <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="addAsset">
@@ -286,6 +289,8 @@ const print = () => window.print();
                             <select v-model="assetForm.kind" :class="field" class="max-w-72" @change="pickKind"><option v-for="(k, key) in assetKinds" :key="key" :value="key">{{ k.label }} ({{ k.rate }})</option></select></label>
                         <label class="space-y-1 text-sm"><span class="block font-semibold">Aliquota %</span><input v-model="assetForm.rate" type="text" inputmode="decimal" required :class="field" class="max-w-24" /></label>
                         <label class="flex items-center gap-2 text-sm"><input v-model="assetForm.half_first" type="checkbox" /> Metà quota il primo anno</label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Piano di ammortamento</span>
+                            <select v-model="assetForm.method" :class="field" class="max-w-72"><option value="straight">Quote costanti (aliquota sul costo)</option><option value="declining">Quote decrescenti (aliquota sul residuo, da verificare con il commercialista)</option></select></label>
                         <label class="space-y-1 text-sm"><span class="block font-semibold">Conto degli ammortamenti</span>
                             <select v-model="assetForm.cost_code" :class="field" class="max-w-80"><option v-for="a in costAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select></label>
                     </div>
@@ -298,6 +303,13 @@ const print = () => window.print();
                     </div>
                     <p v-else class="text-sm text-muted">Costo (senza IVA) e data vengono dalla spesa.</p>
                     <button type="submit" class="btn btn-primary" :disabled="assetForm.processing">Aggiungi al registro</button>
+                </form>
+
+                <form v-if="canEdit" class="card space-y-2 p-4 sm:p-5 print:hidden" @submit.prevent="saveThreshold">
+                    <h2 class="text-lg font-bold">Beni di piccolo valore</h2>
+                    <p class="text-sm text-muted">Un bene che costa fino a questa cifra (senza IVA) va tutto a costo dell’anno e non entra nel registro. Di partenza 516,46 € (TUIR, art. 102): cambiala solo se te lo indica il commercialista.</p>
+                    <div class="flex items-end gap-3"><input v-model="thresholdForm.threshold" type="text" inputmode="decimal" :class="field" class="max-w-40" aria-label="Soglia dei beni di piccolo valore" />
+                        <button type="submit" class="btn btn-secondary" :disabled="thresholdForm.processing">Salva</button></div>
                 </form>
             </section>
 

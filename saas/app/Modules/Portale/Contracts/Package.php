@@ -25,6 +25,8 @@ enum Package: string
     case Fiscal = 'fiscal';
     // AI con la propria chiave (3/12/2026): voce a parte, senza costo, per tutte le funzioni AI (modulo Ai).
     case AiByok = 'ai_byok';
-    // App dei soci (3/12/2026): PWA e notifiche push dell'area soci, add-on a sé; pacchetti e prezzo si decidono dopo.
+    // App dei soci (3/12/2026): PWA, notifiche push e tessera nel Wallet dell'area soci, add-on a sé; pacchetti e prezzo si decidono dopo.
     case MemberApp = 'member_app';
+    // Archivio di legge (3/12/2026): conservazione delle fatture per 10 anni; richiede il pacchetto einvoice, nessun limite.
+    case EInvoiceArchive = 'einvoice_archive';
 }

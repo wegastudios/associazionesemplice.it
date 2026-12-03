@@ -42,6 +42,14 @@ final class ChartRules
 
     public const RESULT = 'SP.PN.IV';
 
+    /**
+     * Il risultato degli anni prima che l'assemblea non ha ancora destinato: alla riapertura il risultato dell'anno prima
+     * arriva qui e resta finché l'ente non registra la delibera con una scrittura libera (per esempio verso le riserve di
+     * avanzi). Decisione del titolare, 3/12/2026, al posto del passaggio diretto nelle riserve. DA FAR CONTROLLARE AI
+     * CONSULENTI: voce del patrimonio netto (A.IV del Mod. A, D.M. 5/3/2020) tenuta a parte da quella dell'anno.
+     */
+    public const PENDING_RESULT = 'SP.PN.IV.P';
+
     public const DEPRECIATION = 'RG.A.C5';
 
     // Minusvalenza di un bene dismesso prima della fine dell'ammortamento.
@@ -102,6 +110,7 @@ final class ChartRules
         ['SP.PN.III.1', 'Riserve di utili o avanzi di gestione', self::LIABILITY, 'SP.PN'],
         ['SP.PN.III.2', 'Altre riserve', self::LIABILITY, 'SP.PN'],
         ['SP.PN.IV', 'Avanzo/disavanzo d\'esercizio', self::LIABILITY, 'SP.PN'],
+        ['SP.PN.IV.P', 'Avanzo/disavanzo d\'esercizi precedenti da destinare', self::LIABILITY, 'SP.PN'],
         ['SP.FR.1', 'Fondi per trattamento di quiescenza e obblighi simili', self::LIABILITY, 'SP.FR'],
         ['SP.FR.2', 'Fondi per imposte, anche differite', self::LIABILITY, 'SP.FR'],
         ['SP.FR.3', 'Altri fondi per rischi e oneri', self::LIABILITY, 'SP.FR'],

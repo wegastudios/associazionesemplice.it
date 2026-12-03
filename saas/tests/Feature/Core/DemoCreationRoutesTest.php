@@ -41,7 +41,7 @@ function demoExemptions(): array
         'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/immagini/genera', 'gestionale/sito/{site}/dominio', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
-        'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
+        'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
@@ -74,6 +74,8 @@ function demoExemptions(): array
         'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento', 'gestionale/comunicazioni/newsletter/impostazioni', 'gestionale/comunicazioni/newsletter/lista', 'gestionale/comunicazioni/newsletter/collegamento',
         // Fattura elettronica: azioni su una fattura esistente, ponte finto nella demo.
         'gestionale/fatture/{invoice}/emetti', 'gestionale/fatture/{invoice}/invia', 'gestionale/fatture/{invoice}/stato', 'gestionale/fatture/{invoice}/prima-nota/togli',
+        // Fatture ricevute: scarico dal ponte finto e azioni su righe che ci sono già.
+        'gestionale/fatture-ricevute/scarica', 'gestionale/fatture-ricevute/{item}/prima-nota/togli', 'gestionale/fatture-ricevute/{item}/metti-da-parte', 'gestionale/fatture-ricevute/{item}/ripristina',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',

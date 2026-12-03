@@ -39,6 +39,35 @@ final readonly class ActivityParticipantsService implements ActivityParticipants
         return $this->ids($query->distinct()->pluck('b.person_id')->all());
     }
 
+    public function rosters(?string $date = null): array
+    {
+        $month = substr($date ?? now()->toDateString(), 0, 7);
+        $enrolled = [];
+        foreach ($this->connection()->table('app.enrollments as e')
+            ->join('app.activities as a', 'a.id', '=', 'e.activity_id')
+            ->whereNull('a.archived_at')->whereNull('e.cancelled_at')
+            ->where('e.start_month', '<=', $month)
+            ->where(fn (Builder $q): Builder => $q->whereNull('e.end_month')->orWhere('e.end_month', '>=', $month))
+            ->distinct()->orderBy('e.person_id')->get(['e.activity_id', 'e.person_id']) as $row) {
+            if (is_string($row->activity_id) && is_string($row->person_id)) {
+                $enrolled[$row->activity_id][] = $row->person_id;
+            }
+        }
+
+        $s = static fn (mixed $v): string => is_string($v) ? $v : (is_int($v) ? (string) $v : '');
+        $rosters = [];
+        foreach ($this->connection()->table('app.activities')->whereNull('archived_at')
+            ->orderByDesc('social_year')->orderBy('name')->get(['id', 'name', 'kind', 'social_year']) as $a) {
+            $ids = $enrolled[$s($a->id)] ?? [];
+            $rosters[] = [
+                'id' => $s($a->id), 'name' => $s($a->name), 'kind' => $s($a->kind),
+                'social_year' => $s($a->social_year), 'enrolled' => $ids, 'count' => count($ids),
+            ];
+        }
+
+        return $rosters;
+    }
+
     /**
      * @param  array<int|string, mixed>  $values
      * @return list<string>

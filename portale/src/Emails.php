@@ -10,6 +10,73 @@ final class Emails {
 	/** Firma uguale in tutte le email; {supporto_url} diventa l'indirizzo del supporto. */
 	const FOOTER = "\n\n— Associazione Semplice\nHai bisogno di aiuto? Scrivici da {supporto_url}";
 
+	/** Le risposte alle email ai clienti arrivano alla casella dell'ente (pagine legali), non all'indirizzo tecnico di invio. */
+	private static function replyTo(): ?string {
+		$a = (string) ( Legal::vars()['email'] ?? '' );
+		return false !== filter_var( $a, FILTER_VALIDATE_EMAIL ) ? $a : null;
+	}
+
+	/** Tono e testo del pulsante di ogni evento nel layout HTML (default: informativo, «Apri»). */
+	const STYLE = array(
+		'login_link'          => array( 'info', 'Entra nell\'area riservata' ),
+		'register_confirm'    => array( 'info', 'Conferma la mia email' ),
+		'free_confirm'        => array( 'info', 'Conferma e ricevi la chiave' ),
+		'welcome'             => array( 'ok', 'Vedi la mia chiave' ),
+		'renewed'             => array( 'ok', 'Vai all\'area riservata' ),
+		'payment_failed'      => array( 'danger', 'Controlla il pagamento' ),
+		'canceled'            => array( 'warn', 'Vai all\'area riservata' ),
+		'refund_issued'       => array( 'info', 'Vai all\'area riservata' ),
+		'plan_upgraded'       => array( 'ok', 'Vai all\'area riservata' ),
+		'plan_downgrade_scheduled' => array( 'warn', 'Vai all\'area riservata' ),
+		'plan_downgraded'     => array( 'warn', 'Vai all\'area riservata' ),
+		'expiring'            => array( 'warn', 'Rinnova adesso' ),
+		'trial_started'       => array( 'ok', 'Vai all\'area riservata' ),
+		'trial_ending'        => array( 'warn', 'Scegli un piano' ),
+		'domain_changed'      => array( 'info', 'Vai all\'area riservata' ),
+		'saas_welcome'        => array( 'ok', 'Scegli la tua password' ),
+		'saas_ready'          => array( 'ok', 'Apri il gestionale' ),
+		'saas_renewed'        => array( 'ok', 'Vai all\'area riservata' ),
+		'saas_payment_failed' => array( 'danger', 'Controlla il pagamento' ),
+		'saas_expiring'       => array( 'warn', 'Rinnova adesso' ),
+		'saas_trial_started'  => array( 'ok', 'Scegli la tua password' ),
+		'saas_trial_offer'    => array( 'promo', 'Scegli il piano' ),
+		'saas_cancelled'      => array( 'warn', 'Vai all\'area riservata' ),
+	);
+
+	/** Titolo breve dentro l'email (distinto dall'oggetto); senza titolo si usa l'oggetto. Stessi segnaposto del modello. */
+	const TITLES = array(
+		'login_link'          => 'Entra nella tua area riservata',
+		'register_confirm'    => 'Benvenuto in Associazione Semplice',
+		'free_confirm'        => 'Manca un solo passo',
+		'welcome'             => 'Grazie, il piano {piano} è attivo',
+		'renewed'             => 'Tutto a posto: licenza rinnovata',
+		'payment_failed'      => 'Non siamo riusciti a incassare il rinnovo',
+		'canceled'            => 'Disdetta registrata',
+		'plan_upgraded'       => 'Il tuo piano è stato aggiornato',
+		'plan_downgrade_scheduled' => 'Passerai al piano {nuovo_piano}',
+		'plan_downgraded'     => 'Il cambio piano è fatto',
+		'expiring'            => 'La licenza scade il {scadenza}',
+		'trial_started'       => 'La prova è partita',
+		'trial_ending'        => 'La prova sta per finire',
+		'domain_changed'      => 'La licenza è passata al nuovo dominio',
+		'saas_welcome'        => 'Grazie, {nome}: ci siamo',
+		'saas_ready'          => 'È pronto!',
+		'saas_renewed'        => 'Tutto a posto: abbiamo rinnovato',
+		'saas_payment_failed' => 'Il pagamento non è andato a buon fine',
+		'saas_expiring'       => 'Il gestionale si sospende dopo il {scadenza}',
+		'saas_trial_started'  => 'Benvenuto! Hai {giorni} giorni per provare tutto',
+		'saas_trial_offer'    => 'Il {sconto} di sconto sul primo pagamento',
+		'saas_cancelled'      => 'Disdetta registrata',
+		'refund_issued'       => 'Abbiamo effettuato il rimborso',
+	);
+
+	/** Versione HTML (tema Indaco) del testo di un'email: stesso contenuto, solo incorniciato. */
+	private static function html( string $event, string $subject, string $text, array $vars ): string {
+		$st    = self::STYLE[ $event ] ?? array( 'info', 'Apri' );
+		$title = isset( self::TITLES[ $event ] ) ? trim( (string) preg_replace( array( '/ ,/', '/: ?:/', '/\s+/' ), array( ',', ':', ' ' ), str_replace( array( 'Grazie, :', 'Grazie, ,' ), 'Grazie:', self::render( self::TITLES[ $event ], $vars ) ) ) ) : $subject;
+		return EmailLayout::render( $title, $text, array( 'tone' => $st[0], 'button' => $st[1], 'help_url' => (string) ( $vars['supporto_url'] ?? SupportSso::supportUrl() ) ) );
+	}
+
 	public static function footer( array $vars = array() ): string {
 		return self::render( self::FOOTER, $vars + array( 'supporto_url' => SupportSso::supportUrl() ) );
 	}
@@ -22,38 +89,43 @@ final class Emails {
 		return array(
 			'login_link' => array(
 				'label' => 'Link di accesso', 'when' => 'Il cliente chiede di entrare nell\'area riservata.', 'vars' => array( 'link', 'email' ),
-				'subject' => 'Il tuo accesso ad Associazione Semplice',
-				'body' => "Ciao,\nper entrare nell'area riservata apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai fatto tu questa richiesta, ignora questo messaggio.",
+				'subject' => 'Il tuo link per entrare in Associazione Semplice',
+				'body' => "Ciao,\necco il tuo link per entrare nell'area riservata. Vale 15 minuti:\n\n{link}\n\nNon hai chiesto tu di entrare? Ignora questa email: senza il link nessuno può accedere al tuo account.",
 			),
 			'register_confirm' => array(
 				'label' => 'Conferma email dell\'account', 'when' => 'Dopo la registrazione prima dell\'acquisto: serve a confermare l\'indirizzo.', 'vars' => array( 'link', 'email' ),
-				'subject' => 'Conferma la tua email su Associazione Semplice',
-				'body' => "Ciao,\nbenvenuto in Associazione Semplice. Per confermare la tua email e vedere la chiave della licenza apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai creato tu l'account, ignora questo messaggio.",
+				'subject' => 'Conferma la tua email per iniziare',
+				'body' => "Ciao,\nbenvenuto in Associazione Semplice! Manca un solo passo: conferma che questo indirizzo è tuo. Poi potrai vedere la chiave della tua licenza e gestire il tuo piano.\n\nApri questo link entro 15 minuti:\n\n{link}\n\nNon hai creato tu l'account? Ignora questa email.",
 			),
 			'free_confirm' => array(
 				'label' => 'Conferma licenza gratuita', 'when' => 'Dopo la richiesta della licenza gratuita: serve a confermare l\'email.', 'vars' => array( 'link', 'dominio', 'email' ),
-				'subject' => 'Conferma la tua licenza gratuita',
-				'body' => "Ciao,\nper attivare la licenza gratuita di Associazione Semplice per {dominio} apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai fatto tu questa richiesta, ignora questo messaggio.",
+				'subject' => 'Conferma e attiva la licenza gratuita per {dominio}',
+				'body' => "Ciao,\nhai chiesto la licenza gratuita di Associazione Semplice per {dominio}. Conferma l'indirizzo e ricevi la tua chiave, da copiare nel plugin.\n\nApri questo link entro 15 minuti:\n\n{link}\n\nNon hai fatto tu questa richiesta? Ignora questa email.",
 			),
 			'welcome' => array(
 				'label' => 'Abbonamento attivo', 'when' => 'Subito dopo il primo pagamento riuscito.', 'vars' => array( 'link', 'dominio', 'piano', 'scadenza', 'email' ),
-				'subject' => 'Il tuo piano {piano} è attivo',
-				'body' => "Ciao,\ngrazie per l'acquisto. La licenza {piano} per {dominio} è pronta e vale fino al {scadenza}.\n\nPer vedere la chiave apri questo link entro 15 minuti:\n\n{link}",
+				'subject' => 'Benvenuto! Il piano {piano} per {dominio} è attivo',
+				'body' => "Ciao,\ngrazie per l'acquisto! La licenza {piano} per {dominio} è pronta e vale fino al {scadenza}.\n\nPer usarla bastano tre passi:\n\n1. Apri questo link e copia la chiave della licenza (il link vale 15 minuti):\n{link}\n\n2. Nel tuo sito WordPress vai su Impostazioni → Licenza e incolla la chiave.\n\n3. Le funzioni del piano compaiono entro un giorno, oppure subito premendo «Controlla adesso» nella stessa pagina.\n\nIl link è scaduto? Nessun problema: entra di nuovo dall'area riservata e troverai la chiave nella tua licenza.",
 			),
 			'renewed' => array(
 				'label' => 'Rinnovo ricevuto', 'when' => 'A ogni rinnovo automatico andato a buon fine.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Rinnovo ricevuto: {piano} fino al {scadenza}',
-				'body' => "Ciao,\nAbbiamo ricevuto il pagamento: la licenza {piano} per {dominio} è rinnovata fino al {scadenza}.\n\nPuoi gestirla qui:\n{account_url}",
+				'subject' => 'Rinnovo confermato: {piano} fino al {scadenza}',
+				'body' => "Ciao,\nabbiamo ricevuto il pagamento: la licenza {piano} per {dominio} è rinnovata fino al {scadenza}. Non devi fare nulla.\n\nPuoi gestirla da qui:\n{account_url}",
 			),
 			'payment_failed' => array(
 				'label' => 'Pagamento non riuscito', 'when' => 'Il pagamento di un rinnovo non è andato a buon fine.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Pagamento non riuscito per {dominio}',
-				'body' => "Ciao,\nNon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa.\nControlla il metodo di pagamento dall'area riservata. La licenza resta valida fino al {scadenza}; dopo restano le funzioni del piano gratuito e i tuoi dati non vengono cancellati.\n\n{account_url}",
+				'subject' => 'Azione richiesta: il rinnovo di {dominio} non è andato a buon fine',
+				'body' => "Ciao,\nnon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa, e si risolve in un minuto.\n\nCosa fare: controlla il metodo di pagamento dall'area riservata.\n{account_url}\n\nCosa succede nel frattempo:\n- La licenza resta valida fino al {scadenza}.\n- Dopo quella data restano le funzioni del piano gratuito.\n- I tuoi dati non vengono cancellati.",
 			),
 			'canceled' => array(
 				'label' => 'Disdetta registrata', 'when' => 'Il cliente disdice il rinnovo, o il provider annulla l\'abbonamento.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Disdetta registrata per {dominio}',
-				'body' => "Ciao,\nAbbiamo registrato la disdetta del piano {piano} per {dominio}. La licenza resta valida fino al {scadenza}.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}",
+				'subject' => 'Disdetta registrata: {dominio} resta attivo fino al {scadenza}',
+				'body' => "Ciao,\nabbiamo registrato la disdetta del piano {piano} per {dominio}. Non ci saranno altri addebiti.\n\nLa licenza resta valida fino al {scadenza}: fino ad allora usi tutto come prima.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}\n\nTi va di dirci perché hai disdetto? Basta rispondere a questa email: leggiamo tutto.",
+			),
+			'refund_issued' => array(
+				'label' => 'Rimborso effettuato', 'when' => 'Dopo un rimborso totale: dal portale (staff) o fatto direttamente su Stripe/PayPal.', 'vars' => array( 'dominio', 'piano', 'importo', 'account_url', 'email' ),
+				'subject' => 'Rimborso effettuato: {importo} in arrivo',
+				'body' => "Ciao,\nabbiamo effettuato il rimborso di {importo} per il piano {piano} di {dominio}. I tempi dipendono dalla tua banca o da PayPal: di solito entro 10 giorni lavorativi (con PayPal spesso molto prima).\n\nCon il rimborso la licenza è stata chiusa e non ci saranno altri addebiti.\n\nPuoi vedere i tuoi piani da qui:\n{account_url}\n\nQualcosa non torna? Rispondi a questa email: ti risponde una persona.",
 			),
 			'plan_upgraded' => array(
 				'label' => 'Piano cambiato (upgrade)', 'when' => 'Il cliente passa a un piano superiore e paga la differenza.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
@@ -145,7 +217,7 @@ final class Emails {
 		$row = $db->one( 'SELECT * FROM email_templates WHERE event = ?', array( $event ) );
 		return $row
 			? array( 'subject' => (string) $row['subject'], 'body' => (string) $row['body'], 'enabled' => (bool) $row['enabled'], 'custom' => true )
-			: array( 'subject' => $def['subject'], 'body' => $def['body'], 'enabled' => true, 'custom' => false );
+			: array( 'subject' => $def['subject'], 'body' => $def['body'], 'enabled' => $def['default_enabled'] ?? true, 'custom' => false );
 	}
 
 	public static function render( string $text, array $vars ): string {
@@ -173,7 +245,8 @@ final class Emails {
 		}
 		$vars += array( 'email' => $to, 'account_url' => rtrim( (string) Config::get( 'base_url' ), '/' ) . '/account', 'supporto_url' => SupportSso::supportUrl() );
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n" );
+		$text = self::render( $t['body'], $vars );
+		return Mailer::send( $to, $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
 	}
 
 	/** Invia il modello com'è adesso (anche se spento) con dati di esempio: serve a vedere l'effetto prima di usarlo. */
@@ -183,7 +256,8 @@ final class Emails {
 			return false;
 		}
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, '[PROVA] ' . $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n" );
+		$text = self::render( $t['body'], $vars );
+		return Mailer::send( $to, '[PROVA] ' . $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
 	}
 
 	public static function save( Db $db, string $event, string $subject, string $body, bool $enabled ): void {

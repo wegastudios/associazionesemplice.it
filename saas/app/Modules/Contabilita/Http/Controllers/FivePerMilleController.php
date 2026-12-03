@@ -29,6 +29,7 @@ final readonly class FivePerMilleController
         return Inertia::render('Contabilita/CinquePerMille', [
             'text' => $this->fpm->text(),
             'customText' => $this->fpm->customText(),
+            'reminders' => $this->fpm->remindersOn(),
             'taxCodeMissing' => $this->fpm->taxCode() === '',
             'rows' => array_map(static function (array $r) use ($today, $labels, $fmt): array {
                 $status = FivePerMilleRules::status($r, $today);
@@ -82,6 +83,15 @@ final readonly class FivePerMilleController
         $this->fpm->saveText(Input::optionalString($data, 'text') ?? '');
 
         return back()->with('success', 'Messaggio salvato.');
+    }
+
+    /** Promemoria delle scadenze in Bacheca: acceso o spento dall'ente. */
+    public function reminders(Request $request): RedirectResponse
+    {
+        $on = $request->boolean('on');
+        $this->fpm->saveReminders($on);
+
+        return back()->with('success', $on ? 'Promemoria del 5 per mille accesi.' : 'Promemoria del 5 per mille spenti.');
     }
 
     /** @param array<mixed> $data già validato come intero */
