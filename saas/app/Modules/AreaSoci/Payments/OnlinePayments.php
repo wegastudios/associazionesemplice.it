@@ -386,7 +386,7 @@ final readonly class OnlinePayments
      */
     public function recheckSumUp(): int
     {
-        if (($this->settings()?->sumup_api_key ?? '') === '') {
+        if (($this->settings()->sumup_api_key ?? '') === '') {
             return 0;
         }
         $ids = $this->table()->where('provider', 'sumup')->where('status', 'pending')->whereNotNull('provider_ref')
