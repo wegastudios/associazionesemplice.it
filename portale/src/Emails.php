@@ -43,10 +43,38 @@ final class Emails {
 		'saas_cancelled'      => array( 'warn', 'Vai all\'area riservata' ),
 	);
 
+	/** Titolo breve dentro l'email (distinto dall'oggetto); senza titolo si usa l'oggetto. Stessi segnaposto del modello. */
+	const TITLES = array(
+		'login_link'          => 'Entra nella tua area riservata',
+		'register_confirm'    => 'Benvenuto in Associazione Semplice',
+		'free_confirm'        => 'Manca un solo passo',
+		'welcome'             => 'Grazie, il piano {piano} è attivo',
+		'renewed'             => 'Tutto a posto: licenza rinnovata',
+		'payment_failed'      => 'Non siamo riusciti a incassare il rinnovo',
+		'canceled'            => 'Disdetta registrata',
+		'plan_upgraded'       => 'Il tuo piano è stato aggiornato',
+		'plan_downgrade_scheduled' => 'Passerai al piano {nuovo_piano}',
+		'plan_downgraded'     => 'Il cambio piano è fatto',
+		'expiring'            => 'La licenza scade il {scadenza}',
+		'trial_started'       => 'La prova è partita',
+		'trial_ending'        => 'La prova sta per finire',
+		'domain_changed'      => 'La licenza è passata al nuovo dominio',
+		'saas_welcome'        => 'Grazie, {nome}: ci siamo',
+		'saas_ready'          => 'È pronto!',
+		'saas_renewed'        => 'Tutto a posto: abbiamo rinnovato',
+		'saas_payment_failed' => 'Il pagamento non è andato a buon fine',
+		'saas_expiring'       => 'Il gestionale si sospende dopo il {scadenza}',
+		'saas_trial_started'  => 'Benvenuto! Hai {giorni} giorni per provare tutto',
+		'saas_trial_offer'    => 'Il {sconto} di sconto sul primo pagamento',
+		'saas_cancelled'      => 'Disdetta registrata',
+		'refund_issued'       => 'Abbiamo effettuato il rimborso',
+	);
+
 	/** Versione HTML (tema Indaco) del testo di un'email: stesso contenuto, solo incorniciato. */
 	private static function html( string $event, string $subject, string $text, array $vars ): string {
-		$st = self::STYLE[ $event ] ?? array( 'info', 'Apri' );
-		return EmailLayout::render( $subject, $text, array( 'tone' => $st[0], 'button' => $st[1], 'help_url' => (string) ( $vars['supporto_url'] ?? SupportSso::supportUrl() ) ) );
+		$st    = self::STYLE[ $event ] ?? array( 'info', 'Apri' );
+		$title = isset( self::TITLES[ $event ] ) ? trim( (string) preg_replace( array( '/ ,/', '/: ?:/', '/\s+/' ), array( ',', ':', ' ' ), str_replace( array( 'Grazie, :', 'Grazie, ,' ), 'Grazie:', self::render( self::TITLES[ $event ], $vars ) ) ) ) : $subject;
+		return EmailLayout::render( $title, $text, array( 'tone' => $st[0], 'button' => $st[1], 'help_url' => (string) ( $vars['supporto_url'] ?? SupportSso::supportUrl() ) ) );
 	}
 
 	public static function footer( array $vars = array() ): string {
@@ -229,7 +257,7 @@ final class Emails {
 		}
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
 		$text = self::render( $t['body'], $vars );
-		return Mailer::send( $to, '[PROVA] ' . $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, '[PROVA] ' . $subject, $text, $vars ) );
+		return Mailer::send( $to, '[PROVA] ' . $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
 	}
 
 	public static function save( Db $db, string $event, string $subject, string $body, bool $enabled ): void {
