@@ -56,7 +56,7 @@ const print = () => window.print();
                 <template v-if="counter === 'over'">I proventi commerciali del {{ year }} hanno superato i {{ cap }}: il regime cessa dal mese dopo ({{ endsFrom }}). Parlane subito con il commercialista.</template>
                 <template v-else-if="counter === 'close'">I proventi commerciali del {{ year }} hanno passato i {{ fixedFrom }}: il limite è {{ cap }}. Parlane con il commercialista. Questo avviso resta finché l'anno non finisce.</template>
                 <template v-else>I proventi commerciali del {{ year }} hanno passato i {{ warnFrom }}: il limite è {{ cap }}.
-                    <button v-if="canEdit" type="button" class="ml-2 text-xs underline print:hidden" ="dismiss">chiudi l'avviso per il {{ year }}</button></template>
+                    <button v-if="canEdit" type="button" class="ml-2 text-xs underline print:hidden" @click="dismiss">chiudi l'avviso per il {{ year }}</button></template>
             </div>
 
             <section class="mt-6 grid gap-4 sm:grid-cols-2">
