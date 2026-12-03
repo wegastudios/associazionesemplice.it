@@ -30,7 +30,8 @@ final readonly class RechargeLines implements Recharges
         }
         $raw = $this->db->connection('pgsql')->table('core.org_entitlements')->where('org_id', $orgId)->value('claims');
         $stored = is_string($raw) ? json_decode($raw, true) : null;
-        $lines = is_array($stored) && is_array($stored['subscription']['lines'] ?? null) ? $stored['subscription']['lines'] : [];
+        $subscription = is_array($stored) && is_array($stored['subscription'] ?? null) ? $stored['subscription'] : [];
+        $lines = is_array($subscription['lines'] ?? null) ? $subscription['lines'] : [];
 
         $valid = [];
         foreach ($lines as $line) {
