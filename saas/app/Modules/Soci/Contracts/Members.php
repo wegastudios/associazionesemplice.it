@@ -11,6 +11,15 @@ interface Members
 
     public function isActive(string $personId, ?string $date = null): bool;
 
+    /**
+     * Gli identificativi dei soci attivi a quella data (di partenza oggi), per le operazioni di massa di altri moduli (per
+     * esempio il tesseramento di Sport). Solo id: nomi e dati si chiedono a parte, con i permessi di chi li usa. Per gli
+     * iscritti a un'attività c'è Attivita\Contracts\ActivityParticipants::enrolled().
+     *
+     * @return list<string>
+     */
+    public function activeIds(?string $date = null): array;
+
     /** Etichetta dell'anno delle attività (corsi ed eventi) di quella data («2026» o «2025/2026»). */
     public function socialYearLabel(?string $date = null): string;
 

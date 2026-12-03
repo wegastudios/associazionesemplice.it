@@ -306,6 +306,12 @@ final readonly class MembershipService implements Members
         return $this->activeQuery($date ?? now()->toDateString())->count();
     }
 
+    /** @return list<string> */
+    public function activeIds(?string $date = null): array
+    {
+        return array_values(array_filter($this->activeQuery($date ?? now()->toDateString())->orderBy('p.id')->pluck('p.id')->all(), is_string(...)));
+    }
+
     /**
      * Tra queste persone, quelle attive: una sola query per un'intera pagina dell'elenco.
      *
