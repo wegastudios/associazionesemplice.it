@@ -1161,6 +1161,21 @@ case "$ACTION" in
       || echo "prova-sottodominio: AutoSSL non avviato da qui, dettagli in $F (parte comunque da solo nel giro notturno)."
     prune_files prova-sottodominio
     ;;
+  prova-fatture)
+    # Solo produzione, su ordine del titolare (3/12/2026, «fai la prova fatture»): una fattura inventata dell'associazione
+    # di prova (prova-non-cliente) passa dal ponte del portale (simulato) fino all'esito. Fattura elettronica e ponte del
+    # portale restano accesi solo per la durata del comando: all'uscita, anche in caso di errore, si rimettono spenti
+    # (SAAS_EINVOICE=false, SAAS_EINVOICE_BRIDGE=fake). Nessun'altra associazione ha il pacchetto, quindi nessuna la vede.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    einvoice_off() {
+      set_var SAAS_EINVOICE false; set_var SAAS_EINVOICE_BRIDGE fake; refresh
+      echo "prova-fatture: rimesse spente. SAAS_EINVOICE: $(onoff "$(get SAAS_EINVOICE)"), ponte: $(get SAAS_EINVOICE_BRIDGE)"
+    }
+    trap einvoice_off EXIT
+    set_var SAAS_EINVOICE true; set_var SAAS_EINVOICE_BRIDGE portal; refresh
+    (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
+      || echo "prova-fatture: esito negativo (vedi sopra)."
+    ;;
   demo-azzera)
     # Solo demo, su ordine del titolare (1/12/2026): lo stesso azzeramento della notte (saas:demo:reset) lanciato a mano.
     [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
