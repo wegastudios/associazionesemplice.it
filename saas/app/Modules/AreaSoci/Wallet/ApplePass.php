@@ -97,9 +97,7 @@ final class ApplePass
     /** @param  resource  $handle */
     private static function path($handle): string
     {
-        $uri = stream_get_meta_data($handle)['uri'] ?? '';
-
-        return is_string($uri) ? $uri : '';
+        return stream_get_meta_data($handle)['uri'] ?? '';
     }
 
     /** @param  Cfg  $cfg */
