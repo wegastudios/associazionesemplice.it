@@ -64,7 +64,8 @@ final class ReportsPage {
 
 	/** Per ogni anno solare: totale accantonato nei fondi, già rimborsato o liberato e ancora da rimborsare (finché è più di zero, l'anno non si chiude). */
 	public static function funds_by_year(): void {
-		$tot = Plugin::funds()->yearly()['totals'];
+		$yearly = Plugin::funds()->yearly();
+		$tot    = $yearly['totals'];
 		echo '<h3>Fondi per anno fiscale</h3>';
 		if ( ! $tot ) {
 			echo '<p class="description">Nessun accantonamento registrato.</p>';
@@ -76,7 +77,58 @@ final class ReportsPage {
 			echo '<tr><td>' . (int) $y . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['settled'] ) . '</td><td>' . ( $r['unsettled'] > 0 ? '<strong class="asem-warn">' . Ui::money( $r['unsettled'] ) . '</strong>' : Ui::money( 0 ) ) . '</td>' // phpcs:ignore WordPress.Security.EscapeOutput
 				. '<td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . ( $r['unsettled'] > 0 && $fy && 'open' === $fy['status'] ? ' <span class="description">(non si può chiudere finché resta da rimborsare)</span>' : '' ) . '</td></tr>';
 		}
-		echo '</tbody></table><p class="description">Un rimborso o una liberazione copre prima gli accantonamenti più vecchi. Gli accantonamenti sono mostrati tra le uscite dell\'anno fiscale in cui si registrano, anche se il rimborso non è ancora stato pagato. Nota per il commercialista: nel rendiconto per cassa (Mod. D) una somma accantonata va considerata uscita solo quando il rimborso viene pagato; il dettaglio è in questa tabella.</p>';
+		echo '</tbody></table>' . self::funds_year_details( self::funds_year_rows( $yearly['per_fund'], Plugin::funds()->all( true ) ) ) . '<p class="description">Un rimborso o una liberazione copre prima gli accantonamenti più vecchi. Gli accantonamenti sono mostrati tra le uscite dell\'anno fiscale in cui si registrano, anche se il rimborso non è ancora stato pagato. Nota per il commercialista: nel rendiconto per cassa (Mod. D) una somma accantonata va considerata uscita solo quando il rimborso viene pagato; il dettaglio è in questa tabella.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	}
+
+	/**
+	 * Le righe che, sommate, danno la tabella «Fondi per anno fiscale»: un fondo per anno, con quanto ha accantonato, quanto è già rimborsato o liberato
+	 * e quanto resta da rimborsare. Prima l'anno, poi chi ha ancora da rimborsare, poi il nome.
+	 *
+	 * @param array   $per_fund fund_id => [anno => accrued, settled, unsettled] (da FundService::yearly()).
+	 * @param array[] $funds    fondi aperti e chiusi (id, name, closed_at).
+	 * @return array[] year, fund_id, name, closed, accrued, settled, unsettled
+	 */
+	public static function funds_year_rows( array $per_fund, array $funds ): array {
+		$by_id = array();
+		foreach ( $funds as $f ) {
+			$by_id[ (int) $f['id'] ] = $f;
+		}
+		$rows = array();
+		foreach ( $per_fund as $fid => $years ) {
+			$f = $by_id[ (int) $fid ] ?? null;
+			foreach ( $years as $y => $r ) {
+				$rows[] = array(
+					'year'      => (int) $y,
+					'fund_id'   => (int) $fid,
+					'name'      => $f ? (string) $f['name'] : 'Fondo eliminato',
+					'closed'    => $f && null !== $f['closed_at'],
+					'accrued'   => (int) $r['accrued'],
+					'settled'   => (int) $r['settled'],
+					'unsettled' => (int) $r['unsettled'],
+				);
+			}
+		}
+		usort(
+			$rows,
+			function ( $a, $b ) {
+				return array( $a['year'], $b['unsettled'], $a['name'] ) <=> array( $b['year'], $a['unsettled'], $b['name'] );
+			}
+		);
+		return $rows;
+	}
+
+	/** Il dettaglio richiudibile sotto «Fondi per anno fiscale», fondo per fondo. Vuoto se non ci sono righe. */
+	public static function funds_year_details( array $rows ): string {
+		if ( ! $rows ) {
+			return '';
+		}
+		$html = '';
+		foreach ( $rows as $r ) {
+			$html .= '<tr><td>' . (int) $r['year'] . '</td><td>' . esc_html( $r['name'] ) . '</td><td>' . ( $r['closed'] ? 'liquidato' : 'aperto' ) . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['settled'] ) . '</td><td>'
+				. ( $r['unsettled'] > 0 ? '<strong class="asem-warn">' . Ui::money( $r['unsettled'] ) . '</strong>' : Ui::money( 0 ) ) . '</td></tr>';
+		}
+		return '<details class="asem-detail asem-funds-years" style="margin-top:8px"><summary>Dettagli: fondo per fondo (' . count( $rows ) . ')</summary>'
+			. '<table class="widefat striped"><thead><tr><th>Anno fiscale</th><th>Fondo</th><th>Stato</th><th>Accantonato</th><th>Rimborsato o liberato</th><th>Da rimborsare</th></tr></thead><tbody>' . $html . '</tbody></table></details>';
 	}
 
 	private static function nav( string $mode, int $year, string $label ): void {

@@ -26,6 +26,30 @@ final class WatchPage {
 		return Ui::money( $cents );
 	}
 
+	/**
+	 * Dettaglio richiudibile con le spese che formano un totale, raggruppate (per fondo o per volontario), con il totale di ogni gruppo.
+	 *
+	 * @param array[] $groups label, rows[] (tx_date, description, cents)
+	 */
+	public static function expense_details( string $title, string $who_label, array $groups ): string {
+		if ( ! $groups ) {
+			return '';
+		}
+		$html = '';
+		$n    = 0;
+		foreach ( $groups as $g ) {
+			$sum = 0;
+			foreach ( $g['rows'] as $r ) {
+				$html .= '<tr><td>' . esc_html( $g['label'] ) . '</td><td>' . esc_html( self::date( (string) $r['tx_date'] ) ) . '</td><td>' . esc_html( (string) $r['description'] ) . '</td><td>' . self::m( (int) $r['cents'] ) . '</td></tr>';
+				$sum  += (int) $r['cents'];
+				++$n;
+			}
+			$html .= '<tr><td>' . esc_html( $g['label'] ) . '</td><td colspan="2"><strong>Totale</strong></td><td><strong>' . self::m( $sum ) . '</strong></td></tr>';
+		}
+		return '<details class="asem-detail asem-expense-details" style="margin-top:8px"><summary>' . esc_html( $title ) . ' (' . $n . ')</summary>'
+			. '<table class="widefat striped"><thead><tr><th>' . esc_html( $who_label ) . '</th><th>Data</th><th>Descrizione</th><th>Importo attribuito</th></tr></thead><tbody>' . $html . '</tbody></table></details>';
+	}
+
 	// ---------- Avvisi e schede ----------
 
 	/** Righe di avviso chiudibili in Bacheca. */
@@ -247,6 +271,16 @@ final class WatchPage {
 				echo '<tr><td>' . esc_html( $f['name'] ) . '</td><td>' . ( null === $f['closed_at'] ? 'aperto' : 'liquidato' ) . '</td><td>' . self::m( (int) $f['accrued'] ) . '</td><td>' . self::m( (int) $f['documented'] ) . '</td><td><strong>' . self::m( (int) $f['missing'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			echo '</tbody></table>' . ( $compact && count( $fondi ) > $limit ? '<p><a href="' . esc_url( Ui::url( 'asem-accounts' ) ) . '">Vedi tutti →</a></p>' : '' );
+			if ( ! $compact ) {
+				$by_fund = ExpenseFunds::documented_by_fund();
+				$groups  = array();
+				foreach ( $fondi as $f ) {
+					if ( ! empty( $by_fund[ (int) $f['id'] ] ) ) {
+						$groups[] = array( 'label' => (string) $f['name'], 'rows' => $by_fund[ (int) $f['id'] ] );
+					}
+				}
+				echo self::expense_details( 'Dettagli: spese documentate per fondo', 'Fondo', $groups ); // phpcs:ignore WordPress.Security.EscapeOutput -- costruito con esc_html
+			}
 		}
 		echo '</div>';
 
@@ -257,7 +291,31 @@ final class WatchPage {
 			foreach ( array_slice( $crediti, 0, $limit ) as $c ) {
 				echo '<tr><td>' . esc_html( $c['name'] ) . '</td><td>' . self::m( (int) $c['accrued'] ) . '</td><td>' . self::m( (int) $c['documented'] ) . '</td><td><strong>' . self::m( (int) $c['credit'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
-			echo '</tbody></table></div>';
+			echo '</tbody></table>';
+			if ( ! $compact ) {
+				$by_fund = ExpenseFunds::documented_by_fund();
+				$cov     = ExpenseFunds::coverage();
+				$groups  = array();
+				foreach ( array_slice( $crediti, 0, $limit ) as $c ) {
+					$rows = array();
+					foreach ( $cov as $f ) {
+						if ( (int) $f['person_id'] === (int) $c['person_id'] ) {
+							$rows = array_merge( $rows, $by_fund[ (int) $f['id'] ] ?? array() );
+						}
+					}
+					usort(
+						$rows,
+						function ( $a, $b ) {
+							return array( $a['tx_date'], $a['tx_id'] ) <=> array( $b['tx_date'], $b['tx_id'] );
+						}
+					);
+					if ( $rows ) {
+						$groups[] = array( 'label' => (string) $c['name'], 'rows' => $rows );
+					}
+				}
+				echo self::expense_details( 'Dettagli: le spese dei volontari in credito', 'Volontario', $groups ); // phpcs:ignore WordPress.Security.EscapeOutput -- costruito con esc_html
+			}
+			echo '</div>';
 		}
 
 		if ( ! $compact ) {
