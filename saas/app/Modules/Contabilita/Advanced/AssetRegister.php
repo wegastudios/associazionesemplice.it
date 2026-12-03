@@ -55,7 +55,7 @@ final readonly class AssetRegister
     /**
      * I beni con quota dell'anno, fondo a fine anno e residuo.
      *
-     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
+     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, method: string, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
      */
     public function register(int $year): array
     {
@@ -65,7 +65,7 @@ final readonly class AssetRegister
                 continue;
             }
             $p = $this->book->position($a, $year);
-            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'],
+            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'], 'method' => $a['method'],
                 'acquired_on' => $a['acquired_on'], 'disposed_on' => $a['disposed_on'], 'linked' => $a['tx_id'] !== null] + $p;
         }
 
@@ -101,12 +101,15 @@ final readonly class AssetRegister
      *
      * @throws LedgerError
      */
-    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0): string
+    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0, string $method = AssetRules::STRAIGHT): string
     {
         $name = trim($name);
         $k = AssetRules::kind($kind) ?? throw new LedgerError('Scegli il tipo di bene.');
         if ($name === '' || mb_strlen($name) > 120) {
             throw new LedgerError('Scrivi il nome del bene (al massimo 120 caratteri).');
+        }
+        if (! in_array($method, [AssetRules::STRAIGHT, AssetRules::DECLINING], true)) {
+            throw new LedgerError('Scegli il piano di ammortamento: quote costanti o decrescenti.');
         }
         if ($rateBp < 1 || $rateBp > AssetRules::MAX_RATE_BP) {
             throw new LedgerError('L\'aliquota deve stare tra 0,01% e 100%.');
@@ -148,7 +151,7 @@ final readonly class AssetRegister
         $this->assertOpenFrom(max($this->book->yearFor($acquiredOn), $this->book->firstYear()));
         $id = (string) Str::uuid();
         $c->table('app.gl_assets')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'name' => $name, 'kind' => $kind, 'account' => $k['account'], 'cost_code' => $costCode,
-            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'tx_id' => $txId]);
+            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'method' => $method, 'tx_id' => $txId]);
         $this->audit->record('double_entry.asset_added', 'app.gl_assets', null, ['id' => $id]);
 
         return $id;

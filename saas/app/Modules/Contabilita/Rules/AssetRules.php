@@ -24,6 +24,12 @@ final class AssetRules
     /** Aliquota in centesimi di punto (1.000 = 10%). */
     public const MAX_RATE_BP = 10000;
 
+    /** Piano di ammortamento: quote costanti sul costo. */
+    public const STRAIGHT = 'straight';
+
+    /** Piano di ammortamento: quote decrescenti sul valore residuo (DA FAR CONTROLLARE AI CONSULENTI). */
+    public const DECLINING = 'declining';
+
     /**
      * Beni di costo unitario non superiore a 516,46 €: il costo va tutto nell'anno, non nel registro (DPR 917/1986, TUIR,
      * art. 102 c. 5). Valore di partenza: l'ente lo può cambiare (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE
@@ -69,17 +75,22 @@ final class AssetRules
      * la quota è a metà se $halfFirst; nell'anno della dismissione e dopo, niente quota (regola di partenza: la pagina lo
      * segnala e il commercialista applica le norme in vigore, decisione del titolare 3/12/2026); mai oltre il costo.
      *
+     * Con $method {@see self::DECLINING} (quote decrescenti, decisione del titolare 3/12/2026, DA FAR CONTROLLARE AI
+     * CONSULENTI) l'aliquota si applica al valore residuo dell'inizio dell'anno invece che al costo.
+     *
      * @return array<int, int> anno => quota in centesimi
      */
-    public static function schedule(int $cost, int $prior, int $rateBp, bool $halfFirst, int $acquiredYear, ?int $disposedYear, int $from, int $to): array
+    public static function schedule(int $cost, int $prior, int $rateBp, bool $halfFirst, int $acquiredYear, ?int $disposedYear, int $from, int $to, string $method = self::STRAIGHT): array
     {
         $out = [];
         $done = max(0, $prior);
-        $full = intdiv($cost * max(0, min(self::MAX_RATE_BP, $rateBp)) + 5000, 10000);
+        $rate = max(0, min(self::MAX_RATE_BP, $rateBp));
         for ($y = max($from, $acquiredYear); $y <= $to; $y++) {
             if ($disposedYear !== null && $y >= $disposedYear) {
                 break;
             }
+            $base = $method === self::DECLINING ? $cost - $done : $cost;
+            $full = intdiv($base * $rate + 5000, 10000);
             $quota = $halfFirst && $y === $acquiredYear ? intdiv($full + 1, 2) : $full;
             $quota = max(0, min($quota, $cost - $done));
             $out[$y] = $quota;
