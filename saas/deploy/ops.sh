@@ -1179,6 +1179,17 @@ case "$ACTION" in
     (cd "$BASE/current" && "$PHP" artisan saas:einvoice:trial prova-non-cliente --waits=15) && echo "prova-fatture: esito positivo." \
       || echo "prova-fatture: esito negativo (vedi sopra)."
     ;;
+  accendi-cinque-per-mille|spegni-cinque-per-mille)
+    # Solo produzione, su ordine del titolare (3/12/2026, «Sì, accendi» dopo la PR 1558): valore di partenza del 5 per mille
+    # (SAAS_FIVE_PER_MILLE). Le impostazioni della singola associazione restano e vincono. Si spegne con spegni-cinque-per-mille.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    if [ "$ACTION" = accendi-cinque-per-mille ]; then set_var SAAS_FIVE_PER_MILLE true; else set_var SAAS_FIVE_PER_MILLE false; fi
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    echo "SAAS_FIVE_PER_MILLE: $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='echo "config saas.five_per_mille.enabled: ", config("saas.five_per_mille.enabled") ? "acceso" : "spento", PHP_EOL;' 2>/dev/null) || true
+    echo "$ACTION: eseguita."
+    ;;
   versione-openssl)
     # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
     # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
