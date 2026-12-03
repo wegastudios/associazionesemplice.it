@@ -2,6 +2,13 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.31 – 2026-12-03
+- Nuovo: nei fondi per i rimborsi, sotto «Fondi per anno fiscale», il dettaglio fondo per fondo. Se il totale da rimborsare non coincide con i fondi aperti, una riga spiega la differenza: fondi chiusi o eliminati con somme ancora da rimborsare, oppure fondi sotto zero.
+- Nuovo: sotto «Fondi accantonati non documentati» e «Volontari in credito», l'elenco delle spese che formano i totali.
+Da fare dopo l'aggiornamento:
+- Aggiorna anche Associazione Semplice alla 1.3.48.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.30 – 2026-12-01
 - Sicurezza: eliminando o anonimizzando una persona si cancellano anche i certificati medici (con i file) e la firma per gli attestati, anche per le persone eliminate in passato.
 - Nuovo: i certificati non più utili si cancellano da soli. Uno sostituito da uno più recente si cancella 30 giorni dopo l'inizio del nuovo; uno scaduto dopo 12 mesi (si cambia nelle impostazioni), se la persona non è più iscritta ad attività che lo chiedono. Trenta giorni prima compaiono nella pagina Certificati medici, con «Tienilo ancora 12 mesi».

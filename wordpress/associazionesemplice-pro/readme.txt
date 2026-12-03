@@ -3,7 +3,7 @@ Contributors: wegastudios
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.30
+Stable tag: 1.3.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,13 @@ The Apple Wallet pass is built on your server and downloaded by the member: the 
 The plugin includes a copy of the Public Suffix List (https://publicsuffix.org, Mozilla Public License 2.0) to tell which domain a license covers.
 
 == Changelog ==
+
+= 1.3.31 =
+* Nuovo: nei fondi per i rimborsi, sotto «Fondi per anno fiscale», il dettaglio fondo per fondo. Se il totale da rimborsare non coincide con i fondi aperti, una riga spiega la differenza: fondi chiusi o eliminati con somme ancora da rimborsare, oppure fondi sotto zero.
+* Nuovo: sotto «Fondi accantonati non documentati» e «Volontari in credito», l'elenco delle spese che formano i totali.
+Da fare dopo l'aggiornamento:
+* Aggiorna anche Associazione Semplice alla 1.3.48.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.3.30 =
 * Sicurezza: eliminando o anonimizzando una persona si cancellano anche i certificati medici (con i file) e la firma per gli attestati, anche per le persone eliminate in passato.
