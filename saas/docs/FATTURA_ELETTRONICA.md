@@ -78,6 +78,10 @@ copie di sicurezza di tutto il database. La cancellazione a 12 mesi dal ritiro d
 registrata** per questo modulo: fatture emesse e ricevute sono documenti da conservare (10 anni, da far confermare ai
 consulenti); proposta all'Audit: cancellare solo le bozze.
 
+## Registro delle impronte (Archivio di legge, strada A)
+
+`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione a norma resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
+
 ## Da fare ancora
 
 PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
