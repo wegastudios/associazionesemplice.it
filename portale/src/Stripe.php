@@ -177,6 +177,30 @@ final class Stripe {
 	}
 
 	/**
+	 * Da un addebito (charge) risale all'abbonamento Stripe che l'ha generato; '' se è un pagamento singolo o non si trova.
+	 *
+	 * @param array $charge oggetto charge dell'evento charge.refunded
+	 */
+	public static function subscriptionOfCharge( array $charge ): string {
+		$inv = is_string( $charge['invoice'] ?? null ) ? $charge['invoice'] : '';
+		$pi  = is_string( $charge['payment_intent'] ?? null ) ? $charge['payment_intent'] : '';
+		if ( '' === $inv && '' !== $pi ) {
+			$pays = self::call( 'GET', '/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=' . rawurlencode( $pi ), array() );
+			$inv  = (string) ( $pays['data'][0]['invoice'] ?? '' );
+		}
+		if ( '' === $inv ) {
+			return '';
+		}
+		$i = self::call( 'GET', '/invoices/' . rawurlencode( $inv ), array() );
+		foreach ( array( $i['subscription'] ?? null, $i['parent']['subscription_details']['subscription'] ?? null ) as $s ) {
+			if ( is_string( $s ) && '' !== $s ) {
+				return $s;
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * Verifica l'intestazione Stripe-Signature (HMAC-SHA256 su "t.corpo", tolleranza 5 minuti).
 	 *
 	 * @param int|null $now solo per i test

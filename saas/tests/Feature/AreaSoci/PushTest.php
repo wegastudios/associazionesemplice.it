@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
+use App\Modules\AreaSoci\Models\PushKeys;
 use App\Modules\AreaSoci\Models\PushSubscription;
 use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Push\WebPushCrypto;
@@ -11,6 +12,8 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Models\Person;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -208,4 +211,35 @@ it('quando il socio esce le notifiche si spengono: da un dispositivo solo il suo
     $this->withUnencryptedCookie('as_socio', $three)->post($this->host.'/area/notifiche', pshDevice('tre'))->assertSessionHas('status');
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->postJson("/gestionale/soci/{$this->anna->id}/area-soci/esci")->assertOk();
     $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(0));
+});
+
+it('un dispositivo che non risponde conta come errore e dopo cinque volte si toglie', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $slow = pshDevice('slow');
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $slow)->assertSessionHas('status');
+    pshFake(['https://fcm.googleapis.com/fcm/send/slow' => static fn () => throw new ConnectionException('timeout')]);
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(app(MemberPush::class)->notify([$this->anna->id], 'Circolo Zeta', 'Prova'))->toBe(0)
+            ->and(PushSubscription::query()->sole()->failures)->toBe(1);
+        for ($i = 0; $i < MemberPush::MAX_FAILURES - 1; $i++) {
+            app(MemberPush::class)->notify([$this->anna->id], 'Circolo Zeta', 'Ancora');
+        }
+        expect(PushSubscription::query()->count())->toBe(0);
+    });
+});
+
+it('le chiavi VAPID si creano una volta sola, anche con una riga già scritta da un\'altra richiesta', function (): void {
+    pshTurnOn($this);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $push = app(MemberPush::class);
+        $first = $push->vapid();
+        expect($push->vapid()['public'])->toBe($first['public'])->and(PushKeys::query()->count())->toBe(1);
+        // La corsa: un'altra richiesta ha già scritto la riga (UNIQUE su org_id), la nostra scrittura va in conflitto senza rompere nulla.
+        $k = WebPushCrypto::newKeypair();
+        expect(fn () => PushKeys::query()->getConnection()->transaction(static fn () => PushKeys::query()->create(['public_key' => WebPushCrypto::b64u($k['public']), 'private_key' => $k['pem']])))
+            ->toThrow(UniqueConstraintViolationException::class)
+            ->and(PushKeys::query()->count())->toBe(1);
+    });
 });

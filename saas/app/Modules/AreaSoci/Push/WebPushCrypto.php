@@ -22,7 +22,10 @@ final class WebPushCrypto
     private const PRIV_MIDDLE = 'a00a06082a8648ce3d030107a144034200';
 
     /** Servizi di push riconosciuti: l'indirizzo di una sottoscrizione deve stare qui (evita richieste verso indirizzi arbitrari). */
-    public const HOST_SUFFIXES = ['googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com', 'push.services.mozilla.org'];
+    public const HOST_SUFFIXES = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com'];
+
+    /** Windows (WNS) ha un sottodominio diverso per ogni regione: solo i sottodomini. */
+    public const SUBDOMAIN_ONLY = ['notify.windows.com'];
 
     public static function supported(): bool
     {
@@ -55,8 +58,11 @@ final class WebPushCrypto
         if (isset($p['port']) && $p['port'] !== 443) {
             return false;
         }
-        foreach (self::HOST_SUFFIXES as $s) {
-            if ($host === $s || str_ends_with($host, '.'.$s)) {
+        if (in_array($host, self::HOST_SUFFIXES, true)) {
+            return true;
+        }
+        foreach (self::SUBDOMAIN_ONLY as $s) {
+            if (str_ends_with($host, '.'.$s)) {
                 return true;
             }
         }

@@ -20,12 +20,13 @@ beforeEach(function (): void {
     if (! class_exists(ZipArchive::class) || ! function_exists('openssl_pkcs7_sign')) {
         $this->markTestSkipped('zip o openssl non disponibili');
     }
+    config(['saas.member_app.enabled' => true]); // la tessera nel telefono sta nell'add-on App dei soci
     $this->travelTo(new DateTimeImmutable('2026-11-15 10:00:00'));
     app()->instance(Entitlements::class, new class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements
         {
-            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => []], null);
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'member_app' => []], null);
         }
     });
     $this->org = $this->createOrg('Circolo Wallet');
@@ -118,7 +119,7 @@ it('i certificati si caricano solo con la password di conferma e la chiave priva
             ->and($raw)->not->toBe('')->and($raw)->not->toContain(bin2hex('PRIVATE KEY'))->and($raw)->not->toContain(bin2hex(base64_encode('PRIVATE KEY')));
     });
     // La pagina del gestionale dice solo cosa è caricato, mai la chiave.
-    $this->actingAs($this->owner)->get('/gestionale/pagamenti-online')->assertInertia(fn (Assert $p) => $p->where('wallet.apple.pass_type', 'pass.test.asem')->where('wallet.google', null)->missing('wallet.apple.key'));
+    $this->actingAs($this->owner)->get('/gestionale/area-soci/app')->assertInertia(fn (Assert $p) => $p->where('wallet.apple.pass_type', 'pass.test.asem')->where('wallet.google', null)->missing('wallet.apple.key'));
 });
 
 it('con Apple acceso il socio scarica la tessera: zip con manifesto coerente, firma e codice QR', function (): void {
@@ -190,4 +191,25 @@ it('chi non ha il permesso sulle impostazioni non tocca la tessera nel telefono'
     $files = wltAppleFiles();
     $this->actingAs($viewer)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/area-soci/wallet/apple', ['p12' => $files['p12'], 'p12_password' => 'segreta', 'wwdr' => $files['wwdr']])->assertForbidden();
     $this->actingAs($viewer)->put('/gestionale/area-soci/wallet', ['enabled' => true])->assertForbidden();
+});
+
+it('senza l\'add-on App dei soci il Wallet non esiste: rotte dei soci e della segreteria 404, pulsanti nascosti', function (): void {
+    $files = wltAppleFiles();
+    wltConfirmed($this)->post('/gestionale/area-soci/wallet/apple', ['p12' => $files['p12'], 'p12_password' => 'segreta', 'wwdr' => $files['wwdr']])->assertSessionHas('status');
+    $this->actingAs($this->owner)->put('/gestionale/area-soci/wallet', ['enabled' => true])->assertSessionHas('status');
+    $cookie = wltCookie($this);
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area/wallet/apple')->assertOk();
+
+    config(['saas.member_app.enabled' => false]);
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area/wallet/apple')->assertNotFound();
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area/wallet/google')->assertNotFound();
+    $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area')->assertInertia(fn (Assert $p) => $p->where('wallet.apple', false)->where('wallet.google', false));
+    $this->actingAs($this->owner)->get('/gestionale/area-soci/app')->assertNotFound();
+    $this->actingAs($this->owner)->put('/gestionale/area-soci/wallet', ['enabled' => false])->assertNotFound();
+    $files = wltAppleFiles();
+    wltConfirmed($this)->post('/gestionale/area-soci/wallet/apple', ['p12' => $files['p12'], 'p12_password' => 'segreta', 'wwdr' => $files['wwdr']])->assertNotFound();
+    wltConfirmed($this)->post('/gestionale/area-soci/wallet/google', ['issuer' => '1', 'json' => wltGoogleFile()['json']])->assertNotFound();
+    wltConfirmed($this)->delete('/gestionale/area-soci/wallet')->assertNotFound();
+    // La pagina dei pagamenti online non porta più nulla del Wallet.
+    $this->actingAs($this->owner)->get('/gestionale/pagamenti-online')->assertInertia(fn (Assert $p) => $p->missing('wallet'));
 });

@@ -17,7 +17,7 @@ final readonly class FivePerMilleHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $this->fpm->enabled() || ! $operator->can(Ability::ViewAccounting)) {
+        if (! $this->fpm->enabled() || ! $this->fpm->remindersOn() || ! $operator->can(Ability::ViewAccounting)) {
             return [];
         }
         $out = [];

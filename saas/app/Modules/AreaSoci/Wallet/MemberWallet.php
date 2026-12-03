@@ -6,6 +6,8 @@ namespace App\Modules\AreaSoci\Wallet;
 
 use App\Modules\AreaSoci\Models\WalletSettings;
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgSettings;
 use InvalidArgumentException;
 use SensitiveParameter;
@@ -23,7 +25,7 @@ final readonly class MemberWallet
     /** Colore della tessera nel telefono (blu scuro, leggibile con testo bianco). */
     public const COLOR = '#1f4e79';
 
-    public function __construct(private OrgSettings $settings, private AuditLog $audit) {}
+    public function __construct(private OrgSettings $settings, private AuditLog $audit, private AddOns $addOns) {}
 
     public function setting(): bool
     {
@@ -32,7 +34,7 @@ final readonly class MemberWallet
 
     public function enabled(): bool
     {
-        return $this->setting() && WalletCredentials::supported();
+        return $this->setting() && WalletCredentials::supported() && $this->addOns->enabled(Feature::MemberApp);
     }
 
     public function appleReady(): bool
