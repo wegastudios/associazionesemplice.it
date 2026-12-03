@@ -8,6 +8,7 @@ use App\Modules\Ai\Models\AiUsage;
 use App\Modules\Ai\Services\AiKeys;
 use App\Modules\Cifratura\Contracts\StorageFull;
 use App\Modules\Cifratura\Contracts\StorageQuota;
+use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +18,7 @@ const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8B
 
 function useProvider(object $test, string $provider, string $model): void
 {
-    $test->orgContext()->enter($test->alfa->id);
+    app(OrgContext::class)->enter($test->alfa->id);
     app(AiKeys::class)->save($provider, $model, 'chiave-prova');
 }
 
