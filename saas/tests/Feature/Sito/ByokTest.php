@@ -57,7 +57,8 @@ it('salva fornitore, modello e chiave senza mai restituire la chiave', function 
         ->where('settings.provider', 'openai')->where('settings.model', 'gpt-4o-mini')->where('settings.hasKey', true)->has('providers', 4));
     expect($page->getContent())->not->toContain('sk-segretissima');
 
-    $raw = (array) DB::table('sites.ai_keys')->first();
+    $raw = (array) $this->orgContext()->run($this->alfa->id, fn () => DB::table('sites.ai_keys')->first());
+    expect($raw)->not->toBeEmpty();
     expect(json_encode($raw))->not->toContain('sk-segretissima');
 
     // chiave vuota con lo stesso fornitore: resta quella di prima
