@@ -253,6 +253,34 @@ final class NewsletterService
     }
 
     /**
+     * Persona anonimizzata: esce subito dalla lista del fornitore e la sua riga si cancella (l'indirizzo non resta qui).
+     * Se il fornitore non risponde la riga resta, segnata come «da togliere», e il passaggio notturno riprova. Senza fornitore
+     * pronto (chiavi tolte, add-on perso) non c'è nulla da chiamare: la riga si cancella comunque.
+     */
+    public function forgetPerson(string $personId): void
+    {
+        $row = NewsletterSync::query()->where('person_id', $personId)->first();
+        if ($row === null) {
+            return;
+        }
+        $gateway = $this->gateway();
+        $list = CommunicationSettings::query()->value('newsletter_list');
+        $email = (string) $row->email;
+        if ($gateway !== null && is_string($list) && $list !== '' && $email !== '' && in_array($row->status, [self::ST_SUBSCRIBED, self::ST_REMOVE_ERR], true)) {
+            try {
+                $gateway->remove($email, $list);
+            } catch (Throwable $e) {
+                $row->fill(['status' => self::ST_REMOVE_ERR, 'error' => mb_substr($e->getMessage(), 0, 240), 'synced_at' => now()])->save();
+                $this->audit->record('newsletter.forget_failed', 'app.newsletter_sync', $row->id, []);
+
+                return;
+            }
+        }
+        $row->delete();
+        $this->audit->record('newsletter.person_forgotten', 'app.newsletter_sync', $row->id, []);
+    }
+
+    /**
      * @param  array{subscribed: int, removed: int, kept: int, errors: int}  $out
      */
     private function remove(NewsletterGateway $gateway, string $list, NewsletterSync $row, array &$out): void
