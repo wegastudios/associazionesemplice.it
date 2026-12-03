@@ -54,6 +54,7 @@ it('la modifica della bozza non si vede finché non si pubblica di nuovo', funct
     app(SiteEditor::class)->setText($this->site, 'Circolo Alfa', 'home', 'chi-siamo', 'title', 'Titolo segreto in bozza');
 
     expect($this->get($this->host.'/')->getContent())->not->toContain('Titolo segreto in bozza');
+    $this->orgContext()->enter($this->alfa->id);
 
     app(PublishService::class)->publish(Site::query()->findOrFail($this->site->id), 'Circolo Alfa');
     expect($this->get($this->host.'/')->getContent())->toContain('Titolo segreto in bozza');
@@ -65,8 +66,10 @@ it('ritirato o sospeso non si vede più; la sospensione si toglie e torna', func
 
     $mod->suspend($this->alfa->id, $this->site->id, 'Contenuto non conforme');
     $this->get($this->host.'/')->assertStatus(503);
+    $this->orgContext()->enter($this->alfa->id);
     $mod->resume($this->alfa->id, $this->site->id);
     $this->get($this->host.'/')->assertOk();
+    $this->orgContext()->enter($this->alfa->id);
 
     app(PublishService::class)->unpublish(Site::query()->findOrFail($this->site->id));
     $this->get($this->host.'/')->assertNotFound();

@@ -58,7 +58,7 @@ it('ritira dal pubblico senza cancellare e ripristina una vecchia copia in bozza
 
     $this->pub->restore(Site::query()->findOrFail($this->site->id), $v1->id);
     expect(Site::query()->findOrFail($this->site->id)->draft_spec)->toEqual($v1->spec)
-        ->and(fn () => $this->pub->restore($this->site, 'non-esiste'))->toThrow(SiteError::class);
+        ->and(fn () => $this->pub->restore($this->site, '019b0000-0000-7000-8000-000000000000'))->toThrow(SiteError::class);
 });
 
 it('rifiuta una bozza non valida', function (): void {
