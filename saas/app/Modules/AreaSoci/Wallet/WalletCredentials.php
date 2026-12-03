@@ -50,7 +50,7 @@ final class WalletCredentials
     {
         $key = str_replace("\r\n", "\n", trim($key));
         if (! str_contains($key, '-----BEGIN') || ! str_contains($key, 'PRIVATE KEY-----')) {
-            throw new InvalidArgumentException('Il file della chiave non è una chiave privata in formato PEM (deve iniziare con «-----BEGIN PRIVATE KEY-----»).');
+            throw new InvalidArgumentException('Il file della chiave non è una chiave privata in formato PEM (la prima riga deve essere «BEGIN PRIVATE KEY» tra i trattini).');
         }
 
         return ['cert' => self::toPem($cert), 'key' => $key."\n"];
