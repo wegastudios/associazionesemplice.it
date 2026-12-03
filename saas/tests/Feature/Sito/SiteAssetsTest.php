@@ -111,3 +111,23 @@ it('cancellare il sito toglie anche i file delle immagini', function (): void {
 
     expect(SiteAsset::query()->count())->toBe(0);
 });
+
+it('mette e toglie un\'immagine in un posto della sezione; solo dove un\'immagine ci sta', function (): void {
+    $editor = app(App\Modules\Sito\Services\SiteEditor::class);
+    $asset = $this->assets->add($this->site, pngBytes(40, 40), 'La sede');
+    $site = Site::query()->findOrFail($this->site->id);
+    $editor->draft($site, 'Circolo Alfa');
+    $slots = $editor->imageSlots(Site::query()->findOrFail($this->site->id)->draft_spec ?? []);
+    $hero = collect($slots)->firstWhere('path', 'image');
+
+    expect($hero)->not->toBeNull()->and($hero['asset'])->toBeNull();
+
+    $editor->setImage($site, 'Circolo Alfa', $hero['page'], $hero['section'], 'image', $asset->id, 'La sede');
+    $after = collect($editor->imageSlots(Site::query()->findOrFail($this->site->id)->draft_spec ?? []))->firstWhere('section', $hero['section']);
+    expect($after['asset'])->toBe($asset->id)
+        ->and(fn () => $this->assets->remove(Site::query()->findOrFail($this->site->id), $asset->id))->toThrow(SiteError::class, 'usata');
+
+    $editor->setImage(Site::query()->findOrFail($this->site->id), 'Circolo Alfa', $hero['page'], $hero['section'], 'image', null);
+    expect(collect($editor->imageSlots(Site::query()->findOrFail($this->site->id)->draft_spec ?? []))->firstWhere('section', $hero['section'])['asset'])->toBeNull()
+        ->and(fn () => $editor->setImage($site, 'Circolo Alfa', $hero['page'], $hero['section'], 'title', $asset->id))->toThrow(SiteError::class);
+});

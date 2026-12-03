@@ -88,6 +88,7 @@ final readonly class SitesController
             'remaining' => $this->quota->remaining(),
             'versions' => $this->publisher->versions($model),
             'assets' => $this->assetList($model),
+            'slots' => $this->editor->imageSlots($spec),
             'ownKey' => $this->ai->available(),
         ]);
     }
@@ -142,6 +143,28 @@ final readonly class SitesController
             $this->editor->setLocked(Site::query()->findOrFail($site), $this->orgName(), Input::string($data, 'page'), Input::string($data, 'section'), Input::bool($data, 'locked', false));
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['section' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** Sceglie (o toglie, con «asset» vuoto) l'immagine di un posto di una sezione, tra quelle caricate per questo sito. */
+    public function setImage(Request $request, string $site): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'page' => ['required', 'string', 'max:60'], 'section' => ['required', 'string', 'max:40'],
+            'path' => ['required', 'string', 'max:20', 'regex:/^(image|items\.\d{1,2}\.image)$/'], 'asset' => ['nullable', 'uuid'],
+        ]));
+        $model = Site::query()->findOrFail($site);
+        $assetId = $request->input('asset');
+        try {
+            $asset = is_string($assetId) && $assetId !== '' ? $this->assets->find($model, $assetId) : null;
+            if (is_string($assetId) && $assetId !== '' && $asset === null) {
+                throw new SiteError('Immagine non trovata.');
+            }
+            $this->editor->setImage($model, $this->orgName(), Input::string($data, 'page'), Input::string($data, 'section'), Input::string($data, 'path'), $asset?->id, $asset?->alt ?? '');
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['image_slot' => $e->getMessage()]);
         }
 
         return back();
