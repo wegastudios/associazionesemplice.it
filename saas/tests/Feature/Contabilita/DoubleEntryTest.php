@@ -16,6 +16,7 @@ use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Partita doppia (add-on Contabilità avanzata, fase F1). Dati inventati.
@@ -34,6 +35,7 @@ beforeEach(function (): void {
  */
 function deLedger(): array
 {
+    app(OrgSettings::class)->set('ente.vat', '12345678903');
     $cash = Account::query()->where('type', 'cash')->sole()->id;
     $bank = app(AccountService::class)->create('Conto corrente', AccountType::Bank, 100000)->id;
     $cat = static fn (CategoryKind $k): string => Category::query()->where('kind', $k)->sole()->id;
