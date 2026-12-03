@@ -293,6 +293,10 @@ return [
     'ai_byok' => [
         'enabled' => filter_var(env('SAAS_AI_BYOK', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // App dei soci (pacchetto member_app, add-on a sé dal 3/12/2026): area soci installabile e notifiche push. Spenta di partenza.
+    'member_app' => [
+        'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),
