@@ -84,10 +84,30 @@ final readonly class MemberWallet
      */
     public function saveApple(string $p12, #[SensitiveParameter] string $password, string $wwdr): void
     {
+        $this->storeApple(WalletCredentials::fromP12($p12, $password), $wwdr);
+    }
+
+    /**
+     * Certificato e chiave privata in PEM (in alternativa al .p12, che con OpenSSL 3 non si apre se è cifrato con algoritmi
+     * vecchi, come li esporta Accesso Portachiavi). La chiave si cifra come per il .p12 e non tocca il disco.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function saveApplePem(string $cert, #[SensitiveParameter] string $key, string $wwdr): void
+    {
+        $this->storeApple(WalletCredentials::fromPem($cert, $key), $wwdr);
+    }
+
+    /**
+     * @param  array{cert: string, key: string}  $pair
+     *
+     * @throws InvalidArgumentException
+     */
+    private function storeApple(#[SensitiveParameter] array $pair, string $wwdr): void
+    {
         if (! WalletCredentials::supported()) {
             throw new InvalidArgumentException('Questo server non può creare le tessere per Apple Wallet (servono le estensioni zip e openssl di PHP).');
         }
-        $pair = WalletCredentials::fromP12($p12, $password);
         WalletCredentials::checkPair($pair['cert'], $pair['key']);
         $info = WalletCredentials::certInfo($pair['cert']);
         if ($info['pass_type'] === '' || $info['team'] === '') {

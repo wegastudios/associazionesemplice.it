@@ -213,3 +213,27 @@ it('senza l\'add-on App dei soci il Wallet non esiste: rotte dei soci e della se
     // La pagina dei pagamenti online non porta più nulla del Wallet.
     $this->actingAs($this->owner)->get('/gestionale/pagamenti-online')->assertInertia(fn (Assert $p) => $p->missing('wallet'));
 });
+
+it('un .p12 che il server non apre rimanda ai PEM, e certificato + chiave in PEM si caricano al suo posto, cifrati', function (): void {
+    // Un .p12 «vecchio» (RC2/3DES con OpenSSL 3) non si legge: qui lo simula un file non apribile.
+    $wwdr = wltAppleFiles()['wwdr'];
+    $old = UploadedFile::fake()->createWithContent('vecchio.p12', random_bytes(300));
+    wltConfirmed($this)->post('/gestionale/area-soci/wallet/apple', ['p12' => $old, 'p12_password' => 'segreta', 'wwdr' => $wwdr])->assertSessionHasErrors('wallet');
+    expect(session('errors')->first('wallet'))->toContain('formato PEM');
+
+    $pass = wltCert('Pass Type ID: pass.test.asem', 'TEAM123456');
+    $keyPem = '';
+    openssl_pkey_export($pass['key'], $keyPem);
+    $post = static fn (array $extra) => wltConfirmed(test())->post('/gestionale/area-soci/wallet/apple', $extra + ['wwdr' => wltAppleFiles()['wwdr']]);
+
+    // Senza chiave, o con una chiave che non è una chiave: errore e niente salvato.
+    $post(['cert' => UploadedFile::fake()->createWithContent('c.pem', $pass['pem'])])->assertSessionHasErrors('key');
+    $post(['cert' => UploadedFile::fake()->createWithContent('c.pem', $pass['pem']), 'key' => UploadedFile::fake()->createWithContent('k.pem', 'non è una chiave')])->assertSessionHasErrors('wallet');
+    $this->orgContext()->run($this->org->id, fn () => expect(DB::table('app.wallet_settings')->count())->toBe(0));
+
+    $post(['cert' => UploadedFile::fake()->createWithContent('c.pem', $pass['pem']), 'key' => UploadedFile::fake()->createWithContent('k.pem', $keyPem)])->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, function (): void {
+        $raw = (string) DB::selectOne("SELECT encode(apple_key_enc, 'hex') AS h FROM app.wallet_settings")->h;
+        expect(DB::table('app.wallet_settings')->value('apple_pass_type'))->toBe('pass.test.asem')->and($raw)->not->toContain(bin2hex('PRIVATE KEY'));
+    });
+});

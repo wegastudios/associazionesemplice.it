@@ -9,7 +9,7 @@ const resetPushKeys = () => window.confirm('Rifare le chiavi? I dispositivi dei 
 const saveApp = () => appForm.put('/gestionale/area-soci/app', { preserveScroll: true });
 const walletForm = useForm({ enabled: props.wallet.enabled });
 const saveWallet = () => walletForm.put('/gestionale/area-soci/wallet', { preserveScroll: true });
-const appleForm = useForm({ p12: null, p12_password: '', wwdr: null });
+const appleForm = useForm({ p12: null, p12_password: '', cert: null, key: null, wwdr: null });
 const saveApple = () => appleForm.post('/gestionale/area-soci/wallet/apple', { forceFormData: true, preserveScroll: true, onSuccess: () => appleForm.reset() });
 const googleForm = useForm({ issuer: '', json: null });
 const saveGoogle = () => googleForm.post('/gestionale/area-soci/wallet/google', { forceFormData: true, preserveScroll: true, onSuccess: () => googleForm.reset() });
@@ -44,9 +44,12 @@ const clearWallet = () => window.confirm('Togliere certificati e chiavi? La tess
                 <h3 class="font-semibold">Apple Wallet <span v-if="wallet.apple" class="font-normal text-muted">— caricato: {{ wallet.apple.pass_type }}<template v-if="wallet.apple.expires">, scade il {{ wallet.apple.expires }}</template><template v-if="!wallet.apple.ok"> (scaduto)</template></span></h3>
                 <label class="block space-y-1"><span class="font-semibold">Certificato «Pass Type ID» con chiave (.p12)</span><input type="file" accept=".p12,.pfx" class="field" @input="appleForm.p12 = $event.target.files[0]" /></label>
                 <label class="block max-w-xs space-y-1"><span class="font-semibold">Password del file .p12</span><input v-model="appleForm.p12_password" type="password" autocomplete="off" class="field" /></label>
+                <p class="text-muted">Se il file .p12 non si apre (succede con quelli esportati da «Accesso Portachiavi»), carica invece il certificato e la chiave privata in formato PEM, senza password.</p>
+                <label class="block space-y-1"><span class="font-semibold">Oppure: certificato (.pem o .cer)</span><input type="file" accept=".pem,.cer,.crt" class="field" @input="appleForm.cert = $event.target.files[0]" /></label>
+                <label class="block space-y-1"><span class="font-semibold">Oppure: chiave privata (.pem)</span><input type="file" accept=".pem,.key" class="field" @input="appleForm.key = $event.target.files[0]" /></label>
                 <label class="block space-y-1"><span class="font-semibold">Certificato intermedio Apple WWDR (.cer o .pem)</span><input type="file" accept=".cer,.pem,.crt" class="field" @input="appleForm.wwdr = $event.target.files[0]" /></label>
-                <p v-if="appleForm.errors.p12 || appleForm.errors.wwdr" class="text-danger">{{ appleForm.errors.p12 || appleForm.errors.wwdr }}</p>
-                <button type="submit" class="btn btn-ghost" :disabled="appleForm.processing || !appleForm.p12 || !appleForm.wwdr">Carica Apple</button>
+                <p v-if="appleForm.errors.p12 || appleForm.errors.cert || appleForm.errors.key || appleForm.errors.wwdr" class="text-danger">{{ appleForm.errors.p12 || appleForm.errors.cert || appleForm.errors.key || appleForm.errors.wwdr }}</p>
+                <button type="submit" class="btn btn-ghost" :disabled="appleForm.processing || !(appleForm.p12 || (appleForm.cert && appleForm.key)) || !appleForm.wwdr">Carica Apple</button>
             </form>
             <form class="space-y-3 border-t border-line pt-3" novalidate @submit.prevent="saveGoogle">
                 <h3 class="font-semibold">Google Wallet <span v-if="wallet.google" class="font-normal text-muted">— caricato: {{ wallet.google.email }}</span></h3>
