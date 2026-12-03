@@ -98,11 +98,11 @@ final class AssemblyRules
     /**
      * Si può registrare questa delega? Restituisce il motivo del rifiuto, vuoto se va bene.
      *
-     * @param  list<int>  $delegatorsOfDelegate  chi ha già delegato lo stesso socio
-     * @param  list<int>  $delegators  chi ha già delegato qualcuno (compreso chi sta delegando)
-     * @param  list<int>  $delegates  chi ha già ricevuto una delega
+     * @param  list<int|string>  $delegatorsOfDelegate  chi ha già delegato lo stesso socio
+     * @param  list<int|string>  $delegators  chi ha già delegato qualcuno (compreso chi sta delegando)
+     * @param  list<int|string>  $delegates  chi ha già ricevuto una delega
      */
-    public static function proxyRefusal(int $delegator, int $delegate, bool $delegatorEligible, bool $delegateEligible, array $delegatorsOfDelegate, array $delegators, array $delegates, int $max, bool $memberView = false): string
+    public static function proxyRefusal(int|string $delegator, int|string $delegate, bool $delegatorEligible, bool $delegateEligible, array $delegatorsOfDelegate, array $delegators, array $delegates, int $max, bool $memberView = false): string
     {
         // Dal lato soci non si dice com'è messo l'altro socio (iscritto, già delegante, già al massimo).
         $neutral = 'Non puoi scegliere questo socio come delegato: scegline un altro.';
