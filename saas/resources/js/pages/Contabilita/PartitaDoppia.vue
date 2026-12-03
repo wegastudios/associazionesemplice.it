@@ -225,7 +225,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
-                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: una bozza da confermare con il commercialista, che controlla voci e conti. <template v-if="statementsFrozen">Anno fiscale chiuso: Mod. A e B sono quelli salvati alla chiusura e non cambiano più; per correggerli si riapre l’anno (solo l’ultimo chiuso).</template><template v-else>Alla chiusura dell’anno fiscale si salvano così come sono.</template> Il Mod. C (relazione di missione) non è qui.</p>
+                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: una bozza da confermare con il commercialista, che controlla voci e conti. <template v-if="statementsFrozen">Anno fiscale chiuso: Mod. A e B sono quelli salvati alla chiusura e non cambiano più; per correggerli si riapre l’anno (solo l’ultimo chiuso).</template><template v-else>Alla chiusura dell’anno fiscale si salvano così come sono.</template> Il risultato degli anni prima resta in «avanzo/disavanzo d’esercizi precedenti da destinare» finché non registri la delibera dell’assemblea con una scrittura libera (per esempio verso le riserve di avanzi). Il Mod. C (relazione di missione) non è qui.</p>
                 </div>
             </section>
 
