@@ -13,6 +13,13 @@ beforeEach(function (): void {
     config(['saas.site.enabled' => true, 'saas.members_domain' => 'associazionesemplice.it']);
     $this->alfa = $this->createOrg('Circolo Alfa');
     app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['site' => ['sites' => 3]], null, null, 'media');
+        }
+    });
     $this->orgContext()->enter($this->alfa->id);
     $this->site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-segnala');
     app(PublishService::class)->publish(Site::query()->findOrFail($this->site->id), 'Circolo Alfa');
