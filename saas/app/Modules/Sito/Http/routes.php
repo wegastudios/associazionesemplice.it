@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Sito\Http\Controllers\PublicSiteController;
 use App\Modules\Sito\Http\Controllers\SitesController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,3 +20,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
     Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
+
+// Il sito pubblicato, sulla radice del sottodominio (solo GET, senza sessione). Va registrato per ultimo: /area, i webhook e /dona
+// restano delle loro rotte. I prefissi riservati non sono mai di un sito.
+$domain = config('saas.members_domain');
+Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
+    ->where(['site' => '[a-z0-9-]{3,63}', 'path' => '(?!(?:area|_assets|gestionale|saas|up|accesso|dona|conferma-password|livewire|build|storage|api|webhook)(?:/|$))[a-z0-9._/-]+'])
+    ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');

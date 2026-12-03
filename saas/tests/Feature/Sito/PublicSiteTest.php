@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Sito\Contracts\SiteModeration;
+use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Services\PublishService;
+use App\Modules\Sito\Services\SiteEditor;
+use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Spec\Profile;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+
+// Il sito pubblicato sul sottodominio: servizio, sospensione, rotte esistenti intatte.
+beforeEach(function (): void {
+    config(['saas.site.enabled' => true, 'saas.members_domain' => 'associazionesemplice.it']);
+    Cache::flush();
+    $this->alfa = $this->createOrg('Circolo Alfa');
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['site' => ['sites' => 3]], null, null, 'media');
+        }
+    });
+    $this->orgContext()->enter($this->alfa->id);
+    $this->site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-pubblico');
+    $this->host = 'http://alfa-pubblico.associazionesemplice.it';
+});
+
+it('non serve nulla finché il sito non è pubblicato', function (): void {
+    $this->get($this->host.'/')->assertNotFound();
+});
+
+it('serve home, pagine e stili del sito pubblicato; il resto è 404', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+
+    $home = $this->get($this->host.'/')->assertOk();
+    expect($home->headers->get('Content-Type'))->toContain('text/html')
+        ->and($home->headers->get('Set-Cookie'))->toBeNull()
+        ->and($home->getContent())->toContain('Circolo Alfa');
+    $this->get($this->host.'/assets/theme.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=UTF-8');
+    $this->get($this->host.'/non-esiste')->assertNotFound();
+    $this->get($this->host.'/assets/../../.env')->assertNotFound();
+    $this->get('http://altro-nome.associazionesemplice.it/')->assertNotFound();
+});
+
+it('la modifica della bozza non si vede finché non si pubblica di nuovo', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    app(SiteEditor::class)->setText($this->site, 'Circolo Alfa', 'home', 'chi-siamo', 'title', 'Titolo segreto in bozza');
+
+    expect($this->get($this->host.'/')->getContent())->not->toContain('Titolo segreto in bozza');
+
+    app(PublishService::class)->publish(Site::query()->findOrFail($this->site->id), 'Circolo Alfa');
+    expect($this->get($this->host.'/')->getContent())->toContain('Titolo segreto in bozza');
+});
+
+it('ritirato o sospeso non si vede più; la sospensione si toglie e torna', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    $mod = app(SiteModeration::class);
+
+    $mod->suspend($this->alfa->id, $this->site->id, 'Contenuto non conforme');
+    $this->get($this->host.'/')->assertStatus(503)->assertHeader('Cache-Control', 'no-store, private');
+    $mod->resume($this->alfa->id, $this->site->id);
+    $this->get($this->host.'/')->assertOk();
+
+    app(PublishService::class)->unpublish(Site::query()->findOrFail($this->site->id));
+    $this->get($this->host.'/')->assertNotFound();
+});
+
+it('senza il pacchetto del sito non risponde', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, [], null, null, 'media');
+        }
+    });
+
+    $this->get($this->host.'/')->assertNotFound();
+});
+
+it('le rotte esistenti sullo stesso sottodominio non sono catturate dal sito', function (): void {
+    $routes = Route::getRoutes();
+    foreach ([['GET', '/area'], ['GET', '/area/accesso'], ['POST', '/area/webhook/stripe'], ['GET', '/dona/qualcosa'], ['POST', '/dona/qualcosa']] as [$method, $uri]) {
+        $route = $routes->match(Request::create('http://alfa-pubblico.associazionesemplice.it'.$uri, $method));
+        expect($route->getName())->not->toBe('site.public', "$method $uri");
+    }
+    expect($routes->match(Request::create('http://alfa-pubblico.associazionesemplice.it/chi-siamo', 'GET'))->getName())->toBe('site.public');
+});
