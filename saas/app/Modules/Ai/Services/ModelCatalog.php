@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Ai\Services;
 
 use App\Modules\Ai\Vendors\Providers;
+use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
@@ -15,6 +16,8 @@ use RuntimeException;
  */
 final class ModelCatalog
 {
+    public function __construct(private readonly OrgContext $context) {}
+
     /** @return list<string> */
     public static function recommended(string $provider): array
     {
@@ -81,6 +84,9 @@ final class ModelCatalog
 
     private function key(string $provider, string $apiKey): string
     {
-        return 'ai:models:'.$provider.':'.hash('sha256', $apiKey);
+        // Per associazione e per chiave, senza mai mettere nella cache condivisa un hash nudo del segreto.
+        $appKey = config('app.key');
+
+        return 'ai:models:'.$this->context->require()->id.':'.$provider.':'.hash_hmac('sha256', $apiKey, is_string($appKey) ? $appKey : '');
     }
 }

@@ -56,6 +56,7 @@ it('ogni fornitore legge il proprio elenco, filtra i modelli non adatti e toglie
             ['name' => 'models/embedding-001', 'supportedGenerationMethods' => ['embedContent']],
         ]]),
     ]);
+    $this->orgContext()->enter($this->alfa->id);
     $catalog = app(ModelCatalog::class);
 
     expect($catalog->refresh('openai', 'k'))->toBe(['gpt-5'])
@@ -71,6 +72,7 @@ it('ogni fornitore legge il proprio elenco, filtra i modelli non adatti e toglie
 });
 
 it('se la chiamata fallisce o il formato cambia non si ferma nulla e si tiene quello che c\'era', function (): void {
+    $this->orgContext()->enter($this->alfa->id);
     $catalog = app(ModelCatalog::class);
     Http::fake(['api.openai.com/*' => Http::sequence()
         ->push(['data' => [['id' => 'gpt-5']]])
