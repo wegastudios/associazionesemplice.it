@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Portale\Usage;
 
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\RechargeUsage;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
+use App\Modules\Portale\Contracts\Recharges;
 use App\Modules\Portale\Jwt\EdDsaJwt;
 use App\Modules\Portale\PortalConfig;
 use App\Modules\Soci\Contracts\Members;
@@ -29,9 +31,26 @@ final readonly class UsageReport
         private Factory $http,
         private Members $members,
         private EInvoiceUsage $einvoices,
+        private Recharges $rechargeLines,
     ) {}
 
-    /** @return list<array{org_id: string, ref: string, members: int, operators: int, einvoices_year: int}> */
+    /** @return list<array{line_id: string, for: string, used: int, left: int}> */
+    private function recharges(string $orgId): array
+    {
+        $out = [];
+        foreach (app()->tagged(RechargeUsage::TAG) as $usage) {
+            if (! $usage instanceof RechargeUsage) {
+                continue;
+            }
+            foreach ($this->rechargeLines->allocate($orgId, $usage->for(), $usage->usedOverQuota($orgId)) as $r) {
+                $out[] = ['line_id' => $r['id'], 'for' => $usage->for(), 'used' => $r['used'], 'left' => $r['left']];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{org_id: string, ref: string, members: int, operators: int, einvoices_year: int, recharges: list<array{line_id: string, for: string, used: int, left: int}>}> */
     public function collect(): array
     {
         $orgs = $this->db->connection('pgsql')->table('core.orgs')
@@ -51,6 +70,8 @@ final readonly class UsageReport
                 'operators' => $this->db->connection('pgsql')->table('core.org_users')->where('org_id', $org->id)->count(),
                 // Fatture elettroniche inviate nell'anno solare (le scartate non contano): dal modulo Fatturazione.
                 'einvoices_year' => $this->einvoices->sentThisYear($org->id),
+                // Ricariche (contratto v3): per riga, usate e rimaste; dai moduli che le consumano (RechargeUsage).
+                'recharges' => $this->recharges($org->id),
             ];
         }
 
