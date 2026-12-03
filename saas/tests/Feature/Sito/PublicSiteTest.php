@@ -105,3 +105,25 @@ it('serve privacy e sitemap con l\'indirizzo del sito', function (): void {
     $map = $this->get($this->host.'/sitemap.xml')->assertOk();
     expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy/');
 });
+
+it('le risposte del sito portano le intestazioni di sicurezza strette, anche dopo il middleware di Core', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+
+    foreach (['/', '/assets/site.css', '/privacy/'] as $path) {
+        $r = $this->get($this->host.$path)->assertOk();
+        expect($r->headers->get('Content-Security-Policy'))->toContain("script-src 'none'")->toContain("frame-ancestors 'none'")->toContain("form-action 'none'")->toContain("base-uri 'none'")
+            ->and($r->headers->get('X-Frame-Options'))->toBe('DENY')
+            ->and($r->headers->get('Referrer-Policy'))->toBe('strict-origin-when-cross-origin')
+            ->and($r->headers->get('X-Content-Type-Options'))->toBe('nosniff');
+    }
+    app(SiteModeration::class)->suspend($this->alfa->id, $this->site->id, 'Prova');
+    $r = $this->get($this->host.'/')->assertStatus(503);
+    expect($r->headers->get('X-Content-Type-Options'))->toBe('nosniff')->and($r->headers->get('Content-Security-Policy'))->toContain("script-src 'none'");
+});
+
+it('con l\'interruttore del sito spento anche un sito già pubblicato risponde 404', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    config(['saas.site.enabled' => false]);
+
+    $this->get($this->host.'/')->assertNotFound();
+});
