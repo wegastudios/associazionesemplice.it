@@ -58,6 +58,7 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
             ->and(fn () => $reg->add('Nuovo', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2027-02-01'))->toThrow(LedgerError::class, 'collega la spesa')
             ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2019-02-01', 2000))->toThrow(LedgerError::class, 'superare il costo')
             ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, 'RG.A.R1', null, 1000, '2019-02-01'))->toThrow(LedgerError::class, 'conto di costo')
+            ->and(fn () => $reg->add('Vecchio', 'furniture', 1200, true, ChartRules::DEPRECIATION, null, 1000, '2019-02-01', 0, 'a_caso'))->toThrow(LedgerError::class, 'piano di ammortamento')
             ->and($reg->linkable(2027))->toBe([]);
 
         $journal = $de->journal(2027);

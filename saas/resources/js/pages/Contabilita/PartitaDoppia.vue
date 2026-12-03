@@ -50,7 +50,7 @@ const voidEntry = (e) => {
 const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
 const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
 const costAccounts = computed(() => props.chart.filter((a) => a.nature === 'cost'));
-const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
+const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, method: 'straight', cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
 const pickKind = () => {
     assetForm.rate = props.assetKinds[assetForm.kind]?.rate.replace('%', '') ?? '';
 };
@@ -289,6 +289,8 @@ const print = () => window.print();
                             <select v-model="assetForm.kind" :class="field" class="max-w-72" @change="pickKind"><option v-for="(k, key) in assetKinds" :key="key" :value="key">{{ k.label }} ({{ k.rate }})</option></select></label>
                         <label class="space-y-1 text-sm"><span class="block font-semibold">Aliquota %</span><input v-model="assetForm.rate" type="text" inputmode="decimal" required :class="field" class="max-w-24" /></label>
                         <label class="flex items-center gap-2 text-sm"><input v-model="assetForm.half_first" type="checkbox" /> Metà quota il primo anno</label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Piano di ammortamento</span>
+                            <select v-model="assetForm.method" :class="field" class="max-w-72"><option value="straight">Quote costanti (aliquota sul costo)</option><option value="declining">Quote decrescenti (aliquota sul residuo, da verificare con il commercialista)</option></select></label>
                         <label class="space-y-1 text-sm"><span class="block font-semibold">Conto degli ammortamenti</span>
                             <select v-model="assetForm.cost_code" :class="field" class="max-w-80"><option v-for="a in costAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select></label>
                     </div>

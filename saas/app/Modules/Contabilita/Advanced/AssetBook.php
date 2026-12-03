@@ -22,7 +22,7 @@ use Illuminate\Database\DatabaseManager;
  * @phpstan-import-type Entry from DoubleEntry
  * @phpstan-import-type Line from DoubleEntry
  *
- * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null}
+ * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, method: string, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null}
  */
 final readonly class AssetBook
 {
@@ -57,6 +57,7 @@ final readonly class AssetBook
                 'cost_code' => is_string($r->cost_code ?? null) ? $r->cost_code : ChartRules::DEPRECIATION,
                 'cost' => is_numeric($r->cost_cents ?? null) ? (int) $r->cost_cents : 0, 'prior' => is_numeric($r->prior_cents ?? null) ? (int) $r->prior_cents : 0,
                 'acquired_on' => $acquired, 'rate_bp' => is_numeric($r->rate_bp ?? null) ? (int) $r->rate_bp : 0, 'half_first' => (bool) ($r->half_first ?? true),
+                'method' => ($r->method ?? null) === AssetRules::DECLINING ? AssetRules::DECLINING : AssetRules::STRAIGHT,
                 'tx_id' => is_string($r->tx_id ?? null) ? $r->tx_id : null, 'disposed_on' => $disposed,
                 'acquired_year' => self::yearOf($acquired, $years), 'disposed_year' => $disposed === null ? null : self::yearOf($disposed, $years),
             ];
@@ -87,7 +88,7 @@ final readonly class AssetBook
     public function position(array $a, int $year): array
     {
         // Prima del primo anno fiscale vale l'ammortamento già fatto (prior).
-        $schedule = AssetRules::schedule($a['cost'], $a['prior'], $a['rate_bp'], $a['half_first'], $a['acquired_year'], $a['disposed_year'], $this->firstYear(), $year);
+        $schedule = AssetRules::schedule($a['cost'], $a['prior'], $a['rate_bp'], $a['half_first'], $a['acquired_year'], $a['disposed_year'], $this->firstYear(), $year, $a['method']);
         $fund = $a['prior'];
         foreach ($schedule as $q) {
             $fund += $q;
