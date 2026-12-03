@@ -123,7 +123,7 @@ it('il riepilogo si scarica in CSV', function (): void {
     $id = newContract($this);
     $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/compensi', ['contract_id' => $id, 'paid_on' => '2026-03-31', 'amount' => '400'])->assertRedirect();
     $r = $this->actingAs($this->anna)->get('/gestionale/sport/lavoro/riepilogo.csv?anno=2026')->assertOk();
-    expect($r->streamedContent() ?: $r->getContent())->toContain('Coach Carlo')->toContain('400,00');
+    expect($r->getContent())->toContain('Coach Carlo')->toContain('400,00');
 });
 
 it('i dati di un\'associazione non si vedono nell\'altra', function (): void {
