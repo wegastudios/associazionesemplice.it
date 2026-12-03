@@ -9,6 +9,7 @@ const conf = useForm({ provider: props.settings.provider ?? props.providers[0]?.
 const fields = computed(() => props.providers.find((p) => p.id === conf.provider)?.fields ?? {});
 const save = () => conf.post('/gestionale/comunicazioni/newsletter/impostazioni', { onSuccess: () => { conf.keys = {}; } });
 const check = () => router.post('/gestionale/comunicazioni/newsletter/collegamento', {}, { preserveScroll: true });
+const clearKeys = () => { if (window.confirm("Togliere fornitore, lista e chiavi della newsletter? Da noi non resterà nulla: le persone restano nella lista del fornitore.")) { router.delete("/gestionale/comunicazioni/newsletter/impostazioni", { preserveScroll: true }); } };
 const loadLists = () => router.get('/gestionale/comunicazioni/newsletter', { liste: 1 }, { preserveScroll: true });
 
 const pick = useForm({ list: props.settings.list ?? '' });
@@ -48,6 +49,7 @@ const choose = () => pick.post('/gestionale/comunicazioni/newsletter/lista');
             <div class="flex flex-wrap gap-3">
                 <button type="submit" class="btn btn-primary" :disabled="conf.processing">Salva</button>
                 <button type="button" class="btn btn-secondary" :disabled="!settings.provider" @click="check">Prova il collegamento</button>
+                <button v-if="settings.provider" type="button" class="btn btn-secondary text-danger" @click="clearKeys">Togli le chiavi</button>
             </div>
         </form>
 

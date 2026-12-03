@@ -9,6 +9,7 @@ const conf = useForm({ provider: props.settings.provider ?? props.providers[0]?.
 const fields = computed(() => props.providers.find((p) => p.id === conf.provider)?.fields ?? {});
 const save = () => conf.post('/gestionale/comunicazioni/sms/impostazioni', { preserveScroll: true, onSuccess: () => { conf.keys = {}; } });
 const check = () => router.post('/gestionale/comunicazioni/sms/collegamento', {}, { preserveScroll: true });
+const clearKeys = () => { if (window.confirm("Togliere fornitore e chiavi degli SMS? Da noi non resterà nulla; lo storico degli invii resta.")) { router.delete("/gestionale/comunicazioni/sms/impostazioni", { preserveScroll: true }); } };
 
 const form = useForm({ body: '', audience: 'active', ref: '', date: '' });
 const needsActivity = computed(() => form.audience === 'enrolled' || form.audience === 'booked');
@@ -60,6 +61,7 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             <div class="flex flex-wrap gap-3">
                 <button type="submit" class="btn btn-primary" :disabled="conf.processing">Salva</button>
                 <button type="button" class="btn btn-secondary" :disabled="!settings.ready" @click="check">Prova il collegamento</button>
+                <button v-if="settings.provider" type="button" class="btn btn-secondary text-danger" @click="clearKeys">Togli le chiavi</button>
             </div>
         </form>
 

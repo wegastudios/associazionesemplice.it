@@ -14,6 +14,7 @@ use App\Modules\Comunicazioni\Models\NewsletterSync;
 use App\Modules\Comunicazioni\Rules\NewsletterRules;
 use App\Modules\Soci\Contracts\Audiences;
 use App\Modules\Soci\Contracts\ConsentChannel;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -68,7 +69,7 @@ final class NewsletterService
      *
      * @param  array<string, string>  $keys
      */
-    public function saveSettings(string $provider, array $keys): void
+    public function saveSettings(string $provider, #[SensitiveParameter] array $keys): void
     {
         $class = self::PROVIDERS[$provider] ?? throw new BroadcastError('Fornitore di newsletter non valido.');
         $s = CommunicationSettings::query()->first() ?? new CommunicationSettings;
@@ -88,6 +89,22 @@ final class NewsletterService
         }
         $s->save();
         $this->audit->record('newsletter.settings', 'app.communication_settings', $s->id, ['provider' => $provider]); // senza le chiavi
+    }
+
+    /** Toglie fornitore, lista e chiavi della newsletter e lo stato di allineamento (gli indirizzi non restano da noi). */
+    public function clearSettings(): void
+    {
+        $s = CommunicationSettings::query()->first();
+        if ($s === null) {
+            return;
+        }
+        $provider = $s->newsletter_provider;
+        $s->newsletter_provider = null;
+        $s->newsletter_list = null;
+        $s->newsletter_config = null;
+        $s->save();
+        NewsletterSync::query()->delete();
+        $this->audit->record('newsletter.cleared', 'app.communication_settings', $s->id, ['provider' => $provider]); // senza le chiavi
     }
 
     /** Sceglie la lista del fornitore a cui iscrivere. */
