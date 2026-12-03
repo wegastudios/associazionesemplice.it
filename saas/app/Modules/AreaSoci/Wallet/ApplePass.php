@@ -21,7 +21,7 @@ final class ApplePass
      * @param  Cfg  $cfg
      * @param  Card  $card
      */
-    public static function build(array $cfg, array $card): string
+    public static function build(#[SensitiveParameter] array $cfg, array $card): string
     {
         if (! WalletCredentials::supported()) {
             throw new InvalidArgumentException('Questo server non può creare le tessere per Apple Wallet (servono le estensioni zip e openssl di PHP).');
