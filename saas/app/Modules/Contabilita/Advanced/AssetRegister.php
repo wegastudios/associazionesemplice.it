@@ -55,7 +55,7 @@ final readonly class AssetRegister
     /**
      * I beni con quota dell'anno, fondo a fine anno e residuo.
      *
-     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, method: string, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
+     * @return list<array{id: string, name: string, kind: string, account: string, cost: int, rate_bp: int, half_first: bool, method: string, donated: bool, acquired_on: string, disposed_on: string|null, linked: bool, quota: int, fund: int, residual: int}>
      */
     public function register(int $year): array
     {
@@ -65,7 +65,7 @@ final readonly class AssetRegister
                 continue;
             }
             $p = $this->book->position($a, $year);
-            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'], 'method' => $a['method'],
+            $out[] = ['id' => $a['id'], 'name' => $a['name'], 'kind' => $a['kind'], 'account' => $a['account'], 'cost' => $a['cost'], 'rate_bp' => $a['rate_bp'], 'half_first' => $a['half_first'], 'method' => $a['method'], 'donated' => $a['donated'],
                 'acquired_on' => $a['acquired_on'], 'disposed_on' => $a['disposed_on'], 'linked' => $a['tx_id'] !== null] + $p;
         }
 
@@ -101,7 +101,7 @@ final readonly class AssetRegister
      *
      * @throws LedgerError
      */
-    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0, string $method = AssetRules::STRAIGHT): string
+    public function add(string $name, string $kind, int $rateBp, bool $halfFirst, string $costCode, ?string $txId, int $cost = 0, string $acquiredOn = '', int $prior = 0, string $method = AssetRules::STRAIGHT, bool $donated = false): string
     {
         $name = trim($name);
         $k = AssetRules::kind($kind) ?? throw new LedgerError('Scegli il tipo di bene.');
@@ -133,13 +133,26 @@ final readonly class AssetRegister
             if ($cost <= $this->smallThreshold()) {
                 throw new LedgerError('Bene di piccolo valore (fino a '.Money::format($this->smallThreshold()).'): il costo va tutto nell\'anno e non nel registro. La soglia si cambia nel registro dei cespiti.');
             }
+        } elseif ($donated) {
+            // Ricevuto in dono da quando si usa il gestionale: niente spesa, entra al valore normale con il provento in A.R4.
+            $first = $c->table('app.fiscal_years')->min('starts_on');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $acquiredOn) !== 1 || strtotime($acquiredOn) === false) {
+                throw new LedgerError('Scrivi la data in cui avete ricevuto il bene.');
+            }
+            if (! is_string($first) || $acquiredOn < substr($first, 0, 10)) {
+                throw new LedgerError('Un bene ricevuto in dono prima di usare il gestionale si scrive come bene di prima, con l\'ammortamento già fatto.');
+            }
+            if ($cost <= 0) {
+                throw new LedgerError('Scrivi il valore normale del bene.');
+            }
+            $prior = 0;
         } else {
             $first = $c->table('app.fiscal_years')->min('starts_on');
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $acquiredOn) !== 1 || strtotime($acquiredOn) === false) {
                 throw new LedgerError('Scrivi la data d\'acquisto.');
             }
             if (is_string($first) && $acquiredOn >= substr($first, 0, 10)) {
-                throw new LedgerError('Per un bene comprato da quando usi il gestionale collega la spesa della prima nota.');
+                throw new LedgerError('Per un bene comprato da quando usi il gestionale collega la spesa della prima nota; se l\'avete ricevuto in dono, scegli «ricevuto in dono».');
             }
             if ($cost <= 0) {
                 throw new LedgerError('Scrivi il costo del bene.');
@@ -151,7 +164,7 @@ final readonly class AssetRegister
         $this->assertOpenFrom(max($this->book->yearFor($acquiredOn), $this->book->firstYear()));
         $id = (string) Str::uuid();
         $c->table('app.gl_assets')->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'name' => $name, 'kind' => $kind, 'account' => $k['account'], 'cost_code' => $costCode,
-            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'method' => $method, 'tx_id' => $txId]);
+            'cost_cents' => $cost, 'prior_cents' => $prior, 'acquired_on' => $acquiredOn, 'rate_bp' => $rateBp, 'half_first' => $halfFirst, 'method' => $method, 'donated' => $donated && $txId === null, 'tx_id' => $txId]);
         $this->audit->record('double_entry.asset_added', 'app.gl_assets', null, ['id' => $id]);
 
         return $id;
