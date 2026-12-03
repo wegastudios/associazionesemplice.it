@@ -53,7 +53,7 @@ final readonly class PublicSiteController
         if (! $this->entitlements->for($orgId)->has(Package::Site)) {
             abort(404);
         }
-        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName));
+        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, self::baseUrl($site)));
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
             abort(404);
@@ -65,6 +65,14 @@ final readonly class PublicSiteController
             'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /** L'indirizzo pubblico del sito, per sitemap e canonical. */
+    private static function baseUrl(string $subdomain): string
+    {
+        $domain = config('saas.members_domain');
+
+        return 'https://'.$subdomain.'.'.(is_string($domain) && $domain !== '' ? $domain : 'associazionesemplice.it');
     }
 
     /** «» → index.html, «chi-siamo» e «chi-siamo/» → chi-siamo/index.html, «assets/site.css» resta com'è. */
@@ -79,7 +87,7 @@ final readonly class PublicSiteController
     }
 
     /** @return array<string, string>|null null se il sito non è in linea */
-    private function files(string $siteId, string $orgId, string $orgName): ?array
+    private function files(string $siteId, string $orgId, string $orgName, string $baseUrl): ?array
     {
         $site = Site::query()->find($siteId);
         if ($site === null || $site->status !== 'published' || $site->published_version_id === null) {
@@ -88,10 +96,10 @@ final readonly class PublicSiteController
         $versionId = $site->published_version_id;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId, self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName): array {
+        return Cache::remember('site-files:'.$versionId, self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
-            return (new SiteGenerator)->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
     }
 }

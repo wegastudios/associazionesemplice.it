@@ -96,3 +96,12 @@ it('le rotte esistenti sullo stesso sottodominio non sono catturate dal sito', f
     }
     expect($routes->match(Request::create('http://alfa-pubblico.associazionesemplice.it/chi-siamo', 'GET'))->getName())->toBe('site.public');
 });
+
+it('serve privacy e sitemap con l\'indirizzo del sito', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+
+    $this->get($this->host.'/privacy/')->assertOk();
+    $this->get($this->host.'/privacy')->assertOk();
+    $map = $this->get($this->host.'/sitemap.xml')->assertOk();
+    expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy/');
+});

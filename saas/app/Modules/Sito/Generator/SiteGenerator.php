@@ -21,8 +21,11 @@ use InvalidArgumentException;
  */
 final class SiteGenerator
 {
-    /** @param  (Closure(string): string)|null  $imageUrl  indirizzo di un'immagine caricata, dato il suo identificativo */
-    public function __construct(private readonly ?Closure $imageUrl = null) {}
+    /**
+     * @param  (Closure(string): string)|null  $imageUrl  indirizzo di un'immagine caricata, dato il suo identificativo
+     * @param  string|null  $baseUrl  indirizzo pubblico del sito (https://nome.dominio): se c'è, si aggiungono sitemap, canonical e anteprime social
+     */
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -63,7 +66,82 @@ final class SiteGenerator
             $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
         }
 
+        // Privacy e note legali: sempre presenti, compilate con i dati dell'ente (saas/docs/SITI.md §5).
+        $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity);
+        if ($this->baseUrl !== null) {
+            $files['sitemap.xml'] = $this->sitemap(array_keys($files));
+        }
+
         return $files;
+    }
+
+    /**
+     * @param  list<string>  $paths  percorsi dei file generati
+     */
+    private function sitemap(array $paths): string
+    {
+        $urls = [];
+        foreach ($paths as $path) {
+            if (! str_ends_with($path, 'index.html')) {
+                continue;
+            }
+            $dir = substr($path, 0, -strlen('index.html'));
+            $urls[] = '<url><loc>'.self::e(rtrim((string) $this->baseUrl, '/').'/'.$dir).'</loc></url>';
+        }
+
+        return '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.implode('', $urls).'</urlset>'."\n";
+    }
+
+    /** Canonical e anteprime per i social, solo se si conosce l'indirizzo pubblico. */
+    private function seo(string $path, string $title, string $description, string $type = 'website'): string
+    {
+        if ($this->baseUrl === null) {
+            return '';
+        }
+        $url = self::e(rtrim($this->baseUrl, '/').$path);
+
+        return '<link rel="canonical" href="'.$url.'"><meta property="og:type" content="'.$type.'"><meta property="og:title" content="'.self::e($title).'">'
+            .'<meta property="og:description" content="'.self::e($description).'"><meta property="og:url" content="'.$url.'"><meta name="twitter:card" content="summary">';
+    }
+
+    /** Dati strutturati dell'associazione, sulla home. */
+    private function organization(SiteIdentity $i): string
+    {
+        if ($this->baseUrl === null) {
+            return '';
+        }
+        $data = ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => $i->name, 'url' => rtrim($this->baseUrl, '/').'/'];
+        if ($i->email !== null && $i->email !== '') {
+            $data['email'] = $i->email;
+        }
+        if ($i->phone !== null && $i->phone !== '') {
+            $data['telephone'] = $i->phone;
+        }
+        if ($i->address !== null && $i->address !== '') {
+            $data['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $i->address];
+        }
+
+        return self::jsonLd($data);
+    }
+
+    /**
+     * @param  array<mixed>  $site
+     * @param  array<mixed>|null  $action
+     * @param  list<array{slug: string, title: string}>  $nav
+     */
+    private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i): string
+    {
+        $contact = array_values(array_filter([$i->email !== null && $i->email !== '' ? 'email '.$i->email : null, $i->phone !== null && $i->phone !== '' ? 'telefono '.$i->phone : null]));
+        $owner = self::e($i->name).($i->address !== null && $i->address !== '' ? ', '.self::e($i->address) : '').($i->taxCode !== null && $i->taxCode !== '' ? ', codice fiscale '.self::e($i->taxCode) : '');
+        $body = '<article class="section"><div class="wrap"><h1>Privacy e note legali</h1>'
+            .'<h2>Chi gestisce il sito</h2><p>'.$owner.'.</p>'
+            .'<h2>Cosa raccoglie questo sito</h2><p>Questo sito non usa cookie, non ti profila e non carica script o servizi di altri. Non ha moduli che raccolgono i tuoi dati: se vuoi metterti in contatto usi i recapiti indicati, e i dati che ci invii (per esempio il tuo indirizzo email) li usiamo solo per risponderti.</p>'
+            .'<p>Il server che ospita il sito registra per brevi periodi i dati tecnici di ogni visita (indirizzo di rete, pagina richiesta, data e ora), necessari alla sicurezza e al funzionamento del servizio.</p>'
+            .'<h2>I tuoi diritti</h2><p>Puoi chiedere di accedere ai dati che ti riguardano, correggerli, cancellarli o limitarne l\'uso, e opporti al trattamento (artt. 15-22 del Regolamento UE 2016/679)'
+            .($contact !== [] ? ': scrivi o chiama a '.self::e(implode(', ', $contact)) : '').'. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>'
+            .'</div></article>';
+
+        return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy/', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
 
     /**
@@ -92,7 +170,7 @@ final class SiteGenerator
             $ld['location'] = ['@type' => 'Place', 'name' => $e->place];
         }
 
-        return $this->shell($e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, '../../', '', $body, $site, $action, $nav, $identity, self::jsonLd($ld));
+        return $this->shell($e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, '../../', '', $body, $site, $action, $nav, $identity, self::jsonLd($ld).$this->seo('/eventi/'.self::slugFor($e->name, $e->id).'/', $e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, 'article'));
     }
 
     /**
@@ -109,7 +187,7 @@ final class SiteGenerator
             .($c->posterUrl !== null ? '<img src="'.self::e($c->posterUrl).'" alt="Locandina: '.self::e($c->name).'">' : '')
             .'</div></article>';
 
-        return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity);
+        return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity, $this->seo('/corsi/'.self::slugFor($c->name, $c->id).'/', $c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, 'article'));
     }
 
     /**
@@ -130,7 +208,7 @@ final class SiteGenerator
             $body .= $this->section($section, $content, $identity);
         }
 
-        return $this->shell($fullTitle, $description, $slug === 'home' ? '' : '../', $slug, $body, $site, $action, $nav, $identity);
+        return $this->shell($fullTitle, $description, $slug === 'home' ? '' : '../', $slug, $body, $site, $action, $nav, $identity, $this->seo(self::pageHref($slug), $fullTitle, $description).($slug === 'home' ? $this->organization($identity) : ''));
     }
 
     /**
@@ -393,6 +471,8 @@ final class SiteGenerator
         if ($i->phone !== null && $i->phone !== '') {
             $rows[] = '<p>Tel. '.self::e($i->phone).'</p>';
         }
+
+        $rows[] = '<p><a href="/privacy/">Privacy e note legali</a></p>';
 
         return '<footer class="site-footer"><div class="wrap">'.implode('', $rows).'</div></footer>';
     }
