@@ -45,6 +45,9 @@ enum Feature: string
     case AiByok = 'ai_byok';
     // Domande sui dati in linguaggio naturale con l'AI (3/12/2026, docs/AI.md): solo metriche predefinite, solo numeri aggregati.
     case AiQuestions = 'ai_questions';
+    // App dei soci: area soci installabile sul telefono (PWA) e notifiche push (decisione del titolare del 3/12/2026: add-on a sé,
+    // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
+    case MemberApp = 'member_app';
 
     public function label(): string
     {
@@ -70,6 +73,7 @@ enum Feature: string
             self::Site => 'Sito dell\'associazione',
             self::AiByok => 'AI con la propria chiave',
             self::AiQuestions => 'Domande sui dati con l\'AI',
+            self::MemberApp => 'App dei soci: installazione sul telefono e notifiche',
         };
     }
 
@@ -100,6 +104,7 @@ enum Feature: string
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
             self::AiByok, self::AiQuestions => Package::AiByok,
+            self::MemberApp => Package::MemberApp,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
             self::DoubleEntry => Package::AdvancedAccounting,

@@ -19,6 +19,7 @@ final class AddOnDataNotice extends Notification
         'einvoice' => 'Fattura elettronica', 'communications' => 'Comunicazioni', 'association_life' => 'Vita associativa',
         'sport' => 'Sport', 'treasury' => 'Tesoreria', 'fiscal' => 'Fiscale', 'advanced_accounting' => 'Contabilità avanzata',
         'ai_byok' => 'AI con la propria chiave',
+        'member_app' => 'App dei soci',
     ];
 
     public function __construct(
