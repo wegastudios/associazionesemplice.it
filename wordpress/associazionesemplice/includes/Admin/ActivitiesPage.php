@@ -804,7 +804,7 @@ final class ActivitiesPage {
 
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo · anno delle attività ' . esc_html( $activity['social_year'] ) . '</h2><table class="asem-kv">'
 			. '<tr><td>Dovuto finora</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassato</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table></div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table>' . self::to_collect_details( self::course_debtors( $statuses ), 'Mesi' ) . '</div>', Html::allowed() );
 
 		$enrolled_ids = array();
 		foreach ( $statuses as $s ) {
@@ -1009,21 +1009,75 @@ final class ActivitiesPage {
 		$sessions = Plugin::activities()->sessions( $id );
 		$due      = 0;
 		$paid     = 0;
+		$debtors  = array();
 		foreach ( $sessions as $s ) {
 			if ( ! empty( $s['cancelled_at'] ) ) {
 				continue;
 			}
 			foreach ( Plugin::activities()->bookings_for_session( (int) $s['id'] ) as $b ) {
 				if ( $b['active'] ) {
-					$due  += (int) $b['fee_due_cents'];
-					$paid += min( $b['paid'], (int) $b['fee_due_cents'] );
+					$fee   = (int) $b['fee_due_cents'];
+					$due  += $fee;
+					$paid += min( $b['paid'], $fee );
+					if ( $b['paid'] < $fee ) { // chi deve ancora, per il dettaglio sotto il riepilogo
+						$pid             = (int) $b['person_id'];
+						$debtors[ $pid ] = $debtors[ $pid ] ?? array( 'person_id' => $pid, 'name' => trim( $b['last_name'] . ' ' . $b['first_name'] ), 'what' => array(), 'cents' => 0 );
+						$debtors[ $pid ]['what'][] = Ui::date( (string) $s['session_date'] );
+						$debtors[ $pid ]['cents'] += $fee - max( 0, (int) $b['paid'] );
+					}
 				}
 			}
 		}
+		usort( $debtors, function ( $a, $b ) {
+			return strcasecmp( $a['name'], $b['name'] );
+		} );
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo</h2><table class="asem-kv">'
 			. '<tr><td>Date</td><td>' . count( $sessions ) . '</td></tr><tr><td>Partecipanti (persone distinte)</td><td>' . (int) Plugin::activities()->active_participants( $id ) . '</td></tr>'
 			. '<tr><td>Contributi dovuti dalle prenotazioni</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassati</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table></div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table>' . self::to_collect_details( $debtors, 'Date' ) . '</div>', Html::allowed() );
+	}
+
+	/**
+	 * Chi deve ancora pagare in un corso: per ogni iscritto con il saldo a debito, i mesi non saldati e quanto manca (la stessa somma di «Ancora da incassare»).
+	 *
+	 * @param array[] $statuses righe di status_for_activity()
+	 * @return array[] person_id, name, what (mesi), cents
+	 */
+	public static function course_debtors( array $statuses ): array {
+		$out = array();
+		foreach ( $statuses as $s ) {
+			$cents = max( 0, -(int) $s['summary']['balance'] );
+			if ( $cents <= 0 ) {
+				continue;
+			}
+			$e     = $s['enrollment'];
+			$out[] = array(
+				'person_id' => (int) $e['person_id'],
+				'name'      => trim( $e['last_name'] . ' ' . $e['first_name'] ),
+				'what'      => array_map( function ( $m ) {
+					return Ui::month( (string) $m['month'] );
+				}, (array) ( $s['summary']['unpaid_months'] ?? array() ) ),
+				'cents'     => $cents,
+			);
+		}
+		usort( $out, function ( $a, $b ) {
+			return strcasecmp( $a['name'], $b['name'] );
+		} );
+		return $out;
+	}
+
+	/** Il dettaglio di «Ancora da incassare» nel riepilogo: chi, per cosa (mesi o date) e quanto, con il link alla scheda. Vuoto se non manca niente. */
+	public static function to_collect_details( array $debtors, string $what_label ): string {
+		if ( ! $debtors ) {
+			return '';
+		}
+		$rows = '';
+		foreach ( $debtors as $d ) {
+			$rows .= '<tr><td><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $d['person_id'] ) ) ) . '">' . esc_html( '' !== $d['name'] ? $d['name'] : '#' . $d['person_id'] ) . '</a></td>'
+				. '<td>' . esc_html( $d['what'] ? implode( ', ', $d['what'] ) : '—' ) . '</td><td>' . Ui::money( (int) $d['cents'] ) . '</td></tr>';
+		}
+		return '<details class="asem-detail asem-to-collect" style="margin-top:8px"><summary>Dettagli: da chi (' . count( $debtors ) . ')</summary>'
+			. '<table class="widefat striped"><thead><tr><th>Persona</th><th>' . esc_html( $what_label ) . '</th><th>Da incassare</th></tr></thead><tbody>' . $rows . '</tbody></table></details>';
 	}
 
 	/** Eventi: staff e, per i ricorrenti, aggiunta di nuove date. */
