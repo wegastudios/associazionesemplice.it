@@ -174,7 +174,14 @@ final class Webhooks {
 		if ( ! $sub ) {
 			return;
 		}
+		if ( $full && $this->billing->refundDone( $sub ) ) {
+			return; // già gestito (rimborso fatto dal portale: questo è il suo webhook)
+		}
 		$notes = $full ? $this->billing->interruptAfterRefund( $sub['id'] ) : array();
+		if ( $full ) {
+			$cents = 'stripe' === $provider ? (int) ( $o['amount_refunded'] ?? 0 ) : (int) round( (float) ( $o['amount']['total'] ?? 0 ) * 100 );
+			$this->billing->notifyRefund( $sub, $cents );
+		}
 		Audit::log( $this->db, 'provider', 'refund_external', ( $full ? 'Rimborso totale' : 'Rimborso parziale' ) . ' fatto su ' . ( 'paypal' === $provider ? 'PayPal' : 'Stripe' ) . ' · ' . $sub['domain'] . ( $full ? ' · licenza chiusa, chiave scaduta a fine giorno prima' : ' · licenza lasciata com\'è' ) . ( $notes ? ' · ' . implode( ' ', $notes ) : '' ) );
 	}
 
