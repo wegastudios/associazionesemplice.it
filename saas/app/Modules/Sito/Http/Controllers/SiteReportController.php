@@ -37,13 +37,13 @@ final readonly class SiteReportController
         if ($row === null) {
             abort(404);
         }
-        $validated = $request->validate(['note' => ['required', 'string', 'min:10', 'max:1000'], 'pagina' => ['nullable', 'string', 'max:200'], 'website' => ['nullable', 'string', 'max:0']]);
-        $note = is_string($validated['note'] ?? null) ? trim($validated['note']) : '';
+        $request->validate(['note' => ['required', 'string', 'min:10', 'max:1000'], 'pagina' => ['nullable', 'string', 'max:200'], 'website' => ['nullable', 'string', 'max:0']]);
+        $note = trim((string) $request->input('note'));
         $conn = $this->db->connection('pgsql');
         $open = $conn->table('core.site_reports')->where('site_id', $row['site_id'])->whereNull('handled_at')->count();
         if ($open < self::MAX_OPEN) {
             $domain = config('saas.members_domain');
-            $path = $this->path($validated['pagina'] ?? null);
+            $path = $this->path($request->input('pagina'));
             $conn->table('core.site_reports')->insert([
                 'id' => Str::uuid7()->toString(), 'org_id' => $row['org_id'], 'site_id' => $row['site_id'],
                 'url' => 'https://'.$site.'.'.(is_string($domain) && $domain !== '' ? $domain : 'associazionesemplice.it').$path, 'title' => $site, 'note' => $note, 'reported_at' => now(),
@@ -72,7 +72,7 @@ final readonly class SiteReportController
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $body = $done !== ''
             ? '<p>'.$e($done).'</p>'
-            : '<form method="post" action="/segnala/'.$e($site).'"><input type="hidden" name="_token" value="'.$e(csrf_token()).'"><input type="hidden" name="pagina" value="'.$e($path).'">'
+            : '<form method="post" action="/segnala/'.$e($site).'"><input type="hidden" name="_token" value="'.$e((string) csrf_token()).'"><input type="hidden" name="pagina" value="'.$e($path).'">'
                 .'<p><label for="note">Cosa non va in questo sito? (da 10 a 1000 caratteri)</label></p>'
                 .'<p><textarea id="note" name="note" rows="6" cols="60" maxlength="1000" required></textarea></p>'
                 .'<p style="display:none"><label>Non compilare <input name="website" tabindex="-1" autocomplete="off"></label></p>'
