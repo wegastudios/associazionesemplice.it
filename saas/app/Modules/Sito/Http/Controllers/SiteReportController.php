@@ -79,9 +79,10 @@ final readonly class SiteReportController
                 .'<p><button type="submit">Invia la segnalazione</button></p></form>'
                 .'<p>Non servono i tuoi dati. Per emergenze o reati rivolgiti alle autorità.</p>';
 
-        return new Response('<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-            .'<title>Segnala un sito</title></head><body style="font-family:system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem"><h1>Segnala il sito '.$e($site).'</h1>'.$body.'</body></html>', 200, [
-            'Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store',
-        ]);
+        $html = '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+            .'<title>Segnala un sito</title></head><body style="font-family:system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem"><h1>Segnala il sito '.$e($site).'</h1>'.$body.'</body></html>';
+        $headers = ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store'];
+
+        return new Response($html, 200, $headers);
     }
 }
