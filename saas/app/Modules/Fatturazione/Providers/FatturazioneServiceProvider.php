@@ -6,6 +6,7 @@ namespace App\Modules\Fatturazione\Providers;
 
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Fatturazione\Console\DigestCommand;
 use App\Modules\Fatturazione\Console\FetchInboxCommand;
 use App\Modules\Fatturazione\Console\TrialCommand;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
@@ -42,10 +43,12 @@ final class FatturazioneServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         if ($this->app->runningInConsole()) {
-            $this->commands([FetchInboxCommand::class, TrialCommand::class]);
+            $this->commands([DigestCommand::class, FetchInboxCommand::class, TrialCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Le passive si scaricano ogni mezz'ora, solo per chi ha la fattura elettronica accesa; la ricezione non passa dalla quota.
                 $schedule->command('saas:einvoice:fetch')->everyThirtyMinutes()->withoutOverlapping(60);
+                // Le impronte di XML e ricevute si registrano ogni notte e si ricontrollano.
+                $schedule->command('saas:einvoice:digest')->dailyAt('02:17')->withoutOverlapping(60);
             });
         }
     }

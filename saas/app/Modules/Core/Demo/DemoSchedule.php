@@ -47,6 +47,7 @@ final class DemoSchedule
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
+        'saas:einvoice:digest' => 'fattura elettronica: nella demo i dati si azzerano ogni notte, niente da conservare',
         'saas:einvoice:fetch' => 'fattura elettronica: nessun ponte con lo SDI nella demo',
         'saas:communications:revoke-keys' => 'comunicazioni: nessun abbonamento letto dal portale nella demo',
         'saas:member-app:revoke' => 'app dei soci: nessun abbonamento letto dal portale nella demo',
