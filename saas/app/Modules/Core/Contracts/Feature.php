@@ -25,6 +25,8 @@ enum Feature: string
     case Budget = 'budget';
     // 5 per mille: messaggio ai soci e registro dei contributi con le scadenze del rendiconto (add-on Fiscale, dal plugin FivePerMille).
     case FivePerMille = 'five_per_mille';
+    // Rendiconto provvisorio: situazione dell'anno in corso, stima di fine anno con avvisi, situazione mensile (add-on Fiscale, dal plugin BalanceWatch).
+    case ProvisionalStatement = 'provisional_statement';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -46,6 +48,7 @@ enum Feature: string
             self::PersonDelete => 'Elimina persona e conservazione dei certificati',
             self::Budget => 'Bilancio preventivo e report di gestione',
             self::FivePerMille => '5 per mille',
+            self::ProvisionalStatement => 'Rendiconto provvisorio',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
@@ -80,7 +83,7 @@ enum Feature: string
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
             self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
-            self::FundWatch, self::FivePerMille => Package::Fiscal,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement => Package::Fiscal,
             default => null,
         };
     }

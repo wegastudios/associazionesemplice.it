@@ -42,6 +42,7 @@ final class DemoSchedule
         'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
         'saas:credits:year-end' => 'moneta a fine anno sociale: avviso per email e scadenza; nessuna posta, e i dati si azzerano ogni notte',
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
+        'saas:provisional:snapshots' => 'situazione di fine mese del rendiconto provvisorio: inutile su dati che si azzerano ogni notte',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',

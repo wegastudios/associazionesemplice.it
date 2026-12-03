@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
 use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
+use App\Modules\Contabilita\Console\ProvisionalSnapshotsCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
 use App\Modules\Contabilita\Console\VerifyBalancesCommand;
 use App\Modules\Contabilita\Console\VerifyReceiptsCommand;
@@ -31,9 +32,12 @@ use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Export\FivePerMilleDataExport;
+use App\Modules\Contabilita\Export\ProvisionalDataExport;
 use App\Modules\Contabilita\Export\RefundsDataExport;
 use App\Modules\Contabilita\Fiscal\FivePerMilleAddOnData;
 use App\Modules\Contabilita\Fiscal\FivePerMilleHome;
+use App\Modules\Contabilita\Fiscal\ProvisionalAddOnData;
+use App\Modules\Contabilita\Fiscal\ProvisionalHome;
 use App\Modules\Contabilita\Home\AccountingHome;
 use App\Modules\Contabilita\Home\RefundsHome;
 use App\Modules\Contabilita\Http\Middleware\FlashOverdraft;
@@ -79,12 +83,12 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
@@ -123,12 +127,14 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Persona eliminata: il suo nome esce dal nome dei fondi a lei intestati.
         Event::listen(PersonDeleted::class, [FundService::class, 'onPersonDeleted']);
         if ($this->app->runningInConsole()) {
-            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class]);
+            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:receipts:fix')->hourlyAt(23)->withoutOverlapping(50);
                 // Promemoria delle verifiche di fine anno dei fondi (spento di partenza in ogni associazione).
                 $schedule->command('saas:fund-watch:yearend-mail')->dailyAt('10:53')->withoutOverlapping(30);
+                // Situazione di fine mese del rendiconto provvisorio (solo dove l'add-on è acceso).
+                $schedule->command('saas:provisional:snapshots')->dailyAt('04:47')->withoutOverlapping(30);
                 // Verifica dei PDF (un blocco per associazione), dei saldi e, la domenica, degli archivi: dentro
                 // `saas:night` (Core), uno dopo l'altro.
             });
