@@ -162,7 +162,7 @@ final readonly class SitesController
             if (is_string($assetId) && $assetId !== '' && $asset === null) {
                 throw new SiteError('Immagine non trovata.');
             }
-            $this->editor->setImage($model, $this->orgName(), Input::string($data, 'page'), Input::string($data, 'section'), Input::string($data, 'path'), $asset?->id, $asset?->alt ?? '');
+            $this->editor->setImage($model, $this->orgName(), Input::string($data, 'page'), Input::string($data, 'section'), Input::string($data, 'path'), $asset?->id, $asset->alt ?? '');
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['image_slot' => $e->getMessage()]);
         }
