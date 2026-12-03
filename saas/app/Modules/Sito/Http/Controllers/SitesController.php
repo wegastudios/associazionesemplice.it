@@ -84,7 +84,7 @@ final readonly class SitesController
         $spec = $this->editor->draft($model, $this->orgName());
 
         return Inertia::render('Sito/Editor', [
-            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status],
+            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain],
             'pages' => $this->editor->editable($spec),
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
@@ -94,6 +94,7 @@ final readonly class SitesController
             'slots' => $this->editor->imageSlots($spec),
             'ownKey' => $this->ai->available(),
             'imageAi' => $this->imageAi->available(),
+            'ownDomain' => $this->sites->ownDomain(),
         ]);
     }
 
@@ -241,6 +242,19 @@ final readonly class SitesController
             $this->publisher->publish(Site::query()->findOrFail($site), $this->orgName(), is_string($note) && trim($note) !== '' ? $note : null, $this->operator->get()?->userId);
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['publish' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** Dà o toglie al sito l'indirizzo proprio già verificato dell'associazione. */
+    public function setDomain(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['use' => ['required', 'boolean']]);
+        try {
+            $this->sites->useOwnDomain(Site::query()->findOrFail($site), $request->boolean('use'));
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['domain' => $e->getMessage()]);
         }
 
         return back();

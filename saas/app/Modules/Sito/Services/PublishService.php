@@ -40,7 +40,7 @@ final readonly class PublishService
             $site->published_version_id = $version->id;
             $site->status = 'published';
             $site->save();
-            $this->index->put($site->id, $orgId, $site->subdomain);
+            $this->index->put($site->id, $orgId, $site->subdomain, $site->custom_domain);
             $this->prune($site);
 
             return $version;
