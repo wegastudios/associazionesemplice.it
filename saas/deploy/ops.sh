@@ -1180,14 +1180,13 @@ case "$ACTION" in
       || echo "prova-fatture: esito negativo (vedi sopra)."
     ;;
   accendi-cinque-per-mille|spegni-cinque-per-mille)
-    # Solo produzione, su ordine del titolare (3/12/2026, «Sì, accendi» dopo la PR 1558): valore di partenza del 5 per mille
-    # (SAAS_FIVE_PER_MILLE). Le impostazioni della singola associazione restano e vincono. Si spegne con spegni-cinque-per-mille.
+    # Solo produzione. Risposta del titolare del 3/12/2026 (supera il «Sì, accendi» per tutte): il 5 per mille si accende
+    # SOLO per l'associazione di prova «PROVA – non cliente»; il valore globale SAAS_FIVE_PER_MILLE resta spento e non si
+    # tocca. spegni-cinque-per-mille la rimette a seguire il globale.
     [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
-    if [ "$ACTION" = accendi-cinque-per-mille ]; then set_var SAAS_FIVE_PER_MILLE true; else set_var SAAS_FIVE_PER_MILLE false; fi
-    refresh
-    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
-    echo "SAAS_FIVE_PER_MILLE: $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
-    (cd "$BASE/current" && "$PHP" artisan tinker --execute='echo "config saas.five_per_mille.enabled: ", config("saas.five_per_mille.enabled") ? "acceso" : "spento", PHP_EOL;' 2>/dev/null) || true
+    OPT=""; [ "$ACTION" = spegni-cinque-per-mille ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione five_per_mille $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
     echo "$ACTION: eseguita."
     ;;
   versione-openssl)

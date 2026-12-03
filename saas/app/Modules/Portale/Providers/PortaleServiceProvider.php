@@ -15,6 +15,7 @@ use App\Modules\Portale\Console\SendLifecycleNoticesCommand;
 use App\Modules\Portale\Console\SendUsageCommand;
 use App\Modules\Portale\Console\SuspendExpiredCommand;
 use App\Modules\Portale\Console\TrialEInvoiceCommand;
+use App\Modules\Portale\Console\TrialFeatureCommand;
 use App\Modules\Portale\Console\TrialMemberAreaCommand;
 use App\Modules\Portale\Console\VerifyDomainsCommand;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -82,7 +83,7 @@ final class PortaleServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendUsageCommand::class, SuspendExpiredCommand::class, PurgeExpiredCommand::class, SendLifecycleNoticesCommand::class, VerifyDomainsCommand::class, ImportPortalDbCommand::class, TrialMemberAreaCommand::class, TrialEInvoiceCommand::class, RefreshSubscriptionLinesCommand::class, RetireAddOnsCommand::class]);
+            $this->commands([SendUsageCommand::class, SuspendExpiredCommand::class, PurgeExpiredCommand::class, SendLifecycleNoticesCommand::class, VerifyDomainsCommand::class, ImportPortalDbCommand::class, TrialMemberAreaCommand::class, TrialEInvoiceCommand::class, TrialFeatureCommand::class, RefreshSubscriptionLinesCommand::class, RetireAddOnsCommand::class]);
 
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:portal:usage')->dailyAt('04:23')->withoutOverlapping()->appendOutputTo(storage_path('logs/portal-usage.log'));
