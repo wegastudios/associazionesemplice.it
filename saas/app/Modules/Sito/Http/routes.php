@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
 use App\Modules\Sito\Http\Controllers\SitesController;
+use App\Modules\Sito\Services\ReservedPaths;
 use Illuminate\Support\Facades\Route;
 
 // Add-on «site»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
@@ -25,5 +26,5 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
 // restano delle loro rotte. I prefissi riservati non sono mai di un sito.
 $domain = config('saas.members_domain');
 Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
-    ->where(['site' => '[a-z0-9-]{3,63}', 'path' => '(?!(?:area|_assets|gestionale|saas|up|accesso|dona|conferma-password|livewire|build|storage|api|webhook)(?:/|$))[a-z0-9._/-]+'])
+    ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
     ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');

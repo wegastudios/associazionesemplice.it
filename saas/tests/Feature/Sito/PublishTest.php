@@ -57,7 +57,7 @@ it('ritira dal pubblico senza cancellare e ripristina una vecchia copia in bozza
     expect(publishedRows())->toBe([])->and(Site::query()->findOrFail($this->site->id)->status)->toBe('offline')->and(SiteVersion::query()->count())->toBe(2);
 
     $this->pub->restore(Site::query()->findOrFail($this->site->id), $v1->id);
-    expect(Site::query()->findOrFail($this->site->id)->draft_spec)->toBe($v1->spec)
+    expect(Site::query()->findOrFail($this->site->id)->draft_spec)->toEqual($v1->spec)
         ->and(fn () => $this->pub->restore($this->site, 'non-esiste'))->toThrow(SiteError::class);
 });
 

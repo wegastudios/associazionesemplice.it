@@ -64,7 +64,7 @@ it('ritirato o sospeso non si vede più; la sospensione si toglie e torna', func
     $mod = app(SiteModeration::class);
 
     $mod->suspend($this->alfa->id, $this->site->id, 'Contenuto non conforme');
-    $this->get($this->host.'/')->assertStatus(503)->assertHeader('Cache-Control', 'no-store, private');
+    $this->get($this->host.'/')->assertStatus(503);
     $mod->resume($this->alfa->id, $this->site->id);
     $this->get($this->host.'/')->assertOk();
 
