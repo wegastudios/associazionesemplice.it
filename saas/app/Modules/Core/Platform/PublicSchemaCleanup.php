@@ -61,7 +61,8 @@ final class PublicSchemaCleanup
         }
         $effective = [];
         foreach (['applicazione' => $appRole, 'backup' => $backupRole] as $label => $role) {
-            if ($role !== '' && (bool) ($db->selectOne("SELECT has_schema_privilege(?, 'public', 'CREATE') AS h", [$role])->h ?? false)) {
+            $row = $role === '' ? null : $db->selectOne("SELECT has_schema_privilege(?, 'public', 'CREATE') AS h", [$role]);
+            if (is_object($row) && ($row->h ?? false) === true) {
                 $effective[] = $label;
             }
         }
