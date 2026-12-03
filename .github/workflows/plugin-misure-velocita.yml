@@ -53,6 +53,9 @@ jobs:
           }
           JSON
           npx --yes @wordpress/env start
+          npx --yes @wordpress/env run cli wp plugin list --fields=name,status,version 2>&1 || true
+          npx --yes @wordpress/env run cli wp plugin activate associazionesemplice associazionesemplice-pro 2>&1 || true
+          npx --yes @wordpress/env run cli wp plugin list --fields=name,status,version 2>&1 || true
 
       - name: Generate the test data and measure (admin pages, exports, searches, events, texts)
         shell: bash
