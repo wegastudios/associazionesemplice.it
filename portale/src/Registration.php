@@ -9,7 +9,6 @@ namespace Portale;
 final class Registration {
 
 	const KINDS = array(
-		'private'      => 'Privato',
 		'ente'         => 'Associazione o altro ente',
 		'professional' => 'Professionista o impresa',
 	);
@@ -28,11 +27,11 @@ final class Registration {
 		};
 		$kind = $s( 'kind', 12 );
 		if ( ! isset( self::KINDS[ $kind ] ) ) {
-			throw new UserError( 'Scegli se sei un privato, un ente o un professionista.' );
+			throw new UserError( 'Scegli se acquisti come ente o come professionista o impresa.' );
 		}
 		$name = $s( 'name', 150 );
 		if ( mb_strlen( $name ) < 2 ) {
-			throw new UserError( 'private' === $kind ? 'Scrivi nome e cognome.' : 'Scrivi la ragione sociale o il nome dell\'ente.' );
+			throw new UserError( 'Scrivi la ragione sociale o il nome dell\'ente.' );
 		}
 		$tax = strtoupper( str_replace( ' ', '', $s( 'tax_code', 20 ) ) );
 		$vat = strtoupper( str_replace( ' ', '', $s( 'vat_id', 20 ) ) );
@@ -41,21 +40,14 @@ final class Registration {
 		}
 		$cfPerson = (bool) preg_match( '/^[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]$/', $tax );
 		$cfEntity = (bool) preg_match( '/^\d{11}$/', $tax );
-		if ( 'private' === $kind ) {
-			if ( ! $cfPerson ) {
-				throw new UserError( 'Il codice fiscale non è valido: sono 16 caratteri, per esempio RSSMRA80A01H501U.' );
-			}
-			$vat = '';
-		} else {
-			if ( ! $cfPerson && ! $cfEntity ) {
-				throw new UserError( 'Il codice fiscale non è valido: 16 caratteri per una persona, 11 cifre per un ente.' );
-			}
-			if ( '' !== $vat && ! preg_match( '/^\d{11}$/', $vat ) ) {
-				throw new UserError( 'La partita IVA non è valida: sono 11 cifre.' );
-			}
-			if ( 'professional' === $kind && '' === $vat ) {
-				throw new UserError( 'Per un professionista o un\'impresa serve la partita IVA.' );
-			}
+		if ( ! $cfPerson && ! $cfEntity ) {
+			throw new UserError( 'Il codice fiscale non è valido: 11 cifre per un ente o un\'impresa, 16 caratteri per un professionista.' );
+		}
+		if ( '' !== $vat && ! preg_match( '/^\d{11}$/', $vat ) ) {
+			throw new UserError( 'La partita IVA non è valida: sono 11 cifre.' );
+		}
+		if ( 'professional' === $kind && '' === $vat ) {
+			throw new UserError( 'Per un professionista o un\'impresa serve la partita IVA.' );
 		}
 		$address = $s( 'address', 190 );
 		$zip     = $s( 'zip', 10 );

@@ -419,7 +419,7 @@ I nuovi acquisti del plugin si fanno solo con rinnovo automatico (Stripe o PayPa
 ## Registrazione prima del checkout (3/12/2026, decisione di Luca)
 
 Si compra solo da registrati: `/acquista` senza account manda a `/registrati` (passo 1: email, password, dati per la fattura), poi al pagamento (passo 2). Prima gli ordini partivano dalla sola email e i dati di fatturazione non c'erano.
-- **Dati** (`Registration::cleanBilling`, colonne nuove di `customers`): tipo (privato, ente, professionista), nome o ragione sociale, codice fiscale (16 caratteri o 11 cifre), partita IVA (obbligatoria al professionista, mai al privato), indirizzo, CAP, città, provincia, codice destinatario e PEC facoltativi.
+- **Dati** (`Registration::cleanBilling`, colonne nuove di `customers`): tipo (ente oppure professionista o impresa: i privati non si registrano), nome o ragione sociale, codice fiscale (11 cifre o 16 caratteri), partita IVA (obbligatoria al professionista o impresa), indirizzo, CAP, città, provincia, codice destinatario e PEC facoltativi.
 - **Email**: si entra subito; `email_unconfirmed` resta 1 finché non si apre il link ricevuto (evento `register_confirm`, che non si può spegnere; qualsiasi link `/entra` lo conferma). Si può pagare prima di confermare, ma la chiave in `/account` compare solo a email confermata. I clienti di prima risultano confermati.
 - **Email già registrata**: il modulo la rifiuta e rimanda a «Accedi»: non si entra mai in un account altrui pagando con la sua email.
 - **Clienti esistenti senza dati**: da `/acquista` vanno a `/account/dati` e poi al pagamento. Chi ha già un account entra da «Accedi» e torna all'acquisto (`after_login`, solo percorsi `/acquista?plan=…&period=…` costruiti dal portale).
