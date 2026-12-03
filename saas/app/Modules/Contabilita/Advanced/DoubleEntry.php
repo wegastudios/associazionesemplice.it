@@ -124,6 +124,7 @@ final readonly class DoubleEntry
         if ($saved === null) {
             return null;
         }
+
         /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
         return $saved;
     }

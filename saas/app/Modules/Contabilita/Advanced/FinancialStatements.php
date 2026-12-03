@@ -116,6 +116,7 @@ final readonly class FinancialStatements
         if (! is_array($statements) || ! is_array($statements['balance_sheet'] ?? null) || ! is_array($statements['operating'] ?? null)) {
             return null;
         }
+
         /** @var array{balance_sheet: BalanceSheet, operating: Operating} $statements */
         return $statements;
     }
