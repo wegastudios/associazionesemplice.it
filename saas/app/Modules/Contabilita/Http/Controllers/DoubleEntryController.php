@@ -98,6 +98,7 @@ final readonly class DoubleEntryController
                 'disposed_on' => $a['disposed_on'] === null ? null : self::d($a['disposed_on']), 'linked' => $a['linked'], 'cost' => Money::format($a['cost']),
                 'rate' => self::percent($a['rate_bp']).($a['half_first'] ? ' (metà il primo anno)' : ''), 'quota' => Money::format($a['quota']), 'fund' => Money::format($a['fund']), 'residual' => Money::format($a['residual']),
             ], $this->assets->register($year)),
+            'smallThreshold' => Money::plain($this->assets->smallThreshold()),
             'linkable' => $year === null ? [] : array_map(static fn (array $t): array => ['id' => $t['id'], 'label' => self::d($t['date']).' · '.($t['description'] !== '' ? $t['description'] : 'Spesa').' · '.Money::format($t['net'])],
                 $this->assets->linkable($year)),
             'startYear' => $this->ledger->startYear(),
@@ -220,6 +221,18 @@ final readonly class DoubleEntryController
         $date = $date === null || $date === '' ? null : $date;
 
         return $this->attempt(fn () => $this->assets->dispose($asset, $date), $date === null ? 'Dismissione tolta.' : 'Bene dismesso.');
+    }
+
+    /** La soglia dei beni di piccolo valore dell'ente (di partenza 516,46 €). */
+    public function smallThreshold(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['threshold' => ['required', 'string', 'max:20']]));
+        $cents = Money::parse(Input::optionalString($data, 'threshold') ?? '');
+        if ($cents === null) {
+            return back()->with('error', 'Soglia dei beni di piccolo valore non valida.');
+        }
+
+        return $this->attempt(fn () => $this->assets->saveSmallThreshold($cents), 'Soglia dei beni di piccolo valore salvata.');
     }
 
     public function removeAsset(string $asset): RedirectResponse

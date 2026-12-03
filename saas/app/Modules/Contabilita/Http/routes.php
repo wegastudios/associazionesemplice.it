@@ -186,6 +186,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
         Route::put('/partita-doppia/scritture/{entry}/annulla', [DoubleEntryController::class, 'voidEntry'])->whereUuid('entry')->name('double-entry.entries.void');
         Route::post('/partita-doppia/{year}/assestamento', [DoubleEntryController::class, 'adjust'])->whereNumber('year')->name('double-entry.adjust');
         Route::post('/partita-doppia/cespiti', [DoubleEntryController::class, 'addAsset'])->name('double-entry.assets.add');
+        Route::put('/partita-doppia/cespiti/soglia', [DoubleEntryController::class, 'smallThreshold'])->name('double-entry.assets.threshold');
         Route::put('/partita-doppia/cespiti/{asset}/dismissione', [DoubleEntryController::class, 'disposeAsset'])->whereUuid('asset')->name('double-entry.assets.dispose');
         Route::delete('/partita-doppia/cespiti/{asset}', [DoubleEntryController::class, 'removeAsset'])->whereUuid('asset')->name('double-entry.assets.remove');
     });

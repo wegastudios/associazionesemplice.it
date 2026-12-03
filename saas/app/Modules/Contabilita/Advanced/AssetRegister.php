@@ -6,9 +6,11 @@ namespace App\Modules\Contabilita\Advanced;
 
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\AssetRules;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
@@ -20,13 +22,35 @@ use Illuminate\Support\Str;
  */
 final readonly class AssetRegister
 {
+    /** La soglia dei beni di piccolo valore scelta dall'ente, in centesimi; vuota = {@see AssetRules::SMALL_VALUE}. */
+    public const SMALL_KEY = 'contabilita.small_asset_threshold';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
         private AuditLog $audit,
         private AssetBook $book,
         private DoubleEntry $ledger,
+        private OrgSettings $settings,
     ) {}
+
+    /** Fino a questo costo (compreso) il bene va a costo dell'anno e non nel registro. */
+    public function smallThreshold(): int
+    {
+        $v = $this->settings->get(self::SMALL_KEY);
+
+        return is_numeric($v) ? (int) $v : AssetRules::SMALL_VALUE;
+    }
+
+    /** @throws LedgerError */
+    public function saveSmallThreshold(int $cents): void
+    {
+        if ($cents < 0 || $cents > 100_000_000) {
+            throw new LedgerError('Soglia dei beni di piccolo valore non valida.');
+        }
+        $this->settings->set(self::SMALL_KEY, $cents === AssetRules::SMALL_VALUE ? null : $cents);
+        $this->audit->record('double_entry.small_threshold', null, null, ['cents' => $cents]);
+    }
 
     /**
      * I beni con quota dell'anno, fondo a fine anno e residuo.
@@ -103,6 +127,9 @@ final readonly class AssetRegister
             $cost = (int) $tx->amount_cents - (int) $tx->vat_cents;
             $acquiredOn = substr($tx->tx_date, 0, 10);
             $prior = 0;
+            if ($cost <= $this->smallThreshold()) {
+                throw new LedgerError('Bene di piccolo valore (fino a '.Money::format($this->smallThreshold()).'): il costo va tutto nell\'anno e non nel registro. La soglia si cambia nel registro dei cespiti.');
+            }
         } else {
             $first = $c->table('app.fiscal_years')->min('starts_on');
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $acquiredOn) !== 1 || strtotime($acquiredOn) === false) {

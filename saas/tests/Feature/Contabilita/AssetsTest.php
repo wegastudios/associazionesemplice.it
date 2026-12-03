@@ -123,3 +123,22 @@ it('la pagina: registro, aggiunta dalla spesa, dismissione e tolto', function ()
     $this->actingAs($op)->put('/gestionale/partita-doppia/cespiti/'.$id.'/dismissione', ['date' => ''])->assertSessionHas('success', 'Dismissione tolta.');
     $this->actingAs($op)->delete('/gestionale/partita-doppia/cespiti/'.$id)->assertSessionHas('success', 'Bene tolto dal registro.');
 });
+
+it('beni di piccolo valore: fino alla soglia (di partenza 516,46 €) il costo va nell\'anno, la soglia la cambia l\'ente', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        asLedger();
+        $bank = app(AccountService::class)->create('Cassa piccola', AccountType::Bank, 100000)->id;
+        $cost = Category::query()->where('kind', CategoryKind::GeneralCost)->sole()->id;
+        $chair = app(Ledger::class)->recordExpense(new Expense('2027-04-01', $bank, $cost, 51646, description: 'Sedia'));
+        $reg = app(AssetRegister::class);
+
+        expect($reg->smallThreshold())->toBe(51646)
+            ->and(fn () => $reg->add('Sedia', 'furniture', 1200, true, ChartRules::DEPRECIATION, $chair))->toThrow(LedgerError::class, 'piccolo valore (fino a 516,46 €)');
+        $reg->saveSmallThreshold(30000);
+        expect($reg->smallThreshold())->toBe(30000)
+            ->and($reg->add('Sedia', 'furniture', 1200, true, ChartRules::DEPRECIATION, $chair))->toBeString()
+            ->and(fn () => $reg->saveSmallThreshold(-1))->toThrow(LedgerError::class, 'non valida');
+        $reg->saveSmallThreshold(51646);
+        expect($reg->smallThreshold())->toBe(51646);
+    });
+});
