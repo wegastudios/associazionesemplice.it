@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Push;
 
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Models\PushKeys;
 use App\Modules\AreaSoci\Models\PushSubscription;
 use App\Modules\AreaSoci\Pwa\AreaApp;
@@ -18,7 +19,7 @@ use Throwable;
  * Spente di default; le email continuano a partire come sempre. Le chiavi VAPID sono per associazione e la privata resta cifrata.
  * Chi consegna è sempre un modulo: da qui un socio non può farsi mandare messaggi con testi suoi.
  */
-final readonly class MemberPush
+final readonly class MemberPush implements MemberNotifications
 {
     public const MAX_PER_PERSON = 10;
 

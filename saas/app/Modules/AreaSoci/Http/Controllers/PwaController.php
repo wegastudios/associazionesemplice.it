@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Push\MemberPush;
+use App\Modules\AreaSoci\Push\WebPushCrypto;
 use App\Modules\AreaSoci\Pwa\AreaApp;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 /** App installabile dell'area soci: i tre file (manifest, service worker, pagina offline) e l'interruttore del gestionale. */
 final readonly class PwaController
@@ -40,6 +43,14 @@ final readonly class PwaController
         }
 
         return $this->file($request, $this->app->offlinePage($this->org($request)), 'text/html; charset=utf-8');
+    }
+
+    /** Dal gestionale (add-on «App dei soci»): la pagina con l'interruttore, il nome e le notifiche. */
+    public function show(): InertiaResponse
+    {
+        return Inertia::render('AreaSoci/AppDeiSoci', [
+            'app' => ['enabled' => $this->app->enabled(), 'push' => $this->app->pushSetting(), 'name' => $this->app->nameSetting(), 'short_name' => $this->app->shortNameSetting(), 'push_supported' => WebPushCrypto::supported()],
+        ]);
     }
 
     /** Dal gestionale: accende o spegne l'app e ne sceglie il nome. */

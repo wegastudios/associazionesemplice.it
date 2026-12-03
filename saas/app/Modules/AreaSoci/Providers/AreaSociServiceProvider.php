@@ -6,15 +6,22 @@ namespace App\Modules\AreaSoci\Providers;
 
 use App\Modules\AreaSoci\Console\PruneMemberAccessCommand;
 use App\Modules\AreaSoci\Console\RequeueWebhookEventsCommand;
+use App\Modules\AreaSoci\Console\RevokeMemberAppCommand;
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Home\PaymentsHome;
 use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
 use App\Modules\AreaSoci\Http\Middleware\IdentifyMemberOrg;
+use App\Modules\AreaSoci\Menu\MemberAppMenu;
+use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\ForgetDeletedMember;
+use App\Modules\AreaSoci\Services\MemberAppAddOnData;
 use App\Modules\AreaSoci\Services\MemberDonationInvites;
 use App\Modules\AreaSoci\Setup\MemberAreaAddressStep;
+use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\HomeWidget;
+use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -33,6 +40,10 @@ final class AreaSociServiceProvider extends ServiceProvider
         $this->app->tag([MemberAreaAddressStep::class], SetupStep::TAG);
         $this->app->scoped(CurrentMember::class);
         $this->app->bind(DonationInvites::class, MemberDonationInvites::class);
+        // App dei soci (add-on member_app): voce di menu, dati da cancellare senza l'add-on, notifiche per gli altri moduli.
+        $this->app->tag([MemberAppMenu::class], MenuSection::TAG);
+        $this->app->tag([MemberAppAddOnData::class], AddOnData::TAG);
+        $this->app->bind(MemberNotifications::class, MemberPush::class);
     }
 
     public function boot(Router $router): void
@@ -74,12 +85,14 @@ final class AreaSociServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class]);
+            $this->commands([PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class, RevokeMemberAppCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Incassi online (H14): gli eventi del webhook rimasti in coda senza lavoro tornano in coda.
                 $schedule->command('saas:payments:requeue-webhooks')->everyFiveMinutes()->withoutOverlapping(10);
                 // Link, codici e sessioni scaduti da 30 giorni: la mattina presto, dopo i lavori della notte e prima
                 // che i soci entrino.
+                // Chi ha perso l'add-on «App dei soci»: dispositivi delle notifiche e chiavi VAPID cancellati subito.
+                $schedule->command('saas:member-app:revoke')->dailyAt('04:52')->withoutOverlapping(60);
                 $schedule->command('saas:member-access:prune')->dailyAt('06:13')->withoutOverlapping(30);
             });
         }
