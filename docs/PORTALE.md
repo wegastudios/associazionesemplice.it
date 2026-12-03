@@ -412,6 +412,17 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 - Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
 - Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
 
+## Registrazione prima del checkout (3/12/2026, decisione di Luca)
+
+Si compra solo da registrati: `/acquista` senza account manda a `/registrati` (passo 1: email, password, dati per la fattura), poi al pagamento (passo 2). Prima gli ordini partivano dalla sola email e i dati di fatturazione non c'erano.
+- **Dati** (`Registration::cleanBilling`, colonne nuove di `customers`): tipo (privato, ente, professionista), nome o ragione sociale, codice fiscale (16 caratteri o 11 cifre), partita IVA (obbligatoria al professionista, mai al privato), indirizzo, CAP, città, provincia, codice destinatario e PEC facoltativi.
+- **Email**: si entra subito; `email_unconfirmed` resta 1 finché non si apre il link ricevuto (evento `register_confirm`, che non si può spegnere; qualsiasi link `/entra` lo conferma). Si può pagare prima di confermare, ma la chiave in `/account` compare solo a email confermata. I clienti di prima risultano confermati.
+- **Email già registrata**: il modulo la rifiuta e rimanda a «Accedi»: non si entra mai in un account altrui pagando con la sua email.
+- **Clienti esistenti senza dati**: da `/acquista` vanno a `/account/dati` e poi al pagamento. Chi ha già un account entra da «Accedi» e torna all'acquisto (`after_login`, solo percorsi `/acquista?plan=…&period=…` costruiti dal portale).
+- **Checkout**: la pagina non chiede più email e nome; l'email è quella dell'account. `/grazie` per chi è dentro rimanda all'area riservata.
+- Ambito: tutti gli acquisti del plugin con Stripe e PayPal. Licenza gratuita e prova restano come prima. Il gestionale, quando sarà in vendita, userà lo stesso account.
+- I dati di fatturazione servono alla fattura (una per pagamento, fatta dal portale): `invoices` li leggerà da qui.
+
 ## Condizioni del gestionale `/condizioni-gestionale` (3/12/2026)
 
 Pubblicate il 3/12/2026 per decisione di Luca («Pubblica ora»): 26 articoli, accordo art. 28 e Allegato A dei sub-responsabili. Il testo di base sta in `portale/content/condizioni-gestionale.md` (modificabile dal pannello «Pagine legali», chiave `saas_terms_body`). Il gestionale resta non in vendita: la pagina c'è nel piè di pagina e nella sitemap, ma nessun acquisto la richiama. Le spunte al checkout (artt. 4, 5, 6, 8, 12, 13, 14, 19, 23, 25 più dominio e ricariche) si aggiungono quando il gestionale va in vendita. La verifica dei sub-responsabili è a cura dell'Audit.

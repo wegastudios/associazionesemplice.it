@@ -15,7 +15,7 @@ final class Emails {
 	}
 
 	/** Eventi che non si possono spegnere: senza questi il cliente non riesce a entrare. */
-	const ALWAYS_ON = array( 'login_link', 'free_confirm' );
+	const ALWAYS_ON = array( 'login_link', 'free_confirm', 'register_confirm' );
 
 	/** @return array evento => [label, when, vars, subject, body] */
 	public static function events(): array {
@@ -24,6 +24,11 @@ final class Emails {
 				'label' => 'Link di accesso', 'when' => 'Il cliente chiede di entrare nell\'area riservata.', 'vars' => array( 'link', 'email' ),
 				'subject' => 'Il tuo accesso ad Associazione Semplice',
 				'body' => "Ciao,\nper entrare nell'area riservata apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai fatto tu questa richiesta, ignora questo messaggio.",
+			),
+			'register_confirm' => array(
+				'label' => 'Conferma email dell\'account', 'when' => 'Dopo la registrazione prima dell\'acquisto: serve a confermare l\'indirizzo.', 'vars' => array( 'link', 'email' ),
+				'subject' => 'Conferma la tua email su Associazione Semplice',
+				'body' => "Ciao,\nbenvenuto in Associazione Semplice. Per confermare la tua email e vedere la chiave della licenza apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai creato tu l'account, ignora questo messaggio.",
 			),
 			'free_confirm' => array(
 				'label' => 'Conferma licenza gratuita', 'when' => 'Dopo la richiesta della licenza gratuita: serve a confermare l\'email.', 'vars' => array( 'link', 'dominio', 'email' ),

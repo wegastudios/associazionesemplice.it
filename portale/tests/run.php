@@ -3200,6 +3200,51 @@ check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativ
 $cgHtml = Portale\Legal::html( Portale\Legal::body( 'condizioni-gestionale' ) );
 check( 'condizioni gestionale: pagina pubblica con i 26 articoli e l\'Allegato A, in sitemap, senza note interne né segnaposto', isset( Portale\Legal::PAGES['condizioni-gestionale'] ) && in_array( '/condizioni-gestionale', Portale\Seo::EXTRA, true ) && 26 === preg_match_all( '/<h2>\d+\. /', $cgHtml ) && false !== strpos( $cgHtml, '<h2>Allegato A' ) && false !== strpos( $cgHtml, '<li><strong>SupportHost' ) && false === strpos( $cgHtml, 'da verificare' ) && false === strpos( $cgHtml, '[' ) && false === strpos( $cgHtml, '{' ) );
 Mailer::$sender = $ctPrev;
+// --- Registrazione prima del checkout (3/12/2026) ------------------------------------------------------------------------------
+$rgAuth = new Portale\Auth( $ctDb );
+$rgIn   = array(
+	'email' => 'Nuova.Assoc@Esempio.test', 'password' => 'una-password-lunga-1', 'accept' => '1', 'kind' => 'ente', 'name' => 'Associazione Prova APS',
+	'tax_code' => '12345678901', 'vat_id' => 'IT12345678901', 'address' => 'Via Roma 1', 'zip' => '80132', 'city' => 'Napoli', 'province' => 'na',
+	'sdi_code' => 'abc1234', 'pec' => 'Prova@Pec.Esempio.test',
+);
+$rgBad = function ( array $o ) use ( $rgIn ) {
+	try {
+		Portale\Registration::cleanBilling( $o + $rgIn );
+		return false;
+	} catch ( Portale\UserError $e ) {
+		return true;
+	}
+};
+$rgClean = Portale\Registration::cleanBilling( $rgIn );
+check( 'registrazione: dati ripuliti (P.IVA senza IT, provincia e SDI maiuscoli, PEC minuscola)', '12345678901' === $rgClean['vat_id'] && 'NA' === $rgClean['province'] && 'ABC1234' === $rgClean['sdi_code'] && 'prova@pec.esempio.test' === $rgClean['pec'] );
+check( 'registrazione: rifiuta tipo, nome, codice fiscale, P.IVA, CAP, provincia, SDI e PEC sbagliati', $rgBad( array( 'kind' => 'altro' ) ) && $rgBad( array( 'name' => 'A' ) ) && $rgBad( array( 'tax_code' => '123' ) ) && $rgBad( array( 'vat_id' => '123' ) ) && $rgBad( array( 'zip' => '8013' ) ) && $rgBad( array( 'province' => 'N1' ) ) && $rgBad( array( 'sdi_code' => 'XY' ) ) && $rgBad( array( 'pec' => 'non-una-pec' ) ) && $rgBad( array( 'address' => 'Via' ) ) );
+check( 'registrazione: un privato ha bisogno del codice fiscale di 16 caratteri e non ha partita IVA; un professionista la partita IVA', ! $rgBad( array( 'kind' => 'private', 'tax_code' => 'RSSMRA80A01H501U', 'vat_id' => '' ) ) && $rgBad( array( 'kind' => 'private', 'tax_code' => '12345678901' ) ) && $rgBad( array( 'kind' => 'professional', 'vat_id' => '' ) ) && ! $rgBad( array( 'kind' => 'professional', 'tax_code' => 'RSSMRA80A01H501U' ) ) );
+$rgCust = Portale\Registration::create( $ctDb, $rgAuth, $rgIn );
+check( 'registrazione: crea il cliente con email in minuscolo, password, dati di fattura e email da confermare', 'nuova.assoc@esempio.test' === $rgCust['email'] && $rgAuth->hasPassword( $rgCust['id'] ) && $rgAuth->checkPassword( $rgCust['id'], 'una-password-lunga-1' ) && 'ente' === $rgCust['kind'] && '12345678901' === $rgCust['vat_id'] && 'NA' === $rgCust['province'] && ! empty( $rgCust['billing_at'] ) && ! Portale\Registration::emailConfirmed( $rgCust ) );
+check( 'registrazione: con i dati completi si può passare al pagamento; senza data di salvataggio no', Portale\Registration::billingComplete( $rgCust ) && ! Portale\Registration::billingComplete( array( 'email' => 'x@y.test' ) ) );
+$rgDup = false;
+try {
+	Portale\Registration::create( $ctDb, $rgAuth, array( 'email' => 'NUOVA.assoc@esempio.test' ) + $rgIn );
+} catch ( Portale\UserError $e ) {
+	$rgDup = false !== strpos( $e->getMessage(), 'già registrata' );
+}
+check( 'registrazione: un\'email già registrata si rifiuta (niente accesso all\'account di altri)', $rgDup && 1 === (int) $ctDb->one( 'SELECT COUNT(*) AS n FROM customers WHERE email = ?', array( 'nuova.assoc@esempio.test' ) )['n'] );
+$rgFail = function ( array $o ) use ( $ctDb, $rgAuth, $rgIn ) {
+	try {
+		Portale\Registration::create( $ctDb, $rgAuth, $o + $rgIn );
+		return false;
+	} catch ( Portale\UserError $e ) {
+		return null === $ctDb->one( 'SELECT 1 AS x FROM customers WHERE email = ?', array( strtolower( (string) ( $o['email'] ?? '' ) ) ) );
+	}
+};
+check( 'registrazione: senza accettazione, con password corta o uguale all\'email, o con dati sbagliati non resta nessun cliente a metà', $rgFail( array( 'email' => 'a1@esempio.test', 'accept' => '' ) ) && $rgFail( array( 'email' => 'a2@esempio.test', 'password' => 'corta' ) ) && $rgFail( array( 'email' => 'a3@esempio.test', 'password' => 'a3@esempio.test-xx', 'zip' => 'abc' ) ) && $rgFail( array( 'email' => 'non-una-email' ) ) );
+Portale\Registration::confirmEmail( $ctDb, $rgCust['id'] );
+check( 'registrazione: il link ricevuto per email conferma l\'indirizzo', Portale\Registration::emailConfirmed( $ctDb->one( 'SELECT * FROM customers WHERE id = ?', array( $rgCust['id'] ) ) ) );
+check( 'registrazione: i clienti di prima (senza il campo) risultano con email confermata e vanno a completare i dati di fattura', Portale\Registration::emailConfirmed( array( 'email_unconfirmed' => 0 ) ) && Portale\Registration::emailConfirmed( array() ) && ! Portale\Registration::billingComplete( array( 'email' => 'vecchio@esempio.test', 'name' => 'Vecchio Cliente' ) ) );
+Portale\Registration::saveBilling( $ctDb, $rgCust['id'], array( 'city' => 'Roma', 'province' => 'rm' ) + $rgIn );
+$rgRow = $ctDb->one( 'SELECT * FROM customers WHERE id = ?', array( $rgCust['id'] ) );
+check( 'registrazione: i dati di fattura si aggiornano dall\'account', 'Roma' === $rgRow['city'] && 'RM' === $rgRow['province'] );
+check( 'registrazione: l\'email di conferma c\'è e non si può spegnere', isset( Portale\Emails::events()['register_confirm'] ) && in_array( 'register_confirm', Portale\Emails::ALWAYS_ON, true ) );
 // --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
 use Portale\OrderLines;
 $v3db = $ctDb; // stesso database delle prove dei contatti: ogni testDb() tiene aperte connessioni e il ruolo ristretto ne ha poche

@@ -1,0 +1,33 @@
+<?php
+/** Campi dei dati di fatturazione, comuni a «Crea il tuo account» e a «Dati di fatturazione». @var array $old */
+$old = $old ?? array();
+$v   = static function ( string $k ) use ( $old ) {
+	return e( (string) ( $old[ $k ] ?? '' ) );
+};
+$kind = (string) ( $old['kind'] ?? 'ente' );
+?>
+<label for="kind">Chi acquista</label>
+<select id="kind" name="kind" required>
+	<?php foreach ( Portale\Registration::KINDS as $k => $label ) : ?>
+		<option value="<?php echo e( $k ); ?>"<?php echo $kind === $k ? ' selected' : ''; ?>><?php echo e( $label ); ?></option>
+	<?php endforeach; ?>
+</select>
+<label for="name">Nome e cognome, o ragione sociale</label>
+<input id="name" type="text" name="name" value="<?php echo $v( 'name' ); ?>" maxlength="150" autocomplete="organization" required>
+<div class="form-grid two">
+	<div><label for="tax_code">Codice fiscale</label><input id="tax_code" type="text" name="tax_code" value="<?php echo $v( 'tax_code' ); ?>" maxlength="20" autocapitalize="characters" spellcheck="false" required></div>
+	<div><label for="vat_id">Partita IVA <span class="muted">(se ce l'hai)</span></label><input id="vat_id" type="text" name="vat_id" value="<?php echo $v( 'vat_id' ); ?>" maxlength="20" autocapitalize="characters" spellcheck="false" inputmode="numeric"></div>
+</div>
+<label for="address">Indirizzo (via e numero)</label>
+<input id="address" type="text" name="address" value="<?php echo $v( 'address' ); ?>" maxlength="190" autocomplete="street-address" required>
+<div class="form-grid two">
+	<div><label for="zip">CAP</label><input id="zip" type="text" name="zip" value="<?php echo $v( 'zip' ); ?>" maxlength="5" inputmode="numeric" autocomplete="postal-code" required></div>
+	<div><label for="city">Città</label><input id="city" type="text" name="city" value="<?php echo $v( 'city' ); ?>" maxlength="80" autocomplete="address-level2" required></div>
+</div>
+<label for="province">Provincia <span class="muted">(sigla, per esempio NA)</span></label>
+<input id="province" type="text" name="province" value="<?php echo $v( 'province' ); ?>" maxlength="2" autocapitalize="characters" spellcheck="false" required style="max-width:120px">
+<div class="form-grid two">
+	<div><label for="sdi_code">Codice destinatario <span class="muted">(facoltativo)</span></label><input id="sdi_code" type="text" name="sdi_code" value="<?php echo $v( 'sdi_code' ); ?>" maxlength="7" autocapitalize="characters" spellcheck="false"></div>
+	<div><label for="pec">PEC <span class="muted">(facoltativa)</span></label><input id="pec" type="email" name="pec" value="<?php echo $v( 'pec' ); ?>" maxlength="190"></div>
+</div>
+<p class="hint">Servono per emettere la fattura elettronica. Se non hai né il codice destinatario né la PEC puoi lasciarli vuoti: la fattura la trovi comunque nell'area riservata.</p>
