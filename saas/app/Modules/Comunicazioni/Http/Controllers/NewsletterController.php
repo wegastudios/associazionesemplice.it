@@ -61,6 +61,14 @@ final readonly class NewsletterController
         return to_route('comunicazioni.newsletter', ['liste' => 1])->with('status', 'Impostazioni della newsletter salvate: ora scegli la lista.');
     }
 
+    /** Toglie fornitore, lista e chiavi della newsletter: da noi non resta nulla. */
+    public function clear(): RedirectResponse
+    {
+        $this->service->clearSettings();
+
+        return back()->with('status', 'Chiavi della newsletter tolte: da noi non ne resta nessuna.');
+    }
+
     public function list(Request $request): RedirectResponse
     {
         $data = Input::of($request->validate(['list' => ['required', 'string', 'max:100']]));

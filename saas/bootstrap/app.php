@@ -75,6 +75,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(DatabaseBusy::wantsJson(...));
+        // Le chiavi dei fornitori non vanno nella sessione quando la validazione fallisce (revisione chiavi del 3/12/2026).
+        $exceptions->dontFlash(['api_key', 'keys', 'stripe_secret', 'stripe_webhook', 'paypal_secret', 'token']);
         // Blocco o istruzione scaduti (saas.database_timeouts): «riprova tra poco», non l'errore generico.
         $exceptions->report(static fn (QueryException $e): bool => DatabaseBusy::report($e));
         $exceptions->render(static fn (QueryException $e, Request $request) => DatabaseBusy::render($e, $request));

@@ -11,6 +11,7 @@ $csrf = Portale\App::csrf();
 		</div>
 	</div>
 	<?php if ( ! empty( $flash ) ) : ?><div class="flash" role="status"><?php echo e( $flash ); ?></div><?php endif; ?>
+	<?php $unconfirmed = ! empty( $unconfirmed ); if ( $unconfirmed ) : ?><div class="notice" role="status"><b>Conferma la tua email.</b> Ti abbiamo scritto un link: aprilo e la chiave della licenza compare qui sotto. <form method="post" action="/account/conferma-email" style="display:inline"><input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>"><button class="linklike" type="submit">Rimanda il link</button></form></div><?php endif; ?>
 	<?php $areas = $areas ?? array(); include __DIR__ . "/_areas.php"; ?>
 	<div class="sub">
 		<div class="sub-top"><h2>Il tuo nome</h2></div>
@@ -91,7 +92,8 @@ $csrf = Portale\App::csrf();
 	<?php foreach ( $subs as $s ) :
 		$key = '';
 		if ( ! empty( $s['license_key_enc'] ) ) { try { $key = Portale\Secrets::open( $s['license_key_enc'] ); } catch ( \Throwable $e ) { $key = ''; } }
-		$label = Portale\Config::get( 'plans.' . $s['plan_code'] . '.label', $s['plan_code'] );
+		if ( $unconfirmed ) { $key = ''; } // la chiave si vede solo a email confermata
+		$label =Portale\Config::get( 'plans.' . $s['plan_code'] . '.label', $s['plan_code'] );
 		$st    = sub_status( $s );
 		$exp   = $s['expires_at'] ? strtotime( $s['expires_at'] . ' UTC' ) : 0;
 		$days  = $exp ? (int) ceil( ( $exp - time() ) / 86400 ) : null;

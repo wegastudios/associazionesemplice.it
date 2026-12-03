@@ -8,7 +8,9 @@ use App\Modules\Ai\Contracts\AiError;
 use App\Modules\Ai\Models\AiKey;
 use App\Modules\Ai\Vendors\AiProvider;
 use App\Modules\Ai\Vendors\Providers;
+use App\Modules\Audit\Contracts\AuditLog;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Impostazioni dell'AI con la propria chiave (pacchetto ai_byok): fornitore, modello e chiave cifrata, per tutte le
@@ -16,7 +18,7 @@ use RuntimeException;
  */
 final readonly class AiKeys
 {
-    public function __construct(private ModelCatalog $catalog) {}
+    public function __construct(private ModelCatalog $catalog, private AuditLog $audit) {}
 
     /**
      * I fornitori con la lista breve consigliata e, per quello della chiave salvata, gli «altri modelli» già in cache.
@@ -48,7 +50,7 @@ final readonly class AiKeys
      *
      * @throws AiError
      */
-    public function save(string $provider, string $model, string $apiKey): void
+    public function save(string $provider, string $model, #[SensitiveParameter] string $apiKey): void
     {
         $class = Providers::all()[$provider] ?? throw new AiError('Fornitore non valido.');
         $apiKey = trim($apiKey);
@@ -69,11 +71,15 @@ final readonly class AiKeys
         $k->model = $model;
         $k->config = ['api_key' => $key];
         $k->save();
+        $this->audit->record('ai.key_saved', 'app.ai_keys', $k->id, ['provider' => $provider, 'model' => $model]); // mai la chiave
     }
 
     public function clear(): void
     {
-        AiKey::query()->delete();
+        $deleted = AiKey::query()->delete();
+        if (is_int($deleted) && $deleted > 0) {
+            $this->audit->record('ai.key_removed', 'app.ai_keys');
+        }
     }
 
     /**

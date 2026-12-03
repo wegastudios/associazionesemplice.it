@@ -46,6 +46,7 @@ beforeEach(function (): void {
     $this->alfa = $this->createOrg('Circolo Alfa');
     $this->anna = $this->createUser('anna@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
+    $this->withSession(['auth.password_confirmed_at' => time()]); // salvare e togliere la chiave chiedono la password
     questionPackages(['ai_byok']);
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-domande'])->assertSessionHasNoErrors();
 

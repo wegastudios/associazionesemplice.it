@@ -7,6 +7,7 @@ namespace App\Modules\Comunicazioni\Gateways;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use SensitiveParameter;
 
 /**
  * SMS con Twilio: Account SID, Auth Token e mittente (un numero Twilio o un nome alfanumerico). Dal TwilioSms del plugin.
@@ -22,7 +23,7 @@ final class TwilioSms implements SmsGateway
     private const PERMANENT_CODES = [21211, 21214, 21408, 21610, 21612, 21614, 30003, 30004, 30005, 30006];
 
     /** @param  array<string, string>  $cfg */
-    public function __construct(private readonly array $cfg) {}
+    public function __construct(#[SensitiveParameter] private readonly array $cfg) {}
 
     public function id(): string
     {
@@ -89,10 +90,10 @@ final class TwilioSms implements SmsGateway
             return ['ok' => true, 'ref' => is_scalar($sid) ? (string) $sid : '', 'error' => '', 'permanent' => false, 'parts' => max(1, is_numeric($segments) ? (int) $segments : 1)];
         }
         $errCode = is_array($data) && is_numeric($data['code'] ?? null) ? (int) $data['code'] : 0;
-        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : 'risposta '.$r->status();
+        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : null;
         $permanent = in_array($errCode, self::PERMANENT_CODES, true) || in_array($r->status(), [401, 403], true);
 
-        return ['ok' => false, 'ref' => '', 'error' => mb_substr('Twilio: '.$msg, 0, 240), 'permanent' => $permanent, 'parts' => 0];
+        return ['ok' => false, 'ref' => '', 'error' => ProviderMessage::of('Twilio', $r->status(), $msg, [$this->cfg['sms_twilio_sid'] ?? '', $this->cfg['sms_twilio_token'] ?? '']), 'permanent' => $permanent, 'parts' => 0];
     }
 
     public function check(): array

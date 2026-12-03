@@ -47,7 +47,7 @@ it('senza pacchetto le pagine SMS non esistono', function (): void {
 });
 
 it('salva il fornitore senza mai rimandare le chiavi alla pagina', function (): void {
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni/sms/impostazioni', [
+    $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/sms/impostazioni', [
         'provider' => 'brevo', 'sender' => 'Alfa', 'keys' => ['sms_brevo_key' => 'chiave-segreta'],
     ])->assertSessionHasNoErrors();
 
@@ -55,7 +55,7 @@ it('salva il fornitore senza mai rimandare le chiavi alla pagina', function (): 
         ->component('Comunicazioni/Sms')->where('settings.provider', 'brevo')->where('settings.ready', true)->where('settings.keys.sms_brevo_key', true)->has('providers', 2));
     expect($response->getContent())->not->toContain('chiave-segreta');
 
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni/sms/impostazioni', ['provider' => 'boh', 'sender' => 'Alfa'])->assertSessionHasErrors('sms');
+    $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/sms/impostazioni', ['provider' => 'boh', 'sender' => 'Alfa'])->assertSessionHasErrors('sms');
 });
 
 it('prova il collegamento e manda un SMS al gruppo con consenso', function (): void {
@@ -63,7 +63,7 @@ it('prova il collegamento e manda un SMS al gruppo con consenso', function (): v
     Http::swap(new Illuminate\Http\Client\Factory);
     Http::preventStrayRequests();
     Http::fake(['*api.brevo.com/*' => Http::response(['plan' => [['type' => 'sms', 'credits' => 75]]], 200)]);
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni/sms/impostazioni', ['provider' => 'brevo', 'sender' => 'Alfa', 'keys' => ['sms_brevo_key' => 'k']]);
+    $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/sms/impostazioni', ['provider' => 'brevo', 'sender' => 'Alfa', 'keys' => ['sms_brevo_key' => 'k']]);
     $this->actingAs($this->anna)->post('/gestionale/comunicazioni/sms/collegamento')->assertSessionHas('status', 'Collegamento riuscito. Crediti: 75.');
 
     $this->orgContext()->run($this->alfa->id, function (): void {

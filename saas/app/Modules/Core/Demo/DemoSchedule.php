@@ -47,6 +47,7 @@ final class DemoSchedule
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
+        'saas:communications:revoke-keys' => 'comunicazioni: nessun abbonamento letto dal portale nella demo',
         'saas:portal:usage' => 'portale: nessun collegamento',
         'saas:portal:suspend-expired' => 'ciclo di vita: nessun collegamento col portale',
         'saas:portal:purge-expired' => 'ciclo di vita',

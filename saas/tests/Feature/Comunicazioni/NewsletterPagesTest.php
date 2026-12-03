@@ -33,7 +33,7 @@ it('salva il fornitore, mostra le liste e sceglie quella giusta, senza mai riman
         '*api.brevo.com/v3/account' => Http::response('{}', 200),
     ]);
 
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni/newsletter/impostazioni', ['provider' => 'brevo', 'keys' => ['newsletter_brevo_key' => 'chiave-segreta']])
+    $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/newsletter/impostazioni', ['provider' => 'brevo', 'keys' => ['newsletter_brevo_key' => 'chiave-segreta']])
         ->assertSessionHasNoErrors()->assertRedirect('/gestionale/comunicazioni/newsletter?liste=1');
 
     $response = $this->actingAs($this->anna)->get('/gestionale/comunicazioni/newsletter?liste=1')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -46,5 +46,5 @@ it('salva il fornitore, mostra le liste e sceglie quella giusta, senza mai riman
     $this->actingAs($this->anna)->get('/gestionale/comunicazioni/newsletter')->assertInertia(fn (Assert $page) => $page->where('settings.ready', true)->where('settings.list', '7')->has('lists', 0));
 
     $this->actingAs($this->anna)->post('/gestionale/comunicazioni/newsletter/collegamento')->assertSessionHas('status', 'Brevo: connessione riuscita.');
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni/newsletter/impostazioni', ['provider' => 'boh'])->assertSessionHasErrors('newsletter');
+    $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/newsletter/impostazioni', ['provider' => 'boh'])->assertSessionHasErrors('newsletter');
 });

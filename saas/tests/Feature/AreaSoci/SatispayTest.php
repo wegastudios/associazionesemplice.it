@@ -214,3 +214,20 @@ it('il codice di attivazione sbagliato non collega nulla', function (): void {
     satStaff($this)->post('/gestionale/pagamenti-online/satispay/collega', ['token' => 'SBAGLIATO'])->assertSessionHasErrors('ledger');
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
 });
+
+it('se Satispay non risponde il collegamento dà un messaggio leggibile, non un errore del server', function (): void {
+    satFake(['*/g_business/v1/authentication_keys' => Http::failedConnection()]);
+    satStaff($this)->post('/gestionale/pagamenti-online/satispay/collega', ['token' => 'ABC123'])
+        ->assertSessionHasErrors(['ledger' => 'Satispay non risponde: riprova tra qualche minuto.']);
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
+});
+
+it('il testo d\'errore di Satispay non si riporta così com\'è: 401 tradotto, il resto tagliato', function (): void {
+    satFake(['*/g_business/v1/authentication_keys' => Http::response(['message' => 'invalid key id kid-123 '.str_repeat('x', 300)], 401)]);
+    satStaff($this)->post('/gestionale/pagamenti-online/satispay/collega', ['token' => 'ABC123'])
+        ->assertSessionHasErrors(['ledger' => 'Satispay: la chiave di firma non è più valida, ricollega Satispay']);
+
+    satFake(['*/g_business/v1/authentication_keys' => Http::response(['message' => str_repeat('y', 300)], 400)]);
+    satStaff($this)->post('/gestionale/pagamenti-online/satispay/collega', ['token' => 'ABC123'])->assertSessionHasErrors('ledger');
+    expect(mb_strlen((string) session('errors')->first('ledger')))->toBeLessThanOrEqual(170);
+});
