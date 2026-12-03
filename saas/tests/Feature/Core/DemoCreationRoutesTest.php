@@ -46,7 +46,7 @@ function demoExemptions(): array
         // Registri e liquidazione IVA (add-on Fiscale): non sono tra i percorsi aperti della demo.
         'gestionale/registri-iva/{year}/{period}/chiudi', 'gestionale/registri-iva/{year}/{period}/riapri',
         // Partita doppia (add-on Contabilità avanzata): non è tra i percorsi aperti della demo; al massimo 999 sottoconti per conto.
-        'gestionale/partita-doppia/sottoconti',
+        'gestionale/partita-doppia/sottoconti', 'gestionale/partita-doppia/{year}/scritture', 'gestionale/partita-doppia/{year}/assestamento',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
