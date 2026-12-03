@@ -30,7 +30,7 @@ final class PayPal {
 
 	/** Crea il prodotto di abbonamento (una volta sola, poi si riusa) e restituisce il suo id. */
 	public static function createProduct( string $name ): string {
-		$r = self::call( 'POST', '/v1/billing/catalogs/products', array( 'name' => mb_substr( $name, 0, 120 ), 'type' => 'SERVICE', 'category' => 'SOFTWARE' ) );
+		$r = self::call( 'POST', '/v1/catalogs/products', array( 'name' => mb_substr( $name, 0, 120 ), 'type' => 'SERVICE', 'category' => 'SOFTWARE' ) );
 		if ( empty( $r['id'] ) ) {
 			throw new \RuntimeException( 'PayPal: prodotto non creato.' );
 		}

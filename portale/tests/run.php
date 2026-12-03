@@ -1561,7 +1561,7 @@ check( 'automatico Stripe: prezzo ricorrente annuale creato al volo con l\'impor
 $abil->startPaid( 'auto2@esempio.it', 'auto-due.it', 'full', 'year', 'paypal', 'recurring' );
 $abil->startPaid( 'auto3@esempio.it', 'auto-tre.it', 'full', 'year', 'paypal', 'recurring' );
 $made = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/billing/plans' ); } );
-$prod = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/catalogs/products' ); } );
+$prod = array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/catalogs/products' ) && false === strpos( $c[1], '/billing/catalogs' ); } );
 $subs = array_values( array_filter( $acalls, function ( $c ) { return false !== strpos( $c[1], '/v1/billing/subscriptions' ); } ) );
 $pj   = json_decode( (string) array_values( $made )[0][2], true );
 check( 'automatico PayPal: prodotto e piano creati una volta sola e riusati', 1 === count( $made ) && 1 === count( $prod ) && 2 === count( $subs ) && json_decode( (string) $subs[0][2], true )['plan_id'] === json_decode( (string) $subs[1][2], true )['plan_id'] );
