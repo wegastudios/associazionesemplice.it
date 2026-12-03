@@ -110,7 +110,7 @@ it('togliendo l\'add-on le chiavi spariscono subito e il resto dei dati dopo, co
         keyrConfigure();
         Broadcast::query()->create(['subject' => 'Avviso', 'body' => 'Testo', 'audience' => 'active', 'status' => 'done']);
         expect(app(ComunicazioniAddOnData::class)->feature())->toBe(Feature::Communications)->and(app(ComunicazioniAddOnData::class)->count())->toBeGreaterThanOrEqual(2)
-            ->and(app()->tagged(AddOnData::TAG))->toContain(app(ComunicazioniAddOnData::class));
+            ->and(array_map(static fn (object $o): string => $o::class, iterator_to_array(app()->tagged(AddOnData::TAG), false)))->toContain(ComunicazioniAddOnData::class);
     });
 
     // Abbonamento letto dal portale senza il pacchetto: il passaggio notturno toglie le chiavi, lascia il resto.
@@ -146,7 +146,7 @@ it('gli errori dei fornitori non riportano la chiave e sono corti', function ():
         expect($r['error'])->not->toContain('chiave-segreta-xyz')->and($r['error'])->toContain('***')->and(mb_strlen($r['error']))->toBeLessThanOrEqual(175);
     }
 
-    foreach ([new BrevoNewsletter(['newsletter_brevo_key' => 'chiave-segreta-xyz']), new MailchimpNewsletter(['newsletter_mailchimp_key' => 'chiave-segreta-xyz-us1'])] as $gateway) {
+    foreach ([new BrevoNewsletter(['newsletter_brevo_key' => 'chiave-segreta-xyz']), new MailchimpNewsletter(['newsletter_mailchimp_key' => 'chiave-segreta-xyz'])] as $gateway) {
         try {
             $gateway->lists();
             $message = '';
