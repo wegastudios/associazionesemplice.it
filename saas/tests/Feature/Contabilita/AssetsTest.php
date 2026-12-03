@@ -85,6 +85,9 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
             ->and($t['SP.B.II'])->toBe([170000, 50000])
             ->and($t['SP.B.II.F'])->toBe([30000, 42000])
             ->and($t[ChartRules::DEPRECIATION])->toBe([12000, 0]);
+        // Niente quota nell'anno della dismissione (regola di partenza); il residuo esce tra gli oneri, la vendita si scrive a mano.
+        $disposal = array_values(array_filter($de->journal(2027), static fn (array $e): bool => str_starts_with($e['id'], 'dismissione-')))[0];
+        expect(array_column($disposal['lines'], 'detail', 'code')[ChartRules::DISPOSAL_LOSS])->toBe('Valore residuo eliminato (vendita e plusvalenza a mano)');
 
         app(FiscalYearService::class)->yearFor('2028-01-10');
         $open = $de->journal(2028)[0]['lines'];
