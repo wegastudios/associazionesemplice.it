@@ -232,6 +232,10 @@ return [
     'l398' => [
         'enabled' => filter_var(env('SAAS_L398', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Partita doppia e competenza (add-on Contabilità avanzata): da far controllare ai consulenti prima di accenderla.
+    'double_entry' => [
+        'enabled' => filter_var(env('SAAS_DOUBLE_ENTRY', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'five_per_mille' => [
         'enabled' => filter_var(env('SAAS_FIVE_PER_MILLE', false), FILTER_VALIDATE_BOOLEAN),
     ],

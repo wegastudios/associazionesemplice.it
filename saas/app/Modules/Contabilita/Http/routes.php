@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
 use App\Modules\Contabilita\Http\Controllers\BudgetController;
+use App\Modules\Contabilita\Http\Controllers\DoubleEntryController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FivePerMilleController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
@@ -165,5 +166,19 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::middleware('can:accounting.close')->group(function (): void {
         Route::post('/esercizi/{year}/chiudi', [YearsController::class, 'close'])->whereNumber('year')->middleware('db.long')->name('years.close');
         Route::post('/esercizi/{year}/riapri', [YearsController::class, 'reopen'])->whereNumber('year')->name('years.reopen');
+    });
+});
+
+// Partita doppia e competenza (add-on Contabilità avanzata, fase F1): scritture ricavate dalla prima nota, mai salvate.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/partita-doppia', [DoubleEntryController::class, 'index'])->middleware('db.long')->name('double-entry');
+        Route::get('/partita-doppia/{year}/esporta/{what}', [DoubleEntryController::class, 'export'])->whereNumber('year')->whereIn('what', ['giornale', 'verifica', 'mastrino'])
+            ->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('double-entry.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/partita-doppia/conti', [DoubleEntryController::class, 'categories'])->name('double-entry.categories');
+        Route::post('/partita-doppia/sottoconti', [DoubleEntryController::class, 'addSubaccount'])->name('double-entry.subaccounts.add');
+        Route::delete('/partita-doppia/sottoconti/{code}', [DoubleEntryController::class, 'removeSubaccount'])->where('code', '[A-Z0-9.]{4,24}')->name('double-entry.subaccounts.remove');
     });
 });

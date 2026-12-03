@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Http\Controllers;
+
+use App\Modules\Contabilita\Advanced\DoubleEntry;
+use App\Modules\Contabilita\Advanced\DoubleEntryCsv;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Rules\ChartRules;
+use App\Modules\Core\Contracts\Input;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+
+/**
+ * Partita doppia (add-on Contabilità avanzata, fase F1): piano dei conti, conti delle categorie, libro giornale,
+ * mastrino e bilancio di verifica. Le rotte stanno dietro `addon:double_entry`.
+ *
+ * @phpstan-import-type Entry from DoubleEntry
+ */
+final readonly class DoubleEntryController
+{
+    public function __construct(private DoubleEntry $ledger) {}
+
+    public function index(Request $request): Response
+    {
+        $years = array_column($this->ledger->years(), 'year');
+        $asked = $request->query('anno');
+        $year = is_numeric($asked) && in_array((int) $asked, $years, true) ? (int) $asked : ($years[0] ?? null);
+        $month = $request->query('mese');
+        $month = is_string($month) && preg_match('/^\d{4}-\d{2}$/', $month) === 1 ? $month : '';
+        $account = $request->query('conto');
+        $names = $this->ledger->names();
+        $account = is_string($account) && isset($names[$account]) ? $account : null;
+        $journal = $year === null ? [] : $this->ledger->journal($year);
+        $trial = $year === null ? null : $this->ledger->trialBalance($year, $journal);
+        $months = [];
+        foreach ($journal as $e) {
+            $months[substr($e['date'], 0, 7)] = true;
+        }
+
+        return Inertia::render('Contabilita/PartitaDoppia', [
+            'year' => $year,
+            'years' => $years,
+            'month' => $month,
+            'months' => array_map(static fn (string $m): array => ['value' => $m, 'label' => self::monthLabel($m)], array_keys($months)),
+            'journal' => self::entries($journal, $month, $names),
+            'trial' => $trial === null ? null : [
+                'rows' => array_map(static fn (array $r): array => [
+                    'code' => $r['code'], 'name' => $r['name'], 'nature' => ChartRules::NATURE_LABELS[$r['nature']] ?? '',
+                    'debit' => Money::format($r['debit']), 'credit' => Money::format($r['credit']), 'balance' => Money::format($r['balance']),
+                ], $trial['rows']),
+                'debit' => Money::format($trial['debit']), 'credit' => Money::format($trial['credit']), 'balanced' => $trial['balanced'],
+                'result' => Money::format($trial['result']), 'surplus' => $trial['result'] >= 0,
+            ],
+            'account' => $account,
+            'accountName' => $account === null ? null : $names[$account],
+            'ledger' => $account === null || $year === null ? [] : array_map(static fn (array $l): array => [
+                'date' => self::d($l['date']), 'ref' => $l['ref'], 'description' => $l['description'], 'detail' => $l['detail'],
+                'debit' => $l['debit'] === 0 ? '' : Money::format($l['debit']), 'credit' => $l['credit'] === 0 ? '' : Money::format($l['credit']), 'balance' => Money::format($l['balance']),
+            ], $this->ledger->ledger($year, $account)),
+            'chart' => array_map(static fn (array $a): array => $a + ['sub' => ! ChartRules::exists($a['code']), 'economic' => ChartRules::isEconomic($a['code'])], $this->ledger->chart()),
+            'sections' => ChartRules::SECTIONS,
+            'natures' => ChartRules::NATURE_LABELS,
+            'categories' => array_map(static fn (array $c): array => $c + ['default_name' => $names[ChartRules::defaultFor($c['kind'], $c['income'])] ?? ''], $this->ledger->categories()),
+            'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+        ]);
+    }
+
+    public function categories(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['codes' => ['present', 'array', 'max:500'], 'codes.*' => ['nullable', 'string', 'max:24']]));
+        $raw = Input::raw($data, 'codes');
+        $codes = [];
+        foreach (is_array($raw) ? $raw : [] as $id => $code) {
+            if (is_string($id)) {
+                $codes[$id] = is_string($code) ? $code : null;
+            }
+        }
+
+        return $this->attempt(fn () => $this->ledger->saveCategories($codes), 'Conti delle categorie salvati.');
+    }
+
+    public function addSubaccount(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['parent' => ['required', 'string', 'max:20'], 'name' => ['required', 'string', 'max:120']]));
+
+        return $this->attempt(fn () => $this->ledger->addSubaccount(Input::string($data, 'parent'), Input::string($data, 'name')), 'Sottoconto aggiunto.');
+    }
+
+    public function removeSubaccount(string $code): RedirectResponse
+    {
+        return $this->attempt(fn () => $this->ledger->removeSubaccount($code), 'Sottoconto tolto.');
+    }
+
+    /** Libro giornale, bilancio di verifica o mastrino (con «conto») dell'anno, in CSV. */
+    public function export(Request $request, int $year, string $what): HttpResponse
+    {
+        $names = $this->ledger->names();
+        try {
+            $journal = $this->ledger->journal($year);
+        } catch (LedgerError) {
+            abort(404);
+        }
+        if ($what === 'giornale') {
+            $csv = DoubleEntryCsv::journal($journal, $names);
+            $file = 'libro-giornale-'.$year;
+        } elseif ($what === 'verifica') {
+            $csv = DoubleEntryCsv::trialBalance($this->ledger->trialBalance($year, $journal));
+            $file = 'bilancio-di-verifica-'.$year;
+        } else {
+            $code = $request->query('conto');
+            if (! is_string($code) || ! isset($names[$code])) {
+                abort(404);
+            }
+            $csv = DoubleEntryCsv::ledger($this->ledger->ledger($year, $code));
+            $file = 'mastrino-'.str_replace('.', '-', strtolower($code)).'-'.$year;
+        }
+
+        return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$file.'.csv"']);
+    }
+
+    /**
+     * Le scritture per la pagina, del mese scelto o di tutto l'anno, numerate nell'ordine dell'anno.
+     *
+     * @param  list<Entry>  $journal
+     * @param  array<string, string>  $names
+     * @return list<array{n: int, date: string, ref: string, description: string, source: string, lines: list<array{code: string, name: string, detail: string, debit: string, credit: string}>}>
+     */
+    private static function entries(array $journal, string $month, array $names): array
+    {
+        $out = [];
+        foreach ($journal as $i => $e) {
+            if ($month !== '' && ! str_starts_with($e['date'], $month)) {
+                continue;
+            }
+            $lines = [];
+            foreach ($e['lines'] as $l) {
+                $lines[] = ['code' => $l['code'], 'name' => $names[$l['code']] ?? $l['code'], 'detail' => $l['detail'],
+                    'debit' => $l['debit'] === 0 ? '' : Money::format($l['debit']), 'credit' => $l['credit'] === 0 ? '' : Money::format($l['credit'])];
+            }
+            $out[] = ['n' => $i + 1, 'date' => self::d($e['date']), 'ref' => $e['ref'], 'description' => $e['description'], 'source' => $e['source'], 'lines' => $lines];
+        }
+
+        return $out;
+    }
+
+    private static function monthLabel(string $month): string
+    {
+        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+
+        return ($names[(int) substr($month, 5, 2) - 1] ?? '').' '.substr($month, 0, 4);
+    }
+
+    private static function d(string $date): string
+    {
+        return date('d/m/Y', (int) strtotime($date));
+    }
+
+    /** @param Closure(): mixed $fn */
+    private function attempt(Closure $fn, string $success): RedirectResponse
+    {
+        try {
+            $fn();
+        } catch (LedgerError $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', $success);
+    }
+}
