@@ -62,10 +62,9 @@ final class Emails {
 				'body' => "Ciao,\nabbiamo registrato la disdetta del piano {piano} per {dominio}. Non ci saranno altri addebiti.\n\nLa licenza resta valida fino al {scadenza}: fino ad allora usi tutto come prima.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}\n\nTi va di dirci perché hai disdetto? Basta rispondere a questa email: leggiamo tutto.",
 			),
 			'refund_issued' => array(
-				'label' => 'Rimborso effettuato', 'when' => 'Dopo un rimborso totale: dal portale (staff) o fatto direttamente su Stripe/PayPal. Spenta di partenza: va accesa dal pannello dopo aver letto il testo.', 'vars' => array( 'dominio', 'piano', 'importo', 'account_url', 'email' ),
-				'default_enabled' => false,
+				'label' => 'Rimborso effettuato', 'when' => 'Dopo un rimborso totale: dal portale (staff) o fatto direttamente su Stripe/PayPal.', 'vars' => array( 'dominio', 'piano', 'importo', 'account_url', 'email' ),
 				'subject' => 'Rimborso effettuato: {importo} in arrivo',
-				'body' => "Ciao,\nabbiamo effettuato il rimborso di {importo} per il piano {piano} di {dominio}. I tempi dipendono dalla tua banca o da PayPal: di solito da 5 a 10 giorni lavorativi.\n\nCon il rimborso la licenza è stata chiusa e non ci saranno altri addebiti.\n\nPuoi vedere i tuoi piani da qui:\n{account_url}\n\nQualcosa non torna? Rispondi a questa email: ti risponde una persona.",
+				'body' => "Ciao,\nabbiamo effettuato il rimborso di {importo} per il piano {piano} di {dominio}. I tempi dipendono dalla tua banca o da PayPal: di solito entro 10 giorni lavorativi (con PayPal spesso molto prima).\n\nCon il rimborso la licenza è stata chiusa e non ci saranno altri addebiti.\n\nPuoi vedere i tuoi piani da qui:\n{account_url}\n\nQualcosa non torna? Rispondi a questa email: ti risponde una persona.",
 			),
 			'plan_upgraded' => array(
 				'label' => 'Piano cambiato (upgrade)', 'when' => 'Il cliente passa a un piano superiore e paga la differenza.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
