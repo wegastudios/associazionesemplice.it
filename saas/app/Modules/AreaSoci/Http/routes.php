@@ -17,6 +17,7 @@ use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
+use App\Modules\AreaSoci\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Route;
 
 $domain = config('saas.members_domain');
@@ -79,6 +80,9 @@ $memberArea = function (): void {
         Route::post('/notifiche', [PushController::class, 'subscribe'])->middleware('throttle:member-profile')->name('member.push.subscribe');
         Route::post('/notifiche/togli', [PushController::class, 'unsubscribe'])->middleware('throttle:member-profile')->name('member.push.unsubscribe');
         Route::post('/notifiche/prova', [PushController::class, 'test'])->middleware('throttle:member-tfa')->name('member.push.test');
+        // Tessera nel telefono (spenta di default): 404 se l'associazione non l'ha accesa o non ha caricato i certificati.
+        Route::get('/wallet/apple', [WalletController::class, 'apple'])->middleware('throttle:member-profile')->name('member.wallet.apple');
+        Route::get('/wallet/google', [WalletController::class, 'google'])->middleware('throttle:member-profile')->name('member.wallet.google');
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
@@ -132,6 +136,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/area-soci/wallet', [WalletController::class, 'update'])->middleware('can:org.settings')->name('member.staff.wallet');
+    Route::post('/area-soci/wallet/apple', [WalletController::class, 'saveApple'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.apple');
+    Route::post('/area-soci/wallet/google', [WalletController::class, 'saveGoogle'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.google');
+    Route::delete('/area-soci/wallet', [WalletController::class, 'clear'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.wallet.clear');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');

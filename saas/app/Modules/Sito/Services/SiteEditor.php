@@ -200,7 +200,7 @@ final readonly class SiteEditor
      */
     public function preview(Site $site, string $orgId, string $orgName, string $page = 'home'): string
     {
-        $files = (new SiteGenerator)->generate($this->draft($site, $orgName), $this->identity($orgName), $this->content($orgId));
+        $files = (new SiteGenerator(static fn (string $id): string => '/gestionale/sito/'.$site->id.'/immagini/'.$id))->generate($this->draft($site, $orgName), $this->identity($orgName), $this->content($orgId));
         $path = $page === 'home' ? 'index.html' : $page.'/index.html';
         if (! isset($files[$path])) {
             throw new SiteError('Pagina non trovata.');

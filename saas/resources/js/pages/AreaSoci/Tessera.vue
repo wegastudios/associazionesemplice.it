@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 import { ChevronRight, CreditCard } from '../../components/ui/icons.js';
 
-defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null } });
+defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null }, wallet: { type: Object, default: null } });
 
 const regenerate = () => window.confirm('Rigenerare il codice della tessera? Quello attuale smette subito di valere, anche sulla tessera stampata: se ne hai una, chiedi alla segreteria di ristamparla.') && router.post('/area/tessera/rigenera', {}, { preserveScroll: true });
 </script>
@@ -38,6 +38,10 @@ const regenerate = () => window.confirm('Rigenerare il codice della tessera? Que
             <p v-else class="mt-4 text-sm text-white/85">Questa scheda non ha la tessera: qui trovi eventi, quote e ricevute.</p>
             <p v-if="card.left" class="mt-3 rounded-lg bg-white/15 px-3 py-2 text-sm font-semibold">Non fai più parte dell'associazione.</p>
         </section>
+        <div v-if="wallet && (wallet.apple || wallet.google)" class="mt-4 flex flex-wrap justify-center gap-2">
+            <a v-if="wallet.apple" href="/area/wallet/apple" class="btn btn-ghost">Aggiungi ad Apple Wallet</a>
+            <a v-if="wallet.google" href="/area/wallet/google" class="btn btn-ghost">Salva su Google Wallet</a>
+        </div>
         <p v-if="card.member && qr" class="mt-4 text-center text-sm">
             Hai perso il telefono o hai condiviso il codice?
             <button type="button" class="font-semibold text-accent hover:underline" @click="regenerate">Rigenera il codice</button>

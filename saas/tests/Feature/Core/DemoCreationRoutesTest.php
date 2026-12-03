@@ -32,14 +32,18 @@ function demoExemptions(): array
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
+        // Tessera nel telefono (certificati Apple e Google, add-on a parte): chiusa nella demo, i certificati sono dell'associazione.
+        'gestionale/area-soci/wallet/apple', 'gestionale/area-soci/wallet/google',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
         'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
-        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
+        // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
+        'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
         'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',

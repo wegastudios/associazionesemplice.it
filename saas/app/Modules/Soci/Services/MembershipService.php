@@ -286,7 +286,7 @@ final readonly class MembershipService implements Members
     }
 
     /**
-     * Tutte le persone attive oggi (per il filtro «in regola» / «da rinnovare» dell'elenco soci).
+     * Tutte le persone attive a quella data (filtro «in regola» / «da rinnovare» dell'elenco soci; contratto Members).
      *
      * @return list<string>
      */

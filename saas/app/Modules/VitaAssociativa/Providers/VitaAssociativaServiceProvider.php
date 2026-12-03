@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\VitaAssociativa\Providers;
 
+use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\VitaAssociativa\Export\VitaAssociativaDataExport;
+use App\Modules\VitaAssociativa\Menu\VitaAssociativaMenu;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -12,7 +16,11 @@ use Illuminate\Support\ServiceProvider;
  */
 final class VitaAssociativaServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        $this->app->tag([VitaAssociativaMenu::class], MenuSection::TAG);
+        $this->app->tag([VitaAssociativaDataExport::class], DataExport::TAG);
+    }
 
     public function boot(): void
     {

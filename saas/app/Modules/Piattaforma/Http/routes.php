@@ -7,6 +7,7 @@ use App\Modules\Piattaforma\Http\Controllers\AdminCatalogEditorController;
 use App\Modules\Piattaforma\Http\Controllers\AdminConsoleController;
 use App\Modules\Piattaforma\Http\Controllers\AdminLoginController;
 use App\Modules\Piattaforma\Http\Controllers\AdminOrgsController;
+use App\Modules\Piattaforma\Http\Controllers\AdminOwnerExportsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSettingsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSubscriptionsController;
 use App\Modules\Piattaforma\Http\Controllers\StaffSsoController;
@@ -72,6 +73,10 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
         // Copia completa per il titolare (chiusura del servizio, o su sua richiesta): Core\Contracts\OwnerExports.
         Route::post('associazioni/{org}/copia-titolare', [AdminOrgsController::class, 'ownerExport'])->whereUuid('org')
             ->middleware(['platform.staff:write', 'throttle:10,1'])->name('platform.orgs.owner-export');
+        // Le copie per i titolari, con stato e scadenza; la richiesta per tutte le associazioni (super amministratore).
+        Route::get('copie-titolari', [AdminOwnerExportsController::class, 'index'])->name('platform.owner-exports');
+        Route::post('copie-titolari/tutte', [AdminOwnerExportsController::class, 'prepareAll'])
+            ->middleware(['platform.staff:write', 'throttle:3,1'])->name('platform.owner-exports.all');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');

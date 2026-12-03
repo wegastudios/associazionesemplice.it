@@ -16,6 +16,7 @@ use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OwnerExportFailed;
 use App\Modules\Core\Contracts\OwnerExports;
 use App\Modules\Core\Jobs\BuildFullExport;
+use App\Modules\Core\Jobs\PrepareAllOwnerExports;
 use App\Modules\Core\Models\User;
 use Closure;
 use Illuminate\Auth\SessionGuard;
@@ -47,6 +48,8 @@ final readonly class FullExports implements OwnerExports
 
     public const GONE = 'Questa copia non è più disponibile: preparane una nuova.';
 
+    public const RETRY_FROM_ORG = 'Errore nel preparare la copia: riprova dalla scheda dell\'associazione.';
+
     public const FAILED = 'La copia non è riuscita. Riprova; se succede ancora, scrivi all\'assistenza di Associazione Semplice.';
 
     public function __construct(
@@ -57,6 +60,7 @@ final readonly class FullExports implements OwnerExports
         private AuditLog $audit,
         private Auth $auth,
         private EncryptedFiles $files,
+        private OwnerExportRegister $register,
     ) {}
 
     /** Ore in cui una copia pronta resta scaricabile (config saas.export.keep_hours, almeno una). */
@@ -76,27 +80,86 @@ final readonly class FullExports implements OwnerExports
         return $this->queue($operator, $withCertificates, $year, null, null);
     }
 
-    public function prepareForOwner(string $orgId, int $days, ?string $staffId): string
+    public function prepareForOwner(string $orgId, int $days, ?string $staffId, ?string $batchId = null): string
     {
         $days = max(1, min(OwnerExports::MAX_DAYS, $days));
 
-        return $this->context->run($orgId, function () use ($orgId, $days, $staffId): string {
-            // Il titolare attivo più vecchio: è lui che scarica, dal gestionale, con la sua password.
-            $owner = $this->db->connection('pgsql')->table('core.org_users')->where('org_id', $orgId)->where('role', OrgRole::Owner->value)
-                ->orderBy('created_at')->value('user_id');
-            $operator = is_string($owner) ? $this->memberships->find($owner, $orgId) : null;
-            if ($operator === null || ! $operator->can(Ability::ManageSettings)) {
-                throw new OwnerExportFailed('L\'associazione non ha un titolare attivo a cui preparare la copia.');
-            }
-            try {
-                $id = $this->queue($operator, true, null, $days, $staffId);
-            } catch (ExportUnavailable|ExportTooLarge $e) {
-                throw new OwnerExportFailed($e->getMessage());
-            }
-            $this->audit->record('backup.prepared_for_owner', null, null, ['export' => $id, 'days' => $days, 'staff' => $staffId]);
+        try {
+            return $this->context->run($orgId, function () use ($orgId, $days, $staffId, $batchId): string {
+                // Il titolare attivo più vecchio: è lui che scarica, dal gestionale, con la sua password.
+                $owner = $this->db->connection('pgsql')->table('core.org_users')->where('org_id', $orgId)->where('role', OrgRole::Owner->value)
+                    ->orderBy('created_at')->value('user_id');
+                $operator = is_string($owner) ? $this->memberships->find($owner, $orgId) : null;
+                if ($operator === null || ! $operator->can(Ability::ManageSettings)) {
+                    throw new OwnerExportFailed('L\'associazione non ha un titolare attivo a cui preparare la copia.');
+                }
+                try {
+                    $id = $this->queue($operator, true, null, $days, $staffId);
+                } catch (ExportUnavailable|ExportTooLarge $e) {
+                    throw new OwnerExportFailed($e->getMessage());
+                }
+                $this->register->queued($orgId, $id, $batchId, $days, $staffId);
+                $this->audit->record('backup.prepared_for_owner', null, null, ['export' => $id, 'days' => $days, 'staff' => $staffId]);
 
-            return $id;
-        });
+                return $id;
+            });
+        } catch (OwnerExportFailed $e) {
+            // Anche una copia che non si è potuta preparare resta nel registro dello staff, con il motivo.
+            $this->register->notPrepared($orgId, $batchId, $days, $staffId, $e->getMessage());
+
+            throw $e;
+        }
+    }
+
+    public function prepareForAll(int $days, ?string $staffId): string
+    {
+        $id = $this->register->newBatch(max(1, min(OwnerExports::MAX_DAYS, $days)), $staffId);
+        PrepareAllOwnerExports::dispatch($id);
+
+        return $id;
+    }
+
+    /** Il lavoro della richiesta «per tutte»: chiede la copia di ogni associazione attiva; ognuna va in coda per conto suo. */
+    public function runBatch(string $batchId): void
+    {
+        $batch = $this->register->startBatch($batchId);
+        if ($batch === null) {
+            return;
+        }
+        $ids = array_values(array_filter($this->db->connection('pgsql')->table('core.orgs')->where('status', 'active')->whereNull('deleted_at')
+            ->orderBy('created_at')->pluck('id')->all(), is_string(...)));
+        $queued = 0;
+        $failed = 0;
+        foreach ($ids as $orgId) {
+            try {
+                $this->prepareForOwner($orgId, $batch['days'], $batch['staff'], $batchId);
+                $queued++;
+            } catch (OwnerExportFailed) {
+                $failed++;
+            } catch (Throwable $e) {
+                // Un database che non risponde non ferma le altre: la riga dice che questa non si è preparata.
+                report($e);
+                $this->register->notPrepared($orgId, $batchId, $batch['days'], $batch['staff'], self::RETRY_FROM_ORG);
+                $failed++;
+            }
+        }
+        $this->register->finishBatch($batchId, count($ids), $queued, $failed);
+    }
+
+    /** Il lavoro della richiesta «per tutte» è uscito dalla coda con un errore. */
+    public function batchFailed(string $batchId): void
+    {
+        $this->register->finishBatch($batchId, 0, 0, 0, true);
+    }
+
+    public function batches(int $limit = 20): array
+    {
+        return $this->register->batches($limit);
+    }
+
+    public function copies(?string $batchId = null, int $limit = 500): array
+    {
+        return $this->register->copies($batchId, $limit);
     }
 
     /**
@@ -169,6 +232,7 @@ final readonly class FullExports implements OwnerExports
         if ($this->table()->where('id', $id)->where('status', 'queued')->update(['status' => 'running', 'started_at' => now()]) !== 1) {
             return;
         }
+        $this->register->mark([$id], 'running');
         $row = $this->table()->where('id', $id)->first();
         $userId = self::str($row->user_id ?? null) ?? '';
         $orgId = $this->context->require()->id;
@@ -218,6 +282,7 @@ final readonly class FullExports implements OwnerExports
             'file_path' => $stored->path, 'file_size' => $stored->size, 'file_sha256' => $stored->sha256,
             'finished_at' => now(), 'expires_at' => $expires,
         ]);
+        $this->register->mark([$id], 'ready', $expires);
         // Chiesta dalla piattaforma: il titolare riceve un'email (non è lui ad aspettare sulla pagina).
         if (self::int($row->keep_days ?? null) !== null) {
             $user = User::query()->find($userId);
@@ -313,7 +378,11 @@ final readonly class FullExports implements OwnerExports
     /** Segna come non riuscite le copie della query ancora in coda o in preparazione. */
     private function fail(Builder $query): void
     {
-        $query->whereIn('status', ['queued', 'running'])->update(['status' => 'failed', 'finished_at' => now()]);
+        $query->whereIn('status', ['queued', 'running']);
+        $ids = array_values(array_filter((clone $query)->pluck('id')->all(), is_string(...)));
+        $query->update(['status' => 'failed', 'finished_at' => now()]);
+        // Nel registro dello staff hanno la riga solo le copie chieste dalla piattaforma: per le altre non cambia nulla.
+        $this->register->mark($ids, 'failed');
     }
 
     /**

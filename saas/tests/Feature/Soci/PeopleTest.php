@@ -80,12 +80,14 @@ it('rinnova la tessera incassando la quota con ricevuta, e lo storno la toglie',
         ->and($tx->description)->toBe("Quota associativa {$year}")
         ->and($this->memberships->isActive($socio->id))->toBeTrue()
         ->and(app(Members::class)->activeCount())->toBe(1)
+        ->and(app(Members::class)->activeIds())->toBe([$socio->id])
         ->and(fn () => $this->memberships->renewWithPayment($socio->id, $this->cash))->toThrow(PeopleError::class, 'già la tessera');
 
     app(Ledger::class)->void($tx->id, 'Pagamento non arrivato');
 
     expect($this->memberships->isActive($socio->id))->toBeFalse()
         ->and(app(Members::class)->activeCount())->toBe(0)
+        ->and(app(Members::class)->activeIds())->toBe([])
         ->and($this->memberships->history($socio->id)[0]['valid'])->toBeFalse();
 
     // Dopo lo storno si può rinnovare di nuovo.

@@ -7,6 +7,7 @@ namespace App\Modules\AreaSoci\Http\Controllers;
 use App\Modules\AreaSoci\Payments\OnlinePayments;
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberPage;
+use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -44,6 +45,7 @@ final readonly class MemberAreaController
         private DonationInvites $invites,
         private GroupPeople $groupPeople,
         private Credits $credits,
+        private MemberWallet $wallet,
     ) {}
 
     public function card(Request $request): Response
@@ -61,6 +63,8 @@ final readonly class MemberAreaController
             'card' => $card,
             'due' => $dues === [] ? null : ['count' => count($dues), 'total' => Money::format((int) array_sum(array_column($dues, 'amount_cents')))],
             'qr' => $verify === null ? null : QrCode::svg($verify, 4, 'Codice QR della tessera'),
+            // Tessera nel telefono: i due pulsanti solo se l'associazione li ha accesi e il socio è in regola.
+            'wallet' => ! $card['member'] || $card['left'] || $card['suspended'] ? null : ['apple' => $this->wallet->appleReady(), 'google' => $this->wallet->googleReady()],
         ]);
     }
 

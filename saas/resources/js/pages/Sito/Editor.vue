@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -54,6 +54,24 @@ const put = (url, data = {}) => {
 const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
+const imageAlt = ref('');
+const imageError = ref('');
+const uploadImage = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    imageError.value = '';
+    router.post(`/gestionale/sito/${props.site.id}/immagini`, { image: file, alt: imageAlt.value }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => { imageAlt.value = ''; },
+        onError: (e) => { imageError.value = e.image ?? 'Non è stato possibile caricare l’immagine.'; },
+        onFinish: () => { event.target.value = ''; },
+    });
+};
+const removeImage = (id) => {
+    imageError.value = '';
+    router.delete(`/gestionale/sito/${props.site.id}/immagini/${id}`, { preserveScroll: true, onError: (e) => { imageError.value = e.image ?? 'Non è stato possibile togliere l’immagine.'; } });
+};
 const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.site.id}/blocco`, { page, section, locked }, {
     preserveScroll: true,
 });
@@ -93,6 +111,29 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                 </li>
             </ul>
         </section>
+
+        <details class="card mb-4 p-4">
+            <summary class="cursor-pointer font-semibold">Immagini del sito ({{ assets.length }})</summary>
+            <p class="mt-2 text-sm text-muted">JPEG, PNG, GIF o WebP fino a 8 MB. Vengono rimpicciolite, convertite in WebP e ripulite dai dati nascosti (come la posizione).</p>
+            <div class="mt-3 grid gap-3 md:grid-cols-2">
+                <div class="space-y-1">
+                    <label for="img-alt" class="block text-sm font-semibold">Descrizione dell’immagine (per chi non la vede)</label>
+                    <input id="img-alt" v-model="imageAlt" class="field" type="text" maxlength="200" />
+                </div>
+                <div class="space-y-1">
+                    <label for="img-file" class="block text-sm font-semibold">Aggiungi un’immagine</label>
+                    <input id="img-file" class="field" type="file" accept="image/jpeg,image/png,image/gif,image/webp" @change="uploadImage" />
+                </div>
+            </div>
+            <p v-if="imageError" class="mt-3 text-sm font-semibold text-danger" role="alert">{{ imageError }}</p>
+            <ul v-if="assets.length" class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <li v-for="a in assets" :key="a.id" class="space-y-1 text-sm">
+                    <img :src="a.url" :alt="a.alt ?? ''" class="h-24 w-full rounded border border-line object-cover" />
+                    <p class="truncate text-muted">{{ a.alt ?? 'Senza descrizione' }}</p>
+                    <button type="button" class="btn btn-secondary" @click="removeImage(a.id)">Togli</button>
+                </li>
+            </ul>
+        </details>
 
         <details class="card mb-4 p-4">
             <summary class="cursor-pointer font-semibold">Fai scrivere il sito all’AI</summary>

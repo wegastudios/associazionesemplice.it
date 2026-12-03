@@ -17,7 +17,7 @@ use Illuminate\Database\DatabaseManager;
  */
 final readonly class SiteAddOnData implements AddOnData
 {
-    public function __construct(private DatabaseManager $db, private PublishedIndex $index) {}
+    public function __construct(private DatabaseManager $db, private PublishedIndex $index, private SiteAssets $assets) {}
 
     public function feature(): Feature
     {
@@ -37,6 +37,9 @@ final readonly class SiteAddOnData implements AddOnData
         foreach ($sites as $site) {
             $this->index->remove($site->id);
             $this->db->connection('pgsql')->table('core.site_names')->where('name', $site->subdomain)->where('site_id', $site->id)->delete();
+        }
+        foreach (SiteAsset::query()->get() as $asset) {
+            $this->assets->purge($asset);
         }
         Site::query()->delete();
 

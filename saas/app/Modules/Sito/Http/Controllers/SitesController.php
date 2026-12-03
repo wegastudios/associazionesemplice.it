@@ -9,9 +9,11 @@ use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Models\SiteAsset;
 use App\Modules\Sito\Services\AiQuota;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\Questionnaire;
+use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteComposer;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
@@ -20,6 +22,7 @@ use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as PlainResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,6 +36,7 @@ final readonly class SitesController
         private SiteComposer $composer,
         private AiQuota $quota,
         private PublishService $publisher,
+        private SiteAssets $assets,
         private TextGeneration $ai,
         private CurrentOperator $operator,
         private OrgContext $context,
@@ -83,6 +87,7 @@ final readonly class SitesController
             'brief' => (object) $model->brief,
             'remaining' => $this->quota->remaining(),
             'versions' => $this->publisher->versions($model),
+            'assets' => $this->assetList($model),
             'ownKey' => $this->ai->available(),
         ]);
     }
@@ -142,6 +147,48 @@ final readonly class SitesController
         return back();
     }
 
+    /** Aggiunge un'immagine alla libreria del sito: viene ricodificata e contata nello spazio del piano. */
+    public function addImage(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['image' => ['required', 'file', 'max:8192'], 'alt' => ['nullable', 'string', 'max:200']]);
+        $file = $request->file('image');
+        $raw = $file instanceof UploadedFile ? file_get_contents($file->getRealPath()) : false;
+        $alt = $request->input('alt');
+        try {
+            if ($raw === false) {
+                throw new SiteError('Non è stato possibile leggere il file.');
+            }
+            $this->assets->add(Site::query()->findOrFail($site), $raw, is_string($alt) ? $alt : '');
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** L'immagine per l'anteprima del gestionale (solo chi gestisce il sito). */
+    public function image(string $site, string $asset): PlainResponse
+    {
+        $row = $this->assets->find(Site::query()->findOrFail($site), $asset);
+        $bytes = $row !== null ? $this->assets->bytes($row) : null;
+        if ($row === null || $bytes === null) {
+            abort(404);
+        }
+
+        return new PlainResponse($bytes, 200, ['Content-Type' => $row->mime, 'Cache-Control' => 'private, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function removeImage(string $site, string $asset): RedirectResponse
+    {
+        try {
+            $this->assets->remove(Site::query()->findOrFail($site), $asset);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
     public function publish(Request $request, string $site): RedirectResponse
     {
         $request->validate(['note' => ['nullable', 'string', 'max:255']]);
@@ -189,6 +236,17 @@ final readonly class SitesController
             'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:",
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /** @return list<array{id: string, alt: string|null, width: int|null, height: int|null, url: string}> */
+    private function assetList(Site $site): array
+    {
+        $out = [];
+        foreach (SiteAsset::query()->where('site_id', $site->id)->orderByDesc('created_at')->get() as $a) {
+            $out[] = ['id' => $a->id, 'alt' => $a->alt, 'width' => $a->width, 'height' => $a->height, 'url' => '/gestionale/sito/'.$site->id.'/immagini/'.$a->id];
+        }
+
+        return $out;
     }
 
     private function orgName(): string
