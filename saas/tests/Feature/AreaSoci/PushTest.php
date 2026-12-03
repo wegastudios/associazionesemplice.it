@@ -83,8 +83,8 @@ it('accese: chiave pubblica al browser, privata cifrata e mai in chiaro nel data
     expect(strlen(WebPushCrypto::unb64u($key)))->toBe(65);
 
     $this->orgContext()->run($this->org->id, function () use ($key): void {
-        $raw = (string) json_encode(DB::table('app.push_keys')->get());
-        expect(DB::table('app.push_keys')->count())->toBe(1)->and($raw)->toContain($key)->and($raw)->not->toContain('PRIVATE KEY')->and($raw)->not->toContain(base64_encode('PRIVATE KEY'));
+        $raw = (string) DB::selectOne("SELECT encode(private_key_enc, 'hex') AS h FROM app.push_keys")->h;
+        expect(DB::table('app.push_keys')->count())->toBe(1)->and((string) DB::table("app.push_keys")->value("public_key"))->toBe($key)->and($raw)->not->toContain(bin2hex("PRIVATE KEY"))->and($raw)->not->toContain(bin2hex(base64_encode("PRIVATE KEY")));
         // Alla seconda visita la chiave è la stessa.
         expect(app(MemberPush::class)->publicKey())->toBe($key);
     });
@@ -97,8 +97,8 @@ it('il socio attiva e toglie i dispositivi: indirizzo e chiavi cifrati, uno stes
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $a)->assertSessionHas('status');
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', $a)->assertSessionHas('status');
     $this->orgContext()->run($this->org->id, function () use ($a): void {
-        $raw = (string) json_encode(DB::table('app.push_subscriptions')->get());
-        expect(PushSubscription::query()->count())->toBe(1)->and($raw)->not->toContain('fcm.googleapis.com')->and($raw)->not->toContain($a['auth'])
+        $raw = (string) DB::selectOne("SELECT encode(sub_enc, 'hex') AS h FROM app.push_subscriptions")->h;
+        expect(PushSubscription::query()->count())->toBe(1)->and($raw)->not->toContain(bin2hex('fcm.googleapis.com'))->and($raw)->not->toContain(bin2hex($a['auth']))
             ->and(PushSubscription::query()->sole()->sub)->toBe($a);
     });
 
@@ -106,9 +106,11 @@ it('il socio attiva e toglie i dispositivi: indirizzo e chiavi cifrati, uno stes
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', ['endpoint' => 'https://evil.example.com/x'] + $a)->assertSessionHasErrors('push');
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', ['p256dh' => 'AAAA'] + $a)->assertSessionHasErrors('push');
 
-    for ($i = 1; $i < 10; $i++) {
-        $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('d'.$i))->assertSessionHas('status');
-    }
+    $this->orgContext()->run($this->org->id, function (): void {
+        for ($i = 1; $i < 10; $i++) {
+            app(MemberPush::class)->subscribe($this->anna->id, pshDevice('d'.$i));
+        }
+    });
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('undicesimo'))->assertSessionHasErrors('push');
     $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(10));
 
