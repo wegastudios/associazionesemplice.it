@@ -1,5 +1,6 @@
 <script setup>
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 // Le pagine ufficiali dei gestori: nessuna cifra nostra, ogni gestore dice le sue condizioni.
@@ -13,8 +14,10 @@ const props = defineProps({ donations: Object, settings: Object, webhookUrl: Str
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
-    paypal_secret: '', paypal_live: s.paypal_live, account_id: s.account_id || '', forget: [],
+    paypal_secret: '', paypal_live: s.paypal_live, satispay_enabled: s.satispay_enabled, satispay_live: s.satispay_live, account_id: s.account_id || '', forget: [],
 });
+const satispayToken = ref('');
+const connectSatispay = () => router.post('/gestionale/pagamenti-online/satispay/collega', { token: satispayToken.value, live: form.satispay_live }, { preserveScroll: true, onSuccess: () => { satispayToken.value = ''; } });
 const give = useForm({ checkout: props.donations.checkout, deductible: props.donations.deductible, invite_event: props.donations.invite_event, invite_confirm: props.donations.invite_confirm, invite_area: props.donations.invite_area, invite_email: props.donations.invite_email, amount: props.donations.amount });
 const saveGive = () => give.put('/gestionale/pagamenti-online/donazioni', { preserveScroll: true });
 const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'forget') });
@@ -82,6 +85,23 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                         <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('paypal')">Prova di nuovo la connessione</button>
                         <label v-if="s.paypal_secret_set" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="paypal_secret" /> togli il segreto</label>
                     </div>
+                </fieldset>
+                <fieldset class="space-y-3 rounded-lg border border-line p-4 text-sm">
+                    <legend class="px-1 font-bold">Satispay</legend>
+                    <label class="flex items-center gap-2"><input v-model="form.satispay_enabled" type="checkbox" /> Attivo</label>
+                    <ol class="list-decimal space-y-1 pl-5 text-muted">
+                        <li>Ti serve un conto Satispay Business dell'associazione. Il collegamento funziona solo se il sito inizia con https.</li>
+                        <li>Nell'area Satispay Business genera un «codice di attivazione» (vale una volta sola), scrivilo qui sotto e premi «Collega Satispay»: la chiave di firma si crea e si salva da sola, non la vedrai mai.</li>
+                    </ol>
+                    <label class="flex items-center gap-2"><input v-model="form.satispay_live" type="checkbox" /> Conto reale (togli la spunta per fare prove)</label>
+                    <p v-if="s.satispay_connected" class="text-muted">Satispay è collegato. Per cambiare conto, ricollegalo con un nuovo codice.</p>
+                    <label class="block space-y-1"><span class="font-semibold">Codice di attivazione</span><input v-model="satispayToken" autocomplete="off" :class="field" /></label>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" :disabled="!satispayToken" @click="connectSatispay">Collega Satispay</button>
+                        <button v-if="s.satispay_connected" type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('satispay')">Prova la firma</button>
+                        <label v-if="s.satispay_connected" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="satispay_private_key" /> scollega</label>
+                    </div>
+                    <p class="text-muted">I rimborsi dei pagamenti Satispay si fanno dall'app Satispay Business.</p>
                 </fieldset>
             </div>
             <p v-for="(e, k) in form.errors" :key="k" class="mt-2 text-sm text-danger" role="alert">{{ e }}</p>

@@ -31,7 +31,7 @@ function demoExemptions(): array
         'gestionale/rimborsi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
-        'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
+        'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',

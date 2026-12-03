@@ -51,7 +51,7 @@ final readonly class MemberPaymentsController
             'choices' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->choices($this->current->ids())),
             'history' => array_map(static fn (array $p): array => [
                 'id' => $p['id'], 'date' => date('d/m/Y', (int) strtotime($p['created_at'])), 'amount' => Money::format($p['amount_cents']),
-                'provider' => $p['provider'] === 'stripe' ? 'Carta' : 'PayPal', 'status' => self::STATUS[$p['status']] ?? $p['status'], 'receipts' => $p['receipts'],
+                'provider' => OnlinePayments::label($p['provider'], false), 'status' => self::STATUS[$p['status']] ?? $p['status'], 'receipts' => $p['receipts'],
                 'items' => implode(', ', array_column($p['items'], 'label')),
             ], array_slice($this->payments->list($this->current->ids()), 0, 20)),
         ]);
@@ -106,7 +106,7 @@ final readonly class MemberPaymentsController
             'keys' => ['array', 'max:50'],
             'keys.*' => ['string', 'max:120'],
             'donation_cents' => ['nullable', 'integer', 'min:0', 'max:'.OrgDonations::MAX_CENTS],
-            'provider' => ['required', Rule::in(['stripe', 'paypal'])],
+            'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay'])],
         ]));
         $m = $this->current->require();
         $keys = array_values(array_filter(is_array($data['keys'] ?? null) ? $data['keys'] : [], is_string(...)));
@@ -150,5 +150,14 @@ final readonly class MemberPaymentsController
             400 => 'firma non valida',
             default => 'riprova più tardi',
         }, $status);
+    }
+
+    /** Satispay avvisa che un pagamento è cambiato (GET o POST con payment_id): l'esito si rilegge da Satispay, non si crede all'avviso. */
+    public function satispayCallback(Request $request): HttpResponse
+    {
+        $id = $request->query('payment_id', $request->input('payment_id', ''));
+        $status = $this->payments->satispayCallback(is_string($id) ? $id : '');
+
+        return response($status === 200 ? 'ok' : 'riprova più tardi', $status);
     }
 }
