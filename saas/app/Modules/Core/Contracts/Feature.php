@@ -29,7 +29,7 @@ enum Feature: string
     case ProvisionalStatement = 'provisional_statement';
     // Registri IVA (vendite, corrispettivi, acquisti) e liquidazione mensile o trimestrale, stampa e CSV (add-on Fiscale).
     case VatRegisters = 'vat_registers';
-    // Regime della L. 398/1991 per le ASD: tipi di provento, prospetto mensile, versamento trimestrale, contatore dei 400.000 € (add-on Fiscale).
+    // Regime della L. 398/1991, a scelta dell'ente con la partita IVA: tipi di provento, prospetto mensile, scadenze dei versamenti, contatore dei 400.000 € (add-on Fiscale).
     case L398 = 'l398';
     // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
     case DoubleEntry = 'double_entry';
