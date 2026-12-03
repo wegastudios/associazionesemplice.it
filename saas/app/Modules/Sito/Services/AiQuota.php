@@ -17,9 +17,6 @@ final readonly class AiQuota
 {
     public const TOPUP_MONTHS = 12;
 
-    /** Tetto tecnico antiabuso al mese con la chiave propria: non si paga mai e non tocca i crediti inclusi. */
-    public const BYOK_CAP = 50;
-
     public function monthly(): int
     {
         $limit = config('saas.site.ai_monthly', 20);
@@ -52,14 +49,6 @@ final readonly class AiQuota
         }
 
         return false;
-    }
-
-    /** Toglie una rigenerazione fatta con la chiave propria; false oltre il tetto tecnico del mese. */
-    public function consumeByok(): bool
-    {
-        SiteAiUsage::query()->firstOrCreate(['month' => $this->month()], ['used' => 0]);
-
-        return SiteAiUsage::query()->where('month', $this->month())->where('byok_used', '<', self::BYOK_CAP)->increment('byok_used') === 1;
     }
 
     /** Aggiunge una ricarica (acquistata): vale 12 mesi. */

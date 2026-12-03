@@ -289,9 +289,17 @@ return [
         // Rigenerazioni con l'AI incluse ogni mese per associazione (le ricariche si aggiungono).
         'ai_monthly' => 20,
     ],
-    // AI con la propria chiave (pacchetto site_byok, gratuito, fuori dal prezzo del Sito): spenta di partenza.
-    'site_byok' => [
-        'enabled' => filter_var(env('SAAS_SITE_BYOK', false), FILTER_VALIDATE_BOOLEAN),
+    // AI con la propria chiave (pacchetto ai_byok, gratuito, per tutte le funzioni AI; modulo Ai): spenta di partenza.
+    'ai_byok' => [
+        'enabled' => filter_var(env('SAAS_AI_BYOK', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Livello AI condiviso (saas/docs/AI.md): tetti tecnici mensili antiabuso per scopo con la chiave propria (non si pagano,
+    // si azzerano ogni mese). Ogni scopo nuovo di TextGeneration::PURPOSES ha qui il suo tetto.
+    'ai' => [
+        'caps' => [
+            'site' => 50,
+            'data_question' => 200,
+        ],
     ],
 
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico

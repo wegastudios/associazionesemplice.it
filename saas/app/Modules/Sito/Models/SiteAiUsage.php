@@ -19,5 +19,5 @@ final class SiteAiUsage extends OrgModel
     public $timestamps = false;
 
     /** @var list<string> */
-    protected $fillable = ['month', 'used', 'byok_used'];
+    protected $fillable = ['month', 'used'];
 }

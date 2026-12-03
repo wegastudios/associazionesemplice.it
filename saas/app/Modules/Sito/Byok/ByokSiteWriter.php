@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Byok;
 
+use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Contracts\WriterRequest;
 use RuntimeException;
 
-/** Scrive il sito con il fornitore e la chiave dell'associazione. L'uscita passa comunque dal validatore. */
+/**
+ * Scrive il sito con il fornitore e la chiave dell'associazione (livello AI condiviso, scopo «site»: tetto mensile
+ * compreso). L'uscita passa comunque dal validatore.
+ */
 final readonly class ByokSiteWriter implements SiteWriter
 {
-    public function __construct(private AiProvider $provider, private string $apiKey, private string $model) {}
+    public function __construct(private TextGeneration $ai) {}
 
     public function write(WriterRequest $request): array
     {
-        $raw = $this->provider->complete($this->apiKey, $this->model, SitePrompt::system(), SitePrompt::user($request));
-        $raw = trim($raw);
+        $raw = trim($this->ai->complete('site', SitePrompt::system(), SitePrompt::user($request)));
         if (str_starts_with($raw, '```')) {
             $raw = trim((string) preg_replace('/^```[a-z]*\s*|\s*```$/i', '', $raw));
         }

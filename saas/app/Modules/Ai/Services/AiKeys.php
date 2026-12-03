@@ -2,23 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Sito\Services;
+namespace App\Modules\Ai\Services;
 
-use App\Modules\Core\Contracts\AddOns;
-use App\Modules\Core\Contracts\Feature;
-use App\Modules\Sito\Byok\ByokSiteWriter;
-use App\Modules\Sito\Byok\Providers;
-use App\Modules\Sito\Models\SiteAiKey;
+use App\Modules\Ai\Contracts\AiError;
+use App\Modules\Ai\Models\AiKey;
+use App\Modules\Ai\Vendors\AiProvider;
+use App\Modules\Ai\Vendors\Providers;
 use RuntimeException;
 
 /**
- * Impostazioni dell'AI con la propria chiave (pacchetto site_byok): fornitore, modello e chiave cifrata. La chiave non
- * torna mai al browser: le pagine sanno solo se c'è.
+ * Impostazioni dell'AI con la propria chiave (pacchetto ai_byok): fornitore, modello e chiave cifrata, per tutte le
+ * funzioni AI dell'associazione. La chiave non torna mai al browser: le pagine sanno solo se c'è.
  */
-final readonly class ByokSettings
+final readonly class AiKeys
 {
-    public function __construct(private AddOns $addOns) {}
-
     /** @return list<array{id: string, label: string, models: list<string>}> */
     public function providers(): array
     {
@@ -33,7 +30,7 @@ final readonly class ByokSettings
     /** @return array{provider: string|null, model: string|null, hasKey: bool} */
     public function view(): array
     {
-        $k = SiteAiKey::query()->first();
+        $k = AiKey::query()->first();
 
         return ['provider' => $k?->provider, 'model' => $k?->model, 'hasKey' => ($k->config['api_key'] ?? '') !== ''];
     }
@@ -41,20 +38,20 @@ final readonly class ByokSettings
     /**
      * Salva fornitore, modello e chiave; una chiave lasciata vuota resta com'era se il fornitore non cambia.
      *
-     * @throws SiteError
+     * @throws AiError
      */
     public function save(string $provider, string $model, string $apiKey): void
     {
-        $class = Providers::all()[$provider] ?? throw new SiteError('Fornitore non valido.');
+        $class = Providers::all()[$provider] ?? throw new AiError('Fornitore non valido.');
         if (! in_array($model, $class::models(), true)) {
-            throw new SiteError('Modello non valido per questo fornitore.');
+            throw new AiError('Modello non valido per questo fornitore.');
         }
         $apiKey = trim($apiKey);
-        $k = SiteAiKey::query()->first() ?? new SiteAiKey;
+        $k = AiKey::query()->first() ?? new AiKey;
         $old = $k->provider === $provider ? ($k->config['api_key'] ?? '') : '';
         $key = $apiKey !== '' ? $apiKey : $old;
         if ($key === '') {
-            throw new SiteError('Inserisci la chiave del fornitore.');
+            throw new AiError('Inserisci la chiave del fornitore.');
         }
         $k->provider = $provider;
         $k->model = $model;
@@ -64,24 +61,22 @@ final readonly class ByokSettings
 
     public function clear(): void
     {
-        SiteAiKey::query()->delete();
+        AiKey::query()->delete();
     }
 
     /**
-     * Prova di collegamento: una richiesta minima, senza toccare il sito né il contatore.
+     * Prova di collegamento: una richiesta minima, senza toccare i contatori.
      *
      * @return array{ok: bool, message: string}
      */
     public function check(): array
     {
-        $k = SiteAiKey::query()->first();
-        $provider = $k === null ? null : Providers::make($k->provider);
-        $key = $k->config['api_key'] ?? '';
-        if ($k === null || $provider === null || $key === '') {
+        $current = $this->current();
+        if ($current === null) {
             return ['ok' => false, 'message' => 'Scegli il fornitore e inserisci la chiave.'];
         }
         try {
-            $provider->complete($key, $k->model, 'Rispondi con una sola parola.', 'Scrivi: ok', false);
+            $current['provider']->complete($current['key'], $current['model'], 'Rispondi con una sola parola.', 'Scrivi: ok', false);
         } catch (RuntimeException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
@@ -89,16 +84,17 @@ final readonly class ByokSettings
         return ['ok' => true, 'message' => 'Collegamento riuscito.'];
     }
 
-    /** Lo scrittore con la chiave dell'associazione, se la funzione è compresa e la chiave è impostata. */
-    public function writer(): ?ByokSiteWriter
+    /**
+     * Fornitore, chiave e modello salvati, se completi.
+     *
+     * @return array{provider: AiProvider, key: string, model: string}|null
+     */
+    public function current(): ?array
     {
-        if (! $this->addOns->enabled(Feature::SiteByok)) {
-            return null;
-        }
-        $k = SiteAiKey::query()->first();
+        $k = AiKey::query()->first();
         $provider = $k === null ? null : Providers::make($k->provider);
         $key = $k->config['api_key'] ?? '';
 
-        return $k === null || $provider === null || $key === '' ? null : new ByokSiteWriter($provider, $key, $k->model);
+        return $k === null || $provider === null || $key === '' ? null : ['provider' => $provider, 'key' => $key, 'model' => $k->model];
     }
 }
