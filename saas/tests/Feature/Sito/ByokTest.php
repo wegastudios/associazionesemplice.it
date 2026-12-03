@@ -59,8 +59,7 @@ it('salva fornitore, modello e chiave senza mai restituire la chiave', function 
     expect($page->getContent())->not->toContain('sk-segretissima');
 
     $raw = (array) $this->orgContext()->run($this->alfa->id, fn () => DB::table('sites.ai_keys')->first());
-    expect($raw)->not->toBeEmpty();
-    expect(json_encode($raw))->not->toContain('sk-segretissima');
+    expect($raw)->not->toBeEmpty()->and(str_contains(print_r($raw, true), 'sk-segretissima'))->toBeFalse();
 
     // chiave vuota con lo stesso fornitore: resta quella di prima
     $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'gpt-4o', 'api_key' => ''])->assertRedirect();
@@ -94,10 +93,9 @@ it('ogni fornitore parla con la sua API e legge la sua risposta', function (): v
 it('la prova di collegamento dice se la chiave funziona, senza mostrarla', function (): void {
     $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
 
-    Http::fake(['api.openai.com/*' => Http::response(['choices' => [['message' => ['content' => 'ok']]]])]);
+    Http::fake(['api.openai.com/*' => Http::sequence()->push(['choices' => [['message' => ['content' => 'ok']]]])->push(['error' => ['message' => 'sk-prova non va']], 401)]);
     $this->actingAs($this->anna)->post('/gestionale/sito/ai/prova')->assertSessionHas('status', 'Collegamento riuscito.');
 
-    Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'sk-prova non va']], 401)]);
     $status = $this->actingAs($this->anna)->post('/gestionale/sito/ai/prova')->getSession()->get('status');
     expect($status)->toContain('La chiave non è valida')->not->toContain('sk-prova');
 });
@@ -108,6 +106,7 @@ it('con la chiave propria si scrive il sito, vale il tetto di 50 e i crediti inc
     $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'api_key' => 'sk-ant']);
     $spec = ProfileTemplates::starter(Profile::Aps, 'Circolo Alfa');
     $spec['site']['tagline'] = 'Scritto con la mia chiave';
+    $this->orgContext()->enter($this->alfa->id);
     Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => "```json\n".json_encode($spec)."\n```"]]])]);
 
     app(SiteComposer::class)->regenerate($site, 'Circolo Alfa');
@@ -126,9 +125,9 @@ it('se il fornitore sbaglia la rigenerazione con la chiave propria non si conta'
     $site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-byok-2');
     $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'gemini', 'model' => 'gemini-2.5-flash', 'api_key' => 'g-key']);
 
-    Http::fake(['generativelanguage.googleapis.com/*' => Http::response([], 429)]);
+    Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push([], 429)->push(['candidates' => [['content' => ['parts' => [['text' => '{"version":1,"pages":"rotto"}']]]]]])]);
+    $this->orgContext()->enter($this->alfa->id);
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class, 'troppe richieste');
-    Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => '{"version":1,"pages":"rotto"}']]]]]])]);
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class)
         ->and(SiteAiUsage::query()->sum('byok_used'))->toEqual(0)
         ->and(SpecValidator::validate(Site::query()->findOrFail($site->id)->draft_spec ?? []))->toBe([]);

@@ -18,7 +18,7 @@ use RuntimeException;
  */
 final readonly class ByokSettings
 {
-    public function __construct(private OrgContext $context, private Entitlements $entitlements) {}
+    public function __construct(private AddOns $addOns) {}
 
     /** @return list<array{id: string, label: string, models: list<string>}> */
     public function providers(): array
@@ -93,7 +93,7 @@ final readonly class ByokSettings
     /** Lo scrittore con la chiave dell'associazione, se la funzione è compresa e la chiave è impostata. */
     public function writer(): ?ByokSiteWriter
     {
-        if (! config('saas.site_byok.enabled') || ! $this->entitlements->for($this->context->require()->id)->has(Package::SiteByok)) {
+        if (! $this->addOns->enabled(Feature::SiteByok)) {
             return null;
         }
         $k = SiteAiKey::query()->first();
