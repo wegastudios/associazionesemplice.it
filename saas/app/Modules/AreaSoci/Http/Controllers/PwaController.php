@@ -61,7 +61,7 @@ final readonly class PwaController
     private function file(Request $request, string $body, string $type, array $headers = []): Response
     {
         $response = new Response($body, 200, ['Content-Type' => $type, 'Cache-Control' => 'no-cache', 'X-Content-Type-Options' => 'nosniff'] + $headers);
-        $response->setEtag(md5($body));
+        $response->setEtag(hash('sha256', $body));
         $response->isNotModified($request);
 
         return $response;

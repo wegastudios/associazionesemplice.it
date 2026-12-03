@@ -132,7 +132,7 @@ self.addEventListener('fetch', function (e) {
 });
 JS;
 
-        return strtr($js, ['%VER%' => substr(md5($this->name($org).'|1'), 0, 8)]);
+        return strtr($js, ['%VER%' => substr(hash('sha256', $this->name($org).'|1'), 0, 8)]);
     }
 
     public function offlinePage(string $org): string
