@@ -280,6 +280,9 @@ return [
     ],
     'einvoice' => [
         'enabled' => filter_var(env('SAAS_EINVOICE', false), FILTER_VALIDATE_BOOLEAN),
+        // Codice destinatario (7 caratteri) della piattaforma per le fatture ricevute. Vuoto finché il portale non lo dà:
+        // le passive risultano «non ancora attive».
+        'destination_code' => env('SAAS_EINVOICE_DESTINATION_CODE'),
     ],
     // Ponte SDI della fattura elettronica (saas/docs/FATTURA_ELETTRONICA.md): «fake» (di partenza, nessuna chiamata) o
     // «portal» (il ponte del portale, firmato con PortalSigner). Il fornitore vero sta solo nel portale.
