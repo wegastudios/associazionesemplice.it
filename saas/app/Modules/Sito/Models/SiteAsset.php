@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
  * @property int $bytes
  * @property int|null $width
  * @property int|null $height
+ * @property string $sha256 impronta del file cifrato
  * @property string|null $alt
  * @property CarbonImmutable $created_at
  */
@@ -27,7 +28,7 @@ final class SiteAsset extends OrgModel
     public $timestamps = false;
 
     /** @var list<string> */
-    protected $fillable = ['site_id', 'path', 'mime', 'bytes', 'width', 'height', 'alt'];
+    protected $fillable = ['site_id', 'path', 'mime', 'bytes', 'width', 'height', 'alt', 'sha256'];
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Models\SiteAsset;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,7 +19,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SiteService
 {
-    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names, private PublishedIndex $index) {}
+    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names, private PublishedIndex $index, private SiteAssets $assets) {}
 
     /** @throws SiteError */
     public function create(string $label, Profile $profile, string $name): Site
@@ -76,6 +77,9 @@ final readonly class SiteService
     public function delete(Site $site): void
     {
         $name = $site->subdomain;
+        foreach (SiteAsset::query()->where('site_id', $site->id)->get() as $asset) {
+            $this->assets->purge($asset);
+        }
         $this->index->remove($site->id);
         $site->delete();
         $this->names->release($name, $site->id);
