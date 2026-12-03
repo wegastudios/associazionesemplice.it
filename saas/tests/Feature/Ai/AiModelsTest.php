@@ -49,7 +49,7 @@ it('ogni fornitore legge il proprio elenco, filtra i modelli non adatti e toglie
     Http::fake([
         'api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-4o'], ['id' => 'gpt-5'], ['id' => 'whisper-1'], ['id' => 'text-embedding-3-small']]]),
         'api.mistral.ai/v1/models' => Http::response(['data' => [['id' => 'mistral-large-latest'], ['id' => 'open-mistral-nemo'], ['id' => 'mistral-embed']]]),
-        'api.anthropic.com/v1/models' => Http::response(['data' => [['id' => 'claude-opus-5-5'], ['id' => 'claude-fable-5-2']]]),
+        'api.anthropic.com/v1/models*' => Http::response(['data' => [['id' => 'claude-opus-5-5'], ['id' => 'claude-fable-5-2']]]),
         'generativelanguage.googleapis.com/v1beta/models*' => Http::response(['models' => [
             ['name' => 'models/gemini-2.5-pro', 'supportedGenerationMethods' => ['generateContent']],
             ['name' => 'models/gemini-3-flash', 'supportedGenerationMethods' => ['generateContent']],
