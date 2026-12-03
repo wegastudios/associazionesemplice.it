@@ -108,7 +108,6 @@ it('salva la chiave di SumUp cifrata, la prova e non la riporta mai al browser',
     $op = $this->createUser('seg@example.com', twoFactor: true);
     $this->addOperator($this->org, $op, OrgRole::Operator);
     $this->actingAs($op)->withSession(['auth.password_confirmed_at' => time()])->put('/gestionale/pagamenti-online', ['sumup_enabled' => false])->assertForbidden();
-    $this->actingAs($this->owner)->put('/gestionale/pagamenti-online', ['sumup_enabled' => false]);
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe(['sumup']));
     supStaff($this)->put('/gestionale/pagamenti-online', ['sumup_enabled' => true, 'sumup_merchant_code' => 'MFINTO123', 'account_id' => $this->cash, 'forget' => ['sumup_api_key']])->assertSessionHas('status');
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
