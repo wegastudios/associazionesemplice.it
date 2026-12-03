@@ -24,6 +24,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::post('/sport/discipline/togli', [DisciplinesController::class, 'remove'])->name('sport.disciplines.remove');
         Route::post('/sport/discipline/base', [DisciplinesController::class, 'reset'])->name('sport.disciplines.reset');
 
+        Route::post('/sport/promemoria', [AffiliationsController::class, 'setReminders'])->name('sport.reminders');
         Route::post('/sport/affiliazioni', [AffiliationsController::class, 'storeAffiliation'])->name('sport.affiliations.store');
         Route::put('/sport/affiliazioni/{affiliation}', [AffiliationsController::class, 'updateAffiliation'])->whereUuid('affiliation')->name('sport.affiliations.update');
         Route::post('/sport/affiliazioni/{affiliation}/togli', [AffiliationsController::class, 'deleteAffiliation'])->whereUuid('affiliation')->name('sport.affiliations.delete');

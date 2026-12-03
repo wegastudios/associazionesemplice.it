@@ -9,6 +9,7 @@ use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Sport\Rules\AffiliationRules;
 use App\Modules\Sport\Rules\Expiry;
 use App\Modules\Sport\Services\AffiliationService;
+use App\Modules\Sport\Services\ReminderService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ use InvalidArgumentException;
 /** Affiliazioni dell'associazione agli enti e tessere dei soci presso gli enti. */
 final readonly class AffiliationsController
 {
-    public function __construct(private AffiliationService $service) {}
+    public function __construct(private AffiliationService $service, private ReminderService $reminders) {}
 
     public function affiliations(Request $request): Response
     {
@@ -33,9 +34,17 @@ final readonly class AffiliationsController
             'bodies' => self::bodies(),
             'statuses' => self::statuses(),
             'filters' => ['body' => $body, 'status' => $status],
+            'reminders' => $this->reminders->enabled(),
             'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
+    }
+
+    public function setReminders(Request $request): RedirectResponse
+    {
+        $this->reminders->setEnabled($request->boolean('on'));
+
+        return back()->with('status', $request->boolean('on') ? 'Promemoria email accesi.' : 'Promemoria email spenti.');
     }
 
     public function storeAffiliation(Request $request): RedirectResponse

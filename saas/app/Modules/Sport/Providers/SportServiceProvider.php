@@ -8,12 +8,14 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeleted;
+use App\Modules\Sport\Console\SportRemindersCommand;
 use App\Modules\Sport\Export\SportDataExport;
 use App\Modules\Sport\Home\SportHome;
 use App\Modules\Sport\Menu\SportMenu;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
 use App\Modules\Sport\Services\WorkService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -32,6 +34,13 @@ final class SportServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([SportRemindersCommand::class]);
+            // Promemoria di scadenza di affiliazioni e tessere (spento di partenza in ogni associazione).
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                $schedule->command('saas:sport:reminders')->dailyAt('09:37')->withoutOverlapping(30);
+            });
+        }
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         // Persona eliminata: le sue tessere degli enti si cancellano.
         Event::listen(PersonDeleted::class, [AffiliationService::class, 'onPersonDeleted']);
