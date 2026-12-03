@@ -9,7 +9,7 @@ const props = defineProps({
     account: { type: String, default: null }, accountName: { type: String, default: null }, ledger: Array,
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
     yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
-    assetKinds: Object, assets: Array, linkable: Array,
+    assetKinds: Object, assets: Array, linkable: Array, smallThreshold: String,
     startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null }, statementsFrozen: Boolean,
 });
 
@@ -58,6 +58,8 @@ const addAsset = () => assetForm.transform((d) => ({ ...d, tx_id: d.tx_id || nul
 const disposeDate = ref({});
 const dispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: disposeDate.value[a.id] ?? '' }, { preserveScroll: true });
 const undispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: '' }, { preserveScroll: true });
+const thresholdForm = useForm({ threshold: props.smallThreshold });
+const saveThreshold = () => thresholdForm.put('/gestionale/partita-doppia/cespiti/soglia', { preserveScroll: true });
 const removeAsset = (a) => {
     if (confirm(`Togliere «${a.name}» dal registro dei cespiti?`)) {
         router.delete(`/gestionale/partita-doppia/cespiti/${a.id}`, { preserveScroll: true });
@@ -299,6 +301,13 @@ const print = () => window.print();
                     </div>
                     <p v-else class="text-sm text-muted">Costo (senza IVA) e data vengono dalla spesa.</p>
                     <button type="submit" class="btn btn-primary" :disabled="assetForm.processing">Aggiungi al registro</button>
+                </form>
+
+                <form v-if="canEdit" class="card space-y-2 p-4 sm:p-5 print:hidden" @submit.prevent="saveThreshold">
+                    <h2 class="text-lg font-bold">Beni di piccolo valore</h2>
+                    <p class="text-sm text-muted">Un bene che costa fino a questa cifra (senza IVA) va tutto a costo dell’anno e non entra nel registro. Di partenza 516,46 € (TUIR, art. 102): cambiala solo se te lo indica il commercialista.</p>
+                    <div class="flex items-end gap-3"><input v-model="thresholdForm.threshold" type="text" inputmode="decimal" :class="field" class="max-w-40" aria-label="Soglia dei beni di piccolo valore" />
+                        <button type="submit" class="btn btn-secondary" :disabled="thresholdForm.processing">Salva</button></div>
                 </form>
             </section>
 

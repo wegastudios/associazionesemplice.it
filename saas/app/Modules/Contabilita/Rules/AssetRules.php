@@ -24,6 +24,13 @@ final class AssetRules
     /** Aliquota in centesimi di punto (1.000 = 10%). */
     public const MAX_RATE_BP = 10000;
 
+    /**
+     * Beni di costo unitario non superiore a 516,46 €: il costo va tutto nell'anno, non nel registro (DPR 917/1986, TUIR,
+     * art. 102 c. 5). Valore di partenza: l'ente lo può cambiare (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE
+     * AI CONSULENTI.
+     */
+    public const SMALL_VALUE = 51646;
+
     /** @var array<string, Kind> */
     private const KINDS = [
         'buildings' => ['label' => 'Fabbricati', 'account' => self::TANGIBLE, 'rate_bp' => 300],
