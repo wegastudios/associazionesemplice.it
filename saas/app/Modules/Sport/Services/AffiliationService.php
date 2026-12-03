@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Sport\Services;
 
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
+use App\Modules\Soci\Contracts\People;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Sport\Models\Affiliation;
 use App\Modules\Sport\Models\BodyCard;
@@ -23,7 +25,7 @@ use InvalidArgumentException;
  */
 final readonly class AffiliationService
 {
-    public function __construct(private OrgContext $context, private DatabaseManager $db, private Members $members) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private Members $members, private People $people, private MemberProfiles $profiles) {}
 
     public static function today(): string
     {
@@ -225,5 +227,33 @@ final readonly class AffiliationService
         }
 
         return $names;
+    }
+
+    /**
+     * Righe del file per i portali degli enti (intestazione compresa), una per tessera, con gli stessi filtri dell'elenco.
+     * Apre i dati personali (codice fiscale, indirizzo): va usato solo per produrre il file.
+     *
+     * @param  array{body?: string, season?: string, status?: string}  $f
+     * @return list<list<string>>
+     */
+    public function portalRows(array $f = [], ?string $today = null): array
+    {
+        $today ??= self::today();
+        $disciplines = [];
+        foreach ($this->affiliations('', '', $today) as $a) {
+            $disciplines[$a['body'].'|'.$a['season']] = $a['disciplines'];
+        }
+        $out = [AffiliationRules::csvHeader()];
+        foreach ($this->cards($f, $today) as $c) {
+            $card = $this->people->card($c['person_id']);
+            if ($card === null) {
+                continue;
+            }
+            $details = $this->profiles->details($c['person_id']);
+            $out[] = AffiliationRules::csvRow($card + ['address' => $details['address'] ?? null, 'phone' => $details['phone'] ?? null], $c['card_type'],
+                ['discipline' => $disciplines[$c['body'].'|'.$c['season']] ?? '']);
+        }
+
+        return $out;
     }
 }

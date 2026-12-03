@@ -80,6 +80,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             <select class="field" aria-label="Stato" :value="filters.status" @change="filter('stato', $event.target.value)">
                 <option value="">Tutti gli stati</option><option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
+            <a v-if="canEdit" class="btn ml-auto" :href="`/gestionale/sport/tessere/portali.csv?${new URLSearchParams({ ente: filters.body ?? '', stagione: filters.season ?? '', stato: filters.status ?? '' })}`">Scarica il file per i portali degli enti</a>
         </div>
 
         <div class="card overflow-x-auto">
