@@ -3197,6 +3197,8 @@ for ( $i = 0; $i < Portale\Contact::PER_IP + 1; $i++ ) {
 }
 check( 'contatti: oltre il limite per IP → «limite»; un altro IP passa', 'limite' === $ctLim[0] && 'ok' === $ctSend( array(), '10.8.8.8' )[0] );
 check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativa cita i messaggi e i 24 mesi', in_array( '/contatti', Portale\Seo::EXTRA, true ) && false !== strpos( Portale\Legal::defaults()['privacy'], '«Contatti»' ) && false !== strpos( Portale\Legal::defaults()['privacy'], '24 mesi' ) );
+$cgHtml = Portale\Legal::html( Portale\Legal::body( 'condizioni-gestionale' ) );
+check( 'condizioni gestionale: pagina pubblica con i 26 articoli e l\'Allegato A, in sitemap, senza note interne né segnaposto', isset( Portale\Legal::PAGES['condizioni-gestionale'] ) && in_array( '/condizioni-gestionale', Portale\Seo::EXTRA, true ) && 26 === preg_match_all( '/<h2>\d+\. /', $cgHtml ) && false !== strpos( $cgHtml, '<h2>Allegato A' ) && false !== strpos( $cgHtml, '<li><strong>SupportHost' ) && false === strpos( $cgHtml, 'da verificare' ) && false === strpos( $cgHtml, '[' ) && false === strpos( $cgHtml, '{' ) );
 Mailer::$sender = $ctPrev;
 // --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
 use Portale\OrderLines;
