@@ -305,6 +305,7 @@ return [
         'caps' => [
             'site' => 50,
             'data_question' => 200,
+            'image' => 30,
         ],
     ],
 

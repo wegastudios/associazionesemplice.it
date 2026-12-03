@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Ai\Providers;
 
 use App\Modules\Ai\Console\PurgeQuestionsCommand;
+use App\Modules\Ai\Contracts\ImageGeneration;
 use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Ai\Menu\AiMenu;
 use App\Modules\Ai\Services\AiAddOnData;
+use App\Modules\Ai\Services\ByokImage;
 use App\Modules\Ai\Services\ByokText;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\MenuSection;
@@ -23,6 +25,7 @@ final class AiServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TextGeneration::class, ByokText::class);
+        $this->app->scoped(ImageGeneration::class, ByokImage::class);
         $this->app->tag([AiMenu::class], MenuSection::TAG);
         $this->app->tag([AiAddOnData::class], AddOnData::TAG);
     }
