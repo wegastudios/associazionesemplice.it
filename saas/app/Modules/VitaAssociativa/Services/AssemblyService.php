@@ -256,7 +256,7 @@ final readonly class AssemblyService
     public function proxies(string $id): array
     {
         $rows = AssemblyProxy::query()->where('assembly_id', $id)->get();
-        $names = $this->names($rows->pluck('delegator_id')->merge($rows->pluck('delegate_id'))->unique()->values()->all());
+        $names = $this->names($this->strings($rows->pluck('delegator_id')->merge($rows->pluck('delegate_id'))->unique()->values()->all()));
         $out = [];
         foreach ($rows as $x) {
             $out[] = [
@@ -596,7 +596,7 @@ final readonly class AssemblyService
     {
         $v = $in[$key] ?? '';
 
-        return is_numeric($v) && $v !== '' ? AssemblyRules::cleanPercent((int) $v) : $default;
+        return is_numeric($v) ? AssemblyRules::cleanPercent((int) $v) : $default;
     }
 
     /** Data e ora scritte dalla segreteria (ora italiana) come istante, per la colonna timestamptz. */
