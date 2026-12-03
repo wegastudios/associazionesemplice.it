@@ -808,6 +808,35 @@ case "$ACTION" in
     fi
     exit "$rc"
     ;;
+  schema-public|schema-public-esegui)
+    # Residui D3 (risposta del titolare 3/12/2026: PR sì, esecuzione solo col suo sì scritto): saas:db:public-schema.
+    # «schema-public» = prova (--dry-run, solo conteggi); «schema-public-esegui» = reale, in una transazione con verifica,
+    # dopo una copia dei permessi (copia-permessi) e con le istruzioni di ritorno in shared/ (600). Ritorno: schema-public-ripristina.
+    cd "$BASE/current"
+    F="$(newfile schema-public)"
+    rc=0
+    if [ "$ACTION" = "schema-public-esegui" ]; then
+      C="$BASE/shared/copia-permessi-$(date -u +%Y%m%dT%H%M%S).sql"
+      "$PHP" artisan saas:db:grants-copy "$C" >> "$F" 2>&1 || { echo "Copia dei permessi non riuscita: mi fermo." >&2; exit 1; }
+      R="$BASE/shared/schema-public-ritorno-$(date -u +%Y%m%dT%H%M%S).json"
+      "$PHP" artisan saas:db:public-schema --ritorno="$R" >> "$F" 2>&1 || rc=$?
+      { ls -1t "$BASE"/shared/schema-public-ritorno-*.json 2>/dev/null || true; } | tail -n +6 | while read -r old; do rm -f "$old"; done
+    else
+      "$PHP" artisan saas:db:public-schema --dry-run >> "$F" 2>&1 || rc=$?
+    fi
+    prune_files schema-public
+    # Solo conteggi (nessun nome): si possono mostrare nel log.
+    grep -E "^(database|ripristinate)|non fatto|fatto|verifica" "$F" | grep -v "concesso da" || true
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
+  schema-public-ripristina)
+    # Ritorno di schema-public-esegui: esegue le istruzioni dell'ultimo file di ritorno, in una transazione.
+    cd "$BASE/current"
+    latest="$( { ls -1t "$BASE"/shared/schema-public-ritorno-*.json 2>/dev/null || true; } | head -1)"
+    [ -n "$latest" ] || { echo "Nessun file di ritorno trovato." >&2; exit 1; }
+    "$PHP" artisan saas:db:public-schema --ripristina="$latest"
+    ;;
   copia-permessi)
     # Sola lettura: copia di tutti i permessi negli schemi del gestionale, come istruzioni GRANT, in un file 600 (nomi solo lì).
     # Nel log solo «salvato in» e i conteggi. Al massimo 5 copie.
