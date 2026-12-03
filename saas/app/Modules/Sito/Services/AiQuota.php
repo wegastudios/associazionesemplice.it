@@ -19,7 +19,9 @@ final readonly class AiQuota
 
     public function monthly(): int
     {
-        return max(0, (int) config('saas.site.ai_monthly', 20));
+        $limit = config('saas.site.ai_monthly', 20);
+
+        return is_int($limit) ? max(0, $limit) : 20;
     }
 
     /** Quante rigenerazioni restano, tra mensili e ricariche valide. */
