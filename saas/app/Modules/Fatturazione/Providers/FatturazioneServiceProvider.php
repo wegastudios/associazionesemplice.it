@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Fatturazione\Providers;
 
 use App\Modules\Core\Contracts\MenuSection;
+use App\Modules\Fatturazione\Console\FetchInboxCommand;
 use App\Modules\Fatturazione\Console\TrialCommand;
 use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
@@ -12,6 +13,7 @@ use App\Modules\Fatturazione\Menu\FatturazioneMenu;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
 use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
 use App\Modules\Fatturazione\Services\QuotaService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
@@ -37,7 +39,11 @@ final class FatturazioneServiceProvider extends ServiceProvider
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         if ($this->app->runningInConsole()) {
-            $this->commands([TrialCommand::class]);
+            $this->commands([FetchInboxCommand::class, TrialCommand::class]);
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                // Le passive si scaricano ogni mezz'ora, solo per chi ha la fattura elettronica accesa; la ricezione non passa dalla quota.
+                $schedule->command('saas:einvoice:fetch')->everyThirtyMinutes()->withoutOverlapping(60);
+            });
         }
     }
 }
