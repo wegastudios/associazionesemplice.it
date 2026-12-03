@@ -42,23 +42,24 @@ final class Mailer {
 	/**
 	 * Accoda o invia. @return bool true se il messaggio è partito o è stato preso in carico (resta in uscita); false solo se non si può nemmeno accodare.
 	 */
-	public static function send( string $to, string $subject, string $body, ?string $priority = null, ?int $now = null, ?string $replyTo = null ): bool {
+	public static function send( string $to, string $subject, string $body, ?string $priority = null, ?int $now = null, ?string $replyTo = null, ?string $html = null ): bool {
 		$replyTo = self::cleanReplyTo( $replyTo );
+		$html    = ( null !== $html && '' !== trim( $html ) ) ? $html : null;
 		if ( null !== self::$sender ) {
-			return (bool) call_user_func( self::$sender, $to, $subject, $body, $replyTo );
+			return (bool) call_user_func( self::$sender, $to, $subject, $body, $replyTo, $html );
 		}
 		$priority = $priority ?? ( self::$bulk ? self::BULK : self::URGENT );
 		$db       = self::$db;
 		$now      = $now ?? time();
 		if ( null === $db ) {
-			return 'sent' === self::attempt( null, $to, $subject, $body, $priority, $now, $replyTo );
+			return 'sent' === self::attempt( null, $to, $subject, $body, $priority, $now, $replyTo, $html );
 		}
 		// Se c'è già una coda dello stesso o di maggior peso, non si scavalca (l'ordine di arrivo conta): si accoda.
 		$backlog = self::backlog( $db, $priority );
-		if ( ! $backlog && 'sent' === self::attempt( $db, $to, $subject, $body, $priority, $now, $replyTo ) ) {
+		if ( ! $backlog && 'sent' === self::attempt( $db, $to, $subject, $body, $priority, $now, $replyTo, $html ) ) {
 			return true;
 		}
-		return self::enqueue( $db, $to, $subject, $body, $priority, $now, $replyTo );
+		return self::enqueue( $db, $to, $subject, $body, $priority, $now, $replyTo, $html );
 	}
 
 	/** Smaltisce la coda: gli urgenti prima. @return array [inviati, rimasti, abbandonati] */
@@ -68,7 +69,7 @@ final class Mailer {
 		$gone = 0;
 		$rows = $db->all( 'SELECT * FROM mail_outbox WHERE done_at IS NULL AND next_at <= ? ORDER BY CASE WHEN prio = ? THEN 0 ELSE 1 END, created_at LIMIT ' . (int) $limit, array( gmdate( 'Y-m-d H:i:s', $now ), self::URGENT ) );
 		foreach ( $rows as $r ) {
-			$res = self::attempt( $db, (string) $r['to_addr'], (string) $r['subject'], (string) $r['body'], (string) $r['prio'], $now, self::cleanReplyTo( $r['reply_to'] ?? null ) );
+			$res = self::attempt( $db, (string) $r['to_addr'], (string) $r['subject'], (string) $r['body'], (string) $r['prio'], $now, self::cleanReplyTo( $r['reply_to'] ?? null ), ( isset( $r['html'] ) && '' !== (string) $r['html'] ) ? (string) $r['html'] : null );
 			if ( 'sent' === $res ) {
 				$db->run( 'UPDATE mail_outbox SET done_at = ?, last_error = ? WHERE id = ?', array( gmdate( 'Y-m-d H:i:s', $now ), '', $r['id'] ) );
 				++$sent;
@@ -119,7 +120,7 @@ final class Mailer {
 	}
 
 	/** @return string sent | full (nessun posto nell'ora) | failed (il mezzo ha rifiutato) */
-	private static function attempt( ?Db $db, string $to, string $subject, string $body, string $priority, int $now, ?string $replyTo = null ): string {
+	private static function attempt( ?Db $db, string $to, string $subject, string $body, string $priority, int $now, ?string $replyTo = null, ?string $html = null ): string {
 		$full = true;
 		foreach ( self::transports() as $t ) {
 			$cap = (int) $t['cap'];
@@ -132,7 +133,7 @@ final class Mailer {
 				continue;
 			}
 			$full = false;
-			if ( self::transmit( $t, $to, $subject, $body, $replyTo ) ) {
+			if ( self::transmit( $t, $to, $subject, $body, $replyTo, $html ) ) {
 				return 'sent';
 			}
 			if ( $db ) {
@@ -147,10 +148,10 @@ final class Mailer {
 		return (bool) $db->one( $sql, self::URGENT === $priority ? array( self::URGENT ) : array() );
 	}
 
-	private static function enqueue( Db $db, string $to, string $subject, string $body, string $priority, int $now, ?string $replyTo = null ): bool {
+	private static function enqueue( Db $db, string $to, string $subject, string $body, string $priority, int $now, ?string $replyTo = null, ?string $html = null ): bool {
 		try {
 			$at = gmdate( 'Y-m-d H:i:s', $now );
-			$db->run( 'INSERT INTO mail_outbox (id, prio, to_addr, subject, body, attempts, next_at, done_at, last_error, created_at, reply_to) VALUES (?,?,?,?,?,0,?,NULL,NULL,?,?)', array( bin2hex( random_bytes( 16 ) ), $priority, $to, $subject, $body, $at, $at, $replyTo ) );
+			$db->run( 'INSERT INTO mail_outbox (id, prio, to_addr, subject, body, attempts, next_at, done_at, last_error, created_at, reply_to, html) VALUES (?,?,?,?,?,0,?,NULL,NULL,?,?,?)', array( bin2hex( random_bytes( 16 ) ), $priority, $to, $subject, $body, $at, $at, $replyTo, $html ) );
 			return true;
 		} catch ( \Throwable $e ) {
 			error_log( '[portale] email non accodata: ' . get_class( $e ) );
@@ -158,24 +159,46 @@ final class Mailer {
 		}
 	}
 
-	private static function transmit( array $t, string $to, string $subject, string $body, ?string $replyTo = null ): bool {
+	private static function transmit( array $t, string $to, string $subject, string $body, ?string $replyTo = null, ?string $html = null ): bool {
 		if ( null !== self::$transport ) {
-			return (bool) call_user_func( self::$transport, $t, $to, $subject, $body, $replyTo );
+			return (bool) call_user_func( self::$transport, $t, $to, $subject, $body, $replyTo, $html );
 		}
 		$to   = str_replace( array( "\r", "\n" ), '', $to );
 		$from = str_replace( array( "\r", "\n" ), '', (string) ( $t['from'] ?? Config::get( 'mail_from', '' ) ) );
 		if ( 'smtp' === $t['kind'] ) {
-			return self::smtp( $t, $from, $to, $subject, $body, $replyTo );
+			return self::smtp( $t, $from, $to, $subject, $body, $replyTo, $html );
 		}
-		$headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n" . ( '' !== $from ? 'From: Associazione Semplice <' . $from . ">\r\n" : '' ) . ( null !== $replyTo ? 'Reply-To: ' . $replyTo . "\r\n" : '' );
+		$mime    = self::mime( $body, $html );
+		$body    = $mime['body'];
+		$headers = "MIME-Version: 1.0\r\n" . $mime['headers'] . "\r\n" . ( '' !== $from ? 'From: Associazione Semplice <' . $from . ">\r\n" : '' ) . ( null !== $replyTo ? 'Reply-To: ' . $replyTo . "\r\n" : '' );
 		// Mittente di busta (-f) uguale al dominio del From: senza, Exim usa l'utente dell'hosting (Return-Path ...@desy.svrsh.com) e SPF/DMARC non si allineano al dominio.
 		$extra = filter_var( $from, FILTER_VALIDATE_EMAIL ) ? '-f' . $from : '';
 		return '' !== $extra ? mail( $to, '=?UTF-8?B?' . base64_encode( $subject ) . '?=', $body, $headers, $extra ) : mail( $to, '=?UTF-8?B?' . base64_encode( $subject ) . '?=', $body, $headers );
 	}
 
+	/**
+	 * Corpo del messaggio: solo testo, oppure testo + HTML (multipart/alternative, ogni parte in base64: niente righe troppo lunghe né punti a inizio riga).
+	 * Il testo semplice c'è sempre: chi non vede l'HTML legge lo stesso messaggio.
+	 *
+	 * @return array headers (Content-Type, senza a-capo finale), body
+	 */
+	public static function mime( string $body, ?string $html ): array {
+		if ( null === $html ) {
+			return array( 'headers' => 'Content-Type: text/plain; charset=UTF-8', 'body' => $body );
+		}
+		$b   = '=_as_' . bin2hex( random_bytes( 12 ) );
+		$enc = function ( string $s ): string {
+			return chunk_split( base64_encode( (string) preg_replace( '/\r\n|\r|\n/', "\r\n", $s ) ), 76, "\r\n" );
+		};
+		$out = '--' . $b . "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $enc( $body )
+			. '--' . $b . "\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $enc( $html )
+			. '--' . $b . "--\r\n";
+		return array( 'headers' => 'Content-Type: multipart/alternative; boundary="' . $b . '"', 'body' => $out );
+	}
+
 	/** SMTP autenticato (porta 465 con TLS, o 587 con STARTTLS). Le credenziali non finiscono mai nei log: solo host e codice di risposta. */
-	private static function smtp( array $t, string $from, string $to, string $subject, string $body, ?string $replyTo = null ): bool {
-		$host   = (string) $t['host'];
+	private static function smtp( array $t, string $from, string $to, string $subject, string $body, ?string $replyTo = null, ?string $html = null ): bool {
+		$host   =(string) $t['host'];
 		$port   = (int) $t['port'];
 		$secure = (string) $t['secure'];
 		$fp     = @stream_socket_client( ( 'ssl' === $secure ? 'ssl://' : 'tcp://' ) . $host . ':' . $port, $errno, $errstr, 10 );
@@ -212,9 +235,10 @@ final class Mailer {
 		}
 		$envelope = '' !== $from ? $from : (string) ( $t['user'] ?? '' );
 		$ok       = $ok && $cmd( 'MAIL FROM:<' . $envelope . '>', array( 250 ) ) && $cmd( 'RCPT TO:<' . $to . '>', array( 250, 251 ) ) && $cmd( 'DATA', array( 354 ) );
+		$mime = self::mime( $body, $html );
 		if ( $ok ) {
-			$msg = 'From: Associazione Semplice <' . $envelope . ">\r\nTo: <" . $to . ">\r\nSubject: =?UTF-8?B?" . base64_encode( $subject ) . "?=\r\nDate: " . gmdate( 'r' ) . ( null !== $replyTo ? "\r\nReply-To: " . $replyTo : '' ) . "\r\nMessage-ID: <" . bin2hex( random_bytes( 12 ) ) . '@' . $name . ">\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
-			$txt = preg_replace( '/\r\n|\r|\n/', "\r\n", $body );
+			$msg = 'From:Associazione Semplice <' . $envelope . ">\r\nTo: <" . $to . ">\r\nSubject: =?UTF-8?B?" . base64_encode( $subject ) . "?=\r\nDate: " . gmdate( 'r' ) . ( null !== $replyTo ? "\r\nReply-To: " . $replyTo : '' ) . "\r\nMessage-ID: <" . bin2hex( random_bytes( 12 ) ) . '@' . $name . ">\r\nMIME-Version: 1.0\r\n" . ( null === $html ? "Content-Transfer-Encoding: 8bit\r\n" : '' ) . $mime['headers'] . "\r\n\r\n";
+			$txt = preg_replace( '/\r\n|\r|\n/', "\r\n", $mime['body'] );
 			$txt = preg_replace( '/^\./m', '..', (string) $txt );
 			fwrite( $fp, $msg . $txt . "\r\n.\r\n" );
 			$ok = 250 === $read();
