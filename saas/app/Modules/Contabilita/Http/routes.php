@@ -72,6 +72,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
     Route::put('/legge-398/opzione', [L398Controller::class, 'option'])->middleware('can:org.settings')->name('l398.option');
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
+        Route::put('/legge-398/{year}/avviso', [L398Controller::class, 'dismiss'])->whereNumber('year')->name('l398.dismiss');
         Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
     });
 });

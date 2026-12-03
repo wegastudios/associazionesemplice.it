@@ -40,12 +40,19 @@ final class L398Rules
     /** Limite dei proventi commerciali dell'anno (L. 398/1991 art. 1 c. 1). */
     public const CAP = 40_000_000;
 
-    /** Avviso quando i proventi arrivano a questa percentuale del limite. */
-    public const WARN_PCT = 90;
+    /** Da qui un avviso che l'ente può chiudere per l'anno (decisione del titolare, 3/12/2026). */
+    public const WARN_FROM = 30_000_000;
+
+    /** Da qui l'avviso resta fisso, non si chiude (decisione del titolare, 3/12/2026, al posto del 90%). */
+    public const FIXED_FROM = 38_000_000;
 
     public const OK = 'ok';
 
+    /** Dai 300.000 €: avviso chiudibile. */
     public const NEAR = 'near';
+
+    /** Dai 380.000 €: avviso fisso. */
+    public const CLOSE = 'close';
 
     public const OVER = 'over';
 
@@ -78,14 +85,24 @@ final class L398Rules
         return $out;
     }
 
-    /** I proventi rispetto al limite dei 400.000 €: sotto, vicini (dal 90%) o oltre. Solo un avviso, mai un blocco. */
+    /**
+     * I proventi (per cassa, al netto dell'IVA) rispetto al limite dei 400.000 €: sotto, vicini (dai 300.000 €, avviso
+     * chiudibile), molto vicini (dai 380.000 €, avviso fisso) o oltre. Solo un avviso, mai un blocco.
+     */
     public static function counter(int $proceeds): string
     {
         return match (true) {
             $proceeds > self::CAP => self::OVER,
-            $proceeds * 100 >= self::CAP * self::WARN_PCT => self::NEAR,
+            $proceeds >= self::FIXED_FROM => self::CLOSE,
+            $proceeds >= self::WARN_FROM => self::NEAR,
             default => self::OK,
         };
+    }
+
+    /** L'avviso di questo livello si può chiudere per l'anno? Solo quello dai 300.000 € ai 380.000 €. */
+    public static function dismissible(string $counter): bool
+    {
+        return $counter === self::NEAR;
     }
 
     /** Il mese («AAAA-MM») in cui il regime cessa se il limite si supera in $month: il mese dopo. */
