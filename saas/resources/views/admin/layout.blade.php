@@ -18,6 +18,7 @@
         'clienti' => ['Clienti', [
             'abbonamenti' => [route('platform.subscriptions'), 'Abbonamenti'],
             'associazioni' => [route('platform.orgs'), 'Associazioni'],
+            'copie' => [route('platform.owner-exports'), 'Copie per i titolari'],
         ]],
         'impostazioni' => ['Impostazioni', [
             'generali' => [route('platform.settings'), 'Generali'],
@@ -32,6 +33,7 @@
         str_starts_with($route, 'platform.catalog') => 'catalogo',
         $route === 'platform.subscriptions' => 'abbonamenti',
         str_starts_with($route, 'platform.orgs') => 'associazioni',
+        str_starts_with($route, 'platform.owner-exports') => 'copie',
         str_starts_with($route, 'platform.settings') => 'generali',
         $route === 'platform.audit' => 'registro',
         default => 'cruscotto',
