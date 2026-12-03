@@ -107,6 +107,7 @@ final readonly class DoubleEntryController
                 'credit' => $l['credit'] === 0 ? '' : Money::plain($l['credit']), 'detail' => $l['detail']], $this->ledger->startLines()),
             'balanceSheet' => $year === null ? null : self::sheet($this->statements->balanceSheet($year)),
             'operating' => $year === null ? null : self::operating($this->statements->operatingStatement($year)),
+            'statementsFrozen' => $year !== null && $this->statements->frozen($year),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
         ]);
     }
