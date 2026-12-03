@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Fatturazione\Contracts\IncomingInvoice;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
 use App\Modules\Fatturazione\Models\EInvoiceInbox;
@@ -12,6 +13,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 // Fatture ricevute inventate, dal ponte finto.
 beforeEach(function (): void {
     $this->alfa = $this->createOrg('Polisportiva Alfa');
+    $this->anna = $this->createUser('anna@example.com', twoFactor: true);
+    $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
     $this->bridge = app(SdiBridge::class);
 });
 
@@ -57,11 +60,9 @@ it('il comando scarica solo per chi ha la funzione accesa', function (): void {
 function inboxPages(object $test): array
 {
     config(['saas.einvoice.enabled' => true]);
-    $anna = $test->createUser('anna@example.com', twoFactor: true);
-    $test->addOperator($test->alfa, $anna, App\Modules\Core\Contracts\OrgRole::Owner);
     einvPackages([$test->alfa->id]);
 
-    return [$anna];
+    return [$test->anna];
 }
 
 it('mostra l\'elenco, e finché non c\'è il codice destinatario dice che la ricezione non è attiva', function (): void {
@@ -130,7 +131,7 @@ it('un\'altra associazione non vede le fatture ricevute e senza pacchetto le pag
     $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoiceInbox::query()->sole());
     $beta = $this->createOrg('Circolo Beta');
     $bea = $this->createUser('bea@example.com', twoFactor: true);
-    $this->addOperator($beta, $bea, App\Modules\Core\Contracts\OrgRole::Owner);
+    $this->addOperator($beta, $bea, OrgRole::Owner);
     einvPackages([$this->alfa->id, $beta->id]);
     $this->actingAs($bea)->get("/gestionale/fatture-ricevute/{$row->id}")->assertNotFound();
 
