@@ -18,6 +18,10 @@ Optional features are off at first. A **guided setup** asks a few questions and 
 
 👉 **[Try the live demo](https://associazionesemplice.it/prova)**: a real WordPress site with made-up data, where you can click and type without breaking anything.
 
+A one-and-a-half-minute tour (in Italian, like the plugin):
+
+https://www.youtube.com/watch?v=P8yHwfwaIGo
+
 **Please note:** the plugin is made for Italian associations and Italian third-sector rules, so its interface and texts are in Italian. An English text pack is included in the Pro add-on and can be chosen in the settings. The plugin does not use the WordPress translation files.
 
 = What you can do, for free =
