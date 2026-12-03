@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Http\Controllers;
 
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
@@ -27,12 +29,21 @@ final readonly class PublicSiteController
 
     private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8'];
 
+    /** Il sito vive accanto all'area soci: niente script, niente moduli, niente cornici, solo risorse sue. */
+    private const SECURITY = [
+        'X-Content-Type-Options' => 'nosniff',
+        'X-Frame-Options' => 'DENY',
+        'Referrer-Policy' => 'strict-origin-when-cross-origin',
+        'Content-Security-Policy' => "default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    ];
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
         private Entitlements $entitlements,
         private SiteEditor $editor,
         private SiteModeration $moderation,
+        private AddOns $addOns,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -47,10 +58,10 @@ final readonly class PublicSiteController
         $orgName = is_string($row->name ?? null) ? $row->name : '';
         if ($this->moderation->isSuspended($orgId, $siteId)) {
             return new Response('<!doctype html><meta charset="utf-8"><title>Sito non disponibile</title><p>Questo sito non è al momento disponibile.</p>', 503, [
-                'Content-Type' => self::TYPES['html'], 'Cache-Control' => 'no-store', 'Retry-After' => '3600',
+                'Content-Type' => self::TYPES['html'], 'Cache-Control' => 'no-store', 'Retry-After' => '3600', ...self::SECURITY,
             ]);
         }
-        if (! $this->entitlements->for($orgId)->has(Package::Site)) {
+        if (! $this->addOns->enabled(Feature::Site, $orgId) || ! $this->entitlements->for($orgId)->has(Package::Site)) {
             abort(404);
         }
         $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, self::baseUrl($site)));
@@ -63,7 +74,7 @@ final readonly class PublicSiteController
         return new Response($files[$key], 200, [
             'Content-Type' => self::TYPES[$ext] ?? 'text/plain; charset=UTF-8',
             'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
-            'X-Content-Type-Options' => 'nosniff',
+            ...self::SECURITY,
         ]);
     }
 

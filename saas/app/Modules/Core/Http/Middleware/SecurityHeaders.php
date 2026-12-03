@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Intestazioni di sicurezza su ogni risposta. La Content-Security-Policy ammette solo risorse nostre; con il
  * server di sviluppo di Vite acceso non si applica, perché carica gli script da un'altra porta.
+ * Una risposta che ne porta già una più stretta (il sito pubblicato, l'anteprima) la tiene.
  */
 final class SecurityHeaders
 {
@@ -38,7 +39,7 @@ final class SecurityHeaders
             $headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
         }
 
-        if (! Vite::isRunningHot()) {
+        if (! Vite::isRunningHot() && ! $headers->has('Content-Security-Policy')) {
             $headers->set('Content-Security-Policy', implode('; ', [
                 "default-src 'self'",
                 "script-src 'self'",
