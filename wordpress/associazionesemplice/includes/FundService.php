@@ -340,6 +340,17 @@ class FundService {
 		return "SELECT COALESCE(SUM(e.cents), 0) FROM $e e LEFT JOIN $t t ON t.id = e.tx_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) AND $kind_cond AND e.entry_date BETWEEN %s AND %s";
 	}
 
+	/** Rimborsi pagati e poi annullati in prima nota: il fondo resta chiuso ma la somma torna da rimborsare. @return array<int,int> fund_id => centesimi */
+	public function voided_payouts(): array {
+		$e   = Db::t( 'fund_entries' );
+		$t   = Db::t( 'transactions' );
+		$out = array();
+		foreach ( $this->db()->get_results( "SELECT e.fund_id, SUM(e.cents) AS cents FROM $e e JOIN $t t ON t.id = e.tx_id AND t.voided_at IS NOT NULL WHERE e.kind = 'payout' GROUP BY e.fund_id", ARRAY_A ) ?: array() as $r ) {
+			$out[ (int) $r['fund_id'] ] = (int) $r['cents'];
+		}
+		return $out;
+	}
+
 	/** Uscite di rimborso già conteggiate come accantonamento: id del movimento => centesimi (per non contarle due volte nel rendiconto dell'anno in cui si pagano). */
 	public function payout_transactions(): array {
 		$e   = Db::t( 'fund_entries' );
