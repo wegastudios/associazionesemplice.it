@@ -126,10 +126,12 @@ final readonly class AddOnRetirements
         $owner = $this->central()->table('core.org_users as m')->join('core.users as u', 'u.id', '=', 'm.user_id')
             ->where('m.org_id', $orgId)->where('m.role', OrgRole::Owner->value)->orderBy('m.created_at')->first(['u.email', 'u.name']);
         $org = $this->central()->table('core.orgs')->where('id', $orgId)->value('name');
-        if (! is_string($owner->email ?? null) || ! is_string($org)) {
+        $email = $owner === null ? null : ($owner->email ?? null);
+        $name = $owner === null ? null : ($owner->name ?? null);
+        if (! is_string($email) || ! is_string($org)) {
             return;
         }
-        Notification::route('mail', $owner->email)->notify(new AddOnDataNotice(is_string($owner->name ?? null) ? $owner->name : '', $org, $package, $purgeOn->format('d/m/Y')));
+        Notification::route('mail', $email)->notify(new AddOnDataNotice(is_string($name) ? $name : '', $org, $package, $purgeOn->format('d/m/Y')));
         $this->context->run($orgId, fn () => $this->audit->record('addon.purge_notice', null, null, ['package' => $package, 'purge_on' => $purgeOn->toDateString()]));
     }
 
