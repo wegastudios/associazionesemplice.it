@@ -80,6 +80,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
     Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
     Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
+    Route::put('/cinque-per-mille/promemoria', [FivePerMilleController::class, 'reminders'])->middleware('can:org.settings')->name('five-per-mille.reminders');
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::post('/cinque-per-mille', [FivePerMilleController::class, 'store'])->name('five-per-mille.store');
         Route::post('/cinque-per-mille/{contribution}/rendiconto', [FivePerMilleController::class, 'report'])->whereUuid('contribution')->name('five-per-mille.report');
