@@ -43,6 +43,8 @@ function demoExemptions(): array
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
         'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',
+        // Registri e liquidazione IVA (add-on Fiscale): non sono tra i percorsi aperti della demo.
+        'gestionale/registri-iva/{year}/{period}/chiudi', 'gestionale/registri-iva/{year}/{period}/riapri',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',

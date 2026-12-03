@@ -14,6 +14,7 @@ use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
 use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
+use App\Modules\Contabilita\Http\Controllers\VatRegistersController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +44,21 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_s
         Route::get('/rendiconto-provvisorio/esporta/{year?}', [ProvisionalController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('provisional.export');
     });
     Route::put('/rendiconto-provvisorio/impostazioni', [ProvisionalController::class, 'settings'])->middleware('can:org.settings')->name('provisional.settings');
+});
+
+// Registri e liquidazione IVA (add-on Fiscale): solo lettura dalla prima nota, liquidazioni chiuse e versamenti.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/registri-iva', [VatRegistersController::class, 'index'])->middleware('db.long')->name('vat');
+        Route::get('/registri-iva/{year}/esporta/{what}', [VatRegistersController::class, 'export'])->whereNumber('year')
+            ->whereIn('what', ['liquidazioni', 'vendite', 'corrispettivi', 'acquisti', 'reverse-charge'])->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('vat.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/registri-iva/{year}', [VatRegistersController::class, 'year'])->whereNumber('year')->name('vat.year');
+        Route::post('/registri-iva/{year}/{period}/chiudi', [VatRegistersController::class, 'close'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.close');
+        Route::post('/registri-iva/{year}/{period}/riapri', [VatRegistersController::class, 'reopen'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.reopen');
+        Route::put('/registri-iva/{year}/{period}/versamento', [VatRegistersController::class, 'paid'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.paid');
+    });
 });
 
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {

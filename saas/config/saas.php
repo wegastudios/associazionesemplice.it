@@ -224,6 +224,10 @@ return [
     'provisional_statement' => [
         'enabled' => filter_var(env('SAAS_PROVISIONAL_STATEMENT', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Registri e liquidazione IVA (add-on Fiscale): da far controllare ai consulenti prima di accenderli.
+    'vat_registers' => [
+        'enabled' => filter_var(env('SAAS_VAT_REGISTERS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'five_per_mille' => [
         'enabled' => filter_var(env('SAAS_FIVE_PER_MILLE', false), FILTER_VALIDATE_BOOLEAN),
     ],
