@@ -14,13 +14,13 @@ const props = defineProps({ donations: Object, settings: Object, webhookUrl: Str
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
-    paypal_secret: '', paypal_live: s.paypal_live, satispay_enabled: s.satispay_enabled, satispay_live: s.satispay_live, account_id: s.account_id || '', forget: [],
+    paypal_secret: '', paypal_live: s.paypal_live, satispay_enabled: s.satispay_enabled, satispay_live: s.satispay_live, sumup_enabled: s.sumup_enabled, sumup_merchant_code: s.sumup_merchant_code, sumup_api_key: '', account_id: s.account_id || '', forget: [],
 });
 const satispayToken = ref('');
 const connectSatispay = () => router.post('/gestionale/pagamenti-online/satispay/collega', { token: satispayToken.value, live: form.satispay_live }, { preserveScroll: true, onSuccess: () => { satispayToken.value = ''; } });
 const give = useForm({ checkout: props.donations.checkout, deductible: props.donations.deductible, invite_event: props.donations.invite_event, invite_confirm: props.donations.invite_confirm, invite_area: props.donations.invite_area, invite_email: props.donations.invite_email, amount: props.donations.amount });
 const saveGive = () => give.put('/gestionale/pagamenti-online/donazioni', { preserveScroll: true });
-const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'forget') });
+const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key', 'forget') });
 const test = (p) => router.post(`/gestionale/pagamenti-online/prova/${p}`, {}, { preserveScroll: true });
 const reviewed = (p) => router.post(`/gestionale/pagamenti-online/${p.id}/controllato`, {}, { preserveScroll: true });
 const comma = (c) => (c / 100).toFixed(2).replace('.', ',');
@@ -102,6 +102,21 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                         <label v-if="s.satispay_connected" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="satispay_private_key" /> scollega</label>
                     </div>
                     <p class="text-muted">I rimborsi dei pagamenti Satispay si fanno dall'app Satispay Business.</p>
+                </fieldset>
+                <fieldset class="space-y-3 rounded-lg border border-line p-4 text-sm">
+                    <legend class="px-1 font-bold">SumUp</legend>
+                    <label class="flex items-center gap-2"><input v-model="form.sumup_enabled" type="checkbox" /> Attivo</label>
+                    <ol class="list-decimal space-y-1 pl-5 text-muted">
+                        <li>Ti serve un conto SumUp dell'associazione. Il socio paga sulla pagina sicura di SumUp: i dati della carta non passano da qui.</li>
+                        <li>Dal pannello SumUp per sviluppatori crea una chiave API e copia anche il tuo codice commerciante (merchant code): scrivili qui sotto e premi «Salva».</li>
+                    </ol>
+                    <label class="block space-y-1"><span class="font-semibold">Codice commerciante</span><input v-model="form.sumup_merchant_code" autocomplete="off" :class="field" /></label>
+                    <label class="block space-y-1"><span class="font-semibold">Chiave API</span><input v-model="form.sumup_api_key" type="password" autocomplete="off" :class="field" :placeholder="s.sumup_api_key_set ? 'Già salvata: scrivila solo per cambiarla' : ''" /></label>
+                    <div v-if="s.sumup_api_key_set" class="flex flex-wrap gap-3">
+                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('sumup')">Prova di nuovo la connessione</button>
+                        <label class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="sumup_api_key" /> togli la chiave</label>
+                    </div>
+                    <p class="text-muted">I rimborsi dei pagamenti SumUp si fanno dal pannello o dall'app SumUp.</p>
                 </fieldset>
             </div>
             <p v-for="(e, k) in form.errors" :key="k" class="mt-2 text-sm text-danger" role="alert">{{ e }}</p>

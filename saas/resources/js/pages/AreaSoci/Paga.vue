@@ -60,6 +60,7 @@ const pay = (provider) => {
                         <button v-if="providers.includes('stripe')" type="button" class="flex-1 rounded-lg bg-accent px-4 py-3 font-semibold text-accent-ink" :disabled="!canPay" @click="pay('stripe')">Paga con carta</button>
                         <button v-if="providers.includes('paypal')" type="button" class="flex-1 rounded-lg border border-line px-4 py-3 font-semibold" :disabled="!canPay" @click="pay('paypal')">Paga con PayPal</button>
                         <button v-if="providers.includes('satispay')" type="button" class="flex-1 rounded-lg border border-line px-4 py-3 font-semibold" :disabled="!canPay" @click="pay('satispay')">Paga con Satispay</button>
+                        <button v-if="providers.includes('sumup')" type="button" class="flex-1 rounded-lg border border-line px-4 py-3 font-semibold" :disabled="!canPay" @click="pay('sumup')">Paga con SumUp</button>
                     </div>
                     <p class="mt-2 text-xs text-muted">Paghi sulla pagina sicura del servizio scelto: l'associazione non vede i dati della carta. La ricevuta la trovi in «Quote».</p>
                 </div>

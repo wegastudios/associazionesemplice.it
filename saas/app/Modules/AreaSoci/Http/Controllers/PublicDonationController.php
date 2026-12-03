@@ -71,7 +71,7 @@ final readonly class PublicDonationController
             'email' => ['required', 'email:rfc', 'max:190'],
             'tax_code' => ['nullable', 'string', 'max:20'],
             'amount' => ['required', 'string', 'max:12'],
-            'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay'])],
+            'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay', 'sumup'])],
             'privacy_ok' => ['accepted'],
         ], [
             'first_name.required' => 'Scrivi nome e cognome.', 'last_name.required' => 'Scrivi nome e cognome.',

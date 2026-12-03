@@ -106,7 +106,7 @@ final readonly class MemberPaymentsController
             'keys' => ['array', 'max:50'],
             'keys.*' => ['string', 'max:120'],
             'donation_cents' => ['nullable', 'integer', 'min:0', 'max:'.OrgDonations::MAX_CENTS],
-            'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay'])],
+            'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay', 'sumup'])],
         ]));
         $m = $this->current->require();
         $keys = array_values(array_filter(is_array($data['keys'] ?? null) ? $data['keys'] : [], is_string(...)));

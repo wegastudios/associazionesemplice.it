@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Payments\OnlinePayments;
 use App\Modules\AreaSoci\Payments\PayPalGateway;
 use App\Modules\AreaSoci\Payments\SatispayGateway;
 use App\Modules\AreaSoci\Payments\StripeGateway;
+use App\Modules\AreaSoci\Payments\SumUpGateway;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
@@ -35,6 +36,7 @@ final readonly class PaymentSettingsController
         private StripeGateway $stripe,
         private PayPalGateway $paypal,
         private SatispayGateway $satispay,
+        private SumUpGateway $sumup,
         private OrgContext $context,
         private DatabaseManager $db,
         private OrgDonations $donations,
@@ -77,7 +79,8 @@ final readonly class PaymentSettingsController
                 'stripe_enabled' => $s->stripe_enabled ?? false, 'stripe_secret_set' => $s?->stripe_secret !== null, 'stripe_webhook_set' => $s?->stripe_webhook !== null,
                 'paypal_enabled' => $s->paypal_enabled ?? false, 'paypal_client_id' => $s->paypal_client_id ?? '', 'paypal_secret_set' => $s?->paypal_secret !== null,
                 'paypal_live' => $s->paypal_live ?? false, 'satispay_enabled' => $s->satispay_enabled ?? false, 'satispay_live' => $s->satispay_live ?? false,
-                'satispay_connected' => $s?->satispay_private_key !== null && $s->satispay_key_id !== null, 'account_id' => $s->account_id ?? '', 'ready' => $s?->providers() ?? [],
+                'satispay_connected' => $s?->satispay_private_key !== null && $s->satispay_key_id !== null,
+                'sumup_enabled' => $s->sumup_enabled ?? false, 'sumup_merchant_code' => $s->sumup_merchant_code ?? '', 'sumup_api_key_set' => $s?->sumup_api_key !== null, 'account_id' => $s->account_id ?? '', 'ready' => $s?->providers() ?? [],
             ],
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
@@ -109,9 +112,12 @@ final readonly class PaymentSettingsController
             'paypal_live' => ['boolean'],
             'satispay_enabled' => ['boolean'],
             'satispay_live' => ['boolean'],
+            'sumup_enabled' => ['boolean'],
+            'sumup_merchant_code' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9]+$/'],
+            'sumup_api_key' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_.\-]+$/'],
             'account_id' => ['nullable', 'uuid'],
             'forget' => ['array'],
-            'forget.*' => ['in:stripe_secret,stripe_webhook,paypal_secret,satispay_private_key'],
+            'forget.*' => ['in:stripe_secret,stripe_webhook,paypal_secret,satispay_private_key,sumup_api_key'],
         ]));
         $account = Input::optionalString($data, 'account_id');
         if ($account !== null && ! in_array($account, array_column($this->ledger->openAccounts(), 'id'), true)) {
@@ -120,13 +126,15 @@ final readonly class PaymentSettingsController
         $s = $this->payments->settings() ?? new PaymentSettings;
         $newStripe = Input::optionalString($data, 'stripe_secret') !== null;
         $newPaypal = Input::optionalString($data, 'paypal_secret') !== null || (Input::optionalString($data, 'paypal_client_id') ?? '') !== (is_string($s->paypal_client_id ?? null) ? $s->paypal_client_id : '');
+        $newSumup = Input::optionalString($data, 'sumup_api_key') !== null || (Input::optionalString($data, 'sumup_merchant_code') ?? '') !== (is_string($s->sumup_merchant_code ?? null) ? $s->sumup_merchant_code : '');
         $s->fill([
             'stripe_enabled' => Input::bool($data, 'stripe_enabled', false), 'paypal_enabled' => Input::bool($data, 'paypal_enabled', false),
             'paypal_client_id' => Input::optionalString($data, 'paypal_client_id'), 'paypal_live' => Input::bool($data, 'paypal_live', false), 'account_id' => $account,
             'satispay_enabled' => Input::bool($data, 'satispay_enabled', false), 'satispay_live' => Input::bool($data, 'satispay_live', false),
+            'sumup_enabled' => Input::bool($data, 'sumup_enabled', false), 'sumup_merchant_code' => Input::optionalString($data, 'sumup_merchant_code'),
         ]);
         // Un segreto vuoto resta com'è; si toglie solo chiedendolo.
-        foreach (['stripe_secret', 'stripe_webhook', 'paypal_secret'] as $k) {
+        foreach (['stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key'] as $k) {
             $v = Input::optionalString($data, $k);
             if ($v !== null) {
                 $s->setAttribute($k, $v);
@@ -170,6 +178,15 @@ final readonly class PaymentSettingsController
             }
         }
 
+        if ($newSumup && is_string($s->sumup_api_key) && $s->sumup_api_key !== '' && is_string($s->sumup_merchant_code) && $s->sumup_merchant_code !== '') {
+            try {
+                $this->sumup->test($s->sumup_api_key, $s->sumup_merchant_code);
+                $done[] = 'La connessione con SumUp funziona.';
+            } catch (Throwable $e) {
+                $problems[] = 'La prova della connessione con SumUp non è riuscita: '.$e->getMessage();
+            }
+        }
+
         $back = back()->with('status', trim('Impostazioni dei pagamenti salvate. '.implode(' ', $done)));
 
         return $problems === [] ? $back : $back->withErrors(['ledger' => implode(' ', $problems)]);
@@ -208,6 +225,8 @@ final readonly class PaymentSettingsController
             } elseif ($provider === 'satispay') {
                 $this->satispay->test($s->satispay_live ?? false, (string) ($s->satispay_key_id ?? throw new RuntimeException('Satispay non è ancora collegato.')),
                     (string) ($s->satispay_private_key ?? throw new RuntimeException('Satispay non è ancora collegato.')));
+            } elseif ($provider === 'sumup') {
+                $this->sumup->test((string) ($s->sumup_api_key ?? throw new RuntimeException('Manca la chiave di SumUp.')), (string) ($s->sumup_merchant_code ?? throw new RuntimeException('Manca il codice commerciante di SumUp.')));
             } else {
                 $this->paypal->token($s->paypal_live ?? false, (string) ($s->paypal_client_id ?? throw new RuntimeException('Manca il Client ID di PayPal.')),
                     (string) ($s->paypal_secret ?? throw new RuntimeException('Manca il segreto di PayPal.')));
