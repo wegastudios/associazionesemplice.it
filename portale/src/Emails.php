@@ -10,6 +10,12 @@ final class Emails {
 	/** Firma uguale in tutte le email; {supporto_url} diventa l'indirizzo del supporto. */
 	const FOOTER = "\n\n— Associazione Semplice\nHai bisogno di aiuto? Scrivici da {supporto_url}";
 
+	/** Le risposte alle email ai clienti arrivano alla casella dell'ente (pagine legali), non all'indirizzo tecnico di invio. */
+	private static function replyTo(): ?string {
+		$a = (string) ( Legal::vars()['email'] ?? '' );
+		return false !== filter_var( $a, FILTER_VALIDATE_EMAIL ) ? $a : null;
+	}
+
 	public static function footer( array $vars = array() ): string {
 		return self::render( self::FOOTER, $vars + array( 'supporto_url' => SupportSso::supportUrl() ) );
 	}
@@ -53,7 +59,13 @@ final class Emails {
 			'canceled' => array(
 				'label' => 'Disdetta registrata', 'when' => 'Il cliente disdice il rinnovo, o il provider annulla l\'abbonamento.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
 				'subject' => 'Disdetta registrata: {dominio} resta attivo fino al {scadenza}',
-				'body' => "Ciao,\nabbiamo registrato la disdetta del piano {piano} per {dominio}. Non ci saranno altri addebiti.\n\nLa licenza resta valida fino al {scadenza}: fino ad allora usi tutto come prima.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}",
+				'body' => "Ciao,\nabbiamo registrato la disdetta del piano {piano} per {dominio}. Non ci saranno altri addebiti.\n\nLa licenza resta valida fino al {scadenza}: fino ad allora usi tutto come prima.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}\n\nTi va di dirci perché hai disdetto? Basta rispondere a questa email: leggiamo tutto.",
+			),
+			'refund_issued' => array(
+				'label' => 'Rimborso effettuato', 'when' => 'Dopo un rimborso totale: dal portale (staff) o fatto direttamente su Stripe/PayPal. Spenta di partenza: va accesa dal pannello dopo aver letto il testo.', 'vars' => array( 'dominio', 'piano', 'importo', 'account_url', 'email' ),
+				'default_enabled' => false,
+				'subject' => 'Rimborso effettuato: {importo} in arrivo',
+				'body' => "Ciao,\nabbiamo effettuato il rimborso di {importo} per il piano {piano} di {dominio}. I tempi dipendono dalla tua banca o da PayPal: di solito da 5 a 10 giorni lavorativi.\n\nCon il rimborso la licenza è stata chiusa e non ci saranno altri addebiti.\n\nPuoi vedere i tuoi piani da qui:\n{account_url}\n\nQualcosa non torna? Rispondi a questa email: ti risponde una persona.",
 			),
 			'plan_upgraded' => array(
 				'label' => 'Piano cambiato (upgrade)', 'when' => 'Il cliente passa a un piano superiore e paga la differenza.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
@@ -145,7 +157,7 @@ final class Emails {
 		$row = $db->one( 'SELECT * FROM email_templates WHERE event = ?', array( $event ) );
 		return $row
 			? array( 'subject' => (string) $row['subject'], 'body' => (string) $row['body'], 'enabled' => (bool) $row['enabled'], 'custom' => true )
-			: array( 'subject' => $def['subject'], 'body' => $def['body'], 'enabled' => true, 'custom' => false );
+			: array( 'subject' => $def['subject'], 'body' => $def['body'], 'enabled' => $def['default_enabled'] ?? true, 'custom' => false );
 	}
 
 	public static function render( string $text, array $vars ): string {
@@ -173,7 +185,7 @@ final class Emails {
 		}
 		$vars += array( 'email' => $to, 'account_url' => rtrim( (string) Config::get( 'base_url' ), '/' ) . '/account', 'supporto_url' => SupportSso::supportUrl() );
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n" );
+		return Mailer::send( $to, $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n", null, null, self::replyTo() );
 	}
 
 	/** Invia il modello com'è adesso (anche se spento) con dati di esempio: serve a vedere l'effetto prima di usarlo. */
@@ -183,7 +195,7 @@ final class Emails {
 			return false;
 		}
 		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		return Mailer::send( $to, '[PROVA] ' . $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n" );
+		return Mailer::send( $to, '[PROVA] ' . $subject, self::render( $t['body'], $vars ) . self::footer( $vars ) . "\n", null, null, self::replyTo() );
 	}
 
 	public static function save( Db $db, string $event, string $subject, string $body, bool $enabled ): void {

@@ -85,7 +85,7 @@ final class Contact {
 		$to      = (string) Legal::vars()['email'];
 		$subject = '[Contatti sito – ' . self::REASONS[ $reason ] . '] ' . self::oneLine( $name );
 		$body    = "Messaggio dal modulo contatti del sito.\n\nMotivo: " . self::REASONS[ $reason ] . "\nNome: " . self::oneLine( $name ) . "\nEmail per rispondere: " . $email . "\n\n" . $text . "\n";
-		if ( ! Mailer::send( $to, $subject, $body, Mailer::BULK, $now ) ) {
+		if ( ! Mailer::send( $to, $subject, $body, Mailer::BULK, $now, $email ) ) {
 			return array( 'errore', 'Non siamo riusciti a inviare il messaggio: riprova tra qualche minuto o scrivi a ' . $to . '.' );
 		}
 		return array( 'ok', '' );

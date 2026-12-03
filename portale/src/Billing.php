@@ -540,7 +540,26 @@ final class Billing {
 		}
 		$ref    = (string) $sub['provider_ref'];
 		$refund = 'paypal' === $sub['provider'] ? PayPal::refundLatest( $ref, $cents ) : Stripe::refundLatest( $ref, $cents, $subId );
-		return array( 'refund' => $refund, 'notes' => $this->interruptAfterRefund( $subId, $now ) );
+		$notes = $this->interruptAfterRefund( $subId, $now );
+		$this->notifyRefund( $sub, (int) $refund['cents'] );
+		return array( 'refund' => $refund, 'notes' => $notes );
+	}
+
+	/** La licenza è già stata chiusa da un rimborso (annullata, scadenza a fine giorno prima o prima). */
+	public function refundDone( array $sub, ?int $now = null ): bool {
+		return 'canceled' === $sub['status'] && ! empty( $sub['expires_at'] ) && $sub['expires_at'] <= gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
+	}
+
+	/** Email di conferma del rimborso al cliente (il modello è spento di partenza: parte solo se acceso dal pannello). */
+	public function notifyRefund( array $sub, int $cents ): void {
+		if ( $cents < 1 ) {
+			return;
+		}
+		try {
+			$this->notify( 'refund_issued', $sub, array( 'importo' => number_format( $cents / 100, 2, ',', '.' ) . ' €' ) );
+		} catch ( Throwable $e ) {
+			error_log( '[portale] email di rimborso non inviata: ' . get_class( $e ) );
+		}
 	}
 
 	/**
@@ -557,7 +576,7 @@ final class Billing {
 		$notes   = array();
 		$expires = gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
 		// Già chiusa con una scadenza uguale o precedente: niente da rifare (webhook dopo il rimborso dal portale, rimborsi ripetuti).
-		if ( 'canceled' === $sub['status'] && ! empty( $sub['expires_at'] ) && $sub['expires_at'] <= $expires ) {
+		if ( $this->refundDone( $sub, $now ) ) {
 			return array();
 		}
 		$ref = (string) ( $sub['provider_ref'] ?? '' );

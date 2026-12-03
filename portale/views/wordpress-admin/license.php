@@ -71,7 +71,7 @@ $id    = e( $sub['id'] );
 			<input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>">
 			<label for="refund" style="margin-top:0">Rimborsa l'ultimo pagamento (€)</label>
 			<input id="refund" type="text" name="amount" inputmode="decimal" placeholder="vuoto = tutto" autocomplete="off" style="max-width:180px">
-			<p class="hint">Il rimborso parte su <?php echo $pn; ?> e arriva al cliente in 5-10 giorni lavorativi. Se rimborsi tutto direttamente dalla dashboard di <?php echo $pn; ?>, il portale lo capisce da solo e fa lo stesso. <strong>Interrompe subito l'abbonamento</strong> (non si riaddebita), porta la scadenza della chiave al giorno prima del rimborso (anche su Wega) e toglie all'account l'accesso ai download. Il cliente non riceve email dal portale: avvisalo tu. La nota di credito, se serve, la emetti a parte.</p>
+			<p class="hint">Il rimborso parte su <?php echo $pn; ?> e arriva al cliente in 5-10 giorni lavorativi. Se rimborsi tutto direttamente dalla dashboard di <?php echo $pn; ?>, il portale lo capisce da solo e fa lo stesso. <strong>Interrompe subito l'abbonamento</strong> (non si riaddebita), porta la scadenza della chiave al giorno prima del rimborso (anche su Wega) e toglie all'account l'accesso ai download. Al cliente parte un'email di conferma solo se il modello «Rimborso effettuato» è acceso (Email → Modelli); altrimenti avvisalo tu. La nota di credito, se serve, la emetti a parte.</p>
 			<div class="row-actions"><button class="btn danger" type="submit">Rimborsa su <?php echo $pn; ?></button></div>
 		</form>
 		<?php endif; ?>

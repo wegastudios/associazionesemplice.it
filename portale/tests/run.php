@@ -985,6 +985,38 @@ check( 'rimborso esterno Stripe totale: licenza chiusa e abbonamento Stripe annu
 $mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, mode, status, domain, license_id, expires_at, created_at, updated_at) VALUES ('ss4','cr1','full','year','stripe','pi_55','once','active','ss4.it','LS4','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')" );
 $ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'payment_intent' => 'pi_55' ) );
 check( 'rimborso esterno Stripe di un pagamento singolo: licenza chiusa', 'canceled' === $mdb->one( "SELECT status FROM subscriptions WHERE id = 'ss4'" )['status'] );
+// Email di conferma del rimborso: spenta di partenza, accesa dal pannello; Reply-To alla casella dell'ente; mai doppia dopo il webhook.
+$rmSent = array();
+$rmPrev = Mailer::$sender;
+Mailer::$sender = function ( $to, $s, $b, $rt = null ) use ( &$rmSent ) { $rmSent[] = array( $to, $s, $b, $rt ); return true; };
+$rmSub = function ( $id, $ref ) use ( $mdb ) {
+	$mdb->run( "INSERT INTO subscriptions (id, customer_id, plan_code, period, provider, provider_ref, status, domain, license_id, expires_at, created_at, updated_at) VALUES (?,'cr1','full','year','stripe',?,'active',?,'LR','2027-12-03 12:00:00','2026-12-03 12:00:00','2026-12-03 12:00:00')", array( $id, $ref, $id . '.it' ) );
+};
+$rfRefund = 200;
+$rfInv    = array( 'data' => array( array( 'id' => 'in_1', 'payment_intent' => 'pi_1' ) ) );
+$rmSub( 'ss5', 'sub_88' );
+$mbil->refund( 'ss5', null, $rfNow );
+check( 'rimborso: l\'email al cliente è spenta di partenza', 0 === count( $rmSent ) && false === Portale\Emails::template( $mdb, 'refund_issued' )['enabled'] );
+Portale\Emails::save( $mdb, 'refund_issued', 'Rimborso {importo}', 'Ciao, {importo} per {dominio}.', true );
+$rmSub( 'ss6', 'sub_89' );
+$mbil->refund( 'ss6', null, $rfNow );
+$rmLegal = (string) Portale\Legal::vars()['email'];
+check( 'rimborso: acceso il modello, il cliente riceve la conferma con importo e dominio', 1 === count( $rmSent ) && 'rf@esempio.it' === $rmSent[0][0] && false !== strpos( $rmSent[0][2], '48,00 €' ) && false !== strpos( $rmSent[0][2], 'ss6.it' ) );
+check( 'email ai clienti: Reply-To alla casella dell\'ente', ( false !== filter_var( $rmLegal, FILTER_VALIDATE_EMAIL ) ? $rmLegal : null ) === $rmSent[0][3] );
+$rfInv = array( 'subscription' => 'sub_89' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_9', 'payment_intent' => 'pi_9', 'amount_refunded' => 4800 ) );
+check( 'rimborso dal portale + suo webhook: una sola email e nessuna riga doppia nel registro', 1 === count( $rmSent ) );
+$rmSub( 'ss7', 'sub_90' );
+$rfInv = array( 'subscription' => 'sub_90' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => true, 'invoice' => 'in_10', 'payment_intent' => 'pi_10', 'amount_refunded' => 2500 ) );
+check( 'rimborso totale fatto su Stripe: la conferma parte con l\'importo rimborsato', 2 === count( $rmSent ) && false !== strpos( $rmSent[1][2], '25,00 €' ) );
+$rmSub( 'ss8', 'sub_91' );
+$rfInv = array( 'subscription' => 'sub_91' );
+$ext->invoke( $mhooks, 'stripe', array( 'refunded' => false, 'invoice' => 'in_11', 'payment_intent' => 'pi_11', 'amount_refunded' => 1000 ) );
+check( 'rimborso parziale fatto su Stripe: nessuna email (la licenza non si chiude)', 2 === count( $rmSent ) );
+Portale\Emails::reset( $mdb, 'refund_issued' );
+Mailer::$sender = $rmPrev;
+check( 'disdetta: la riga «rispondi a questa email» è tornata', false !== strpos( Portale\Emails::events()['canceled']['body'], 'rispondere a questa email' ) );
 Config::set( 'paypal.client_id', $prevPpId );
 Config::set( 'paypal.secret', $prevPpSc );
 // Eliminazione dell'account da parte del cliente.
@@ -3312,8 +3344,8 @@ migrated( $ctDb );
 Config::set( 'app_key', base64_encode( str_repeat( 'k', 32 ) ) );
 $ctPrev = Mailer::$sender;
 $ctMail = array();
-Mailer::$sender = function ( $to, $subject, $body ) use ( &$ctMail ) {
-	$ctMail[] = array( $to, $subject, $body );
+Mailer::$sender = function ( $to, $subject, $body, $rt = null ) use ( &$ctMail ) {
+	$ctMail[] = array( $to, $subject, $body, $rt );
 	return true;
 };
 $ctNow  = 2000000000;
@@ -3326,6 +3358,7 @@ $ctSend = function ( array $o = array(), string $ip = '10.0.0.1' ) use ( $ctDb, 
 $ctR = $ctSend();
 check( 'contatti: messaggio valido → ok, una email alla casella dell\'ente con motivo nell\'oggetto e email del mittente nel testo', 'ok' === $ctR[0] && 1 === count( $ctMail ) && 'info@associazionesemplice.it' === $ctMail[0][0]
 	&& false !== strpos( $ctMail[0][1], 'Vendite e piani' ) && false !== strpos( $ctMail[0][2], 'mario@esempio.it' ) && false !== strpos( $ctMail[0][2], 'piano Medio' ) );
+check( 'contatti: Reply-To = il visitatore (premendo «Rispondi» si scrive a lui)', 'mario@esempio.it' === $ctMail[0][3] );
 check( 'contatti: nessuna email di conferma al mittente', 1 === count( $ctMail ) && 'mario@esempio.it' !== $ctMail[0][0] );
 $ctN = count( $ctMail );
 check( 'contatti: campo trappola compilato → finto ok, nessuna email', 'ok' === $ctSend( array( 'sito' => 'http://spam.example' ) )[0] && $ctN === count( $ctMail ) );
