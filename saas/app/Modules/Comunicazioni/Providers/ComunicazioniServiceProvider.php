@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Comunicazioni\Providers;
 
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
+use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
+use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
+use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\MenuSection;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -20,6 +23,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
+        $this->app->tag([ComunicazioniAddOnData::class], AddOnData::TAG);
     }
 
     public function boot(): void
@@ -27,10 +31,12 @@ final class ComunicazioniServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeBroadcastsCommand::class, SyncNewsletterCommand::class]);
+            $this->commands([PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // L'elenco dei destinatari si conserva 24 mesi dalla fine dell'invio; ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:broadcasts:purge')->dailyAt('04:47')->withoutOverlapping(60);
+                // Chi non ha più l'add-on perde subito le chiavi dei fornitori (il resto segue i 12 mesi).
+                $schedule->command('saas:communications:revoke-keys')->dailyAt('04:57')->withoutOverlapping(60);
                 // La newsletter si allinea una volta a notte con il fornitore scelto dall'associazione.
                 $schedule->command('saas:newsletter:sync')->dailyAt('05:17')->withoutOverlapping(120);
             });

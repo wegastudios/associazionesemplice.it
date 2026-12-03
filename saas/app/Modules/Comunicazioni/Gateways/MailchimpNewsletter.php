@@ -10,6 +10,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Newsletter con Mailchimp: audience e contatti (chiave API del tipo «abc…-us21»). Dal MailchimpNewsletter del plugin.
@@ -20,7 +21,7 @@ use RuntimeException;
 final class MailchimpNewsletter implements NewsletterGateway
 {
     /** @param  array<string, string>  $cfg */
-    public function __construct(private readonly array $cfg) {}
+    public function __construct(#[SensitiveParameter] private readonly array $cfg) {}
 
     public function id(): string
     {
@@ -78,12 +79,12 @@ final class MailchimpNewsletter implements NewsletterGateway
         }
     }
 
-    private static function fail(Response $r): RuntimeException
+    private function fail(Response $r): RuntimeException
     {
         $data = $r->json();
-        $msg = is_array($data) && isset($data['detail']) && is_scalar($data['detail']) ? (string) $data['detail'] : 'risposta '.$r->status();
+        $msg = is_array($data) && isset($data['detail']) && is_scalar($data['detail']) ? (string) $data['detail'] : null;
 
-        return new RuntimeException('Mailchimp: '.$msg);
+        return new RuntimeException(ProviderMessage::of('Mailchimp', $r->status(), $msg, [$this->cfg['newsletter_mailchimp_key'] ?? '']));
     }
 
     /** @return array<int|string, string> */
@@ -92,7 +93,7 @@ final class MailchimpNewsletter implements NewsletterGateway
         $r = $this->call('GET', '/lists?count=100&fields=lists.id,lists.name');
         $data = $r->json();
         if ($r->status() !== 200 || ! is_array($data)) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
         $out = [];
         $lists = is_array($data['lists'] ?? null) ? $data['lists'] : [];
@@ -114,7 +115,7 @@ final class MailchimpNewsletter implements NewsletterGateway
             'merge_fields' => ['FNAME' => $contact['first_name'], 'LNAME' => $contact['last_name']],
         ]);
         if (! $r->successful()) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
         if ($extra) { // tipo di socio e stato della tessera come etichette (si creano da sole)
             $tags = [];
@@ -126,7 +127,7 @@ final class MailchimpNewsletter implements NewsletterGateway
             }
             $t = $this->call('POST', '/lists/'.rawurlencode($list).'/members/'.$hash.'/tags', ['tags' => $tags]);
             if (! $t->successful()) {
-                throw self::fail($t);
+                throw $this->fail($t);
             }
         }
     }
@@ -135,7 +136,7 @@ final class MailchimpNewsletter implements NewsletterGateway
     {
         $r = $this->call('PATCH', '/lists/'.rawurlencode($list).'/members/'.NewsletterRules::mailchimpHash($email), ['status' => 'unsubscribed']);
         if (! $r->successful() && $r->status() !== 404) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
     }
 

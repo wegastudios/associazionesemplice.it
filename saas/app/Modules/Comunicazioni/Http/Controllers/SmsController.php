@@ -68,6 +68,14 @@ final readonly class SmsController
         return back()->with('status', 'Impostazioni degli SMS salvate.');
     }
 
+    /** Toglie fornitore e chiavi degli SMS: da noi non resta nulla (lo storico degli invii sì). */
+    public function clear(): RedirectResponse
+    {
+        $this->service->clearSettings();
+
+        return back()->with('status', 'Chiavi degli SMS tolte: da noi non ne resta nessuna.');
+    }
+
     public function check(): RedirectResponse
     {
         $r = $this->service->check();

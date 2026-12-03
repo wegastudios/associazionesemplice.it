@@ -22,6 +22,7 @@ use App\Modules\Soci\Contracts\ConsentChannel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\JoinClause;
+use SensitiveParameter;
 
 /**
  * SMS a gruppi (dal Sms del plugin). Partono solo a chi ha dato il consenso agli SMS e ha un cellulare valido; il
@@ -83,7 +84,7 @@ final class SmsService
      *
      * @param  array<string, string>  $keys
      */
-    public function saveSettings(string $provider, string $sender, array $keys): void
+    public function saveSettings(string $provider, string $sender, #[SensitiveParameter] array $keys): void
     {
         $class = self::PROVIDERS[$provider] ?? throw new BroadcastError('Fornitore di SMS non valido.');
         $clean = SmsRules::cleanSender($sender);
@@ -103,6 +104,21 @@ final class SmsService
         $s->sms_config = $config;
         $s->save();
         $this->audit->record('sms.settings', 'app.communication_settings', $s->id, ['provider' => $provider]); // senza le chiavi
+    }
+
+    /** Toglie fornitore, mittente e chiavi degli SMS: da noi non resta nulla. Lo storico degli invii resta. */
+    public function clearSettings(): void
+    {
+        $s = CommunicationSettings::query()->first();
+        if ($s === null) {
+            return;
+        }
+        $provider = $s->sms_provider;
+        $s->sms_provider = null;
+        $s->sms_sender = null;
+        $s->sms_config = null;
+        $s->save();
+        $this->audit->record('sms.cleared', 'app.communication_settings', $s->id, ['provider' => $provider]); // senza le chiavi
     }
 
     /**

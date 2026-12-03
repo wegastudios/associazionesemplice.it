@@ -9,6 +9,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * Newsletter con Brevo: contatti e liste (chiave API v3). Dal BrevoNewsletter del plugin.
@@ -20,7 +21,7 @@ final class BrevoNewsletter implements NewsletterGateway
     private const BASE = 'https://api.brevo.com';
 
     /** @param  array<string, string>  $cfg */
-    public function __construct(private readonly array $cfg) {}
+    public function __construct(#[SensitiveParameter] private readonly array $cfg) {}
 
     public function id(): string
     {
@@ -67,12 +68,12 @@ final class BrevoNewsletter implements NewsletterGateway
         }
     }
 
-    private static function fail(Response $r): RuntimeException
+    private function fail(Response $r): RuntimeException
     {
         $data = $r->json();
-        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : 'risposta '.$r->status();
+        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : null;
 
-        return new RuntimeException('Brevo: '.$msg);
+        return new RuntimeException(ProviderMessage::of('Brevo', $r->status(), $msg, [$this->cfg['newsletter_brevo_key'] ?? '']));
     }
 
     /** @return array<int|string, string> */
@@ -81,7 +82,7 @@ final class BrevoNewsletter implements NewsletterGateway
         $r = $this->call('GET', '/v3/contacts/lists?limit=50&offset=0');
         $data = $r->json();
         if ($r->status() !== 200 || ! is_array($data)) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
         $out = [];
         $lists = is_array($data['lists'] ?? null) ? $data['lists'] : [];
@@ -103,7 +104,7 @@ final class BrevoNewsletter implements NewsletterGateway
         }
         $r = $this->call('POST', '/v3/contacts', ['email' => $contact['email'], 'attributes' => $attrs, 'listIds' => [(int) $list], 'updateEnabled' => true]);
         if (! $r->successful()) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
     }
 
@@ -111,7 +112,7 @@ final class BrevoNewsletter implements NewsletterGateway
     {
         $r = $this->call('POST', '/v3/contacts/lists/'.(int) $list.'/contacts/remove', ['emails' => [$email]]);
         if (! $r->successful() && $r->status() !== 404) {
-            throw self::fail($r);
+            throw $this->fail($r);
         }
     }
 
