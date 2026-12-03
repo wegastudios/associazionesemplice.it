@@ -63,7 +63,10 @@ final readonly class WorkController
         ]));
 
         return self::attempt(function () use ($d): RedirectResponse {
-            $this->service->addContract(Input::string($d, 'person_id'), $d);
+            $this->service->addContract(Input::string($d, 'person_id'), [
+                'kind' => Input::string($d, 'kind'), 'role' => Input::string($d, 'role'), 'role_detail' => Input::optionalString($d, 'role_detail') ?? '',
+                'starts_on' => Input::string($d, 'starts_on'), 'ends_on' => Input::optionalString($d, 'ends_on') ?? '', 'fee_note' => Input::optionalString($d, 'fee_note') ?? '',
+            ]);
 
             return back()->with('status', 'Rapporto registrato.');
         });

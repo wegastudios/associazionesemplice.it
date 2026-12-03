@@ -191,26 +191,24 @@ final readonly class WorkService
      */
     public function summary(int $year): array
     {
+        $zero = ['gross' => 0, 'taxable' => 0, 'exempt' => 0, 'base' => 0, 'wh' => 0, 'net' => 0];
+        /** @var array<string, array{gross: int, taxable: int, exempt: int, base: int, wh: int, net: int}> $by */
         $by = [];
         foreach (Payment::query()->whereBetween('paid_on', ["{$year}-01-01", "{$year}-12-31"])->get() as $p) {
-            $r = &$by[$p->person_id];
-            $r ??= ['gross' => 0, 'taxable' => 0, 'exempt' => 0, 'base' => 0, 'wh' => 0, 'net' => 0];
-            $r['gross'] += $p->gross_cents;
-            $r['taxable'] += $p->taxable_cents;
-            $r['exempt'] += $p->exempt_cents;
-            $r['base'] += $p->contribution_base_cents;
-            $r['wh'] += $p->withholding_cents;
-            $r['net'] += $p->net_cents;
-            unset($r);
+            $r = $by[$p->person_id] ?? $zero;
+            $by[$p->person_id] = ['gross' => $r['gross'] + $p->gross_cents, 'taxable' => $r['taxable'] + $p->taxable_cents, 'exempt' => $r['exempt'] + $p->exempt_cents,
+                'base' => $r['base'] + $p->contribution_base_cents, 'wh' => $r['wh'] + $p->withholding_cents, 'net' => $r['net'] + $p->net_cents];
         }
+        /** @var array<string, int> $others */
         $others = [];
         foreach (OtherIncome::query()->where('year', $year)->get() as $o) {
             $others[$o->person_id] = $o->other_cents;
         }
-        $names = $this->names(array_values(array_unique([...array_keys($by), ...array_keys($others)])));
+        $ids = array_values(array_unique([...array_map('strval', array_keys($by)), ...array_map('strval', array_keys($others))]));
+        $names = $this->names($ids);
         $out = [];
-        foreach (array_unique([...array_keys($by), ...array_keys($others)]) as $personId) {
-            $r = $by[$personId] ?? ['gross' => 0, 'taxable' => 0, 'exempt' => 0, 'base' => 0, 'wh' => 0, 'net' => 0];
+        foreach ($ids as $personId) {
+            $r = $by[$personId] ?? $zero;
             $other = $others[$personId] ?? 0;
             $out[] = ['person_id' => $personId, 'name' => $names[$personId] ?? '', 'other_cents' => $other, 'gross_cents' => $r['gross'],
                 'cumulative_cents' => $other + $r['gross'], 'taxable_cents' => $r['taxable'], 'exempt_cents' => $r['exempt'],
@@ -254,7 +252,7 @@ final readonly class WorkService
     }
 
     /**
-     * @param  list<string>  $ids
+     * @param  array<int, string>  $ids
      * @return array<string, string>
      */
     private function names(array $ids): array
