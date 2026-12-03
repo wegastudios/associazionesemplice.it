@@ -44,6 +44,19 @@ Con **Cassa per più persone** incassi in un'unica operazione quote e contributi
 ## Fondi
 
 I fondi accantonano somme già incassate. Per ogni anno fiscale vedi quanto è stato accantonato, rimborsato o liberato e quanto resta da rimborsare: la tabella dei **fondi da rimborsare per anno** è nella pagina Anni fiscali della versione Pro. **Un anno con fondi non rimborsati non si chiude.** Per aprire e chiudere gli anni vedi [Aprire e chiudere gli anni fiscali](guida:aprire-e-chiudere-gli-anni-solari).
+
+## Dettagli dei totali dei fondi
+
+Sotto **Fondi per anno fiscale** si apre **«Dettagli: fondo per fondo»**: per ogni fondo vedi anno, fondo, stato, accantonato, rimborsato o liberato e quanto resta da rimborsare.
+
+Se i totali non tornano con le schede dei fondi compare la riga **«Da rimborsare in tutto …»**: i fondi aperti sommano una cifra, un'altra parte è di fondi chiusi o eliminati, e una parte dipende da fondi aperti che sono sotto zero. Il motivo si legge nello stato del fondo:
+
+- **eliminato**;
+- **aperto, sotto zero**;
+- **liquidato, ma il pagamento del rimborso è stato annullato in prima nota**;
+- **liquidato, ma resta da rimborsare**.
+
+Sotto **Fondi accantonati non documentati** e **Volontari in credito** trovi anche le spese che formano i totali. Le vedi solo nella pagina completa, non in Bacheca.
 MD,
     ],
     [

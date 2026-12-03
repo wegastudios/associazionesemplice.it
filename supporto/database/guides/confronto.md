@@ -141,6 +141,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Voce di prima nota per risorsa: Una voce per ogni risorsa, separata nei report | — | ✓ | ✓ |
 | Disponibilità reale dei fondi: Quanto resta davvero dei fondi, con liberazione e chiusura | — | ✓ | ✓ |
 | Fondi da rimborsare per anno: Tabella dei fondi da rimborsare per anno | — | ✓ | ✓ |
+| Dettaglio dei totali dei fondi: Fondo per fondo, con il motivo di ogni differenza, e le spese che formano i totali | — | ✓ | ✓ |
 | Ricevute in PDF e attestazione annuale | — | ✓ | ✓ |
 | Ricevute numerate per anno fiscale: Ogni ricevuta ha un numero che riparte a ogni anno fiscale; si può annullare e sostituire con «Emetti la ricevuta sostitutiva»; le ricevute annullate non si vedono più ai soci | — | ✓ | ✓ |
 | Ricevute dei minori intestate al genitore: Con codici fiscali e indicazione di pagamento tracciato per la detrazione delle spese sportive | — | ✓ | ✓ |
