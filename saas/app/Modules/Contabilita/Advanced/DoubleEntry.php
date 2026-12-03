@@ -120,14 +120,28 @@ final readonly class DoubleEntry
      */
     public function snapshot(int $year): ?array
     {
+        $saved = $this->snapshotPayload($year);
+        if ($saved === null) {
+            return null;
+        }
+        /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
+        return $saved;
+    }
+
+    /**
+     * Tutto quello che la fotografia di un anno chiuso conserva (scritture, nomi, e dal 3/12/2026 anche Mod. A e B).
+     *
+     * @return array<mixed>|null
+     */
+    public function snapshotPayload(int $year): ?array
+    {
         $row = $this->connection()->table('app.gl_year_snapshots')->where('fiscal_year', $year)->whereNull('superseded_at')->orderByDesc('version')->first(['payload']);
         if (! is_object($row) || ! is_string($row->payload ?? null)) {
             return null;
         }
-        /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
         $saved = json_decode($row->payload, true, 512, JSON_THROW_ON_ERROR);
 
-        return $saved;
+        return is_array($saved) ? $saved : null;
     }
 
     /**

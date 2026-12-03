@@ -12,19 +12,19 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * Chiusura e riapertura della partita doppia legate all'anno fiscale (fase F4): alla chiusura si fotografano le
- * scritture dell'anno e i nomi dei conti, così l'anno chiuso non cambia più e l'apertura dell'anno dopo parte da lì;
- * alla riapertura la fotografia diventa superata e resta. Solo con l'add-on attivo.
+ * scritture dell'anno, i nomi dei conti e Mod. A e B così come sono, così l'anno chiuso non cambia più e l'apertura
+ * dell'anno dopo parte da lì; alla riapertura la fotografia diventa superata e resta. Solo con l'add-on attivo.
  */
 final readonly class DoubleEntrySnapshots
 {
-    public function __construct(private DatabaseManager $db, private OrgContext $context, private DoubleEntry $ledger) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private DoubleEntry $ledger, private FinancialStatements $statements) {}
 
     public function take(FiscalYearClosed $event): void
     {
         if (! $this->ledger->enabled() || $event->year < $this->ledger->startYear()) {
             return;
         }
-        $payload = ['journal' => $this->ledger->journal($event->year), 'names' => $this->ledger->names()];
+        $payload = ['journal' => $this->ledger->journal($event->year), 'names' => $this->ledger->names(), 'statements' => $this->statements->freeze($event->year)];
         $max = $this->table()->where('fiscal_year', $event->year)->max('version');
         $this->table()->insert([
             'org_id' => $this->context->require()->id,

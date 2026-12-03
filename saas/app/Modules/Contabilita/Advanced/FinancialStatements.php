@@ -15,6 +15,13 @@ use App\Modules\Contabilita\Rules\ChartRules;
  *
  * @phpstan-type Row array{code: string, name: string, current: int, previous: int|null}
  * @phpstan-type Section array{key: string, label: string, rows: list<Row>, current: int, previous: int|null}
+ * @phpstan-type BalanceSheet array{assets: list<Section>, liabilities: list<Section>, total_assets: int, total_liabilities: int, previous_assets: int|null, previous_liabilities: int|null, has_previous: bool}
+ * @phpstan-type Area array{key: string, label: string, costs: list<Row>, revenues: list<Row>, costs_total: int, revenues_total: int, result: int, previous_result: int|null}
+ * @phpstan-type Operating array{areas: list<Area>, before_taxes: int, taxes: int, result: int, previous_result: int|null, has_previous: bool}
+ *
+ * Mod. A e B sono una bozza da confermare con il commercialista (decisione del titolare, 3/12/2026). Alla chiusura
+ * dell'anno fiscale si salvano nella fotografia così come sono e da lì si leggono: l'anno chiuso non cambia più, nemmeno
+ * se poi cambiano i nomi o lo schema delle voci. Le fotografie di prima non li hanno: per quelle si ricalcolano.
  */
 final readonly class FinancialStatements
 {
@@ -29,10 +36,14 @@ final readonly class FinancialStatements
     /**
      * Mod. A: attivo e passivo, con i totali; l'avanzo o disavanzo dell'anno nel patrimonio netto.
      *
-     * @return array{assets: list<Section>, liabilities: list<Section>, total_assets: int, total_liabilities: int, previous_assets: int|null, previous_liabilities: int|null, has_previous: bool}
+     * @return BalanceSheet
      */
     public function balanceSheet(int $year): array
     {
+        $saved = $this->saved($year);
+        if ($saved !== null) {
+            return $saved['balance_sheet'];
+        }
         $current = self::byBase($this->ledger->closing($year));
         $prev = $this->previousYear($year);
         $previous = $prev === null ? null : self::byBase($this->ledger->closing($prev));
@@ -50,10 +61,14 @@ final readonly class FinancialStatements
     /**
      * Mod. B: per area costi e oneri, proventi e ricavi, avanzo o disavanzo dell'area; poi imposte e risultato.
      *
-     * @return array{areas: list<array{key: string, label: string, costs: list<Row>, revenues: list<Row>, costs_total: int, revenues_total: int, result: int, previous_result: int|null}>, before_taxes: int, taxes: int, result: int, previous_result: int|null, has_previous: bool}
+     * @return Operating
      */
     public function operatingStatement(int $year): array
     {
+        $saved = $this->saved($year);
+        if ($saved !== null) {
+            return $saved['operating'];
+        }
         $current = self::byBase(self::economic($this->ledger->trialBalance($year)));
         $prev = $this->previousYear($year);
         $previous = $prev === null ? null : self::byBase(self::economic($this->ledger->trialBalance($prev)));
@@ -76,6 +91,33 @@ final readonly class FinancialStatements
 
         return ['areas' => $areas, 'before_taxes' => $before, 'taxes' => $taxes, 'result' => $before - $taxes,
             'previous_result' => $previous === null ? null : $beforePrev - $taxesPrev, 'has_previous' => $previous !== null];
+    }
+
+    /**
+     * Mod. A e B calcolati adesso, da salvare nella fotografia alla chiusura dell'anno.
+     *
+     * @return array{balance_sheet: BalanceSheet, operating: Operating}
+     */
+    public function freeze(int $year): array
+    {
+        return ['balance_sheet' => $this->balanceSheet($year), 'operating' => $this->operatingStatement($year)];
+    }
+
+    /** L'anno è chiuso con Mod. A e B salvati? Allora si mostrano quelli, non la bozza. */
+    public function frozen(int $year): bool
+    {
+        return $this->saved($year) !== null;
+    }
+
+    /** @return array{balance_sheet: BalanceSheet, operating: Operating}|null */
+    private function saved(int $year): ?array
+    {
+        $statements = $this->ledger->snapshotPayload($year)['statements'] ?? null;
+        if (! is_array($statements) || ! is_array($statements['balance_sheet'] ?? null) || ! is_array($statements['operating'] ?? null)) {
+            return null;
+        }
+        /** @var array{balance_sheet: BalanceSheet, operating: Operating} $statements */
+        return $statements;
     }
 
     private function previousYear(int $year): ?int
