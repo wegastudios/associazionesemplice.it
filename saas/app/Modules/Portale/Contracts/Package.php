@@ -23,4 +23,8 @@ enum Package: string
     // (spese ai fondi e quadratura, poi IVA, 5 per mille, L.398).
     case Treasury = 'treasury';
     case Fiscal = 'fiscal';
+    // AI con la propria chiave (3/12/2026): voce a parte, senza costo, per tutte le funzioni AI (modulo Ai).
+    case AiByok = 'ai_byok';
+    // App dei soci (3/12/2026): PWA e notifiche push dell'area soci, add-on a sé; pacchetti e prezzo si decidono dopo.
+    case MemberApp = 'member_app';
 }

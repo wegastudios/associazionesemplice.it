@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Attivita\Providers;
 
+use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Attivita\Console\SendCreditNoticesCommand;
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
@@ -17,6 +18,7 @@ use App\Modules\Attivita\Demo\DemoLessonsAndFunds;
 use App\Modules\Attivita\Export\AttivitaDataExport;
 use App\Modules\Attivita\Funds\ActivityFundRules;
 use App\Modules\Attivita\Home\ActivitiesHome;
+use App\Modules\Attivita\Metrics\ActivityMetricSource;
 use App\Modules\Attivita\Payments\ActivityDues;
 use App\Modules\Attivita\Services\ActivityOccupancyService;
 use App\Modules\Attivita\Services\ActivityParticipantsService;
@@ -50,6 +52,7 @@ final class AttivitaServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([ActivitiesHome::class], HomeWidget::TAG);
+        $this->app->tag([ActivityMetricSource::class], MetricSource::TAG);
         $this->app->tag([LessonCreditYear::class], YearCloseNote::TAG);
         $this->app->tag([AttivitaDataExport::class], DataExport::TAG);
         $this->app->tag([LessonsFeatureData::class], FeatureData::TAG);

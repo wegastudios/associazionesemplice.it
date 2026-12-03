@@ -7,6 +7,7 @@ namespace App\Modules\Comunicazioni\Gateways;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use SensitiveParameter;
 
 /**
  * SMS transazionali con Brevo (ex Sendinblue): chiave API v3 e mittente alfanumerico. Dal BrevoSms del plugin.
@@ -19,7 +20,7 @@ final class BrevoSms implements SmsGateway
     private const BASE = 'https://api.brevo.com';
 
     /** @param  array<string, string>  $cfg */
-    public function __construct(private readonly array $cfg) {}
+    public function __construct(#[SensitiveParameter] private readonly array $cfg) {}
 
     public function id(): string
     {
@@ -67,9 +68,9 @@ final class BrevoSms implements SmsGateway
 
             return ['ok' => true, 'ref' => is_scalar($ref) ? (string) $ref : '', 'error' => '', 'permanent' => false, 'parts' => max(1, is_numeric($count) ? (int) $count : 1)];
         }
-        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : 'risposta '.$r->status();
+        $msg = is_array($data) && isset($data['message']) && is_scalar($data['message']) ? (string) $data['message'] : null;
 
-        return ['ok' => false, 'ref' => '', 'error' => mb_substr('Brevo: '.$msg, 0, 240), 'permanent' => in_array($r->status(), [400, 401, 402, 403], true), 'parts' => 0];
+        return ['ok' => false, 'ref' => '', 'error' => ProviderMessage::of('Brevo', $r->status(), $msg, [$this->cfg['sms_brevo_key'] ?? '']), 'permanent' => in_array($r->status(), [400, 401, 402, 403], true), 'parts' => 0];
     }
 
     public function check(): array

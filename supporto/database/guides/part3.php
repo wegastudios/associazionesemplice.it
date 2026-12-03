@@ -126,6 +126,10 @@ Nella scheda del corso gli iscritti stanno sotto il modulo di iscrizione. Accant
 - **«Salva e prossimo inserimento»**: iscrive la persona e resta sulla pagina, pronta per la successiva.
 - **«Iscrivi e vai alla cassa»**: iscrive la persona e, se c'è qualcosa da pagare, apre l'incasso già compilato.
 - **Togli dall'elenco**: toglie chi non è più iscritto, solo se non ha incassi registrati.
+
+## Chi deve ancora pagare
+
+Nel riepilogo del corso, sotto **«Ancora da incassare»**, si apre l'elenco a scomparsa **«Dettagli: da chi (N)»**. Per ogni persona con un saldo a debito vedi il nome (con il collegamento alla scheda), i **mesi non saldati** e l'importo. Chi non deve niente non compare, e la somma dell'elenco coincide con quella del riepilogo.
 MD,
     ],
     [
@@ -152,6 +156,10 @@ Un evento ha una o più date e, se vuoi, posti limitati e un contributo.
 - Se un incasso di un corso o di un evento cade in un anno fiscale chiuso, non si possono eliminare l'evento o l'iscrizione né cedere il posto: va prima riaperto l'ultimo anno chiuso.
 - Le date già presenti non si duplicano.
 - Per più date, usa l'evento ricorrente. In un evento ricorrente puoi aggiungere o togliere date con **«Aggiungi o elimina date»**.
+
+## Chi deve ancora pagare
+
+Nel riepilogo dell'evento, sotto **«Ancora da incassare»**, si apre l'elenco a scomparsa **«Dettagli: da chi (N)»**. Per ogni persona con un saldo a debito vedi il nome (con il collegamento alla scheda), le **date prenotate non saldate** e l'importo. Chi non deve niente non compare, e la somma dell'elenco coincide con quella del riepilogo.
 
 ## Il calendario dell'evento
 

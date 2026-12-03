@@ -40,7 +40,19 @@ Errori: HTTP 4xx/5xx con `{message, code}`; 5xx e 429 si riprovano, 4xx sono def
 la conservazione è del gestionale. Lo stato `declined` del ponte è `refused` da noi (`declined` è anche una regola
 di validazione di Laravel).
 
+## Interfaccia e prima nota
+
+Pagine in `/gestionale/fatture` (elenco con la quota, nuova bozza, dettaglio con i passaggi, scarico dell'XML), dietro
+l'add-on e i permessi di contabilità. Il bollo da 2 € si indica da solo quando le righe senza IVA superano 77,47 €.
+
+**Prima nota** (`Services\InvoiceLedger`, tramite `Contabilita\Contracts\Ledger`): la fattura emessa e non scartata si
+registra a mano, quando i soldi sono arrivati, scegliendo conto, data, modalità e voce d'entrata. Una riga per aliquota
+IVA, lordo, `receipt: false` (il documento fiscale è la fattura), riferimento «FE n. …», senza la commissione del conto.
+Gli id dei movimenti restano su `app.einvoices.ledger_ids`. La nota di credito è lo storno dell'entrata della fattura
+che corregge, e solo se questa è in prima nota con un solo movimento (una sola aliquota): altrimenti lo storno si fa a
+mano. «Togli dalla prima nota» storna i movimenti; non si toglie una fattura finché la sua nota è registrata.
+
 ## Da fare ancora
 
-Interfaccia (elenco, bozza, anteprima, stato), registrazione in prima nota, ricezione e conservazione delle passive,
-schermata «passive non ancora attive» (codice destinatario nel Cassetto fiscale), contratto v3 con il portale.
+Ricezione e conservazione delle passive, schermata «passive non ancora attive» (codice destinatario nel Cassetto
+fiscale), contratto v3 con il portale.

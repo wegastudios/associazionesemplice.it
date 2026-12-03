@@ -75,7 +75,7 @@ it('genera HTML statico, con i testi protetti e lo stesso risultato a ogni giro'
     $generator = new SiteGenerator(static fn (string $id): string => "/m/$id.webp");
     $files = $generator->generate(sitoSpec(), $identity);
 
-    expect(array_keys($files))->toBe(['assets/site.css', 'assets/theme.css', 'index.html', 'contatti/index.html']);
+    expect(array_keys($files))->toBe(['assets/site.css', 'assets/theme.css', 'index.html', 'contatti/index.html', 'privacy/index.html']);
     $home = $files['index.html'];
     expect($home)->toContain('<h1>Benvenuti</h1>')
         ->toContain('Circolo &lt;Prova&gt;')
@@ -131,4 +131,47 @@ it('senza eventi mostra un testo di cortesia, non una sezione rotta', function (
     $files = (new SiteGenerator)->generate($spec, new SiteIdentity('Circolo'));
 
     expect($files['index.html'])->toContain('Nessun evento in programma al momento.');
+});
+
+it('genera orari, sedi, documenti, sponsor e iscrizione', function (): void {
+    $spec = sitoSpec();
+    $asset = '0b6c8a2e-0000-4000-8000-000000000002';
+    $spec['pages'][0]['sections'] = [
+        ['id' => 'orari', 'type' => 'hours', 'props' => ['title' => 'Orari', 'items' => [['label' => 'Lun-Ven', 'hours' => '17-20']]]],
+        ['id' => 'sale', 'type' => 'places', 'props' => ['items' => [['name' => 'Sala <Grande>', 'address' => 'Via Roma 1', 'capacity' => '80', 'image' => ['asset' => $asset, 'alt' => 'La sala']]]]],
+        ['id' => 'documenti', 'type' => 'documents', 'props' => ['items' => [['title' => 'Statuto', 'link' => 'https://example.org/statuto.pdf', 'description' => 'PDF']]]],
+        ['id' => 'sponsor', 'type' => 'sponsors', 'props' => ['items' => [['name' => 'Bar Centrale', 'link' => 'https://example.org'], ['name' => 'Ditta Rossi', 'logo' => ['asset' => $asset, 'alt' => 'Rossi']]]]],
+        ['id' => 'iscriviti', 'type' => 'join', 'props' => ['title' => 'Diventa socio', 'label' => 'Iscriviti ora']],
+    ];
+    expect(SpecValidator::validate($spec))->toBe([]);
+
+    $identity = new SiteIdentity('Circolo', null, null, null, 'info@example.org');
+    $without = (new SiteGenerator)->generate($spec, $identity)['index.html'];
+    expect($without)->toContain('<dt>Lun-Ven</dt><dd>17-20</dd>')->toContain('Sala &lt;Grande&gt;')->toContain('Capienza: 80')
+        ->toContain('href="https://example.org/statuto.pdf"')->toContain('Bar Centrale')->toContain('alt="Rossi"')
+        ->toContain('Chiedi informazioni')->toContain('mailto:info@example.org')->not->toContain('Iscriviti ora');
+
+    $with = (new SiteGenerator)->generate($spec, $identity, new SiteContent([], [], 'https://circolo.associazionesemplice.it/area'))['index.html'];
+    expect($with)->toContain('href="https://circolo.associazionesemplice.it/area">Iscriviti ora</a>')->not->toContain('Chiedi informazioni');
+});
+
+it('aggiunge la pagina privacy con i dati dell\'ente e il link nel piè di pagina', function (): void {
+    $identity = new SiteIdentity('Circolo <Prova>', '12345678901', null, 'Via Roma 1, Napoli', 'info@example.org');
+    $files = (new SiteGenerator)->generate(sitoSpec(), $identity);
+
+    expect($files['privacy/index.html'])->toContain('Privacy e note legali')->toContain('Circolo &lt;Prova&gt;')->toContain('12345678901')->toContain('info@example.org')
+        ->and($files['index.html'])->toContain('<a href="/privacy/">Privacy e note legali</a>');
+});
+
+it('con l\'indirizzo pubblico genera sitemap, canonical, anteprime social e dati strutturati', function (): void {
+    $identity = new SiteIdentity('Circolo Prova', null, null, null, 'info@example.org');
+    $files = (new SiteGenerator(null, 'https://prova.associazionesemplice.it'))->generate(sitoSpec(), $identity);
+
+    expect($files['sitemap.xml'])->toContain('<loc>https://prova.associazionesemplice.it/</loc>')->toContain('<loc>https://prova.associazionesemplice.it/contatti/</loc>')
+        ->toContain('<loc>https://prova.associazionesemplice.it/privacy/</loc>')
+        ->and($files['index.html'])->toContain('<link rel="canonical" href="https://prova.associazionesemplice.it/">')->toContain('og:title')->toContain('"@type":"Organization"')
+        ->and($files['contatti/index.html'])->toContain('href="https://prova.associazionesemplice.it/contatti/"')->not->toContain('"@type":"Organization"');
+
+    $senza = (new SiteGenerator)->generate(sitoSpec(), $identity);
+    expect($senza)->not->toHaveKey('sitemap.xml')->and($senza['index.html'])->not->toContain('canonical');
 });

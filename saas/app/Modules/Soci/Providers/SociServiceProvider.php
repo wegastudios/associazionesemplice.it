@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Providers;
 
+use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Core\Contracts\DataExport;
@@ -23,11 +24,13 @@ use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MembershipRealignment;
 use App\Modules\Soci\Contracts\People;
 use App\Modules\Soci\Contracts\Supporters;
+use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Demo\DemoMembers;
 use App\Modules\Soci\Export\SociDataExport;
 use App\Modules\Soci\Export\SociReadableExport;
 use App\Modules\Soci\Home\SociHome;
 use App\Modules\Soci\Jobs\SendReminderEmail;
+use App\Modules\Soci\Metrics\SociMetricSource;
 use App\Modules\Soci\Payments\MembershipDues;
 use App\Modules\Soci\Services\AudienceService;
 use App\Modules\Soci\Services\GroupPeopleService;
@@ -38,6 +41,7 @@ use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleDirectory;
 use App\Modules\Soci\Services\PersonDeleteFeatureData;
 use App\Modules\Soci\Services\SupporterService;
+use App\Modules\Soci\Services\VotingMembersService;
 use App\Modules\Soci\Setup\ApplicationsStep;
 use App\Modules\Soci\Setup\MembershipStep;
 use App\Modules\Soci\Setup\SocialYearStep;
@@ -53,6 +57,7 @@ final class SociServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([SociHome::class], HomeWidget::TAG);
+        $this->app->tag([SociMetricSource::class], MetricSource::TAG);
         $this->app->tag([SociDataExport::class], DataExport::TAG);
         $this->app->tag([PersonDeleteFeatureData::class], FeatureData::TAG);
         $this->app->tag([SociReadableExport::class], ReadableExport::TAG);
@@ -64,6 +69,7 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->bind(People::class, PeopleDirectory::class);
         $this->app->bind(GroupPeople::class, GroupPeopleService::class);
         $this->app->bind(Audiences::class, AudienceService::class);
+        $this->app->bind(VotingMembers::class, VotingMembersService::class);
         $this->app->bind(MemberProfiles::class, MemberProfilesService::class);
         $this->app->bind(Supporters::class, SupporterService::class);
     }

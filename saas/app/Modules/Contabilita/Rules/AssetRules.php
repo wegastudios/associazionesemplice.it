@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Contabilita\Rules;
+
+/**
+ * Cespiti e ammortamenti della partita doppia (fase F3, scelta C4 del titolare). DA FAR CONTROLLARE AI CONSULENTI.
+ * Fonti:
+ * - codice civile art. 2426 c. 1 n. 2: il costo delle immobilizzazioni a uso durevole si ammortizza ogni anno secondo la
+ *   residua possibilità di utilizzazione; OIC 16 (materiali) e OIC 24 (immateriali); OIC 35 per gli enti del Terzo settore;
+ * - aliquote proposte: coefficienti del D.M. 31/12/1988, usati di solito come riferimento anche nel bilancio civilistico;
+ * - primo anno a metà: art. 102 c. 2 del TUIR; OIC 16 lo ammette quando la quota rappresenta bene l'uso del primo anno.
+ * L'associazione può cambiare aliquota e metà del primo anno bene per bene.
+ *
+ * @phpstan-type Kind array{label: string, account: string, rate_bp: int}
+ */
+final class AssetRules
+{
+    public const TANGIBLE = 'SP.B.II';
+
+    public const INTANGIBLE = 'SP.B.I';
+
+    /** Aliquota in centesimi di punto (1.000 = 10%). */
+    public const MAX_RATE_BP = 10000;
+
+    /** @var array<string, Kind> */
+    private const KINDS = [
+        'buildings' => ['label' => 'Fabbricati', 'account' => self::TANGIBLE, 'rate_bp' => 300],
+        'plant' => ['label' => 'Impianti', 'account' => self::TANGIBLE, 'rate_bp' => 1000],
+        'equipment' => ['label' => 'Attrezzature (anche sportive)', 'account' => self::TANGIBLE, 'rate_bp' => 1550],
+        'furniture' => ['label' => 'Mobili e arredi', 'account' => self::TANGIBLE, 'rate_bp' => 1200],
+        'electronics' => ['label' => 'Computer e macchine d\'ufficio elettroniche', 'account' => self::TANGIBLE, 'rate_bp' => 2000],
+        'vehicles' => ['label' => 'Automezzi e furgoni', 'account' => self::TANGIBLE, 'rate_bp' => 2000],
+        'cars' => ['label' => 'Autovetture', 'account' => self::TANGIBLE, 'rate_bp' => 2500],
+        'other_tangible' => ['label' => 'Altri beni materiali', 'account' => self::TANGIBLE, 'rate_bp' => 1000],
+        'software' => ['label' => 'Software e licenze', 'account' => self::INTANGIBLE, 'rate_bp' => 2000],
+        'leasehold' => ['label' => 'Migliorie su beni di terzi', 'account' => self::INTANGIBLE, 'rate_bp' => 2000],
+    ];
+
+    /** @return array<string, Kind> */
+    public static function kinds(): array
+    {
+        return self::KINDS;
+    }
+
+    /** @return Kind|null */
+    public static function kind(string $key): ?array
+    {
+        return self::KINDS[$key] ?? null;
+    }
+
+    /** Il fondo ammortamento del conto del bene. */
+    public static function fundFor(string $account): string
+    {
+        return $account === self::INTANGIBLE ? 'SP.B.I.F' : 'SP.B.II.F';
+    }
+
+    /**
+     * Le quote di ammortamento anno per anno, da $from a $to compresi.
+     * Prima di $from il bene ha già $prior di ammortamento (fatto prima di usare il gestionale); nell'anno d'acquisto
+     * la quota è a metà se $halfFirst; nell'anno della dismissione e dopo, niente quota; mai oltre il costo.
+     *
+     * @return array<int, int> anno => quota in centesimi
+     */
+    public static function schedule(int $cost, int $prior, int $rateBp, bool $halfFirst, int $acquiredYear, ?int $disposedYear, int $from, int $to): array
+    {
+        $out = [];
+        $done = max(0, $prior);
+        $full = intdiv($cost * max(0, min(self::MAX_RATE_BP, $rateBp)) + 5000, 10000);
+        for ($y = max($from, $acquiredYear); $y <= $to; $y++) {
+            if ($disposedYear !== null && $y >= $disposedYear) {
+                break;
+            }
+            $quota = $halfFirst && $y === $acquiredYear ? intdiv($full + 1, 2) : $full;
+            $quota = max(0, min($quota, $cost - $done));
+            $out[$y] = $quota;
+            $done += $quota;
+        }
+
+        return $out;
+    }
+}

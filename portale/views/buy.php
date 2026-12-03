@@ -1,4 +1,4 @@
-<?php /** @var string $plan @var string $period @var array $price @var string $label @var array $methods @var int $days */
+<?php /** @var string $plan @var string $period @var array $price @var string $label @var array $methods @var int $days @var array $cust */
 $year  = 'year' === $period;
 $names = array(
 	'stripe:recurring' => array( 'Carta · rinnovo automatico', 'Si rinnova da sola ' . ( $year ? 'ogni anno' : 'ogni mese' ) . '. Disdici quando vuoi.' ),
@@ -9,7 +9,7 @@ $names = array(
 ?>
 <section class="page"><div class="wrap page-grid">
 	<div class="panel">
-		<span class="eyebrow">Piano <?php echo e( $label ); ?></span>
+		<span class="eyebrow">Passo 2 di 2 · Piano <?php echo e( $label ); ?></span>
 		<h1>Completa l'acquisto</h1>
 		<div class="summary"><span><?php echo e( $label ); ?> · <?php echo $year ? 'annuale' : 'mensile'; ?></span><b><?php $lc = Portale\Settings::listCents( $plan, $period ); echo $lc ? '<s class="was">' . e( money( $lc ) ) . '</s> ' : ''; echo e( money( $price['cents'] ) ); ?> <small class="muted"><?php echo $year ? '/ anno' : '/ mese'; ?></small></b></div>
 		<?php $vl = Portale\Settings::vatLine( true ); if ( '' !== $vl ) : ?><p class="muted small"><?php echo e( $vl ); ?></p><?php endif; ?>
@@ -20,17 +20,13 @@ $names = array(
 		<form method="post" action="/acquista">
 			<input type="hidden" name="csrf" value="<?php echo e( Portale\App::csrf() ); ?>">
 			<input type="hidden" name="plan" value="<?php echo e( $plan ); ?>"><input type="hidden" name="period" value="<?php echo e( $period ); ?>">
-			<label for="email">La tua email</label>
-			<input id="email" type="email" name="email" placeholder="segreteria@miaassociazione.it" autocomplete="email" required>
-			<label for="name">Il tuo nome <span class="muted">(facoltativo)</span></label>
-			<input id="name" type="text" name="name" autocomplete="name" maxlength="150" placeholder="Nome e cognome">
+			<p class="summary" style="margin:0 0 12px"><span>Acquisti come</span><b><?php echo e( (string) ( $cust["name"] ?? "" ) ); ?></b></p>
+			<p class="hint" style="margin-top:0"><?php echo e( (string) ( $cust["email"] ?? "" ) ); ?> · <a href="/account/dati?plan=<?php echo rawurlencode( $plan ); ?>&period=<?php echo rawurlencode( $period ); ?>">Modifica i dati di fatturazione</a></p>
 			<label for="domain">Indirizzo del sito WordPress</label>
 			<input id="domain" type="text" name="domain" placeholder="miaassociazione.it" autocapitalize="none" spellcheck="false" required>
 			<p class="hint">La licenza sarà legata a questo dominio; potrai cambiarlo in seguito.</p>
-			<label for="promo">Codice sconto <span class="muted">(facoltativo)</span></label>
-			<input id="promo" type="text" name="promo" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Per esempio: BLACK-FRIDAY">
-			<p class="hint">Lo sconto vale con il pagamento singolo (carta o PayPal), non con il rinnovo automatico.</p>
 			<label>Come vuoi pagare</label>
+			<p class="hint" style="margin-top:0">Il rinnovo è automatico: puoi disdire quando vuoi dall'area riservata, e la licenza resta valida fino alla scadenza già pagata.</p>
 			<div class="choice">
 			<?php $first = true; foreach ( $methods as $m ) : $k = $m[0] . ':' . $m[1]; ?>
 				<label><input type="radio" name="method" value="<?php echo e( $k ); ?>"<?php echo $first ? ' checked' : ''; ?>><span><?php echo e( $names[ $k ][0] ); ?><small class="muted" style="display:block;font-weight:400"><?php echo e( $names[ $k ][1] ); ?></small></span></label>

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Comunicazioni\Http\Controllers\BroadcastsController;
+use App\Modules\Comunicazioni\Http\Controllers\NewsletterController;
 use App\Modules\Comunicazioni\Http\Controllers\SmsController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:communication
     Route::middleware('can:people.view')->group(static function (): void {
         Route::get('/comunicazioni', [BroadcastsController::class, 'index'])->name('comunicazioni.index');
         Route::get('/comunicazioni/sms', [SmsController::class, 'index'])->name('comunicazioni.sms');
+        Route::get('/comunicazioni/newsletter', [NewsletterController::class, 'index'])->name('comunicazioni.newsletter');
         Route::get('/comunicazioni/{broadcast}', [BroadcastsController::class, 'show'])->whereUuid('broadcast')->name('comunicazioni.show');
     });
 
@@ -18,8 +20,14 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:communication
         Route::post('/comunicazioni', [BroadcastsController::class, 'store'])->name('comunicazioni.store');
         Route::post('/comunicazioni/prova', [BroadcastsController::class, 'test'])->name('comunicazioni.test');
         Route::post('/comunicazioni/sms', [SmsController::class, 'store'])->name('comunicazioni.sms.store');
-        Route::post('/comunicazioni/sms/impostazioni', [SmsController::class, 'settings'])->name('comunicazioni.sms.settings');
+        // Salvare e togliere le chiavi dei fornitori chiede la conferma della password, come per i pagamenti (scelta del titolare, 3/12/2026).
+        Route::post('/comunicazioni/sms/impostazioni', [SmsController::class, 'settings'])->middleware('password.confirm')->name('comunicazioni.sms.settings');
+        Route::delete('/comunicazioni/sms/impostazioni', [SmsController::class, 'clear'])->middleware('password.confirm')->name('comunicazioni.sms.clear');
         Route::post('/comunicazioni/sms/collegamento', [SmsController::class, 'check'])->name('comunicazioni.sms.check');
+        Route::post('/comunicazioni/newsletter/impostazioni', [NewsletterController::class, 'settings'])->middleware('password.confirm')->name('comunicazioni.newsletter.settings');
+        Route::delete('/comunicazioni/newsletter/impostazioni', [NewsletterController::class, 'clear'])->middleware('password.confirm')->name('comunicazioni.newsletter.clear');
+        Route::post('/comunicazioni/newsletter/lista', [NewsletterController::class, 'list'])->name('comunicazioni.newsletter.list');
+        Route::post('/comunicazioni/newsletter/collegamento', [NewsletterController::class, 'check'])->name('comunicazioni.newsletter.check');
         Route::post('/comunicazioni/{broadcast}/riprova', [BroadcastsController::class, 'retry'])->whereUuid('broadcast')->name('comunicazioni.retry');
     });
 });

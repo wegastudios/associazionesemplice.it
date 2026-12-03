@@ -19,7 +19,7 @@ final class App {
 	}
 
 	/** Pagine pubbliche di sola lettura: la HEAD segue il GET (stesso codice e stesse intestazioni, il server web toglie il corpo). */
-	private const HEAD_LIKE_GET = array( '/', '/plugin', '/piani', '/prezzi', '/funzioni', '/domande', '/prova', '/confronto', '/confronto-demo', '/contatti', '/free', '/acquista', '/accedi', '/account', '/robots.txt', '/sitemap.xml', '/api/piani', '/api/stato' );
+	private const HEAD_LIKE_GET = array( '/', '/plugin', '/piani', '/prezzi', '/funzioni', '/domande', '/prova', '/confronto', '/confronto-demo', '/contatti', '/free', '/acquista', '/registrati', '/accedi', '/account', '/robots.txt', '/sitemap.xml', '/api/piani', '/api/stato' );
 
 	/**
 	 * Solo per le pagine pubbliche qui sopra, le sezioni /saas e /wordpress e le pagine legali: ogni altra HEAD resta com'era. Scarichi,
@@ -233,6 +233,41 @@ final class App {
 			}
 			$this->sendLink( $cust, $this->auth->issue( $cust['id'], $sub['id'] ), 'free_confirm', array( 'dominio' => $sub['domain'] ) );
 			View::render( 'message', array( 'title' => 'Controlla la posta', 'text' => 'Ti abbiamo scritto un link per confermare l\'email e ricevere la chiave.' ) );
+		} elseif ( $get && '/registrati' === $path ) {
+			$next = $this->buyTarget( $_GET );
+			if ( '' !== $next ) {
+				$_SESSION['after_login'] = $next; // chi ha già un account entra da «Accedi» e torna all'acquisto
+			}
+			if ( ! empty( $_SESSION['customer'] ) ) {
+				header( 'Location: ' . ( '' !== $next ? $next : '/account' ), true, 303 );
+				return;
+			}
+			View::render( 'registrati', array( 'title' => 'Crea il tuo account', 'error' => '', 'old' => array(), 'next' => $next ) );
+		} elseif ( ! $get && '/registrati' === $path ) {
+			$this->register();
+		} elseif ( $get && '/account/dati' === $path ) {
+			$cid = $this->customerId();
+			View::render( 'account_dati', array( 'title' => 'Dati di fatturazione', 'error' => '', 'old' => $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( $cid ) ) ?: array(), 'next' => $this->buyTarget( $_GET ) ) );
+		} elseif ( ! $get && '/account/dati' === $path ) {
+			$cid  = $this->customerId();
+			$next = $this->buyTarget( $_POST );
+			try {
+				Registration::saveBilling( $this->db, $cid, $_POST );
+			} catch ( UserError $e ) {
+				http_response_code( 422 );
+				View::render( 'account_dati', array( 'title' => 'Dati di fatturazione', 'error' => $e->getMessage(), 'old' => $_POST, 'next' => $next ) );
+				return;
+			}
+			$_SESSION['acc_flash'] = 'Dati di fatturazione salvati.';
+			header( 'Location: ' . ( '' !== $next ? $next : '/account' ), true, 303 );
+		} elseif ( ! $get && '/account/conferma-email' === $path ) {
+			$cid  = $this->customerId();
+			$cust = $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( $cid ) );
+			if ( $cust && ! Registration::emailConfirmed( $cust ) && $this->auth->canIssue( $cid ) ) {
+				$this->sendLink( $cust, $this->auth->issue( $cid ), 'register_confirm' );
+			}
+			$_SESSION['acc_flash'] = 'Ti abbiamo mandato un nuovo link di conferma: controlla la posta.';
+			header( 'Location: /account', true, 303 );
 		} elseif ( $get && '/acquista' === $path ) {
 			$plan   = Site::code( (string) ( $_GET['plan'] ?? '' ) );
 			$period = (string) ( $_GET['period'] ?? '' );
@@ -240,21 +275,43 @@ final class App {
 			if ( ! $price ) {
 				throw new UserError( 'Piano non disponibile.' );
 			}
-			View::render( 'buy', array(
+			// Prima l'account con i dati di fattura, poi il pagamento.
+			if ( empty( $_SESSION['customer'] ) ) {
+				header( 'Location: /registrati?plan=' . rawurlencode( $plan ) . '&period=' . rawurlencode( $period ), true, 303 );
+				return;
+			}
+			$cust = $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( (string) $_SESSION['customer'] ) ) ?: array();
+			if ( ! Registration::billingComplete( $cust ) ) {
+				header( 'Location: /account/dati?plan=' . rawurlencode( $plan ) . '&period=' . rawurlencode( $period ), true, 303 );
+				return;
+			}
+			View::render( 'buy', array( 'cust' => $cust,
 				'plan' => $plan, 'period' => $period, 'price' => $price, 'label' => Config::get( 'plans.' . $plan . '.label' ),
-				'methods' => $this->billing->methods( $price ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
+				'methods' => $this->billing->methods( $price, false ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
 			) );
 		} elseif ( ! $get && '/acquista' === $path ) {
 			$this->formLimit();
 			list( $provider, $mode ) = array_pad( explode( ':', (string) $this->in( 'method' ), 2 ), 2, '' );
-			$url = $this->billing->startPaid( (string) $this->in( 'email' ), (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, (string) $this->in( 'name' ), (string) $this->in( 'promo' ) );
+			// Solo con rinnovo automatico (3/12/2026): il rinnovo si disdice dopo, dall'area riservata.
+			if ( 'recurring' !== $mode ) {
+				throw new UserError( 'Si acquista solo con rinnovo automatico: puoi disdirlo in ogni momento dall\'area riservata.' );
+			}
+			// Si compra solo da registrati e con i dati di fattura completi: l'email è quella dell'account.
+			$cid  = $this->customerId();
+			$cust = $this->db->one( 'SELECT * FROM customers WHERE id = ?', array( $cid ) ) ?: array();
+			if ( ! Registration::billingComplete( $cust ) ) {
+				throw new UserError( 'Prima di pagare completa i dati di fatturazione del tuo account.' );
+			}
+			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, '' ); // il codice sconto valeva solo col pagamento singolo: non si chiede più
 			header( 'Location: ' . $url, true, 303 );
 		} elseif ( $get && '/paypal/ritorno' === $path ) {
 			$this->paypalReturn( (string) ( $_GET['token'] ?? '' ) );
 		} elseif ( $get && '/grazie' === $path && 'saas' === ( $_SESSION['grazie']['kind'] ?? '' ) ) {
 			View::render( 'thanks_saas', array( 'title' => 'Grazie!', 'org' => (string) $_SESSION['grazie']['associazione'], 'email' => (string) $_SESSION['grazie']['email'], 'trial' => ! empty( $_SESSION['grazie']['trial'] ) ) );
 		} elseif ( $get && '/grazie' === $path ) {
-			View::render( 'message', array( 'title' => 'Grazie!', 'text' => 'Appena il pagamento è confermato ti scriviamo un link per entrare nell\'area riservata e trovare la chiave di licenza del plugin o l\'indirizzo del tuo gestionale.' ) );
+			View::render( 'message', array( 'title' => 'Grazie!', 'text' => ! empty( $_SESSION['customer'] )
+				? 'Il pagamento è in corso di conferma. Nella tua area riservata («Accedi» in alto, oppure «Il mio account») trovi la chiave della licenza appena è pronta, di solito in pochi secondi. Se non hai ancora confermato l\'email, apri il link che ti abbiamo scritto.'
+				: 'Appena il pagamento è confermato ti scriviamo un link per entrare nell\'area riservata e trovare la chiave di licenza del plugin o l\'indirizzo del tuo gestionale.' ) );
 		} elseif ( $get && '/accedi' === $path ) {
 			View::render( 'login', array( 'title' => 'Accedi', 'for_support' => '/supporto/accedi' === ( $_SESSION['after_login'] ?? '' ), 'identity' => Identity::enabled() ) );
 		} elseif ( '/twofactor' === $path ) {
@@ -484,6 +541,7 @@ final class App {
 		if ( ! $t ) {
 			throw new UserError( 'Il link non è valido o è scaduto: richiedine uno nuovo.' );
 		}
+		Registration::confirmEmail( $this->db, (string) $t['customer_id'] ); // il link è arrivato per email: l'indirizzo è suo
 		if ( $t['subscription_id'] ) {
 			$sub = $this->billing->subscription( $t['subscription_id'] );
 			if ( $sub && 'free' === $sub['provider'] && $sub['customer_id'] === $t['customer_id'] ) {
@@ -542,8 +600,7 @@ final class App {
 				Plugin\StaffSso::receive( $this->db, $token );
 			}
 		}
-		$to = '/supporto/accedi' === ( $_SESSION['after_login'] ?? '' ) ? '/supporto/accedi' : '/account';
-		unset( $_SESSION['after_login'] );
+		$to = $this->afterLoginTarget( '/account' );
 		header( 'Location: ' . $to, true, 303 );
 	}
 
@@ -725,11 +782,55 @@ final class App {
 		$_SESSION['staff']    = $role;
 		$_SESSION['admin']    = Staff::ADMIN === $role;
 		$to = '' !== $role ? Plugin\Admin::BASE : ( '' !== Staff::saas( $this->db, (string) $cust['email'] ) ? '/saas/admin' : '/account' );
-		if ( '/supporto/accedi' === ( $_SESSION['after_login'] ?? '' ) ) {
-			$to = '/supporto/accedi';
-		}
-		unset( $_SESSION['after_login'] );
+		$to = $this->afterLoginTarget( $to ); // il supporto o l'acquisto in corso, se c'erano
 		header( 'Location: ' . $to, true, 303 );
+	}
+
+	/** Indirizzo dell'acquisto dai parametri plan e period, oppure vuoto: solo percorsi interni fatti da noi, mai indirizzi arrivati dall'esterno. */
+	private function buyTarget( array $src ): string {
+		$plan   = is_string( $src['plan'] ?? null ) ? Site::code( $src['plan'] ) : '';
+		$period = is_string( $src['period'] ?? null ) ? $src['period'] : '';
+		return '' !== $plan && Config::price( $plan, $period ) ? '/acquista?plan=' . rawurlencode( $plan ) . '&period=' . rawurlencode( $period ) : '';
+	}
+
+	/** Dopo l'accesso: l'acquisto che si stava facendo, il supporto, oppure l'account. */
+	private function afterLoginTarget( string $default ): string {
+		$a = (string) ( $_SESSION['after_login'] ?? '' );
+		unset( $_SESSION['after_login'] );
+		if ( '/supporto/accedi' === $a ) {
+			return $a;
+		}
+		return 0 === strpos( $a, '/acquista?plan=' ) ? $a : $default;
+	}
+
+	/** Invio del modulo /registrati: crea l'account, fa entrare subito e manda il link per confermare l'email. */
+	private function register(): void {
+		$this->formLimit();
+		$in = array();
+		foreach ( array_merge( array( 'email', 'password', 'accept', 'plan', 'period' ), Registration::FIELDS ) as $k ) {
+			$in[ $k ] = is_string( $_POST[ $k ] ?? null ) ? (string) $_POST[ $k ] : '';
+		}
+		$next = $this->buyTarget( $in );
+		try {
+			$cust = Registration::create( $this->db, $this->auth, $in );
+		} catch ( UserError $e ) {
+			http_response_code( 422 );
+			unset( $in['password'] );
+			View::render( 'registrati', array( 'title' => 'Crea il tuo account', 'error' => $e->getMessage(), 'old' => $in, 'next' => $next ) );
+			return;
+		}
+		if ( $this->auth->canIssue( $cust['id'] ) ) {
+			$this->sendLink( $cust, $this->auth->issue( $cust['id'] ), 'register_confirm' );
+		}
+		session_regenerate_id( true );
+		unset( $_SESSION['csrf'], $_SESSION['after_login'] );
+		$_SESSION['customer'] = $cust['id'];
+		$_SESSION['via_link'] = false;
+		$_SESSION['staff']    = '';
+		$_SESSION['admin']    = false;
+		$this->billing->touchCustomer( (string) $cust['id'] );
+		$_SESSION['acc_flash'] = 'Account creato. Ti abbiamo scritto un link per confermare l\'email.';
+		header( 'Location: ' . ( '' !== $next ? $next : '/account' ), true, 303 );
 	}
 
 	/** Limite orario per indirizzo IP sui moduli pubblici che mandano email o creano dati (link di accesso, licenza gratuita, acquisto). */
@@ -829,6 +930,7 @@ final class App {
 		$flash = (string) ( $_SESSION['acc_flash'] ?? '' );
 		unset( $_SESSION['acc_flash'] );
 		View::render( 'account', array(
+			'unconfirmed' => ! Registration::emailConfirmed( $this->db->one( 'SELECT email_unconfirmed FROM customers WHERE id = ?', array( $cid ) ) ?: array() ),
 			'name' => (string) ( $this->db->one( 'SELECT name FROM customers WHERE id = ?', array( $cid ) )['name'] ?? '' ), 'has_password' => $this->auth->hasPassword( $cid ), 'via_link' => ! empty( $_SESSION['via_link'] ), 'flash' => $flash,
 			'subs' => $subs, 'email' => $this->customerEmail( $cid ), 'trial' => $trial, 'trial_days' => Settings::limit( 'trial_days' ),
 			'trial_label' => (string) Config::get( 'plans.' . Config::get( 'trial_plan', 'full' ) . '.label', 'Pro' ),

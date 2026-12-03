@@ -1,5 +1,6 @@
 <script setup>
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 // Le pagine ufficiali dei gestori: nessuna cifra nostra, ogni gestore dice le sue condizioni.
@@ -9,15 +10,21 @@ const links = {
     paypalNonprofit: 'https://www.paypal.com/it/cshelp/article/come-faccio-a-richiedere-la-tariffa-per-enti-benefici-help221',
     paypalKeys: 'https://developer.paypal.com/dashboard/applications/live',
 };
-const props = defineProps({ donations: Object, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
+const props = defineProps({ app: Object, donations: Object, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
-    paypal_secret: '', paypal_live: s.paypal_live, account_id: s.account_id || '', forget: [],
+    paypal_secret: '', paypal_live: s.paypal_live, satispay_enabled: s.satispay_enabled, satispay_live: s.satispay_live, sumup_enabled: s.sumup_enabled, sumup_merchant_code: s.sumup_merchant_code, sumup_api_key: '', account_id: s.account_id || '', forget: [],
 });
+const satispayToken = ref('');
+const connectSatispay = () => router.post('/gestionale/pagamenti-online/satispay/collega', { token: satispayToken.value, live: form.satispay_live }, { preserveScroll: true, onSuccess: () => { satispayToken.value = ''; } });
 const give = useForm({ checkout: props.donations.checkout, deductible: props.donations.deductible, invite_event: props.donations.invite_event, invite_confirm: props.donations.invite_confirm, invite_area: props.donations.invite_area, invite_email: props.donations.invite_email, amount: props.donations.amount });
+const appForm = useForm({ enabled: props.app.enabled, push: props.app.push, name: props.app.name, short_name: props.app.short_name });
+const resetPushKeys = () => window.confirm('Rifare le chiavi? I dispositivi dei soci smettono di ricevere le notifiche finché non le riattivano.')
+    && router.delete('/gestionale/area-soci/app/chiavi', { preserveScroll: true });
+const saveApp = () => appForm.put('/gestionale/area-soci/app', { preserveScroll: true });
 const saveGive = () => give.put('/gestionale/pagamenti-online/donazioni', { preserveScroll: true });
-const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'forget') });
+const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key', 'forget') });
 const test = (p) => router.post(`/gestionale/pagamenti-online/prova/${p}`, {}, { preserveScroll: true });
 const reviewed = (p) => router.post(`/gestionale/pagamenti-online/${p.id}/controllato`, {}, { preserveScroll: true });
 const comma = (c) => (c / 100).toFixed(2).replace('.', ',');
@@ -83,6 +90,38 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                         <label v-if="s.paypal_secret_set" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="paypal_secret" /> togli il segreto</label>
                     </div>
                 </fieldset>
+                <fieldset class="space-y-3 rounded-lg border border-line p-4 text-sm">
+                    <legend class="px-1 font-bold">Satispay</legend>
+                    <label class="flex items-center gap-2"><input v-model="form.satispay_enabled" type="checkbox" /> Attivo</label>
+                    <ol class="list-decimal space-y-1 pl-5 text-muted">
+                        <li>Ti serve un conto Satispay Business dell'associazione. Il collegamento funziona solo se il sito inizia con https.</li>
+                        <li>Nell'area Satispay Business genera un «codice di attivazione» (vale una volta sola), scrivilo qui sotto e premi «Collega Satispay»: la chiave di firma si crea e si salva da sola, non la vedrai mai.</li>
+                    </ol>
+                    <label class="flex items-center gap-2"><input v-model="form.satispay_live" type="checkbox" /> Conto reale (togli la spunta per fare prove)</label>
+                    <p v-if="s.satispay_connected" class="text-muted">Satispay è collegato. Per cambiare conto, ricollegalo con un nuovo codice.</p>
+                    <label class="block space-y-1"><span class="font-semibold">Codice di attivazione</span><input v-model="satispayToken" autocomplete="off" :class="field" /></label>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" :disabled="!satispayToken" @click="connectSatispay">Collega Satispay</button>
+                        <button v-if="s.satispay_connected" type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('satispay')">Prova la firma</button>
+                        <label v-if="s.satispay_connected" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="satispay_private_key" /> scollega</label>
+                    </div>
+                    <p class="text-muted">I rimborsi dei pagamenti Satispay si fanno dall'app Satispay Business.</p>
+                </fieldset>
+                <fieldset class="space-y-3 rounded-lg border border-line p-4 text-sm">
+                    <legend class="px-1 font-bold">SumUp</legend>
+                    <label class="flex items-center gap-2"><input v-model="form.sumup_enabled" type="checkbox" /> Attivo</label>
+                    <ol class="list-decimal space-y-1 pl-5 text-muted">
+                        <li>Ti serve un conto SumUp dell'associazione. Il socio paga sulla pagina sicura di SumUp: i dati della carta non passano da qui.</li>
+                        <li>Dal pannello SumUp per sviluppatori crea una chiave API e copia anche il tuo codice commerciante (merchant code): scrivili qui sotto e premi «Salva».</li>
+                    </ol>
+                    <label class="block space-y-1"><span class="font-semibold">Codice commerciante</span><input v-model="form.sumup_merchant_code" autocomplete="off" :class="field" /></label>
+                    <label class="block space-y-1"><span class="font-semibold">Chiave API</span><input v-model="form.sumup_api_key" type="password" autocomplete="off" :class="field" :placeholder="s.sumup_api_key_set ? 'Già salvata: scrivila solo per cambiarla' : ''" /></label>
+                    <div v-if="s.sumup_api_key_set" class="flex flex-wrap gap-3">
+                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('sumup')">Prova di nuovo la connessione</button>
+                        <label class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="sumup_api_key" /> togli la chiave</label>
+                    </div>
+                    <p class="text-muted">I rimborsi dei pagamenti SumUp si fanno dal pannello o dall'app SumUp.</p>
+                </fieldset>
             </div>
             <p v-for="(e, k) in form.errors" :key="k" class="mt-2 text-sm text-danger" role="alert">{{ e }}</p>
             <div class="mt-4 flex flex-wrap items-center gap-3">
@@ -110,6 +149,22 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                 <label class="flex items-center gap-2"><input v-model="give.invite_email" type="checkbox" /> Piede delle email ai soci: «Vuoi sostenere {{ '{associazione}' }}? Fai una donazione.»</label>
             </fieldset>
             <button type="submit" class="btn btn-primary" :disabled="give.processing">Salva</button>
+        </form>
+
+        <form v-if="canSettings" class="mb-6 card space-y-3 p-4 text-sm sm:p-5" novalidate @submit.prevent="saveApp">
+            <h2 class="text-lg font-bold">App dei soci</h2>
+            <label class="flex items-start gap-2"><input v-model="appForm.enabled" type="checkbox" class="mt-1" />
+                <span>I soci possono installare l'area soci come app sul telefono
+                    <span class="block text-muted">Spenta, non cambia nulla. Accesa, l'area soci propone l'installazione e mostra una pagina «Sei offline» senza connessione; le pagine con i dati personali non si salvano mai sul telefono.</span></span></label>
+            <label class="flex items-start gap-2"><input v-model="appForm.push" type="checkbox" class="mt-1" :disabled="!appForm.enabled" />
+                <span>Notifiche sul telefono dei soci
+                    <span class="block text-muted">Ogni socio le attiva dal suo profilo, su ogni dispositivo. Le email continuano a partire come sempre. Le chiavi si creano da sole e restano cifrate.</span></span></label>
+            <label class="block max-w-sm space-y-1"><span class="font-semibold">Nome dell'app</span><input v-model="appForm.name" class="field" maxlength="45" placeholder="Il nome dell'associazione" /></label>
+            <label class="block max-w-xs space-y-1"><span class="font-semibold">Nome corto (sotto l'icona)</span><input v-model="appForm.short_name" class="field" maxlength="12" /></label>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn btn-primary" :disabled="appForm.processing">Salva</button>
+                <button v-if="app.push" type="button" class="btn btn-ghost text-danger" @click="resetPushKeys">Rifai le chiavi delle notifiche</button>
+            </div>
         </form>
 
         <section class="card overflow-x-auto p-5" aria-labelledby="l">

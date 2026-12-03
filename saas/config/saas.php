@@ -219,6 +219,30 @@ return [
         'enabled' => filter_var(env('SAAS_VOLUNTEER_REFUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService): spenti finché il
+    // titolare non li accende. Spenti, niente pagine né rotte; i preventivi già scritti restano.
+    'provisional_statement' => [
+        'enabled' => filter_var(env('SAAS_PROVISIONAL_STATEMENT', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Registri e liquidazione IVA (add-on Fiscale): da far controllare ai consulenti prima di accenderli.
+    'vat_registers' => [
+        'enabled' => filter_var(env('SAAS_VAT_REGISTERS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Regime L.398 per le ASD (add-on Fiscale): da far controllare ai consulenti prima di accenderlo.
+    'l398' => [
+        'enabled' => filter_var(env('SAAS_L398', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Partita doppia e competenza (add-on Contabilità avanzata): da far controllare ai consulenti prima di accenderla.
+    'double_entry' => [
+        'enabled' => filter_var(env('SAAS_DOUBLE_ENTRY', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'five_per_mille' => [
+        'enabled' => filter_var(env('SAAS_FIVE_PER_MILLE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'budget' => [
+        'enabled' => filter_var(env('SAAS_BUDGET', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Allegati ai movimenti di prima nota (passo E9a, dal plugin Attachments): spenti finché non ci sono tutti. Spenti, niente
     // pagine né rotte; i file già caricati restano e finiscono comunque nella copia di sicurezza.
     'ledger_attachments' => [
@@ -262,6 +286,31 @@ return [
     'einvoice_bridge' => in_array(env('SAAS_EINVOICE_BRIDGE', 'fake'), ['fake', 'portal'], true) ? env('SAAS_EINVOICE_BRIDGE', 'fake') : 'fake',
     'site' => [
         'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
+        // Rigenerazioni con l'AI incluse ogni mese per associazione (le ricariche si aggiungono).
+        'ai_monthly' => 20,
+    ],
+    // AI con la propria chiave (pacchetto ai_byok, gratuito, per tutte le funzioni AI; modulo Ai): spenta di partenza.
+    'ai_byok' => [
+        'enabled' => filter_var(env('SAAS_AI_BYOK', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // App dei soci (pacchetto member_app, add-on a sé dal 3/12/2026): area soci installabile e notifiche push. Spenta di partenza.
+    'member_app' => [
+        'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
+    'ai_questions' => [
+        'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),
+        // Giorni di conservazione della cronologia delle domande (provvisorio, da confermare a funzione completa).
+        'keep_days' => 90,
+    ],
+    // Livello AI condiviso (saas/docs/AI.md): tetti tecnici mensili antiabuso per scopo con la chiave propria (non si pagano,
+    // si azzerano ogni mese). Ogni scopo nuovo di TextGeneration::PURPOSES ha qui il suo tetto.
+    'ai' => [
+        'caps' => [
+            'site' => 50,
+            'data_question' => 200,
+            'image' => 30,
+        ],
     ],
 
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico
@@ -296,6 +345,7 @@ return [
             'resources_extra' => 20,
             'funds_extra' => 60,
             'refunds_extra' => 60,
+            'einvoices_extra' => 30, // bozze di fattura elettronica
             'storage_mb' => 300,
         ],
     ],
@@ -333,6 +383,13 @@ return [
 
     // Registro delle azioni: cancellare le partizioni più vecchie dell'anno precedente (saas:audit:prune). Spento finché non si accende.
     'audit_prune_enabled' => filter_var(env('SAAS_AUDIT_PRUNE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+
+    // Add-on tolti (decisione del titolare del 2/12/2026, saas:addons:retire): i giorni si segnano sempre; avvisi al titolare
+    // a 30 e 7 giorni e cancellazione dei dati dopo 12 mesi solo con l'interruttore acceso. Cancella per sempre: si accende
+    // solo con il sì del titolare.
+    'addons' => [
+        'purge_enabled' => filter_var(env('SAAS_ADDON_PURGE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
 
     // Contratto con il portale (docs/CONTRATTO_PORTALE.md).
     'portal' => [

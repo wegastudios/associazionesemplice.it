@@ -28,7 +28,7 @@ final class Outbox {
 		foreach ( $rows as $r ) {
 			$claims = (array) json_decode( (string) $r['body'], true );
 			try {
-				$res = SaasClient::subscription( (string) $r['org_id'], $claims, $now );
+				$res = isset( $claims['lines'] ) ? SaasClient::subscriptionV3( (string) $r['org_id'], $claims, $now ) : SaasClient::subscription( (string) $r['org_id'], $claims, $now );
 			} catch ( UserError $e ) {
 				$res = array( 0, array( 'error' => 'not_configured' ) ); // manca la chiave di firma: il messaggio resta in coda
 			}

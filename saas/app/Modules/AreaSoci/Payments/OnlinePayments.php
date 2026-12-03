@@ -73,11 +73,25 @@ final readonly class OnlinePayments
         private Container $app,
         private StripeGateway $stripe,
         private PayPalGateway $paypal,
+        private SatispayGateway $satispay,
+        private SumUpGateway $sumup,
         private AuditLog $audit,
         private Ledger $ledger,
         private MemberProfiles $profiles,
         private OrgDonations $donations,
     ) {}
+
+    /** Il nome del metodo: per il socio la carta è «Carta», in gestionale «Stripe». */
+    public static function label(string $provider, bool $staff): string
+    {
+        return match ($provider) {
+            'stripe' => $staff ? 'Stripe' : 'Carta',
+            'paypal' => 'PayPal',
+            'satispay' => 'Satispay',
+            'sumup' => 'SumUp',
+            default => $provider,
+        };
+    }
 
     public function settings(): ?PaymentSettings
     {
@@ -136,6 +150,14 @@ final readonly class OnlinePayments
         if ($settings === null || ! in_array($provider, $settings->providers(), true)) {
             throw new MemberAccessError('Questo metodo di pagamento non è attivo.');
         }
+        if ($provider === 'satispay') {
+            // Satispay conferma con un avviso al nostro indirizzo: dal vero serve https.
+            $check = SatispayRules::validate(['satispay_mode' => $settings->satispay_live ? 'live' : 'sandbox', 'satispay_key_id' => $settings->satispay_key_id,
+                'satispay_private_key' => $settings->satispay_private_key, 'site_https' => str_starts_with($baseUrl, 'https://')]);
+            if ($check['errors'] !== []) {
+                throw new MemberAccessError($check['errors'][0]);
+            }
+        }
         $recent = $this->table()->where('person_id', $payerId)->where('created_at', '>', now()->subHour())->count();
         if ($recent >= self::MAX_PER_HOUR) {
             throw new MemberAccessError('Hai avviato molti pagamenti in poco tempo: riprova tra qualche minuto.');
@@ -179,6 +201,11 @@ final readonly class OnlinePayments
         try {
             if ($provider === 'stripe') {
                 $res = $this->stripe->createSession((string) $settings->stripe_secret, StripeGateway::checkoutParams($lines, $id, $email, $success.'?session_id={CHECKOUT_SESSION_ID}', $cancel), $id);
+            } elseif ($provider === 'satispay') {
+                $payload = SatispayRules::paymentPayload($lines, $id, SatispayRules::callbackUrl(rtrim($baseUrl, '/').'/area/webhook/satispay'), $success, $brand);
+                $res = $this->satispay->createPayment($settings->satispay_live, (string) $settings->satispay_key_id, (string) $settings->satispay_private_key, $payload, $id);
+            } elseif ($provider === 'sumup') {
+                $res = $this->sumup->createCheckout((string) $settings->sumup_api_key, SumUpGateway::checkoutPayload($lines, $id, (string) $settings->sumup_merchant_code, $success, $brand));
             } else {
                 $res = $this->paypal->createOrder($settings->paypal_live, (string) $settings->paypal_client_id, (string) $settings->paypal_secret, PayPalGateway::orderPayload($lines, $id, $success, $cancel, $brand), $id);
             }
@@ -221,6 +248,20 @@ final readonly class OnlinePayments
                 $session = $this->stripe->retrieveSession((string) $settings->stripe_secret, $p['provider_ref']);
                 if (StripeGateway::isPaid($session)) {
                     $this->settle($p['id'], StripeGateway::paidCents($session));
+                }
+            } elseif ($p['provider'] === 'satispay') {
+                $payment = $this->satispay->retrievePayment($settings->satispay_live, (string) $settings->satispay_key_id, (string) $settings->satispay_private_key, $p['provider_ref']);
+                if (SatispayRules::isAccepted($payment)) {
+                    $this->settle($p['id'], SatispayRules::paidEurCents($payment));
+                } elseif (SatispayRules::isFailed($payment)) {
+                    $this->table()->where('id', $p['id'])->update(['status' => 'failed', 'error' => 'Satispay: pagamento annullato o scaduto.', 'updated_at' => now()]);
+                }
+            } elseif ($p['provider'] === 'sumup') {
+                $checkout = $this->sumup->retrieveCheckout((string) $settings->sumup_api_key, $p['provider_ref']);
+                if (SumUpGateway::isPaid($checkout)) {
+                    $this->settle($p['id'], SumUpGateway::paidEurCents($checkout));
+                } elseif (SumUpGateway::isFailed($checkout)) {
+                    $this->table()->where('id', $p['id'])->update(['status' => 'failed', 'error' => 'SumUp: pagamento non riuscito o scaduto.', 'updated_at' => now()]);
                 }
             } else {
                 $order = $this->paypal->capture($settings->paypal_live, (string) $settings->paypal_client_id, (string) $settings->paypal_secret, $p['provider_ref'], 'capture-'.$p['id']);
@@ -272,6 +313,38 @@ final readonly class OnlinePayments
         $eventId = is_string($given) && $given !== '' ? mb_substr($given, 0, 255) : 'sha256:'.hash('sha256', $payload);
 
         return $this->queueSettlement('stripe', $eventId, $id, StripeGateway::paidCents($session)) ? 200 : 503;
+    }
+
+    /**
+     * Avviso di Satispay («il pagamento X è cambiato»): non si crede all'avviso, si rilegge il pagamento da Satispay con la
+     * nostra firma. Solo un nostro pagamento ancora da registrare, ed è accettato per l'importo giusto, va in coda
+     * (SettleOnlinePayment). Una richiesta ogni CHECK_SECONDS per pagamento: chi non è Satispay non ci fa chiamare a vuoto.
+     *
+     * @return int codice HTTP: 200 ricevuto, 503 Satispay o la coda non rispondono (Satispay riprova)
+     */
+    public function satispayCallback(string $satispayId): int
+    {
+        $ref = SatispayRules::cleanId($satispayId);
+        $settings = $this->settings();
+        if ($ref === '' || $settings === null || $settings->satispay_key_id === null || $settings->satispay_private_key === null) {
+            return 200;
+        }
+        $id = $this->table()->where('provider', 'satispay')->where('provider_ref', $ref)->whereIn('status', self::SETTLEABLE)->value('id');
+        if (! is_string($id) || ! $this->cache->add('online-payment-check|'.$id, true, self::CHECK_SECONDS)) {
+            return 200;
+        }
+        try {
+            $payment = $this->satispay->retrievePayment($settings->satispay_live, $settings->satispay_key_id, $settings->satispay_private_key, $ref);
+        } catch (RuntimeException) {
+            $this->cache->forget('online-payment-check|'.$id);
+
+            return 503;
+        }
+        if (! SatispayRules::isAccepted($payment)) {
+            return 200;
+        }
+
+        return $this->queueSettlement('satispay', 'satispay:'.$ref, $id, SatispayRules::paidEurCents($payment)) ? 200 : 503;
     }
 
     /**
@@ -651,6 +724,9 @@ final readonly class OnlinePayments
             $allowed = $void ? ['settled', 'review'] : ['review'];
             if ($row === null || $p === null || ! in_array($p['status'], $allowed, true) || $p['provider_ref'] === null || $p['paid_cents'] === null) {
                 throw new MemberAccessError($void ? 'Si rimborsano solo i pagamenti già incassati.' : 'Si rimborsano solo i pagamenti «da controllare» già incassati.');
+            }
+            if (! in_array($p['provider'], ['stripe', 'paypal'], true)) {
+                throw new MemberAccessError('Questo pagamento è passato da '.(in_array($p['provider'], ['satispay', 'sumup'], true) ? self::label($p['provider'], true) : 'un altro gestore').': il rimborso si fa dall\'app o dal pannello del gestore, poi lo si registra a mano in prima nota.');
             }
             $done = is_numeric($row->refunded_cents ?? null) ? (int) $row->refunded_cents : 0;
             $left = $p['paid_cents'] - $done;

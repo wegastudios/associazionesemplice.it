@@ -21,6 +21,18 @@ enum Feature: string
     case LedgerAttachments = 'ledger_attachments';
     case FundWatch = 'fund_watch';
     case PersonDelete = 'person_delete';
+    // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService).
+    case Budget = 'budget';
+    // 5 per mille: messaggio ai soci e registro dei contributi con le scadenze del rendiconto (add-on Fiscale, dal plugin FivePerMille).
+    case FivePerMille = 'five_per_mille';
+    // Rendiconto provvisorio: situazione dell'anno in corso, stima di fine anno con avvisi, situazione mensile (add-on Fiscale, dal plugin BalanceWatch).
+    case ProvisionalStatement = 'provisional_statement';
+    // Registri IVA (vendite, corrispettivi, acquisti) e liquidazione mensile o trimestrale, stampa e CSV (add-on Fiscale).
+    case VatRegisters = 'vat_registers';
+    // Regime della L. 398/1991 per le ASD: tipi di provento, prospetto mensile, versamento trimestrale, contatore dei 400.000 € (add-on Fiscale).
+    case L398 = 'l398';
+    // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
+    case DoubleEntry = 'double_entry';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -28,6 +40,14 @@ enum Feature: string
     case Sport = 'sport';
     case EInvoice = 'einvoice';
     case Site = 'site';
+    // AI con la propria chiave (decisione del titolare del 3/12/2026): voce a parte, per tutti, senza costo nostro, fuori dal
+    // prezzo del Sito, per tutte le funzioni AI. Chiavi cifrate, prova di collegamento e fornitori stanno nel modulo Ai (docs/AI.md).
+    case AiByok = 'ai_byok';
+    // Domande sui dati in linguaggio naturale con l'AI (3/12/2026, docs/AI.md): solo metriche predefinite, solo numeri aggregati.
+    case AiQuestions = 'ai_questions';
+    // App dei soci: area soci installabile sul telefono (PWA) e notifiche push (decisione del titolare del 3/12/2026: add-on a sé,
+    // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
+    case MemberApp = 'member_app';
 
     public function label(): string
     {
@@ -40,11 +60,20 @@ enum Feature: string
             self::LedgerAttachments => 'Allegati della prima nota',
             self::FundWatch => 'Spese ai fondi e quadratura',
             self::PersonDelete => 'Elimina persona e conservazione dei certificati',
+            self::Budget => 'Bilancio preventivo e report di gestione',
+            self::FivePerMille => '5 per mille',
+            self::ProvisionalStatement => 'Rendiconto provvisorio',
+            self::VatRegisters => 'Registri e liquidazione IVA',
+            self::L398 => 'Regime L.398',
+            self::DoubleEntry => 'Partita doppia e competenza',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
             self::EInvoice => 'Fattura elettronica',
             self::Site => 'Sito dell\'associazione',
+            self::AiByok => 'AI con la propria chiave',
+            self::AiQuestions => 'Domande sui dati con l\'AI',
+            self::MemberApp => 'App dei soci: installazione sul telefono e notifiche',
         };
     }
 
@@ -57,6 +86,7 @@ enum Feature: string
     {
         return match ($this) {
             self::FundWatch => [self::Funds],
+            self::AiQuestions => [self::AiByok],
             default => [],
         };
     }
@@ -73,8 +103,11 @@ enum Feature: string
             self::Sport => Package::Sport,
             self::EInvoice => Package::EInvoice,
             self::Site => Package::Site,
-            self::Funds, self::VolunteerRefunds => Package::Treasury,
-            self::FundWatch => Package::Fiscal,
+            self::AiByok, self::AiQuestions => Package::AiByok,
+            self::MemberApp => Package::MemberApp,
+            self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
+            self::DoubleEntry => Package::AdvancedAccounting,
             default => null,
         };
     }

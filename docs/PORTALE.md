@@ -412,8 +412,31 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 - Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
 - Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
 
+## Solo rinnovo automatico (3/12/2026, decisione di Luca)
+
+I nuovi acquisti del plugin si fanno solo con rinnovo automatico (Stripe o PayPal): il pagamento singolo non è più offerto e `POST /acquista` lo rifiuta. Il rinnovo si disdice dopo, dall'area riservata (la licenza resta valida fino alla scadenza pagata). Il campo «codice sconto» non è più nel checkout, perché lo sconto valeva solo col pagamento singolo (i codici restano nel pannello). `Billing::methods($price, false)` dà i modi per i nuovi acquisti; il pagamento singolo resta solo per rinnovare le licenze comprate prima (`startRenewal`).
+
+## Registrazione prima del checkout (3/12/2026, decisione di Luca)
+
+Si compra solo da registrati: `/acquista` senza account manda a `/registrati` (passo 1: email, password, dati per la fattura), poi al pagamento (passo 2). Prima gli ordini partivano dalla sola email e i dati di fatturazione non c'erano.
+- **Dati** (`Registration::cleanBilling`, colonne nuove di `customers`): tipo (ente oppure professionista o impresa: i privati non si registrano), nome o ragione sociale, codice fiscale (11 cifre o 16 caratteri), partita IVA (obbligatoria al professionista o impresa), indirizzo, CAP, città, provincia, codice destinatario e PEC facoltativi.
+- **Email**: si entra subito; `email_unconfirmed` resta 1 finché non si apre il link ricevuto (evento `register_confirm`, che non si può spegnere; qualsiasi link `/entra` lo conferma). Si può pagare prima di confermare, ma la chiave in `/account` compare solo a email confermata. I clienti di prima risultano confermati.
+- **Email già registrata**: il modulo la rifiuta e rimanda a «Accedi»: non si entra mai in un account altrui pagando con la sua email.
+- **Clienti esistenti senza dati**: da `/acquista` vanno a `/account/dati` e poi al pagamento. Chi ha già un account entra da «Accedi» e torna all'acquisto (`after_login`, solo percorsi `/acquista?plan=…&period=…` costruiti dal portale).
+- **Checkout**: la pagina non chiede più email e nome; l'email è quella dell'account. `/grazie` per chi è dentro rimanda all'area riservata.
+- Ambito: tutti gli acquisti del plugin con Stripe e PayPal. Licenza gratuita e prova restano come prima. Il gestionale, quando sarà in vendita, userà lo stesso account.
+- I dati di fatturazione servono alla fattura (una per pagamento, fatta dal portale): `invoices` li leggerà da qui.
+
+## Condizioni del gestionale `/condizioni-gestionale` (3/12/2026)
+
+Pubblicate il 3/12/2026 per decisione di Luca («Pubblica ora»): 26 articoli, accordo art. 28 e Allegato A dei sub-responsabili. Il testo di base sta in `portale/content/condizioni-gestionale.md` (modificabile dal pannello «Pagine legali», chiave `saas_terms_body`). Il gestionale resta non in vendita: la pagina c'è nel piè di pagina e nella sitemap, ma nessun acquisto la richiama. Le spunte al checkout (artt. 4, 5, 6, 8, 12, 13, 14, 19, 23, 25 più dominio e ricariche) si aggiungono quando il gestionale va in vendita. La verifica dei sub-responsabili è a cura dell'Audit.
+
 ## Modulo contatti `/contatti` (2/12/2026)
 
 Pagina pubblica con modulo: motivo (vendite, supporto, privacy, altro), nome, email, messaggio, spunta sull'informativa. Il messaggio parte per email alla casella dell'ente (Pagine legali → email, di norma info@), con il motivo nell'oggetto e l'email del mittente nel testo; priorità bassa (`Mailer::BULK`). **Non si salva nel database** e **non c'è email di conferma** al mittente. La PEC non si mostra. Conservazione: 24 mesi nella casella, scritto nell'informativa privacy (testo di base in `Legal.php`; se l'informativa è stata modificata dal pannello, il paragrafo va aggiunto a mano).
 
 Anti-spam senza CAPTCHA (`src/Contact.php`): campo trappola `sito` (finto «ok», nessun invio), tempo minimo 4 secondi dall'apertura (marca firmata con `app_key`, valida un giorno), massimo 5 messaggi/ora per IP e 60/ora in tutto, massimo 2 link, 10–5000 caratteri, a-capo tolti da nome e oggetto. È nel footer, nella sitemap e nelle descrizioni SEO.
+
+## Contratto v3 con il Gestionale: lato portale (3/12/2026, spento)
+
+`OrderLines` tiene le righe della foto di ogni ordine (`order_lines`): piano e add-on con id stabili (`plan`, `addon:<codice>`), prezzo congelato dal preventivo, `starts_on`/`ends_on` del periodo (un periodo per ordine: `ends_on` uguale per tutte, `starts_on` può cambiare per gli add-on aggiunti a metà periodo), `retired_on` per quelli tolti, ricariche con `for`. `SaasClient::subscriptionV3` e `nameCheck` parlano con `/api/portale/v3/…` (token `subscription_v3`, `name_check`); la coda (`Outbox`) usa il v3 quando il messaggio ha `lines`. `SaasCheckout::push` costruisce il messaggio a righe solo con `saas.contract = 3` nella configurazione (**spento di default**: il portale parla ancora v2). Non ancora fatto: carrello con più add-on e periodo per ordine, conguaglio, ritiro add-on, ricariche, controllo «nome libero» nel checkout, righe Stripe, fatture.

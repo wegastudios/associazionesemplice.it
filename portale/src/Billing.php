@@ -76,14 +76,15 @@ final class Billing {
 	}
 
 	/** Come si può pagare questo prezzo: elenco di [provider, modo]. Il ricorrente richiede l'id su Stripe/PayPal, il singolo no. */
-	public function methods( ?array $price ): array {
+	/** @param bool $withOnce false per i nuovi acquisti: dal 3/12/2026 si compra solo con rinnovo automatico (decisione di Luca); il pagamento singolo resta solo per rinnovare le licenze di prima */
+	public function methods( ?array $price, bool $withOnce = true ): array {
 		$out = array();
 		if ( ! $price ) {
 			return $out;
 		}
 		$stripe = '' !== (string) Config::get( 'stripe.secret_key', '' );
 		$paypal = '' !== (string) Config::get( 'paypal.client_id', '' ) && '' !== (string) Config::get( 'paypal.secret', '' );
-		$once   = false !== ( $price['once'] ?? true );
+		$once   = $withOnce && false !== ( $price['once'] ?? true );
 		if ( $stripe && ( ! empty( $price['stripe_price'] ) || ! empty( $price['cents'] ) ) ) {
 			$out[] = array( 'stripe', 'recurring' );
 		}

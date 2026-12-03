@@ -24,6 +24,8 @@ controlli propri su piani o pacchetti nei moduli.
 | `Sport` | `sport` | `sport` | `SAAS_SPORT` | discipline, affiliazioni, assicurazioni, lavoro sportivo |
 | `Fatturazione` | `einvoice` | `einvoice` | `SAAS_EINVOICE` | fattura elettronica attiva e passiva, SDI tramite il portale, conservazione |
 | `Sito` | `site` | `site` | `SAAS_SITE` | editor e generatore del sito ([SITI.md](SITI.md)) |
+| `AreaSoci` | `member_app` | `member_app` | `SAAS_MEMBER_APP` | app dei soci: area soci installabile (PWA) e notifiche push; add-on a sé, pacchetti e prezzo da decidere (3/12/2026) |
+| `Ai` | `ai_byok` | `ai_byok` | `SAAS_AI_BYOK` | AI con la propria chiave per tutte le funzioni AI: voce a parte, gratuita (3/12/2026, [AI.md](AI.md)) |
 
 Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/routes.php` con il gruppo
 `['web', 'auth', 'two-factor', 'operator', 'addon:<valore>']` e il prefisso `/gestionale`.
@@ -32,8 +34,14 @@ Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/
 
 | Funzione | Pacchetto | Note |
 |---|---|---|
-| `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | poi anche preventivo e report di gestione |
-| `fund_watch` | `fiscal` (Fiscale) | poi anche IVA completa, 5 per mille, L.398 |
+| `funds`, `volunteer_refunds` | `treasury` (Tesoreria) | |
+| `budget` | `treasury` (Tesoreria) | bilancio preventivo e report di gestione (`SAAS_BUDGET`, spenti); dati in `app.budgets`, ritiro con `BudgetAddOnData` |
+| `fund_watch` | `fiscal` (Fiscale) | poi anche IVA completa, L.398 |
+| `provisional_statement` | `fiscal` (Fiscale) | rendiconto provvisorio: situazione dell'anno in corso, stima di fine anno con avvisi, quota del preventivo, situazione di fine mese (`SAAS_PROVISIONAL_STATEMENT`, spento); dati in `app.balance_snapshots`, ritiro con `ProvisionalAddOnData`; comando `saas:provisional:snapshots` ogni giorno |
+| `vat_registers` | `fiscal` (Fiscale) | registri e liquidazione IVA: registri vendite, corrispettivi e acquisti letti dalla prima nota, liquidazione mensile o trimestrale con credito riportato, interessi e scadenze, stampa e CSV, nessun invio (`SAAS_VAT_REGISTERS`, spento; da far controllare ai consulenti prima di accenderlo); dati in `app.vat_years` e `app.vat_settlements`, ritiro con `VatAddOnData` |
+| `l398` | `fiscal` (Fiscale) | regime L.398 per le ASD con partita IVA: opzione con data, tipo di provento sulle voci d'entrata, prospetto mensile con detrazione forfettaria, versamento trimestrale, contatore dei 400.000 € solo avviso, stima del reddito al 3% più plusvalenze (`SAAS_L398`, spento; da far controllare ai consulenti prima di accenderlo); dati in `app.l398_categories`, `app.l398_years` e l'impostazione `fiscale.l398_since`, ritiro con `L398AddOnData` |
+| `five_per_mille` | `fiscal` (Fiscale) | 5 per mille: messaggio ai soci e registro dei contributi con le scadenze dell'art. 16 del D.P.C.M. 23/7/2020 (`SAAS_FIVE_PER_MILLE`, spento; da far controllare ai consulenti prima di accenderlo); dati in `app.five_per_mille`, ritiro con `FivePerMilleAddOnData` |
+| `double_entry` | `advanced_accounting` (Contabilità avanzata) | partita doppia e competenza, fase F1: piano dei conti dagli schemi del D.M. 5/3/2020 con sottoconti, conto di ogni categoria, scritture ricavate dalla prima nota e mai salvate (incassi e spese con l'IVA, storni, giroconti, apertura, fondi a fine anno), libro giornale, mastrini, bilancio di verifica, CSV; fase F2: scritture da modello (fatture da ricevere o da emettere, quote da incassare, ratei e risconti) e libere, storno da solo il primo giorno dell'anno dopo, assestamento guidato dei risconti dal mese di competenza, anno chiuso intoccabile (`SAAS_DOUBLE_ENTRY`, spento; da far controllare ai consulenti prima di accenderla); dati in `app.gl_subaccounts`, `app.gl_category_accounts`, `app.gl_entries`, `app.gl_entry_lines`, `app.gl_assets`, `app.gl_start_lines`, `app.gl_year_snapshots` e l'impostazione `contabilita.partita_doppia_dal`, ritiro con `DoubleEntryAddOnData` |
 | `credits` | — | AssoCrediti resta come prima: Media e Grande con l'area soci (`CreditService`) |
 | le altre | — | nella base |
 
@@ -52,8 +60,11 @@ non ha comprato niente, e la piattaforma accende per lei quello che serve. I cli
 - **Dati di un add-on tolto** (decisione del titolare del 2/12/2026): a fine periodo i dati non si vedono e non si
   esportano più, restano 12 mesi, poi si cancellano. Ogni modulo add-on implementa `Core\Contracts\AddOnData` (tag
   `AddOnData::TAG`): `feature()`, `count()` e `purge()`. `purge()` cancella solo le tabelle e i file del modulo per
-  l'associazione corrente; la prima nota non si tocca mai. Il ritiro, gli avvisi e il lavoro notturno che la chiama
-  li scrive la sessione Gestionale.
+  l'associazione corrente; la prima nota non si tocca mai. Il ritiro, gli avvisi e la cancellazione li fa
+  `saas:addons:retire` (ogni notte alle 01:07, tabella `core.addon_retirements`). Avvisi e cancellazione partono solo con
+  `SAAS_ADDON_PURGE` acceso, che si accende solo con il sì del titolare. Le pagine spariscono da sole con il controllo
+  degli add-on. **L'esportazione completa del modulo (`DataExport`) deve saltare i dati quando
+  `AddOns::enabled(<funzione>)` è falso**: è la regola «non esportabili».
 - **Altri moduli**: solo dalle loro `Contracts`. Se serve un contratto nuovo in un altro modulo, o un cambio a Core, al
   catalogo, all'enum `Package` o al contratto con il portale, si chiede alla sessione Gestionale.
 - **Dal plugin**: le classi *Rules e i calcoli si copiano con i loro test ([PORTING_DAL_PLUGIN.md](PORTING_DAL_PLUGIN.md));

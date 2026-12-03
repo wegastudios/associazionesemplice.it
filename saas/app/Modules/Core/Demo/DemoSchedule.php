@@ -26,6 +26,7 @@ final class DemoSchedule
         'saas:applications:prune',         // domande di adesione scadute
         'saas:people:purge',               // persone eliminate e certificati scaduti: solo il suo database e i suoi file, dopo l'azzeramento
         'saas:broadcasts:purge',           // destinatari delle comunicazioni a gruppi dopo 24 mesi: solo il suo database
+        'saas:ai:purge-questions',         // cronologia delle domande sui dati oltre i giorni di conservazione: solo il suo database
         'saas:member-access:prune',        // link e sessioni scaduti dell'area soci
         'saas:files:usage',                // contatore dello spazio sul suo disco
         'saas:crypt:upgrade-format:prune', // copie d'appoggio interne
@@ -42,14 +43,18 @@ final class DemoSchedule
         'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
         'saas:credits:year-end' => 'moneta a fine anno sociale: avviso per email e scadenza; nessuna posta, e i dati si azzerano ogni notte',
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
+        'saas:provisional:snapshots' => 'situazione di fine mese del rendiconto provvisorio: inutile su dati che si azzerano ogni notte',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:audit:prune' => 'potatura del registro',
+        'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
+        'saas:communications:revoke-keys' => 'comunicazioni: nessun abbonamento letto dal portale nella demo',
         'saas:portal:usage' => 'portale: nessun collegamento',
         'saas:portal:suspend-expired' => 'ciclo di vita: nessun collegamento col portale',
         'saas:portal:purge-expired' => 'ciclo di vita',
         'saas:portal:lifecycle-notices' => 'ciclo di vita: avvisi',
         'saas:portal:verify-domains' => 'domini personalizzati: verifica verso l\'esterno',
         'saas:portal:refresh-lines' => 'abbonamenti v3 dal portale: nella demo non ce ne sono',
+        'saas:addons:retire' => 'add-on tolti: la demo ha tutti i pacchetti e si azzera ogni notte',
     ];
 
     public static function allowed(?string $command): bool

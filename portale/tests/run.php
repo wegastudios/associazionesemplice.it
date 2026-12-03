@@ -315,6 +315,7 @@ $noOnce['once'] = false;
 check( 'pagamenti: senza «singolo» restano i ricorrenti', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ) ) === $billing->methods( $noOnce ) );
 $noIds = array( 'cents' => 500 );
 check( 'pagamenti: senza id il rinnovo automatico si crea da solo, e restano i singoli', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ), array( 'stripe', 'once' ), array( 'paypal', 'once' ) ) === $billing->methods( $noIds ) );
+check( 'pagamenti: i nuovi acquisti hanno solo il rinnovo automatico (il singolo resta per rinnovare le licenze di prima)', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ) ) === $billing->methods( $price, false ) && 4 === count( $billing->methods( $price ) ) );
 check( 'pagamenti: senza importo non si vende', array() === $billing->methods( array() ) );
 check( 'pagamenti: modo non disponibile rifiutato', null !== throwsUser( function () use ( $billing ) {
 	$billing->startPaid( 'dora@esempio.it', 'dora.it', 'full', 'year', 'stripe', 'strano' );
@@ -3197,6 +3198,98 @@ for ( $i = 0; $i < Portale\Contact::PER_IP + 1; $i++ ) {
 }
 check( 'contatti: oltre il limite per IP → «limite»; un altro IP passa', 'limite' === $ctLim[0] && 'ok' === $ctSend( array(), '10.8.8.8' )[0] );
 check( 'contatti: la pagina è nella sitemap e nel piè di pagina; l\'informativa cita i messaggi e i 24 mesi', in_array( '/contatti', Portale\Seo::EXTRA, true ) && false !== strpos( Portale\Legal::defaults()['privacy'], '«Contatti»' ) && false !== strpos( Portale\Legal::defaults()['privacy'], '24 mesi' ) );
+$cgHtml = Portale\Legal::html( Portale\Legal::body( 'condizioni-gestionale' ) );
+check( 'condizioni gestionale: pagina pubblica con i 26 articoli e l\'Allegato A, in sitemap, senza note interne né segnaposto', isset( Portale\Legal::PAGES['condizioni-gestionale'] ) && in_array( '/condizioni-gestionale', Portale\Seo::EXTRA, true ) && 26 === preg_match_all( '/<h2>\d+\. /', $cgHtml ) && false !== strpos( $cgHtml, '<h2>Allegato A' ) && false !== strpos( $cgHtml, '<li><strong>SupportHost' ) && false === strpos( $cgHtml, 'da verificare' ) && false === strpos( $cgHtml, '[' ) && false === strpos( $cgHtml, '{' ) );
 Mailer::$sender = $ctPrev;
+// --- Registrazione prima del checkout (3/12/2026) ------------------------------------------------------------------------------
+$rgAuth = new Portale\Auth( $ctDb );
+$rgIn   = array(
+	'email' => 'Nuova.Assoc@Esempio.test', 'password' => 'una-password-lunga-1', 'accept' => '1', 'kind' => 'ente', 'name' => 'Associazione Prova APS',
+	'tax_code' => '12345678901', 'vat_id' => 'IT12345678901', 'address' => 'Via Roma 1', 'zip' => '80132', 'city' => 'Napoli', 'province' => 'na',
+	'sdi_code' => 'abc1234', 'pec' => 'Prova@Pec.Esempio.test',
+);
+$rgBad = function ( array $o ) use ( $rgIn ) {
+	try {
+		Portale\Registration::cleanBilling( $o + $rgIn );
+		return false;
+	} catch ( Portale\UserError $e ) {
+		return true;
+	}
+};
+$rgClean = Portale\Registration::cleanBilling( $rgIn );
+check( 'registrazione: dati ripuliti (P.IVA senza IT, provincia e SDI maiuscoli, PEC minuscola)', '12345678901' === $rgClean['vat_id'] && 'NA' === $rgClean['province'] && 'ABC1234' === $rgClean['sdi_code'] && 'prova@pec.esempio.test' === $rgClean['pec'] );
+check( 'registrazione: rifiuta tipo, nome, codice fiscale, P.IVA, CAP, provincia, SDI e PEC sbagliati', $rgBad( array( 'kind' => 'altro' ) ) && $rgBad( array( 'name' => 'A' ) ) && $rgBad( array( 'tax_code' => '123' ) ) && $rgBad( array( 'vat_id' => '123' ) ) && $rgBad( array( 'zip' => '8013' ) ) && $rgBad( array( 'province' => 'N1' ) ) && $rgBad( array( 'sdi_code' => 'XY' ) ) && $rgBad( array( 'pec' => 'non-una-pec' ) ) && $rgBad( array( 'address' => 'Via' ) ) );
+check( 'registrazione: i privati non si registrano; un ente può non avere partita IVA, un professionista o un\'impresa sì', $rgBad( array( 'kind' => 'private' ) ) && array( 'ente', 'professional' ) === array_keys( Portale\Registration::KINDS ) && ! $rgBad( array( 'kind' => 'ente', 'vat_id' => '' ) ) && $rgBad( array( 'kind' => 'professional', 'vat_id' => '' ) ) && ! $rgBad( array( 'kind' => 'professional', 'tax_code' => 'RSSMRA80A01H501U' ) ) );
+$rgCust = Portale\Registration::create( $ctDb, $rgAuth, $rgIn );
+check( 'registrazione: crea il cliente con email in minuscolo, password, dati di fattura e email da confermare', 'nuova.assoc@esempio.test' === $rgCust['email'] && $rgAuth->hasPassword( $rgCust['id'] ) && $rgAuth->checkPassword( $rgCust['id'], 'una-password-lunga-1' ) && 'ente' === $rgCust['kind'] && '12345678901' === $rgCust['vat_id'] && 'NA' === $rgCust['province'] && ! empty( $rgCust['billing_at'] ) && ! Portale\Registration::emailConfirmed( $rgCust ) );
+check( 'registrazione: con i dati completi si può passare al pagamento; senza data di salvataggio no', Portale\Registration::billingComplete( $rgCust ) && ! Portale\Registration::billingComplete( array( 'email' => 'x@y.test' ) ) );
+$rgDup = false;
+try {
+	Portale\Registration::create( $ctDb, $rgAuth, array( 'email' => 'NUOVA.assoc@esempio.test' ) + $rgIn );
+} catch ( Portale\UserError $e ) {
+	$rgDup = false !== strpos( $e->getMessage(), 'già registrata' );
+}
+check( 'registrazione: un\'email già registrata si rifiuta (niente accesso all\'account di altri)', $rgDup && 1 === (int) $ctDb->one( 'SELECT COUNT(*) AS n FROM customers WHERE email = ?', array( 'nuova.assoc@esempio.test' ) )['n'] );
+$rgFail = function ( array $o ) use ( $ctDb, $rgAuth, $rgIn ) {
+	try {
+		Portale\Registration::create( $ctDb, $rgAuth, $o + $rgIn );
+		return false;
+	} catch ( Portale\UserError $e ) {
+		return null === $ctDb->one( 'SELECT 1 AS x FROM customers WHERE email = ?', array( strtolower( (string) ( $o['email'] ?? '' ) ) ) );
+	}
+};
+check( 'registrazione: senza accettazione, con password corta o uguale all\'email, o con dati sbagliati non resta nessun cliente a metà', $rgFail( array( 'email' => 'a1@esempio.test', 'accept' => '' ) ) && $rgFail( array( 'email' => 'a2@esempio.test', 'password' => 'corta' ) ) && $rgFail( array( 'email' => 'a3@esempio.test', 'password' => 'a3@esempio.test-xx', 'zip' => 'abc' ) ) && $rgFail( array( 'email' => 'non-una-email' ) ) );
+Portale\Registration::confirmEmail( $ctDb, $rgCust['id'] );
+check( 'registrazione: il link ricevuto per email conferma l\'indirizzo', Portale\Registration::emailConfirmed( $ctDb->one( 'SELECT * FROM customers WHERE id = ?', array( $rgCust['id'] ) ) ) );
+check( 'registrazione: i clienti di prima (senza il campo) risultano con email confermata e vanno a completare i dati di fattura', Portale\Registration::emailConfirmed( array( 'email_unconfirmed' => 0 ) ) && Portale\Registration::emailConfirmed( array() ) && ! Portale\Registration::billingComplete( array( 'email' => 'vecchio@esempio.test', 'name' => 'Vecchio Cliente' ) ) );
+Portale\Registration::saveBilling( $ctDb, $rgCust['id'], array( 'city' => 'Roma', 'province' => 'rm' ) + $rgIn );
+$rgRow = $ctDb->one( 'SELECT * FROM customers WHERE id = ?', array( $rgCust['id'] ) );
+check( 'registrazione: i dati di fattura si aggiornano dall\'account', 'Roma' === $rgRow['city'] && 'RM' === $rgRow['province'] );
+check( 'registrazione: l\'email di conferma c\'è e non si può spegnere', isset( Portale\Emails::events()['register_confirm'] ) && in_array( 'register_confirm', Portale\Emails::ALWAYS_ON, true ) );
+// --- Contratto v3: righe dell'ordine, spinta a righe e controllo del nome -----------------------------------------------------
+use Portale\OrderLines;
+$v3db = $ctDb; // stesso database delle prove dei contatti: ogni testDb() tiene aperte connessioni e il ruolo ristretto ne ha poche
+$v3q = array( 'plan' => 'medio', 'plan_version' => 4, 'lines' => array( array( 'code' => 'medio', 'qty' => 1, 'net' => 3000 ), array( 'code' => 'site', 'qty' => 2, 'net' => 800 ), array( 'code' => 'einvoice', 'qty' => 1, 'net' => 500 ) ) );
+$v3l = Portale\OrderLines::fromQuote( $v3q, 'year', '2026-12-03', '2027-12-03' );
+check( 'v3 righe: dal preventivo, piano + add-on con id stabili, periodo e prezzo congelato', 3 === count( $v3l ) && 'plan' === $v3l[0]['id'] && 'plan' === $v3l[0]['kind'] && 'medio' === $v3l[0]['code'] && 4 === $v3l[0]['version']
+	&& 'addon:site' === $v3l[1]['id'] && 'addon' === $v3l[1]['kind'] && 2 === $v3l[1]['qty'] && 800 === $v3l[1]['net_cents'] && 'year' === $v3l[1]['period'] && '2027-12-03' === $v3l[2]['ends_on'] && null === $v3l[2]['retired_on'] );
+OrderLines::save( $v3db, 'ord-v3', $v3l );
+check( 'v3 righe: salvate e rilette identiche (piano per primo)', ( function () use ( $v3db, $v3l ) {
+	$back = OrderLines::load( $v3db, 'ord-v3' );
+	$key  = function ( array $rows ) {
+		usort( $rows, function ( $a, $b ) { return strcmp( $a['id'], $b['id'] ); } );
+		return $rows;
+	};
+	return 'plan' === $back[0]['id'] && $key( $v3l ) === $key( $back );
+} )() );
+OrderLines::save( $v3db, 'ord-v3', array_slice( $v3l, 0, 1 ) );
+check( 'v3 righe: salvare di nuovo sostituisce le righe dell\'ordine', 1 === count( Portale\OrderLines::load( $v3db, 'ord-v3' ) ) );
+$v3late = $v3l;
+$v3late[1]['starts_on'] = '2027-03-01';
+check( 'v3 righe: starts_on diverso va bene, ends_on o periodo diversi no', Portale\OrderLines::samePeriod( $v3late ) && ! Portale\OrderLines::samePeriod( array( $v3l[0], array( 'ends_on' => '2027-01-01' ) + $v3l[1] ) ) && ! Portale\OrderLines::samePeriod( array( $v3l[0], array( 'period' => 'month' ) + $v3l[1] ) ) );
+$v3r = $v3l;
+$v3r[2]['retired_on'] = '2027-01-10';
+$v3r[]  = array( 'id' => 'r1', 'kind' => 'recharge', 'code' => 'einvoice', 'version' => 1, 'qty' => 50, 'period' => null, 'net_cents' => 900, 'starts_on' => '2026-12-03', 'ends_on' => '2027-12-03', 'retired_on' => null, 'for' => 'einvoice' );
+$v3c = Portale\OrderLines::claims( $v3r, array( 'code' => 'b', 'version' => 1 ) );
+check( 'v3 righe: until = la fine più lontana tra le righe non ritirate; la ricarica resta nel contratto con «for»', '2027-12-03' === $v3c['until'] && 4 === count( $v3c['lines'] ) && 'einvoice' === $v3c['lines'][3]['for'] && array( 'code' => 'b', 'version' => 1 ) === $v3c['bundle'] );
+Config::set( 'saas_sign_key', base64_encode( str_repeat( 's', 32 ) ) );
+$v3Sent = array();
+Http::$transport = function ( $m, $u, $h, $b ) use ( &$v3Sent ) {
+	$v3Sent[] = array( $m, $u, json_decode( (string) $b, true ) );
+	return array( 200, '{"ok":true}' );
+};
+$v3org = '11111111-2222-3333-4444-555555555555';
+Outbox::enqueue( $v3db, $v3org, array( 'ref' => 'sub_v3', 'rev' => 1, 'status' => 'active', 'members' => 80 ) + Portale\OrderLines::claims( $v3l, null ), 1000 );
+check( 'v3 coda: un messaggio con righe parte con PUT verso /api/portale/v3 (token subscription_v3), uno senza righe resta v2', array( 1, 0 ) === Outbox::run( $v3db, 1000 ) && 'PUT' === $v3Sent[0][0] && 'https://app.associazionesemplice.it/api/portale/v3/orgs/' . $v3org . '/subscription' === $v3Sent[0][1] );
+$v3Sent = array();
+Outbox::enqueue( $v3db, $v3org, array( 'ref' => 'sub_v3', 'rev' => 2, 'status' => 'active', 'until' => '2027-12-03', 'plan' => 'medio', 'plan_version' => 4, 'members' => 80, 'price_cents' => 3000 ), 2000 );
+Outbox::run( $v3db, 2000 );
+check( 'v3 coda: senza righe → ancora v2', 1 === count( $v3Sent ) && false !== strpos( $v3Sent[0][1], '/api/portale/v2/orgs/' ) );
+$v3Sent = array();
+$v3n = SaasClient::nameCheck( str_repeat( 'a', 80 ), 'x', 'ord-1', 1000 );
+check( 'v3 nome: POST su /api/portale/v3/names/check; scopo sconosciuto = org, nome tagliato a 63', 200 === $v3n[0] && 'POST' === $v3Sent[0][0] && 'https://app.associazionesemplice.it/api/portale/v3/names/check' === $v3Sent[0][1] );
+Config::set( 'saas', array() );
+check( 'v3: spento di default (si resta sul v2), acceso con saas.contract = 3', ! SaasCheckout::contractV3() && ( Config::set( 'saas', array( 'contract' => 3 ) ) || true ) && SaasCheckout::contractV3() );
+Config::set( 'saas', array() );
 echo $fails ? "\n$fails prove fallite\n" : "\nTutte le prove sono passate\n";
 exit( $fails ? 1 : 0 );

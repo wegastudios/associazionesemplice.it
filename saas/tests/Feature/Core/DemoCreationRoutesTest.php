@@ -31,15 +31,25 @@ function demoExemptions(): array
         'gestionale/rimborsi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
-        'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
+        'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
-        // Add-on Sport: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
-        'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
+        'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
+        // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
+        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
+        'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
+        // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
+        'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',
+        // Registri e liquidazione IVA (add-on Fiscale): non sono tra i percorsi aperti della demo.
+        'gestionale/registri-iva/{year}/{period}/chiudi', 'gestionale/registri-iva/{year}/{period}/riapri',
+        // Partita doppia (add-on Contabilità avanzata): non è tra i percorsi aperti della demo; al massimo 999 sottoconti per conto.
+        'gestionale/partita-doppia/sottoconti', 'gestionale/partita-doppia/{year}/scritture', 'gestionale/partita-doppia/{year}/assestamento',
+        'gestionale/partita-doppia/cespiti',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
@@ -58,7 +68,9 @@ function demoExemptions(): array
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
         // Comunicazioni: al più 20 al giorno (BroadcastService::MAX_PER_DAY), una riga per destinatario, la demo si azzera ogni notte e la sua posta è scartata.
-        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento',
+        'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento', 'gestionale/comunicazioni/newsletter/impostazioni', 'gestionale/comunicazioni/newsletter/lista', 'gestionale/comunicazioni/newsletter/collegamento',
+        // Fattura elettronica: azioni su una fattura esistente, ponte finto nella demo.
+        'gestionale/fatture/{invoice}/emetti', 'gestionale/fatture/{invoice}/invia', 'gestionale/fatture/{invoice}/stato', 'gestionale/fatture/{invoice}/prima-nota/togli',
     ];
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',

@@ -27,6 +27,7 @@ final readonly class ForgetDeletedMember
         $this->connection()->table('app.member_login_tokens')->where('person_id', $id)->delete();
         $this->connection()->table('app.member_sessions')->where('person_id', $id)->delete();
         $this->connection()->table('app.member_two_factor')->where('person_id', $id)->delete();
+        $this->connection()->table('app.push_subscriptions')->where('person_id', $id)->delete();
         $this->scrubPayments($id, trim($event->fullName));
     }
 

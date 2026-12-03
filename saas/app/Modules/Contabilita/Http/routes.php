@@ -3,17 +3,90 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
+use App\Modules\Contabilita\Http\Controllers\BudgetController;
+use App\Modules\Contabilita\Http\Controllers\DoubleEntryController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
+use App\Modules\Contabilita\Http\Controllers\FivePerMilleController;
 use App\Modules\Contabilita\Http\Controllers\FundsController;
 use App\Modules\Contabilita\Http\Controllers\FundWatchController;
+use App\Modules\Contabilita\Http\Controllers\L398Controller;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
+use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
+use App\Modules\Contabilita\Http\Controllers\VatRegistersController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
 use Illuminate\Support\Facades\Route;
+
+// Bilancio preventivo e report di gestione (add-on Tesoreria): senza interruttore acceso o senza il pacchetto, 404.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/preventivo', [BudgetController::class, 'index'])->name('budgets');
+        Route::get('/preventivo/{budget}', [BudgetController::class, 'index'])->whereUuid('budget')->name('budgets.show');
+        Route::get('/preventivo/{budget}/esporta', [BudgetController::class, 'export'])->whereUuid('budget')->middleware(['exports.allowed', 'throttle:10,1'])->name('budgets.export');
+        Route::get('/report-di-gestione/{year?}', [BudgetController::class, 'report'])->whereNumber('year')->middleware('db.long')->name('management.report');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::post('/preventivo', [BudgetController::class, 'store'])->name('budgets.store');
+        Route::put('/preventivo/{budget}', [BudgetController::class, 'update'])->whereUuid('budget')->name('budgets.update');
+        Route::put('/preventivo/{budget}/voci', [BudgetController::class, 'lines'])->whereUuid('budget')->name('budgets.lines');
+        Route::post('/preventivo/{budget}/copia', [BudgetController::class, 'copy'])->whereUuid('budget')->name('budgets.copy');
+        Route::post('/preventivo/{budget}/approva', [BudgetController::class, 'approve'])->whereUuid('budget')->name('budgets.approve');
+        Route::post('/preventivo/{budget}/riapri', [BudgetController::class, 'reopen'])->whereUuid('budget')->name('budgets.reopen');
+        Route::delete('/preventivo/{budget}', [BudgetController::class, 'destroy'])->whereUuid('budget')->name('budgets.destroy');
+    });
+});
+
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_statement'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/rendiconto-provvisorio', [ProvisionalController::class, 'index'])->middleware('db.long')->name('provisional');
+        Route::get('/rendiconto-provvisorio/esporta/{year?}', [ProvisionalController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('provisional.export');
+    });
+    Route::put('/rendiconto-provvisorio/impostazioni', [ProvisionalController::class, 'settings'])->middleware('can:org.settings')->name('provisional.settings');
+});
+
+// Registri e liquidazione IVA (add-on Fiscale): solo lettura dalla prima nota, liquidazioni chiuse e versamenti.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/registri-iva', [VatRegistersController::class, 'index'])->middleware('db.long')->name('vat');
+        Route::get('/registri-iva/{year}/esporta/{what}', [VatRegistersController::class, 'export'])->whereNumber('year')
+            ->whereIn('what', ['liquidazioni', 'vendite', 'corrispettivi', 'acquisti', 'reverse-charge'])->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('vat.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/registri-iva/{year}', [VatRegistersController::class, 'year'])->whereNumber('year')->name('vat.year');
+        Route::post('/registri-iva/{year}/{period}/chiudi', [VatRegistersController::class, 'close'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.close');
+        Route::post('/registri-iva/{year}/{period}/riapri', [VatRegistersController::class, 'reopen'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.reopen');
+        Route::put('/registri-iva/{year}/{period}/versamento', [VatRegistersController::class, 'paid'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.paid');
+    });
+});
+
+// Regime L.398 per le ASD (add-on Fiscale): prospetto dalla prima nota, tipi di provento, versamenti, plusvalenze.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/legge-398', [L398Controller::class, 'index'])->middleware('db.long')->name('l398');
+        Route::get('/legge-398/{year}/esporta', [L398Controller::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('l398.export');
+    });
+    Route::put('/legge-398/opzione', [L398Controller::class, 'option'])->middleware('can:org.settings')->name('l398.option');
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
+        Route::put('/legge-398/{year}/plusvalenze', [L398Controller::class, 'gains'])->whereNumber('year')->name('l398.gains');
+        Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
+    });
+});
+
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
+    Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
+    Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::post('/cinque-per-mille', [FivePerMilleController::class, 'store'])->name('five-per-mille.store');
+        Route::post('/cinque-per-mille/{contribution}/rendiconto', [FivePerMilleController::class, 'report'])->whereUuid('contribution')->name('five-per-mille.report');
+        Route::post('/cinque-per-mille/{contribution}/{what}', [FivePerMilleController::class, 'mark'])->whereUuid('contribution')->whereIn('what', ['trasmesso', 'pubblicato'])->name('five-per-mille.mark');
+        Route::delete('/cinque-per-mille/{contribution}', [FivePerMilleController::class, 'destroy'])->whereUuid('contribution')->name('five-per-mille.destroy');
+    });
+});
 
 Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
@@ -93,5 +166,26 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::middleware('can:accounting.close')->group(function (): void {
         Route::post('/esercizi/{year}/chiudi', [YearsController::class, 'close'])->whereNumber('year')->middleware('db.long')->name('years.close');
         Route::post('/esercizi/{year}/riapri', [YearsController::class, 'reopen'])->whereNumber('year')->name('years.reopen');
+    });
+});
+
+// Partita doppia e competenza (add-on Contabilità avanzata): scritture ricavate dalla prima nota (F1), scritture di assestamento e libere (F2), cespiti (F3), apertura, chiusura e Mod. A e B (F4).
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/partita-doppia', [DoubleEntryController::class, 'index'])->middleware('db.long')->name('double-entry');
+        Route::get('/partita-doppia/{year}/esporta/{what}', [DoubleEntryController::class, 'export'])->whereNumber('year')->whereIn('what', ['giornale', 'verifica', 'mastrino', 'stato-patrimoniale', 'rendiconto-gestionale'])
+            ->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('double-entry.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/partita-doppia/conti', [DoubleEntryController::class, 'categories'])->name('double-entry.categories');
+        Route::put('/partita-doppia/apertura', [DoubleEntryController::class, 'saveStart'])->name('double-entry.start');
+        Route::post('/partita-doppia/sottoconti', [DoubleEntryController::class, 'addSubaccount'])->name('double-entry.subaccounts.add');
+        Route::delete('/partita-doppia/sottoconti/{code}', [DoubleEntryController::class, 'removeSubaccount'])->where('code', '[A-Z0-9.]{4,24}')->name('double-entry.subaccounts.remove');
+        Route::post('/partita-doppia/{year}/scritture', [DoubleEntryController::class, 'addEntry'])->whereNumber('year')->name('double-entry.entries.add');
+        Route::put('/partita-doppia/scritture/{entry}/annulla', [DoubleEntryController::class, 'voidEntry'])->whereUuid('entry')->name('double-entry.entries.void');
+        Route::post('/partita-doppia/{year}/assestamento', [DoubleEntryController::class, 'adjust'])->whereNumber('year')->name('double-entry.adjust');
+        Route::post('/partita-doppia/cespiti', [DoubleEntryController::class, 'addAsset'])->name('double-entry.assets.add');
+        Route::put('/partita-doppia/cespiti/{asset}/dismissione', [DoubleEntryController::class, 'disposeAsset'])->whereUuid('asset')->name('double-entry.assets.dispose');
+        Route::delete('/partita-doppia/cespiti/{asset}', [DoubleEntryController::class, 'removeAsset'])->whereUuid('asset')->name('double-entry.assets.remove');
     });
 });

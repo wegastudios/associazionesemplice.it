@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Services;
 
+use App\Modules\AreaSoci\Push\MemberPush;
+use App\Modules\AreaSoci\Pwa\AreaApp;
 use App\Modules\Contabilita\Contracts\VolunteerRefunds;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\OrgContacts;
@@ -18,9 +20,11 @@ final readonly class MemberPage
         private OrgContacts $contacts,
         private DonationInvites $invites,
         private VolunteerRefunds $refunds,
+        private AreaApp $app,
+        private MemberPush $push,
     ) {}
 
-    /** @return array{org: string, active: string, profiles: list<array{id: string, name: string, own: bool}>, resources: bool, refunds: bool, contacts: array{email: string, phone: string}|null, invite: array{event: bool, area: bool}} */
+    /** @return array{org: string, active: string, profiles: list<array{id: string, name: string, own: bool}>, resources: bool, refunds: bool, contacts: array{email: string, phone: string}|null, invite: array{event: bool, area: bool}, pwa: array{short: string}|null, push: array{key: string, devices: int}|null} */
     public function props(): array
     {
         $m = $this->current->require();
@@ -29,6 +33,10 @@ final readonly class MemberPage
             // Rimborsi spese (E8b): solo per la scheda di un volontario e con l'interruttore acceso.
             'refunds' => $this->refunds->availableTo($m['active']),
             'contacts' => $this->contacts->all(),
-            'invite' => ['event' => $this->invites->enabled(DonationInvites::EVENT), 'area' => $this->invites->enabled(DonationInvites::AREA)]];
+            'invite' => ['event' => $this->invites->enabled(DonationInvites::EVENT), 'area' => $this->invites->enabled(DonationInvites::AREA)],
+            // App installabile: solo se l'associazione l'ha accesa (nome corto per l'icona sulla schermata Home).
+            'pwa' => $this->app->enabled() ? ['short' => $this->app->shortName($m['org_name'])] : null,
+            // Notifiche push: solo con l'app e le notifiche accese dall'associazione (chiave pubblica per il browser, dispositivi di chi è entrato).
+            'push' => $this->push->enabled() ? ['key' => $this->push->publicKey(), 'devices' => $this->push->devices($m['person'])] : null];
     }
 }

@@ -214,6 +214,9 @@ $pick = function ( array $a ) {
 	return $a[ mt_rand( 0, count( $a ) - 1 ) ];
 };
 m_log( sprintf( 'Edizione: reports=%s resources=%s funds=%s; scala %.2f', Edition::has( 'reports' ) ? 'si' : 'NO', Edition::has( 'resources' ) ? 'si' : 'NO', Edition::has( 'funds' ) ? 'si' : 'NO', $scala ) );
+if ( ! Edition::has( 'reports' ) ) { // perché il Pro non è attivo: si legge nel registro della prova
+	m_log( sprintf( 'Pro: presente=%s installata=%s problema=«%s» incompatibile=«%s» licenza=%s piano=%s locale=%s', Edition::pro_present() ? 'si' : 'no', Edition::installed( 'reports' ) ? 'si' : 'no', function_exists( 'asem_pro_problem' ) ? wp_strip_all_tags( asem_pro_problem() ) : 'Pro non caricato', Edition::mismatch(), \AssociazioneSemplice\License::state()['status'], \AssociazioneSemplice\License::plan(), \AssociazioneSemplice\LicenseClient::is_local() ? 'si' : 'no' ) );
+}
 
 $first = array( 'Aurora', 'Leonardo', 'Sofia', 'Francesco', 'Ginevra', 'Edoardo', 'Vittoria', 'Mattia', 'Chiara', 'Pietro', 'Emma', 'Filippo', 'Arianna', 'Samuele', 'Greta', 'Michele', 'Bianca', 'Claudio', 'Agnese', 'Davide', 'Ludovica', 'Fabio', 'Rebecca', 'Giacomo', 'Marta', 'Cristian', 'Serena', 'Manuel', 'Irene', 'Jacopo', 'Ornella', 'Massimo', 'Nadia', 'Renato', 'Lucia', 'Ettore', 'Teresa', 'Vincenzo', 'Carla', 'Domenico', 'Patrizia', 'Sergio', 'Anna', 'Luigi', 'Rita', 'Paolo', 'Elena', 'Franco', 'Laura', 'Mario' );
 $last  = array( 'Conti', 'De Angelis', 'Costa', 'Fontana', 'Caruso', 'Ferrari', 'Bianchi', 'Moretti', 'Rinaldi', 'Silvestri', 'Villa', 'Guidi', 'Palumbo', 'Monti', 'Orlando', 'Bellini', 'Santoro', 'Parisi', 'Marchetti', 'Cattaneo', 'Piras', 'Sanna', 'Serra', 'Melis', 'Pinna', 'Cocco', 'Ferri', 'Neri', 'Gentile', 'Basile', 'Coppola', 'D\'Amico', 'Mariani', 'Rossetti', 'Benedetti', 'Carbone', 'Fiore', 'Farina', 'Messina', 'Sartori', 'Valente', 'Battaglia', 'Pagano', 'Riva', 'Donati', 'Landi', 'Zanetti', 'Pace', 'Grasso', 'Amato' );

@@ -1,6 +1,6 @@
 <script setup>
-import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, onMounted } from 'vue';
 import FlashMessages from '../components/ui/FlashMessages.vue';
 import { CalendarDays, IdCard, MapPin, Receipt, UserRound, Wallet } from '../components/ui/icons.js';
 
@@ -20,10 +20,23 @@ const path = computed(() => page.url.split('?')[0]);
 const current = (s) => (s.exact ? path.value === s.href : s.match.some((m) => path.value === m || path.value.startsWith(`${m}/`)));
 const others = computed(() => (member.value?.profiles ?? []).length > 1);
 const open = (id) => router.post(`/area/scheda/${id}`);
+// App installabile (solo se l'associazione l'ha accesa): il service worker vive sotto /area/ e non tocca il resto.
+const pwa = computed(() => member.value?.pwa ?? null);
+onMounted(() => {
+    if (pwa.value && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/area/sw.js', { scope: '/area/' }).catch(() => {});
+    }
+});
 </script>
 
 <template>
     <div class="min-h-full pb-24 sm:pb-8">
+        <Head v-if="pwa">
+            <link rel="manifest" href="/area/app.webmanifest" />
+            <meta name="mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-title" :content="pwa.short" />
+        </Head>
         <header class="sticky top-0 z-30 border-b border-line bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur">
             <div class="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
                 <img src="/assets/brand/simbolo-colore.svg" alt="" width="32" height="32" class="size-8 shrink-0" />

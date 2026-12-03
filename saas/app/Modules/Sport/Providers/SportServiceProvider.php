@@ -10,6 +10,7 @@ use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Sport\Export\SportDataExport;
 use App\Modules\Sport\Menu\SportMenu;
 use App\Modules\Sport\Services\AffiliationService;
+use App\Modules\Sport\Services\InsuranceService;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,5 +31,6 @@ final class SportServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         // Persona eliminata: le sue tessere degli enti si cancellano.
         Event::listen(PersonDeleted::class, [AffiliationService::class, 'onPersonDeleted']);
+        Event::listen(PersonDeleted::class, [InsuranceService::class, 'onPersonDeleted']);
     }
 }

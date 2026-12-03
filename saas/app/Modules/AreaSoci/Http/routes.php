@@ -13,6 +13,8 @@ use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
+use App\Modules\AreaSoci\Http\Controllers\PushController;
+use App\Modules\AreaSoci\Http\Controllers\PwaController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +39,11 @@ $memberArea = function (): void {
     Route::post('/accesso/verifica/ripristino', [TwoFactorController::class, 'requestReset'])->middleware('throttle:member-tfa-reset')->name('member.tfa.reset.request');
     Route::get('/verifica/ripristino/{token}', [TwoFactorController::class, 'resetPage'])->where('token', '[A-Za-z0-9_-]{43}')->name('member.tfa.reset');
     Route::post('/verifica/ripristino/{token}', [TwoFactorController::class, 'reset'])->where('token', '[A-Za-z0-9_-]{43}')->middleware('throttle:member-tfa')->name('member.tfa.reset.confirm');
+
+    // App installabile (spenta di default): manifest, service worker e pagina offline, senza accesso. 404 se l'associazione non l'ha accesa.
+    Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->name('member.pwa.manifest');
+    Route::get('/sw.js', [PwaController::class, 'worker'])->name('member.pwa.worker');
+    Route::get('/offline', [PwaController::class, 'offline'])->name('member.pwa.offline');
 
     Route::middleware('member')->group(function (): void {
         Route::get('/', [MemberAreaController::class, 'card'])->name('member.home');
@@ -68,6 +75,10 @@ $memberArea = function (): void {
         Route::post('/profilo/verifica/annulla', [TwoFactorController::class, 'cancel'])->middleware('throttle:member-tfa')->name('member.tfa.cancel');
         Route::post('/profilo/verifica/codici', [TwoFactorController::class, 'regenerate'])->middleware('throttle:member-tfa')->name('member.tfa.regenerate');
         Route::post('/profilo/verifica/spegni', [TwoFactorController::class, 'disable'])->middleware('throttle:member-tfa')->name('member.tfa.disable');
+        // Notifiche push (spente di default): il socio le attiva su ogni suo dispositivo. 404 se l'associazione non le ha accese.
+        Route::post('/notifiche', [PushController::class, 'subscribe'])->middleware('throttle:member-profile')->name('member.push.subscribe');
+        Route::post('/notifiche/togli', [PushController::class, 'unsubscribe'])->middleware('throttle:member-profile')->name('member.push.unsubscribe');
+        Route::post('/notifiche/prova', [PushController::class, 'test'])->middleware('throttle:member-tfa')->name('member.push.test');
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
@@ -104,7 +115,11 @@ Route::middleware(['web', 'cookie-session'])->group(function (): void {
 // Webhook di Stripe, sul sottodominio dell'associazione: niente sessione né CSRF, vale la firma.
 Route::domain('{org}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->where(['org' => '[a-z0-9-]{3,40}'])
     ->middleware(['member-org', 'throttle:120,1'])
-    ->post('/area/webhook/stripe', [MemberPaymentsController::class, 'stripeWebhook'])->name('member.webhook.stripe');
+    ->group(function (): void {
+        Route::post('/area/webhook/stripe', [MemberPaymentsController::class, 'stripeWebhook'])->name('member.webhook.stripe');
+        // Avviso di Satispay: senza sessione né CSRF; l'esito si rilegge da Satispay con la nostra firma.
+        Route::match(['GET', 'POST'], '/area/webhook/satispay', [MemberPaymentsController::class, 'satispayCallback'])->name('member.webhook.satispay');
+    });
 
 // Gestionale: link d'accesso preparato dalla segreteria, uscita da tutti i dispositivi.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:people.edit'])->prefix('gestionale')->group(function (): void {
@@ -117,8 +132,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/area-soci/app', [PwaController::class, 'update'])->middleware('can:org.settings')->name('member.staff.pwa');
+    Route::delete('/area-soci/app/chiavi', [PwaController::class, 'resetKeys'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.pwa.keys');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
-    Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal'])->middleware('can:org.settings')->name('payments.online.test');
+    Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
+    Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');
     Route::post('/pagamenti-online/{payment}/rimborso', [PaymentSettingsController::class, 'refund'])->whereUuid('payment')->middleware(['can:accounting.refund', 'password.confirm'])->name('payments.online.refund');
 });
