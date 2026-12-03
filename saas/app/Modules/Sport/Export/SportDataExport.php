@@ -10,13 +10,15 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Sport\Rules\Expiry;
+use App\Modules\Sport\Rules\SportWorkRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
+use App\Modules\Sport\Services\WorkService;
 
 /** Affiliazioni agli enti e tessere dei soci, nell'esportazione completa («cliente che va via»). */
 final readonly class SportDataExport implements DataExport
 {
-    public function __construct(private AffiliationService $service, private InsuranceService $insurance) {}
+    public function __construct(private AffiliationService $service, private InsuranceService $insurance, private WorkService $work) {}
 
     public function files(Operator $operator): array
     {
@@ -47,6 +49,23 @@ final readonly class SportDataExport implements DataExport
         }
         if ($rows !== []) {
             $files['sport/assicurazioni.csv'] = Csv::build(['Persona', 'Compagnia', 'Numero polizza', 'Dal', 'Al', 'Note'], $rows);
+        }
+
+        $rows = [];
+        foreach ($this->work->contracts(AffiliationService::today()) as $c) {
+            $rows[] = [$c['person'], SportWorkRules::kinds()[$c['kind']] ?? $c['kind'], SportWorkRules::roles()[$c['role']] ?? $c['role'], $c['role_detail'], Expiry::itDate($c['starts_on']),
+                $c['ends_on'] === null ? '' : Expiry::itDate($c['ends_on']), $c['communicated_on'] === null ? '' : Expiry::itDate($c['communicated_on']), $c['fee_note']];
+        }
+        if ($rows !== []) {
+            $files['sport/lavoro-rapporti.csv'] = Csv::build(['Persona', 'Tipo di rapporto', 'Figura', 'Dettaglio', 'Inizio', 'Fine', 'Comunicato il', 'Note sul compenso'], $rows);
+        }
+        $rows = [];
+        foreach ($this->work->allPayments() as $p) {
+            $rows[] = [$p['person'], Expiry::itDate($p['paid_on']), Money::plain($p['gross_cents']), Money::plain($p['exempt_cents']), Money::plain($p['taxable_cents']),
+                Money::plain($p['contribution_base_cents']), Money::plain($p['withholding_cents']), Money::plain($p['net_cents']), $p['notes']];
+        }
+        if ($rows !== []) {
+            $files['sport/lavoro-compensi.csv'] = Csv::build(['Persona', 'Pagato il', 'Lordo', 'Parte esente', 'Parte imponibile', 'Base contributiva', 'Ritenuta', 'Netto', 'Note'], $rows);
         }
 
         return $files;

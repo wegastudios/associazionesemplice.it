@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Sport\Http\Controllers\AffiliationsController;
 use App\Modules\Sport\Http\Controllers\DisciplinesController;
 use App\Modules\Sport\Http\Controllers\InsuranceController;
+use App\Modules\Sport\Http\Controllers\WorkController;
 use Illuminate\Support\Facades\Route;
 
 // Add-on «sport»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
@@ -14,6 +15,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::get('/sport/affiliazioni', [AffiliationsController::class, 'affiliations'])->name('sport.affiliations');
         Route::get('/sport/tessere', [AffiliationsController::class, 'cards'])->name('sport.cards');
         Route::get('/sport/assicurazioni', [InsuranceController::class, 'index'])->name('sport.insurance');
+        Route::get('/sport/lavoro', [WorkController::class, 'index'])->name('sport.work');
+        Route::get('/sport/lavoro/riepilogo.csv', [WorkController::class, 'csv'])->name('sport.work.csv');
     });
 
     Route::middleware('can:people.edit')->group(static function (): void {
@@ -27,6 +30,12 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
 
         Route::post('/sport/assicurazioni', [InsuranceController::class, 'store'])->name('sport.insurance.store');
         Route::post('/sport/assicurazioni/{policy}/togli', [InsuranceController::class, 'delete'])->whereUuid('policy')->name('sport.insurance.delete');
+        Route::post('/sport/lavoro/rapporti', [WorkController::class, 'storeContract'])->name('sport.work.contracts.store');
+        Route::post('/sport/lavoro/rapporti/{contract}/togli', [WorkController::class, 'deleteContract'])->whereUuid('contract')->name('sport.work.contracts.delete');
+        Route::post('/sport/lavoro/rapporti/{contract}/comunicazione', [WorkController::class, 'communicate'])->whereUuid('contract')->name('sport.work.contracts.communicate');
+        Route::post('/sport/lavoro/compensi', [WorkController::class, 'storePayment'])->name('sport.work.payments.store');
+        Route::post('/sport/lavoro/compensi/{payment}/togli', [WorkController::class, 'deletePayment'])->whereUuid('payment')->name('sport.work.payments.delete');
+        Route::post('/sport/lavoro/altri-compensi', [WorkController::class, 'declareOther'])->name('sport.work.other');
         Route::post('/sport/tessere', [AffiliationsController::class, 'storeCard'])->name('sport.cards.store');
         Route::put('/sport/tessere/{card}', [AffiliationsController::class, 'updateCard'])->whereUuid('card')->name('sport.cards.update');
         Route::post('/sport/tessere/{card}/togli', [AffiliationsController::class, 'deleteCard'])->whereUuid('card')->name('sport.cards.delete');
