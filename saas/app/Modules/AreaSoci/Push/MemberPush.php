@@ -84,7 +84,7 @@ final readonly class MemberPush implements MemberNotifications
      *
      * @throws MemberAccessError
      */
-    public function subscribe(string $personId, array $sub, string $userAgent = ''): void
+    public function subscribe(string $personId, array $sub, string $userAgent = '', ?string $sessionId = null): void
     {
         if (! WebPushCrypto::allowedEndpoint($sub['endpoint'])) {
             throw new MemberAccessError('Questo telefono o browser non può ricevere le notifiche.');
@@ -94,7 +94,7 @@ final readonly class MemberPush implements MemberNotifications
             throw new MemberAccessError('Le notifiche non si sono attivate: riprova.');
         }
         $hash = hash('sha256', $sub['endpoint']);
-        $data = ['person_id' => $personId, 'sub' => $sub, 'ua' => mb_substr($userAgent, 0, 190), 'failures' => 0];
+        $data = ['person_id' => $personId, 'session_id' => $sessionId, 'sub' => $sub, 'ua' => mb_substr($userAgent, 0, 190), 'failures' => 0];
         $existing = PushSubscription::query()->where('endpoint_hash', $hash)->first();
         if ($existing !== null) {
             $existing->update($data);

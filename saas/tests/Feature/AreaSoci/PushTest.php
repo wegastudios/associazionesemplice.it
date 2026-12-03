@@ -187,6 +187,32 @@ it('rifare le chiavi chiede la password e toglie i dispositivi; eliminare la per
     });
 });
 
+it('quando il socio esce le notifiche si spengono: da un dispositivo solo il suo, da tutti o dalla segreteria tutti', function (): void {
+    pshTurnOn($this);
+    $one = pshCookie($this);
+    $two = pshCookie($this);
+    $a = pshDevice('uno');
+    $b = pshDevice('due');
+    $this->withUnencryptedCookie('as_socio', $one)->post($this->host.'/area/notifiche', $a)->assertSessionHas('status');
+    $this->withUnencryptedCookie('as_socio', $two)->post($this->host.'/area/notifiche', $b)->assertSessionHas('status');
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(2));
+
+    // Esce dal primo dispositivo: resta solo il secondo.
+    $this->withUnencryptedCookie('as_socio', $one)->post($this->host.'/area/esci');
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->pluck('endpoint_hash')->all())->toBe([hash('sha256', $b['endpoint'])]));
+
+    // Esce da tutti i dispositivi (anche quelli senza sessione conosciuta).
+    $this->orgContext()->run($this->org->id, fn () => app(MemberPush::class)->subscribe($this->anna->id, pshDevice('vecchio')));
+    $this->withUnencryptedCookie('as_socio', $two)->post($this->host.'/area/esci-ovunque');
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(0));
+
+    // La segreteria lo fa uscire.
+    $three = pshCookie($this);
+    $this->withUnencryptedCookie('as_socio', $three)->post($this->host.'/area/notifiche', pshDevice('tre'))->assertSessionHas('status');
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])->postJson("/gestionale/soci/{$this->anna->id}/area-soci/esci")->assertOk();
+    $this->orgContext()->run($this->org->id, fn () => expect(PushSubscription::query()->count())->toBe(0));
+});
+
 it('un dispositivo che non risponde conta come errore e dopo cinque volte si toglie', function (): void {
     pshTurnOn($this);
     $cookie = pshCookie($this);
