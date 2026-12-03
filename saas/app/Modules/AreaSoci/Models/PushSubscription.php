@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\OrgModel;
  *
  * @property string $id
  * @property string $person_id
+ * @property string|null $session_id
  * @property string $endpoint_hash
  * @property array{endpoint: string, p256dh: string, auth: string} $sub
  * @property string|null $ua
@@ -25,7 +26,7 @@ final class PushSubscription extends OrgModel
     protected $table = 'app.push_subscriptions';
 
     /** @var list<string> */
-    protected $fillable = ['person_id', 'endpoint_hash', 'sub', 'ua', 'failures', 'last_ok_at'];
+    protected $fillable = ['person_id', 'session_id', 'endpoint_hash', 'sub', 'ua', 'failures', 'last_ok_at'];
 
     /** @var list<string> */
     protected $hidden = ['sub_enc'];
