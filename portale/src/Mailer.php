@@ -161,7 +161,9 @@ final class Mailer {
 			return self::smtp( $t, $from, $to, $subject, $body );
 		}
 		$headers = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n" . ( '' !== $from ? 'From: Associazione Semplice <' . $from . ">\r\n" : '' );
-		return mail( $to, '=?UTF-8?B?' . base64_encode( $subject ) . '?=', $body, $headers );
+		// Mittente di busta (-f) uguale al dominio del From: senza, Exim usa l'utente dell'hosting (Return-Path ...@desy.svrsh.com) e SPF/DMARC non si allineano al dominio.
+		$extra = filter_var( $from, FILTER_VALIDATE_EMAIL ) ? '-f' . $from : '';
+		return '' !== $extra ? mail( $to, '=?UTF-8?B?' . base64_encode( $subject ) . '?=', $body, $headers, $extra ) : mail( $to, '=?UTF-8?B?' . base64_encode( $subject ) . '?=', $body, $headers );
 	}
 
 	/** SMTP autenticato (porta 465 con TLS, o 587 con STARTTLS). Le credenziali non finiscono mai nei log: solo host e codice di risposta. */
