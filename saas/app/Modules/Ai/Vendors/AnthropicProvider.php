@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Vendors;
 
+use App\Modules\Ai\Services\ModelCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -23,7 +24,19 @@ final class AnthropicProvider implements AiProvider
     /** @return list<string> */
     public static function models(): array
     {
-        return ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+        return ModelCatalog::recommended(self::id());
+    }
+
+    public function listModels(string $apiKey): array
+    {
+        try {
+            $r = Http::withHeaders(['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01'])->acceptJson()->timeout(20)->get('https://api.anthropic.com/v1/models', ['limit' => 100]);
+        } catch (ConnectionException) {
+            throw new RuntimeException('Il fornitore non risponde.');
+        }
+        Failures::check($r->status());
+
+        return Failures::ids($r->json('data'), 'id');
     }
 
     public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string

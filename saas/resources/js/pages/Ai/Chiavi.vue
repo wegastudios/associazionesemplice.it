@@ -11,6 +11,7 @@ const form = useForm({
     api_key: '',
 });
 const models = computed(() => props.providers.find((p) => p.id === form.provider)?.models ?? []);
+const others = computed(() => props.providers.find((p) => p.id === form.provider)?.others ?? []);
 const changeProvider = () => { form.model = models.value[0] ?? ''; };
 const check = () => router.post('/gestionale/ai/prova', {}, { preserveScroll: true });
 const clear = () => router.delete('/gestionale/ai', { preserveScroll: true });
@@ -32,6 +33,9 @@ const clear = () => router.delete('/gestionale/ai', { preserveScroll: true });
             <FormField id="ai-model" label="Modello" :error="form.errors.model">
                 <select id="ai-model" v-model="form.model" class="field">
                     <option v-for="m in models" :key="m" :value="m">{{ m }}</option>
+                    <optgroup v-if="others.length" label="Altri modelli">
+                        <option v-for="m in others" :key="m" :value="m">{{ m }}</option>
+                    </optgroup>
                 </select>
             </FormField>
             <FormField id="ai-key" label="Chiave" :hint="settings.hasKey ? 'Una chiave è già salvata: lasciala vuota per tenerla.' : 'Incolla la chiave che ti ha dato il fornitore.'" :error="form.errors.api_key">

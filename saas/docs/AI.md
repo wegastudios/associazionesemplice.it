@@ -41,3 +41,10 @@ Ogni scopo nuovo va in `TextGeneration::PURPOSES` e in `saas.ai.caps`.
 
 - Con la chiave propria il fornitore lo sceglie e lo contratta l'associazione: noi trasmettiamo su sua istruzione.
 - Il testo per l'Allegato A è in bozza presso l'Audit.
+
+## Modelli: lista mista
+
+- **Lista breve consigliata** (3-4 modelli per fornitore): sta solo in `config/ai_models.php`, `recommended`. I nomi cambiano spesso: si aggiornano lì, senza rilasciare codice. Nessun prezzo.
+- **«Altri modelli»**: l'elenco preso dal fornitore con la chiave dell'associazione (`AiProvider::listModels()`), preso alla prova di collegamento (e al salvataggio, se il modello scelto non è in lista breve), messo in cache per chiave (`cache_hours`) e mostrato sotto la lista breve.
+- **Filtro** dei modelli non adatti ai testi (immagini, audio, embedding, moderazione, in dismissione): una sola regola, `ModelCatalog::usable()`, con le espressioni in `config/ai_models.php`, `exclude`.
+- **Se la chiamata fallisce o il formato cambia** non si ferma nulla: resta la lista breve (o l'ultimo elenco in cache).

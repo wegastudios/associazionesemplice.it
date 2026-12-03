@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Vendors;
 
+use App\Modules\Ai\Services\ModelCatalog;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -23,7 +24,30 @@ final class GeminiProvider implements AiProvider
     /** @return list<string> */
     public static function models(): array
     {
-        return ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+        return ModelCatalog::recommended(self::id());
+    }
+
+    public function listModels(string $apiKey): array
+    {
+        try {
+            $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(20)->get('https://generativelanguage.googleapis.com/v1beta/models', ['pageSize' => 1000]);
+        } catch (ConnectionException) {
+            throw new RuntimeException('Il fornitore non risponde.');
+        }
+        Failures::check($r->status());
+        $models = $r->json('models');
+        $out = [];
+        foreach (is_array($models) ? $models : [] as $m) {
+            $methods = is_array($m) ? ($m['supportedGenerationMethods'] ?? null) : null;
+            if (is_array($m) && is_string($m['name'] ?? null) && is_array($methods) && in_array('generateContent', $methods, true)) {
+                $out[] = preg_replace('#^models/#', '', $m['name']) ?? $m['name'];
+            }
+        }
+        if ($out === []) {
+            throw new RuntimeException("L'elenco dei modelli non è nel formato atteso.");
+        }
+
+        return $out;
     }
 
     public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string

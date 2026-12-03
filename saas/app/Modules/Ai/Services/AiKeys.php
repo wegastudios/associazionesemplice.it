@@ -16,12 +16,20 @@ use RuntimeException;
  */
 final readonly class AiKeys
 {
-    /** @return list<array{id: string, label: string, models: list<string>}> */
+    public function __construct(private ModelCatalog $catalog) {}
+
+    /**
+     * I fornitori con la lista breve consigliata e, per quello della chiave salvata, gli «altri modelli» già in cache.
+     *
+     * @return list<array{id: string, label: string, models: list<string>, others: list<string>}>
+     */
     public function providers(): array
     {
+        $current = $this->current();
         $out = [];
         foreach (Providers::all() as $id => $class) {
-            $out[] = ['id' => $id, 'label' => $class::label(), 'models' => $class::models()];
+            $others = $current !== null && $current['id'] === $id ? $this->catalog->others($id, $current['key']) : [];
+            $out[] = ['id' => $id, 'label' => $class::label(), 'models' => $class::models(), 'others' => $others];
         }
 
         return $out;
@@ -43,15 +51,19 @@ final readonly class AiKeys
     public function save(string $provider, string $model, string $apiKey): void
     {
         $class = Providers::all()[$provider] ?? throw new AiError('Fornitore non valido.');
-        if (! in_array($model, $class::models(), true)) {
-            throw new AiError('Modello non valido per questo fornitore.');
-        }
         $apiKey = trim($apiKey);
         $k = AiKey::query()->first() ?? new AiKey;
         $old = $k->provider === $provider ? ($k->config['api_key'] ?? '') : '';
         $key = $apiKey !== '' ? $apiKey : $old;
         if ($key === '') {
             throw new AiError('Inserisci la chiave del fornitore.');
+        }
+        // Un modello fuori dalla lista breve vale solo se il fornitore lo offre a questa chiave (elenco preso ora, se serve).
+        if (! $this->catalog->allowed($provider, $model, $key)) {
+            $this->catalog->refresh($provider, $key);
+        }
+        if (! $this->catalog->allowed($provider, $model, $key)) {
+            throw new AiError('Modello non valido per questo fornitore.');
         }
         $k->provider = $provider;
         $k->model = $model;
@@ -81,13 +93,16 @@ final readonly class AiKeys
             return ['ok' => false, 'message' => $e->getMessage()];
         }
 
+        // Alla prova si riprende anche l'elenco degli altri modelli; se non riesce resta la lista breve.
+        $this->catalog->refresh($current['id'], $current['key']);
+
         return ['ok' => true, 'message' => 'Collegamento riuscito.'];
     }
 
     /**
      * Fornitore, chiave e modello salvati, se completi.
      *
-     * @return array{provider: AiProvider, key: string, model: string}|null
+     * @return array{id: string, provider: AiProvider, key: string, model: string}|null
      */
     public function current(): ?array
     {
@@ -95,6 +110,6 @@ final readonly class AiKeys
         $provider = $k === null ? null : Providers::make($k->provider);
         $key = $k->config['api_key'] ?? '';
 
-        return $k === null || $provider === null || $key === '' ? null : ['provider' => $provider, 'key' => $key, 'model' => $k->model];
+        return $k === null || $provider === null || $key === '' ? null : ['id' => $k->provider, 'provider' => $provider, 'key' => $key, 'model' => $k->model];
     }
 }

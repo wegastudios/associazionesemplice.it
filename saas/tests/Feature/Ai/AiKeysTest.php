@@ -70,6 +70,7 @@ it('salva fornitore, modello e chiave senza mai restituire la chiave', function 
 });
 
 it('rifiuta un modello fuori lista e un fornitore senza chiave', function (): void {
+    Http::fake(['*' => Http::response([], 500)]);
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'inventato', 'api_key' => 'k'])->assertSessionHasErrors('ai');
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'mistral', 'model' => 'mistral-small-latest', 'api_key' => ''])->assertSessionHasErrors('ai');
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'altro', 'model' => 'x', 'api_key' => 'k'])->assertSessionHasErrors('ai');
@@ -96,7 +97,10 @@ it('ogni fornitore parla con la sua API e legge la sua risposta', function (): v
 it('la prova di collegamento dice se la chiave funziona, senza mostrarla', function (): void {
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
 
-    Http::fake(['api.openai.com/*' => Http::sequence()->push(['choices' => [['message' => ['content' => 'ok']]]])->push(['error' => ['message' => 'sk-prova non va']], 401)]);
+    Http::fake([
+        'api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-4o']]]),
+        'api.openai.com/v1/chat/completions' => Http::sequence()->push(['choices' => [['message' => ['content' => 'ok']]]])->push(['error' => ['message' => 'sk-prova non va']], 401),
+    ]);
     $this->actingAs($this->anna)->post('/gestionale/ai/prova')->assertSessionHas('status', 'Collegamento riuscito.');
 
     $status = $this->actingAs($this->anna)->post('/gestionale/ai/prova')->getSession()->get('status');
