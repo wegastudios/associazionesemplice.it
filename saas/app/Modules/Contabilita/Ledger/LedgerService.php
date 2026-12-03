@@ -249,7 +249,7 @@ final readonly class LedgerService implements Ledger
                 if ($entry instanceof Income) {
                     [$method, $lines] = $this->checkIncome($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
-                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'reversal' => false, 'import_id' => $importId], $lines);
+                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'vat_deductible_bp' => null, 'reversal' => false, 'import_id' => $importId], $lines);
                 } else {
                     $method = $this->checkExpense($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
@@ -352,6 +352,9 @@ final readonly class LedgerService implements Ledger
         if ($expense->reverseCharge && ($expense->vatRate !== null || ! $this->fiscal->hasVat())) {
             throw new LedgerError($this->fiscal->hasVat() ? 'Il reverse charge non ha un\'aliquota: scegli o l\'aliquota o il reverse charge.' : 'Senza partita IVA non si può applicare l\'IVA.');
         }
+        if ($expense->vatDeductibleBp !== null && ($expense->vatRate === null || $expense->reversal || $expense->vatDeductibleBp < 0 || $expense->vatDeductibleBp > 10000)) {
+            throw new LedgerError($expense->vatRate === null ? 'La percentuale di IVA detraibile serve solo per una spesa con l\'aliquota.' : 'La percentuale di IVA detraibile deve stare tra 0% e 100%.');
+        }
         $this->assertPerson($expense->personId, $known);
         $this->assertActivity($expense->activityId, $known);
 
@@ -401,6 +404,7 @@ final readonly class LedgerService implements Ledger
             'vat_rate' => $expense->vatRate,
             'vat_cents' => $expense->vatRate === null ? 0 : Vat::split($expense->amountCents, $expense->vatRate, true)['vat'],
             'vat_reverse_charge' => $expense->reverseCharge,
+            'vat_deductible_bp' => $expense->vatRate === null ? null : $expense->vatDeductibleBp,
         ];
     }
 

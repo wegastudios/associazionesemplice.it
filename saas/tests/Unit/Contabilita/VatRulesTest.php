@@ -58,3 +58,11 @@ it('scorporo dell\'IVA da un importo IVA compresa; esente e fuori campo senza IV
         ->and(VatRules::validPeriod('2027-T2', 2027, VatRules::MONTHLY))->toBeFalse()
         ->and(VatRules::validPeriod('2026-05', 2027, VatRules::MONTHLY))->toBeFalse();
 });
+
+it('IVA detraibile: percentuale della spesa promiscua, poi pro-rata dell\'anno, arrotondando al centesimo', function (): void {
+    expect(VatRules::deductible(22000, null, null))->toBe(22000)
+        ->and(VatRules::deductible(22000, 6000, null))->toBe(13200)
+        ->and(VatRules::deductible(22000, 6000, 5000))->toBe(6600)
+        ->and(VatRules::deductible(22000, null, 3333))->toBe(7333)
+        ->and(VatRules::deductible(22000, 0, null))->toBe(0);
+});

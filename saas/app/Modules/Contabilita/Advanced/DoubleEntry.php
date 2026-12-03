@@ -328,11 +328,13 @@ final readonly class DoubleEntry
         foreach ($this->connection()->select(<<<'SQL'
             SELECT t.id, t.tx_date, t.type, t.reversal, t.amount_cents, t.vat_cents, t.vat_rate, o.vat_rate AS original_rate, t.transfer_id,
                    t.description, coalesce(t.document_ref, '') AS ref, a.type AS account_type, a.name AS account_name, t.category_id, c.kind AS category_kind,
-                   EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout') AS payout
+                   EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout') AS payout,
+                   t.vat_deductible_bp, y.prorata_bp
             FROM app.transactions t
             JOIN app.accounts a ON a.org_id = t.org_id AND a.id = t.account_id
             JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             LEFT JOIN app.transactions o ON t.reversal AND o.org_id = t.org_id AND o.id = t.refund_of
+            LEFT JOIN app.vat_years y ON y.org_id = t.org_id AND y.year = extract(year FROM t.tx_date)::int
             WHERE t.fiscal_year = ? AND t.voided_at IS NULL
             ORDER BY t.tx_date, t.created_at, t.id
         SQL, [$year]) as $r) {
@@ -372,9 +374,11 @@ final readonly class DoubleEntry
                 if ((bool) ($r->payout ?? false)) {
                     $lines[] = ['code' => ChartRules::FUNDS, 'debit' => $gross, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
                 } else {
-                    $lines[] = ['code' => $code, 'debit' => $net, 'credit' => 0, 'detail' => $reversal ? 'Storno dell\'entrata' : ''];
-                    if ($vat !== 0) {
-                        $lines[] = ['code' => $reversal ? ChartRules::VAT_DEBT : ChartRules::VAT_CREDIT, 'debit' => $vat, 'credit' => 0, 'detail' => 'IVA'];
+                    // IVA detraibile in parte (spesa promiscua, pro-rata dell'anno): la parte che non si detrae è costo.
+                    $credit = $reversal ? $vat : VatRules::deductible($vat, $n('vat_deductible_bp'), $n('prorata_bp'));
+                    $lines[] = ['code' => $code, 'debit' => $net + $vat - $credit, 'credit' => 0, 'detail' => $reversal ? 'Storno dell\'entrata' : ($credit !== $vat ? 'con l\'IVA non detraibile' : '')];
+                    if ($credit !== 0) {
+                        $lines[] = ['code' => $reversal ? ChartRules::VAT_DEBT : ChartRules::VAT_CREDIT, 'debit' => $credit, 'credit' => 0, 'detail' => 'IVA'];
                     }
                 }
                 $lines[] = ['code' => $fin, 'debit' => 0, 'credit' => $gross, 'detail' => $account];

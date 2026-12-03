@@ -58,6 +58,7 @@ final readonly class VatRegistersController
             'year' => $year,
             'regime' => $y['regime'],
             'opening' => Money::plain($y['opening']),
+            'prorata' => $y['prorata'] === null ? '' : self::percent($y['prorata']),
             'regimes' => VatRules::regimeLabels(),
             'locked' => array_filter($rows, static fn (array $r): bool => $r['status'] === VatRegisters::CLOSED) !== [],
             'rows' => array_map(fn (array $r): array => $this->row($r), $rows),
@@ -87,6 +88,25 @@ final readonly class VatRegistersController
         return $this->attempt(fn () => $this->vat->saveYear($year, $regime, $opening), 'Impostazioni dell\'anno salvate.');
     }
 
+    /** Il pro-rata dell'anno, in percentuale («60» o «60,5»); vuoto = nessun pro-rata. */
+    public function prorata(Request $request, int $year): RedirectResponse
+    {
+        $data = Input::of($request->validate(['prorata' => ['nullable', 'string', 'max:8']]));
+        $raw = trim(str_replace('%', '', Input::optionalString($data, 'prorata') ?? ''));
+        $bp = $raw === '' ? null : Money::parse($raw);
+        if ($raw !== '' && $bp === null) {
+            return back()->with('error', 'Pro-rata non valido.');
+        }
+
+        return $this->attempt(fn () => $this->vat->saveProrata($year, $bp), $bp === null ? 'Pro-rata tolto.' : 'Pro-rata salvato.');
+    }
+
+    /** Una percentuale in centesimi di punto come «60,5%». */
+    private static function percent(int $bp): string
+    {
+        return rtrim(rtrim(number_format($bp / 100, 2, ',', ''), '0'), ',').'%';
+    }
+
     /**
      * @param  list<Line>  $lines
      * @return array{lines: list<array<string, string|bool|null>>, summary: list<array<string, string>>}
@@ -95,7 +115,7 @@ final readonly class VatRegistersController
     {
         $summary = [];
         foreach (VatRegisters::byRate($lines) as $s) {
-            $summary[] = ['rate' => self::rate($s['rate']), 'taxable' => Money::format($s['taxable']), 'vat' => Money::format($s['vat']), 'total' => Money::format($s['total'])];
+            $summary[] = ['rate' => self::rate($s['rate']), 'taxable' => Money::format($s['taxable']), 'vat' => Money::format($s['vat']), 'deductible' => Money::format($s['deductible']), 'total' => Money::format($s['total'])];
         }
 
         return ['lines' => self::lines($lines), 'summary' => $summary];
@@ -110,7 +130,8 @@ final readonly class VatRegistersController
         $out = [];
         foreach ($lines as $l) {
             $out[] = ['id' => $l['id'], 'date' => self::d($l['date']), 'ref' => $l['ref'], 'description' => $l['description'], 'rate' => self::rate($l['rate']),
-                'taxable' => Money::format($l['taxable']), 'vat' => Money::format($l['vat']), 'total' => Money::format($l['total']), 'credit_note' => $l['credit_note']];
+                'taxable' => Money::format($l['taxable']), 'vat' => Money::format($l['vat']), 'deductible' => Money::format($l['deductible']), 'partial' => $l['deductible'] !== $l['vat'],
+                'total' => Money::format($l['total']), 'credit_note' => $l['credit_note']];
         }
 
         return $out;
@@ -162,9 +183,12 @@ final readonly class VatRegistersController
         }
         $key = self::EXPORTS[$what] ?? 'sales';
         $lines = $this->vat->registers($from, $to)[$key];
-        $out = array_map(static fn (array $l): array => [self::d($l['date']), $l['ref'], $l['description'], self::rate($l['rate']), Money::plain($l['taxable']), Money::plain($l['vat']), Money::plain($l['total'])], $lines);
+        $purchases = $key === 'purchases';
+        $out = array_map(static fn (array $l): array => [self::d($l['date']), $l['ref'], $l['description'], self::rate($l['rate']), Money::plain($l['taxable']), Money::plain($l['vat']),
+            ...($purchases ? [Money::plain($l['deductible'])] : []), Money::plain($l['total'])], $lines);
+        $head = ['Data', 'Documento', 'Descrizione', 'Aliquota', 'Imponibile', 'IVA', ...($purchases ? ['IVA detraibile'] : []), 'Totale'];
 
-        return self::csv(Csv::build(['Data', 'Documento', 'Descrizione', 'Aliquota', 'Imponibile', 'IVA', 'Totale'], $out), 'registro-iva-'.$name.'.csv');
+        return self::csv(Csv::build($head, $out), 'registro-iva-'.$name.'.csv');
     }
 
     /**

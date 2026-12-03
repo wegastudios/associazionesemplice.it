@@ -62,7 +62,43 @@ it('registri dalla prima nota: vendite, corrispettivi per giorno, acquisti e rev
         $feb = $vat->registers('2027-02-01', '2027-02-28');
         expect($feb['fees'][0])->toMatchArray(['rate' => 10, 'taxable' => -5000, 'vat' => -500, 'total' => -5500])
             ->and($feb['purchases'])->toHaveCount(1)
-            ->and(VatRegisters::byRate($jan['sales']))->toBe([['rate' => 22, 'taxable' => 1000000, 'vat' => 220000, 'total' => 1220000]]);
+            ->and(VatRegisters::byRate($jan['sales']))->toBe([['rate' => 22, 'taxable' => 1000000, 'vat' => 220000, 'deductible' => 220000, 'total' => 1220000]]);
+    });
+});
+
+it('IVA detraibile in parte: percentuale della spesa promiscua, pro-rata dell\'anno, parte non detraibile a costo in partita doppia', function (): void {
+    config(['saas.double_entry.enabled' => true]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(OrgSettings::class)->set('ente.vat', '12345678903');
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $cost = Category::query()->where('kind', CategoryKind::GeneralCost)->sole()->id;
+        $ledger = app(Ledger::class);
+        // 1.220 € al 22%: IVA 220 €, detraibile al 60% = 132 €.
+        $tx = $ledger->recordExpense(new Expense('2027-01-20', $cash, $cost, 122000, description: 'Furgone usato anche per i corsi', vatRate: 22, vatDeductibleBp: 6000));
+        $vat = app(VatRegisters::class);
+
+        expect(fn () => $ledger->recordExpense(new Expense('2027-01-21', $cash, $cost, 10000, vatDeductibleBp: 5000)))->toThrow(LedgerError::class, 'solo per una spesa con l\'aliquota')
+            ->and(fn () => $ledger->recordExpense(new Expense('2027-01-21', $cash, $cost, 10000, vatRate: 22, vatDeductibleBp: 12000)))->toThrow(LedgerError::class, 'tra 0% e 100%');
+
+        $jan = $vat->registers('2027-01-01', '2027-01-31');
+        expect($jan['purchases'][0])->toMatchArray(['vat' => 22000, 'deductible' => 13200])
+            ->and(VatRegisters::totals($jan)['purchases'])->toBe(13200);
+
+        // Pro-rata dell'anno al 50%: 132 € → 66 €.
+        $vat->saveProrata(2027, 5000);
+        expect($vat->year(2027)['prorata'])->toBe(5000)
+            ->and(VatRegisters::totals($vat->registers('2027-01-01', '2027-01-31'))['purchases'])->toBe(6600)
+            ->and(fn () => $vat->saveProrata(2027, 10001))->toThrow(LedgerError::class, 'tra 0% e 100%');
+
+        $entry = array_values(array_filter(app(App\Modules\Contabilita\Advanced\DoubleEntry::class)->journal(2027), static fn (array $e): bool => $e['id'] === $tx))[0];
+        $debits = array_sum(array_column($entry['lines'], 'debit'));
+        $vatLine = array_values(array_filter($entry['lines'], static fn (array $l): bool => $l['detail'] === 'IVA'))[0];
+        expect($vatLine['debit'])->toBe(6600)
+            ->and($entry['lines'][0]['debit'])->toBe(122000 - 6600)
+            ->and($debits)->toBe(array_sum(array_column($entry['lines'], 'credit')));
+
+        $vat->saveProrata(2027, null);
+        expect($vat->year(2027)['prorata'])->toBeNull();
     });
 });
 
@@ -151,6 +187,9 @@ it('le pagine: spente 404; accese mostrano liquidazioni e registri, chiudono e s
     $this->actingAs($op)->post('/gestionale/registri-iva/2027/2027-01/chiudi')->assertRedirect()->assertSessionHas('success', 'Liquidazione chiusa.');
     $this->actingAs($op)->put('/gestionale/registri-iva/2027/2027-01/versamento', ['paid_on' => '2027-02-16'])->assertSessionHas('success', 'Versamento registrato.');
     $this->actingAs($op)->put('/gestionale/registri-iva/2027', ['regime' => 'quarterly', 'opening' => ''])->assertSessionHas('error');
+    $this->actingAs($op)->put('/gestionale/registri-iva/2027/pro-rata', ['prorata' => '62,5'])->assertSessionHas('success', 'Pro-rata salvato.');
+    $this->actingAs($op)->put('/gestionale/registri-iva/2027/pro-rata', ['prorata' => 'tanto'])->assertSessionHas('error');
+    $this->actingAs($op)->put('/gestionale/registri-iva/2027/pro-rata', ['prorata' => ''])->assertSessionHas('success', 'Pro-rata tolto.');
 
     $csv = (string) $this->actingAs($op)->get('/gestionale/registri-iva/2027/esporta/liquidazioni')->assertOk()->getContent();
     expect($csv)->toContain('Periodo;Stato')->toContain('"Gennaio 2027";chiusa;2200,00;10,00;1100,00');

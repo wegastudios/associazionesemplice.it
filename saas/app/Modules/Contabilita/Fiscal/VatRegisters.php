@@ -25,8 +25,10 @@ use Illuminate\Support\Str;
  * - vendite (DPR 633/72 art. 23): gli incassi delle fatture registrate dalla Fatturazione (riferimento «FE n. …») e le
  *   loro note di credito (storni con lo stesso riferimento);
  * - corrispettivi (art. 24): gli altri incassi con l'aliquota, sommati per giorno e aliquota, meno i loro storni;
- * - acquisti (art. 25): le spese con l'aliquota. Si contano tutte detraibili: le spese dell'attività istituzionale si
- *   registrano senza aliquota (art. 19-ter). Il reverse charge si elenca a parte: la prima nota non ha la sua IVA.
+ * - acquisti (art. 25): le spese con l'aliquota. Le spese dell'attività istituzionale si registrano senza aliquota
+ *   (art. 19-ter); quelle in uso promiscuo hanno la percentuale detraibile, e l'anno può avere il pro-rata (vedi
+ *   {@see VatRules::deductible}): in liquidazione conta l'IVA detraibile. Il reverse charge si elenca a parte: la prima
+ *   nota non ha la sua IVA.
  * Uno storno senza aliquota prende quella dell'incasso che restituisce.
  *
  * Nessun invio all'Agenzia: stampa e CSV per il commercialista. La liquidazione chiusa si salva com'era.
@@ -34,7 +36,7 @@ use Illuminate\Support\Str;
  * @phpstan-import-type Period from VatRules
  * @phpstan-import-type Settlement from VatRules
  *
- * @phpstan-type Line array{id: string, date: string, ref: string, description: string, rate: int|null, taxable: int, vat: int, total: int, credit_note: bool}
+ * @phpstan-type Line array{id: string, date: string, ref: string, description: string, rate: int|null, taxable: int, vat: int, deductible: int, total: int, credit_note: bool}
  * @phpstan-type Registers array{sales: list<Line>, fees: list<Line>, purchases: list<Line>, reverse_charge: list<Line>}
  * @phpstan-type Totals array{sales: int, fees: int, purchases: int}
  * @phpstan-type Row array{period: Period, status: string, totals: Totals, settlement: Settlement|null, paid_on: string|null, changed: bool, closed_at: string|null}
@@ -84,10 +86,11 @@ final readonly class VatRegisters
         $fees = [];
         foreach ($this->connection()->select(<<<'SQL'
             SELECT t.id, t.tx_date, t.type, t.reversal, t.amount_cents, t.vat_cents, t.vat_rate, o.vat_rate AS original_rate,
-                   t.vat_reverse_charge, coalesce(t.document_ref, '') AS ref, t.description, c.name AS category
+                   t.vat_reverse_charge, t.vat_deductible_bp, y.prorata_bp, coalesce(t.document_ref, '') AS ref, t.description, c.name AS category
             FROM app.transactions t
             JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             LEFT JOIN app.transactions o ON t.reversal AND o.org_id = t.org_id AND o.id = t.refund_of
+            LEFT JOIN app.vat_years y ON y.org_id = t.org_id AND y.year = extract(year FROM t.tx_date)::int
             WHERE t.voided_at IS NULL AND t.type IN ('income', 'expense') AND t.tx_date BETWEEN ?::date AND ?::date
               AND (t.vat_rate IS NOT NULL OR t.vat_reverse_charge OR (t.reversal AND o.vat_rate IS NOT NULL))
             ORDER BY t.tx_date, t.created_at, t.id
@@ -104,23 +107,25 @@ final readonly class VatRegisters
             $reversal = (bool) ($r->reversal ?? false);
             $ref = $s('ref');
             $desc = trim($s('description'));
+            $deductible = $s('type') === 'expense' && ! $reversal ? VatRules::deductible($split['vat'], $n('vat_deductible_bp'), $n('prorata_bp')) : $split['vat'];
             $line = ['id' => $s('id'), 'date' => substr($s('tx_date'), 0, 10), 'ref' => $ref, 'description' => $desc === '' ? $s('category') : $desc,
-                'rate' => $rate, 'taxable' => $split['taxable'], 'vat' => $split['vat'], 'total' => $gross, 'credit_note' => $reversal];
+                'rate' => $rate, 'taxable' => $split['taxable'], 'vat' => $split['vat'], 'deductible' => $deductible, 'total' => $gross, 'credit_note' => $reversal];
             if ($reversal) {
-                $line = ['taxable' => -$line['taxable'], 'vat' => -$line['vat'], 'total' => -$line['total']] + $line;
+                $line = ['taxable' => -$line['taxable'], 'vat' => -$line['vat'], 'deductible' => -$line['deductible'], 'total' => -$line['total']] + $line;
             }
             if ($s('type') === 'income' || $reversal) {
                 if (str_starts_with($ref, self::FE_PREFIX)) {
                     $out['sales'][] = $line;
                 } else {
                     $key = $line['date'].'|'.($rate ?? '');
-                    $fees[$key] ??= ['id' => $key, 'date' => $line['date'], 'ref' => '', 'description' => 'Corrispettivi del giorno', 'rate' => $rate, 'taxable' => 0, 'vat' => 0, 'total' => 0, 'credit_note' => false];
+                    $fees[$key] ??= ['id' => $key, 'date' => $line['date'], 'ref' => '', 'description' => 'Corrispettivi del giorno', 'rate' => $rate, 'taxable' => 0, 'vat' => 0, 'deductible' => 0, 'total' => 0, 'credit_note' => false];
                     $fees[$key]['taxable'] += $line['taxable'];
                     $fees[$key]['vat'] += $line['vat'];
+                    $fees[$key]['deductible'] += $line['deductible'];
                     $fees[$key]['total'] += $line['total'];
                 }
             } elseif ((bool) ($r->vat_reverse_charge ?? false)) {
-                $out['reverse_charge'][] = ['rate' => null, 'taxable' => $gross, 'vat' => 0] + $line;
+                $out['reverse_charge'][] = ['rate' => null, 'taxable' => $gross, 'vat' => 0, 'deductible' => 0] + $line;
             } else {
                 $out['purchases'][] = $line;
             }
@@ -134,16 +139,17 @@ final readonly class VatRegisters
      * Riepilogo per aliquota di un registro.
      *
      * @param  list<Line>  $lines
-     * @return list<array{rate: int|null, taxable: int, vat: int, total: int}>
+     * @return list<array{rate: int|null, taxable: int, vat: int, deductible: int, total: int}>
      */
     public static function byRate(array $lines): array
     {
         $out = [];
         foreach ($lines as $l) {
             $k = $l['rate'] ?? -1;
-            $out[$k] ??= ['rate' => $l['rate'], 'taxable' => 0, 'vat' => 0, 'total' => 0];
+            $out[$k] ??= ['rate' => $l['rate'], 'taxable' => 0, 'vat' => 0, 'deductible' => 0, 'total' => 0];
             $out[$k]['taxable'] += $l['taxable'];
             $out[$k]['vat'] += $l['vat'];
+            $out[$k]['deductible'] += $l['deductible'];
             $out[$k]['total'] += $l['total'];
         }
         krsort($out);
@@ -162,7 +168,8 @@ final readonly class VatRegisters
         $out = ['sales' => 0, 'fees' => 0, 'purchases' => 0];
         foreach (array_keys($out) as $k) {
             foreach ($r[$k] as $l) {
-                $out[$k] += $l['vat'];
+                // Degli acquisti conta la parte detraibile (spesa promiscua e pro-rata dell'anno).
+                $out[$k] += $k === 'purchases' ? $l['deductible'] : $l['vat'];
             }
         }
 
@@ -171,9 +178,9 @@ final readonly class VatRegisters
 
     /**
      * Periodicità e credito di partenza dell'anno. Senza impostazione: mensile, e il credito (o il debito rinviato) che
-     * l'ultima liquidazione chiusa dell'anno prima passa a questo.
+     * l'ultima liquidazione chiusa dell'anno prima passa a questo. Il pro-rata vuoto vuol dire nessun pro-rata.
      *
-     * @return array{regime: string, opening: int, saved: bool}
+     * @return array{regime: string, opening: int, prorata: int|null, saved: bool}
      */
     public function year(int $year): array
     {
@@ -181,11 +188,32 @@ final readonly class VatRegisters
         if (is_object($r)) {
             $regime = is_string($r->regime ?? null) && VatRules::isRegime($r->regime) ? $r->regime : VatRules::MONTHLY;
 
-            return ['regime' => $regime, 'opening' => is_numeric($r->opening_credit_cents ?? null) ? (int) $r->opening_credit_cents : 0, 'saved' => true];
+            return ['regime' => $regime, 'opening' => is_numeric($r->opening_credit_cents ?? null) ? (int) $r->opening_credit_cents : 0,
+                'prorata' => is_numeric($r->prorata_bp ?? null) ? (int) $r->prorata_bp : null, 'saved' => true];
         }
         $prev = $this->connection()->table('app.vat_settlements')->where('year', $year - 1)->orderByDesc('period_to')->value('carried_out');
 
-        return ['regime' => VatRules::MONTHLY, 'opening' => is_numeric($prev) ? (int) $prev : 0, 'saved' => false];
+        return ['regime' => VatRules::MONTHLY, 'opening' => is_numeric($prev) ? (int) $prev : 0, 'prorata' => null, 'saved' => false];
+    }
+
+    /**
+     * Il pro-rata dell'anno (art. 19 c. 5 e 19-bis DPR 633/72), scritto come lo dà il commercialista; vuoto = nessuno.
+     * Si può cambiare anche con liquidazioni chiuse: quelle restano com'erano e si segnalano come cambiate, perché la
+     * percentuale definitiva si conosce a fine anno e la rettifica la fa il commercialista. DA FAR CONTROLLARE AI CONSULENTI.
+     *
+     * @throws LedgerError
+     */
+    public function saveProrata(int $year, ?int $bp): void
+    {
+        if ($bp !== null && ($bp < 0 || $bp > 10000)) {
+            throw new LedgerError('Il pro-rata deve stare tra 0% e 100%.');
+        }
+        $y = $this->year($year);
+        $this->connection()->table('app.vat_years')->upsert(
+            [['org_id' => $this->context->require()->id, 'year' => $year, 'regime' => $y['regime'], 'opening_credit_cents' => max(0, $y['opening']), 'prorata_bp' => $bp, 'updated_at' => now()]],
+            ['org_id', 'year'], ['prorata_bp', 'updated_at'],
+        );
+        $this->audit->record('vat.prorata_saved', 'app.vat_years', null, ['year' => $year, 'bp' => $bp]);
     }
 
     /**

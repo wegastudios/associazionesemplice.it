@@ -199,6 +199,8 @@ final readonly class LedgerController
             'description' => ['nullable', 'string', 'max:255'],
             'document_ref' => ['nullable', 'string', 'max:80'],
             'vat_rate' => ['nullable'],
+            // Spesa in uso promiscuo: percentuale dell'IVA detraibile («60» o «60,5»); vuota = tutta detraibile.
+            'vat_deductible' => ['nullable', 'string', 'max:8'],
             'activity_id' => ['nullable', 'uuid'],
             'submission' => ['nullable', 'uuid'],
             // Spese ai fondi (E9b): attribuzione automatica, oppure chi ha anticipato la spesa e il fondo da coprire.
@@ -219,6 +221,11 @@ final readonly class LedgerController
             $method = Input::optionalString($data, 'method');
             $reverse = Input::raw($data, 'vat_rate') === 'reverse_charge';
             $rate = Vat::cleanRate(Input::raw($data, 'vat_rate'));
+            $deductible = trim(str_replace('%', '', Input::optionalString($data, 'vat_deductible') ?? ''));
+            $deductibleBp = $deductible === '' || $rate === null ? null : Money::parse($deductible);
+            if ($deductible !== '' && $rate !== null && $deductibleBp === null) {
+                throw ValidationException::withMessages(['vat_deductible' => 'Percentuale di IVA detraibile non valida.']);
+            }
             $expense = new Expense(
                 Input::string($data, 'date'),
                 Input::string($data, 'account_id'),
@@ -231,6 +238,7 @@ final readonly class LedgerController
                 $rate,
                 Input::optionalString($data, 'activity_id'),
                 $reverse,
+                vatDeductibleBp: $deductibleBp,
             );
             // La scelta del fondo si applica prima dei documenti: «Nessun fondo» o un fondo scelto a mano non si riattribuiscono.
             $result = $this->attachments->record(function () use ($expense, $watch, $choice): string {
