@@ -41,6 +41,7 @@ function demoExemptions(): array
         'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
+        'gestionale/sport/lavoro/rapporti', 'gestionale/sport/lavoro/rapporti/{contract}/togli', 'gestionale/sport/lavoro/rapporti/{contract}/comunicazione', 'gestionale/sport/lavoro/compensi', 'gestionale/sport/lavoro/compensi/{payment}/togli', 'gestionale/sport/lavoro/altri-compensi',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
         'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',
         // Registri e liquidazione IVA (add-on Fiscale): non sono tra i percorsi aperti della demo.
