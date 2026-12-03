@@ -38,7 +38,7 @@ final readonly class SiteReportController
             abort(404);
         }
         $request->validate(['note' => ['required', 'string', 'min:10', 'max:1000'], 'pagina' => ['nullable', 'string', 'max:200'], 'website' => ['nullable', 'string', 'max:0']]);
-        $note = trim((string) $request->input('note'));
+        $note = trim($request->string('note')->toString());
         $conn = $this->db->connection('pgsql');
         $open = $conn->table('core.site_reports')->where('site_id', $row['site_id'])->whereNull('handled_at')->count();
         if ($open < self::MAX_OPEN) {
@@ -72,7 +72,7 @@ final readonly class SiteReportController
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $body = $done !== ''
             ? '<p>'.$e($done).'</p>'
-            : '<form method="post" action="/segnala/'.$e($site).'"><input type="hidden" name="_token" value="'.$e((string) csrf_token()).'"><input type="hidden" name="pagina" value="'.$e($path).'">'
+            : '<form method="post" action="/segnala/'.$e($site).'"><input type="hidden" name="_token" value="'.$e(csrf_token() ?? '').'"><input type="hidden" name="pagina" value="'.$e($path).'">'
                 .'<p><label for="note">Cosa non va in questo sito? (da 10 a 1000 caratteri)</label></p>'
                 .'<p><textarea id="note" name="note" rows="6" cols="60" maxlength="1000" required></textarea></p>'
                 .'<p style="display:none"><label>Non compilare <input name="website" tabindex="-1" autocomplete="off"></label></p>'
