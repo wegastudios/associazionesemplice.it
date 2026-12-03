@@ -131,13 +131,13 @@ final class AttestatoRules
     public static function courseMinutes(array $lessons, array $exceptions, string $date): ?int
     {
         foreach ($exceptions as $e) {
-            if (($e['action'] ?? '') === 'move' && (string) ($e['new_date'] ?? '') === $date) {
+            if (($e['action'] ?? '') === 'move' && self::text($e['new_date'] ?? null) === $date) {
                 $moved = self::minutesBetween(self::str($e['new_start'] ?? null), self::str($e['new_end'] ?? null));
                 if ($moved !== null) {
                     return $moved;
                 }
 
-                return self::scheduledMinutes($lessons, (string) ($e['lesson_date'] ?? '')); // spostata senza orario nuovo: vale quello della lezione di partenza
+                return self::scheduledMinutes($lessons, self::text($e['lesson_date'] ?? null)); // spostata senza orario nuovo: vale quello della lezione di partenza
             }
         }
 
@@ -159,11 +159,11 @@ final class AttestatoRules
         $total = null;
         foreach ($lessons as $s) {
             if (($s['type'] ?? '') === 'single') {
-                $on = (string) ($s['date'] ?? '') === $date;
+                $on = self::text($s['date'] ?? null) === $date;
             } else {
                 $from = self::str($s['from'] ?? null);
                 $until = self::str($s['until'] ?? null);
-                $on = (int) ($s['day'] ?? 0) === $dow && ($from === null || $from === '' || $from <= $date) && ($until === null || $until === '' || $until >= $date);
+                $on = self::num($s['day'] ?? null) === $dow && ($from === null || $from === '' || $from <= $date) && ($until === null || $until === '' || $until >= $date);
             }
             if (! $on) {
                 continue;
@@ -175,6 +175,18 @@ final class AttestatoRules
         }
 
         return $total;
+    }
+
+    /** Testo di un valore qualunque (testo o numero), vuoto altrimenti. */
+    private static function text(mixed $v): string
+    {
+        return is_string($v) || is_int($v) || is_float($v) ? (string) $v : '';
+    }
+
+    /** Numero intero di un valore qualunque, 0 se non è un numero. */
+    private static function num(mixed $v): int
+    {
+        return is_int($v) || is_float($v) || (is_string($v) && is_numeric($v)) ? (int) $v : 0;
     }
 
     private static function str(mixed $v): ?string
@@ -373,8 +385,8 @@ final class AttestatoRules
         if ($minutes === null) {
             $template = self::withoutHours($template);
         }
-        $s = static fn (string $k): string => is_string($v[$k] ?? null) || is_numeric($v[$k] ?? null) ? (string) $v[$k] : '';
-        $n = static fn (string $k): string => (string) (is_numeric($v[$k] ?? null) ? (int) $v[$k] : 0);
+        $s = static fn (string $k): string => self::text($v[$k] ?? null);
+        $n = static fn (string $k): string => (string) self::num($v[$k] ?? null);
 
         return strtr($template, [
             '{nome}' => $s('nome'), '{cognome}' => $s('cognome'), '{attivita}' => $s('attivita'),
