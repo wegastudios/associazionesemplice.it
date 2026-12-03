@@ -13,6 +13,7 @@ use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteVersion;
+use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Response;
@@ -44,6 +45,7 @@ final readonly class PublicSiteController
         private SiteEditor $editor,
         private SiteModeration $moderation,
         private AddOns $addOns,
+        private SiteAssets $assets,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -64,6 +66,9 @@ final readonly class PublicSiteController
         if (! $this->addOns->enabled(Feature::Site, $orgId) || ! $this->entitlements->for($orgId)->has(Package::Site)) {
             abort(404);
         }
+        if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
+            return $this->media($siteId, $orgId, $m[1]);
+        }
         $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, self::baseUrl($site)));
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
@@ -76,6 +81,27 @@ final readonly class PublicSiteController
             'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
             ...self::SECURITY,
         ]);
+    }
+
+    /** Un'immagine del sito in linea: letta e decifrata qui, con cache lunga (l'identificativo non cambia mai contenuto). */
+    private function media(string $siteId, string $orgId, string $assetId): Response
+    {
+        $found = $this->context->run($orgId, fn (): ?array => $this->loadMedia($siteId, $assetId));
+        if ($found === null) {
+            abort(404);
+        }
+
+        return new Response($found['bytes'], 200, ['Content-Type' => $found['mime'], 'Cache-Control' => 'public, max-age=86400', ...self::SECURITY]);
+    }
+
+    /** @return array{bytes: string, mime: string}|null */
+    private function loadMedia(string $siteId, string $assetId): ?array
+    {
+        $site = Site::query()->find($siteId);
+        $asset = $site !== null && $site->status === 'published' ? $this->assets->find($site, $assetId) : null;
+        $bytes = $asset !== null ? $this->assets->bytes($asset) : null;
+
+        return $asset !== null && $bytes !== null ? ['bytes' => $bytes, 'mime' => $asset->mime] : null;
     }
 
     /** L'indirizzo pubblico del sito, per sitemap e canonical. */
