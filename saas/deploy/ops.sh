@@ -1218,6 +1218,30 @@ case "$ACTION" in
     echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
     echo "$ACTION: eseguita."
     ;;
+  accendi-sito-prova|spegni-sito-prova)
+    # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso
+    # SOLO per l'associazione di prova «PROVA – non cliente» (sito pilota); SAAS_SITE globale resta spento e non si tocca.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-sito-prova ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione site $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_SITE (globale): $(onoff "$(get SAAS_SITE)")"
+    echo "$ACTION: eseguita."
+    ;;
+  gd-webp)
+    # Sola lettura: PHP ha GD con WebP (immagini del Sito)? Prova a creare e leggere un'immagine WebP in memoria.
+    "$PHP" -r '
+      echo "GD: ", extension_loaded("gd") ? "sì" : "NO", PHP_EOL;
+      if (! function_exists("gd_info")) { exit(0); }
+      $i = gd_info();
+      echo "versione GD: ", $i["GD Version"] ?? "?", PHP_EOL;
+      echo "WebP: ", ! empty($i["WebP Support"]) ? "sì" : "NO", "; JPEG: ", ! empty($i["JPEG Support"]) ? "sì" : "NO", "; PNG: ", ! empty($i["PNG Support"]) ? "sì" : "NO", "; AVIF: ", ! empty($i["AVIF Support"]) ? "sì" : "no", PHP_EOL;
+      if (function_exists("imagewebp")) {
+        $im = imagecreatetruecolor(8, 8); ob_start(); $ok = imagewebp($im, null, 80); $b = (string) ob_get_clean();
+        $back = $b !== "" && function_exists("imagecreatefromstring") ? @imagecreatefromstring($b) : false;
+        echo "prova WebP (scrittura e lettura): ", $ok && $back !== false ? "riuscita" : "NON riuscita", PHP_EOL;
+      }
+    '
+    ;;
   versione-openssl)
     # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
     # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
