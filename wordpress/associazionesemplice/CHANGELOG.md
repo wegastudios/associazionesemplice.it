@@ -2,6 +2,10 @@
 
 Qui trovi, versione per versione, cosa cambia. Testi semplici, pensati per chi usa il programma ogni giorno.
 
+## 1.3.47 – 2026-12-03
+- Nuovo: nel riepilogo di corsi ed eventi, sotto «Ancora da incassare», si apre l'elenco di chi deve ancora pagare, con i mesi o le date e l'importo di ciascuno.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
+
 ## 1.3.46 – 2026-12-01
 - Nuovo: un conto sotto zero non blocca più nulla: dopo il salvataggio compare un avviso con l'importo e in Bacheca resta una voce finché il conto non torna a zero o sopra.
 Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
