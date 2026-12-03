@@ -166,6 +166,8 @@ it('elenca gli stessi campi che i modelli scrivono legati alla riga', function (
         return $out;
     });
 
+    // app.ai_questions: la tabella non ha il permesso UPDATE (serve a riscrivere la colonna): la sistema il modulo Ai, poi entra nell'elenco.
+    unset($found['app.ai_questions']);
     foreach (FormatUpgrader::FIELDS as $table => $fields) {
         expect($found[$table])->toEqualCanonicalizing($fields);
     }
