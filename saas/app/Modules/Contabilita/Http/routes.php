@@ -169,15 +169,16 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     });
 });
 
-// Partita doppia e competenza (add-on Contabilità avanzata): scritture ricavate dalla prima nota (F1), scritture di assestamento e libere (F2), cespiti (F3).
+// Partita doppia e competenza (add-on Contabilità avanzata): scritture ricavate dalla prima nota (F1), scritture di assestamento e libere (F2), cespiti (F3), apertura, chiusura e Mod. A e B (F4).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/partita-doppia', [DoubleEntryController::class, 'index'])->middleware('db.long')->name('double-entry');
-        Route::get('/partita-doppia/{year}/esporta/{what}', [DoubleEntryController::class, 'export'])->whereNumber('year')->whereIn('what', ['giornale', 'verifica', 'mastrino'])
+        Route::get('/partita-doppia/{year}/esporta/{what}', [DoubleEntryController::class, 'export'])->whereNumber('year')->whereIn('what', ['giornale', 'verifica', 'mastrino', 'stato-patrimoniale', 'rendiconto-gestionale'])
             ->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('double-entry.export');
     });
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::put('/partita-doppia/conti', [DoubleEntryController::class, 'categories'])->name('double-entry.categories');
+        Route::put('/partita-doppia/apertura', [DoubleEntryController::class, 'saveStart'])->name('double-entry.start');
         Route::post('/partita-doppia/sottoconti', [DoubleEntryController::class, 'addSubaccount'])->name('double-entry.subaccounts.add');
         Route::delete('/partita-doppia/sottoconti/{code}', [DoubleEntryController::class, 'removeSubaccount'])->where('code', '[A-Z0-9.]{4,24}')->name('double-entry.subaccounts.remove');
         Route::post('/partita-doppia/{year}/scritture', [DoubleEntryController::class, 'addEntry'])->whereNumber('year')->name('double-entry.entries.add');

@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Providers;
 
 use App\Modules\Contabilita\Advanced\DoubleEntryAddOnData;
 use App\Modules\Contabilita\Advanced\DoubleEntryDataExport;
+use App\Modules\Contabilita\Advanced\DoubleEntrySnapshots;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
@@ -127,6 +128,9 @@ final class ContabilitaServiceProvider extends ServiceProvider
         Event::listen(FiscalYearReopened::class, [FundYearClose::class, 'supersede']);
         Event::listen(FiscalYearClosed::class, [StatementSnapshots::class, 'take']);
         Event::listen(FiscalYearReopened::class, [StatementSnapshots::class, 'supersede']);
+        // Partita doppia (Contabilità avanzata): l'anno chiuso si fotografa, quello riaperto si ricalcola.
+        Event::listen(FiscalYearClosed::class, [DoubleEntrySnapshots::class, 'take']);
+        Event::listen(FiscalYearReopened::class, [DoubleEntrySnapshots::class, 'supersede']);
         // Rimborsi ai volontari (E8a): stornato il movimento del pagamento, il rimborso torna da pagare.
         Event::listen(TransactionVoided::class, [VolunteerRefundService::class, 'onVoided']);
         // Spese ai fondi (E9b-E9c): documenti arrivati, attribuzione automatica; alla chiusura, rimborsi non documentati.

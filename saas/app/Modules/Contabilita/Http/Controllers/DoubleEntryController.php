@@ -7,7 +7,9 @@ namespace App\Modules\Contabilita\Http\Controllers;
 use App\Modules\Contabilita\Advanced\AssetRegister;
 use App\Modules\Contabilita\Advanced\DoubleEntry;
 use App\Modules\Contabilita\Advanced\DoubleEntryCsv;
+use App\Modules\Contabilita\Advanced\FinancialStatements;
 use App\Modules\Contabilita\Advanced\ManualEntries;
+use App\Modules\Contabilita\Advanced\StartBalances;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\AssetRules;
@@ -29,11 +31,17 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 final readonly class DoubleEntryController
 {
-    public function __construct(private DoubleEntry $ledger, private ManualEntries $manual, private AssetRegister $assets) {}
+    public function __construct(
+        private DoubleEntry $ledger,
+        private ManualEntries $manual,
+        private AssetRegister $assets,
+        private StartBalances $start,
+        private FinancialStatements $statements,
+    ) {}
 
     public function index(Request $request): Response
     {
-        $years = array_column($this->ledger->years(), 'year');
+        $years = array_column($this->ledger->bookYears(), 'year');
         $asked = $request->query('anno');
         $year = is_numeric($asked) && in_array((int) $asked, $years, true) ? (int) $asked : ($years[0] ?? null);
         $month = $request->query('mese');
@@ -92,8 +100,91 @@ final readonly class DoubleEntryController
             ], $this->assets->register($year)),
             'linkable' => $year === null ? [] : array_map(static fn (array $t): array => ['id' => $t['id'], 'label' => self::d($t['date']).' · '.($t['description'] !== '' ? $t['description'] : 'Spesa').' · '.Money::format($t['net'])],
                 $this->assets->linkable($year)),
+            'startYear' => $this->ledger->startYear(),
+            'startEditable' => $this->start->editable(),
+            'allYears' => array_column($this->ledger->years(), 'year'),
+            'startLines' => array_map(static fn (array $l): array => ['code' => $l['code'], 'debit' => $l['debit'] === 0 ? '' : Money::plain($l['debit']),
+                'credit' => $l['credit'] === 0 ? '' : Money::plain($l['credit']), 'detail' => $l['detail']], $this->ledger->startLines()),
+            'balanceSheet' => $year === null ? null : self::sheet($this->statements->balanceSheet($year)),
+            'operating' => $year === null ? null : self::operating($this->statements->operatingStatement($year)),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
         ]);
+    }
+
+    /** Primo anno della partita doppia e stato patrimoniale di partenza. */
+    public function saveStart(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'lines' => ['present', 'array', 'max:'.StartBalances::MAX_LINES],
+            'lines.*.code' => ['nullable', 'string', 'max:24'],
+            'lines.*.debit' => ['nullable', 'string', 'max:20'],
+            'lines.*.credit' => ['nullable', 'string', 'max:20'],
+            'lines.*.detail' => ['nullable', 'string', 'max:120'],
+        ]));
+        $lines = [];
+        foreach (Input::rows($data, 'lines') as $i => $l) {
+            $debit = self::cents($l['debit'] ?? null);
+            $credit = self::cents($l['credit'] ?? null);
+            if ($debit === null || $credit === null) {
+                return back()->with('error', 'Riga '.($i + 1).': importo non valido.');
+            }
+            $lines[] = ['code' => is_string($l['code'] ?? null) ? $l['code'] : '', 'debit' => $debit, 'credit' => $credit, 'detail' => is_string($l['detail'] ?? null) ? $l['detail'] : ''];
+        }
+        $year = is_numeric($data['year'] ?? null) ? (int) $data['year'] : 0;
+
+        return $this->attempt(fn () => $this->start->save($year, $lines), 'Partenza della partita doppia salvata.');
+    }
+
+    /**
+     * @param  array{assets: list<array{key: string, label: string, rows: list<array{code: string, name: string, current: int, previous: int|null}>, current: int, previous: int|null}>, liabilities: list<array{key: string, label: string, rows: list<array{code: string, name: string, current: int, previous: int|null}>, current: int, previous: int|null}>, total_assets: int, total_liabilities: int, previous_assets: int|null, previous_liabilities: int|null, has_previous: bool}  $s
+     * @return array<string, mixed>
+     */
+    private static function sheet(array $s): array
+    {
+        return [
+            'assets' => array_map(self::section(...), $s['assets']), 'liabilities' => array_map(self::section(...), $s['liabilities']),
+            'total_assets' => Money::format($s['total_assets']), 'total_liabilities' => Money::format($s['total_liabilities']),
+            'previous_assets' => self::m($s['previous_assets']), 'previous_liabilities' => self::m($s['previous_liabilities']),
+            'balanced' => $s['total_assets'] === $s['total_liabilities'], 'has_previous' => $s['has_previous'],
+        ];
+    }
+
+    /**
+     * @param  array{key: string, label: string, rows: list<array{code: string, name: string, current: int, previous: int|null}>, current: int, previous: int|null}  $s
+     * @return array<string, mixed>
+     */
+    private static function section(array $s): array
+    {
+        return ['key' => $s['key'], 'label' => $s['label'], 'rows' => array_map(self::row(...), $s['rows']), 'current' => Money::format($s['current']), 'previous' => self::m($s['previous'])];
+    }
+
+    /**
+     * @param  array{code: string, name: string, current: int, previous: int|null}  $r
+     * @return array{code: string, name: string, current: string, previous: string|null}
+     */
+    private static function row(array $r): array
+    {
+        return ['code' => $r['code'], 'name' => $r['name'], 'current' => Money::format($r['current']), 'previous' => self::m($r['previous'])];
+    }
+
+    /**
+     * @param  array{areas: list<array{key: string, label: string, costs: list<array{code: string, name: string, current: int, previous: int|null}>, revenues: list<array{code: string, name: string, current: int, previous: int|null}>, costs_total: int, revenues_total: int, result: int, previous_result: int|null}>, before_taxes: int, taxes: int, result: int, previous_result: int|null, has_previous: bool}  $o
+     * @return array<string, mixed>
+     */
+    private static function operating(array $o): array
+    {
+        return [
+            'areas' => array_map(static fn (array $a): array => ['key' => $a['key'], 'label' => $a['label'], 'costs' => array_map(self::row(...), $a['costs']), 'revenues' => array_map(self::row(...), $a['revenues']),
+                'costs_total' => Money::format($a['costs_total']), 'revenues_total' => Money::format($a['revenues_total']), 'result' => Money::format($a['result']), 'previous_result' => self::m($a['previous_result'])], $o['areas']),
+            'before_taxes' => Money::format($o['before_taxes']), 'taxes' => Money::format($o['taxes']), 'result' => Money::format($o['result']), 'surplus' => $o['result'] >= 0,
+            'previous_result' => self::m($o['previous_result']), 'has_previous' => $o['has_previous'],
+        ];
+    }
+
+    private static function m(?int $cents): ?string
+    {
+        return $cents === null ? null : Money::format($cents);
     }
 
     /** Un bene nuovo del registro dei cespiti: dalla spesa della prima nota, o di prima del gestionale con l'ammortamento già fatto. */
@@ -257,6 +348,12 @@ final readonly class DoubleEntryController
         } elseif ($what === 'verifica') {
             $csv = DoubleEntryCsv::trialBalance($this->ledger->trialBalance($year, $journal));
             $file = 'bilancio-di-verifica-'.$year;
+        } elseif ($what === 'stato-patrimoniale') {
+            $csv = DoubleEntryCsv::balanceSheet($this->statements->balanceSheet($year), $year);
+            $file = 'stato-patrimoniale-'.$year;
+        } elseif ($what === 'rendiconto-gestionale') {
+            $csv = DoubleEntryCsv::operatingStatement($this->statements->operatingStatement($year), $year);
+            $file = 'rendiconto-gestionale-'.$year;
         } else {
             $code = $request->query('conto');
             if (! is_string($code) || ! isset($names[$code])) {

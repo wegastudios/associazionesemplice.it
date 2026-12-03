@@ -12,6 +12,7 @@ use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
@@ -45,6 +46,9 @@ final readonly class DoubleEntry
 
     public const FUNDS = 'fondi';
 
+    /** Il primo anno fiscale tenuto in partita doppia (fase F4); senza, il primo anno fiscale dell'associazione. */
+    public const START_KEY = 'contabilita.partita_doppia_dal';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
@@ -53,11 +57,77 @@ final readonly class DoubleEntry
         private FundYearClose $funds,
         private StoredEntries $stored,
         private AssetBook $assets,
+        private OrgSettings $settings,
     ) {}
 
     public function enabled(): bool
     {
         return $this->features->enabled(Feature::DoubleEntry);
+    }
+
+    /** Il primo anno della partita doppia: quello scelto, o il primo anno fiscale. */
+    public function startYear(): int
+    {
+        $chosen = $this->settings->get(self::START_KEY);
+        if (is_numeric($chosen)) {
+            return (int) $chosen;
+        }
+        $years = $this->years();
+
+        return $years === [] ? (int) now('Europe/Rome')->format('Y') : $years[count($years) - 1]['year'];
+    }
+
+    /**
+     * Gli anni fiscali tenuti in partita doppia, dal più recente.
+     *
+     * @return list<array{year: int, starts_on: string, ends_on: string, status: string}>
+     */
+    public function bookYears(): array
+    {
+        $start = $this->startYear();
+
+        return array_values(array_filter($this->years(), static fn (array $y): bool => $y['year'] >= $start));
+    }
+
+    /**
+     * I saldi di fine anno dei conti dello stato patrimoniale (dare meno avere), con il risultato dell'anno nel conto
+     * dell'avanzo o disavanzo d'esercizio: sono l'apertura dell'anno dopo.
+     *
+     * @return array<string, int>
+     */
+    public function closing(int $year): array
+    {
+        $trial = $this->trialBalance($year);
+        $out = [];
+        foreach ($trial['rows'] as $r) {
+            $net = $r['debit'] - $r['credit'];
+            if ($net !== 0 && ! ChartRules::isEconomic($r['code'])) {
+                $out[$r['code']] = $net;
+            }
+        }
+        $out[ChartRules::RESULT] = ($out[ChartRules::RESULT] ?? 0) - $trial['result'];
+        if ($out[ChartRules::RESULT] === 0) {
+            unset($out[ChartRules::RESULT]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * La fotografia di un anno chiuso, se c'è: le scritture e i nomi dei conti di quando si è chiuso.
+     *
+     * @return array{journal: list<Entry>, names: array<string, string>}|null
+     */
+    public function snapshot(int $year): ?array
+    {
+        $row = $this->connection()->table('app.gl_year_snapshots')->where('fiscal_year', $year)->whereNull('superseded_at')->orderByDesc('version')->first(['payload']);
+        if (! is_object($row) || ! is_string($row->payload ?? null)) {
+            return null;
+        }
+        /** @var array{journal: list<Entry>, names: array<string, string>} $saved */
+        $saved = json_decode($row->payload, true, 512, JSON_THROW_ON_ERROR);
+
+        return $saved;
     }
 
     /**
@@ -222,6 +292,13 @@ final readonly class DoubleEntry
     public function journal(int $year): array
     {
         $fy = $this->fiscalYear($year);
+        // Un anno chiuso si legge dalla sua fotografia: non cambia più, anche se poi cambiano i conti delle categorie.
+        if ($fy['status'] === 'closed') {
+            $snap = $this->snapshot($year);
+            if ($snap !== null) {
+                return $snap['journal'];
+            }
+        }
         // Solo i conti scelti: per gli altri il conto di partenza segue il verso del movimento (le rettifiche di cassa).
         $map = [];
         foreach ($this->categories() as $cat) {
@@ -331,7 +408,20 @@ final readonly class DoubleEntry
         $debit = 0;
         $credit = 0;
         $result = 0;
-        foreach ($this->chart() as $a) {
+        $chart = $this->chart();
+        // Un sottoconto tolto dopo la chiusura dell'anno resta nella fotografia: lo si mostra col suo codice.
+        $known = array_column($chart, 'code');
+        foreach (array_keys($sums) as $code) {
+            $base = ChartRules::baseOf($code);
+            if (! in_array($code, $known, true) && $base !== null) {
+                foreach ($chart as $a) {
+                    if ($a['code'] === $base) {
+                        $chart[] = ['code' => $code, 'name' => $code, 'nature' => $a['nature'], 'section' => $a['section']];
+                    }
+                }
+            }
+        }
+        foreach ($chart as $a) {
             if (! isset($sums[$a['code']])) {
                 continue;
             }
@@ -394,24 +484,77 @@ final readonly class DoubleEntry
     {
         $c = $this->connection();
 
-        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count() + $this->assets->count();
+        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count() + $this->assets->count()
+            + $c->table('app.gl_start_lines')->count() + $c->table('app.gl_year_snapshots')->count();
     }
 
-    /** I dati dell'add-on, per il ritiro: scritture salvate, sottoconti e legami delle categorie. La prima nota non si tocca. */
+    /** I dati dell'add-on, per il ritiro: scritture salvate, cespiti, partenza, fotografie, sottoconti e legami delle categorie. La prima nota non si tocca. */
     public function purge(): int
     {
         $c = $this->connection();
+        $this->settings->set(self::START_KEY, null);
 
-        return $this->assets->purge() + $c->table('app.gl_entries')->delete() + $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
+        return $this->assets->purge() + $c->table('app.gl_entries')->delete() + $c->table('app.gl_start_lines')->delete() + $c->table('app.gl_year_snapshots')->delete()
+            + $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
     }
 
     /**
-     * Apertura: i saldi dei conti della prima nota il giorno prima dell'inizio dell'anno, contro le riserve di avanzi.
+     * Le righe dello stato patrimoniale di partenza scritte dall'associazione.
+     *
+     * @return list<Line>
+     */
+    public function startLines(): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.gl_start_lines')->orderBy('line_no')->get() as $l) {
+            if (is_object($l) && is_string($l->code ?? null)) {
+                $out[] = ['code' => $l->code, 'debit' => is_numeric($l->debit_cents ?? null) ? (int) $l->debit_cents : 0, 'credit' => is_numeric($l->credit_cents ?? null) ? (int) $l->credit_cents : 0,
+                    'detail' => is_string($l->detail ?? null) ? $l->detail : ''];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Apertura. Nel primo anno della partita doppia: i saldi dei conti della prima nota, i beni del registro e lo stato
+     * patrimoniale di partenza, a pareggio con le riserve di avanzi. Negli anni dopo: i saldi di chiusura dell'anno
+     * prima, con il suo risultato portato nelle riserve (da far controllare ai consulenti: la destinazione la decide l'assemblea).
      *
      * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
      * @return Entry
      */
     private function opening(array $fy): array
+    {
+        $previous = null;
+        foreach ($this->years() as $y) {
+            if ($y['year'] === $fy['year'] - 1) {
+                $previous = $y;
+            }
+        }
+        if ($previous === null || $previous['year'] < $this->startYear()) {
+            return $this->startOpening($fy);
+        }
+        $nets = [];
+        foreach ($this->closing($previous['year']) as $code => $net) {
+            $code = $code === ChartRules::RESULT ? ChartRules::OPENING : $code;
+            $nets[$code] = ($nets[$code] ?? 0) + $net;
+        }
+        $lines = [];
+        foreach ($nets as $code => $net) {
+            if ($net !== 0) {
+                $lines[] = ['code' => (string) $code, 'debit' => max(0, $net), 'credit' => max(0, -$net), 'detail' => ''];
+            }
+        }
+
+        return ['id' => 'apertura-'.$fy['year'], 'date' => $fy['starts_on'], 'ref' => '', 'description' => 'Apertura: saldi di chiusura del '.$previous['year'], 'source' => self::OPENING, 'lines' => $lines];
+    }
+
+    /**
+     * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
+     * @return Entry
+     */
+    private function startOpening(array $fy): array
     {
         $lines = [];
         $total = 0;
@@ -433,7 +576,7 @@ final readonly class DoubleEntry
             $lines[] = ['code' => ChartRules::financialFor(is_string($r->type ?? null) ? $r->type : ''), 'debit' => max(0, $cents), 'credit' => max(0, -$cents),
                 'detail' => is_string($r->name ?? null) ? $r->name : ''];
         }
-        foreach ($this->assets->openingLines($fy) as $l) {
+        foreach ([...$this->assets->openingLines($fy), ...$this->startLines()] as $l) {
             $total += $l['debit'] - $l['credit'];
             $lines[] = $l;
         }
