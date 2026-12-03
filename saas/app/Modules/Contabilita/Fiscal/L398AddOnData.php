@@ -7,7 +7,7 @@ namespace App\Modules\Contabilita\Fiscal;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\Feature;
 
-/** Tipi di provento, plusvalenze, versamenti e opzione della L. 398, per il ritiro del Fiscale (saas/docs/ADDON.md). La prima nota resta. */
+/** Tipi di provento, versamenti e opzione della L. 398, per il ritiro del Fiscale (saas/docs/ADDON.md). La prima nota resta. */
 final readonly class L398AddOnData implements AddOnData
 {
     public function __construct(private L398Service $l398) {}

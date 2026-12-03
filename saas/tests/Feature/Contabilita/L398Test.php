@@ -26,7 +26,7 @@ beforeEach(function (): void {
 });
 
 /**
- * ASD con partita IVA, in 398 dal 1/2/2027. Donazioni come proventi commerciali generici, quote come sponsorizzazioni
+ * APS (non sportiva: la 398 non dipende dalla forma) con partita IVA, in 398 dal 1/2/2027. Donazioni come proventi commerciali generici, quote come sponsorizzazioni
  * (solo per la prova): gennaio 122 €, febbraio 1.220 €, marzo 610 € di sponsorizzazione, aprile restituiti 305 € di
  * febbraio, una spesa al 22% che non conta.
  */
@@ -34,7 +34,7 @@ function l398Ledger(): void
 {
     $settings = app(OrgSettings::class);
     $settings->set('ente.vat', '12345678903');
-    $settings->set('ente.kind', 'asd');
+    $settings->set('ente.kind', 'aps');
     $cash = Account::query()->where('type', 'cash')->sole()->id;
     $cat = static fn (CategoryKind $k): string => Category::query()->where('kind', $k)->sole()->id;
     $l398 = app(L398Service::class);
@@ -48,24 +48,24 @@ function l398Ledger(): void
     $ledger->recordExpense(new Expense('2027-02-12', $cash, $cat(CategoryKind::GeneralCost), 24400, description: 'Palloni', vatRate: 22));
 }
 
-it('prospetto: proventi al netto dell\'IVA, detrazione per tipo, dovuto solo dall\'opzione, trimestri e contatore', function (): void {
+it('prospetto: proventi e IVA per tipo, senza detrazione forfettaria né reddito, trimestri e contatore', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         l398Ledger();
         $y = app(L398Service::class)->year(2027);
 
-        expect($y['months'][0])->toMatchArray(['in_regime' => false, 'taxable' => 10000, 'vat' => 2200, 'deduction' => 1100, 'due' => 0])
-            ->and($y['months'][1])->toMatchArray(['in_regime' => true, 'taxable' => 100000, 'vat' => 22000, 'deduction' => 11000, 'due' => 11000])
-            ->and($y['months'][2]['kinds'])->toBe([L398Rules::SPONSORSHIP => ['taxable' => 50000, 'vat' => 11000, 'deduction' => 5500]])
-            ->and($y['months'][3])->toMatchArray(['taxable' => -25000, 'vat' => -5500, 'deduction' => -2750, 'due' => -2750])
-            ->and($y['quarters'][0])->toMatchArray(['amount' => 16500, 'due' => '2027-05-17', 'ended' => true, 'paid_on' => null])
-            ->and($y['quarters'][1]['amount'])->toBe(0)
+        expect($y['months'][0])->toMatchArray(['in_regime' => false, 'taxable' => 10000, 'vat' => 2200])
+            ->and($y['months'][1])->toMatchArray(['in_regime' => true, 'taxable' => 100000, 'vat' => 22000])->and($y['months'][1])->not->toHaveKeys(['deduction', 'due'])
+            ->and($y['months'][2]['kinds'])->toBe([L398Rules::SPONSORSHIP => ['taxable' => 50000, 'vat' => 11000]])
+            ->and($y['months'][3])->toMatchArray(['taxable' => -25000, 'vat' => -5500])
+            ->and($y['quarters'][0])->toMatchArray(['in_regime' => true, 'due' => '2027-05-17', 'ended' => true, 'paid_on' => null])
+            ->and($y['quarters'][1]['ended'])->toBeFalse()
             ->and($y['proceeds'])->toBe(135000)
             ->and($y['counter'])->toBe(L398Rules::OK)
-            ->and($y['income'])->toBe(4050);
+            ->and($y)->not->toHaveKeys(['income', 'capital_gains']);
     });
 });
 
-it('versamenti, plusvalenze, avvisi in Bacheca e ritiro dell\'add-on', function (): void {
+it('promemoria delle scadenze, versamento segnato, avvisi in Bacheca e ritiro dell\'add-on', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         l398Ledger();
         $l398 = app(L398Service::class);
@@ -73,10 +73,8 @@ it('versamenti, plusvalenze, avvisi in Bacheca e ritiro dell\'add-on', function 
         $alerts = $l398->alerts('2027-05-20');
         expect(array_column($alerts, 'kind'))->toBe(['payment'])->and($alerts[0]['danger'])->toBeTrue();
         $l398->paid(2027, 1, '2027-05-14');
-        $l398->saveGains(2027, 20000);
         expect($l398->alerts('2027-05-20'))->toBe([])
             ->and($l398->year(2027)['quarters'][0]['paid_on'])->toBe('2027-05-14')
-            ->and($l398->year(2027)['income'])->toBe(24050)
             ->and(fn () => $l398->paid(2027, 2, '2027-06-01'))->toThrow(LedgerError::class, 'futura')
             ->and(fn () => $l398->paid(2027, 5, null))->toThrow(LedgerError::class);
 
@@ -85,11 +83,14 @@ it('versamenti, plusvalenze, avvisi in Bacheca e ritiro dell\'add-on', function 
     });
 });
 
-it('solo per un\'ASD con la partita IVA; il contatore avvisa vicino al limite', function (): void {
+it('per qualunque ente con la partita IVA, spento di partenza; il contatore avvisa vicino al limite', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $l398 = app(L398Service::class);
-        expect($l398->eligible())->toBeFalse()
-            ->and(fn () => $l398->saveOption('2027-01-01'))->toThrow(LedgerError::class, 'sportive dilettantistiche');
+        expect($l398->eligible())->toBeFalse()->and($l398->since())->toBeNull()
+            ->and(fn () => $l398->saveOption('2027-01-01'))->toThrow(LedgerError::class, 'serve la partita IVA');
+        app(OrgSettings::class)->set('ente.vat', '12345678903');
+        app(OrgSettings::class)->set('ente.kind', 'odv');
+        expect($l398->eligible())->toBeTrue()->and($l398->since())->toBeNull();
 
         l398Ledger();
         $cash = Account::query()->where('type', 'cash')->sole()->id;
@@ -114,13 +115,12 @@ it('le pagine: spente 404; accese mostrano il prospetto, salvano e scaricano il 
     config(['saas.l398.enabled' => true]);
 
     $this->actingAs($op)->get('/gestionale/legge-398?anno=2027')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/Regime398')
-        ->where('eligible', true)->where('since', '2027-02-01')->where('year', 2027)->has('months', 12)->where('quarters.0.amount', '165,00 €')
+        ->where('eligible', true)->where('since', '2027-02-01')->where('year', 2027)->has('months', 12)->where('quarters.0.in_regime', true)->missing('income')->missing('gains')
         ->where('proceeds', '1.350,00 €')->where('counter', 'ok')->where('canEdit', true));
 
     $this->actingAs($op)->put('/gestionale/legge-398/2027/1/versamento', ['paid_on' => '2027-05-14'])->assertSessionHas('success', 'Versamento registrato.');
-    $this->actingAs($op)->put('/gestionale/legge-398/2027/plusvalenze', ['gains' => '200,00'])->assertSessionHas('success', 'Plusvalenze salvate.');
     $this->actingAs($op)->put('/gestionale/legge-398/opzione', ['since' => 'ieri'])->assertSessionHas('error');
 
     $csv = (string) $this->actingAs($op)->get('/gestionale/legge-398/2027/esporta')->assertOk()->getContent();
-    expect($csv)->toContain('Mese;"Tipo di provento"')->toContain('2027-02;"Provento commerciale (detrazione 50%)";1000,00;220,00;110,00;110,00;sì');
+    expect($csv)->toContain('Mese;"Tipo di provento"')->toContain('2027-02;"Provento commerciale";1000,00;220,00;sì')->not->toContain('Detrazione');
 });

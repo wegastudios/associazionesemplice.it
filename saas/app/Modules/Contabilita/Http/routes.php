@@ -63,7 +63,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
     });
 });
 
-// Regime L.398 per le ASD (add-on Fiscale): prospetto dalla prima nota, tipi di provento, versamenti, plusvalenze.
+// Regime L.398 (add-on Fiscale): prospetto dei proventi dalla prima nota, tipi di provento, scadenze dei versamenti.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/legge-398', [L398Controller::class, 'index'])->middleware('db.long')->name('l398');
@@ -72,7 +72,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
     Route::put('/legge-398/opzione', [L398Controller::class, 'option'])->middleware('can:org.settings')->name('l398.option');
     Route::middleware('can:accounting.edit')->group(function (): void {
         Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
-        Route::put('/legge-398/{year}/plusvalenze', [L398Controller::class, 'gains'])->whereNumber('year')->name('l398.gains');
         Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
     });
 });
