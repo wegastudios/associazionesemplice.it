@@ -137,7 +137,8 @@ final readonly class PublicSiteController
             $version = SiteVersion::query()->findOrFail($versionId);
 
             $sub = explode('.', (string) parse_url($baseUrl, PHP_URL_HOST))[0];
-            $report = rtrim((string) config('app.url'), '/').'/segnala/'.$sub;
+            $appUrl = config('app.url');
+            $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
             return (new SiteGenerator(null, $baseUrl, $report))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
