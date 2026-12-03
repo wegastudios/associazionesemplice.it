@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Core\Export;
 
+use DateTimeInterface;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
@@ -40,7 +41,7 @@ final readonly class OwnerExportRegister
      *
      * @param  list<string>  $exportIds
      */
-    public function mark(array $exportIds, string $status, ?Carbon $expiresAt = null): void
+    public function mark(array $exportIds, string $status, ?DateTimeInterface $expiresAt = null): void
     {
         if ($exportIds === []) {
             return;
