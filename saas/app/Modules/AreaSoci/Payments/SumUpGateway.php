@@ -77,6 +77,7 @@ final readonly class SumUpGateway
         if (! $res->successful() || ! is_array($data)) {
             throw self::fail($res, $key);
         }
+
         /** @var array<string, mixed> $data */
         return $data;
     }
