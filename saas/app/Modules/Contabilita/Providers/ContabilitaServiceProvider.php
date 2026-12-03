@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Providers;
 
+use App\Modules\Contabilita\Advanced\DoubleEntryAddOnData;
+use App\Modules\Contabilita\Advanced\DoubleEntryDataExport;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
@@ -93,8 +95,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
