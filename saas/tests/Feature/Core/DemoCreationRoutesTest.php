@@ -38,7 +38,7 @@ function demoExemptions(): array
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
         'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
-        'gestionale/sito', 'gestionale/ai/prova', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/ai/prova', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/{card}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
