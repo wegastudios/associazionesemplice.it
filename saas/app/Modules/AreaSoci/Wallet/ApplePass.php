@@ -70,23 +70,36 @@ final class ApplePass
         $manifestJson = json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $signature = self::sign($manifestJson, $cfg);
 
-        $tmp = (string) tempnam(sys_get_temp_dir(), 'asempk');
-        try {
-            $zip = new ZipArchive;
-            if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-                throw new InvalidArgumentException('Impossibile creare il file della tessera.');
-            }
-            foreach ($files as $name => $bytes) {
-                $zip->addFromString($name, $bytes);
-            }
-            $zip->addFromString('manifest.json', $manifestJson);
-            $zip->addFromString('signature', $signature);
-            $zip->close();
-
-            return (string) file_get_contents($tmp);
-        } finally {
-            @unlink($tmp);
+        // File temporanei con tmpfile(): spariscono da soli alla chiusura, senza nomi da pulire.
+        $handle = self::temp();
+        $zip = new ZipArchive;
+        if ($zip->open(self::path($handle), ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new InvalidArgumentException('Impossibile creare il file della tessera.');
         }
+        foreach ($files as $name => $bytes) {
+            $zip->addFromString($name, $bytes);
+        }
+        $zip->addFromString('manifest.json', $manifestJson);
+        $zip->addFromString('signature', $signature);
+        $zip->close();
+        $bytes = (string) file_get_contents(self::path($handle));
+        fclose($handle);
+
+        return $bytes;
+    }
+
+    /** @return resource */
+    private static function temp()
+    {
+        return tmpfile() ?: throw new InvalidArgumentException('Impossibile creare un file temporaneo.');
+    }
+
+    /** @param  resource  $handle */
+    private static function path($handle): string
+    {
+        $uri = stream_get_meta_data($handle)['uri'] ?? '';
+
+        return is_string($uri) ? $uri : '';
     }
 
     /** @param  Cfg  $cfg */
@@ -97,21 +110,21 @@ final class ApplePass
         if ($cert === false || $key === false) {
             throw new InvalidArgumentException('Certificato o chiave per Apple Wallet non validi: ricaricali dal gestionale.');
         }
-        $in = (string) tempnam(sys_get_temp_dir(), 'asemm');
-        $out = (string) tempnam(sys_get_temp_dir(), 'asemo');
-        $wwdr = (string) tempnam(sys_get_temp_dir(), 'asemw');
+        $in = self::temp();
+        $out = self::temp();
+        $wwdr = self::temp();
         try {
-            file_put_contents($in, $manifestJson);
-            file_put_contents($wwdr, $cfg['wwdr']);
-            if (! openssl_pkcs7_sign($in, $out, $cert, $key, [], PKCS7_BINARY | PKCS7_DETACHED, $wwdr)) {
+            file_put_contents(self::path($in), $manifestJson);
+            file_put_contents(self::path($wwdr), $cfg['wwdr']);
+            if (! openssl_pkcs7_sign(self::path($in), self::path($out), $cert, $key, [], PKCS7_BINARY | PKCS7_DETACHED, self::path($wwdr))) {
                 throw new InvalidArgumentException('Firma della tessera non riuscita: controlla il certificato e il certificato intermedio WWDR.');
             }
 
-            return self::smimeToDer((string) file_get_contents($out));
+            return self::smimeToDer((string) file_get_contents(self::path($out)));
         } finally {
-            @unlink($in);
-            @unlink($out);
-            @unlink($wwdr);
+            fclose($in);
+            fclose($out);
+            fclose($wwdr);
         }
     }
 
