@@ -99,13 +99,17 @@ final readonly class DataQuestions
 
     public function clear(Operator $operator): int
     {
-        return AiQuestion::query()->where('user_id', $operator->userId)->delete();
+        $deleted = AiQuestion::query()->where('user_id', $operator->userId)->delete();
+
+        return is_int($deleted) ? $deleted : 0;
     }
 
     /** Cancella le domande più vecchie di $days giorni (associazione corrente). */
     public function purge(int $days): int
     {
-        return AiQuestion::query()->where('created_at', '<', now()->subDays(max(1, $days)))->delete();
+        $deleted = AiQuestion::query()->where('created_at', '<', now()->subDays(max(1, $days)))->delete();
+
+        return is_int($deleted) ? $deleted : 0;
     }
 
     /** L'anno fiscale in corso (l'anno in cui comincia). */
@@ -164,7 +168,7 @@ final readonly class DataQuestions
 
         $years = [];
         foreach (is_array($choice['years'] ?? null) ? $choice['years'] : [] as $y) {
-            if ($valid($y)) {
+            if (is_int($y) && $valid($y)) {
                 $years[] = $y;
             }
         }
@@ -276,6 +280,7 @@ final readonly class DataQuestions
     private function describe(Metric $metric, MetricQuery $q, string $aggregate): string
     {
         $label = static fn (int $y): string => $q->startMonth === 1 ? (string) $y : $y.'/'.($y + 1);
+        /** @var list<string> $parts */
         $parts = [];
         foreach ($metric->params() as $name) {
             $parts[] = match ($name) {

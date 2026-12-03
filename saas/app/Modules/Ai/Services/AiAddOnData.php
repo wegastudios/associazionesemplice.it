@@ -25,6 +25,11 @@ final readonly class AiAddOnData implements AddOnData
 
     public function purge(): int
     {
-        return AiQuestion::query()->delete() + AiUsage::query()->delete() + AiKey::query()->delete();
+        $total = 0;
+        foreach ([AiQuestion::query()->delete(), AiUsage::query()->delete(), AiKey::query()->delete()] as $deleted) {
+            $total += is_int($deleted) ? $deleted : 0;
+        }
+
+        return $total;
     }
 }

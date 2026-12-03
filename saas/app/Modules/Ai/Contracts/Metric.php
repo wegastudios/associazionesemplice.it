@@ -36,7 +36,11 @@ interface Metric
      */
     public function params(): array;
 
-    /** Valori ammessi per «kind», se lo usa (valore => descrizione). @return array<string, string> */
+    /**
+     * Valori ammessi per «kind», se lo usa (valore => descrizione).
+     *
+     * @return array<string, string>
+     */
     public function kinds(): array;
 
     public function run(MetricQuery $query): MetricTable;

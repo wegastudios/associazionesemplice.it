@@ -68,6 +68,7 @@ final readonly class DefinedMetric implements Metric
         return $this->params;
     }
 
+    /** @return array<string, string> */
     public function kinds(): array
     {
         return $this->kinds;
