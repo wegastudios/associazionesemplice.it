@@ -13,7 +13,11 @@ interface AiProvider
 
     public static function label(): string;
 
-    /** Lista breve di modelli proposti (il primo è quello di partenza). @return list<string> */
+    /**
+     * Lista breve di modelli proposti (il primo è quello di partenza).
+     *
+     * @return list<string>
+     */
     public static function models(): array;
 
     /**

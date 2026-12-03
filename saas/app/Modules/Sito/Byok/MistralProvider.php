@@ -16,6 +16,7 @@ final class MistralProvider extends ChatCompletionsProvider
         return 'Mistral';
     }
 
+    /** @return list<string> */
     public static function models(): array
     {
         return ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'];

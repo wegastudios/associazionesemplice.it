@@ -16,6 +16,7 @@ final class OpenAiProvider extends ChatCompletionsProvider
         return 'OpenAI';
     }
 
+    /** @return list<string> */
     public static function models(): array
     {
         return ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'];

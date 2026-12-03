@@ -20,6 +20,7 @@ final class AnthropicProvider implements AiProvider
         return 'Anthropic (Claude)';
     }
 
+    /** @return list<string> */
     public static function models(): array
     {
         return ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];

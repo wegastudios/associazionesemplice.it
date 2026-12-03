@@ -20,6 +20,7 @@ final class GeminiProvider implements AiProvider
         return 'Google Gemini';
     }
 
+    /** @return list<string> */
     public static function models(): array
     {
         return ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
