@@ -70,6 +70,7 @@ it('salva fornitore, modello e chiave senza mai restituire la chiave', function 
 });
 
 it('rifiuta un modello fuori lista e un fornitore senza chiave', function (): void {
+    Http::fake(['*' => Http::response([], 500)]);
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'inventato', 'api_key' => 'k'])->assertSessionHasErrors('ai');
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'mistral', 'model' => 'mistral-small-latest', 'api_key' => ''])->assertSessionHasErrors('ai');
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'altro', 'model' => 'x', 'api_key' => 'k'])->assertSessionHasErrors('ai');

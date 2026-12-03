@@ -13,6 +13,20 @@ abstract class ChatCompletionsProvider implements AiProvider
 {
     abstract protected function url(): string;
 
+    abstract protected function modelsUrl(): string;
+
+    public function listModels(string $apiKey): array
+    {
+        try {
+            $r = Http::withToken($apiKey)->acceptJson()->timeout(20)->get($this->modelsUrl());
+        } catch (ConnectionException) {
+            throw new RuntimeException('Il fornitore non risponde.');
+        }
+        Failures::check($r->status());
+
+        return Failures::ids($r->json('data'), 'id');
+    }
+
     public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string
     {
         $body = ['model' => $model, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]];

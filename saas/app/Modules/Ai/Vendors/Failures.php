@@ -23,4 +23,26 @@ final class Failures
             default => "Il fornitore ha risposto con un errore ({$status}).",
         });
     }
+
+    /**
+     * Gli identificativi di un elenco di modelli; se il formato non è quello atteso lancia un errore leggibile.
+     *
+     * @return list<string>
+     *
+     * @throws RuntimeException
+     */
+    public static function ids(mixed $items, string $key): array
+    {
+        $out = [];
+        foreach (is_array($items) ? $items : [] as $item) {
+            if (is_array($item) && is_string($item[$key] ?? null) && $item[$key] !== '') {
+                $out[] = $item[$key];
+            }
+        }
+        if ($out === []) {
+            throw new RuntimeException("L'elenco dei modelli non è nel formato atteso.");
+        }
+
+        return $out;
+    }
 }

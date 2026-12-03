@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Vendors;
 
+use App\Modules\Ai\Services\ModelCatalog;
+
 final class OpenAiProvider extends ChatCompletionsProvider
 {
     public static function id(): string
@@ -19,11 +21,16 @@ final class OpenAiProvider extends ChatCompletionsProvider
     /** @return list<string> */
     public static function models(): array
     {
-        return ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'];
+        return ModelCatalog::recommended(self::id());
     }
 
     protected function url(): string
     {
         return 'https://api.openai.com/v1/chat/completions';
+    }
+
+    protected function modelsUrl(): string
+    {
+        return 'https://api.openai.com/v1/models';
     }
 }

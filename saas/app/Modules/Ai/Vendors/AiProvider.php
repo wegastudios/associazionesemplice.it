@@ -26,4 +26,13 @@ interface AiProvider
      * @throws RuntimeException con un messaggio leggibile (mai la chiave né il corpo della risposta)
      */
     public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string;
+
+    /**
+     * L'elenco dei modelli che il fornitore offre a questa chiave (identificativi, non ancora filtrati).
+     *
+     * @return list<string>
+     *
+     * @throws RuntimeException con un messaggio leggibile, anche se il formato della risposta non è quello atteso
+     */
+    public function listModels(string $apiKey): array;
 }
