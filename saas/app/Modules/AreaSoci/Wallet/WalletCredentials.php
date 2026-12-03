@@ -32,13 +32,28 @@ final class WalletCredentials
     {
         $out = [];
         if (! @openssl_pkcs12_read($bytes, $out, $password) || ! is_array($out) || ! is_string($out['cert'] ?? null) || ! is_string($out['pkey'] ?? null) || $out['cert'] === '' || $out['pkey'] === '') {
-            throw new InvalidArgumentException('Impossibile leggere il file .p12: controlla la password. Se il problema resta, esportalo di nuovo da «Accesso Portachiavi» oppure carica certificato e chiave in formato PEM.');
+            throw new InvalidArgumentException('Impossibile leggere il file .p12: controlla la password. Se il file è stato esportato da «Accesso Portachiavi» con algoritmi vecchi, questo server non lo apre: carica invece il certificato e la chiave privata in formato PEM.');
         }
 
         $cert = $out['cert'];
         $pkey = $out['pkey'];
 
         return ['cert' => trim($cert)."\n", 'key' => trim($pkey)."\n"];
+    }
+
+    /**
+     * Certificato (PEM o DER) e chiave privata (PEM, senza password) caricati a parte.
+     *
+     * @return array{cert: string, key: string}
+     */
+    public static function fromPem(string $cert, #[SensitiveParameter] string $key): array
+    {
+        $key = str_replace("\r\n", "\n", trim($key));
+        if (! str_contains($key, '-----BEGIN') || ! str_contains($key, 'PRIVATE KEY-----')) {
+            throw new InvalidArgumentException('Il file della chiave non è una chiave privata in formato PEM (la prima riga deve essere «BEGIN PRIVATE KEY» tra i trattini).');
+        }
+
+        return ['cert' => self::toPem($cert), 'key' => $key."\n"];
     }
 
     public static function checkPair(string $certPem, #[SensitiveParameter] string $keyPem): void
