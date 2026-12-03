@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Models\Person;
 use App\Modules\VitaAssociativa\Models\Assembly;
@@ -32,6 +34,14 @@ final class FakeVoters implements VotingMembers
 
 beforeEach(function (): void {
     Notification::fake();
+    config(['saas.association_life.enabled' => true]);
+    app()->instance(Entitlements::class, new class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['association_life' => []], null, null, 'media');
+        }
+    });
     $this->org = $this->createOrg('Circolo Alfa');
     $this->voters = new FakeVoters;
     app()->instance(VotingMembers::class, $this->voters);
@@ -143,6 +153,7 @@ it('il numero legale conta presenti e deleghe dei presenti; la chiusura fotograf
         assemblies()->addProxy($a->id, $elena->id, $bruno->id); // il delegato non c'è: non conta
 
         assemblies()->setAttendance($a->id, [$anna->id]);
+        $t = assemblies()->tally($a->id);
         expect($t['eligible'])->toBe(5)->and($t['present'])->toBe(1)->and($t['proxies'])->toBe(1)
             ->and($t['quorum'])->toBe(['counted' => 2, 'required' => 3, 'reached' => false]);
         expect(fn () => assemblies()->hold($a->id, 1))->toThrow(InvalidArgumentException::class, 'numero legale');
