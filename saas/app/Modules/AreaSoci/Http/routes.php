@@ -13,6 +13,7 @@ use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
+use App\Modules\AreaSoci\Http\Controllers\PwaController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,11 @@ $memberArea = function (): void {
     Route::post('/accesso/verifica/ripristino', [TwoFactorController::class, 'requestReset'])->middleware('throttle:member-tfa-reset')->name('member.tfa.reset.request');
     Route::get('/verifica/ripristino/{token}', [TwoFactorController::class, 'resetPage'])->where('token', '[A-Za-z0-9_-]{43}')->name('member.tfa.reset');
     Route::post('/verifica/ripristino/{token}', [TwoFactorController::class, 'reset'])->where('token', '[A-Za-z0-9_-]{43}')->middleware('throttle:member-tfa')->name('member.tfa.reset.confirm');
+
+    // App installabile (spenta di default): manifest, service worker e pagina offline, senza accesso. 404 se l'associazione non l'ha accesa.
+    Route::get('/app.webmanifest', [PwaController::class, 'manifest'])->name('member.pwa.manifest');
+    Route::get('/sw.js', [PwaController::class, 'worker'])->name('member.pwa.worker');
+    Route::get('/offline', [PwaController::class, 'offline'])->name('member.pwa.offline');
 
     Route::middleware('member')->group(function (): void {
         Route::get('/', [MemberAreaController::class, 'card'])->name('member.home');
@@ -121,6 +127,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/area-soci/app', [PwaController::class, 'update'])->middleware('can:org.settings')->name('member.staff.pwa');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');

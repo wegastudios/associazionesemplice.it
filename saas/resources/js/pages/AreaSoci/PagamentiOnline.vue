@@ -10,7 +10,7 @@ const links = {
     paypalNonprofit: 'https://www.paypal.com/it/cshelp/article/come-faccio-a-richiedere-la-tariffa-per-enti-benefici-help221',
     paypalKeys: 'https://developer.paypal.com/dashboard/applications/live',
 };
-const props = defineProps({ donations: Object, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
+const props = defineProps({ app: Object, donations: Object, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
@@ -19,6 +19,8 @@ const form = useForm({
 const satispayToken = ref('');
 const connectSatispay = () => router.post('/gestionale/pagamenti-online/satispay/collega', { token: satispayToken.value, live: form.satispay_live }, { preserveScroll: true, onSuccess: () => { satispayToken.value = ''; } });
 const give = useForm({ checkout: props.donations.checkout, deductible: props.donations.deductible, invite_event: props.donations.invite_event, invite_confirm: props.donations.invite_confirm, invite_area: props.donations.invite_area, invite_email: props.donations.invite_email, amount: props.donations.amount });
+const appForm = useForm({ enabled: props.app.enabled, name: props.app.name, short_name: props.app.short_name });
+const saveApp = () => appForm.put('/gestionale/area-soci/app', { preserveScroll: true });
 const saveGive = () => give.put('/gestionale/pagamenti-online/donazioni', { preserveScroll: true });
 const save = () => form.transform((d) => ({ ...d, account_id: d.account_id || null })).put('/gestionale/pagamenti-online', { preserveScroll: true, onSuccess: () => form.reset('stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key', 'forget') });
 const test = (p) => router.post(`/gestionale/pagamenti-online/prova/${p}`, {}, { preserveScroll: true });
@@ -145,6 +147,16 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                 <label class="flex items-center gap-2"><input v-model="give.invite_email" type="checkbox" /> Piede delle email ai soci: «Vuoi sostenere {{ '{associazione}' }}? Fai una donazione.»</label>
             </fieldset>
             <button type="submit" class="btn btn-primary" :disabled="give.processing">Salva</button>
+        </form>
+
+        <form v-if="canSettings" class="mb-6 card space-y-3 p-4 text-sm sm:p-5" novalidate @submit.prevent="saveApp">
+            <h2 class="text-lg font-bold">App dei soci</h2>
+            <label class="flex items-start gap-2"><input v-model="appForm.enabled" type="checkbox" class="mt-1" />
+                <span>I soci possono installare l'area soci come app sul telefono
+                    <span class="block text-muted">Spenta, non cambia nulla. Accesa, l'area soci propone l'installazione e mostra una pagina «Sei offline» senza connessione; le pagine con i dati personali non si salvano mai sul telefono.</span></span></label>
+            <label class="block max-w-sm space-y-1"><span class="font-semibold">Nome dell'app</span><input v-model="appForm.name" class="field" maxlength="45" placeholder="Il nome dell'associazione" /></label>
+            <label class="block max-w-xs space-y-1"><span class="font-semibold">Nome corto (sotto l'icona)</span><input v-model="appForm.short_name" class="field" maxlength="12" /></label>
+            <button type="submit" class="btn btn-primary" :disabled="appForm.processing">Salva</button>
         </form>
 
         <section class="card overflow-x-auto p-5" aria-labelledby="l">
