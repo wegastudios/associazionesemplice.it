@@ -90,7 +90,8 @@ it('senza l\'add-on tutto risponde 404, anche se l\'impostazione era accesa: il 
     $cookie = mapCookie($this);
     $this->get($this->host.'/area/app.webmanifest')->assertOk();
 
-    mapRights(['member_area' => []]);
+    // Senza abbonamento letto dal portale (rev 0) decide l'interruttore di rilascio: spento, l'add-on non c'è (i diritti finti non reggono tra due richieste).
+    config(['saas.member_app.enabled' => false]);
     $this->get($this->host.'/area/app.webmanifest')->assertNotFound();
     $this->get($this->host.'/area/offline')->assertNotFound();
     expect($this->get($this->host.'/area/sw.js')->assertOk()->getContent())->toContain('unregister')->not->toContain('caches.add');
@@ -149,7 +150,7 @@ it('il contratto MemberNotifications è quello di MemberPush e senza add-on non 
     $this->orgContext()->run($this->org->id, function (): void {
         expect(app(MemberNotifications::class))->toBeInstanceOf(MemberPush::class);
     });
-    mapRights(['member_area' => []]);
+    config(['saas.member_app.enabled' => false]);
     $this->orgContext()->run($this->org->id, fn () => expect(app(MemberNotifications::class)->notify([$this->anna->id], 'Titolo', 'Testo', '/area'))->toBe(0));
 });
 
