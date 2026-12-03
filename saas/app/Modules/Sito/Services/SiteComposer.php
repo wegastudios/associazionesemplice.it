@@ -19,7 +19,7 @@ use RuntimeException;
  */
 final readonly class SiteComposer
 {
-    public function __construct(private OrgContext $context, private SiteWriter $writer, private AiQuota $quota, private SiteEditor $editor) {}
+    public function __construct(private OrgContext $context, private SiteWriter $writer, private AiQuota $quota, private SiteEditor $editor, private ByokSettings $byok) {}
 
     /**
      * @param  array<string, string>  $brief
@@ -34,14 +34,22 @@ final readonly class SiteComposer
         }
         $current = $this->editor->draft($site, $orgName);
 
-        DB::connection($this->context->require()->connection)->transaction(function () use ($site, $orgName, $brief, $instruction, $current): void {
-            if (! $this->quota->consume()) {
+        // Con la chiave propria (add-on gratuito) paga il fornitore dell'associazione: vale il tetto tecnico, non i crediti inclusi.
+        $own = $this->byok->writer();
+        $writer = $own ?? $this->writer;
+
+        DB::connection($this->context->require()->connection)->transaction(function () use ($site, $orgName, $brief, $instruction, $current, $writer, $own): void {
+            if ($own !== null) {
+                if (! $this->quota->consumeByok()) {
+                    throw new SiteError('Hai raggiunto il limite tecnico di '.AiQuota::BYOK_CAP.' rigenerazioni al mese con la tua chiave: si azzera il mese prossimo.');
+                }
+            } elseif (! $this->quota->consume()) {
                 throw new SiteError('Hai usato tutte le rigenerazioni del mese. Ne arrivano 20 nuove il mese prossimo, oppure puoi aggiungere una ricarica.');
             }
             try {
-                $spec = $this->writer->write(new WriterRequest(Profile::from($site->profile), $orgName, $brief, $instruction, $current));
-            } catch (RuntimeException) {
-                throw new SiteError('Non è stato possibile scrivere il sito adesso. Non è stata consumata nessuna rigenerazione: riprova tra poco.');
+                $spec = $writer->write(new WriterRequest(Profile::from($site->profile), $orgName, $brief, $instruction, $current));
+            } catch (RuntimeException $e) {
+                throw new SiteError($own !== null ? $e->getMessage().' Non è stata consumata nessuna rigenerazione.' : 'Non è stato possibile scrivere il sito adesso. Non è stata consumata nessuna rigenerazione: riprova tra poco.');
             }
             $spec = $this->keepLocked($current, $spec);
             $errors = SpecValidator::validate($spec);
