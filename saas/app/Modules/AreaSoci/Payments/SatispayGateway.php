@@ -50,7 +50,11 @@ final readonly class SatispayGateway
         }
         $details = openssl_pkey_get_details($res);
 
-        return ['private' => (string) $private, 'public' => is_array($details) && is_string($details['key'] ?? null) ? $details['key'] : ''];
+        if (! is_string($private)) {
+            throw new RuntimeException('Satispay: non è stato possibile creare la chiave di firma.');
+        }
+
+        return ['private' => $private, 'public' => is_array($details) && is_string($details['key'] ?? null) ? $details['key'] : ''];
     }
 
     /**
@@ -95,7 +99,7 @@ final readonly class SatispayGateway
         $digest = SatispayRules::digest($body);
         $string = SatispayRules::signingString($method, $path, SatispayRules::host($base), $date, $digest);
         $key = openssl_pkey_get_private($privateKey);
-        if ($key === false || ! openssl_sign($string, $signature, $key, OPENSSL_ALGO_SHA256)) {
+        if ($key === false || ! openssl_sign($string, $signature, $key, OPENSSL_ALGO_SHA256) || ! is_string($signature)) {
             throw new RuntimeException('Satispay: la chiave di firma non è valida. Ricollega Satispay.');
         }
 
