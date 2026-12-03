@@ -127,6 +127,7 @@ final readonly class MemberWallet
 
     /**
      * @param  Card  $card
+     *
      * @throws InvalidArgumentException
      */
     public function applePass(array $card): string
@@ -141,6 +142,7 @@ final readonly class MemberWallet
 
     /**
      * @param  Card  $card
+     *
      * @throws InvalidArgumentException
      */
     public function googleUrl(array $card, string $origin): string

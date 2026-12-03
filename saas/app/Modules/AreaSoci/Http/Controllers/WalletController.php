@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
-use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * Tessera nel telefono. Soci: scaricano il .pkpass di Apple o aprono il link di Google (404 se l'associazione non l'ha accesa).

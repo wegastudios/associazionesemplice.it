@@ -6,13 +6,14 @@ namespace App\Modules\AreaSoci\Wallet;
 
 use InvalidArgumentException;
 use SensitiveParameter;
+use ZipArchive;
 
 /** Lettura e controllo di certificati e chiavi per Apple Wallet e Google Wallet (dal plugin). */
 final class WalletCredentials
 {
     public static function supported(): bool
     {
-        return class_exists(\ZipArchive::class) && function_exists('openssl_pkcs7_sign') && function_exists('openssl_pkcs12_read');
+        return class_exists(ZipArchive::class) && function_exists('openssl_pkcs7_sign') && function_exists('openssl_pkcs12_read');
     }
 
     /** Certificato in PEM; se arriva in binario (DER, come il .cer di Apple) lo converte. */
