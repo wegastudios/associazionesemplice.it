@@ -20,12 +20,14 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\LifecyclePolicy;
 use App\Modules\Portale\Contracts\PortalNotifier;
 use App\Modules\Portale\Contracts\PortalSigner;
+use App\Modules\Portale\Contracts\Recharges;
 use App\Modules\Portale\Contracts\StaffAccess;
 use App\Modules\Portale\Entitlements\AddOnGate;
 use App\Modules\Portale\Entitlements\CatalogLifecyclePolicy;
 use App\Modules\Portale\Entitlements\DomainDns;
 use App\Modules\Portale\Entitlements\EntitlementReader;
 use App\Modules\Portale\Entitlements\NameHolds;
+use App\Modules\Portale\Entitlements\RechargeLines;
 use App\Modules\Portale\Entitlements\SystemDns;
 use App\Modules\Portale\Http\Middleware\RequireAddOn;
 use App\Modules\Portale\Http\Middleware\RequireFullAccount;
@@ -56,6 +58,7 @@ final class PortaleServiceProvider extends ServiceProvider
         $this->app->scoped(LifecyclePolicy::class, CatalogLifecyclePolicy::class);
         $this->app->singleton(PortalNotifier::class, PortalNotifications::class);
         $this->app->singleton(PortalSigner::class, ConfigPortalSigner::class);
+        $this->app->bind(Recharges::class, RechargeLines::class);
         $this->app->singleton(StaffAccess::class, PortalStaffAccess::class);
         $this->app->singleton(DomainDns::class, SystemDns::class);
     }
