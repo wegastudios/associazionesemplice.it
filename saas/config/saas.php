@@ -268,6 +268,8 @@ return [
     'einvoice_bridge' => in_array(env('SAAS_EINVOICE_BRIDGE', 'fake'), ['fake', 'portal'], true) ? env('SAAS_EINVOICE_BRIDGE', 'fake') : 'fake',
     'site' => [
         'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
+        // Rigenerazioni con l'AI incluse ogni mese per associazione (le ricariche si aggiungono).
+        'ai_monthly' => 20,
     ],
 
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico
