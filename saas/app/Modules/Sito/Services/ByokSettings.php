@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Services;
 
-use App\Modules\Core\Contracts\OrgContext;
-use App\Modules\Portale\Contracts\Entitlements;
-use App\Modules\Portale\Contracts\Package;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Sito\Byok\ByokSiteWriter;
 use App\Modules\Sito\Byok\Providers;
 use App\Modules\Sito\Models\SiteAiKey;
