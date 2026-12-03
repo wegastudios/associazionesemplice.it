@@ -84,7 +84,7 @@ it('accese: chiave pubblica al browser, privata cifrata e mai in chiaro nel data
 
     $this->orgContext()->run($this->org->id, function () use ($key): void {
         $raw = (string) DB::selectOne("SELECT encode(private_key_enc, 'hex') AS h FROM app.push_keys")->h;
-        expect(DB::table('app.push_keys')->count())->toBe(1)->and((string) DB::table("app.push_keys")->value("public_key"))->toBe($key)->and($raw)->not->toContain(bin2hex("PRIVATE KEY"))->and($raw)->not->toContain(bin2hex(base64_encode("PRIVATE KEY")));
+        expect(DB::table('app.push_keys')->count())->toBe(1)->and((string) DB::table('app.push_keys')->value('public_key'))->toBe($key)->and($raw)->not->toContain(bin2hex('PRIVATE KEY'))->and($raw)->not->toContain(bin2hex(base64_encode('PRIVATE KEY')));
         // Alla seconda visita la chiave è la stessa.
         expect(app(MemberPush::class)->publicKey())->toBe($key);
     });
