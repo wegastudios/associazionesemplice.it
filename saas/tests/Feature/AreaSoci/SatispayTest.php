@@ -181,7 +181,7 @@ it('al ritorno dal pagamento Satispay accettato registra le voci in prima nota c
     satStaff($this)->post('/gestionale/pagamenti-online/'.$id.'/rimborso', ['reason' => 'Errore'])->assertSessionHasErrors('ledger');
 });
 
-it('Satispay annullato o scaduto segna il pagamento non riuscito, e un errore del gestore non lascia il pagamento a metà', function (): void {
+it('Satispay annullato o scaduto segna il pagamento non riuscito', function (): void {
     satFake(satStubs(['*/g_business/v1/payments' => Http::response(['id' => 'pay-1', 'redirect_url' => 'https://online.satispay.com/pay/pay-1']),
         '*/g_business/v1/payments/pay-1' => Http::response(['id' => 'pay-1', 'status' => 'CANCELED'])]));
     satConnect($this);
@@ -189,22 +189,28 @@ it('Satispay annullato o scaduto segna il pagamento non riuscito, e un errore de
     [$id] = satPay($this, $cookie);
     $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area/pagamenti/'.$id.'/esito')
         ->assertInertia(fn (Assert $page) => $page->where('payment.status', 'failed'));
-
-    satFake(['*/g_business/v1/payments' => Http::response(['message' => 'guasto'], 500)]);
-    $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
-    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'satispay'])->assertSessionHasErrors('ledger');
-    $this->orgContext()->run($this->org->id, fn () => expect(array_column(app(OnlinePayments::class)->list(null), 'status'))->toBe(['failed', 'failed']));
 });
 
-it('Satispay dal vero chiede https e senza collegamento non si paga', function (): void {
+it('un errore di Satispay alla creazione non lascia il pagamento a metà', function (): void {
+    satFake(satStubs(['*/g_business/v1/payments' => Http::response(['message' => 'guasto'], 500)]));
+    satConnect($this);
+    $cookie = satMemberCookie($this);
+    $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'satispay'])->assertSessionHasErrors('ledger');
+    $this->orgContext()->run($this->org->id, fn () => expect(array_column(app(OnlinePayments::class)->list(null), 'status'))->toBe(['failed']));
+});
+
+it('Satispay dal vero chiede https', function (): void {
     satFake(satStubs());
     satConnect($this, live: true);
     $cookie = satMemberCookie($this);
     $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'satispay'])->assertSessionHasErrors('ledger');
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->list(null))->toBe([]));
+});
 
-    // Il codice di attivazione sbagliato non collega nulla.
+it('il codice di attivazione sbagliato non collega nulla', function (): void {
     satFake(['*/g_business/v1/authentication_keys' => Http::response(['message' => 'codice non valido'], 400)]);
     satStaff($this)->post('/gestionale/pagamenti-online/satispay/collega', ['token' => 'SBAGLIATO'])->assertSessionHasErrors('ledger');
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
 });
