@@ -67,7 +67,8 @@ it('partenza, Mod. A e B, fotografia alla chiusura, apertura dell\'anno dopo, ri
         expect($de->snapshot(2027))->not->toBeNull()
             // Mod. A e B salvati così come sono nella fotografia: l'anno chiuso non è più una bozza.
             ->and($de->snapshotPayload(2027)['statements']['balance_sheet']['total_assets'] ?? null)->toBe(125000)
-            ->and($fs->frozen(2027))->toBeTrue()->and($fs->balanceSheet(2027))->toBe($a)
+            // toEqual: il jsonb di Postgres riordina le chiavi, i valori restano gli stessi.
+            ->and($fs->frozen(2027))->toBeTrue()->and($fs->balanceSheet(2027))->toEqual($a)
             ->and(app(StartBalances::class)->editable())->toBeFalse()
             ->and(fn () => $start->save(2027, []))->toThrow(LedgerError::class, 'chiuso');
         $membership = Category::query()->where('kind', CategoryKind::Membership)->sole()->id;
