@@ -68,7 +68,7 @@ final readonly class FinancialStatements
             $pr = $previous === null ? null : self::total($revenues, 'previous') - self::total($costs, 'previous');
             $before += $r - $c;
             $beforePrev += $pr ?? 0;
-            $areas[] = ['key' => $key, 'label' => ChartRules::SECTIONS[$key] ?? $key, 'costs' => $costs, 'revenues' => $revenues, 'costs_total' => $c, 'revenues_total' => $r,
+            $areas[] = ['key' => $key, 'label' => ChartRules::SECTIONS[$key], 'costs' => $costs, 'revenues' => $revenues, 'costs_total' => $c, 'revenues_total' => $r,
                 'result' => $r - $c, 'previous_result' => $pr];
         }
         $taxes = $current['RG.I'] ?? 0;
