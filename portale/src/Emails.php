@@ -22,38 +22,38 @@ final class Emails {
 		return array(
 			'login_link' => array(
 				'label' => 'Link di accesso', 'when' => 'Il cliente chiede di entrare nell\'area riservata.', 'vars' => array( 'link', 'email' ),
-				'subject' => 'Il tuo accesso ad Associazione Semplice',
-				'body' => "Ciao,\nper entrare nell'area riservata apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai fatto tu questa richiesta, ignora questo messaggio.",
+				'subject' => 'Il tuo link per entrare in Associazione Semplice',
+				'body' => "Ciao,\necco il tuo link per entrare nell'area riservata. Vale 15 minuti:\n\n{link}\n\nNon hai chiesto tu di entrare? Ignora questa email: senza il link nessuno può accedere al tuo account.",
 			),
 			'register_confirm' => array(
 				'label' => 'Conferma email dell\'account', 'when' => 'Dopo la registrazione prima dell\'acquisto: serve a confermare l\'indirizzo.', 'vars' => array( 'link', 'email' ),
-				'subject' => 'Conferma la tua email su Associazione Semplice',
-				'body' => "Ciao,\nbenvenuto in Associazione Semplice. Per confermare la tua email e vedere la chiave della licenza apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai creato tu l'account, ignora questo messaggio.",
+				'subject' => 'Conferma la tua email per iniziare',
+				'body' => "Ciao,\nbenvenuto in Associazione Semplice! Manca un solo passo: conferma che questo indirizzo è tuo. Poi potrai vedere la chiave della tua licenza e gestire il tuo piano.\n\nApri questo link entro 15 minuti:\n\n{link}\n\nNon hai creato tu l'account? Ignora questa email.",
 			),
 			'free_confirm' => array(
 				'label' => 'Conferma licenza gratuita', 'when' => 'Dopo la richiesta della licenza gratuita: serve a confermare l\'email.', 'vars' => array( 'link', 'dominio', 'email' ),
-				'subject' => 'Conferma la tua licenza gratuita',
-				'body' => "Ciao,\nper attivare la licenza gratuita di Associazione Semplice per {dominio} apri questo link entro 15 minuti:\n\n{link}\n\nSe non hai fatto tu questa richiesta, ignora questo messaggio.",
+				'subject' => 'Conferma e attiva la licenza gratuita per {dominio}',
+				'body' => "Ciao,\nhai chiesto la licenza gratuita di Associazione Semplice per {dominio}. Conferma l'indirizzo e ricevi la tua chiave, da copiare nel plugin.\n\nApri questo link entro 15 minuti:\n\n{link}\n\nNon hai fatto tu questa richiesta? Ignora questa email.",
 			),
 			'welcome' => array(
 				'label' => 'Abbonamento attivo', 'when' => 'Subito dopo il primo pagamento riuscito.', 'vars' => array( 'link', 'dominio', 'piano', 'scadenza', 'email' ),
-				'subject' => 'Il tuo piano {piano} è attivo',
-				'body' => "Ciao,\ngrazie per l'acquisto. La licenza {piano} per {dominio} è pronta e vale fino al {scadenza}.\n\nPer vedere la chiave apri questo link entro 15 minuti:\n\n{link}",
+				'subject' => 'Benvenuto! Il piano {piano} per {dominio} è attivo',
+				'body' => "Ciao,\ngrazie per l'acquisto! La licenza {piano} per {dominio} è pronta e vale fino al {scadenza}.\n\nPer usarla bastano tre passi:\n\n1. Apri questo link e copia la chiave della licenza (il link vale 15 minuti):\n{link}\n\n2. Nel tuo sito WordPress vai su Impostazioni → Licenza e incolla la chiave.\n\n3. Le funzioni del piano compaiono entro un giorno, oppure subito premendo «Controlla adesso» nella stessa pagina.\n\nIl link è scaduto? Nessun problema: entra di nuovo dall'area riservata e troverai la chiave nella tua licenza.",
 			),
 			'renewed' => array(
 				'label' => 'Rinnovo ricevuto', 'when' => 'A ogni rinnovo automatico andato a buon fine.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Rinnovo ricevuto: {piano} fino al {scadenza}',
-				'body' => "Ciao,\nAbbiamo ricevuto il pagamento: la licenza {piano} per {dominio} è rinnovata fino al {scadenza}.\n\nPuoi gestirla qui:\n{account_url}",
+				'subject' => 'Rinnovo confermato: {piano} fino al {scadenza}',
+				'body' => "Ciao,\nabbiamo ricevuto il pagamento: la licenza {piano} per {dominio} è rinnovata fino al {scadenza}. Non devi fare nulla.\n\nPuoi gestirla da qui:\n{account_url}",
 			),
 			'payment_failed' => array(
 				'label' => 'Pagamento non riuscito', 'when' => 'Il pagamento di un rinnovo non è andato a buon fine.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Pagamento non riuscito per {dominio}',
-				'body' => "Ciao,\nNon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa.\nControlla il metodo di pagamento dall'area riservata. La licenza resta valida fino al {scadenza}; dopo restano le funzioni del piano gratuito e i tuoi dati non vengono cancellati.\n\n{account_url}",
+				'subject' => 'Azione richiesta: il rinnovo di {dominio} non è andato a buon fine',
+				'body' => "Ciao,\nnon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa, e si risolve in un minuto.\n\nCosa fare: controlla il metodo di pagamento dall'area riservata.\n{account_url}\n\nCosa succede nel frattempo:\n- La licenza resta valida fino al {scadenza}.\n- Dopo quella data restano le funzioni del piano gratuito.\n- I tuoi dati non vengono cancellati.",
 			),
 			'canceled' => array(
 				'label' => 'Disdetta registrata', 'when' => 'Il cliente disdice il rinnovo, o il provider annulla l\'abbonamento.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Disdetta registrata per {dominio}',
-				'body' => "Ciao,\nAbbiamo registrato la disdetta del piano {piano} per {dominio}. La licenza resta valida fino al {scadenza}.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}",
+				'subject' => 'Disdetta registrata: {dominio} resta attivo fino al {scadenza}',
+				'body' => "Ciao,\nabbiamo registrato la disdetta del piano {piano} per {dominio}. Non ci saranno altri addebiti.\n\nLa licenza resta valida fino al {scadenza}: fino ad allora usi tutto come prima.\n\nSe cambi idea puoi scegliere di nuovo un piano dall'area riservata:\n{account_url}",
 			),
 			'plan_upgraded' => array(
 				'label' => 'Piano cambiato (upgrade)', 'when' => 'Il cliente passa a un piano superiore e paga la differenza.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
