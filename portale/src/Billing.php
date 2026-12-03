@@ -517,6 +517,53 @@ final class Billing {
 		$this->notify( 'canceled', $this->subscription( $subId ) );
 	}
 
+	/**
+	 * Rimborso deciso dallo staff (solo Stripe). Rimborsa l'ultimo pagamento riuscito, tutto o in parte, e interrompe subito
+	 * l'abbonamento (così non si riaddebita): la chiave risulta scaduta alla fine del giorno prima del rimborso (sul portale e su Wega)
+	 * e l'account non scarica più i pacchetti (la licenza non è più «Attiva»). Al cliente non parte nessuna email: lo avvisa lo staff.
+	 *
+	 * @param int|null $cents importo da rimborsare, null = tutto
+	 * @param int|null $now   solo per i test
+	 * @return array `refund` (id, cents) e `notes` (avvisi sui passi che non sono andati a buon fine dopo il rimborso)
+	 * @throws UserError
+	 */
+	public function refund( string $subId, ?int $cents, ?int $now = null ): array {
+		$sub = $this->subscription( $subId );
+		if ( ! $sub ) {
+			throw new UserError( 'Licenza non trovata.' );
+		}
+		if ( 'stripe' !== $sub['provider'] || empty( $sub['provider_ref'] ) ) {
+			throw new UserError( 'Dal portale si rimborsano i pagamenti Stripe. Questa licenza non ha un pagamento Stripe: se serve, rimborsa dal provider.' );
+		}
+		if ( null !== $cents && $cents < 50 ) {
+			throw new UserError( 'L\'importo da rimborsare è troppo basso: indica almeno 0,50 €, oppure lascia vuoto per rimborsare tutto.' );
+		}
+		$ref    = (string) $sub['provider_ref'];
+		$refund = Stripe::refundLatest( $ref, $cents, $subId );
+		$notes  = array();
+		// Scadenza: l'ultimo secondo del giorno prima del rimborso (UTC).
+		$expires = gmdate( 'Y-m-d', ( $now ?? time() ) - 86400 ) . ' 23:59:59';
+		// «Disdetta» già segnata e licenza chiusa in locale, così il webhook di chiusura non manda al cliente l'email di disdetta.
+		$this->setStatus( $subId, 'canceled', true );
+		$this->db->run( 'UPDATE subscriptions SET expires_at = ?, updated_at = ? WHERE id = ?', array( $expires, Db::now(), $subId ) );
+		if ( $this->isRecurring( $sub ) && 0 === strpos( $ref, 'sub_' ) ) {
+			try {
+				Stripe::cancelNow( $ref );
+			} catch ( \Throwable $e ) {
+				$notes[] = 'Il rimborso è stato fatto, ma Stripe non ha chiuso l\'abbonamento (forse era già chiuso): controlla su Stripe che non si riaddebiti.';
+			}
+		}
+		if ( ! empty( $sub['license_id'] ) ) {
+			try {
+				$this->wega->patch( (string) $sub['license_id'], array( 'expires_at' => str_replace( ' ', 'T', $expires ) . 'Z' ) );
+			} catch ( WegaException $e ) {
+				error_log( '[portale] rimborso ' . $subId . ': scadenza su Wega non aggiornata ' . $e->errorCode . ' HTTP ' . $e->httpStatus );
+				$notes[] = 'La scadenza non è stata aggiornata sul server licenze: la chiave lì risulta ancora valida, riprova a sospenderla da «Segna come annullata».';
+			}
+		}
+		return array( 'refund' => $refund, 'notes' => $notes );
+	}
+
 	// --- Email --------------------------------------------------------------------------------------------------------------
 
 	/** Manda l'email di un evento al cliente della licenza (rispetta i modelli e l'interruttore del pannello). */
