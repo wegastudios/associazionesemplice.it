@@ -39,6 +39,7 @@ const submit = () => form.post(`/dona/${props.org.slug}`, { preserveScroll: true
                     <label v-if="providers.includes('stripe')" class="flex items-center gap-2"><input v-model="form.provider" type="radio" value="stripe" /> Carta</label>
                     <label v-if="providers.includes('paypal')" class="flex items-center gap-2"><input v-model="form.provider" type="radio" value="paypal" /> PayPal</label>
                     <label v-if="providers.includes('satispay')" class="flex items-center gap-2"><input v-model="form.provider" type="radio" value="satispay" /> Satispay</label>
+                    <label v-if="providers.includes('sumup')" class="flex items-center gap-2"><input v-model="form.provider" type="radio" value="sumup" /> SumUp</label>
                     <p v-if="form.errors.provider" class="font-semibold text-danger" role="alert">{{ form.errors.provider }}</p>
                 </div>
             </fieldset>

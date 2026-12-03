@@ -74,6 +74,7 @@ final readonly class OnlinePayments
         private StripeGateway $stripe,
         private PayPalGateway $paypal,
         private SatispayGateway $satispay,
+        private SumUpGateway $sumup,
         private AuditLog $audit,
         private Ledger $ledger,
         private MemberProfiles $profiles,
@@ -203,6 +204,8 @@ final readonly class OnlinePayments
             } elseif ($provider === 'satispay') {
                 $payload = SatispayRules::paymentPayload($lines, $id, SatispayRules::callbackUrl(rtrim($baseUrl, '/').'/area/webhook/satispay'), $success, $brand);
                 $res = $this->satispay->createPayment($settings->satispay_live, (string) $settings->satispay_key_id, (string) $settings->satispay_private_key, $payload, $id);
+            } elseif ($provider === 'sumup') {
+                $res = $this->sumup->createCheckout((string) $settings->sumup_api_key, SumUpGateway::checkoutPayload($lines, $id, (string) $settings->sumup_merchant_code, $success, $brand));
             } else {
                 $res = $this->paypal->createOrder($settings->paypal_live, (string) $settings->paypal_client_id, (string) $settings->paypal_secret, PayPalGateway::orderPayload($lines, $id, $success, $cancel, $brand), $id);
             }
@@ -252,6 +255,13 @@ final readonly class OnlinePayments
                     $this->settle($p['id'], SatispayRules::paidEurCents($payment));
                 } elseif (SatispayRules::isFailed($payment)) {
                     $this->table()->where('id', $p['id'])->update(['status' => 'failed', 'error' => 'Satispay: pagamento annullato o scaduto.', 'updated_at' => now()]);
+                }
+            } elseif ($p['provider'] === 'sumup') {
+                $checkout = $this->sumup->retrieveCheckout((string) $settings->sumup_api_key, $p['provider_ref']);
+                if (SumUpGateway::isPaid($checkout)) {
+                    $this->settle($p['id'], SumUpGateway::paidEurCents($checkout));
+                } elseif (SumUpGateway::isFailed($checkout)) {
+                    $this->table()->where('id', $p['id'])->update(['status' => 'failed', 'error' => 'SumUp: pagamento non riuscito o scaduto.', 'updated_at' => now()]);
                 }
             } else {
                 $order = $this->paypal->capture($settings->paypal_live, (string) $settings->paypal_client_id, (string) $settings->paypal_secret, $p['provider_ref'], 'capture-'.$p['id']);
@@ -716,7 +726,7 @@ final readonly class OnlinePayments
                 throw new MemberAccessError($void ? 'Si rimborsano solo i pagamenti già incassati.' : 'Si rimborsano solo i pagamenti «da controllare» già incassati.');
             }
             if (! in_array($p['provider'], ['stripe', 'paypal'], true)) {
-                throw new MemberAccessError('Questo pagamento è passato da '.($p['provider'] === 'satispay' ? 'Satispay' : 'un altro gestore').': il rimborso si fa dall\'app o dal pannello del gestore, poi lo si registra a mano in prima nota.');
+                throw new MemberAccessError('Questo pagamento è passato da '.(in_array($p['provider'], ['satispay', 'sumup'], true) ? self::label($p['provider'], true) : 'un altro gestore').': il rimborso si fa dall\'app o dal pannello del gestore, poi lo si registra a mano in prima nota.');
             }
             $done = is_numeric($row->refunded_cents ?? null) ? (int) $row->refunded_cents : 0;
             $left = $p['paid_cents'] - $done;
