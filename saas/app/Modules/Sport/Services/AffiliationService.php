@@ -256,4 +256,27 @@ final readonly class AffiliationService
 
         return $out;
     }
+
+    /**
+     * Tessera in blocco tutti i soci attivi presso un ente per una stagione: chi ha già la tessera di quell'ente per quella
+     * stagione si salta. Il numero della tessera non si compila (si aggiunge poi, socio per socio).
+     *
+     * @param  array<string, mixed>  $in
+     * @return array{created: int, skipped: int}
+     *
+     * @throws InvalidArgumentException
+     */
+    public function addCardsForAllActive(array $in): array
+    {
+        $d = AffiliationRules::cleanCard(['card_number' => ''] + $in);
+        $candidates = $this->members->activeIds();
+        $have = BodyCard::query()->whereNull('deleted_at')->where('body', $d['body'])->where('body_label', $d['body_label'])->where('season', $d['season'])
+            ->pluck('person_id')->all();
+        $targets = AffiliationRules::newCardTargets($candidates, array_values(array_filter($have, 'is_string')));
+        foreach ($targets as $personId) {
+            BodyCard::query()->create($d + ['person_id' => $personId]);
+        }
+
+        return ['created' => count($targets), 'skipped' => count($candidates) - count($targets)];
+    }
 }
