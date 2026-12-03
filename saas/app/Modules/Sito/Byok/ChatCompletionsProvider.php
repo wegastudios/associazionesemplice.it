@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sito\Byok;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/** Base dei fornitori con l'API «chat completions» (OpenAI, Mistral). */
+abstract class ChatCompletionsProvider implements AiProvider
+{
+    abstract protected function url(): string;
+
+    public function complete(string $apiKey, string $model, string $system, string $user, bool $json = true): string
+    {
+        $body = ['model' => $model, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]];
+        if ($json) {
+            $body['response_format'] = ['type' => 'json_object'];
+        }
+        try {
+            $r = Http::withToken($apiKey)->acceptJson()->timeout(90)->post($this->url(), $body);
+        } catch (ConnectionException) {
+            throw new RuntimeException('Il fornitore non risponde.');
+        }
+        Failures::check($r->status());
+        $text = $r->json('choices.0.message.content');
+        if (! is_string($text) || trim($text) === '') {
+            throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
+        }
+
+        return $text;
+    }
+}
