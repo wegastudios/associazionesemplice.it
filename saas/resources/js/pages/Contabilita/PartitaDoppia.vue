@@ -9,6 +9,7 @@ const props = defineProps({
     account: { type: String, default: null }, accountName: { type: String, default: null }, ledger: Array,
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
     yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
+    assetKinds: Object, assets: Array, linkable: Array,
 });
 
 const field = 'field';
@@ -47,6 +48,20 @@ const voidEntry = (e) => {
 };
 const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
 const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
+const costAccounts = computed(() => props.chart.filter((a) => a.nature === 'cost'));
+const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
+const pickKind = () => {
+    assetForm.rate = props.assetKinds[assetForm.kind]?.rate.replace('%', '') ?? '';
+};
+const addAsset = () => assetForm.transform((d) => ({ ...d, tx_id: d.tx_id || null })).post('/gestionale/partita-doppia/cespiti', { preserveScroll: true, onSuccess: () => assetForm.reset('name', 'tx_id', 'cost', 'acquired_on', 'prior') });
+const disposeDate = ref({});
+const dispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: disposeDate.value[a.id] ?? '' }, { preserveScroll: true });
+const undispose = (a) => router.put(`/gestionale/partita-doppia/cespiti/${a.id}/dismissione`, { date: '' }, { preserveScroll: true });
+const removeAsset = (a) => {
+    if (confirm(`Togliere «${a.name}» dal registro dei cespiti?`)) {
+        router.delete(`/gestionale/partita-doppia/cespiti/${a.id}`, { preserveScroll: true });
+    }
+};
 const sectionOf = (a) => props.sections[a.section] ?? '';
 const print = () => window.print();
 </script>
@@ -69,7 +84,7 @@ const print = () => window.print();
                 <label class="space-y-1 text-sm"><span class="block font-semibold">Anno</span>
                     <select :class="field" :value="year" @change="go({ anno: $event.target.value, mese: undefined, conto: undefined })"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select></label>
                 <div class="flex gap-1" role="tablist">
-                    <button v-for="t in [['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
+                    <button v-for="t in [['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['cespiti', 'Cespiti'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
                         :aria-selected="tab === t[0]" class="btn btn-sm" :class="tab === t[0] ? 'btn-primary' : 'btn-secondary'" @click="tab = t[0]">{{ t[1] }}</button>
                 </div>
             </div>
@@ -159,6 +174,57 @@ const print = () => window.print();
                     </table>
                 </div>
             </section>
+            <section v-if="tab === 'cespiti'" class="mt-6 space-y-6">
+                <div>
+                    <h2 class="mb-1 text-lg font-bold">Registro dei cespiti {{ year }}</h2>
+                    <p class="mb-3 text-sm text-muted">I beni che durano più anni: la spesa va sul conto del bene e il costo entra un po’ per anno con la quota di ammortamento, scritta da sola all’ultimo giorno dell’anno. Aliquote proposte dai coefficienti ministeriali: da far controllare al commercialista.</p>
+                    <p v-if="!assets.length" class="card p-4 text-sm text-muted">Nessun bene nel registro.</p>
+                    <div v-else class="card overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="text-left text-muted"><tr><th class="px-3 py-3">Bene</th><th class="px-3 py-3 text-right">Costo</th><th class="px-3 py-3">Aliquota</th><th class="px-3 py-3 text-right">Quota {{ year }}</th>
+                                <th class="px-3 py-3 text-right">Fondo a fine anno</th><th class="px-3 py-3 text-right">Residuo</th><th class="px-3 py-3"></th></tr></thead>
+                            <tbody>
+                                <tr v-for="a in assets" :key="a.id" class="border-t border-line align-top">
+                                    <td class="px-3 py-2"><span class="font-semibold">{{ a.name }}</span><span class="block text-xs text-muted">{{ a.kind }} · dal {{ a.acquired_on }}<template v-if="!a.linked"> · di prima del gestionale</template><template v-if="a.disposed_on"> · dismesso il {{ a.disposed_on }}</template></span></td>
+                                    <td class="px-3 py-2 text-right tabular-nums">{{ a.cost }}</td><td class="px-3 py-2 text-muted">{{ a.rate }}</td>
+                                    <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ a.quota }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.fund }}</td><td class="px-3 py-2 text-right tabular-nums">{{ a.residual }}</td>
+                                    <td class="px-3 py-2 text-right print:hidden">
+                                        <template v-if="canEdit && yearOpen">
+                                            <button v-if="a.disposed_on" type="button" class="text-xs text-muted hover:underline" @click="undispose(a)">togli la dismissione</button>
+                                            <span v-else class="inline-flex items-center gap-1"><input v-model="disposeDate[a.id]" type="date" :class="field" class="max-w-36" :aria-label="`Data di dismissione di ${a.name}`" />
+                                                <button type="button" class="btn btn-secondary btn-sm" @click="dispose(a)">Dismetti</button></span>
+                                            <button type="button" class="ml-2 text-xs text-muted hover:underline" @click="removeAsset(a)">togli</button>
+                                        </template>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="addAsset">
+                    <h2 class="text-lg font-bold">Aggiungi un bene</h2>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Nome</span><input v-model="assetForm.name" type="text" maxlength="120" required :class="field" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Tipo</span>
+                            <select v-model="assetForm.kind" :class="field" class="max-w-72" @change="pickKind"><option v-for="(k, key) in assetKinds" :key="key" :value="key">{{ k.label }} ({{ k.rate }})</option></select></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Aliquota %</span><input v-model="assetForm.rate" type="text" inputmode="decimal" required :class="field" class="max-w-24" /></label>
+                        <label class="flex items-center gap-2 text-sm"><input v-model="assetForm.half_first" type="checkbox" /> Metà quota il primo anno</label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Conto degli ammortamenti</span>
+                            <select v-model="assetForm.cost_code" :class="field" class="max-w-80"><option v-for="a in costAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select></label>
+                    </div>
+                    <label class="block space-y-1 text-sm"><span class="block font-semibold">Spesa della prima nota con cui l’hai comprato</span>
+                        <select v-model="assetForm.tx_id" :class="field" class="max-w-xl"><option value="">Comprato prima di usare il gestionale</option><option v-for="t in linkable" :key="t.id" :value="t.id">{{ t.label }}</option></select></label>
+                    <div v-if="!assetForm.tx_id" class="flex flex-wrap items-end gap-3">
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Data d’acquisto</span><input v-model="assetForm.acquired_on" type="date" required :class="field" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Costo</span><input v-model="assetForm.cost" type="text" inputmode="decimal" required :class="field" class="max-w-40" /></label>
+                        <label class="space-y-1 text-sm"><span class="block font-semibold">Ammortamento già fatto</span><input v-model="assetForm.prior" type="text" inputmode="decimal" :class="field" class="max-w-40" /></label>
+                    </div>
+                    <p v-else class="text-sm text-muted">Costo (senza IVA) e data vengono dalla spesa.</p>
+                    <button type="submit" class="btn btn-primary" :disabled="assetForm.processing">Aggiungi al registro</button>
+                </form>
+            </section>
+
             <section v-if="tab === 'scritture'" class="mt-6 space-y-6">
                 <p v-if="!yearOpen" class="card p-4 text-sm text-muted">L’anno fiscale {{ year }} è chiuso: le sue scritture si leggono soltanto.</p>
 

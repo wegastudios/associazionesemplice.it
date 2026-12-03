@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Http\Controllers;
 
+use App\Modules\Contabilita\Advanced\AssetRegister;
 use App\Modules\Contabilita\Advanced\DoubleEntry;
 use App\Modules\Contabilita\Advanced\DoubleEntryCsv;
 use App\Modules\Contabilita\Advanced\ManualEntries;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Rules\AssetRules;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\EntryTemplates;
 use App\Modules\Core\Contracts\Input;
@@ -27,7 +29,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 final readonly class DoubleEntryController
 {
-    public function __construct(private DoubleEntry $ledger, private ManualEntries $manual) {}
+    public function __construct(private DoubleEntry $ledger, private ManualEntries $manual, private AssetRegister $assets) {}
 
     public function index(Request $request): Response
     {
@@ -82,8 +84,61 @@ final readonly class DoubleEntryController
             'proposals' => $year === null ? [] : array_map(static fn (array $p): array => [
                 'key' => $p['key'], 'label' => $p['label'], 'name' => $p['name'], 'code' => $p['code'], 'amount' => Money::format($p['cents']), 'done' => $p['done'],
             ], $this->manual->proposals($year)),
+            'assetKinds' => array_map(static fn (array $k): array => ['label' => $k['label'], 'rate' => self::percent($k['rate_bp'])], AssetRules::kinds()),
+            'assets' => $year === null ? [] : array_map(static fn (array $a): array => [
+                'id' => $a['id'], 'name' => $a['name'], 'kind' => AssetRules::kind($a['kind'])['label'] ?? $a['kind'], 'acquired_on' => self::d($a['acquired_on']),
+                'disposed_on' => $a['disposed_on'] === null ? null : self::d($a['disposed_on']), 'linked' => $a['linked'], 'cost' => Money::format($a['cost']),
+                'rate' => self::percent($a['rate_bp']).($a['half_first'] ? ' (metà il primo anno)' : ''), 'quota' => Money::format($a['quota']), 'fund' => Money::format($a['fund']), 'residual' => Money::format($a['residual']),
+            ], $this->assets->register($year)),
+            'linkable' => $year === null ? [] : array_map(static fn (array $t): array => ['id' => $t['id'], 'label' => self::d($t['date']).' · '.($t['description'] !== '' ? $t['description'] : 'Spesa').' · '.Money::format($t['net'])],
+                $this->assets->linkable($year)),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
         ]);
+    }
+
+    /** Un bene nuovo del registro dei cespiti: dalla spesa della prima nota, o di prima del gestionale con l'ammortamento già fatto. */
+    public function addAsset(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'kind' => ['required', 'string', 'max:30'],
+            'rate' => ['required', 'string', 'max:8'],
+            'half_first' => ['nullable', 'boolean'],
+            'cost_code' => ['required', 'string', 'max:24'],
+            'tx_id' => ['nullable', 'uuid'],
+            'cost' => ['nullable', 'string', 'max:20'],
+            'acquired_on' => ['nullable', 'string', 'max:10'],
+            'prior' => ['nullable', 'string', 'max:20'],
+        ]));
+        $rate = self::cents(Input::optionalString($data, 'rate'));
+        $cost = self::cents(Input::optionalString($data, 'cost'));
+        $prior = self::cents(Input::optionalString($data, 'prior'));
+        if ($rate === null || $cost === null || $prior === null) {
+            return back()->with('error', 'Aliquota o importi non validi.');
+        }
+
+        return $this->attempt(fn () => $this->assets->add(Input::string($data, 'name'), Input::string($data, 'kind'), $rate, Input::bool($data, 'half_first', false), Input::string($data, 'cost_code'),
+            Input::optionalString($data, 'tx_id'), $cost, Input::optionalString($data, 'acquired_on') ?? '', $prior), 'Bene aggiunto al registro dei cespiti.');
+    }
+
+    public function disposeAsset(Request $request, string $asset): RedirectResponse
+    {
+        $data = Input::of($request->validate(['date' => ['nullable', 'string', 'max:10']]));
+        $date = Input::optionalString($data, 'date');
+        $date = $date === null || $date === '' ? null : $date;
+
+        return $this->attempt(fn () => $this->assets->dispose($asset, $date), $date === null ? 'Dismissione tolta.' : 'Bene dismesso.');
+    }
+
+    public function removeAsset(string $asset): RedirectResponse
+    {
+        return $this->attempt(fn () => $this->assets->remove($asset), 'Bene tolto dal registro.');
+    }
+
+    /** Un'aliquota in centesimi di punto come «15,5%». */
+    private static function percent(int $bp): string
+    {
+        return rtrim(rtrim(number_format($bp / 100, 2, ',', ''), '0'), ',').'%';
     }
 
     /** Una scrittura da modello (modello, conto economico, importo) o libera (righe in dare e in avere). */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Advanced;
 
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
@@ -15,7 +16,7 @@ use App\Modules\Documenti\Contracts\Csv;
  */
 final readonly class DoubleEntryDataExport implements DataExport
 {
-    public function __construct(private DoubleEntry $ledger) {}
+    public function __construct(private DoubleEntry $ledger, private AssetRegister $assets) {}
 
     public function files(Operator $operator): array
     {
@@ -41,6 +42,15 @@ final readonly class DoubleEntryDataExport implements DataExport
             if (in_array($y, $known, true)) {
                 $files['contabilita-avanzata/libro-giornale-'.$y.'.csv'] = DoubleEntryCsv::journal($this->ledger->journal($y), $names);
             }
+        }
+        if (in_array($year, $known, true)) {
+            $rows = [];
+            foreach ($this->assets->register($year) as $a) {
+                $rows[] = [$a['name'], $a['kind'], $a['acquired_on'], $a['disposed_on'] ?? '', Money::plain($a['cost']), Money::plain($a['rate_bp']), $a['half_first'] ? 'sì' : 'no',
+                    Money::plain($a['quota']), Money::plain($a['fund']), Money::plain($a['residual'])];
+            }
+            $files['contabilita-avanzata/registro-cespiti-'.$year.'.csv'] = Csv::build(['Bene', 'Tipo', 'Acquisto', 'Dismissione', 'Costo', 'Aliquota %', 'Metà il primo anno',
+                'Quota dell\'anno', 'Fondo a fine anno', 'Residuo'], $rows);
         }
 
         return $files;

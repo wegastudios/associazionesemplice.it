@@ -52,6 +52,7 @@ final readonly class DoubleEntry
         private AddOns $features,
         private FundYearClose $funds,
         private StoredEntries $stored,
+        private AssetBook $assets,
     ) {}
 
     public function enabled(): bool
@@ -228,6 +229,7 @@ final readonly class DoubleEntry
                 $map[$cat['id']] = $cat['code'];
             }
         }
+        $assetTx = $this->assets->txAccounts();
         $open = $this->opening($fy);
         $entries = $open['lines'] === [] ? [] : [$open];
         $transfers = [];
@@ -262,6 +264,8 @@ final readonly class DoubleEntry
             $income = $type === 'income';
             $reversal = (bool) ($r->reversal ?? false);
             $code = $map[$s('category_id')] ?? ChartRules::defaultFor($kind, $income || $reversal);
+            // Spesa per un bene del registro dei cespiti: va sul conto del bene, il costo arriva con gli ammortamenti.
+            $code = $income || $reversal ? $code : ($assetTx[$s('id')] ?? $code);
             $own = $n('vat_rate');
             $vat = $own !== null ? ($n('vat_cents') ?? 0) : ($reversal ? VatRules::split($gross, $n('original_rate'))['vat'] : 0);
             $net = $gross - $vat;
@@ -289,6 +293,9 @@ final readonly class DoubleEntry
             $entries[] = $t;
         }
         foreach ($this->stored->forYear($fy) as $e) {
+            $entries[] = $e;
+        }
+        foreach ($this->assets->forYear($fy) as $e) {
             $entries[] = $e;
         }
         $f = $this->funds->inPeriod($fy['starts_on'], $fy['ends_on']);
@@ -387,7 +394,7 @@ final readonly class DoubleEntry
     {
         $c = $this->connection();
 
-        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count();
+        return $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count() + $this->assets->count();
     }
 
     /** I dati dell'add-on, per il ritiro: scritture salvate, sottoconti e legami delle categorie. La prima nota non si tocca. */
@@ -395,7 +402,7 @@ final readonly class DoubleEntry
     {
         $c = $this->connection();
 
-        return $c->table('app.gl_entries')->delete() + $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
+        return $this->assets->purge() + $c->table('app.gl_entries')->delete() + $c->table('app.gl_category_accounts')->delete() + $c->table('app.gl_subaccounts')->delete();
     }
 
     /**
@@ -425,6 +432,10 @@ final readonly class DoubleEntry
             $total += $cents;
             $lines[] = ['code' => ChartRules::financialFor(is_string($r->type ?? null) ? $r->type : ''), 'debit' => max(0, $cents), 'credit' => max(0, -$cents),
                 'detail' => is_string($r->name ?? null) ? $r->name : ''];
+        }
+        foreach ($this->assets->openingLines($fy) as $l) {
+            $total += $l['debit'] - $l['credit'];
+            $lines[] = $l;
         }
         if ($total !== 0) {
             $lines[] = ['code' => ChartRules::OPENING, 'debit' => max(0, -$total), 'credit' => max(0, $total), 'detail' => ''];
