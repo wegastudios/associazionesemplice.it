@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Fatturazione\Console;
 
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
@@ -33,17 +35,17 @@ final class TrialCommand extends Command
 
     protected $description = 'Prova l\'invio di una fattura inventata dal ponte (simulato) fino all\'esito, su un\'associazione di prova';
 
-    public function handle(OrgDirectory $directory, OrgContext $context, SdiBridge $bridge): int
+    public function handle(OrgDirectory $directory, OrgContext $context, SdiBridge $bridge, Features $features): int
     {
-        if (config('saas.einvoice.enabled') !== true) {
-            $this->error('La fattura elettronica è spenta (SAAS_EINVOICE).');
-
-            return self::FAILURE;
-        }
         $slug = $this->argument('slug');
         $org = is_string($slug) ? $directory->activeBySlug($slug) : null;
         if ($org === null) {
             $this->error('Associazione non trovata o non attiva.');
+
+            return self::FAILURE;
+        }
+        if (! $features->enabled(Feature::EInvoice, $org['id'])) {
+            $this->error('La fattura elettronica è spenta (SAAS_EINVOICE) per questa associazione.');
 
             return self::FAILURE;
         }

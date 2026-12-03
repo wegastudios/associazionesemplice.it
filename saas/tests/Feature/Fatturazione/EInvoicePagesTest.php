@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
@@ -203,5 +204,7 @@ it('la prova da riga di comando emette e invia una fattura inventata, e si rifiu
     expect($row->status)->toBe('queued')->and($row->number)->toBe('1/'.$row->year)->and($row->invoice['seller']['name'])->toBe('Polisportiva Alfa');
 
     config(['saas.einvoice.enabled' => false]);
+    app()->forgetScopedInstances();
+    app()->forgetInstance(Features::class);
     $this->artisan('saas:einvoice:trial', ['slug' => $this->alfa->slug])->expectsOutputToContain('spenta')->assertExitCode(1);
 });
