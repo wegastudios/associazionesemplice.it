@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sito\Services;
+
+use App\Modules\Core\Contracts\SiteHosts;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+
+/** Riconosce le richieste per un sito pubblicato: GET sul sottodominio di un sito in linea, su un percorso non riservato. */
+final readonly class PublishedSiteHosts implements SiteHosts
+{
+    public function __construct(private DatabaseManager $db) {}
+
+    public function serves(Request $request): bool
+    {
+        if (! in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+            return false;
+        }
+        $label = self::label($request->getHost());
+        if ($label === null || ReservedPaths::isReserved($request->path() === '/' ? '' : $request->path())) {
+            return false;
+        }
+
+        return Cache::remember(self::key($label), 60, fn (): bool => $this->db->connection('pgsql')->table('core.published_sites')->where('subdomain', $label)->exists());
+    }
+
+    public static function key(string $subdomain): string
+    {
+        return 'site-host:'.$subdomain;
+    }
+
+    /** «nome» di nome.<dominio dei soci>, se il host è fatto così. */
+    private static function label(string $host): ?string
+    {
+        $domain = config('saas.members_domain');
+        $domain = is_string($domain) && $domain !== '' ? $domain : 'associazionesemplice.it';
+        $host = strtolower($host);
+        if (preg_match('/^([a-z0-9-]{3,63})\.'.preg_quote($domain, '/').'$/', $host, $m) !== 1) {
+            return null;
+        }
+
+        return $m[1];
+    }
+}

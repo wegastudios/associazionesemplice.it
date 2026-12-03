@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SiteService
 {
-    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names) {}
+    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names, private PublishedIndex $index) {}
 
     /** @throws SiteError */
     public function create(string $label, Profile $profile, string $name): Site
@@ -65,6 +65,9 @@ final readonly class SiteService
         $site->subdomain_changed_at = now()->toImmutable();
         $site->save();
         $this->names->free($old, $site->id);
+        if ($site->status === 'published') {
+            $this->index->rename($site->id, $name);
+        }
 
         return $site;
     }
@@ -73,6 +76,7 @@ final readonly class SiteService
     public function delete(Site $site): void
     {
         $name = $site->subdomain;
+        $this->index->remove($site->id);
         $site->delete();
         $this->names->release($name, $site->id);
     }

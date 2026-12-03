@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Sito\Http\Controllers\PublicSiteController;
 use App\Modules\Sito\Http\Controllers\SitesController;
+use App\Modules\Sito\Services\ReservedPaths;
 use Illuminate\Support\Facades\Route;
 
 // Add-on «site»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
@@ -15,4 +17,14 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/blocco', [SitesController::class, 'setLocked'])->whereUuid('site')->name('site.lock');
     Route::put('/sito/{site}/questionario', [SitesController::class, 'setBrief'])->whereUuid('site')->name('site.brief');
     Route::post('/sito/{site}/rigenera', [SitesController::class, 'regenerate'])->whereUuid('site')->name('site.regenerate');
+    Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');
+    Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
+    Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
+
+// Il sito pubblicato, sulla radice del sottodominio (solo GET, senza sessione). Va registrato per ultimo: /area, i webhook e /dona
+// restano delle loro rotte. I prefissi riservati non sono mai di un sito.
+$domain = config('saas.members_domain');
+Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
+    ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
+    ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');
