@@ -249,7 +249,7 @@ final readonly class LedgerService implements Ledger
                 if ($entry instanceof Income) {
                     [$method, $lines] = $this->checkIncome($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
-                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'reversal' => false, 'import_id' => $importId], $lines);
+                    $rows[$i] = array_map(fn (IncomeLine $line): array => $this->incomeRow($entry, $line, $method, $year, null) + ['vat_reverse_charge' => false, 'vat_deductible_bp' => null, 'reversal' => false, 'import_id' => $importId], $lines);
                 } else {
                     $method = $this->checkExpense($entry, $known);
                     $year = self::year($years[$entry->date] ??= $this->yearOrError($entry->date));
