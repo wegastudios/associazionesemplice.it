@@ -97,9 +97,10 @@ final readonly class SitesController
     /** Fa riscrivere la bozza all'AI con le risposte del questionario e, se c'è, un'indicazione in parole. */
     public function regenerate(Request $request, string $site): RedirectResponse
     {
-        $data = Input::of($request->validate(['instruction' => ['nullable', 'string', 'max:1000']]));
+        $request->validate(['instruction' => ['nullable', 'string', 'max:1000']]);
         $model = Site::query()->findOrFail($site);
-        $instruction = Input::string($data, 'instruction');
+        $given = $request->input('instruction');
+        $instruction = is_string($given) ? trim($given) : '';
         try {
             $this->composer->regenerate($model, $this->orgName(), $model->brief, $instruction !== '' ? $instruction : null);
         } catch (SiteError $e) {
