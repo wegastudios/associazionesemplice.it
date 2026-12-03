@@ -88,8 +88,8 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
 
         app(FiscalYearService::class)->yearFor('2028-01-10');
         $open = $de->journal(2028)[0]['lines'];
-        expect($open)->toContain(['code' => 'SP.B.II', 'debit' => 120000, 'credit' => 0, 'detail' => 'Furgone'])
-            ->and($open)->toContain(['code' => 'SP.B.II.F', 'debit' => 0, 'credit' => 12000, 'detail' => 'Furgone'])
+        expect($open)->toContain(['code' => 'SP.B.II', 'debit' => 120000, 'credit' => 0, 'detail' => ''])
+            ->and($open)->toContain(['code' => 'SP.B.II.F', 'debit' => 0, 'credit' => 12000, 'detail' => ''])
             ->and(array_column($open, 'detail'))->not->toContain('Arredi della sede')
             ->and(app(AssetBook::class)->position(app(AssetBook::class)->assets()[1], 2028)['quota'])->toBe(24000);
 
@@ -98,7 +98,7 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
             ->and(fn () => $reg->dispose($desk, null))->toThrow(LedgerError::class, 'chiuso');
 
         $data = app(DoubleEntryAddOnData::class);
-        expect($data->count())->toBe(2)->and($data->purge())->toBe(2)->and($reg->register(2027))->toBe([]);
+        expect($data->count())->toBe(3)->and($data->purge())->toBe(3)->and($reg->register(2027))->toBe([]);
     });
 });
 

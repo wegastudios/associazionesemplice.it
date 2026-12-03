@@ -10,6 +10,7 @@ const props = defineProps({
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
     yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
     assetKinds: Object, assets: Array, linkable: Array,
+    startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null },
 });
 
 const field = 'field';
@@ -62,6 +63,10 @@ const removeAsset = (a) => {
         router.delete(`/gestionale/partita-doppia/cespiti/${a.id}`, { preserveScroll: true });
     }
 };
+const sheetAccounts = computed(() => props.chart.filter((a) => !a.economic));
+const emptyLine = () => ({ code: '', debit: '', credit: '', detail: '' });
+const startForm = useForm({ year: props.startYear, lines: props.startLines.length ? props.startLines.map((l) => ({ ...l })) : [emptyLine(), emptyLine()] });
+const saveStart = () => startForm.put('/gestionale/partita-doppia/apertura', { preserveScroll: true });
 const sectionOf = (a) => props.sections[a.section] ?? '';
 const print = () => window.print();
 </script>
@@ -84,7 +89,7 @@ const print = () => window.print();
                 <label class="space-y-1 text-sm"><span class="block font-semibold">Anno</span>
                     <select :class="field" :value="year" @change="go({ anno: $event.target.value, mese: undefined, conto: undefined })"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select></label>
                 <div class="flex gap-1" role="tablist">
-                    <button v-for="t in [['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['cespiti', 'Cespiti'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
+                    <button v-for="t in [['bilancio', 'Mod. A e B'], ['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['cespiti', 'Cespiti'], ['apertura', 'Apertura'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
                         :aria-selected="tab === t[0]" class="btn btn-sm" :class="tab === t[0] ? 'btn-primary' : 'btn-secondary'" @click="tab = t[0]">{{ t[1] }}</button>
                 </div>
             </div>
@@ -174,6 +179,77 @@ const print = () => window.print();
                     </table>
                 </div>
             </section>
+            <section v-if="tab === 'bilancio' && balanceSheet && operating" class="mt-6 space-y-8">
+                <div>
+                    <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+                        <h2 class="text-lg font-bold">Stato patrimoniale {{ year }} (Mod. A)</h2>
+                        <a :href="`/gestionale/partita-doppia/${year}/esporta/stato-patrimoniale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
+                    </div>
+                    <p v-if="!balanceSheet.balanced" class="mb-3 rounded border border-danger/30 bg-danger-soft p-3 text-sm" role="note">Attivo e passivo non coincidono: segnalacelo.</p>
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <div v-for="side in [['Attivo', balanceSheet.assets, balanceSheet.total_assets, balanceSheet.previous_assets], ['Passivo', balanceSheet.liabilities, balanceSheet.total_liabilities, balanceSheet.previous_liabilities]]" :key="side[0]" class="card overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead class="text-left text-muted"><tr><th class="px-3 py-2">{{ side[0] }}</th><th class="px-3 py-2 text-right">{{ year }}</th><th v-if="balanceSheet.has_previous" class="px-3 py-2 text-right">{{ year - 1 }}</th></tr></thead>
+                                <tbody>
+                                    <template v-for="s in side[1]" :key="s.key">
+                                        <tr class="border-t border-line bg-surface-2 font-semibold"><td class="px-3 py-2">{{ s.label }}</td><td class="px-3 py-2 text-right tabular-nums">{{ s.current }}</td><td v-if="balanceSheet.has_previous" class="px-3 py-2 text-right tabular-nums">{{ s.previous }}</td></tr>
+                                        <tr v-for="r in s.rows" :key="r.code"><td class="px-3 py-1 pl-6">{{ r.name }}</td><td class="px-3 py-1 text-right tabular-nums">{{ r.current }}</td><td v-if="balanceSheet.has_previous" class="px-3 py-1 text-right tabular-nums">{{ r.previous }}</td></tr>
+                                    </template>
+                                    <tr class="border-t-2 border-line font-bold"><td class="px-3 py-2">Totale {{ side[0].toLowerCase() }}</td><td class="px-3 py-2 text-right tabular-nums">{{ side[2] }}</td><td v-if="balanceSheet.has_previous" class="px-3 py-2 text-right tabular-nums">{{ side[3] }}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+                        <h2 class="text-lg font-bold">Rendiconto gestionale {{ year }} (Mod. B)</h2>
+                        <a :href="`/gestionale/partita-doppia/${year}/esporta/rendiconto-gestionale`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
+                    </div>
+                    <div class="card overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="text-left text-muted"><tr><th class="px-3 py-2">Costi e oneri</th><th class="px-3 py-2 text-right">{{ year }}</th><th class="px-3 py-2">Proventi e ricavi</th><th class="px-3 py-2 text-right">{{ year }}</th></tr></thead>
+                            <tbody>
+                                <template v-for="a in operating.areas" :key="a.key">
+                                    <tr class="border-t border-line bg-surface-2 font-semibold"><td colspan="4" class="px-3 py-2">{{ a.label }}</td></tr>
+                                    <tr v-for="i in Math.max(a.costs.length, a.revenues.length)" :key="a.key + i">
+                                        <td class="px-3 py-1 pl-6">{{ a.costs[i - 1]?.name }}</td><td class="px-3 py-1 text-right tabular-nums">{{ a.costs[i - 1]?.current }}</td>
+                                        <td class="px-3 py-1 pl-6">{{ a.revenues[i - 1]?.name }}</td><td class="px-3 py-1 text-right tabular-nums">{{ a.revenues[i - 1]?.current }}</td>
+                                    </tr>
+                                    <tr class="text-muted"><td class="px-3 py-1 pl-6">Totale</td><td class="px-3 py-1 text-right tabular-nums">{{ a.costs_total }}</td><td class="px-3 py-1 pl-6">Totale · avanzo/disavanzo dell’area {{ a.result }}<template v-if="a.previous_result !== null"> ({{ year - 1 }}: {{ a.previous_result }})</template></td><td class="px-3 py-1 text-right tabular-nums">{{ a.revenues_total }}</td></tr>
+                                </template>
+                                <tr class="border-t-2 border-line"><td colspan="3" class="px-3 py-2">Avanzo/disavanzo prima delle imposte</td><td class="px-3 py-2 text-right tabular-nums">{{ operating.before_taxes }}</td></tr>
+                                <tr><td colspan="3" class="px-3 py-2">Imposte</td><td class="px-3 py-2 text-right tabular-nums">{{ operating.taxes }}</td></tr>
+                                <tr class="font-bold"><td colspan="3" class="px-3 py-2">{{ operating.surplus ? 'Avanzo' : 'Disavanzo' }} d’esercizio<template v-if="operating.previous_result !== null"> ({{ year - 1 }}: {{ operating.previous_result }})</template></td><td class="px-3 py-2 text-right tabular-nums">{{ operating.result }}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mt-2 text-xs text-muted">Schemi del D.M. 5/3/2020 dalla partita doppia: le voci e i conti sono una proposta da far controllare al commercialista. Un anno fiscale chiuso si legge dalla sua fotografia e non cambia più.</p>
+                </div>
+            </section>
+
+            <section v-if="tab === 'apertura'" class="mt-6 space-y-4">
+                <form class="card space-y-3 p-4 sm:p-5" @submit.prevent="saveStart">
+                    <h2 class="text-lg font-bold">Partenza della partita doppia</h2>
+                    <p class="text-sm text-muted">Il primo anno tenuto in partita doppia e lo stato patrimoniale di quel giorno. Cassa e banca vengono dai conti della prima nota, i beni dal registro dei cespiti; scrivi qui crediti, debiti, fondi e patrimonio. La differenza va nelle riserve di avanzi. Gli anni dopo partono da soli dalla chiusura dell’anno prima.</p>
+                    <p v-if="!startEditable" class="text-sm font-semibold">Un anno fiscale della partita doppia è già chiuso: la partenza non si cambia più.</p>
+                    <label class="space-y-1 text-sm"><span class="block font-semibold">Primo anno</span>
+                        <select v-model="startForm.year" :class="field" :disabled="!startEditable || !canEdit"><option v-for="y in allYears" :key="y" :value="y">{{ y }}</option></select></label>
+                    <div v-for="(l, i) in startForm.lines" :key="i" class="flex flex-wrap items-end gap-2">
+                        <select v-model="l.code" :class="field" class="max-w-96" :disabled="!startEditable || !canEdit" :aria-label="`Conto della riga ${i + 1}`"><option value="">Conto</option><option v-for="a in sheetAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select>
+                        <input v-model="l.debit" type="text" inputmode="decimal" placeholder="Dare" :class="field" class="max-w-32" :disabled="!startEditable || !canEdit" :aria-label="`Dare della riga ${i + 1}`" />
+                        <input v-model="l.credit" type="text" inputmode="decimal" placeholder="Avere" :class="field" class="max-w-32" :disabled="!startEditable || !canEdit" :aria-label="`Avere della riga ${i + 1}`" />
+                        <input v-model="l.detail" type="text" maxlength="120" placeholder="Dettaglio" :class="field" class="max-w-48" :disabled="!startEditable || !canEdit" :aria-label="`Dettaglio della riga ${i + 1}`" />
+                        <button v-if="startEditable && canEdit" type="button" class="text-xs text-muted hover:underline" @click="startForm.lines.splice(i, 1)">togli</button>
+                    </div>
+                    <template v-if="startEditable && canEdit">
+                        <button type="button" class="text-sm hover:underline" @click="startForm.lines.push(emptyLine())">+ riga</button>
+                        <div><button type="submit" class="btn btn-primary" :disabled="startForm.processing">Salva la partenza</button></div>
+                    </template>
+                </form>
+            </section>
+
             <section v-if="tab === 'cespiti'" class="mt-6 space-y-6">
                 <div>
                     <h2 class="mb-1 text-lg font-bold">Registro dei cespiti {{ year }}</h2>

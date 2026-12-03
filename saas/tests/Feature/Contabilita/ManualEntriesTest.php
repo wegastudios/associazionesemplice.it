@@ -93,14 +93,14 @@ it('assestamento guidato e scritture: risconti, fattura da ricevere, controlli, 
         $reversals = array_values(array_filter($de->journal(2028), static fn (array $e): bool => $e['source'] === StoredEntries::REVERSAL));
         expect(count($reversals))->toBe(2)->and(array_unique(array_column($reversals, 'date')))->toBe(['2028-01-01']);
         $t = meTotals($de->trialBalance(2028));
-        expect($t['SP.E'])->toBe([10000, 0])->and($t['RG.A.R1'])->toBe([0, 10000])->and($t['RG.E.C2'])->toBe([3000, 0]);
+        expect($t['SP.E'])->toBe([10000, 10000])->and($t['RG.A.R1'])->toBe([0, 10000])->and($t['RG.E.C2'])->toBe([3000, 0]);
 
         app(FiscalYearService::class)->close(2027, true);
         expect(fn () => $me->addFromTemplate(2027, '2027-12-31', '', 'invoice_to_receive', 'RG.A.C2', 5000))->toThrow(LedgerError::class, 'chiuso')
             ->and(fn () => $me->void($me->list(2027)[0]['id']))->toThrow(LedgerError::class, 'chiuso');
 
         $data = app(DoubleEntryAddOnData::class);
-        expect($data->count())->toBe(4)->and($data->purge())->toBe(4)->and($me->list(2027))->toBe([]);
+        expect($data->count())->toBe(5)->and($data->purge())->toBe(5)->and($me->list(2027))->toBe([]);
     });
 });
 

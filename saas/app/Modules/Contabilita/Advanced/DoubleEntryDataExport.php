@@ -16,7 +16,7 @@ use App\Modules\Documenti\Contracts\Csv;
  */
 final readonly class DoubleEntryDataExport implements DataExport
 {
-    public function __construct(private DoubleEntry $ledger, private AssetRegister $assets) {}
+    public function __construct(private DoubleEntry $ledger, private AssetRegister $assets, private FinancialStatements $statements) {}
 
     public function files(Operator $operator): array
     {
@@ -36,11 +36,13 @@ final readonly class DoubleEntryDataExport implements DataExport
             'contabilita-avanzata/piano-dei-conti.csv' => Csv::build(['Codice', 'Conto', 'Natura', 'Sezione'], $chart),
             'contabilita-avanzata/conti-delle-categorie.csv' => Csv::build(['Categoria', 'Codice', 'Conto', 'Scelta'], $cats),
         ];
-        $known = array_column($this->ledger->years(), 'year');
+        $known = array_column($this->ledger->bookYears(), 'year');
         $year = (int) now('Europe/Rome')->format('Y');
         foreach ([$year - 1, $year] as $y) {
             if (in_array($y, $known, true)) {
                 $files['contabilita-avanzata/libro-giornale-'.$y.'.csv'] = DoubleEntryCsv::journal($this->ledger->journal($y), $names);
+                $files['contabilita-avanzata/stato-patrimoniale-'.$y.'.csv'] = DoubleEntryCsv::balanceSheet($this->statements->balanceSheet($y), $y);
+                $files['contabilita-avanzata/rendiconto-gestionale-'.$y.'.csv'] = DoubleEntryCsv::operatingStatement($this->statements->operatingStatement($y), $y);
             }
         }
         if (in_array($year, $known, true)) {
