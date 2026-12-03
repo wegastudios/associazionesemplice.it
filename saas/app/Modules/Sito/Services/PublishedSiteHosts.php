@@ -19,17 +19,27 @@ final readonly class PublishedSiteHosts implements SiteHosts
         if (! in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
             return false;
         }
-        $label = self::label($request->getHost());
-        if ($label === null || ReservedPaths::isReserved($request->path() === '/' ? '' : $request->path())) {
+        if (ReservedPaths::isReserved($request->path() === '/' ? '' : $request->path())) {
             return false;
         }
+        $label = self::label($request->getHost());
+        if ($label !== null) {
+            return Cache::remember(self::key($label), 60, fn (): bool => $this->db->connection('pgsql')->table('core.published_sites')->where('subdomain', $label)->exists());
+        }
+        $host = strtolower($request->getHost());
 
-        return Cache::remember(self::key($label), 60, fn (): bool => $this->db->connection('pgsql')->table('core.published_sites')->where('subdomain', $label)->exists());
+        return Cache::remember(self::domainKey($host), 60, fn (): bool => $this->db->connection('pgsql')->table('core.published_sites as p')
+            ->join('core.org_domains as d', 'd.org_id', '=', 'p.org_id')->where('p.custom_domain', $host)->where('d.domain', $host)->where('d.state', 'active')->exists());
     }
 
     public static function key(string $subdomain): string
     {
         return 'site-host:'.$subdomain;
+    }
+
+    public static function domainKey(string $domain): string
+    {
+        return 'site-domain:'.strtolower($domain);
     }
 
     /** «nome» di nome.<dominio dei soci>, se il host è fatto così. */

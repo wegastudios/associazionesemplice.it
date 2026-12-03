@@ -14,11 +14,14 @@ final readonly class PublishedIndex
 {
     public function __construct(private DatabaseManager $db) {}
 
-    public function put(string $siteId, string $orgId, string $subdomain): void
+    public function put(string $siteId, string $orgId, string $subdomain, ?string $domain = null): void
     {
         $this->forget($siteId);
-        $this->table()->upsert([['site_id' => $siteId, 'org_id' => $orgId, 'subdomain' => $subdomain, 'published_at' => now()]], ['site_id'], ['subdomain', 'published_at']);
+        $this->table()->upsert([['site_id' => $siteId, 'org_id' => $orgId, 'subdomain' => $subdomain, 'custom_domain' => $domain, 'published_at' => now()]], ['site_id'], ['subdomain', 'custom_domain', 'published_at']);
         Cache::forget(PublishedSiteHosts::key($subdomain));
+        if ($domain !== null) {
+            Cache::forget(PublishedSiteHosts::domainKey($domain));
+        }
     }
 
     public function rename(string $siteId, string $subdomain): void
@@ -28,18 +31,31 @@ final readonly class PublishedIndex
         Cache::forget(PublishedSiteHosts::key($subdomain));
     }
 
+    /** Dà o toglie al sito pubblicato l'indirizzo proprio. */
+    public function setDomain(string $siteId, ?string $domain): void
+    {
+        $this->forget($siteId);
+        $this->table()->where('site_id', $siteId)->update(['custom_domain' => $domain]);
+        if ($domain !== null) {
+            Cache::forget(PublishedSiteHosts::domainKey($domain));
+        }
+    }
+
     public function remove(string $siteId): void
     {
         $this->forget($siteId);
         $this->table()->where('site_id', $siteId)->delete();
     }
 
-    /** Toglie dalla cache degli indirizzi quello attuale del sito (prima che cambi o sparisca). */
+    /** Toglie dalla cache degli indirizzi quelli attuali del sito (prima che cambino o spariscano). */
     private function forget(string $siteId): void
     {
-        $current = $this->table()->where('site_id', $siteId)->value('subdomain');
-        if (is_string($current)) {
-            Cache::forget(PublishedSiteHosts::key($current));
+        $row = $this->table()->where('site_id', $siteId)->first(['subdomain', 'custom_domain']);
+        if (is_string($row->subdomain ?? null)) {
+            Cache::forget(PublishedSiteHosts::key($row->subdomain));
+        }
+        if (is_string($row->custom_domain ?? null)) {
+            Cache::forget(PublishedSiteHosts::domainKey($row->custom_domain));
         }
     }
 

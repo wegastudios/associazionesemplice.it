@@ -52,6 +52,23 @@ final readonly class PublicSiteController
     {
         $row = $this->db->connection('pgsql')->table('core.published_sites as p')->join('core.orgs as o', 'o.id', '=', 'p.org_id')
             ->where('p.subdomain', $site)->where('o.status', 'active')->whereNull('o.deleted_at')->first(['p.site_id', 'p.org_id', 'o.name']);
+
+        return $this->respond($row, $site, self::baseUrl($site), $path);
+    }
+
+    /** Il sito sull'indirizzo proprio dell'associazione: vale solo se l'indirizzo è verificato (stato «active») e di quell'associazione. */
+    public function showOnDomain(string $host, ?string $path = null): Response
+    {
+        $host = strtolower($host);
+        $row = $this->db->connection('pgsql')->table('core.published_sites as p')->join('core.orgs as o', 'o.id', '=', 'p.org_id')
+            ->join('core.org_domains as d', 'd.org_id', '=', 'p.org_id')->where('p.custom_domain', $host)->where('d.domain', $host)->where('d.state', 'active')
+            ->where('o.status', 'active')->whereNull('o.deleted_at')->first(['p.site_id', 'p.org_id', 'o.name', 'p.subdomain']);
+
+        return $this->respond($row, is_string($row->subdomain ?? null) ? $row->subdomain : '', 'https://'.$host, $path);
+    }
+
+    private function respond(?object $row, string $site, string $baseUrl, ?string $path): Response
+    {
         if ($row === null || ! is_string($row->site_id ?? null) || ! is_string($row->org_id ?? null)) {
             abort(404);
         }
@@ -69,7 +86,7 @@ final readonly class PublicSiteController
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
             return $this->media($siteId, $orgId, $m[1]);
         }
-        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, self::baseUrl($site)));
+        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, $baseUrl, $site));
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
             abort(404);
@@ -124,7 +141,7 @@ final readonly class PublicSiteController
     }
 
     /** @return array<string, string>|null null se il sito non è in linea */
-    private function files(string $siteId, string $orgId, string $orgName, string $baseUrl): ?array
+    private function files(string $siteId, string $orgId, string $orgName, string $baseUrl, string $sub): ?array
     {
         $site = Site::query()->find($siteId);
         if ($site === null || $site->status !== 'published' || $site->published_version_id === null) {
@@ -133,10 +150,9 @@ final readonly class PublicSiteController
         $versionId = $site->published_version_id;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId, self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl): array {
+        return Cache::remember('site-files:'.$versionId.':'.md5($baseUrl), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
-            $sub = explode('.', (string) parse_url($baseUrl, PHP_URL_HOST))[0];
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 

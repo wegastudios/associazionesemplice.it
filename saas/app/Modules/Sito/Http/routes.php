@@ -24,6 +24,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::get('/sito/{site}/immagini/{asset}', [SitesController::class, 'image'])->whereUuid(['site', 'asset'])->name('site.image');
     Route::delete('/sito/{site}/immagini/{asset}', [SitesController::class, 'removeImage'])->whereUuid(['site', 'asset'])->name('site.image.remove');
     Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');
+    Route::put('/sito/{site}/dominio', [SitesController::class, 'setDomain'])->whereUuid('site')->name('site.domain');
     Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
     Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
@@ -34,6 +35,13 @@ $domain = config('saas.members_domain');
 Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
     ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
     ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');
+
+// Lo stesso sito sull'indirizzo proprio dell'associazione (quello verificato per l'area soci): mai i nostri indirizzi, solo GET.
+$own = array_filter([is_string($domain) ? $domain : 'associazionesemplice.it', parse_url((string) config('app.url'), PHP_URL_HOST)], is_string(...));
+$ours = implode('|', array_map(static fn (string $d): string => preg_quote($d, '/'), $own));
+Route::domain('{host}')->middleware('throttle:240,1')
+    ->where(['host' => '(?!(?:[a-z0-9-]+\.)*(?:'.$ours.')$)[a-z0-9]([a-z0-9.-]{2,251}[a-z0-9])?', 'path' => ReservedPaths::routePattern()])
+    ->get('/{path?}', [PublicSiteController::class, 'showOnDomain'])->name('site.public.domain');
 
 // Segnalazione pubblica di un sito: sull'indirizzo dell'applicazione (i siti non hanno moduli), poche per indirizzo.
 Route::middleware(['web', 'cookie-session'])->group(static function (): void {
