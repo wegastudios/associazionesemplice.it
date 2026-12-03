@@ -78,7 +78,8 @@ final class TrialCommand extends Command
 
         $row = $service->createDraft($invoice);
         $row = $service->issue($row->id);
-        $this->line("Emessa: {$row->number} ({$row->file_name})");
+        // Il log del workflow è pubblico: niente nome del file (contiene il codice fiscale del cedente), solo il numero.
+        $this->line("Emessa: {$row->number}");
         $row = $service->send($row->id);
         $this->line("Inviata al ponte: {$row->bridge_id}");
 
