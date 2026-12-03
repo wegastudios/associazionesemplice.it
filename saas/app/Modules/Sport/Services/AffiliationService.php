@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Services;
 
+use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
@@ -25,7 +26,7 @@ use InvalidArgumentException;
  */
 final readonly class AffiliationService
 {
-    public function __construct(private OrgContext $context, private DatabaseManager $db, private Members $members, private People $people, private MemberProfiles $profiles) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private Members $members, private People $people, private MemberProfiles $profiles, private ActivityParticipants $participants) {}
 
     public static function today(): string
     {
@@ -268,8 +269,53 @@ final readonly class AffiliationService
      */
     public function addCardsForAllActive(array $in): array
     {
+        return $this->createCards($this->members->activeIds(), $in);
+    }
+
+    /**
+     * Le attività dell'associazione con il numero di iscritti (per scegliere a chi fare la tessera).
+     *
+     * @return list<array{id: string, name: string, count: int}>
+     */
+    public function activities(): array
+    {
+        $out = [];
+        foreach ($this->participants->rosters() as $r) {
+            $out[] = ['id' => $r['id'], 'name' => $r['name'], 'count' => $r['count']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Tessera in blocco gli iscritti a una singola attività che sono soci attivi (gli altri e chi ha già la tessera si saltano).
+     *
+     * @param  array<string, mixed>  $in
+     * @return array{created: int, skipped: int}
+     *
+     * @throws InvalidArgumentException
+     */
+    public function addCardsForActivity(string $activityId, array $in): array
+    {
+        foreach ($this->participants->rosters() as $r) {
+            if ($r['id'] === $activityId) {
+                $active = array_flip($this->members->activeIds());
+
+                return $this->createCards(array_values(array_filter($r['enrolled'], static fn (string $id): bool => isset($active[$id]))), $in, count($r['enrolled']));
+            }
+        }
+
+        throw new InvalidArgumentException('Attività non trovata.');
+    }
+
+    /**
+     * @param  list<string>  $candidates
+     * @param  array<string, mixed>  $in
+     * @return array{created: int, skipped: int}
+     */
+    private function createCards(array $candidates, array $in, ?int $considered = null): array
+    {
         $d = AffiliationRules::cleanCard(['card_number' => ''] + $in);
-        $candidates = $this->members->activeIds();
         $have = BodyCard::query()->whereNull('deleted_at')->where('body', $d['body'])->where('body_label', $d['body_label'])->where('season', $d['season'])
             ->pluck('person_id')->all();
         $targets = AffiliationRules::newCardTargets($candidates, array_values(array_filter($have, 'is_string')));
@@ -277,6 +323,6 @@ final readonly class AffiliationService
             BodyCard::query()->create($d + ['person_id' => $personId]);
         }
 
-        return ['created' => count($targets), 'skipped' => count($candidates) - count($targets)];
+        return ['created' => count($targets), 'skipped' => ($considered ?? count($candidates)) - count($targets)];
     }
 }

@@ -92,6 +92,7 @@ final readonly class AffiliationsController
             'bodies' => self::bodies(),
             'statuses' => self::statuses(),
             'seasons' => $this->service->seasons(),
+            'activities' => $this->service->activities(),
             'filters' => $filters,
             'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
@@ -114,6 +115,18 @@ final readonly class AffiliationsController
         return self::attempt(function () use ($request): RedirectResponse {
             $r = $this->service->addCardsForAllActive($this->cardInput($request));
             $skipped = $r['skipped'] > 0 ? " ({$r['skipped']} avevano già la tessera)" : '';
+
+            return back()->with('status', "Tessere create: {$r['created']}{$skipped}.");
+        });
+    }
+
+    public function storeCardsForActivity(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['activity_id' => ['required', 'uuid']]));
+
+        return self::attempt(function () use ($request, $data): RedirectResponse {
+            $r = $this->service->addCardsForActivity(Input::string($data, 'activity_id'), $this->cardInput($request));
+            $skipped = $r['skipped'] > 0 ? " ({$r['skipped']} saltati: avevano già la tessera o non sono soci attivi)" : '';
 
             return back()->with('status', "Tessere create: {$r['created']}{$skipped}.");
         });
