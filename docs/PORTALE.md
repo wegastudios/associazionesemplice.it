@@ -412,6 +412,10 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 - Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
 - Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
 
+## Condizioni del gestionale `/condizioni-gestionale` (3/12/2026)
+
+Pubblicate il 3/12/2026 per decisione di Luca («Pubblica ora»): 26 articoli, accordo art. 28 e Allegato A dei sub-responsabili. Il testo di base sta in `portale/content/condizioni-gestionale.md` (modificabile dal pannello «Pagine legali», chiave `saas_terms_body`). Il gestionale resta non in vendita: la pagina c'è nel piè di pagina e nella sitemap, ma nessun acquisto la richiama. Le spunte al checkout (artt. 4, 5, 6, 8, 12, 13, 14, 19, 23, 25 più dominio e ricariche) si aggiungono quando il gestionale va in vendita. La verifica dei sub-responsabili è a cura dell'Audit.
+
 ## Modulo contatti `/contatti` (2/12/2026)
 
 Pagina pubblica con modulo: motivo (vendite, supporto, privacy, altro), nome, email, messaggio, spunta sull'informativa. Il messaggio parte per email alla casella dell'ente (Pagine legali → email, di norma info@), con il motivo nell'oggetto e l'email del mittente nel testo; priorità bassa (`Mailer::BULK`). **Non si salva nel database** e **non c'è email di conferma** al mittente. La PEC non si mostra. Conservazione: 24 mesi nella casella, scritto nell'informativa privacy (testo di base in `Legal.php`; se l'informativa è stata modificata dal pannello, il paragrafo va aggiunto a mano).

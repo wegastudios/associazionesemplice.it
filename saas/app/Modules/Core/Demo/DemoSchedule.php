@@ -26,6 +26,7 @@ final class DemoSchedule
         'saas:applications:prune',         // domande di adesione scadute
         'saas:people:purge',               // persone eliminate e certificati scaduti: solo il suo database e i suoi file, dopo l'azzeramento
         'saas:broadcasts:purge',           // destinatari delle comunicazioni a gruppi dopo 24 mesi: solo il suo database
+        'saas:ai:purge-questions',         // cronologia delle domande sui dati oltre i giorni di conservazione: solo il suo database
         'saas:member-access:prune',        // link e sessioni scaduti dell'area soci
         'saas:files:usage',                // contatore dello spazio sul suo disco
         'saas:crypt:upgrade-format:prune', // copie d'appoggio interne

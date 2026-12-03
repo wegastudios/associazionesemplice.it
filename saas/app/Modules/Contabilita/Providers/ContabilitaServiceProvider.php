@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Providers;
 
+use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Contabilita\Advanced\DoubleEntryAddOnData;
 use App\Modules\Contabilita\Advanced\DoubleEntryDataExport;
 use App\Modules\Contabilita\Advanced\DoubleEntrySnapshots;
@@ -61,6 +62,7 @@ use App\Modules\Contabilita\Listeners\FixReceiptFile;
 use App\Modules\Contabilita\Listeners\SeedAccounting;
 use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
+use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
@@ -99,6 +101,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class], DataExport::TAG);
         $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
+        $this->app->tag([AccountingMetricSource::class], MetricSource::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
         $this->app->tag([DemoFiscalYear::class, DemoLedger::class, DemoVolunteerRefunds::class], DemoSeeder::TAG);
