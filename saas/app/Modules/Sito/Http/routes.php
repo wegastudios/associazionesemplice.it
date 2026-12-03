@@ -19,6 +19,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/questionario', [SitesController::class, 'setBrief'])->whereUuid('site')->name('site.brief');
     Route::post('/sito/{site}/rigenera', [SitesController::class, 'regenerate'])->whereUuid('site')->name('site.regenerate');
     Route::post('/sito/{site}/immagini', [SitesController::class, 'addImage'])->whereUuid('site')->name('site.image.add');
+    Route::post('/sito/{site}/immagini/genera', [SitesController::class, 'generateImage'])->whereUuid('site')->name('site.image.generate');
     Route::get('/sito/{site}/immagini/{asset}', [SitesController::class, 'image'])->whereUuid(['site', 'asset'])->name('site.image');
     Route::delete('/sito/{site}/immagini/{asset}', [SitesController::class, 'removeImage'])->whereUuid(['site', 'asset'])->name('site.image.remove');
     Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');

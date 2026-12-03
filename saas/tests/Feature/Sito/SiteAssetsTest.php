@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Ai\Contracts\ImageGeneration;
+use App\Modules\Ai\Services\AiKeys;
 use App\Modules\Cifratura\Contracts\StorageFull;
 use App\Modules\Cifratura\Contracts\StorageQuota;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -15,6 +17,7 @@ use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Spec\Profile;
+use Illuminate\Support\Facades\Http;
 
 // Immagini del sito: tipo dai byte, ridimensionate e ricodificate in WebP senza dati nascosti, cifrate, nello spazio del piano.
 function pngBytes(int $w, int $h): string
@@ -131,4 +134,24 @@ it('mette e toglie un\'immagine in un posto della sezione; solo dove un\'immagin
     $editor->setImage(Site::query()->findOrFail($this->site->id), 'Circolo Alfa', $hero['page'], $hero['section'], 'image', null);
     expect(collect($editor->imageSlots(Site::query()->findOrFail($this->site->id)->draft_spec ?? []))->firstWhere('section', $hero['section'])['asset'])->toBeNull()
         ->and(fn () => $editor->setImage($site, 'Circolo Alfa', $hero['page'], $hero['section'], 'title', $asset->id))->toThrow(SiteError::class);
+});
+
+it('con la chiave dell\'associazione l\'AI crea un\'immagine che entra nella libreria', function (): void {
+    config(['saas.ai_byok.enabled' => true]);
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['site' => ['sites' => 3], 'ai_byok' => []], null, null, 'media');
+        }
+    });
+    $this->orgContext()->enter($this->alfa->id);
+    app(AiKeys::class)->save('openai', 'gpt-4o-mini', 'chiave-prova');
+    Http::fake(['api.openai.com/v1/images/generations' => Http::response(['data' => [['b64_json' => base64_encode(pngBytes(64, 64))]]])]);
+
+    $image = app(ImageGeneration::class)->generate('Un logo semplice');
+    $asset = $this->assets->add($this->site, $image->bytes, 'Logo');
+
+    expect($asset->mime)->toBe('image/webp')->and($asset->width)->toBe(64)->and(SiteAsset::query()->count())->toBe(1);
 });
