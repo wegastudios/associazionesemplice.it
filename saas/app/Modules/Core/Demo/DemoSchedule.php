@@ -46,6 +46,7 @@ final class DemoSchedule
         'saas:sport:reminders' => 'promemoria di scadenza di affiliazioni e tessere: nessuna posta',
         'saas:provisional:snapshots' => 'situazione di fine mese del rendiconto provvisorio: inutile su dati che si azzerano ogni notte',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
+        'saas:sumup:check-pending' => 'pagamenti online: nessun SumUp nella demo',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
         'saas:einvoice:digest' => 'fattura elettronica: nella demo i dati si azzerano ogni notte, niente da conservare',

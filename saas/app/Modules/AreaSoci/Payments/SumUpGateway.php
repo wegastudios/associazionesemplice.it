@@ -30,7 +30,7 @@ final readonly class SumUpGateway
      * @param  list<Line>  $lines
      * @return array<string, mixed>
      */
-    public static function checkoutPayload(array $lines, string $paymentId, string $merchantCode, string $returnUrl, string $brand): array
+    public static function checkoutPayload(array $lines, string $paymentId, string $merchantCode, string $returnUrl, string $brand, string $notifyUrl = ''): array
     {
         $total = 0;
         $names = [];
@@ -40,7 +40,7 @@ final readonly class SumUpGateway
         }
         $description = mb_substr(trim($brand.' - '.implode(', ', $names), ' -'), 0, 200);
 
-        return [
+        $payload = [
             'checkout_reference' => $paymentId,
             'amount' => (float) (intdiv($total, 100).'.'.sprintf('%02d', $total % 100)),
             'currency' => 'EUR',
@@ -49,6 +49,11 @@ final readonly class SumUpGateway
             'redirect_url' => $returnUrl,
             'hosted_checkout' => ['enabled' => true],
         ];
+        if ($notifyUrl !== '') {
+            $payload['return_url'] = $notifyUrl; // SumUp avvisa qui quando lo stato cambia; l'esito si rilegge sempre dal server
+        }
+
+        return $payload;
     }
 
     /**

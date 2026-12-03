@@ -152,6 +152,15 @@ final readonly class MemberPaymentsController
         }, $status);
     }
 
+    /** SumUp avvisa che un pagamento è cambiato (POST con l'id del pagamento): l'esito si rilegge da SumUp, non si crede all'avviso. */
+    public function sumupCallback(Request $request): HttpResponse
+    {
+        $id = $request->input('id', $request->query('id', ''));
+        $status = $this->payments->sumupCallback(is_string($id) ? $id : '');
+
+        return response($status === 200 ? 'ok' : 'riprova più tardi', $status);
+    }
+
     /** Satispay avvisa che un pagamento è cambiato (GET o POST con payment_id): l'esito si rilegge da Satispay, non si crede all'avviso. */
     public function satispayCallback(Request $request): HttpResponse
     {

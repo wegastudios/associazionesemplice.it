@@ -123,6 +123,8 @@ Route::domain('{org}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'
         Route::post('/area/webhook/stripe', [MemberPaymentsController::class, 'stripeWebhook'])->name('member.webhook.stripe');
         // Avviso di Satispay: senza sessione né CSRF; l'esito si rilegge da Satispay con la nostra firma.
         Route::match(['GET', 'POST'], '/area/webhook/satispay', [MemberPaymentsController::class, 'satispayCallback'])->name('member.webhook.satispay');
+        // Avviso di SumUp: senza sessione né CSRF; l'esito si rilegge da SumUp con la chiave dell'associazione.
+        Route::post('/area/webhook/sumup', [MemberPaymentsController::class, 'sumupCallback'])->name('member.webhook.sumup');
     });
 
 // Gestionale: link d'accesso preparato dalla segreteria, uscita da tutti i dispositivi.
