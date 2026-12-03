@@ -64,7 +64,9 @@ final readonly class PublicSiteController
             ->join('core.org_domains as d', 'd.org_id', '=', 'p.org_id')->where('p.custom_domain', $host)->where('d.domain', $host)->where('d.state', 'active')
             ->where('o.status', 'active')->whereNull('o.deleted_at')->first(['p.site_id', 'p.org_id', 'o.name', 'p.subdomain']);
 
-        return $this->respond($row, is_string($row->subdomain ?? null) ? $row->subdomain : '', 'https://'.$host, $path);
+        $sub = $row !== null && is_string($row->subdomain ?? null) ? $row->subdomain : '';
+
+        return $this->respond($row, $sub, 'https://'.$host, $path);
     }
 
     private function respond(?object $row, string $site, string $baseUrl, ?string $path): Response

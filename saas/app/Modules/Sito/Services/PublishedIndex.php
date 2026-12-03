@@ -51,6 +51,9 @@ final readonly class PublishedIndex
     private function forget(string $siteId): void
     {
         $row = $this->table()->where('site_id', $siteId)->first(['subdomain', 'custom_domain']);
+        if ($row === null) {
+            return;
+        }
         if (is_string($row->subdomain ?? null)) {
             Cache::forget(PublishedSiteHosts::key($row->subdomain));
         }
