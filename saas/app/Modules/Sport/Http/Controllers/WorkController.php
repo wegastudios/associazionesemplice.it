@@ -7,7 +7,6 @@ namespace App\Modules\Sport\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Documenti\Contracts\Csv;
-use App\Modules\Sport\Rules\Expiry;
 use App\Modules\Sport\Rules\SportWorkRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\WorkService;

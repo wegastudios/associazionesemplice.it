@@ -10,8 +10,8 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Sport\Rules\Expiry;
-use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Rules\SportWorkRules;
+use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
 use App\Modules\Sport\Services\WorkService;
 
