@@ -32,7 +32,7 @@ final class WalletCredentials
     {
         $out = [];
         if (! @openssl_pkcs12_read($bytes, $out, $password) || ! is_array($out) || ! is_string($out['cert'] ?? null) || ! is_string($out['pkey'] ?? null) || $out['cert'] === '' || $out['pkey'] === '') {
-            throw new InvalidArgumentException('Impossibile leggere il file .p12: controlla la password. Se il problema resta, esportalo di nuovo da «Accesso Portachiavi» oppure carica certificato e chiave in formato PEM.');
+            throw new InvalidArgumentException('Impossibile leggere il file .p12: controlla la password. Se il problema resta, esportalo di nuovo da «Accesso Portachiavi» scegliendo il formato .p12 e una password nuova.');
         }
 
         $cert = $out['cert'];
