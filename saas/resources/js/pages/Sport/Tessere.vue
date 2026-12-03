@@ -8,6 +8,11 @@ const props = defineProps({ rows: Array, bodies: Array, statuses: Array, seasons
 const form = useForm({ person_id: '', body: 'coni', body_label: '', card_number: '', card_type: '', season: props.defaultSeason, issued_on: '', expires_on: '', cost: '' });
 const add = () => form.post('/gestionale/sport/tessere', { preserveScroll: true, onSuccess: () => form.reset('person_id', 'card_number', 'card_type', 'issued_on', 'expires_on', 'cost') });
 
+const addAll = () => {
+    if (window.confirm(`Creare la tessera ${form.season} per tutti i soci attivi che non l’hanno già? Il numero si aggiunge poi, socio per socio.`)) {
+        form.transform(({ person_id, card_number, ...rest }) => rest).post('/gestionale/sport/tessere/tutti', { preserveScroll: true });
+    }
+};
 const filter = (key, value) => router.get('/gestionale/sport/tessere', { ente: props.filters.body, stagione: props.filters.season, stato: props.filters.status, [key]: value }, { preserveState: true, replace: true });
 const remove = (r) => {
     if (window.confirm(`Togliere la tessera ${r.body_name} ${r.season} di ${r.person}?`)) {
@@ -66,6 +71,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             </div>
             <p v-if="form.errors.form || form.errors.person_id" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form || form.errors.person_id }}</p>
             <div class="sm:col-span-2 lg:col-span-4">
+                <button type="button" class="btn mr-3" :disabled="form.processing" @click="addAll">Tessera tutti i soci attivi</button>
                 <button type="submit" class="btn btn-primary" :disabled="form.processing || !form.person_id">Aggiungi tessera</button>
             </div>
         </form>

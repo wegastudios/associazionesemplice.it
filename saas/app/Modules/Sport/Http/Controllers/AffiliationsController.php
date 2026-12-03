@@ -100,6 +100,16 @@ final readonly class AffiliationsController
         });
     }
 
+    public function storeCardsForAll(Request $request): RedirectResponse
+    {
+        return self::attempt(function () use ($request): RedirectResponse {
+            $r = $this->service->addCardsForAllActive($this->cardInput($request));
+            $skipped = $r['skipped'] > 0 ? " ({$r['skipped']} avevano già la tessera)" : '';
+
+            return back()->with('status', "Tessere create: {$r['created']}{$skipped}.");
+        });
+    }
+
     public function updateCard(Request $request, string $card): RedirectResponse
     {
         return self::attempt(function () use ($request, $card): RedirectResponse {

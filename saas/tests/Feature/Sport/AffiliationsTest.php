@@ -116,3 +116,13 @@ it('il file per i portali degli enti ha una riga per tessera', function (): void
     $csv = $this->actingAs($this->anna)->get('/gestionale/sport/tessere/portali.csv')->assertOk()->getContent();
     expect($csv)->toContain('Codice fiscale')->toContain('Franca')->toContain('Fondatrice')->toContain('Socio ordinario');
 });
+
+it('tessera tutti i soci attivi e salta chi ha già la tessera', function (): void {
+    $this->orgContext()->run($this->alfa->id, fn () => Person::create(['type' => 'founder', 'first_name' => 'Gino', 'last_name' => 'Garante']));
+    $this->orgContext()->run($this->alfa->id, fn () => Person::create(['type' => 'guardian', 'first_name' => 'Tina', 'last_name' => 'Tutrice']));
+    $card = ['body' => 'coni', 'season' => '2025/26', 'card_type' => 'Socio', 'expires_on' => '2099-12-31'];
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $this->person, 'card_number' => 'T-1'] + $card)->assertRedirect();
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/tutti', $card)->assertRedirect()->assertSessionHas('status', 'Tessere create: 1 (1 avevano già la tessera).');
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere/tutti', $card)->assertSessionHas('status', 'Tessere create: 0 (2 avevano già la tessera).');
+    $this->actingAs($this->anna)->get('/gestionale/sport/tessere')->assertInertia(fn (Assert $page) => $page->has('rows', 2));
+});
