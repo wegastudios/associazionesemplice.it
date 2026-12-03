@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
@@ -51,7 +52,7 @@ function newContract(object $t): string
 {
     $t->actingAs($t->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($t->coach))->assertRedirect();
 
-    return $t->orgContext()->run($t->alfa->id, fn (): string => app(WorkService::class)->contracts('2026-03-02')[0]['id']);
+    return app(OrgContext::class)->run($t->alfa->id, fn (): string => app(WorkService::class)->contracts('2026-03-02')[0]['id']);
 }
 
 it('senza pacchetto la pagina non esiste', function (): void {

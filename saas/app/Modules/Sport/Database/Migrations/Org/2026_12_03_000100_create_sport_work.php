@@ -57,6 +57,7 @@ return new class extends Migration
                 FOREIGN KEY (org_id, person_id) REFERENCES app.people(org_id, id)
             )
         SQL);
+        DB::statement('CREATE INDEX sport_payments_contract ON app.sport_payments (org_id, contract_id)');
         DB::statement('CREATE INDEX sport_payments_person_date ON app.sport_payments (org_id, person_id, paid_on)');
 
         DB::statement(<<<'SQL'
