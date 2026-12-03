@@ -142,7 +142,9 @@ it('ognuno vede e cancella solo le sue domande; dopo i giorni di conservazione s
     $this->orgContext()->enter($this->alfa->id);
     expect(AiQuestion::query()->count())->toBe(1);
 
-    AiQuestion::query()->update(['created_at' => now()->subDays(91)]);
+    // La tabella non ha UPDATE: si va avanti nel tempo invece di retrodatare.
+    expect(app(DataQuestions::class)->purge(90))->toBe(0);
+    $this->travel(91)->days();
     expect(app(DataQuestions::class)->purge(90))->toBe(1);
 });
 
