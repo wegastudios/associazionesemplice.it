@@ -8,6 +8,7 @@ final class Legal {
 		'privacy' => array( 'Informativa sulla privacy', 'privacy_body' ),
 		'cookie'  => array( 'Informativa sui cookie', 'cookie_body' ),
 		'termini' => array( 'Termini di utilizzo del servizio', 'terms_body' ),
+		'condizioni-gestionale' => array( 'Condizioni di vendita e di uso del gestionale', 'saas_terms_body' ),
 	);
 
 	/**
@@ -192,6 +193,8 @@ Come trattiamo i tuoi dati è spiegato nell'informativa sulla privacy.
 Si applica la legge italiana. Per i consumatori resta il foro del luogo di residenza.
 TXT
 			,
+			// Testo di base in un file a parte (26 articoli e Allegato A): lungo e da rileggere per intero.
+			'condizioni-gestionale' => (string) file_get_contents( __DIR__ . '/../content/condizioni-gestionale.md' ),
 		);
 	}
 }
