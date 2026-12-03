@@ -75,9 +75,14 @@ final readonly class PublishService
     /** @return list<array{id: string, number: int, note: string|null, created_at: string, live: bool}> */
     public function versions(Site $site): array
     {
-        return SiteVersion::query()->where('site_id', $site->id)->orderByDesc('number')->get()->map(static fn (SiteVersion $v): array => [
-            'id' => $v->id, 'number' => $v->number, 'note' => $v->note, 'created_at' => $v->created_at->toIso8601String(), 'live' => $v->id === $site->published_version_id,
-        ])->values()->all();
+        $out = [];
+        foreach (SiteVersion::query()->where('site_id', $site->id)->orderByDesc('number')->get() as $v) {
+            $out[] = [
+                'id' => $v->id, 'number' => $v->number, 'note' => $v->note, 'created_at' => $v->created_at->toIso8601String(), 'live' => $v->id === $site->published_version_id,
+            ];
+        }
+
+        return $out;
     }
 
     /** Tiene le ultime KEEP_VERSIONS copie e quella in linea. */
