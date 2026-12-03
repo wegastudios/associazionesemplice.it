@@ -13,6 +13,7 @@ use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
+use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
@@ -74,6 +75,10 @@ $memberArea = function (): void {
         Route::post('/profilo/verifica/annulla', [TwoFactorController::class, 'cancel'])->middleware('throttle:member-tfa')->name('member.tfa.cancel');
         Route::post('/profilo/verifica/codici', [TwoFactorController::class, 'regenerate'])->middleware('throttle:member-tfa')->name('member.tfa.regenerate');
         Route::post('/profilo/verifica/spegni', [TwoFactorController::class, 'disable'])->middleware('throttle:member-tfa')->name('member.tfa.disable');
+        // Notifiche push (spente di default): il socio le attiva su ogni suo dispositivo. 404 se l'associazione non le ha accese.
+        Route::post('/notifiche', [PushController::class, 'subscribe'])->middleware('throttle:member-profile')->name('member.push.subscribe');
+        Route::post('/notifiche/togli', [PushController::class, 'unsubscribe'])->middleware('throttle:member-profile')->name('member.push.unsubscribe');
+        Route::post('/notifiche/prova', [PushController::class, 'test'])->middleware('throttle:member-tfa')->name('member.push.test');
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
@@ -128,6 +133,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
     Route::put('/area-soci/app', [PwaController::class, 'update'])->middleware('can:org.settings')->name('member.staff.pwa');
+    Route::delete('/area-soci/app/chiavi', [PwaController::class, 'resetKeys'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.pwa.keys');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');

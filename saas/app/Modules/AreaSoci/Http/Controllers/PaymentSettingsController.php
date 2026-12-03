@@ -87,7 +87,7 @@ final readonly class PaymentSettingsController
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
                 'invite_area' => $this->donations->invite(DonationInvites::AREA), 'invite_email' => $this->donations->invite(DonationInvites::EMAIL), 'amount' => number_format($this->donations->amountCents() / 100, 2, ',', '')],
-            'app' => ['enabled' => $this->app->enabled(), 'name' => $this->app->nameSetting(), 'short_name' => $this->app->shortNameSetting()],
+            'app' => ['enabled' => $this->app->enabled(), 'push' => $this->app->pushSetting(), 'name' => $this->app->nameSetting(), 'short_name' => $this->app->shortNameSetting()],
             'webhookUrl' => $this->webhookUrl(),
             'accounts' => $this->ledger->openAccounts(),
             'payments' => array_map(static fn (array $p): array => [
