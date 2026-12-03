@@ -24,8 +24,9 @@ final class SiteGenerator
     /**
      * @param  (Closure(string): string)|null  $imageUrl  indirizzo di un'immagine caricata, dato il suo identificativo
      * @param  string|null  $baseUrl  indirizzo pubblico del sito (https://nome.dominio): se c'è, si aggiungono sitemap, canonical e anteprime social
+     * @param  string|null  $reportUrl  pagina pubblica di segnalazione: se c'è, il piè di pagina ha il link «Segnala questo sito»
      */
-    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null) {}
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -473,6 +474,9 @@ final class SiteGenerator
         }
 
         $rows[] = '<p><a href="/privacy/">Privacy e note legali</a></p>';
+        if ($this->reportUrl !== null) {
+            $rows[] = '<p><a href="'.self::e($this->reportUrl).'" rel="nofollow">Segnala questo sito</a></p>';
+        }
 
         return '<footer class="site-footer"><div class="wrap">'.implode('', $rows).'</div></footer>';
     }

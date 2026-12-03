@@ -136,7 +136,10 @@ final readonly class PublicSiteController
         return Cache::remember('site-files:'.$versionId, self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
-            return (new SiteGenerator(null, $baseUrl))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            $sub = explode('.', (string) parse_url($baseUrl, PHP_URL_HOST))[0];
+            $report = rtrim((string) config('app.url'), '/').'/segnala/'.$sub;
+
+            return (new SiteGenerator(null, $baseUrl, $report))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
     }
 }
