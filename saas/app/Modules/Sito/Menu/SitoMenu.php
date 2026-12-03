@@ -16,7 +16,6 @@ final readonly class SitoMenu implements MenuSection
     {
         return [
             new MenuLink('Sito', '/gestionale/sito', 'Siti web', 'Globe', Ability::ManageSettings, Feature::Site),
-            new MenuLink('Sito', '/gestionale/sito/ai', 'AI con la tua chiave', 'Globe', Ability::ManageSettings, Feature::SiteByok),
         ];
     }
 }

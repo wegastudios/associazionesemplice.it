@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Modules\Ai\Contracts\AiError;
+use App\Modules\Ai\Contracts\TextGeneration;
+use App\Modules\Ai\Models\AiKey;
+use App\Modules\Ai\Models\AiUsage;
+use App\Modules\Ai\Vendors\Providers;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
-use App\Modules\Sito\Byok\Providers;
 use App\Modules\Sito\Models\Site;
-use App\Modules\Sito\Models\SiteAiKey;
 use App\Modules\Sito\Models\SiteAiUsage;
 use App\Modules\Sito\Services\AiQuota;
 use App\Modules\Sito\Services\SiteComposer;
@@ -22,7 +25,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 // AI con la propria chiave: fornitori, chiave cifrata che non torna al browser, prova, tetto tecnico e crediti intatti.
 /** @param  list<string>  $packages */
-function byokPackages(array $packages): void
+function aiPackages(array $packages): void
 {
     app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class($packages) implements Entitlements
@@ -38,38 +41,38 @@ function byokPackages(array $packages): void
 }
 
 beforeEach(function (): void {
-    config(['saas.site.enabled' => true, 'saas.site_byok.enabled' => true]);
+    config(['saas.site.enabled' => true, 'saas.ai_byok.enabled' => true]);
     $this->alfa = $this->createOrg('Circolo Alfa');
     $this->anna = $this->createUser('anna@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
-    byokPackages(['site', 'site_byok']);
+    aiPackages(['site', 'ai_byok']);
 });
 
 it('senza il pacchetto la pagina non esiste', function (): void {
-    byokPackages(['site']);
-    $this->actingAs($this->anna)->get('/gestionale/sito/ai')->assertNotFound();
+    aiPackages(['site']);
+    $this->actingAs($this->anna)->get('/gestionale/ai')->assertNotFound();
 });
 
 it('salva fornitore, modello e chiave senza mai restituire la chiave', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-segretissima'])->assertRedirect();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-segretissima'])->assertRedirect();
 
-    $page = $this->actingAs($this->anna)->get('/gestionale/sito/ai');
-    $page->assertOk()->assertInertia(fn (Assert $p) => $p->component('Sito/Ai')
+    $page = $this->actingAs($this->anna)->get('/gestionale/ai');
+    $page->assertOk()->assertInertia(fn (Assert $p) => $p->component('Ai/Chiavi')
         ->where('settings.provider', 'openai')->where('settings.model', 'gpt-4o-mini')->where('settings.hasKey', true)->has('providers', 4));
     expect($page->getContent())->not->toContain('sk-segretissima');
 
-    $raw = (array) $this->orgContext()->run($this->alfa->id, fn () => DB::table('sites.ai_keys')->first());
+    $raw = (array) $this->orgContext()->run($this->alfa->id, fn () => DB::table('app.ai_keys')->first());
     expect($raw)->not->toBeEmpty()->and(str_contains(print_r($raw, true), 'sk-segretissima'))->toBeFalse();
 
     // chiave vuota con lo stesso fornitore: resta quella di prima
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'gpt-4o', 'api_key' => ''])->assertRedirect();
-    expect($this->orgContext()->run($this->alfa->id, fn () => SiteAiKey::query()->sole()->config))->toBe(['api_key' => 'sk-segretissima']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o', 'api_key' => ''])->assertRedirect();
+    expect($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->sole()->config))->toBe(['api_key' => 'sk-segretissima']);
 });
 
 it('rifiuta un modello fuori lista e un fornitore senza chiave', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'inventato', 'api_key' => 'k'])->assertSessionHasErrors('ai');
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'mistral', 'model' => 'mistral-small-latest', 'api_key' => ''])->assertSessionHasErrors('ai');
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'altro', 'model' => 'x', 'api_key' => 'k'])->assertSessionHasErrors('ai');
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'inventato', 'api_key' => 'k'])->assertSessionHasErrors('ai');
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'mistral', 'model' => 'mistral-small-latest', 'api_key' => ''])->assertSessionHasErrors('ai');
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'altro', 'model' => 'x', 'api_key' => 'k'])->assertSessionHasErrors('ai');
 });
 
 it('ogni fornitore parla con la sua API e legge la sua risposta', function (): void {
@@ -91,19 +94,19 @@ it('ogni fornitore parla con la sua API e legge la sua risposta', function (): v
 });
 
 it('la prova di collegamento dice se la chiave funziona, senza mostrarla', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
 
     Http::fake(['api.openai.com/*' => Http::sequence()->push(['choices' => [['message' => ['content' => 'ok']]]])->push(['error' => ['message' => 'sk-prova non va']], 401)]);
-    $this->actingAs($this->anna)->post('/gestionale/sito/ai/prova')->assertSessionHas('status', 'Collegamento riuscito.');
+    $this->actingAs($this->anna)->post('/gestionale/ai/prova')->assertSessionHas('status', 'Collegamento riuscito.');
 
-    $status = $this->actingAs($this->anna)->post('/gestionale/sito/ai/prova')->getSession()->get('status');
+    $status = $this->actingAs($this->anna)->post('/gestionale/ai/prova')->getSession()->get('status');
     expect($status)->toContain('La chiave non è valida')->not->toContain('sk-prova');
 });
 
 it('con la chiave propria si scrive il sito, vale il tetto di 50 e i crediti inclusi restano intatti', function (): void {
     $this->orgContext()->enter($this->alfa->id);
     $site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-byok');
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'api_key' => 'sk-ant']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5', 'api_key' => 'sk-ant']);
     $spec = ProfileTemplates::starter(Profile::Aps, 'Circolo Alfa');
     $spec['site']['tagline'] = 'Scritto con la mia chiave';
     $this->orgContext()->enter($this->alfa->id);
@@ -112,23 +115,45 @@ it('con la chiave propria si scrive il sito, vale il tetto di 50 e i crediti inc
     app(SiteComposer::class)->regenerate($site, 'Circolo Alfa');
 
     expect(Site::query()->findOrFail($site->id)->draft_spec['site']['tagline'])->toBe('Scritto con la mia chiave')
-        ->and(SiteAiUsage::query()->sole()->byok_used)->toBe(1)
-        ->and(SiteAiUsage::query()->sole()->used)->toBe(0)
+        ->and(AiUsage::query()->where('purpose', 'site')->sole()->used)->toBe(1)
+        ->and(SiteAiUsage::query()->count())->toBe(0)
         ->and(app(AiQuota::class)->remaining())->toBe(20);
 
-    SiteAiUsage::query()->update(['byok_used' => AiQuota::BYOK_CAP]);
+    AiUsage::query()->update(['used' => 50]);
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class, 'limite tecnico');
+});
+
+it('il tetto vale per scopo, il fornitore che sbaglia non conta e senza pacchetto non si chiama nessuno', function (): void {
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-x']);
+    $this->orgContext()->enter($this->alfa->id);
+    config(['saas.ai.caps.data_question' => 1]);
+    Http::fake(['api.openai.com/*' => Http::sequence()->push([], 500)->push(['choices' => [['message' => ['content' => 'uno']]]])]);
+    $ai = app(TextGeneration::class);
+
+    expect($ai->available())->toBeTrue()
+        ->and(fn () => $ai->complete('data_question', 's', 'u'))->toThrow(AiError::class, 'errore (500)')
+        ->and($ai->complete('data_question', 's', 'u'))->toBe('uno')
+        ->and(fn () => $ai->complete('data_question', 's', 'u'))->toThrow(AiError::class, 'limite tecnico di 1')
+        ->and(AiUsage::query()->where('purpose', 'data_question')->sole()->used)->toBe(1)
+        ->and(fn () => $ai->complete('altro', 's', 'u'))->toThrow(InvalidArgumentException::class);
+
+    aiPackages(['site']);
+    $this->orgContext()->enter($this->alfa->id);
+    $ai = app(TextGeneration::class);
+    expect($ai->available())->toBeFalse()
+        ->and(fn () => $ai->complete('site', 's', 'u'))->toThrow(AiError::class, 'imposta il fornitore');
+    Http::assertSentCount(2);
 });
 
 it('se il fornitore sbaglia la rigenerazione con la chiave propria non si conta', function (): void {
     $this->orgContext()->enter($this->alfa->id);
     $site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-byok-2');
-    $this->actingAs($this->anna)->put('/gestionale/sito/ai', ['provider' => 'gemini', 'model' => 'gemini-2.5-flash', 'api_key' => 'g-key']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'gemini', 'model' => 'gemini-2.5-flash', 'api_key' => 'g-key']);
 
     Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push([], 429)->push(['candidates' => [['content' => ['parts' => [['text' => '{"version":1,"pages":"rotto"}']]]]]])]);
     $this->orgContext()->enter($this->alfa->id);
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class, 'troppe richieste');
     expect(fn () => app(SiteComposer::class)->regenerate($site, 'Circolo Alfa'))->toThrow(SiteError::class)
-        ->and(SiteAiUsage::query()->sum('byok_used'))->toEqual(0)
+        ->and(AiUsage::query()->sum('used'))->toEqual(0)
         ->and(SpecValidator::validate(Site::query()->findOrFail($site->id)->draft_spec ?? []))->toBe([]);
 });

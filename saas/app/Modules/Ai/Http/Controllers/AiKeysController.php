@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Sito\Http\Controllers;
+namespace App\Modules\Ai\Http\Controllers;
 
+use App\Modules\Ai\Contracts\AiError;
+use App\Modules\Ai\Services\AiKeys;
 use App\Modules\Core\Contracts\Input;
-use App\Modules\Sito\Services\ByokSettings;
-use App\Modules\Sito\Services\SiteError;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /** AI con la propria chiave: scelta del fornitore e del modello, chiave (mai restituita), prova di collegamento. */
-final readonly class AiController
+final readonly class AiKeysController
 {
-    public function __construct(private ByokSettings $settings) {}
+    public function __construct(private AiKeys $settings) {}
 
     public function index(): Response
     {
-        return Inertia::render('Sito/Ai', ['settings' => $this->settings->view(), 'providers' => $this->settings->providers()]);
+        return Inertia::render('Ai/Chiavi', ['settings' => $this->settings->view(), 'providers' => $this->settings->providers()]);
     }
 
     public function save(Request $request): RedirectResponse
@@ -31,7 +31,7 @@ final readonly class AiController
         ]));
         try {
             $this->settings->save(Input::string($data, 'provider'), Input::string($data, 'model'), Input::optionalString($data, 'api_key') ?? '');
-        } catch (SiteError $e) {
+        } catch (AiError $e) {
             return back()->withErrors(['ai' => $e->getMessage()]);
         }
 

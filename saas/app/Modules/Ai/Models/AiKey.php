@@ -2,22 +2,23 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Sito\Models;
+namespace App\Modules\Ai\Models;
 
 use App\Modules\Cifratura\Contracts\Encrypted;
 use App\Modules\Core\Contracts\OrgModel;
 
 /**
- * Fornitore AI scelto dall'associazione con la sua chiave. La chiave è cifrata e non torna mai al browser.
+ * Fornitore AI scelto dall'associazione con la sua chiave, per tutte le funzioni AI. La chiave è cifrata e non torna mai
+ * al browser.
  *
  * @property string $id
  * @property string $provider
  * @property string $model
  * @property array<string, string>|null $config
  */
-final class SiteAiKey extends OrgModel
+final class AiKey extends OrgModel
 {
-    protected $table = 'sites.ai_keys';
+    protected $table = 'app.ai_keys';
 
     /** @var list<string> */
     protected $fillable = ['provider', 'model', 'config'];

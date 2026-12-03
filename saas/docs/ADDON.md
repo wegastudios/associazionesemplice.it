@@ -24,7 +24,7 @@ controlli propri su piani o pacchetti nei moduli.
 | `Sport` | `sport` | `sport` | `SAAS_SPORT` | discipline, affiliazioni, assicurazioni, lavoro sportivo |
 | `Fatturazione` | `einvoice` | `einvoice` | `SAAS_EINVOICE` | fattura elettronica attiva e passiva, SDI tramite il portale, conservazione |
 | `Sito` | `site` | `site` | `SAAS_SITE` | editor e generatore del sito ([SITI.md](SITI.md)) |
-| `Sito` | `site_byok` | `site_byok` | `SAAS_SITE_BYOK` | AI con la propria chiave: voce a parte, gratuita, fuori dal prezzo del Sito (3/12/2026) |
+| `Ai` | `ai_byok` | `ai_byok` | `SAAS_AI_BYOK` | AI con la propria chiave per tutte le funzioni AI: voce a parte, gratuita (3/12/2026, [AI.md](AI.md)) |
 
 Ogni modulo ha già il provider registrato in `bootstrap/providers.php` e `Http/routes.php` con il gruppo
 `['web', 'auth', 'two-factor', 'operator', 'addon:<valore>']` e il prefisso `/gestionale`.

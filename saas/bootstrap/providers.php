@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Ai\Providers\AiServiceProvider;
 use App\Modules\AreaSoci\Providers\AreaSociServiceProvider;
 use App\Modules\Attivita\Providers\AttivitaServiceProvider;
 use App\Modules\Audit\Providers\AuditServiceProvider;
@@ -43,4 +44,5 @@ return [
     SportServiceProvider::class,
     FatturazioneServiceProvider::class,
     SitoServiceProvider::class,
+    AiServiceProvider::class,
 ];

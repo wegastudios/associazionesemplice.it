@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Sito\Byok;
+namespace App\Modules\Ai\Vendors;
 
 /** I fornitori ammessi per l'AI con la propria chiave. */
 final class Providers

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Services;
 
+use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Sito\Byok\ByokSiteWriter;
 use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Contracts\WriterRequest;
 use App\Modules\Sito\Models\Site;
@@ -19,7 +21,7 @@ use RuntimeException;
  */
 final readonly class SiteComposer
 {
-    public function __construct(private OrgContext $context, private SiteWriter $writer, private AiQuota $quota, private SiteEditor $editor, private ByokSettings $byok) {}
+    public function __construct(private OrgContext $context, private SiteWriter $writer, private AiQuota $quota, private SiteEditor $editor, private TextGeneration $ai) {}
 
     /**
      * @param  array<string, string>  $brief
@@ -34,16 +36,13 @@ final readonly class SiteComposer
         }
         $current = $this->editor->draft($site, $orgName);
 
-        // Con la chiave propria (add-on gratuito) paga il fornitore dell'associazione: vale il tetto tecnico, non i crediti inclusi.
-        $own = $this->byok->writer();
+        // Con la chiave propria (add-on gratuito ai_byok) paga il fornitore dell'associazione: vale il tetto tecnico del
+        // livello AI (contato dentro TextGeneration, annullato con la transazione), non i crediti inclusi.
+        $own = $this->ai->available() ? new ByokSiteWriter($this->ai) : null;
         $writer = $own ?? $this->writer;
 
         DB::connection($this->context->require()->connection)->transaction(function () use ($site, $orgName, $brief, $instruction, $current, $writer, $own): void {
-            if ($own !== null) {
-                if (! $this->quota->consumeByok()) {
-                    throw new SiteError('Hai raggiunto il limite tecnico di '.AiQuota::BYOK_CAP.' rigenerazioni al mese con la tua chiave: si azzera il mese prossimo.');
-                }
-            } elseif (! $this->quota->consume()) {
+            if ($own === null && ! $this->quota->consume()) {
                 throw new SiteError('Hai usato tutte le rigenerazioni del mese. Ne arrivano 20 nuove il mese prossimo, oppure puoi aggiungere una ricarica.');
             }
             try {
