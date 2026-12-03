@@ -279,6 +279,10 @@ return [
     'site' => [
         'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // AI con la propria chiave (pacchetto site_byok, gratuito, fuori dal prezzo del Sito): spenta di partenza.
+    'site_byok' => [
+        'enabled' => filter_var(env('SAAS_SITE_BYOK', false), FILTER_VALIDATE_BOOLEAN),
+    ],
 
     // Ambiente demo (docs/PIATTAFORMA.md §6): attiva solo con SAAS_DEMO acceso E APP_ENV=demo (DemoScale::active(), l'unico
     // punto che lo decide); con qualunque altro ambiente nessun accesso pubblico e nessuna restrizione.

@@ -18,6 +18,7 @@ final class AddOnDataNotice extends Notification
         'member_area' => 'Area soci e pagamenti', 'resources' => 'Risorse e prenotazioni', 'site' => 'Sito',
         'einvoice' => 'Fattura elettronica', 'communications' => 'Comunicazioni', 'association_life' => 'Vita associativa',
         'sport' => 'Sport', 'treasury' => 'Tesoreria', 'fiscal' => 'Fiscale', 'advanced_accounting' => 'Contabilità avanzata',
+        'site_byok' => 'AI con la propria chiave',
     ];
 
     public function __construct(
