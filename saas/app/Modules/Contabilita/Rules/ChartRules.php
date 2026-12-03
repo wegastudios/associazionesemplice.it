@@ -162,7 +162,7 @@ final class ChartRules
      */
     public static function base(): array
     {
-        return array_map(static fn (array $a): array => ['code' => $a[0], 'name' => $a[1], 'nature' => $a[2], 'section' => $a[3]], self::BASE);
+        return array_values(array_map(static fn (array $a): array => ['code' => $a[0], 'name' => $a[1], 'nature' => $a[2], 'section' => $a[3]], self::BASE));
     }
 
     public static function exists(string $code): bool
