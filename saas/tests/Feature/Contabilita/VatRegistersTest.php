@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\Income;
+use App\Modules\Contabilita\Contracts\IncomeLine;
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\VatAddOnData;
+use App\Modules\Contabilita\Fiscal\VatRegisters;
+use App\Modules\Contabilita\Models\Account;
+use App\Modules\Contabilita\Models\Category;
+use App\Modules\Contabilita\Rules\VatRules;
+use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
+use Inertia\Testing\AssertableInertia as Assert;
+
+// Registri e liquidazione IVA (add-on Fiscale). Dati inventati.
+
+beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2027-04-10 10:00:00'));
+    config(['saas.vat_registers.enabled' => true]);
+    $this->org = $this->createOrg('Circolo con Partita IVA');
+});
+
+/**
+ * Movimenti del 2027: a gennaio una fattura da 12.200 € al 22%, un incasso da 110 € al 10%, una spesa da 6.100 € al 22%
+ * e una in reverse charge da 500 €; a febbraio la restituzione di metà dell'incasso al 10% e una spesa da 1.220 € al 22%.
+ */
+function vatLedger(): void
+{
+    app(OrgSettings::class)->set('ente.vat', '12345678903');
+    $cash = Account::query()->where('type', 'cash')->sole()->id;
+    $cat = static fn (CategoryKind $k): string => Category::query()->where('kind', $k)->sole()->id;
+    $ledger = app(Ledger::class);
+    $ledger->recordIncome(new Income('2027-01-10', $cash, [new IncomeLine($cat(CategoryKind::Donation), 1220000, 'Fattura 1/2027', null, 22)], receipt: false, documentRef: 'FE n. 1/2027'));
+    $fee = $ledger->recordIncome(new Income('2027-01-15', $cash, [new IncomeLine($cat(CategoryKind::Donation), 11000, 'Ingresso', null, 10)], receipt: false))['transactions'][0];
+    $ledger->recordExpense(new Expense('2027-01-20', $cash, $cat(CategoryKind::GeneralCost), 610000, description: 'Attrezzatura', documentRef: 'Fatt. 45', vatRate: 22));
+    $ledger->recordExpense(new Expense('2027-01-25', $cash, $cat(CategoryKind::GeneralCost), 50000, description: 'Pulizie', reverseCharge: true));
+    $ledger->recordExpense(new Expense('2027-02-05', $cash, $cat(CategoryKind::Donation), 5500, description: 'Restituzione', refundOf: $fee, reversal: true));
+    $ledger->recordExpense(new Expense('2027-02-10', $cash, $cat(CategoryKind::GeneralCost), 122000, description: 'Materiale', vatRate: 22));
+    // Fuori dai registri: senza aliquota.
+    $ledger->recordExpense(new Expense('2027-02-11', $cash, $cat(CategoryKind::GeneralCost), 30000, description: 'Affitto sede'));
+}
+
+it('registri dalla prima nota: vendite, corrispettivi per giorno, acquisti e reverse charge; lo storno prende l\'aliquota dell\'incasso', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        vatLedger();
+        $vat = app(VatRegisters::class);
+
+        $jan = $vat->registers('2027-01-01', '2027-01-31');
+        expect($jan['sales'])->toHaveCount(1)
+            ->and($jan['sales'][0])->toMatchArray(['ref' => 'FE n. 1/2027', 'rate' => 22, 'taxable' => 1000000, 'vat' => 220000, 'total' => 1220000])
+            ->and($jan['fees'])->toHaveCount(1)
+            ->and($jan['fees'][0])->toMatchArray(['date' => '2027-01-15', 'rate' => 10, 'taxable' => 10000, 'vat' => 1000])
+            ->and($jan['purchases'][0])->toMatchArray(['ref' => 'Fatt. 45', 'vat' => 110000])
+            ->and($jan['reverse_charge'][0])->toMatchArray(['description' => 'Pulizie', 'total' => 50000, 'vat' => 0])
+            ->and(VatRegisters::totals($jan))->toBe(['sales' => 220000, 'fees' => 1000, 'purchases' => 110000]);
+
+        $feb = $vat->registers('2027-02-01', '2027-02-28');
+        expect($feb['fees'][0])->toMatchArray(['rate' => 10, 'taxable' => -5000, 'vat' => -500, 'total' => -5500])
+            ->and($feb['purchases'])->toHaveCount(1)
+            ->and(VatRegisters::byRate($jan['sales']))->toBe([['rate' => 22, 'taxable' => 1000000, 'vat' => 220000, 'total' => 1220000]]);
+    });
+});
+
+it('liquidazioni mensili: da versare, credito portato avanti, chiusura in ordine, riapertura solo dell\'ultima', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        vatLedger();
+        $vat = app(VatRegisters::class);
+
+        $rows = $vat->settlements(2027);
+        expect(array_column($rows, 'status'))->toBe(['to_close', 'to_close', 'to_close', 'running', ...array_fill(0, 8, 'future')])
+            ->and($rows[0]['settlement'])->toMatchArray(['debit' => 221000, 'credit' => 110000, 'payable' => 111000, 'carried_out' => 0])
+            ->and($rows[1]['settlement'])->toMatchArray(['debit' => -500, 'credit' => 22000, 'payable' => 0, 'carried_out' => 22500])
+            ->and($rows[2]['settlement'])->toMatchArray(['carried_in' => 22500, 'carried_out' => 22500]);
+
+        expect(fn () => $vat->close(2027, '2027-02'))->toThrow(LedgerError::class, 'Chiudi prima la liquidazione di gennaio 2027')
+            ->and(fn () => $vat->close(2027, '2027-04'))->toThrow(LedgerError::class);
+        $vat->close(2027, '2027-01');
+        $vat->close(2027, '2027-02');
+        expect(fn () => $vat->close(2027, '2027-01'))->toThrow(LedgerError::class, 'già chiusa');
+
+        // I numeri chiusi restano; un movimento cambiato dopo si segnala.
+        app(OrgSettings::class)->set('ente.vat', '12345678903');
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        app(Ledger::class)->recordExpense(new Expense('2027-01-28', $cash, Category::query()->where('kind', CategoryKind::GeneralCost)->sole()->id, 12200, description: 'Dimenticata', vatRate: 22));
+        $rows = $vat->settlements(2027);
+        expect($rows[0]['status'])->toBe('closed')->and($rows[0]['settlement']['payable'])->toBe(111000)->and($rows[0]['changed'])->toBeTrue()
+            ->and($rows[1]['changed'])->toBeFalse();
+
+        expect(fn () => $vat->reopen(2027, '2027-01'))->toThrow(LedgerError::class, 'solo l\'ultima')
+            ->and(fn () => $vat->saveYear(2027, VatRules::QUARTERLY, 0))->toThrow(LedgerError::class, 'già liquidazioni chiuse');
+        $vat->paid(2027, '2027-01', '2027-02-16');
+        expect($vat->settlements(2027)[0]['paid_on'])->toBe('2027-02-16')
+            ->and(fn () => $vat->paid(2027, '2027-01', '2027-05-01'))->toThrow(LedgerError::class, 'futura');
+
+        $vat->reopen(2027, '2027-02');
+        $vat->reopen(2027, '2027-01');
+        $vat->saveYear(2027, VatRules::QUARTERLY, 0);
+        $q = $vat->settlements(2027);
+        expect(array_column(array_column($q, 'period'), 'key'))->toBe(['2027-T1', '2027-T2', '2027-T3', '2027-T4'])
+            ->and($q[0]['status'])->toBe('to_close')
+            ->and($q[0]['settlement'])->toMatchArray(['debit' => 220500, 'credit' => 134200, 'balance' => 86300, 'interest' => 863, 'payable' => 87163]);
+
+        $data = app(VatAddOnData::class);
+        $vat->close(2027, '2027-T1');
+        expect($data->count())->toBe(2)->and($data->purge())->toBe(2)->and($vat->settlements(2027)[0]['status'])->toBe('to_close');
+    });
+});
+
+it('credito di partenza dall\'anno prima, scadenze in Bacheca', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        vatLedger();
+        $vat = app(VatRegisters::class);
+        $vat->saveYear(2027, VatRules::MONTHLY, 150000);
+        $rows = $vat->settlements(2027);
+        expect($rows[0]['settlement'])->toMatchArray(['carried_in' => 150000, 'balance' => -39000, 'payable' => 0, 'carried_out' => 39000]);
+
+        $vat->saveYear(2027, VatRules::MONTHLY, 0);
+        // Il 10 aprile: gennaio e febbraio non chiusi, gennaio scaduto il 16/2 e con importo da versare.
+        $alerts = $vat->alerts('2027-04-10');
+        expect($alerts)->toHaveCount(1)->and($alerts[0])->toMatchArray(['label' => 'Gennaio 2027', 'overdue' => true, 'closed' => false, 'payable' => 111000]);
+        $vat->close(2027, '2027-01');
+        $vat->paid(2027, '2027-01', '2027-02-15');
+        expect($vat->alerts('2027-04-10'))->toBe([]);
+    });
+});
+
+it('le pagine: spente 404; accese mostrano liquidazioni e registri, chiudono e scaricano i CSV', function (): void {
+    $op = $this->createUser('tesoriere@example.com', twoFactor: true);
+    $this->addOperator($this->org, $op, OrgRole::Owner);
+    $this->orgContext()->run($this->org->id, static fn () => vatLedger());
+
+    config(['saas.vat_registers.enabled' => false]);
+    $this->actingAs($op)->get('/gestionale/registri-iva')->assertNotFound();
+    config(['saas.vat_registers.enabled' => true]);
+
+    $this->actingAs($op)->get('/gestionale/registri-iva?anno=2027&periodo=2027-01')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/RegistriIva')
+        ->where('hasVat', true)->where('year', 2027)->where('period', '2027-01')->where('regime', 'monthly')
+        ->has('rows', 12)->where('rows.0.payable', '1.110,00 €')->where('rows.0.status', 'to_close')
+        ->has('registers.sales.lines', 1)->where('registers.sales.lines.0.vat', '2.200,00 €')->has('registers.reverse_charge.lines', 1)->where('canEdit', true));
+
+    $this->actingAs($op)->post('/gestionale/registri-iva/2027/2027-02/chiudi')->assertRedirect()->assertSessionHas('error');
+    $this->actingAs($op)->post('/gestionale/registri-iva/2027/2027-01/chiudi')->assertRedirect()->assertSessionHas('success', 'Liquidazione chiusa.');
+    $this->actingAs($op)->put('/gestionale/registri-iva/2027/2027-01/versamento', ['paid_on' => '2027-02-16'])->assertSessionHas('success', 'Versamento registrato.');
+    $this->actingAs($op)->put('/gestionale/registri-iva/2027', ['regime' => 'quarterly', 'opening' => ''])->assertSessionHas('error');
+
+    $csv = (string) $this->actingAs($op)->get('/gestionale/registri-iva/2027/esporta/liquidazioni')->assertOk()->getContent();
+    expect($csv)->toContain('Periodo;Stato')->toContain('"Gennaio 2027";chiusa;2200,00;10,00;1100,00');
+    $sales = (string) $this->actingAs($op)->get('/gestionale/registri-iva/2027/esporta/vendite?periodo=2027-01')->assertOk()->getContent();
+    expect($sales)->toContain('10/01/2027;"FE n. 1/2027"')->toContain('22%;10000,00;2200,00;12200,00');
+    $this->actingAs($op)->get('/gestionale/registri-iva/2027/esporta/altro')->assertNotFound();
+});
+
+it('senza partita IVA la pagina lo dice e la Bacheca tace', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(app(VatRegisters::class)->hasVat())->toBeFalse()->and(app(VatRegisters::class)->alerts())->toBe([]);
+    });
+});

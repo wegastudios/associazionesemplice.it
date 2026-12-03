@@ -160,7 +160,7 @@ final readonly class AdminOrgsController
         $warnings = [];
         $counts = null;
         foreach (Feature::cases() as $feature) {
-            if (! $wasOn[$feature->value] || $this->features->enabled($feature, $org)) {
+            if (! ($wasOn[$feature->value] ?? false) || $this->features->enabled($feature, $org)) {
                 continue;
             }
             $counts ??= $this->counts($org) ?? [];
