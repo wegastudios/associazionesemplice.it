@@ -17,6 +17,7 @@ use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
