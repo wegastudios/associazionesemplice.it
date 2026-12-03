@@ -81,7 +81,7 @@ final readonly class L398Service
             $since = null;
         }
         $this->settings->set(self::SINCE_KEY, $since);
-        $this->audit->record($since === null ? 'l398.option_removed' : 'l398.option_saved', null, null, ['since' => $since]);
+        $this->audit->record($since === null ? 'sport_regime.option_removed' : 'sport_regime.option_saved', null, null, ['since' => $since]);
     }
 
     /**
@@ -134,7 +134,7 @@ final readonly class L398Service
                     ['org_id', 'category_id'], ['kind', 'updated_at']);
             }
         });
-        $this->audit->record('l398.categories_saved', 'app.l398_categories', null, ['count' => count($kinds)]);
+        $this->audit->record('sport_regime.categories_saved', 'app.l398_categories', null, ['count' => count($kinds)]);
     }
 
     /**
@@ -238,7 +238,7 @@ final readonly class L398Service
         }
         $this->connection()->table('app.l398_years')->upsert([['org_id' => $this->context->require()->id, 'year' => $year, 'capital_gains_cents' => $cents, 'updated_at' => now()]],
             ['org_id', 'year'], ['capital_gains_cents', 'updated_at']);
-        $this->audit->record('l398.gains_saved', 'app.l398_years', null, ['year' => $year, 'cents' => $cents]);
+        $this->audit->record('sport_regime.gains_saved', 'app.l398_years', null, ['year' => $year, 'cents' => $cents]);
     }
 
     /** Segna (o toglie) il versamento di un trimestre finito. @throws LedgerError */
@@ -257,7 +257,7 @@ final readonly class L398Service
         $col = 'q'.$quarter.'_paid_on';
         $this->connection()->table('app.l398_years')->upsert([['org_id' => $this->context->require()->id, 'year' => $year, $col => $d, 'updated_at' => now()]],
             ['org_id', 'year'], [$col, 'updated_at']);
-        $this->audit->record($d === null ? 'l398.unpaid' : 'l398.paid', 'app.l398_years', null, ['year' => $year, 'quarter' => $quarter]);
+        $this->audit->record($d === null ? 'sport_regime.unpaid' : 'sport_regime.paid', 'app.l398_years', null, ['year' => $year, 'quarter' => $quarter]);
     }
 
     /**
