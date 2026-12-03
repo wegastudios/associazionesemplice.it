@@ -22,3 +22,9 @@ it('senza nome usa un nome di cortesia e taglia i nomi troppo lunghi', function 
     $long = ProfileTemplates::starter(Profile::Odv, str_repeat('a', 300));
     expect(mb_strlen($long['site']['name']))->toBe(100)->and(SpecValidator::validate($long))->toBe([]);
 });
+
+it('le società sportive hanno la pagina sulla tutela dei minori, le altre no', function (): void {
+    $slugs = static fn (Profile $p): array => array_column(ProfileTemplates::starter($p, 'Circolo')['pages'], 'slug');
+
+    expect($slugs(Profile::Asd))->toContain('tutela-minori')->and($slugs(Profile::Aps))->not->toContain('tutela-minori')->and($slugs(Profile::Odv))->not->toContain('tutela-minori');
+});

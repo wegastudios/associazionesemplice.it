@@ -50,6 +50,7 @@ final class ProfileTemplates
                     ]),
                     self::page('discipline', 'Discipline e orari', [self::section('elenco', 'courses', ['title' => 'Discipline, orari e quote', 'show_prices' => true])]),
                     self::page('eventi', 'Eventi', [self::section('calendario', 'events', ['title' => 'Eventi e tornei', 'limit' => '12'], 2)]),
+                    self::safeguarding(),
                     self::contacts(),
                 ],
                 Profile::Odv => [
@@ -83,6 +84,20 @@ final class ProfileTemplates
     private static function section(string $id, string $type, array $props, int $variant = 1): array
     {
         return ['id' => $id, 'type' => $type, 'variant' => $variant, 'props' => $props];
+    }
+
+    /**
+     * Pagina «Tutela dei minori e degli atleti» delle società sportive: un testo di impegno neutro. Il modello organizzativo, il
+     * codice di condotta e il nome del responsabile li scrive l'associazione (obblighi e modalità: federazione o ente di promozione).
+     *
+     * @return array<string, mixed>
+     */
+    private static function safeguarding(): array
+    {
+        return self::page('tutela-minori', 'Tutela dei minori', [self::section('tutela', 'about', [
+            'title' => 'Tutela dei minori e degli atleti',
+            'body' => "Vogliamo che ogni bambino, ragazzo e atleta si alleni in un ambiente sicuro e rispettoso.\n\nSe hai un dubbio o vuoi fare una segnalazione puoi scriverci dalla pagina dei contatti: ti ascoltiamo con riservatezza.\n\nQui trovi anche il nostro codice di condotta e il nome del responsabile: aggiungili modificando questo testo.",
+        ])]);
     }
 
     /** @return array<string, mixed> */
