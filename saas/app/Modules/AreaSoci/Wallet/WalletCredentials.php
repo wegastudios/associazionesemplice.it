@@ -38,7 +38,7 @@ final class WalletCredentials
         $cert = $out['cert'];
         $pkey = $out['pkey'];
 
-        return ['cert' => trim(is_string($cert) ? $cert : '')."\n", 'key' => trim(is_string($pkey) ? $pkey : '')."\n"];
+        return ['cert' => trim($cert)."\n", 'key' => trim($pkey)."\n"];
     }
 
     public static function checkPair(string $certPem, #[SensitiveParameter] string $keyPem): void
