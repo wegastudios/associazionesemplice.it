@@ -136,7 +136,7 @@ final readonly class DataQuestions
             .'Catalogo (JSON): '.json_encode($catalog, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n"
             ."Rispondi SOLO con un oggetto JSON con queste chiavi:\n"
             ."- \"metric\": l'id della metrica, oppure null se nessuna metrica risponde alla domanda;\n"
-            ."- \"years\": lista di anni interi, per le metriche con \"years\" (al massimo ".self::MAX_YEARS."; \"gli ultimi 5 anni\" sono i 5 anni fino a quello in corso compreso);\n"
+            .'- "years": lista di anni interi, per le metriche con "years" (al massimo '.self::MAX_YEARS."; \"gli ultimi 5 anni\" sono i 5 anni fino a quello in corso compreso);\n"
             ."- \"year\": un anno intero, per le metriche con \"year\";\n"
             ."- \"date\": una data AAAA-MM-GG, per le metriche con \"date\";\n"
             ."- \"kind\": uno dei valori ammessi, per le metriche con \"kind\";\n"
