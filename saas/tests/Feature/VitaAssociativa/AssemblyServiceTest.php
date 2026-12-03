@@ -164,6 +164,7 @@ it('il numero legale conta presenti e deleghe dei presenti; la chiusura fotograf
 
         // Dopo la chiusura i soci che cambiano non spostano il risultato.
         $this->voters->ids = [$anna->id];
+        $held = assemblies()->tally($a->id);
         expect($held['eligible'])->toBe(5)->and($held['proxies'])->toBe(1);
         expect(fn () => assemblies()->setAttendance($a->id, []))->toThrow(InvalidArgumentException::class, 'finché')
             ->and(fn () => assemblies()->save($a->id, assemblyForm()))->toThrow(InvalidArgumentException::class, 'già stata svolta')
