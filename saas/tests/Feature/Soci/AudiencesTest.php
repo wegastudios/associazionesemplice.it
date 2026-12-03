@@ -92,5 +92,25 @@ it('dà gli iscritti di un corso nel mese e i prenotati di una data', function (
             ->and($p->booked($activity, $day))->toBe([$bruno->id])
             ->and($p->booked($activity))->toBe([$bruno->id])
             ->and($p->booked($activity, now()->toDateString()))->toBe([]);
+
+        $empty = Str::uuid7()->toString();
+        $archived = Str::uuid7()->toString();
+        DB::table('app.activities')->insert([
+            ['org_id' => $org->id, 'id' => $empty, 'kind' => 'event', 'name' => 'Gita', 'social_year' => now()->format('Y'), 'archived_at' => null, 'created_at' => now(), 'updated_at' => now()],
+            ['org_id' => $org->id, 'id' => $archived, 'kind' => 'course', 'name' => 'Vecchio', 'social_year' => now()->format('Y'), 'archived_at' => now(), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $rosters = collect($p->rosters())->keyBy('id');
+        expect($rosters->keys()->all())->toEqualCanonicalizing([$activity, $empty])
+            ->and($rosters[$activity]['enrolled'])->toBe([$anna->id])
+            ->and($rosters[$activity]['count'])->toBe(1)
+            ->and($rosters[$activity]['kind'])->toBe('course')
+            ->and($rosters[$empty]['count'])->toBe(0)
+            ->and($p->rosters(now()->subMonths(2)->toDateString())[0]['count'] ?? 0)->toBe(0);
+    });
+
+    // RLS: un'altra associazione non vede attività né iscritti della prima.
+    $other = $this->createOrg('Circolo Beta');
+    $this->orgContext()->run($other->id, function (): void {
+        expect(app(ActivityParticipants::class)->rosters())->toBe([]);
     });
 });
