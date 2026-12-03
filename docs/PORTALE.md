@@ -412,6 +412,10 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 - Errori: HTTP 4xx/5xx con {message, code} in italiano; si riprovano solo 429 (con `retry_after`) e 5xx. Limite 600 chiamate l'ora per associazione.
 - Il ponte vero (fornitore, sandbox, webhook) arriva dopo la scelta del fornitore: l'interfaccia resta questa.
 
+## Solo rinnovo automatico (3/12/2026, decisione di Luca)
+
+I nuovi acquisti del plugin si fanno solo con rinnovo automatico (Stripe o PayPal): il pagamento singolo non è più offerto e `POST /acquista` lo rifiuta. Il rinnovo si disdice dopo, dall'area riservata (la licenza resta valida fino alla scadenza pagata). Il campo «codice sconto» non è più nel checkout, perché lo sconto valeva solo col pagamento singolo (i codici restano nel pannello). `Billing::methods($price, false)` dà i modi per i nuovi acquisti; il pagamento singolo resta solo per rinnovare le licenze comprate prima (`startRenewal`).
+
 ## Registrazione prima del checkout (3/12/2026, decisione di Luca)
 
 Si compra solo da registrati: `/acquista` senza account manda a `/registrati` (passo 1: email, password, dati per la fattura), poi al pagamento (passo 2). Prima gli ordini partivano dalla sola email e i dati di fatturazione non c'erano.

@@ -315,6 +315,7 @@ $noOnce['once'] = false;
 check( 'pagamenti: senza «singolo» restano i ricorrenti', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ) ) === $billing->methods( $noOnce ) );
 $noIds = array( 'cents' => 500 );
 check( 'pagamenti: senza id il rinnovo automatico si crea da solo, e restano i singoli', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ), array( 'stripe', 'once' ), array( 'paypal', 'once' ) ) === $billing->methods( $noIds ) );
+check( 'pagamenti: i nuovi acquisti hanno solo il rinnovo automatico (il singolo resta per rinnovare le licenze di prima)', array( array( 'stripe', 'recurring' ), array( 'paypal', 'recurring' ) ) === $billing->methods( $price, false ) && 4 === count( $billing->methods( $price ) ) );
 check( 'pagamenti: senza importo non si vende', array() === $billing->methods( array() ) );
 check( 'pagamenti: modo non disponibile rifiutato', null !== throwsUser( function () use ( $billing ) {
 	$billing->startPaid( 'dora@esempio.it', 'dora.it', 'full', 'year', 'stripe', 'strano' );
