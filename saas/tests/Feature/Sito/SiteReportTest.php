@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\SiteService;
