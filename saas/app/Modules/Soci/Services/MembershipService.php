@@ -286,7 +286,7 @@ final readonly class MembershipService implements Members
     }
 
     /**
-     * Tutte le persone attive oggi (per il filtro «in regola» / «da rinnovare» dell'elenco soci).
+     * Tutte le persone attive a quella data (filtro «in regola» / «da rinnovare» dell'elenco soci; contratto Members).
      *
      * @return list<string>
      */
@@ -304,12 +304,6 @@ final readonly class MembershipService implements Members
     public function activeCount(?string $date = null): int
     {
         return $this->activeQuery($date ?? now()->toDateString())->count();
-    }
-
-    /** @return list<string> */
-    public function activeIds(?string $date = null): array
-    {
-        return array_values(array_filter($this->activeQuery($date ?? now()->toDateString())->orderBy('p.id')->pluck('p.id')->all(), is_string(...)));
     }
 
     /**
