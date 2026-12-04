@@ -630,11 +630,13 @@ final readonly class FundService implements Funds
 
     /**
      * Rimborsi pagati oltre l'accantonato (regola dei fondi del plugin, 2B): per fondo, gli accantonamenti validi coprono in
-     * ordine di data liberazioni e rimborsi; la parte non coperta di un rimborso è un'uscita dell'anno del pagamento. Se il
-     * pagamento sta in un anno fiscale chiuso, la parte in più si data al primo giorno del primo anno aperto: l'anno
-     * chiuso resta com'è (proposta ad Audit, 4/12/2026). DA FAR CONTROLLARE AI CONSULENTI.
+     * ordine di data liberazioni e rimborsi; la parte non coperta di un rimborso è un costo di competenza (titolare, P3 «i
+     * bilanci vanno per competenza», 4/12/2026): dell'anno fiscale dell'ultimo accantonamento del fondo fino al pagamento,
+     * cioè l'anno dell'attività (data: la fine di quell'anno, o il pagamento se è lo stesso anno); senza accantonamenti,
+     * dell'anno del pagamento. Se quell'anno è chiuso, la parte in più va al primo giorno del primo anno aperto come
+     * rettifica con l'anno di competenza (risposta Q-B): l'anno chiuso resta com'è. DA FAR CONTROLLARE AI CONSULENTI.
      *
-     * @return array<string, array{cents: int, date: string}> id del pagamento => parte in più e data
+     * @return array<string, array{cents: int, date: string, paid: string, competence: int, rettifica: bool}> id del pagamento => parte in più
      */
     public function payoutExcess(): array
     {
@@ -650,9 +652,14 @@ final readonly class FundService implements Funds
             }
         }
         $out = [];
+        $years = $this->fiscalYears();
         foreach ($byFund as $rows) {
             $left = 0;
+            $shares = [];
             foreach ($rows as $e) {
+                if ($e['kind'] === 'share') {
+                    $shares[] = $e['date'];
+                }
                 if (in_array($e['kind'], ['share', 'revive'], true)) {
                     $left += $e['cents'];
                 }
@@ -664,10 +671,104 @@ final readonly class FundService implements Funds
                 $cover = min($left, $e['cents']);
                 $left -= $cover;
                 if ($e['kind'] === 'payout' && $e['tx'] !== null && $e['cents'] > $cover) {
-                    $out[$e['tx']] = ['cents' => $e['cents'] - $cover, 'date' => $this->openDate($e['date'])];
+                    $out[$e['tx']] = ['cents' => $e['cents'] - $cover, 'paid' => $e['date']] + self::competenceOf($shares, $e['date'], $years);
                 }
             }
         }
+
+        return $out;
+    }
+
+    /**
+     * Il costo di competenza di un fondo alla data: l'anno fiscale dell'ultimo accantonamento fino a quella data (la fine
+     * dell'anno, o la data stessa se è lo stesso anno); senza accantonamenti, l'anno della data. Anno chiuso: il primo
+     * giorno del primo anno aperto dopo, come rettifica.
+     *
+     * @param  list<string>  $shares  date degli accantonamenti
+     * @param  list<array{year: int, from: string, to: string, closed: bool}>  $years
+     * @return array{date: string, competence: int, rettifica: bool}
+     */
+    private static function competenceOf(array $shares, string $date, array $years): array
+    {
+        $last = null;
+        foreach ($shares as $d) {
+            if ($d <= $date && ($last === null || $d > $last)) {
+                $last = $d;
+            }
+        }
+        $yearOf = static function (string $d) use ($years): ?array {
+            foreach ($years as $y) {
+                if ($d >= $y['from'] && $d <= $y['to']) {
+                    return $y;
+                }
+            }
+
+            return null;
+        };
+        $here = $yearOf($date);
+        $comp = $last === null ? $here : ($yearOf($last) ?? $here);
+        if ($comp === null) {
+            return ['date' => $date, 'competence' => (int) substr($date, 0, 4), 'rettifica' => false];
+        }
+        $at = $here !== null && $here['year'] === $comp['year'] ? $date : $comp['to'];
+        if (! $comp['closed']) {
+            return ['date' => $at, 'competence' => $comp['year'], 'rettifica' => false];
+        }
+        $first = null;
+        foreach ($years as $y) {
+            if (! $y['closed'] && $y['from'] > $comp['to'] && ($first === null || $y['from'] < $first['from'])) {
+                $first = $y;
+            }
+        }
+
+        return $first === null ? ['date' => $at, 'competence' => $comp['year'], 'rettifica' => false]
+            : ['date' => $first['from'], 'competence' => $comp['year'], 'rettifica' => true];
+    }
+
+    /** @return list<array{year: int, from: string, to: string, closed: bool}> */
+    private function fiscalYears(): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.fiscal_years')->orderBy('starts_on')->get(['year', 'starts_on', 'ends_on', 'status']) as $y) {
+            $v = get_object_vars($y);
+            $out[] = ['year' => is_numeric($v['year'] ?? null) ? (int) $v['year'] : 0, 'from' => substr(is_string($v['starts_on'] ?? null) ? $v['starts_on'] : '', 0, 10),
+                'to' => substr(is_string($v['ends_on'] ?? null) ? $v['ends_on'] : '', 0, 10), 'closed' => ($v['status'] ?? null) === 'closed'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * La data di competenza di un fondo per una voce di oggi (porta a zero, residuo liberato).
+     *
+     * @return array{date: string, competence: int, rettifica: bool}
+     */
+    private function competenceFor(string $fundId, string $date): array
+    {
+        $shares = [];
+        foreach ($this->live()->where('e.fund_id', $fundId)->where('e.kind', 'share')->where('e.cents', '>', 0)->pluck('e.entry_date') as $d) {
+            if (is_string($d)) {
+                $shares[] = substr($d, 0, 10);
+            }
+        }
+
+        return self::competenceOf($shares, $date, $this->fiscalYears());
+    }
+
+    /**
+     * Le rettifiche di anni precedenti nel periodo: la parte dei rimborsi oltre l'accantonato di competenza di un anno chiuso.
+     *
+     * @return array<int, int> anno di competenza => centesimi
+     */
+    public function payoutExcessAdjustmentsIn(string $from, string $to): array
+    {
+        $out = [];
+        foreach ($this->payoutExcess() as $x) {
+            if ($x['rettifica'] && $x['date'] >= $from && $x['date'] <= $to) {
+                $out[$x['competence']] = ($out[$x['competence']] ?? 0) + $x['cents'];
+            }
+        }
+        ksort($out);
 
         return $out;
     }
@@ -686,25 +787,27 @@ final readonly class FundService implements Funds
     }
 
     /**
-     * «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): un accantonamento pari al negativo, alla data
-     * scelta (anno aperto), che annulla la parte pagata oltre l'accantonato.
+     * «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): un accantonamento pari al negativo, che annulla la
+     * parte pagata oltre l'accantonato. Nessuna data da scegliere: va all'anno di competenza del fondo (l'anno dei suoi
+     * accantonamenti), o come rettifica nel primo anno aperto se quell'anno è chiuso (P3 e Q-B, 4/12/2026).
      *
      * @return int i centesimi accantonati
      *
      * @throws LedgerError
      */
-    public function bringToZero(string $fundId, string $date): int
+    public function bringToZero(string $fundId): int
     {
         if (! $this->rule() || $this->get($fundId) === null) {
             throw new LedgerError('Fondo non trovato.');
         }
-        $cents = $this->connection()->transaction(function () use ($fundId, $date): int {
+        $cents = $this->connection()->transaction(function () use ($fundId): int {
             $this->lock($fundId);
             $balance = $this->balance($fundId);
             if ($balance >= 0) {
                 throw new LedgerError('Il fondo non è sotto zero.');
             }
-            $this->entry($fundId, 'share', -$balance, 0, $date, null, 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato');
+            $at = $this->competenceFor($fundId, $this->today());
+            $this->entry($fundId, 'share', -$balance, 0, $at['date'], null, 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato'.self::adjustment($at));
 
             return -$balance;
         });
@@ -713,9 +816,16 @@ final readonly class FundService implements Funds
         return $cents;
     }
 
+    /** @param  array{date: string, competence: int, rettifica: bool}  $at */
+    private static function adjustment(array $at): string
+    {
+        return $at['rettifica'] ? ' (rettifica di competenza dell\'anno '.$at['competence'].')' : '';
+    }
+
     /**
      * Attività annullata (regola dei fondi del plugin, 2A, «evento eliminato»): gli accantonamenti restano, il residuo
-     * si libera oggi e il fondo si chiude se resta a zero. In un anno fiscale chiuso non si libera: il fondo resta aperto.
+     * si libera nell'anno di competenza del fondo (l'anno dei suoi accantonamenti; rettifica nel primo anno aperto se è
+     * chiuso, P3 e Q-B del 4/12/2026) e il fondo si chiude se resta a zero.
      *
      * @return int i centesimi liberati
      */
@@ -728,7 +838,8 @@ final readonly class FundService implements Funds
         $cents = max(0, $this->balance($fund));
         try {
             if ($cents > 0) {
-                $this->release($fund, $cents, $this->today(), mb_substr('Liberato: attività annullata ('.$activityName.')', 0, 255));
+                $at = $this->competenceFor($fund, $this->today());
+                $this->release($fund, $cents, $at['date'], mb_substr('Liberato: attività annullata ('.$activityName.')'.self::adjustment($at), 0, 255));
             }
         } catch (LedgerError) {
             return 0;
@@ -739,18 +850,6 @@ final readonly class FundService implements Funds
         }
 
         return $cents;
-    }
-
-    /** La data, o il primo giorno del primo anno fiscale aperto se la data cade in un anno chiuso. */
-    private function openDate(string $date): string
-    {
-        $closed = $this->connection()->table('app.fiscal_years')->where('status', 'closed')->where('starts_on', '<=', $date)->where('ends_on', '>=', $date)->exists();
-        if (! $closed) {
-            return $date;
-        }
-        $first = $this->connection()->table('app.fiscal_years')->where('status', '<>', 'closed')->where('starts_on', '>', $date)->min('starts_on');
-
-        return is_string($first) ? substr($first, 0, 10) : $date;
     }
 
     /**
