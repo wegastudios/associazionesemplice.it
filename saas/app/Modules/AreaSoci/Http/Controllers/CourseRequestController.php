@@ -53,6 +53,24 @@ final readonly class CourseRequestController
             : "Richieste inviate per {$n} persone. La segreteria le esamina in ordine di arrivo e ti scrive.");
     }
 
+    /** Corsi con il turno da prenotare (piano turni, PR 6): il turno di una lezione, per sé o per le proprie persone. */
+    public function bookSlot(Request $request, string $activity): RedirectResponse
+    {
+        $data = $request->validate([
+            'person' => ['required', 'uuid'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'start' => ['nullable', 'date_format:H:i'],
+        ]);
+        $start = is_string($data['start'] ?? null) && $data['start'] !== '' ? $data['start'] : null;
+        try {
+            $message = $this->courses->bookSlot($activity, $this->current->require()['person'], (string) $data['person'], (string) $data['date'], $start);
+        } catch (ActivityError $e) {
+            throw ValidationException::withMessages(['course' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $message);
+    }
+
     public function withdraw(string $activity): RedirectResponse
     {
         try {

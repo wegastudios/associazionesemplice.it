@@ -367,7 +367,7 @@ final readonly class ActivityService implements Activities
             $data['slot_minutes'] = $minutes;
             $data['slot_mode'] = $minutes > 0 ? (($data['slot_mode'] ?? null) === 'single' ? 'single' : 'seats') : null;
             $course = $kind === ActivityKind::Course->value;
-            $data['slot_book'] = $course && $minutes > 0 ? CourseSlots::FIXED : null;
+            $data['slot_book'] = $course && $minutes > 0 ? (($data['slot_book'] ?? null) === CourseSlots::WEEKLY ? CourseSlots::WEEKLY : CourseSlots::FIXED) : null;
             $data['slot_seats'] = $course && $data['slot_mode'] === 'seats' && is_int($data['slot_seats'] ?? null) ? max(1, min(500, $data['slot_seats'])) : 1;
             if ($course && $minutes > 0) {
                 CourseSlots::validate(is_array($data['schedule'] ?? null) ? $data['schedule'] : $activity->schedule, $minutes);

@@ -484,6 +484,43 @@ final readonly class ActivitiesController
         });
     }
 
+    /** Corsi con il turno da prenotare (piano turni, PR 6): la segreteria prenota, cambia o toglie il turno di una lezione. */
+    public function bookSlot(Request $request, string $activity, string $person): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+        $data = Input::of($request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'start' => ['nullable', 'date_format:H:i'],
+        ]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($activity, $person, $data, $user): RedirectResponse {
+            $a = $this->activities->find($activity);
+            $date = Input::string($data, 'date');
+            $start = Input::optionalString($data, 'start');
+            $day = date('d/m/Y', (int) strtotime($date));
+            if ($start === null || $start === '') {
+                $this->slots->unbook($a->id, $person, $date);
+
+                return back()->with('status', 'Turno del '.$day.' tolto.');
+            }
+            $this->slots->book($a, $person, $date, $start, null, null, is_string($user) ? $user : null);
+
+            return back()->with('status', 'Turno del '.$day.' prenotato alle '.$start.'.');
+        });
+    }
+
+    /**
+     * @return list<array{date: string, label: string, slots: list<array{start: string, end: string, left: int}>, booked: list<array{person_id: string, name: string, start: string}>}>
+     */
+    private function weeklyLessons(Activity $activity): array
+    {
+        $lessons = $this->slots->upcoming($activity, null, 8);
+        $booked = $this->slots->bookings($activity->id, array_column($lessons, 'date'));
+
+        return array_map(static fn (array $l): array => ['date' => $l['date'], 'label' => $l['label'], 'slots' => $l['slots'], 'booked' => $booked[$l['date']] ?? []], $lessons);
+    }
+
     public function unenroll(Request $request, string $activity, string $person): RedirectResponse
     {
         $data = Input::of($request->validate(['last_month' => ['nullable', 'date_format:Y-m']]));
@@ -593,6 +630,7 @@ final readonly class ActivitiesController
                 'slot_minutes' => $activity->slot_minutes,
                 'slot_mode' => $activity->slot_mode ?? '',
                 'slot_seats' => $activity->slot_seats,
+                'slot_book' => $activity->slot_book ?? 'fixed',
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
                 'ends_on' => $activity->ends_on?->format('Y-m-d'),
                 'location' => $activity->location,
@@ -681,9 +719,13 @@ final readonly class ActivitiesController
             'copy' => $activity !== null && $this->features->enabled(Feature::Shifts) ? $this->copies->proposal($activity) : null,
             // Corsi a turno fisso (PR 5): i turni da scegliere da oggi, con i posti liberi, e il turno di ogni iscritto.
             'slots' => $activity !== null && $this->features->enabled(Feature::Shifts) && CourseSlotService::fixed($activity) ? [
+                'mode' => CourseSlots::FIXED,
                 'options' => $this->slots->options($activity, now('Europe/Rome')->toDateString()),
                 'people' => $this->slots->nextLabels($activity, array_values(array_map(static fn (array $s): string => $s['person_id'], array_filter($status, static fn (array $s): bool => $s['active'])))),
             ] : null,
+            // Corsi con il turno da prenotare (PR 6): le prossime lezioni con i turni, i posti liberi e chi ha prenotato.
+            'weekly' => $activity !== null && $this->features->enabled(Feature::Shifts) && CourseSlotService::on($activity) && CourseSlotService::mode($activity) === CourseSlots::WEEKLY
+                ? $this->weeklyLessons($activity) : null,
         ]);
     }
 
@@ -726,6 +768,7 @@ final readonly class ActivitiesController
             'slot_minutes' => ['nullable', 'integer', 'between:0,720', 'not_in:1,2,3,4'],
             'slot_mode' => ['nullable', Rule::in(['single', 'seats'])],
             'slot_seats' => ['nullable', 'integer', 'between:1,500'],
+            'slot_book' => ['nullable', Rule::in(['fixed', 'weekly'])],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -761,6 +804,7 @@ final readonly class ActivitiesController
             $schedule['slot_minutes'] = is_numeric($data['slot_minutes'] ?? null) ? (int) $data['slot_minutes'] : 0;
             $schedule['slot_mode'] = Input::optionalString($data, 'slot_mode');
             $schedule['slot_seats'] = is_numeric($data['slot_seats'] ?? null) ? (int) $data['slot_seats'] : 1;
+            $schedule['slot_book'] = Input::optionalString($data, 'slot_book');
         }
 
         return [

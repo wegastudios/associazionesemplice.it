@@ -83,14 +83,18 @@ final readonly class CourseRequestService implements CourseRequests
             $people = [];
             // Corsi a turno fisso (PR 5): il turno di chi è già iscritto.
             $turns = $this->slotsOpen($a) ? $this->slots->nextLabels($a, array_values(array_filter($ids, static fn (string $id): bool => in_array($a->id.':'.$id, $enrolled, true)))) : [];
+            // Corsi con il turno da prenotare (PR 6): le prossime lezioni di chi è iscritto, con il turno prenotato.
+            $weekly = $this->weeklyOpen($a);
             foreach ($mine as $p) {
                 $key = $a->id.':'.$p['id'];
+                $in = in_array($key, $enrolled, true);
                 $people[] = ['id' => $p['id'], 'name' => $p['id'] === $actorId ? 'Io' : $p['name'], 'me' => $p['id'] === $actorId,
-                    'state' => in_array($key, $enrolled, true) ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null), 'slot' => $turns[$p['id']] ?? null];
+                    'state' => $in ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null), 'slot' => $turns[$p['id']] ?? null,
+                    'lessons' => $weekly && $in ? $this->slots->upcoming($a, $p['id']) : null];
             }
             $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true), 'lessons_text' => $this->lessonsText($a), 'schedule' => CourseSchedule::label($a->schedule) ?: null,
                 'slots' => $this->slotsOpen($a) ? $this->slots->options($a, CourseSlots::enrollFrom($month, now('Europe/Rome')->toDateString())) : null,
-                'share' => TrialService::shares($a), 'people' => $people];
+                'weekly' => $weekly, 'share' => TrialService::shares($a), 'people' => $people];
         }
 
         return $out;
@@ -275,6 +279,32 @@ final readonly class CourseRequestService implements CourseRequests
     private function slotsOpen(Activity $a): bool
     {
         return CourseSlotService::fixed($a) && $this->features->enabled(Feature::Shifts);
+    }
+
+    /** Il corso ha il turno da prenotare a ogni lezione (con l'interruttore acceso). */
+    private function weeklyOpen(Activity $a): bool
+    {
+        return CourseSlotService::on($a) && CourseSlotService::mode($a) === CourseSlots::WEEKLY && $this->features->enabled(Feature::Shifts);
+    }
+
+    public function bookSlot(string $activityId, string $actorId, string $personId, string $date, ?string $start): string
+    {
+        $a = Activity::query()->whereKey($activityId)->whereNull('archived_at')->first();
+        if ($a === null || ! $this->weeklyOpen($a)) {
+            throw new ActivityError('Corso non disponibile.');
+        }
+        if (! isset($this->ownPeople($actorId)[$personId])) {
+            throw new ActivityError('Puoi prenotare il turno solo per te, per i minori di cui sei tutore e per i tuoi ospiti.');
+        }
+        $day = date('d/m/Y', (int) strtotime($date));
+        if ($start === null) {
+            $this->slots->unbook($a->id, $personId, $date);
+
+            return 'Turno del '.$day.' tolto.';
+        }
+        $this->slots->book($a, $personId, $date, $start, null, $personId === $actorId ? null : $actorId);
+
+        return 'Turno del '.$day.' prenotato alle '.$start.'.';
     }
 
     /** «Approva tutte»: le richieste ancora in attesa inviate insieme. */

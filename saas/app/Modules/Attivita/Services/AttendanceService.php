@@ -84,7 +84,7 @@ final readonly class AttendanceService
                 $out[] = ['id' => $p->id, 'name' => trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : '')), 'slot' => null];
             }
         }
-        if (CourseSlotService::fixed($a)) {
+        if (CourseSlotService::on($a)) {
             // Corso a turni (PR 5): il turno di ognuno quel giorno, e l'elenco in ordine di turno; chi non ce l'ha va in fondo.
             foreach ($out as $i => $p) {
                 $s = $this->slots->personSlot($a, $p['id'], $date);
