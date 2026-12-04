@@ -497,6 +497,7 @@ $sgDb->run( 'INSERT INTO settings (name, val) VALUES (?,?)', array( 'seo', (stri
 Portale\Settings::load( $sgDb );
 check( 'seo: il codice di Search Console salvato nel database arriva al meta tag', 'kkFtYxkIxgyfs76-d_F3cH0xLWv2X7Wac2SMZprv4m8' === Portale\Seo::googleVerification() );
 Config::set( 'seo', array() );
+$sgDb = null; // libera la connessione (il CI ha pochi posti)
 Config::set( 'seo', array( 'google_verification' => '"><script>' ) );
 check( 'seo: un codice non valido viene ignorato', '' === Portale\Seo::googleVerification() && '' === Portale\Seo::tags( '/account', 'A', 'x' ) );
 Config::set( 'seo', array() );
