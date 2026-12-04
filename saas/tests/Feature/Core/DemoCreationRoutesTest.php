@@ -64,7 +64,7 @@ function demoExemptions(): array
         'gestionale/risorse/{resource}/preventivo',
         // Spese ai fondi (E9b-E9c): annullare un'attribuzione, togliere un'approvazione.
         'gestionale/fondi/spese/{transaction}/annulla', 'gestionale/fondi/spese/approvazioni/{approval}/togli',
-        'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
+        'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/sospendi', 'gestionale/soci/{person}/riattiva', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
         'gestionale/soci/{person}/area-soci/link', 'gestionale/soci/{person}/area-soci/esci', 'gestionale/soci/{person}/area-soci/verifica-spegni',
         'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli', 'gestionale/certificati/{certificate}/tieni',

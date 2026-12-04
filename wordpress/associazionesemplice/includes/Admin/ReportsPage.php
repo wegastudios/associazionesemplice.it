@@ -62,7 +62,7 @@ final class ReportsPage {
 		self::funds_by_year();
 	}
 
-	/** Per ogni anno solare: totale accantonato nei fondi, già rimborsato o liberato e ancora da rimborsare (finché è più di zero, l'anno non si chiude). */
+	/** Per ogni anno fiscale: saldo dall'anno prima, movimenti e saldo che passa all'anno dopo; poi, per anno di competenza, accantonato, già rimborsato o liberato e ancora da rimborsare. */
 	public static function funds_by_year(): void {
 		$yearly = Plugin::funds()->yearly();
 		$tot    = $yearly['totals'];
@@ -71,11 +71,21 @@ final class ReportsPage {
 			echo '<p class="description">Nessun accantonamento registrato.</p>';
 			return;
 		}
+		if ( method_exists( Plugin::funds(), 'annual' ) ) { // ogni fondo vive nel suo anno fiscale e comincia con il saldo dall'anno prima (regola del titolare, 4/12/2026)
+			echo '<table class="widefat striped"><thead><tr><th>Anno fiscale</th><th>Saldo dall\'anno prima</th><th>Accantonato nell\'anno</th><th>Rimborsato o liberato nell\'anno</th><th>Saldo a fine anno</th><th>Anno</th></tr></thead><tbody>';
+			foreach ( Plugin::funds()->annual()['totals'] as $y => $r ) {
+				$fy = \AssociazioneSemplice\FiscalYears::get( (int) $y );
+				echo '<tr><td>' . esc_html( \AssociazioneSemplice\FiscalYears::label( (int) $y ) ) . '</td><td>' . Ui::money( $r['opening'] ) . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['out'] ) . '</td><td>' . Ui::money( $r['closing'] ) // phpcs:ignore WordPress.Security.EscapeOutput
+					. ( 0 !== $r['closing'] ? ' <span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'passa al {anno}', array( 'anno' => \AssociazioneSemplice\FiscalYears::label( (int) $y + 1 ) ) ) ) . '</span>' : '' ) . '</td><td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . '</td></tr>';
+			}
+			echo '</tbody></table><p class="description">Il saldo dall\'anno prima non è in prima nota e non è una spesa dell\'anno: l\'accantonamento è già contato nell\'anno in cui si è fatto. Un reincasso o una nuova spesa veri si registrano come movimenti normali.</p>';
+			echo '<h4>Accantonamenti per anno di competenza</h4>';
+		}
 		echo '<table class="widefat striped"><thead><tr><th>Anno fiscale</th><th>Accantonato</th><th>Rimborsato o liberato</th><th>Da rimborsare</th><th>Anno</th></tr></thead><tbody>';
 		foreach ( $tot as $y => $r ) {
 			$fy = \AssociazioneSemplice\FiscalYears::get( (int) $y );
 			echo '<tr><td>' . (int) $y . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['settled'] ) . '</td><td>' . ( $r['unsettled'] > 0 ? '<strong class="asem-warn">' . Ui::money( $r['unsettled'] ) . '</strong>' : Ui::money( 0 ) ) . '</td>' // phpcs:ignore WordPress.Security.EscapeOutput
-				. '<td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . ( $r['unsettled'] > 0 && $fy && 'open' === $fy['status'] ? ' <span class="description">(non si può chiudere finché resta da rimborsare)</span>' : '' ) . '</td></tr>';
+				. '<td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . '</td></tr>';
 		}
 		$funds = Plugin::funds()->all( true );
 		$rows  = self::funds_year_rows( $yearly['per_fund'], $funds, method_exists( Plugin::funds(), 'voided_payouts' ) ? Plugin::funds()->voided_payouts() : array() ); // il Pro nuovo su un gratuito più vecchio: senza il motivo, niente errore

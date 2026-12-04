@@ -72,6 +72,9 @@ const submitRenew = () => renew.post(`/gestionale/soci/${props.person.id}/tesser
 const grant = useForm({ social_year: props.socialYear.current, reason: '' });
 const submitGrant = () => grant.post(`/gestionale/soci/${props.person.id}/tessera-manuale`, { preserveScroll: true, onSuccess: () => grant.reset('reason') });
 const revoke = (id) => window.confirm('Togliere la tessera di questo anno fiscale? Da quel momento non risulta più valida.') && router.post(`/gestionale/tessere/${id}/togli`, {}, { preserveScroll: true });
+const suspend = () => window.confirm(`Sospendere ${props.person.first_name} ${props.person.last_name}? Diventa inattivo finché non lo riattivi.`)
+    && router.post(`/gestionale/soci/${props.person.id}/sospendi`, {}, { preserveScroll: true });
+const reactivate = () => router.post(`/gestionale/soci/${props.person.id}/riattiva`, {}, { preserveScroll: true });
 const leave = useForm({ date: today, reason: '' });
 const submitLeave = () => window.confirm(`Registrare l'uscita di ${props.person.first_name} ${props.person.last_name} dall'associazione? Da quel momento non risulta più tra i soci attivi; la scheda e lo storico restano.`) && leave.post(`/gestionale/soci/${props.person.id}/uscita`, { preserveScroll: true });
 const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
@@ -113,6 +116,7 @@ const label = 'space-y-1 text-sm';
                 <h1 class="page-title">{{ person ? `${person.first_name} ${person.last_name}` : 'Nuova scheda' }}</h1>
                 <p v-if="person" class="mt-1.5 flex flex-wrap gap-1.5">
                     <span v-if="person.left_on" class="badge badge-neutral">Uscito il {{ person.left_on }}</span>
+                    <span v-else-if="person.suspended_on" class="badge badge-warn">Sospeso dal {{ person.suspended_on }}</span>
                     <span v-else-if="person.active" class="badge badge-ok">In regola</span>
                     <span v-else class="badge badge-warn">Da rinnovare</span>
                     <span v-if="person.minor" class="badge badge-neutral">Minorenne</span>
@@ -299,6 +303,18 @@ const label = 'space-y-1 text-sm';
                 </div>
                 <p v-if="accessError" class="mt-2 text-sm text-danger" role="alert">{{ accessError }}</p>
                 <p v-if="accessDone" class="mt-2 text-sm" role="status">{{ accessDone }}</p>
+            </section>
+
+            <section v-if="canEdit && !person.left_on && person.can_suspend" v-show="tab === 'altro'" class="mb-4 card p-4 sm:p-5">
+                <h2 class="mb-2 text-lg font-bold">Sospensione</h2>
+                <template v-if="person.suspended_on">
+                    <p class="mb-3 text-sm">Socio sospeso dal {{ person.suspended_on }} (inattivo): non si prenota, non si iscrive e non gli si incassa la quota finché non lo riattivi.</p>
+                    <button type="button" class="btn btn-secondary" @click="reactivate">Riattiva il socio</button>
+                </template>
+                <template v-else>
+                    <p class="mb-3 text-sm text-muted">Un socio sospeso diventa inattivo finché non lo riattivi. Dopo un anno fiscale in attesa di rinnovo il gestionale lo sospende da solo.</p>
+                    <button type="button" class="btn btn-secondary" @click="suspend">Sospendi</button>
+                </template>
             </section>
 
             <section v-if="canEdit && !person.left_on" v-show="tab === 'altro'" class="card p-4 sm:p-5">

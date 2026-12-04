@@ -67,7 +67,7 @@ final class Mailer {
 		$now  = $now ?? time();
 		$sent = 0;
 		$gone = 0;
-		$rows = $db->all( 'SELECT * FROM mail_outbox WHERE done_at IS NULL AND next_at <= ? ORDER BY CASE WHEN prio = ? THEN 0 ELSE 1 END, created_at LIMIT ' . (int) $limit, array( gmdate( 'Y-m-d H:i:s', $now ), self::URGENT ) );
+		$rows = $db->all( 'SELECT * FROM mail_outbox WHERE done_at IS NULL AND next_at <= ? ORDER BY CASE WHEN prio = ? THEN 0 ELSE 1 END, created_at, id LIMIT ' . (int) $limit, array( gmdate( 'Y-m-d H:i:s', $now ), self::URGENT ) );
 		foreach ( $rows as $r ) {
 			$res = self::attempt( $db, (string) $r['to_addr'], (string) $r['subject'], (string) $r['body'], (string) $r['prio'], $now, self::cleanReplyTo( $r['reply_to'] ?? null ), ( isset( $r['html'] ) && '' !== (string) $r['html'] ) ? (string) $r['html'] : null );
 			if ( 'sent' === $res ) {
@@ -151,7 +151,7 @@ final class Mailer {
 	private static function enqueue( Db $db, string $to, string $subject, string $body, string $priority, int $now, ?string $replyTo = null, ?string $html = null ): bool {
 		try {
 			$at = gmdate( 'Y-m-d H:i:s', $now );
-			$db->run( 'INSERT INTO mail_outbox (id, prio, to_addr, subject, body, attempts, next_at, done_at, last_error, created_at, reply_to, html) VALUES (?,?,?,?,?,0,?,NULL,NULL,?,?,?)', array( bin2hex( random_bytes( 16 ) ), $priority, $to, $subject, $body, $at, $at, $replyTo, $html ) );
+			$db->run( 'INSERT INTO mail_outbox (id, prio, to_addr, subject, body, attempts, next_at, done_at, last_error, created_at, reply_to, html) VALUES (?,?,?,?,?,0,?,NULL,NULL,?,?,?)', array( sprintf( '%011x', (int) ( microtime( true ) * 1000 ) ) . bin2hex( random_bytes( 10 ) ), $priority, $to, $subject, $body, $at, $at, $replyTo, $html ) );
 			return true;
 		} catch ( \Throwable $e ) {
 			error_log( '[portale] email non accodata: ' . get_class( $e ) );

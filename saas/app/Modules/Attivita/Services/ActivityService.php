@@ -37,6 +37,7 @@ use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MemberType;
+use App\Modules\Soci\Contracts\Suspensions;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -669,6 +670,9 @@ final readonly class ActivityService implements Activities
         $person = $this->person($personId) ?? throw new ActivityError('Persona non trovata.');
         if ($person['type'] === MemberType::Guardian->value) {
             throw new ActivityError('Un genitore o tutore non socio non partecipa alle attività: iscrivi il minore.');
+        }
+        if (app(Suspensions::class)->isSuspended($personId)) {
+            throw new ActivityError('Il socio è sospeso: riattivalo dalla sua scheda prima di iscriverlo.');
         }
         $year = $this->year($activity);
         $start = $activity->kind === ActivityKind::Event

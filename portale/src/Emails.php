@@ -33,12 +33,12 @@ final class Emails {
 		'trial_started'       => array( 'ok', 'Vai all\'area riservata' ),
 		'trial_ending'        => array( 'warn', 'Scegli un piano' ),
 		'domain_changed'      => array( 'info', 'Vai all\'area riservata' ),
-		'saas_welcome'        => array( 'ok', 'Scegli la tua password' ),
-		'saas_ready'          => array( 'ok', 'Apri il gestionale' ),
+		'saas_welcome'        => array( 'ok', 'Vedi il tuo ordine' ),
+		'saas_ready'          => array( 'ok', 'Scegli la password' ),
 		'saas_renewed'        => array( 'ok', 'Vai all\'area riservata' ),
 		'saas_payment_failed' => array( 'danger', 'Controlla il pagamento' ),
 		'saas_expiring'       => array( 'warn', 'Rinnova adesso' ),
-		'saas_trial_started'  => array( 'ok', 'Scegli la tua password' ),
+		'saas_trial_started'  => array( 'ok', 'Guarda i piani' ),
 		'saas_trial_offer'    => array( 'promo', 'Scegli il piano' ),
 		'saas_cancelled'      => array( 'warn', 'Vai all\'area riservata' ),
 	);
@@ -59,7 +59,7 @@ final class Emails {
 		'trial_started'       => 'La prova è partita',
 		'trial_ending'        => 'La prova sta per finire',
 		'domain_changed'      => 'La licenza è passata al nuovo dominio',
-		'saas_welcome'        => 'Grazie, {nome}: ci siamo',
+		'saas_welcome'        => 'Grazie, {nome}: ordine confermato',
 		'saas_ready'          => 'È pronto!',
 		'saas_renewed'        => 'Tutto a posto: abbiamo rinnovato',
 		'saas_payment_failed' => 'Il pagamento non è andato a buon fine',
@@ -166,13 +166,13 @@ final class Emails {
 			// nei primi 2, poi 1), dati conservati per i giorni che dice il gestionale (catalogo). Gli avvisi su dati e accesso li manda il gestionale.
 			'saas_welcome' => array(
 				'label' => 'Gestionale: benvenuto', 'when' => 'Subito dopo il pagamento dell\'ordine del gestionale SaaS.', 'vars' => array( 'nome', 'associazione', 'piano', 'periodo', 'gestionale_url', 'link_password', 'account_url', 'supporto_url', 'email' ),
-				'subject' => 'Scegli la password per il gestionale di {associazione}',
-				'body' => "Ciao {nome},\ngrazie per aver scelto Associazione Semplice. Stiamo preparando il gestionale di {associazione}: ci vogliono pochi minuti.\n\nIntanto scegli la tua password da qui:\n{link_password}\nSi apre una pagina: scrivi la tua email e ti mandiamo il link per scegliere la password.\n\nL'indirizzo del tuo gestionale è {gestionale_url}. Salvalo tra i preferiti: entrerai sempre da lì.\n\nHai scelto il piano {piano}, con pagamento {periodo}. Fatture e pagamenti sono in {account_url}.",
+				'subject' => 'Ordine confermato: stiamo preparando il gestionale di {associazione}',
+				'body' => "Ciao {nome},\ngrazie per aver scelto Associazione Semplice: abbiamo ricevuto il pagamento per il gestionale di {associazione}.\n\nPiano: {piano}, pagamento {periodo}. Fatture e pagamenti li trovi nella tua area clienti:\n{account_url}\n\nStiamo preparando il tuo spazio: tra pochi minuti ti scriviamo con i dati per entrare. Non devi fare altro.",
 			),
 			'saas_ready' => array(
 				'label' => 'Gestionale: pronto', 'when' => 'Quando il gestionale dell\'associazione è stato creato.', 'vars' => array( 'nome', 'associazione', 'gestionale_url', 'link_password', 'account_url', 'supporto_url', 'email' ),
-				'subject' => 'Il gestionale di {associazione} è pronto',
-				'body' => "Ciao {nome},\nil gestionale è pronto. Entra da {gestionale_url} con la tua email e la password che hai scelto.\n\nPer cominciare bastano tre passi:\n1. completa i dati dell'associazione nella configurazione guidata;\n2. importa l'elenco dei soci da Excel;\n3. invita le persone che lavorano con te.\n\nNon hai ancora scelto la password? Fallo da qui: {link_password}",
+				'subject' => 'Il gestionale di {associazione} è pronto: ecco come entrare',
+				'body' => "Ciao {nome},\nil gestionale di {associazione} è pronto.\n\n1. Scegli la tua password:\n{link_password}\nSi apre una pagina: scrivi {email} e ti mandiamo il link per scegliere la password.\n\n2. Entra da {gestionale_url} con la tua email e la password che hai scelto. Salvalo tra i preferiti: entrerai sempre da lì.\n\nPer cominciare bastano tre passi: completa i dati dell'associazione nella configurazione guidata; importa l'elenco dei soci da Excel; invita le persone che lavorano con te.",
 			),
 			'saas_renewed' => array(
 				'label' => 'Gestionale: rinnovo avvenuto', 'when' => 'A ogni rinnovo del gestionale andato a buon fine.', 'vars' => array( 'nome', 'associazione', 'piano', 'importo', 'scadenza', 'account_url', 'supporto_url', 'email' ),
@@ -192,7 +192,7 @@ final class Emails {
 			'saas_trial_started' => array(
 				'label' => 'Prova gestionale: benvenuto', 'when' => 'Subito dopo l\'avvio della prova gratuita del gestionale (testo scritto dal portale, da rivedere con l\'audit).', 'vars' => array( 'nome', 'associazione', 'giorni', 'fine_prova', 'dopo_prova', 'gestionale_url', 'link_password', 'piani_url', 'account_url', 'supporto_url', 'email' ),
 				'subject' => 'La prova di {associazione} è partita: hai tempo fino al {fine_prova}',
-				'body' => "Ciao {nome},\nla prova gratuita del gestionale di {associazione} è partita. Dura {giorni} giorni, fino al {fine_prova}, e non ti chiediamo la carta.\n\nPer entrare scegli la tua password da qui:\n{link_password}\nSi apre una pagina: scrivi {email} e ti mandiamo il link per scegliere la password.\n\nL'indirizzo del tuo gestionale è {gestionale_url}. Salvalo tra i preferiti: entrerai sempre da lì.\n\nDurante la prova usi tutto il gestionale. Due cose si sbloccano solo con un piano: scaricare i dati e dare l'accesso al commercialista.\n\nAlla fine della prova non ti addebitiamo nulla.{dopo_prova}\n\nPer vedere i piani: {piani_url}",
+				'body' => "Ciao {nome},\nla prova gratuita del gestionale di {associazione} è partita. Dura {giorni} giorni, fino al {fine_prova}, e non ti chiediamo la carta.\n\nStiamo preparando il tuo spazio: tra pochi minuti ti scriviamo con i dati per entrare.\n\nDurante la prova usi tutto il gestionale. Due cose si sbloccano solo con un piano: scaricare i dati e dare l'accesso al commercialista.\n\nAlla fine della prova non ti addebitiamo nulla.{dopo_prova}\n\nPer vedere i piani:\n{piani_url}",
 			),
 			// Offerta di fine prova (soldi: la manda il portale). Parte solo se lo sconto del catalogo è > 0 e c'è il codice `saas_trial_promo`; parla solo dell'offerta.
 			'saas_trial_offer' => array(
@@ -244,9 +244,18 @@ final class Emails {
 			return false;
 		}
 		$vars += array( 'email' => $to, 'account_url' => rtrim( (string) Config::get( 'base_url' ), '/' ) . '/account', 'supporto_url' => SupportSso::supportUrl() );
-		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		$text = self::render( $t['body'], $vars );
+		$subject = self::noBraces( $event, trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) ) );
+		$text    = self::noBraces( $event, self::render( $t['body'], $vars ) );
 		return Mailer::send( $to, $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
+	}
+
+	/** Un segnaposto rimasto {così} dopo la sostituzione non deve mai arrivare a un cliente: si scrive nel log e si toglie. */
+	private static function noBraces( string $event, string $s ): string {
+		if ( ! preg_match_all( '/\{[a-z_]+\}/', $s, $m ) ) {
+			return $s;
+		}
+		error_log( '[portale] email ' . $event . ': segnaposto non sostituito ' . implode( ' ', array_unique( $m[0] ) ) );
+		return (string) preg_replace( array( '/\{[a-z_]+\}/', '/[ \t]+([,.;:])/', '/[ \t]{2,}/' ), array( '', '$1', ' ' ), $s );
 	}
 
 	/** Invia il modello com'è adesso (anche se spento) con dati di esempio: serve a vedere l'effetto prima di usarlo. */
