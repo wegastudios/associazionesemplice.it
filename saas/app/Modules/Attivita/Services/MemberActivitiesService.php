@@ -94,7 +94,7 @@ final readonly class MemberActivitiesService implements MemberActivities
                 'session_id' => $s->id, 'activity_id' => $a->id, 'activity' => $a->name, 'date' => $s->session_date->format('Y-m-d'), 'end_date' => $s->end_date?->format('Y-m-d'),
                 'ongoing' => $s->end_date !== null && $s->session_date->format('Y-m-d') <= $today,
                 'closed' => $s->end_date !== null && $s->session_date->format('Y-m-d') <= $today,
-                'start' => $s->start_time, 'end' => $s->end_time, 'location' => $s->location ?? $a->location, 'capacity' => $s->capacity,
+                'start' => $s->start_time, 'end' => $s->end_time, 'location' => $s->location ?? $a->location, 'capacity' => $s->capacity, 'slotted' => $a->slot_minutes > 0,
                 'free' => SessionRules::free($s->capacity, $taken[$s->id] ?? 0, $a->slot_mode === 'single'), 'booking_id' => $b instanceof SessionBooking ? $b->id : null,
                 'waiting' => in_array($s->id, $waiting, true), 'fee' => $b instanceof SessionBooking ? $b->fee_due_cents : $this->vat->gross($a, $a->fee_cents),
                 'paid' => $b instanceof SessionBooking ? ($paid[$b->id] ?? 0) : 0,

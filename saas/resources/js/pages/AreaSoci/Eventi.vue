@@ -20,6 +20,13 @@ const openGroup = (e) => { openFor.value = e.session_id; form.reset(); };
 const preview = (e) => form.post(`/area/eventi/${e.session_id}/gruppo`, { preserveScroll: true });
 const confirmGroup = () => router.post(`/area/eventi/${props.group.draft.session}/gruppo/conferma`, { token: props.group.draft.token }, { preserveScroll: true });
 const changeGroup = () => post('/area/eventi/gruppo/annulla');
+// Le date dello stesso evento nello stesso giorno (i turni) in un'unica scheda (piano turni, PR 7).
+const dayGroups = computed(() => props.events.reduce((out, e) => {
+    const same = e.end_date ? null : out.find((g) => !g.items[0].end_date && g.activity_id === e.activity_id && g.date === e.date);
+    if (same) same.items.push(e);
+    else out.push({ activity_id: e.activity_id, date: e.date, key: e.session_id, items: [e] });
+    return out;
+}, []));
 const togglePerson = (p, on) => {
     if (p.me) { form.me = on; return; }
     form.people = on ? [...form.people, p.id] : form.people.filter((x) => x !== p.id);
@@ -34,12 +41,24 @@ const togglePerson = (p, on) => {
         <p v-if="groupError" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ groupError }}</p>
         <p v-if="!events.length" class="card p-5 sm:p-6 text-center text-muted">Nessun evento in programma.</p>
         <ul class="space-y-3">
-            <li v-for="e in events" :key="e.session_id" class="card p-4">
+            <li v-for="g in dayGroups" :key="g.key" class="card p-4">
+                <div v-if="g.items.length > 1" class="mb-3">
+                    <p class="font-bold">{{ g.items[0].activity }}</p>
+                    <p class="text-sm first-letter:uppercase">{{ g.items[0].label }} · {{ g.items.length }} {{ g.items[0].slotted ? 'turni' : 'orari' }}</p>
+                    <p v-if="g.items[0].location" class="text-sm text-muted">{{ g.items[0].location }}</p>
+                </div>
+                <div v-for="(e, k) in g.items" :key="e.session_id" :class="k ? 'mt-3 border-t border-line pt-3' : ''">
                 <div class="flex flex-wrap items-start gap-3">
                     <div class="min-w-0 flex-1">
-                        <p class="font-bold">{{ e.activity }} <span v-if="e.ongoing" class="ml-2 rounded-full bg-salvia/15 px-2 py-0.5 text-xs font-semibold">In corso</span></p>
-                        <p class="text-sm first-letter:uppercase">{{ e.label }}<template v-if="e.start"> · {{ e.start }}<template v-if="e.end">–{{ e.end }}</template></template></p>
-                        <p v-if="e.location" class="text-sm text-muted">{{ e.location }}</p>
+                        <template v-if="g.items.length > 1">
+                            <p class="font-semibold">{{ e.start ? `${e.start}${e.end ? '–' + e.end : ''}` : 'senza orario' }} <span v-if="e.ongoing" class="ml-2 rounded-full bg-salvia/15 px-2 py-0.5 text-xs font-semibold">In corso</span></p>
+                            <p v-if="e.location && e.location !== g.items[0].location" class="text-sm text-muted">{{ e.location }}</p>
+                        </template>
+                        <template v-else>
+                            <p class="font-bold">{{ e.activity }} <span v-if="e.ongoing" class="ml-2 rounded-full bg-salvia/15 px-2 py-0.5 text-xs font-semibold">In corso</span></p>
+                            <p class="text-sm first-letter:uppercase">{{ e.label }}<template v-if="e.start"> · {{ e.start }}<template v-if="e.end">–{{ e.end }}</template></template></p>
+                            <p v-if="e.location" class="text-sm text-muted">{{ e.location }}</p>
+                        </template>
                         <p class="text-sm text-muted">{{ e.fee_label }}<template v-if="e.capacity !== null"> · {{ e.free === 0 ? 'posti esauriti' : e.free + (e.free === 1 ? ' posto libero' : ' posti liberi') }}</template></p>
                     </div>
                     <div class="flex flex-col items-end gap-2 text-sm">
@@ -99,6 +118,7 @@ const togglePerson = (p, on) => {
                         <div class="flex gap-3"><button type="submit" class="btn btn-primary" :disabled="form.processing">Vedi il totale</button>
                             <button type="button" class="btn btn-secondary" @click="openFor = null">Chiudi</button></div>
                     </form>
+                </div>
                 </div>
             </li>
         </ul>
