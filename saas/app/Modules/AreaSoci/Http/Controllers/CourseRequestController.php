@@ -8,6 +8,7 @@ use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\CourseRequests;
+use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -56,14 +57,14 @@ final readonly class CourseRequestController
     /** Corsi con il turno da prenotare (piano turni, PR 6): il turno di una lezione, per sé o per le proprie persone. */
     public function bookSlot(Request $request, string $activity): RedirectResponse
     {
-        $data = $request->validate([
+        $data = Input::of($request->validate([
             'person' => ['required', 'uuid'],
             'date' => ['required', 'date_format:Y-m-d'],
             'start' => ['nullable', 'date_format:H:i'],
-        ]);
-        $start = is_string($data['start'] ?? null) && $data['start'] !== '' ? $data['start'] : null;
+        ]));
+        $start = Input::optionalString($data, 'start');
         try {
-            $message = $this->courses->bookSlot($activity, $this->current->require()['person'], (string) $data['person'], (string) $data['date'], $start);
+            $message = $this->courses->bookSlot($activity, $this->current->require()['person'], Input::string($data, 'person'), Input::string($data, 'date'), $start === '' ? null : $start);
         } catch (ActivityError $e) {
             throw ValidationException::withMessages(['course' => $e->getMessage()]);
         }
