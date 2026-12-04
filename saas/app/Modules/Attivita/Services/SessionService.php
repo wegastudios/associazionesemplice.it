@@ -174,7 +174,7 @@ final readonly class SessionService
 
         return array_values($rows->map(static fn (ActivitySession $s): array => [
             'id' => $s->id, 'date' => $s->session_date->format('Y-m-d'), 'end_date' => $s->end_date?->format('Y-m-d'), 'start' => $s->start_time, 'end' => $s->end_time, 'location' => $s->location,
-            'capacity' => $s->capacity, 'taken' => $taken[$s->id] ?? 0, 'free' => SessionRules::free($s->capacity, $taken[$s->id] ?? 0),
+            'capacity' => $s->capacity, 'taken' => $taken[$s->id] ?? 0, 'free' => SessionRules::free($s->capacity, $taken[$s->id] ?? 0, $activity->slot_mode === 'single'),
             'waiting' => $waiting[$s->id] ?? 0, 'cancelled' => $s->cancelled_at !== null,
             'ongoing' => $s->end_date !== null && $s->session_date->format('Y-m-d') <= $today && $s->end_date->format('Y-m-d') >= $today,
         ])->all());
@@ -220,17 +220,21 @@ final readonly class SessionService
                 throw new ActivityError('Due date della stessa attività non possono sovrapporsi.');
             }
         }
+        // Evento a turni (piano turni, PR 4): ogni data si divide in turni, ognuno una data con il suo orario.
+        $items = $activity->slot_minutes > 0
+            ? SessionRules::split($dates, $start, $end, $days > 1 ? $endDate : null, $activity->slot_minutes)
+            : array_map(static fn (string $d): array => ['date' => $d, 'start' => $start, 'end' => $end], $dates);
         $have = [];
         foreach (ActivitySession::query()->where('activity_id', $activity->id)->get(['session_date', 'start_time']) as $s) {
             $have[$s->session_date->format('Y-m-d').'|'.($s->start_time ?? '')] = true;
         }
         $windows = [];
-        foreach ($dates as $d) {
-            if (! isset($have[$d.'|'.($start ?? '')])) {
-                $this->assertNoOverlap($activity->id, $d, SessionRules::shifted($d, $days));
-                $windows[] = SessionRules::slot($d, $start, $end, SessionRules::shifted($d, $days));
+        foreach ($items as $it) {
+            if (! isset($have[$it['date'].'|'.($it['start'] ?? '')])) {
+                $this->assertNoOverlap($activity->id, $it['date'], SessionRules::shifted($it['date'], $days));
+                $windows[] = SessionRules::slot($it['date'], $it['start'], $it['end'], SessionRules::shifted($it['date'], $days));
                 if (! $activity->occupy_on_booking && $activity->resource_block === null) {
-                    $this->assertFree($activity, $d, $start, $end, null, SessionRules::shifted($d, $days));
+                    $this->assertFree($activity, $it['date'], $it['start'], $it['end'], null, SessionRules::shifted($it['date'], $days));
                 }
             }
         }
@@ -239,10 +243,10 @@ final readonly class SessionService
             $this->activities->assertBlockFits($activity, $windows);
         }
         $made = 0;
-        $this->connection()->transaction(function () use ($dates, $have, $activity, $start, $end, $days, $location, $capacity, &$made): void {
-            foreach ($dates as $d) {
-                if (! isset($have[$d.'|'.($start ?? '')])) {
-                    (new ActivitySession(['activity_id' => $activity->id, 'session_date' => $d, 'end_date' => SessionRules::shifted($d, $days), 'start_time' => $start, 'end_time' => $end,
+        $this->connection()->transaction(function () use ($items, $have, $activity, $days, $location, $capacity, &$made): void {
+            foreach ($items as $it) {
+                if (! isset($have[$it['date'].'|'.($it['start'] ?? '')])) {
+                    (new ActivitySession(['activity_id' => $activity->id, 'session_date' => $it['date'], 'end_date' => SessionRules::shifted($it['date'], $days), 'start_time' => $it['start'], 'end_time' => $it['end'],
                         'location' => $location === null || trim($location) === '' ? null : mb_substr(trim($location), 0, 190), 'capacity' => $capacity]))->save();
                     $made++;
                 }
@@ -309,6 +313,9 @@ final readonly class SessionService
         $this->activities->assertFiscalYearOpen($from);
         $start = SessionRules::time($start) ?? throw new ActivityError('Indica l\'ora di inizio del nuovo orario.');
         $end = SessionRules::time($end);
+        if ($activity->slot_minutes > 0) {
+            return $this->changeSlotTimes($activity, $from, $weekday, $start, $end);
+        }
         $onlyStart = SessionRules::time($onlyStart);
         $pick = [];
         $perDay = [];
@@ -367,6 +374,98 @@ final readonly class SessionService
         return ['changed' => count($pick), 'booked' => $booked];
     }
 
+    /**
+     * Cambio orario di un evento a turni (come change_slot_times del plugin): per ogni giorno restano i turni che cadono
+     * nel nuovo orario, gli altri si tolgono (bloccato se prenotati, con i nomi) e si aggiungono quelli che mancano.
+     *
+     * @return array{changed: int, booked: list<array{date: string, start: string|null, names: list<string>}>}
+     */
+    private function changeSlotTimes(Activity $activity, string $from, int $weekday, string $start, ?string $end): array
+    {
+        if ($end === null) {
+            throw new ActivityError('Per un evento a turni indica anche l\'ora di fine del nuovo orario.');
+        }
+        $days = [];
+        foreach (ActivitySession::query()->where('activity_id', $activity->id)->whereNull('end_date')->where('session_date', '>=', $from)->orderBy('session_date')->orderBy('start_time')->get() as $s) {
+            if ($weekday >= 1 && $weekday <= 7 && (int) $s->session_date->format('N') !== $weekday) {
+                continue;
+            }
+            $days[$s->session_date->format('Y-m-d')][] = $s;
+        }
+        $live = array_filter($days, static fn (array $list): bool => array_filter($list, static fn (ActivitySession $s): bool => $s->cancelled_at === null) !== []);
+        if ($live === []) {
+            throw new ActivityError('Nessuna data da cambiare da quel giorno con le scelte fatte.');
+        }
+        $drop = [];
+        $add = [];
+        $revive = [];
+        foreach ($live as $d => $list) {
+            $wanted = [];
+            foreach (SessionRules::split([$d], $start, $end, null, $activity->slot_minutes) as $slot) {
+                $wanted[(string) $slot['start']] = $slot;
+            }
+            $first = null;
+            foreach ($list as $s) {
+                $first ??= $s->cancelled_at === null ? $s : null;
+                if (isset($wanted[(string) $s->start_time])) {
+                    if ($s->cancelled_at !== null) {
+                        $revive[] = [$s, $wanted[(string) $s->start_time]];
+                    }
+                    unset($wanted[(string) $s->start_time]);
+                } elseif ($s->cancelled_at === null) {
+                    $drop[] = $s;
+                }
+            }
+            foreach ($wanted as $slot) {
+                $add[] = ['slot' => $slot, 'like' => $first];
+            }
+        }
+        $dropIds = array_map(static fn (ActivitySession $s): string => $s->id, $drop);
+        $rows = SessionBooking::query()->whereIn('session_id', $dropIds)->where('status', 'booked')->get(['session_id', 'person_id']);
+        if ($rows->isNotEmpty()) {
+            $people = $this->people(array_values(array_unique(array_map(static fn (SessionBooking $b): string => $b->person_id, $rows->all()))));
+            $msg = [];
+            foreach ($drop as $s) {
+                $names = [];
+                foreach ($rows as $b) {
+                    if ($b->session_id === $s->id) {
+                        $names[] = $people[$b->person_id]['name'] ?? '?';
+                    }
+                }
+                if ($names !== []) {
+                    $msg[] = date('d/m/Y', (int) strtotime($s->session_date->format('Y-m-d'))).' alle '.$s->start_time.' ('.implode(', ', $names).')';
+                }
+            }
+            throw new ActivityError('Con il nuovo orario sparirebbero turni già prenotati: '.implode('; ', $msg).'. Sposta o annulla prima queste prenotazioni.');
+        }
+        $windows = [];
+        foreach ([...array_map(static fn (array $a): array => $a['slot'], $add), ...array_map(static fn (array $r): array => $r[1], $revive)] as $slot) {
+            if (! $activity->occupy_on_booking && $activity->resource_block === null) {
+                $this->assertFree($activity, $slot['date'], $slot['start'], $slot['end'], null, null);
+            }
+            $windows[] = SessionRules::slot($slot['date'], $slot['start'], $slot['end'], null);
+        }
+        if ($windows !== []) {
+            $this->activities->assertBlockFits($activity, $windows);
+        }
+        $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $from, $weekday, $start, $end): void {
+            foreach ($drop as $s) {
+                $s->forceFill(['cancelled_at' => now()])->save(); // annullato, non cancellato: se torna nell'orario si riattiva
+            }
+            foreach ($revive as [$s, $slot]) {
+                $s->forceFill(['cancelled_at' => null, 'end_time' => $slot['end']])->save();
+            }
+            foreach ($add as $a) {
+                (new ActivitySession(['activity_id' => $activity->id, 'session_date' => $a['slot']['date'], 'start_time' => $a['slot']['start'], 'end_time' => $a['slot']['end'],
+                    'location' => $a['like']?->location, 'capacity' => $a['like']?->capacity]))->save();
+            }
+            $this->audit->record('session.time_changed', 'app.activities', $activity->id, ['from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end,
+                'count' => count($drop) + count($add) + count($revive), 'slots' => true]);
+        });
+
+        return ['changed' => count($drop) + count($add) + count($revive), 'booked' => []];
+    }
+
     /** Annulla la data (con $future anche le successive). Le prenotazioni restano ma non contano; i rimborsi a parte. */
     public function cancelSession(string $sessionId, bool $future = false): int
     {
@@ -415,6 +514,10 @@ final readonly class SessionService
             $existing = SessionBooking::query()->where('session_id', $s->id)->where('person_id', $personId)->first();
             if ($existing?->status === 'booked') {
                 throw new ActivityError($person['name'].' ha già una prenotazione per questa data.');
+            }
+            if ($activity->slot_mode === 'single' && $this->slotTakenByOthers($s->id, $bookedBy ?? $personId)) {
+                // Turni «uno alla volta»: il turno è di chi l'ha prenotato (con le persone che ha prenotato insieme).
+                throw new ActivityError('Questo turno è già prenotato: scegli un altro orario.');
             }
             $free = SessionRules::free($s->capacity, $this->taken($s->id));
             if ($free === 0) {
@@ -565,6 +668,9 @@ final readonly class SessionService
         $s = $this->session($sessionId);
         if ($s->cancelled_at !== null) {
             throw new ActivityError('Questa data è annullata.');
+        }
+        if ($this->activities->find($s->activity_id)->slot_mode === 'single') {
+            throw new ActivityError('Per i turni uno alla volta non c\'è lista d\'attesa: scegli un altro orario.');
         }
         if (SessionRules::free($s->capacity, $this->taken($s->id)) !== 0) {
             throw new ActivityError('Ci sono ancora posti liberi: puoi prenotare direttamente.');
@@ -719,7 +825,7 @@ final readonly class SessionService
     /** Posti liberi della data (null = senza limite). */
     public function freeSeats(ActivitySession $s): ?int
     {
-        return SessionRules::free($s->capacity, $this->taken($s->id));
+        return SessionRules::free($s->capacity, $this->taken($s->id), $this->activities->find($s->activity_id)->slot_mode === 'single');
     }
 
     /**
@@ -855,6 +961,13 @@ final readonly class SessionService
         }
 
         return $a;
+    }
+
+    /** Turno «uno alla volta» già preso da chi non è $owner né prenotato da $owner. */
+    private function slotTakenByOthers(string $sessionId, string $owner): bool
+    {
+        return $this->connection()->table('app.session_bookings')->where('session_id', $sessionId)->where('status', 'booked')
+            ->whereRaw('coalesce(booked_by, person_id) <> ?', [$owner])->exists();
     }
 
     private function taken(string $sessionId): int

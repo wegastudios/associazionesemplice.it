@@ -13,7 +13,7 @@ const a = props.activity ?? {};
 const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
-    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })),
+    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || 'seats',
     starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
@@ -27,7 +27,7 @@ const saveMoving = () => { form.move_conflicts = true; save(); form.move_conflic
 const canBlock = computed(() => form.kind === 'recurring' && form.resource !== '' && form.resource !== 'none' && !form.occupy_on_booking);
 const resourceBlocks = computed(() => props.blocks[form.resource] ?? []);
 const pickBlock = () => { form.block_name = resourceBlocks.value.find((b) => b.key === form.block_with)?.label ?? ''; };
-const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined });
+const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined, slot_minutes: props.shifts && d.kind === 'recurring' ? Number(d.slot_minutes) || 0 : undefined, slot_mode: props.shifts && d.kind === 'recurring' && Number(d.slot_minutes) > 0 ? d.slot_mode : undefined });
 const save = () => (props.activity
     ? form.transform(clean).put(`/gestionale/attivita/${props.activity.id}`, { preserveScroll: true })
     : form.transform(clean).post('/gestionale/attivita'));
@@ -232,6 +232,16 @@ const label = 'space-y-1 text-sm';
                     </div>
                     <span class="block text-xs text-muted">Una parte di ogni pagamento ricevuto va nel fondo «Rimborso (volontario) — (attività)». Il pagamento entra comunque nella cassa o nel conto usato: la parte accantonata si sottrae dalla disponibilità reale, finché non chiudi il fondo registrando il rimborso. Serve indicare il referente.</span>
                 </div>
+                <div v-if="isBookable && shifts" :class="[label, 'sm:col-span-3']">
+                    <span class="font-semibold">Turni</span>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <label class="flex flex-col gap-1"><span>Durata di un turno (minuti)</span><input v-model.number="form.slot_minutes" type="number" min="0" max="720" step="5" :class="field" /></label>
+                        <label v-if="form.slot_minutes > 0" class="flex flex-col gap-1"><span>Prenotazione</span>
+                            <select v-model="form.slot_mode" :class="field"><option value="seats">posti per turno</option><option value="single">un turno, una prenotazione</option></select></label>
+                    </div>
+                    <span class="text-muted">0 = senza turni. Con i turni, aggiungendo le date l'orario di ogni giorno si divide in turni da prenotare uno per uno. «Un turno, una prenotazione»: il turno è di chi lo prenota (con le persone che prenota insieme).</span>
+                    <span v-if="form.errors.slot_minutes" class="text-danger">{{ form.errors.slot_minutes }}</span>
+                </div>
                 <label v-if="isBookable" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Listini</span>
                     <textarea v-model="form.price_lists" rows="2" :class="field" placeholder="Ingresso singolo 10,00&#10;Pacchetto da 5 ingressi 40 x5" />
                     <span class="text-muted">Facoltativi, uno per riga: nome e prezzo. Per un pacchetto di ingressi aggiungi «x» e il numero di ingressi. Senza listino vale l'importo per i soci o per gli ospiti.</span>
@@ -316,11 +326,12 @@ const label = 'space-y-1 text-sm';
                 <p class="text-sm font-semibold sm:col-span-4">Cambia l'orario da un giorno in poi</p>
                 <label :class="label"><span class="font-semibold">Dal</span><input v-model="times.from" type="date" :class="field" required /></label>
                 <label :class="label"><span class="font-semibold">Giorno</span><select v-model="times.weekday" :class="field"><option :value="0">tutti</option><option v-for="(d, i) in dayNames" :key="d" :value="i + 1">{{ d }}</option></select></label>
-                <label :class="label"><span class="font-semibold">Solo le date delle ore</span><input v-model="times.only_start" type="time" :class="field" /><span class="block text-xs text-muted">Vuoto = tutte.</span></label>
+                <label v-if="!activity.slot_minutes" :class="label"><span class="font-semibold">Solo le date delle ore</span><input v-model="times.only_start" type="time" :class="field" /><span class="block text-xs text-muted">Vuoto = tutte.</span></label>
                 <div :class="label"><span class="font-semibold">Nuovo orario</span><div class="flex gap-2"><input v-model="times.start" type="time" :class="field" required aria-label="Dalle" /><input v-model="times.end" type="time" :class="field" aria-label="Alle" /></div></div>
                 <div class="sm:col-span-4">
                     <span v-if="times.errors.ledger" class="mb-2 block text-danger">{{ times.errors.ledger }}</span>
-                    <span class="mb-2 block text-xs text-muted">Le prenotazioni restano sulla data: dopo il cambio trovi l'elenco di chi avvisare.</span>
+                    <span v-if="activity.slot_minutes" class="mb-2 block text-xs text-muted">Evento a turni da {{ activity.slot_minutes }} minuti: ogni giorno restano i turni dentro il nuovo orario, gli altri si tolgono (non se sono prenotati) e si aggiungono quelli che mancano.</span>
+                    <span v-else class="mb-2 block text-xs text-muted">Le prenotazioni restano sulla data: dopo il cambio trovi l'elenco di chi avvisare.</span>
                     <button type="submit" class="btn btn-secondary" :disabled="times.processing">Cambia l'orario</button>
                 </div>
             </form>

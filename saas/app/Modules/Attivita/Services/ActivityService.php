@@ -358,6 +358,15 @@ final readonly class ActivityService implements Activities
         if ($errors !== []) {
             throw new ActivityError(implode(' ', $errors));
         }
+        // Turni degli eventi con prenotazioni (piano turni, PR 4): solo per le attività con prenotazione delle date.
+        if (array_key_exists('slot_minutes', $data)) {
+            $minutes = is_int($data['slot_minutes']) && ($data['kind'] ?? null) === ActivityKind::Recurring->value ? $data['slot_minutes'] : 0;
+            $data['slot_minutes'] = $minutes;
+            $data['slot_mode'] = $minutes > 0 ? (($data['slot_mode'] ?? null) === 'single' ? 'single' : 'seats') : null;
+            if ($activity->exists && ($minutes !== $activity->slot_minutes || $data['slot_mode'] !== $activity->slot_mode) && $this->bookedFromToday($activity->id)) {
+                throw new ActivityError('Ci sono turni prenotati da oggi in poi: la durata e il modo dei turni non cambiano più. Per un\'altra organizzazione usa «Riproponi».');
+            }
+        }
         $resourceId = null;
         if (array_key_exists('resource_id', $data) || array_key_exists('no_resource', $data)) {
             $resourceId = is_string($data['resource_id'] ?? null) && $data['resource_id'] !== '' ? $data['resource_id'] : null;
@@ -1111,6 +1120,14 @@ final readonly class ActivityService implements Activities
         }
 
         return $out;
+    }
+
+    /** Ci sono prenotazioni attive su date dell'attività da oggi in poi. */
+    private function bookedFromToday(string $activityId): bool
+    {
+        return $this->connection()->table('app.session_bookings as b')->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')
+            ->where('s.activity_id', $activityId)->where('b.status', 'booked')->whereNull('s.cancelled_at')
+            ->where('s.session_date', '>=', now('Europe/Rome')->toDateString())->exists();
     }
 
     private function connection(): ConnectionInterface

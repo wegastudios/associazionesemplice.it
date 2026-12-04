@@ -555,6 +555,8 @@ final readonly class ActivitiesController
                 'weekdays' => $activity->weekdays,
                 'schedule' => array_values($activity->schedule),
                 'schedule_label' => CourseSchedule::label($activity->schedule),
+                'slot_minutes' => $activity->slot_minutes,
+                'slot_mode' => $activity->slot_mode ?? '',
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
                 'ends_on' => $activity->ends_on?->format('Y-m-d'),
                 'location' => $activity->location,
@@ -680,6 +682,8 @@ final readonly class ActivitiesController
             'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
             'fund_value' => ['nullable', 'string', 'max:20'],
             'schedule' => ['nullable', 'array', 'max:28'],
+            'slot_minutes' => ['nullable', 'integer', 'between:0,720', 'not_in:1,2,3,4'],
+            'slot_mode' => ['nullable', Rule::in(['single', 'seats'])],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -709,6 +713,11 @@ final readonly class ActivitiesController
             } catch (ActivityError $e) {
                 throw ValidationException::withMessages(['schedule' => $e->getMessage()]);
             }
+        }
+        // Turni degli eventi con prenotazioni (PR 4): solo con l'interruttore; senza, non si tocca.
+        if ($this->features->enabled(Feature::Shifts) && Input::string($data, 'kind') === ActivityKind::Recurring->value) {
+            $schedule['slot_minutes'] = is_numeric($data['slot_minutes'] ?? null) ? (int) $data['slot_minutes'] : 0;
+            $schedule['slot_mode'] = Input::optionalString($data, 'slot_mode');
         }
 
         return [
