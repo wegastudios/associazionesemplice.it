@@ -44,6 +44,7 @@ function demoExemptions(): array
         'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
+        'gestionale/vita-associativa/assemblee', 'gestionale/vita-associativa/assemblee/{assembly}/togli', 'gestionale/vita-associativa/assemblee/{assembly}/convoca', 'gestionale/vita-associativa/assemblee/{assembly}/stato', 'gestionale/vita-associativa/assemblee/{assembly}/presenze', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe/togli', 'gestionale/vita-associativa/assemblee/{assembly}/chiudi', 'gestionale/vita-associativa/assemblee/{assembly}/verbale', 'gestionale/vita-associativa/votazioni', 'gestionale/vita-associativa/votazioni/{poll}/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         'gestionale/sport/lavoro/rapporti', 'gestionale/sport/lavoro/rapporti/{contract}/togli', 'gestionale/sport/lavoro/rapporti/{contract}/comunicazione', 'gestionale/sport/lavoro/compensi', 'gestionale/sport/lavoro/compensi/{payment}/togli', 'gestionale/sport/lavoro/altri-compensi',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
@@ -52,7 +53,7 @@ function demoExemptions(): array
         'gestionale/registri-iva/{year}/{period}/chiudi', 'gestionale/registri-iva/{year}/{period}/riapri',
         // Partita doppia (add-on Contabilità avanzata): non è tra i percorsi aperti della demo; al massimo 999 sottoconti per conto.
         'gestionale/partita-doppia/sottoconti', 'gestionale/partita-doppia/{year}/scritture', 'gestionale/partita-doppia/{year}/assestamento',
-        'gestionale/partita-doppia/cespiti',
+        'gestionale/partita-doppia/cespiti', 'gestionale/partita-doppia/{year}/quote-da-incassare',
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
@@ -63,7 +64,7 @@ function demoExemptions(): array
         'gestionale/risorse/{resource}/preventivo',
         // Spese ai fondi (E9b-E9c): annullare un'attribuzione, togliere un'approvazione.
         'gestionale/fondi/spese/{transaction}/annulla', 'gestionale/fondi/spese/approvazioni/{approval}/togli',
-        'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
+        'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/sospendi', 'gestionale/soci/{person}/riattiva', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
         'gestionale/soci/{person}/consensi', 'gestionale/domande/{application}/respingi',
         'gestionale/soci/{person}/area-soci/link', 'gestionale/soci/{person}/area-soci/esci', 'gestionale/soci/{person}/area-soci/verifica-spegni',
         'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli', 'gestionale/certificati/{certificate}/tieni',

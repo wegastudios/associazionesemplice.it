@@ -28,6 +28,7 @@ enum SectionType: string
     case Join = 'join';
     case Sponsors = 'sponsors';
     case Cta = 'cta';
+    case Transparency = 'transparency';
 
     /** Quante varianti grafiche ha (1..n). */
     public function variants(): int
@@ -96,6 +97,13 @@ enum SectionType: string
                 'items' => Field::items(24, ['name' => Field::text(100, true), 'link' => Field::link(), 'logo' => Field::image()], true),
             ],
             self::Cta => ['title' => Field::text(100, true), 'body' => Field::long(400), 'label' => Field::text(30, true), 'link' => Field::link(true)],
+            self::Transparency => [
+                'title' => Field::text(100), 'body' => Field::long(600),
+                'items' => Field::items(40, [
+                    'grantor' => Field::text(120, true), 'amount' => Field::text(40, true), 'date' => Field::text(40),
+                    'purpose' => Field::text(200),
+                ], true),
+            ],
         };
     }
 }

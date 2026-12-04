@@ -20,6 +20,7 @@ use App\Modules\Sito\Services\SiteComposer;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Services\SiteStats;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ final readonly class SitesController
         private AiQuota $quota,
         private PublishService $publisher,
         private SiteAssets $assets,
+        private SiteStats $stats,
         private TextGeneration $ai,
         private ImageGeneration $imageAi,
         private CurrentOperator $operator,
@@ -84,7 +86,7 @@ final readonly class SitesController
         $spec = $this->editor->draft($model, $this->orgName());
 
         return Inertia::render('Sito/Editor', [
-            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain],
+            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled],
             'pages' => $this->editor->editable($spec),
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
@@ -95,6 +97,7 @@ final readonly class SitesController
             'ownKey' => $this->ai->available(),
             'imageAi' => $this->imageAi->available(),
             'ownDomain' => $this->sites->ownDomain(),
+            'visits' => $this->stats->summary($model->id),
         ]);
     }
 
@@ -256,6 +259,17 @@ final readonly class SitesController
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['domain' => $e->getMessage()]);
         }
+
+        return back();
+    }
+
+    /** Accende o spegne le statistiche senza cookie del sito. */
+    public function setStats(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['on' => ['required', 'boolean']]);
+        $model = Site::query()->findOrFail($site);
+        $model->stats_enabled = $request->boolean('on');
+        $model->save();
 
         return back();
     }

@@ -556,13 +556,30 @@ final readonly class FundService implements Funds
         if (! $this->enabled()) {
             return 0;
         }
-        // Come il plugin (regola dei fondi, PR 1599): tutti i fondi, anche chiusi; un fondo sotto zero conta zero.
         $sum = 0;
+        if (! $this->rule()) {
+            // Senza la regola: i soli fondi aperti, come prima.
+            $open = $this->connection()->table('app.funds')->whereNull('closed_at')->pluck('id')->all();
+            foreach ($this->balances() as $id => $b) {
+                if (in_array($id, $open, true)) {
+                    $sum += $b['cents'];
+                }
+            }
+
+            return $sum;
+        }
+        // Come il plugin (regola dei fondi, PR 1599): tutti i fondi, anche chiusi; un fondo sotto zero conta zero.
         foreach ($this->balances() as $b) {
             $sum += max(0, $b['cents']);
         }
 
         return $sum;
+    }
+
+    /** La regola dei fondi del plugin (PR 1601) è accesa: interruttore a parte, spento finché il titolare non decide. */
+    public function rule(): bool
+    {
+        return $this->enabled() && $this->features->enabled(Feature::FundRule);
     }
 
     /**
@@ -576,7 +593,7 @@ final readonly class FundService implements Funds
      */
     public function reopenVoidedPayouts(bool $past = false): int
     {
-        if (! $this->enabled()) {
+        if (! $this->rule()) {
             return 0;
         }
         $c = $this->connection();
@@ -606,7 +623,7 @@ final readonly class FundService implements Funds
     /** Un movimento annullato in prima nota: se era il pagamento di un rimborso, il fondo si riapre. */
     public function onVoided(TransactionVoided $event): void
     {
-        if ($this->connection()->table('app.fund_entries')->where('tx_id', $event->transactionId)->where('kind', 'payout')->exists()) {
+        if ($this->rule() && $this->connection()->table('app.fund_entries')->where('tx_id', $event->transactionId)->where('kind', 'payout')->exists()) {
             $this->reopenVoidedPayouts();
         }
     }
@@ -621,7 +638,7 @@ final readonly class FundService implements Funds
      */
     public function payoutExcess(): array
     {
-        if (! $this->enabled()) {
+        if (! $this->rule()) {
             return [];
         }
         $byFund = [];
@@ -678,7 +695,7 @@ final readonly class FundService implements Funds
      */
     public function bringToZero(string $fundId, string $date): int
     {
-        if ($this->get($fundId) === null) {
+        if (! $this->rule() || $this->get($fundId) === null) {
             throw new LedgerError('Fondo non trovato.');
         }
         $cents = $this->connection()->transaction(function () use ($fundId, $date): int {
@@ -705,7 +722,7 @@ final readonly class FundService implements Funds
     public function releaseRest(string $activityId, string $activityName): int
     {
         $fund = $this->openId($activityId);
-        if ($fund === null) {
+        if ($fund === null || ! $this->rule()) {
             return 0;
         }
         $cents = max(0, $this->balance($fund));

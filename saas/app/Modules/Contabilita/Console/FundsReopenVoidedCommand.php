@@ -42,7 +42,8 @@ final class FundsReopenVoidedCommand extends Command
             try {
                 $n = $context->run($id, static function (): ?int {
                     $settings = app(OrgSettings::class);
-                    if ($settings->get(self::DONE_KEY) !== null) {
+                    // Con la regola spenta non si segna niente: si farà quando la regola si accende.
+                    if ($settings->get(self::DONE_KEY) !== null || ! app(FundService::class)->rule()) {
                         return null;
                     }
                     $n = app(FundService::class)->reopenVoidedPayouts(true);

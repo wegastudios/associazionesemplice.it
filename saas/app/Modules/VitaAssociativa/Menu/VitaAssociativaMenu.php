@@ -15,6 +15,8 @@ final readonly class VitaAssociativaMenu implements MenuSection
     public function links(): array
     {
         return [
+            new MenuLink('Vita associativa', '/gestionale/vita-associativa/assemblee', 'Assemblee', 'Users', Ability::ViewPeople, Feature::AssociationLife),
+            new MenuLink('Vita associativa', '/gestionale/vita-associativa/votazioni', 'Votazioni e sondaggi', 'Vote', Ability::ViewPeople, Feature::AssociationLife),
             new MenuLink('Vita associativa', '/gestionale/vita-associativa/verbali', 'Libro dei verbali', 'FileText', Ability::ViewPeople, Feature::AssociationLife),
         ];
     }

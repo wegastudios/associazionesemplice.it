@@ -938,7 +938,7 @@ class LedgerService {
 	 *
 	 * @param array{0:string,1:int}|null $after
 	 */
-	public function rows( string $from, string $to, ?int $account_id = null, bool $asc = false, int $limit = 0, int $offset = 0, ?array $after = null ): array {
+	public function rows( string $from, string $to, ?int $account_id = null, bool $asc = false, int $limit = 0, int $offset = 0, ?array $after = null, array $filter = array() ): array {
 		$sql  = 'SELECT t.*, a.name AS account_name, c.name AS category_name, c.kind AS category_kind, CONCAT(p.first_name, " ", p.last_name) AS person_name, '
 			. 'p.card_number AS person_card, act.name AS activity_name, CONCAT(pp.first_name, " ", pp.last_name) AS payer_name FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id '
@@ -952,6 +952,9 @@ class LedgerService {
 			$sql   .= ' AND t.account_id = %d';
 			$args[] = $account_id;
 		}
+		list( $fsql, $fargs ) = self::filter_sql( $filter );
+		$sql .= $fsql;
+		$args = array_merge( $args, $fargs );
 		if ( $asc && null !== $after ) {
 			$sql   .= ' AND (t.tx_date > %s OR (t.tx_date = %s AND t.id > %d))';
 			$args[] = (string) $after[0];
@@ -973,7 +976,7 @@ class LedgerService {
 	 *
 	 * @return array{count:int,income:int,expense:int}
 	 */
-	public function totals( string $from, string $to, ?int $account_id = null ): array {
+	public function totals( string $from, string $to, ?int $account_id = null, array $filter = array() ): array {
 		$sql  = 'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN t.type = \'income\' THEN t.amount_cents ELSE 0 END), 0) AS income, COALESCE(SUM(CASE WHEN t.type = \'expense\' THEN t.amount_cents ELSE 0 END), 0) AS expense FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id '
 			. 'JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id '
@@ -983,6 +986,9 @@ class LedgerService {
 			$sql   .= ' AND t.account_id = %d';
 			$args[] = $account_id;
 		}
+		list( $fsql, $fargs ) = self::filter_sql( $filter );
+		$sql .= $fsql;
+		$args = array_merge( $args, $fargs );
 		$r = $this->db()->get_row( $this->db()->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella interni, valori preparati
 		return array( 'count' => (int) ( $r['n'] ?? 0 ), 'income' => (int) ( $r['income'] ?? 0 ), 'expense' => (int) ( $r['expense'] ?? 0 ) );
 	}
@@ -1089,6 +1095,27 @@ class LedgerService {
 	}
 
 	/** Movimenti (non annullati) di una persona. */
+	/**
+	 * Filtro della prima nota per persona (chi riguarda il movimento o chi l'ha pagato per lui) e per attività.
+	 *
+	 * @param array $filter person (id), activity (id)
+	 * @return array{0:string,1:array} pezzo di WHERE e valori
+	 */
+	private static function filter_sql( array $filter ): array {
+		$sql  = '';
+		$args = array();
+		if ( ! empty( $filter['person'] ) ) {
+			$sql   .= ' AND (t.person_id = %d OR t.payer_person_id = %d)';
+			$args[] = (int) $filter['person'];
+			$args[] = (int) $filter['person'];
+		}
+		if ( ! empty( $filter['activity'] ) ) {
+			$sql   .= ' AND t.activity_id = %d';
+			$args[] = (int) $filter['activity'];
+		}
+		return array( $sql, $args );
+	}
+
 	public function rows_of_person( int $person_id ): array {
 		$sql = 'SELECT t.*, a.name AS account_name, c.name AS category_name, act.name AS activity_name FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id '

@@ -36,6 +36,15 @@ final class ChartRules
 
     public const FUNDS = 'SP.FR.3';
 
+    /** Crediti verso associati: le quote dei soci ancora da incassare (F). */
+    public const MEMBER_RECEIVABLE = 'SP.C.II.2';
+
+    /** Sopravvenienze passive e perdite su crediti: nel Mod. B stanno negli oneri diversi di gestione (A.7). */
+    public const CONTINGENT_LOSS = 'RG.A.C7';
+
+    /** Sopravvenienze attive: nel Mod. B stanno negli altri ricavi, rendite e proventi (A.10). */
+    public const CONTINGENT_GAIN = 'RG.A.R10';
+
     public const ACCRUALS = 'RG.A.C6';
 
     public const OPENING = 'SP.PN.III.1';

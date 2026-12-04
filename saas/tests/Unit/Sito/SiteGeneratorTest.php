@@ -175,3 +175,19 @@ it('con l\'indirizzo pubblico genera sitemap, canonical, anteprime social e dati
     $senza = (new SiteGenerator)->generate(sitoSpec(), $identity);
     expect($senza)->not->toHaveKey('sitemap.xml')->and($senza['index.html'])->not->toContain('canonical');
 });
+
+it('genera la sezione di trasparenza sui contributi, con i testi protetti', function (): void {
+    $spec = sitoSpec();
+    $spec['pages'][0]['sections'] = [
+        ['id' => 'trasparenza', 'type' => 'transparency', 'props' => ['title' => 'Contributi pubblici ricevuti', 'items' => [
+            ['grantor' => 'Comune <di Prova>', 'amount' => '1.500,00 €', 'date' => '2025', 'purpose' => 'Contributo per i corsi'],
+        ]]],
+    ];
+    expect(SpecValidator::validate($spec))->toBe([]);
+
+    $html = (new SiteGenerator)->generate($spec, new SiteIdentity('Circolo', null, null, null, 'info@example.org'))['index.html'];
+    expect($html)->toContain('Contributi pubblici ricevuti')->toContain('Comune &lt;di Prova&gt;')->toContain('1.500,00 €')->toContain('Contributo per i corsi');
+
+    $spec['pages'][0]['sections'][0]['props']['items'][0]['amount'] = '';
+    expect(SpecValidator::validate($spec))->not->toBe([]);
+});

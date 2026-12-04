@@ -3215,6 +3215,12 @@
   "tutti i giorni" : "every day",
   "Le prenotazioni restano: avvisa del nuovo orario" : "The bookings stay: let these people know the new time",
   "Per esempio «da gennaio dalle 12:30 alle 18»: cambia l'orario di tutte le date dal giorno scelto in poi, anche solo di un giorno della settimana. Chi è già prenotato resta prenotato: alla fine vedi l'elenco delle persone da avvisare." : "For example «from January, 12:30 to 18:00»: changes the time of all dates from the chosen day onwards, even of one weekday only. Whoever is already booked stays booked: at the end you see the list of people to let know.",
-  "Per esempio «da gennaio dalle 12:30 alle 18»: fino al giorno prima resta l'orario di adesso, dal giorno scelto vale il nuovo. Lezioni spostate o annullate a mano restano come sono; iscrizioni e contributi non cambiano." : "For example «from January, 12:30 to 18:00»: until the day before the current time stays, from the chosen day the new one applies. Lessons moved or cancelled by hand stay as they are; enrolments and fees do not change."
+  "Per esempio «da gennaio dalle 12:30 alle 18»: fino al giorno prima resta l'orario di adesso, dal giorno scelto vale il nuovo. Lezioni spostate o annullate a mano restano come sono; iscrizioni e contributi non cambiano." : "For example «from January, 12:30 to 18:00»: until the day before the current time stays, from the chosen day the new one applies. Lessons moved or cancelled by hand stay as they are; enrolments and fees do not change.",
+  "Prima nota — tutti gli anni" : "Cash book — all years",
+  "Movimenti di" : "Transactions of",
+  "(anche quelli pagati per altri)" : "(including those paid for others)",
+  "mostra tutta la prima nota" : "show the whole cash book",
+  "Movimenti in prima nota" : "Cash book transactions",
+  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book"
  }
 }

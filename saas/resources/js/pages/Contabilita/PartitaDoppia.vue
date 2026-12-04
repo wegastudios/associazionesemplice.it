@@ -8,7 +8,7 @@ const props = defineProps({
     year: { type: Number, default: null }, years: Array, month: String, months: Array, journal: Array, trial: { type: Object, default: null },
     account: { type: String, default: null }, accountName: { type: String, default: null }, ledger: Array,
     chart: Array, sections: Object, natures: Object, categories: Array, canEdit: Boolean,
-    yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array,
+    yearOpen: Boolean, yearEnd: { type: String, default: null }, templates: Object, manual: Array, proposals: Array, dues: { type: Object, default: null },
     assetKinds: Object, assets: Array, linkable: Array, smallThreshold: String,
     startYear: Number, startEditable: Boolean, allYears: Array, startLines: Array, balanceSheet: { type: Object, default: null }, operating: { type: Object, default: null }, statementsFrozen: Boolean,
 });
@@ -49,6 +49,14 @@ const voidEntry = (e) => {
 };
 const chosenProposals = ref(props.proposals.filter((p) => !p.done).map((p) => p.key));
 const adjust = () => router.post(`/gestionale/partita-doppia/${props.year}/assestamento`, { keys: chosenProposals.value }, { preserveScroll: true });
+// Quote dei soci ancora da incassare (F): spunta, importo modificabile, conto di ricavo.
+const duesChosen = ref((props.dues?.candidates ?? []).map((c) => c.person_id));
+const duesAmounts = ref(Object.fromEntries((props.dues?.candidates ?? []).map((c) => [c.person_id, c.amount])));
+const duesCode = ref(props.dues?.code ?? '');
+const revenueAccounts = computed(() => props.chart.filter((a) => a.nature === 'revenue'));
+const bookDues = () => router.post(`/gestionale/partita-doppia/${props.year}/quote-da-incassare`, {
+    code: duesCode.value, rows: duesChosen.value.map((id) => ({ person_id: id, amount: duesAmounts.value[id] ?? '' })),
+}, { preserveScroll: true });
 const costAccounts = computed(() => props.chart.filter((a) => a.nature === 'cost'));
 const assetForm = useForm({ name: '', kind: 'equipment', rate: props.assetKinds.equipment?.rate.replace('%', '') ?? '', half_first: true, method: 'straight', donated: false, cost_code: 'RG.A.C5', tx_id: '', cost: '', acquired_on: '', prior: '' });
 const pickKind = () => {
@@ -325,6 +333,28 @@ const print = () => window.print();
                         <span class="tabular-nums">{{ p.amount }}<span v-if="p.done" class="ml-2 text-xs text-muted">già registrato</span></span>
                     </label>
                     <button v-if="canEdit && yearOpen && proposals.some((p) => !p.done)" type="button" class="btn btn-primary" :disabled="!chosenProposals.length" @click="adjust">Registra i risconti scelti</button>
+                </div>
+
+                <div v-if="dues && (dues.candidates.length || dues.rows.length)" class="card space-y-3 p-4 sm:p-5">
+                    <h2 class="text-lg font-bold">Quote dei soci ancora da incassare</h2>
+                    <p class="text-sm text-muted">Soci con almeno una presenza a lezione nel {{ year }} e senza la tessera {{ dues.label }}: devono pagarla. Per chi scegli nasce un credito verso il socio contro il ricavo delle quote, all’ultimo giorno dell’anno; non si storna l’anno dopo, lo chiude l’incasso della tessera. Chi non ha presenze non è in elenco. È una proposta da far controllare al commercialista.</p>
+                    <template v-if="dues.candidates.length">
+                        <label v-for="c in dues.candidates" :key="c.person_id" class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm">
+                            <span><input v-if="canEdit && yearOpen" v-model="duesChosen" type="checkbox" :value="c.person_id" class="mr-2" />{{ c.name }}</span>
+                            <input v-model="duesAmounts[c.person_id]" inputmode="decimal" :disabled="!canEdit || !yearOpen" :aria-label="`Quota di ${c.name}`" :class="field" class="w-28 text-right" />
+                        </label>
+                        <div v-if="canEdit && yearOpen" class="flex flex-wrap items-end gap-3">
+                            <label class="space-y-1 text-sm"><span class="block font-semibold">Conto di ricavo</span>
+                                <select v-model="duesCode" :class="field"><option v-for="a in revenueAccounts" :key="a.code" :value="a.code">{{ a.code }} {{ a.name }}</option></select></label>
+                            <button type="button" class="btn btn-primary" :disabled="!duesChosen.length || !duesCode" @click="bookDues">Registra le quote scelte</button>
+                        </div>
+                    </template>
+                    <div v-if="dues.rows.length" class="space-y-1">
+                        <h3 class="font-semibold">Già tra i crediti</h3>
+                        <p v-for="(r, i) in dues.rows" :key="i" class="flex justify-between gap-2 border-t border-line pt-1 text-sm">
+                            <span>{{ r.name }}</span><span class="tabular-nums">{{ r.amount }} <span class="text-xs" :class="r.paid ? 'text-muted' : 'text-danger'">{{ r.paid ? (r.lost ? 'pagata dopo la sospensione' : 'pagata') : (r.lost ? 'persa: socio sospeso' : 'in attesa') }}</span></span>
+                        </p>
+                    </div>
                 </div>
 
                 <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="saveEntry">

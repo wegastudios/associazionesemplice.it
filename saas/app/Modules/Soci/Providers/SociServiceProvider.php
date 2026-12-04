@@ -14,16 +14,19 @@ use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
+use App\Modules\Soci\Console\AutoSuspendCommand;
 use App\Modules\Soci\Console\PruneApplicationsCommand;
 use App\Modules\Soci\Console\PurgePeopleCommand;
 use App\Modules\Soci\Console\SendRemindersCommand;
 use App\Modules\Soci\Contracts\Audiences;
+use App\Modules\Soci\Contracts\DuesReceivables;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MembershipRealignment;
 use App\Modules\Soci\Contracts\People;
 use App\Modules\Soci\Contracts\Supporters;
+use App\Modules\Soci\Contracts\Suspensions;
 use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Demo\DemoMembers;
 use App\Modules\Soci\Export\SociDataExport;
@@ -33,6 +36,7 @@ use App\Modules\Soci\Jobs\SendReminderEmail;
 use App\Modules\Soci\Metrics\SociMetricSource;
 use App\Modules\Soci\Payments\MembershipDues;
 use App\Modules\Soci\Services\AudienceService;
+use App\Modules\Soci\Services\DuesReceivablesService;
 use App\Modules\Soci\Services\GroupPeopleService;
 use App\Modules\Soci\Services\MemberBookSnapshots;
 use App\Modules\Soci\Services\MemberProfilesService;
@@ -41,6 +45,7 @@ use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleDirectory;
 use App\Modules\Soci\Services\PersonDeleteFeatureData;
 use App\Modules\Soci\Services\SupporterService;
+use App\Modules\Soci\Services\SuspensionService;
 use App\Modules\Soci\Services\VotingMembersService;
 use App\Modules\Soci\Setup\ApplicationsStep;
 use App\Modules\Soci\Setup\MembershipStep;
@@ -65,6 +70,8 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->tag([DemoMembers::class], DemoSeeder::TAG);
         $this->app->tag([SocialYearStep::class, MembershipStep::class, ApplicationsStep::class], SetupStep::TAG);
         $this->app->bind(Members::class, MembershipService::class);
+        $this->app->bind(DuesReceivables::class, DuesReceivablesService::class);
+        $this->app->bind(Suspensions::class, SuspensionService::class);
         $this->app->bind(MembershipRealignment::class, MembershipRealigner::class);
         $this->app->bind(People::class, PeopleDirectory::class);
         $this->app->bind(GroupPeople::class, GroupPeopleService::class);
@@ -103,7 +110,7 @@ final class SociServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendRemindersCommand::class, PruneApplicationsCommand::class, PurgePeopleCommand::class]);
+            $this->commands([SendRemindersCommand::class, PruneApplicationsCommand::class, PurgePeopleCommand::class, AutoSuspendCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Il comando si limita ad accodare: se si inchioda, il blocco di sovrapposizione si libera dopo 30 minuti.
                 // Alle 10, fuori dalle ore in cui portale e gestionale mandano gli altri avvisi del mattino.
@@ -113,6 +120,8 @@ final class SociServiceProvider extends ServiceProvider
                 // Persone eliminate ancora da anonimizzare e certificati medici da non conservare più (SAAS_PERSON_DELETE): dopo la
                 // finestra dell'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:people:purge')->dailyAt('04:37')->withoutOverlapping(60);
+                // Sospensione automatica dei soci (SAAS_MEMBER_SUSPENSION): lavora una volta per anno fiscale finito.
+                $schedule->command('saas:members:auto-suspend')->dailyAt('05:13')->withoutOverlapping(60);
             });
         }
     }

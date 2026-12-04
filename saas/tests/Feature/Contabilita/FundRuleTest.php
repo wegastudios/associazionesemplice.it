@@ -24,8 +24,27 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->travelTo(new DateTimeImmutable('2026-03-10 10:00:00'));
-    config(['saas.funds.enabled' => true]);
+    config(['saas.funds.enabled' => true, 'saas.fund_rule.enabled' => true]);
     $this->org = $this->createOrg('Circolo Sigma');
+});
+
+it('con la regola spenta i fondi restano come prima: niente riapertura, niente liberazione, disponibilità dei soli fondi aperti', function (): void {
+    config(['saas.fund_rule.enabled' => false]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        [$id] = fundPaidOut();
+        app(Ledger::class)->void(DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'payout')->value('tx_id'), 'Prova');
+        expect($funds->rule())->toBeFalse()
+            ->and($funds->get($id)['closed_at'])->not->toBeNull()
+            ->and($funds->total())->toBe(0)
+            ->and($funds->payoutExcess())->toBe([])
+            ->and(fn () => $funds->bringToZero($id, '2026-03-10'))->toThrow(LedgerError::class);
+    });
+    $this->artisan('saas:funds:reopen-voided', ['org' => $this->org->id])->assertSuccessful();
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(DB::table('app.funds')->whereNull('closed_at')->count())->toBe(0)
+            ->and(DB::table('audit.log')->where('action', 'like', 'fund.reopen%')->count())->toBe(0);
+    });
 });
 
 /** Un incasso di 50,00 € con 10,00 € nel fondo, poi il rimborso pagato: il fondo si chiude. @return array{0: string, 1: string} fondo, incasso */
