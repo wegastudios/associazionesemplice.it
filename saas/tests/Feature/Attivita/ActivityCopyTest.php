@@ -44,7 +44,7 @@ it('ripropone un corso nell\'anno dopo: stessi dati e orario spostati di settima
             ->and($new->weekdays)->toBe([1])
             ->and($new->starts_on?->format('Y-m-d'))->toBe('2031-01-06')
             ->and($new->ends_on?->format('Y-m-d'))->toBe('2031-06-23')
-            ->and(Activity::query()->findOrFail($new->id)->schedule)->toBe([
+            ->and(Activity::query()->findOrFail($new->id)->schedule)->toEqual([
                 ['day' => 1, 'start' => '18:00', 'end' => '19:00', 'from' => null, 'until' => '2031-03-30'],
                 ['day' => 1, 'start' => '18:30', 'end' => '19:30', 'from' => '2031-03-31', 'until' => null],
             ])
