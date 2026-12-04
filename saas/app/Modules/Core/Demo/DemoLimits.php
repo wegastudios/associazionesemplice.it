@@ -57,7 +57,7 @@ final class DemoLimits
             'gestionale/risorse/*/prenotazioni', 'gestionale/risorse/*/blocchi', 'gestionale/attivita/date/*/prenota',
             'area/eventi/*/prenota', 'area/eventi/*/gruppo/conferma', 'area/corsi/*/richiesta', 'area/risorse/*/prenota',
         ]],
-        'activities' => ['tables' => ['app.activities'], 'paths' => ['gestionale/attivita']],
+        'activities' => ['tables' => ['app.activities'], 'paths' => ['gestionale/attivita', 'gestionale/attivita/*/riproponi']],
         'resources' => ['tables' => ['app.resources'], 'paths' => ['gestionale/risorse']],
         // Fondi per i rimborsi (passi E1-E6): fondi e loro voci.
         'funds' => ['tables' => ['app.funds', 'app.fund_entries'], 'paths' => [

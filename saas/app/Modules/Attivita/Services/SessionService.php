@@ -210,6 +210,9 @@ final readonly class SessionService
         $dates = SessionRules::newDates($from, $to, $weekly);
         foreach ($dates as $i => $d) {
             $last = SessionRules::shifted($d, $days) ?? $d;
+            if ($last > $year['end'] && $d >= $year['start']) {
+                throw new ActivityError(ActivityService::beyondYear($last, $year));
+            }
             if ($d < $year['start'] || $last > $year['end']) {
                 throw new ActivityError('La data '.date('d/m/Y', (int) strtotime($d)).' è fuori dall\'anno delle attività '.$activity->social_year.'.');
             }

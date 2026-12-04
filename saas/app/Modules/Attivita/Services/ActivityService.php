@@ -321,8 +321,14 @@ final readonly class ActivityService implements Activities
     {
         $activity = $id === null ? new Activity : $this->find($id);
         $data['social_year'] = is_string($data['social_year'] ?? null) ? $data['social_year'] : $this->members->socialYearLabel();
-        if ($this->members->socialYearInfo($data['social_year']) === null) {
-            throw new ActivityError('Anno delle attività non valido.');
+        $yearInfo = $this->members->socialYearInfo($data['social_year']) ?? throw new ActivityError('Anno delle attività non valido.');
+        // L'orario non va oltre la fine dell'anno delle attività (piano turni, PR 2): l'anno dopo è un'altra attività.
+        foreach (is_array($data['schedule'] ?? null) ? $data['schedule'] : [] as $row) {
+            foreach (is_array($row) ? [$row['from'] ?? null, $row['until'] ?? null] : [] as $d) {
+                if (is_string($d) && $d > $yearInfo['end']) {
+                    throw new ActivityError(self::beyondYear($d, $yearInfo));
+                }
+            }
         }
         if (in_array($data['kind'] ?? null, [ActivityKind::Event->value, ActivityKind::Recurring->value], true)) {
             $data['billing'] = Billing::Once->value;
@@ -940,6 +946,18 @@ final readonly class ActivityService implements Activities
         $category = $categoryId ?? $this->ledger->categoryFor(CategoryKind::ActivityCost) ?? throw new ActivityError('Manca la voce «Costo attività» in prima nota.');
 
         return $this->ledger->recordExpense(new Expense($date, $accountId, $category, $cents, $method, $description !== '' ? $description : $activity->name, null, $documentRef, null, $activity->id));
+    }
+
+    /**
+     * Il messaggio per una data oltre la fine dell'anno delle attività (come il plugin 1.4.0): quella data è dell'attività
+     * dell'anno dopo, da creare con «Riproponi» se non c'è.
+     *
+     * @param  array{label: string, end: string}  $year
+     */
+    public static function beyondYear(string $date, array $year): string
+    {
+        return 'Il giorno '.date('d/m/Y', (int) strtotime($date)).' è fuori dall\'anno delle attività '.$year['label'].', che finisce il '
+            .date('d/m/Y', (int) strtotime($year['end'])).': usa l\'attività dell\'anno dopo (se non c\'è ancora, creala con «Riproponi»).';
     }
 
     /** @return array{label: string, start: string, end: string, months: list<string>, next: string, previous: string} */
