@@ -95,6 +95,14 @@ function asem_ref_period( string $from, string $to ): array {
 	$ti    = array_sum( array_column( $income, 'cents' ) );
 	$te    = array_sum( array_column( $expenses, 'cents' ) );
 	$funds = Plugin::funds()->available( $to );
+	$cash_res = 0; // per cassa pura: tutte le entrate meno tutte le uscite del periodo, rimborsi compresi, senza fondi
+	foreach ( $rows as $r ) {
+		if ( 'income' === $r['type'] ) {
+			$cash_res += (int) $r['amount_cents'];
+		} elseif ( 'expense' === $r['type'] ) {
+			$cash_res -= (int) $r['amount_cents'];
+		}
+	}
 	return array(
 		'from' => $from, 'to' => $to, 'accounts' => $accounts, 'income' => $income, 'expenses' => $expenses,
 		'total_income' => $ti, 'total_expense' => $te, 'result' => $ti - $te,
@@ -104,6 +112,9 @@ function asem_ref_period( string $from, string $to ): array {
 		'fund_released' => $fund_released,
 		'funds_total'   => $funds['funds'],
 		'available'     => array_sum( array_column( $accounts, 'closing' ) ) - $funds['funds'],
+		'basis'         => 'competenza',
+		'cash_result'   => $cash_res,
+		'difference'    => $cash_res - ( $ti - $te ), // quadratura con la vista per cassa pura (4/12/2026)
 	);
 }
 
