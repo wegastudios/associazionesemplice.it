@@ -138,7 +138,7 @@ final class Exports {
 	}
 
 	public static function period( string $from, string $to ): array {
-		$r   = Plugin::reports()->period( $from, $to );
+		$r   = Plugin::reports()->period( $from, $to, true );
 		$csv = self::line( array( 'Rendiconto per cassa', Settings::get( 'association_name' ) ) );
 		$csv .= self::line( array( 'Periodo', self::d( $from ) . ' - ' . self::d( $to ) ) ) . "\r\n";
 		$csv .= self::line( array( 'SALDI DEI CONTI', 'Iniziale', 'Entrate', 'Uscite', 'Giroconti', 'Finale' ) );

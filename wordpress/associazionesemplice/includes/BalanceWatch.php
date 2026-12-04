@@ -32,8 +32,12 @@ final class BalanceWatch {
 		$t   = Db::t( 'transactions' );
 		$e   = Db::t( 'fund_entries' );
 		$sum = array( 'income' => 0, 'expense' => 0 );
-		foreach ( $db->get_results( $db->prepare( "SELECT type, COALESCE(SUM(amount_cents),0) AS cents FROM $t WHERE voided_at IS NULL AND type IN ('income','expense') AND tx_date BETWEEN %s AND %s AND id NOT IN (SELECT tx_id FROM $e WHERE kind = 'payout' AND tx_id IS NOT NULL) GROUP BY type", $from, $to ), ARRAY_A ) ?: array() as $r ) {
+		$pure = method_exists( ReportService::class, 'cash_only' ) && ReportService::cash_only(); // gestione per cassa pura: niente fondi (4/12/2026)
+		foreach ( $db->get_results( $db->prepare( "SELECT type, COALESCE(SUM(amount_cents),0) AS cents FROM $t WHERE voided_at IS NULL AND type IN ('income','expense') AND tx_date BETWEEN %s AND %s AND ( %d = 1 OR id NOT IN (SELECT tx_id FROM $e WHERE kind = 'payout' AND tx_id IS NOT NULL) ) GROUP BY type", $from, $to, $pure ? 1 : 0 ), ARRAY_A ) ?: array() as $r ) {
 			$sum[ (string) $r['type'] ] = (int) $r['cents'];
+		}
+		if ( $pure ) {
+			return array( 'income' => $sum['income'], 'expense' => $sum['expense'], 'result' => $sum['income'] - $sum['expense'] );
 		}
 		$funds = Plugin::funds();
 		$sum['expense'] += $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + ( method_exists( $funds, 'payout_excess_in' ) ? $funds->payout_excess_in( $from, $to ) : 0 ); // rimborsi oltre l'accantonato (regola del 3/12/2026); su un gratuito più vecchio non c'è

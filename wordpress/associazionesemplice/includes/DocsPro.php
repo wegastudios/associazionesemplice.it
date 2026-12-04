@@ -236,7 +236,7 @@ final class DocsPro {
 		$y += 20;
 		if ( 0 !== $s['funds_total'] ) {
 			$ensure( 30 );
-			$pdf->text( Docs::LEFT + 14, $y, 'di cui accantonato nei fondi (rimborsi ai volontari)', 8 );
+			$pdf->text( Docs::LEFT + 14, $y, 'di cui vincolato nei fondi (rimborsi ai volontari)', 8 );
 			$pdf->text( $cx, $y, Money::format( $s['funds_total'] ), 8, false, 'R' );
 			$y += 12;
 			$pdf->text( Docs::LEFT + 14, $y, 'Disponibilità reale', 8, true );

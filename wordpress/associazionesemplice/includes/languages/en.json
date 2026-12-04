@@ -3232,6 +3232,23 @@
   "Saldo a fine anno" : "Year-end balance",
   "Saldo dall'anno prima {saldo}, accantonato nell'anno {acc}, rimborsato o liberato nell'anno {out}." : "Balance from the previous year {saldo}, set aside in the year {acc}, reimbursed or released in the year {out}.",
   "Accantonamenti per anno di competenza" : "Provisions by accrual year",
-  "Il saldo dall'anno prima non è in prima nota e non è una spesa dell'anno: l'accantonamento è già contato nell'anno in cui si è fatto. Un reincasso o una nuova spesa veri si registrano come movimenti normali." : "The balance from the previous year is not in the cash book and is not an expense of the year: the provision was already counted in the year it was made. An actual new receipt or new expense is recorded as a normal movement."
+  "Il saldo dall'anno prima non è in prima nota e non è una spesa dell'anno: l'accantonamento è già contato nell'anno in cui si è fatto. Un reincasso o una nuova spesa veri si registrano come movimenti normali." : "The balance from the previous year is not in the cash book and is not an expense of the year: the provision was already counted in the year it was made. An actual new receipt or new expense is recorded as a normal movement.",
+  "di cui vincolato nei fondi (rimborsi ai volontari)" : "of which restricted in funds (volunteer reimbursements)",
+  "Per competenza" : "Accrual basis",
+  "Per cassa" : "Cash basis",
+  "Gestione per cassa pura (Opzioni contabili): il rendiconto conta entrate e uscite quando i soldi entrano ed escono, senza accantonamenti." : "Pure cash management (Accounting options): the financial statement counts income and expenses when the money comes in and goes out, without provisions.",
+  "Rendiconto per cassa: solo entrate e uscite di cassa dell'anno, i rimborsi contano quando si pagano. È il fac simile per il commercialista (Mod. D)." : "Cash-basis financial statement: only the year's cash income and expenses; reimbursements count when they are paid. It is the draft for the accountant (Form D).",
+  "Rendiconto per competenza (la gestione dell'associazione): la cassa, più gli accantonamenti per i rimborsi dell'anno, meno le somme liberate, senza i rimborsi già accantonati." : "Accrual-basis financial statement (the association's management): cash, plus the year's provisions for reimbursements, minus the released sums, without the reimbursements already provided for.",
+  "Raccordo tra cassa e competenza" : "Reconciliation between cash and accrual",
+  "Risultato per cassa" : "Cash-basis result",
+  "Risultato per competenza" : "Accrual-basis result",
+  "meno gli accantonamenti per i rimborsi dell'anno" : "minus the year's provisions for reimbursements",
+  "più le somme liberate dai fondi" : "plus the sums released from the funds",
+  "più i rimborsi pagati nell'anno e già accantonati" : "plus the reimbursements paid in the year and already provided for",
+  "meno i rimborsi pagati oltre l'accantonato, nell'anno della quota venuta meno" : "minus the reimbursements paid beyond the provision, in the year of the share that was lost",
+  "altre rettifiche di competenza" : "other accrual adjustments",
+  "Esporta rendiconto per cassa (CSV)" : "Export cash-basis financial statement (CSV)",
+  "Gestione per cassa pura" : "Pure cash management",
+  "Di partenza il rendiconto dell'associazione è per competenza: gli accantonamenti per i rimborsi ai volontari contano nell'anno in cui si fanno, e accanto c'è il rendiconto per cassa per il commercialista. Con questa opzione c'è solo la vista per cassa: entrate e uscite contano quando i soldi entrano ed escono. I fondi continuano a dire quanto si deve ai volontari." : "By default the association's financial statement is on an accrual basis: provisions for volunteers' reimbursements count in the year they are made, and next to it there is the cash-basis statement for the accountant. With this option there is only the cash view: income and expenses count when the money comes in and goes out. The funds still show what is owed to the volunteers."
  }
 }

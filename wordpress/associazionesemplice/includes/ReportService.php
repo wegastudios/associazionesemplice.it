@@ -14,8 +14,25 @@ class ReportService {
 		return Db::db();
 	}
 
-	/** Rendiconto per cassa: saldi per conto, entrate e uscite per voce di rendiconto, avanzo. */
-	public function period( string $from, string $to ): array {
+	/**
+	 * Gestione per cassa pura (opzione dell'ente, 4/12/2026): il rendiconto per competenza coincide con quello per cassa. I fondi continuano a
+	 * dire quanto si deve ai volontari, ma non entrano nel rendiconto.
+	 *
+	 * Perimetro del titolare (4/12/2026): la scelta tra competenza e cassa è fiscale (Pro Fiscale). Nella base e nel Pro Contabile
+	 * l'unica cosa per competenza sono i fondi, sempre: senza il Pro Fiscale l'opzione non vale.
+	 */
+	public static function cash_only(): bool {
+		return ! empty( Settings::get( 'cash_basis' ) ) && Edition::has( 'fiscal' );
+	}
+
+	/**
+	 * Rendiconto di un periodo: saldi per conto, entrate e uscite per voce di rendiconto, avanzo. Due viste dalla stessa prima nota (4/12/2026):
+	 *  - per competenza (gestione, di partenza): la cassa, più gli accantonamenti dei fondi, meno le liberazioni, senza i rimborsi già
+	 *    accantonati, più le rettifiche di anni precedenti; 'cash_result' e 'difference' danno la quadratura con la cassa;
+	 *  - per cassa pura ($cash, fac simile del Mod. D per il commercialista): solo entrate e uscite di cassa del periodo.
+	 */
+	public function period( string $from, string $to, bool $cash = false ): array {
+		$cash     = $cash || self::cash_only();
 		$ledger   = Plugin::ledger();
 		$before   = $ledger->balances( ( new \DateTimeImmutable( $from ) )->modify( '-1 day' )->format( 'Y-m-d' ), true );
 		$sums     = $this->account_sums( $from, $to );
@@ -44,7 +61,7 @@ class ReportService {
 		}
 
 		// Rimborsi dei fondi: la spesa è già contata quando si accantona (nell'anno dell'incasso), quindi il pagamento del rimborso non si conta una seconda volta
-		$payouts = array_keys( Plugin::funds()->payout_transactions() );
+		$payouts = $cash ? array() : array_keys( Plugin::funds()->payout_transactions() );
 		$fiscal = $this->fiscal_groups();
 		$decorate = function ( array $list ) use ( $fiscal ) {
 			foreach ( $list as &$l ) {
@@ -54,6 +71,64 @@ class ReportService {
 		};
 		$income   = $decorate( $this->category_totals( $from, $to, 'income' ) );
 		$expenses = $decorate( $this->category_totals( $from, $to, 'expense', false, $payouts ) );
+		$expenses = $cash ? $expenses : $this->accrual_lines( $from, $to, $expenses );
+		$ti = array_sum( array_column( $income, 'cents' ) );
+		$te = array_sum( array_column( $expenses, 'cents' ) );
+
+		$funds = Plugin::funds()->available( $to );
+		$cash_result = $cash ? $ti - $te : $this->period_result( $from, $to, true );
+
+		return array(
+			'from' => $from, 'to' => $to, 'accounts' => $accounts, 'income' => $income, 'expenses' => $expenses,
+			'total_income' => $ti, 'total_expense' => $te, 'result' => $ti - $te,
+			'opening_total' => array_sum( array_column( $accounts, 'opening' ) ),
+			'closing_total' => array_sum( array_column( $accounts, 'closing' ) ),
+			'fund_accrued'  => $cash ? 0 : Plugin::funds()->accrued_in( $from, $to ),
+			'fund_released' => $cash ? 0 : Plugin::funds()->released_in( $from, $to ),
+			'funds_total'   => $funds['funds'],
+			'available'     => array_sum( array_column( $accounts, 'closing' ) ) - $funds['funds'],
+			'basis'         => $cash ? 'cassa' : 'competenza',
+			'cash_result'   => $cash_result,
+			'difference'    => $cash_result - ( $ti - $te ), // quadratura: differenza tra cassa e competenza = variazione dei fondi per rimborsi
+		);
+	}
+
+	/**
+	 * Prospetto di raccordo cassa ↔ competenza (proposta comune Plugin e gestionale, 4/12/2026): dal risultato per cassa, riga per riga, al
+	 * risultato per competenza. Le righe con importo zero non compaiono.
+	 *
+	 * @return array{cash:int,lines:array<int,array{label:string,cents:int}>,accrual:int}
+	 */
+	public function reconciliation( string $from, string $to ): array {
+		$funds = Plugin::funds();
+		$paid  = 0;
+		$ids   = array_keys( $funds->payout_transactions() );
+		if ( $ids ) {
+			$paid = (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COALESCE(SUM(amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' WHERE voided_at IS NULL AND tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', $ids ) ) . ')', $from, $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
+		}
+		$lines = array(
+			array( 'label' => 'meno gli accantonamenti per i rimborsi dell\'anno', 'cents' => -$funds->accrued_in( $from, $to ) ),
+			array( 'label' => 'più le somme liberate dai fondi', 'cents' => $funds->released_in( $from, $to ) ),
+			array( 'label' => 'più i rimborsi pagati nell\'anno e già accantonati', 'cents' => $paid ),
+			array( 'label' => 'meno i rimborsi pagati oltre l\'accantonato, nell\'anno della quota venuta meno', 'cents' => -$funds->payout_excess_in( $from, $to ) ),
+		);
+		$cash = $this->period_result( $from, $to, true );
+		return array(
+			'cash'    => $cash,
+			'lines'   => array_values(
+				array_filter(
+					$lines,
+					function ( $l ) {
+						return 0 !== $l['cents'];
+					}
+				)
+			),
+			'accrual' => $this->period_result( $from, $to ),
+		);
+	}
+
+	/** Le righe di competenza dei fondi che si aggiungono alle uscite di cassa (senza i rimborsi già accantonati). */
+	private function accrual_lines( string $from, string $to, array $expenses ): array {
 		// Fondi accantonati: sono uscite dell'anno in cui si accantonano, anche se il rimborso non è ancora stato pagato
 		$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 		$fund_released = Plugin::funds()->released_in( $from, $to );
@@ -76,21 +151,7 @@ class ReportService {
 				$expenses[] = array( 'name' => Texts::t( 'Rettifiche di anni precedenti (anno {anno})', array( 'anno' => FiscalYears::label( (int) $y ) ) ), 'cents' => $c, 'fiscal_group' => null );
 			}
 		}
-		$ti = array_sum( array_column( $income, 'cents' ) );
-		$te = array_sum( array_column( $expenses, 'cents' ) );
-
-		$funds = Plugin::funds()->available( $to );
-
-		return array(
-			'from' => $from, 'to' => $to, 'accounts' => $accounts, 'income' => $income, 'expenses' => $expenses,
-			'total_income' => $ti, 'total_expense' => $te, 'result' => $ti - $te,
-			'opening_total' => array_sum( array_column( $accounts, 'opening' ) ),
-			'closing_total' => array_sum( array_column( $accounts, 'closing' ) ),
-			'fund_accrued'  => $fund_accrued,
-			'fund_released' => $fund_released,
-			'funds_total'   => $funds['funds'],
-			'available'     => array_sum( array_column( $accounts, 'closing' ) ) - $funds['funds'],
-		);
+		return $expenses;
 	}
 
 	/** Somme del periodo per conto e tipo di movimento (stessi movimenti dell'elenco di prima nota). @return array<int,array<string,int>> conto => tipo => centesimi */
@@ -148,9 +209,10 @@ class ReportService {
 	}
 
 
-	/** Solo il risultato del periodo (entrate meno uscite, fondi compresi), con la stessa regola del rendiconto ma senza costruirlo. */
-	public function period_result( string $from, string $to ): int {
-		$payouts = array_keys( Plugin::funds()->payout_transactions() );
+	/** Solo il risultato del periodo (entrate meno uscite; per competenza con i fondi, per cassa senza), con la stessa regola del rendiconto ma senza costruirlo. */
+	public function period_result( string $from, string $to, bool $cash = false ): int {
+		$cash    = $cash || self::cash_only();
+		$payouts = $cash ? array() : array_keys( Plugin::funds()->payout_transactions() );
 		$sql     = 'SELECT COALESCE(SUM(t.amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' t '
 			. 'JOIN ' . Db::t( 'accounts' ) . ' a ON a.id = t.account_id JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id '
 			. 'WHERE t.voided_at IS NULL AND t.tx_date BETWEEN %s AND %s AND t.type = %s';
@@ -159,6 +221,9 @@ class ReportService {
 			$sql .= ' AND t.id NOT IN (' . implode( ',', array_map( 'intval', $payouts ) ) . ')';
 		}
 		$expense = (int) $this->db()->get_var( $this->db()->prepare( $sql, $from, $to, 'expense' ) );
+		if ( $cash ) {
+			return $income - $expense;
+		}
 		$funds   = Plugin::funds();
 		return $income - ( $expense + $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + $funds->payout_excess_in( $from, $to ) );
 	}
