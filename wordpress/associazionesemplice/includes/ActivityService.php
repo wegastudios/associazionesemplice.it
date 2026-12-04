@@ -623,6 +623,8 @@ class ActivityService {
 	/**
 	 * Cambio orario di un evento a turni (4/12/2026): per ogni giorno dal giorno scelto, i turni dentro il nuovo orario restano, quelli fuori
 	 * si tolgono e i mancanti si creano. Un turno fuori dal nuovo orario con prenotazioni ferma tutto: si restituisce l'elenco di chi spostare.
+	 * Un giorno con una sola data più lunga di un turno (date create prima di dividere l'evento in turni) non è diviso: cambia solo l'orario,
+	 * come negli eventi senza turni, e i prenotati restano e si elencano da avvisare (segnalazione del titolare, 4/12/2026).
 	 *
 	 * @return array{changed:int,booked:array[]}
 	 */
@@ -646,8 +648,18 @@ class ActivityService {
 		}
 		$plan    = array(); // giorno => [ 'drop' => sessioni da togliere, 'add' => turni da creare ]
 		$blocked = array();
+		$whole   = array(); // date intere, non divise in turni: cambia solo l'orario
+		$booked  = array();
 		$by      = $this->bookings_for_sessions( array_map( 'intval', array_column( array_merge( ...array_values( $days ) ), 'id' ) ) );
 		foreach ( $days as $date => $list ) {
+			if ( 1 === count( $list ) && ! self::is_slot( $list[0], (int) $a['slot_minutes'] ) ) {
+				$whole[] = $list[0];
+				$names   = self::active_names( $by[ (int) $list[0]['id'] ] ?? array() );
+				if ( $names ) {
+					$booked[] = array( 'session_date' => $date, 'start_time' => substr( (string) $list[0]['start_time'], 0, 5 ), 'names' => $names );
+				}
+				continue;
+			}
 			$want = array();
 			foreach ( Schedule::split( array( array( 'date' => $date, 'start' => $start, 'end' => $end ) ), (int) $a['slot_minutes'] ) as $t ) {
 				$want[ $t['start'] . '|' . $t['end'] ] = $t;
@@ -683,15 +695,27 @@ class ActivityService {
 		foreach ( $plan as $p ) {
 			$adds = array_merge( $adds, $p['add'] );
 		}
-		$this->assert_dates_free( (int) $a['id'], $adds );
+		$moves = array();
+		foreach ( $whole as $s ) {
+			$nn = $this->normalize_session( array_merge( $s, array( 'start_time' => $start, 'end_time' => $end ) ) );
+			$this->validate_session( $nn );
+			$moves[] = array( 'id' => (int) $s['id'], 'date' => (string) $s['session_date'], 'end_date' => $nn['end_date'], 'start' => $start, 'end' => $end );
+		}
+		$this->assert_dates_free( (int) $a['id'], array_merge( $adds, array_map( function ( $m ) {
+			return array( 'date' => $m['date'], 'end_date' => $m['end_date'], 'start' => $m['start'], 'end' => $m['end'] );
+		}, $moves ) ) );
 		$tbl     = Db::t( 'sessions' );
 		$changed = 0;
-		$tpl     = reset( $days )[0];
+		$tpl     = reset( $days )[0]; // luogo e posti dei turni nuovi
 		foreach ( $plan as $p ) {
 			foreach ( $p['drop'] as $sid ) {
 				$this->db()->update( $tbl, array( 'cancelled_at' => Db::now() ), array( 'id' => $sid ) ); // senza prenotazioni attive: si annulla, la storia resta
 				$changed++;
 			}
+		}
+		foreach ( $moves as $m ) {
+			$this->db()->update( $tbl, array( 'start_time' => $m['start'], 'end_time' => $m['end'] ), array( 'id' => $m['id'] ) ); // la data resta, con le sue prenotazioni
+			$changed++;
 		}
 		foreach ( $adds as $t ) {
 			$n = $this->normalize_session( array( 'session_date' => $t['date'], 'start_time' => $t['start'], 'end_date' => null, 'end_time' => $t['end'], 'location' => $tpl['location'] ?? null, 'capacity' => isset( $tpl['capacity'] ) ? (int) $tpl['capacity'] : null ) );
@@ -700,7 +724,29 @@ class ActivityService {
 			$changed++;
 		}
 		Audit::log( 'session.time_changed', 'activity', $aid, array( 'from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end, 'count' => $changed, 'slots' => true ) );
-		return array( 'changed' => $changed, 'booked' => array() );
+		return array( 'changed' => $changed, 'booked' => $booked );
+	}
+
+	/** Una data è un turno se dura quanto un turno, nello stesso giorno (le date intere create prima di dividere l'evento non lo sono). */
+	private static function is_slot( array $s, int $minutes ): bool {
+		if ( ! empty( $s['end_date'] ) || empty( $s['start_time'] ) || empty( $s['end_time'] ) ) {
+			return false;
+		}
+		$m = function ( string $t ): int {
+			return (int) substr( $t, 0, 2 ) * 60 + (int) substr( $t, 3, 2 );
+		};
+		return $m( (string) $s['end_time'] ) - $m( (string) $s['start_time'] ) === $minutes;
+	}
+
+	/** Nomi delle persone con una prenotazione attiva, dalle righe di {@see bookings_for_sessions()}. @return string[] */
+	private static function active_names( array $bookings ): array {
+		$names = array();
+		foreach ( $bookings as $b ) {
+			if ( ! empty( $b['active'] ) ) {
+				$names[] = trim( $b['first_name'] . ' ' . $b['last_name'] );
+			}
+		}
+		return $names;
 	}
 
 	/**

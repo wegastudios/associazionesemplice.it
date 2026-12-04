@@ -93,3 +93,19 @@ $tu_ss2 = $tu_acts->sessions( $tu_ev2 );
 $tu_acts->book( (int) $tu_ss2[0]['id'], $tu_p1 );
 $tu_acts->book( (int) $tu_ss2[0]['id'], $tu_p2 );
 asem_ok( 2 === (int) $tu_ss2[0]['capacity'] && ! $tu_acts->slot_taken( $tu_acts->get( $tu_ev2 ), (int) $tu_ss2[0]['id'] ), 'turni a posti: due persone nello stesso turno da due posti' );
+
+// date intere create prima di dividere l'evento in turni (segnalazione del titolare, 4/12/2026): il cambio orario cambia solo l'orario,
+// le prenotazioni dentro il nuovo orario non lo bloccano e i giorni liberi cambiano anche loro
+$tu_ev3 = $tu_acts->create( array( 'name' => 'Bagno sonoro a date intere', 'social_year' => $tu_sy, 'kind' => 'recurring' ) );
+$tu_acts->add_dates( $tu_ev3, array( array( 'type' => 'weekly', 'days' => array( 4 ), 'from' => '10:00', 'to' => '18:30', 'start' => $tu_d1, 'end' => $tu_d2 ) ), null, 10 );
+Db::db()->update( Db::t( 'activities' ), array( 'slot_minutes' => 30, 'slot_mode' => 'seats' ), array( 'id' => $tu_ev3 ) ); // phpcs:ignore -- turni accesi dopo aver creato le date
+$tu_ss3 = $tu_acts->sessions( $tu_ev3 );
+$tu_acts->book( (int) $tu_ss3[0]['id'], $tu_p1 );
+$tu_res3 = $tu_acts->change_sessions_time( $tu_ev3, (string) $tu_ss3[0]['session_date'], 4, null, '12:30', '18:30' );
+$tu_ss3b = array_values( array_filter( $tu_acts->sessions( $tu_ev3 ), function ( $s ) {
+	return empty( $s['cancelled_at'] );
+} ) );
+asem_ok( count( $tu_ss3b ) === count( $tu_ss3 ) && $tu_res3['changed'] === count( $tu_ss3 ) && 0 === count( array_filter( $tu_ss3b, function ( $s ) {
+	return '12:30' !== substr( (string) $s['start_time'], 0, 5 ) || '18:30' !== substr( (string) $s['end_time'], 0, 5 );
+} ) ), 'turni: le date intere cambiano orario e restano intere, anche quelle con prenotati' );
+asem_ok( (int) $tu_ss3b[0]['id'] === (int) $tu_ss3[0]['id'] && 1 === count( $tu_res3['booked'] ) && in_array( 'Tina Turno', $tu_res3['booked'][0]['names'], true ), 'turni: la prenotazione segue la data e la persona è nell\'elenco da avvisare' );
