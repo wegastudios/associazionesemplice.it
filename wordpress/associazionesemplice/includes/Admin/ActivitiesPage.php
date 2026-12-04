@@ -804,7 +804,7 @@ final class ActivitiesPage {
 
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo · anno delle attività ' . esc_html( $activity['social_year'] ) . '</h2><table class="asem-kv">'
 			. '<tr><td>Dovuto finora</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassato</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table>' . self::to_collect_details( self::course_debtors( $statuses ), 'Mesi' ) . '</div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table>' . self::to_collect_details( self::course_debtors( $statuses ), 'Mesi' ) . self::ledger_link( (int) $activity['id'] ) . '</div>', Html::allowed() );
 
 		$enrolled_ids = array();
 		foreach ( $statuses as $s ) {
@@ -1034,7 +1034,12 @@ final class ActivitiesPage {
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo</h2><table class="asem-kv">'
 			. '<tr><td>Date</td><td>' . count( $sessions ) . '</td></tr><tr><td>Partecipanti (persone distinte)</td><td>' . (int) Plugin::activities()->active_participants( $id ) . '</td></tr>'
 			. '<tr><td>Contributi dovuti dalle prenotazioni</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassati</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table>' . self::to_collect_details( $debtors, 'Date' ) . '</div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table>' . self::to_collect_details( $debtors, 'Date' ) . self::ledger_link( $id ) . '</div>', Html::allowed() );
+	}
+
+	/** Collegamento ai movimenti dell'attività in prima nota (tutti gli anni), se chi guarda la può aprire. */
+	private static function ledger_link( int $activity_id ): string {
+		return LedgerPage::reachable() ? '<p><a href="' . esc_url( LedgerPage::url_for( array( 'activity' => $activity_id ) ) ) . '">Movimenti in prima nota</a></p>' : '';
 	}
 
 	/**
