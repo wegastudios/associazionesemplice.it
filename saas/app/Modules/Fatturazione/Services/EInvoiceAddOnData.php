@@ -67,7 +67,7 @@ final readonly class EInvoiceAddOnData implements AddOnData
             }
             $connection->table('app.einvoice_events')->whereIn('einvoice_id', $free)->delete();
             $connection->table('app.einvoice_entries')->whereIn('einvoice_id', $free)->delete();
-            $total += (int) EInvoice::query()->whereIn('id', $free)->delete();
+            $total += EInvoice::query()->whereIn('id', $free)->toBase()->delete();
             $ids = array_values(array_intersect($ids, $blocked));
         }
 
@@ -76,6 +76,6 @@ final readonly class EInvoiceAddOnData implements AddOnData
             $inbox->whereRaw('COALESCE(issue_date, created_at::date) < ?', [$cutoff]);
         }
 
-        return $total + (int) $inbox->delete();
+        return $total + $inbox->toBase()->delete();
     }
 }
