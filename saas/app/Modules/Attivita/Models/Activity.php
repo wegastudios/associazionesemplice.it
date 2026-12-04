@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property string $first_month «share» (chi si iscrive a mese iniziato paga in proporzione) o «full»
  * @property string|null $fund_mode parte per il rimborso del referente: «fixed» o «percent» (passo E2)
  * @property int|null $fund_value centesimi (fisso) o centesimi di punto (percentuale)
+ * @property array<int, array<string, mixed>> $schedule orario settimanale dei corsi (Rules\CourseSchedule)
  */
 final class Activity extends OrgModel
 {
@@ -54,6 +55,7 @@ final class Activity extends OrgModel
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
         'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
         'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods', 'fund_mode', 'fund_value',
+        'schedule',
     ];
 
     /** @return array<string, string> */
@@ -75,6 +77,7 @@ final class Activity extends OrgModel
             'credit_price' => 'integer',
             'red_days' => 'boolean',
             'fund_value' => 'integer',
+            'schedule' => 'array',
         ];
     }
 

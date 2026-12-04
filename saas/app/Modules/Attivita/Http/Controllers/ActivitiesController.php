@@ -10,6 +10,7 @@ use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
@@ -512,6 +513,8 @@ final readonly class ActivitiesController
                 'fund_label' => FundShare::label($activity->fund_mode, $activity->fund_value),
                 'instructor_name' => $instructor === null ? null : trim(self::field($instructor, 'last_name').' '.self::field($instructor, 'first_name')),
                 'weekdays' => $activity->weekdays,
+                'schedule' => array_values($activity->schedule),
+                'schedule_label' => CourseSchedule::label($activity->schedule),
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
                 'ends_on' => $activity->ends_on?->format('Y-m-d'),
                 'location' => $activity->location,
@@ -594,6 +597,8 @@ final readonly class ActivitiesController
             // Moneta interna: il nome plurale per il campo del prezzo, o null se la funzione è spenta.
             'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
             'funds' => $this->funds->enabled(),
+            // Orario settimanale dei corsi (piano turni, PR 1).
+            'shifts' => $this->features->enabled(Feature::Shifts),
         ]);
     }
 
@@ -632,6 +637,7 @@ final readonly class ActivitiesController
             'first_month' => ['nullable', Rule::in(['share', 'full'])],
             'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
             'fund_value' => ['nullable', 'string', 'max:20'],
+            'schedule' => ['nullable', 'array', 'max:28'],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -652,6 +658,16 @@ final readonly class ActivitiesController
         } catch (ActivityError $e) {
             throw ValidationException::withMessages(['price_lists' => $e->getMessage()]);
         }
+        $weekdays = array_values(array_map('intval', array_filter(is_array($data['weekdays'] ?? null) ? $data['weekdays'] : [], is_numeric(...))));
+        // Orario settimanale dei corsi (piano turni, PR 1): solo con l'interruttore e solo per i corsi; senza, non si tocca.
+        $schedule = [];
+        if ($this->features->enabled(Feature::Shifts) && Input::string($data, 'kind') === ActivityKind::Course->value && is_array($data['schedule'] ?? null)) {
+            try {
+                $schedule = ['schedule' => CourseSchedule::normalize($data['schedule'], $weekdays)];
+            } catch (ActivityError $e) {
+                throw ValidationException::withMessages(['schedule' => $e->getMessage()]);
+            }
+        }
 
         return [
             'name' => trim(Input::string($data, 'name')),
@@ -662,7 +678,8 @@ final readonly class ActivitiesController
             'guest_fee_cents' => self::cents(Input::optionalString($data, 'guest_fee'), true, 'guest_fee'),
             'instructor_person_id' => Input::optionalString($data, 'instructor_person_id'),
             ...($this->funds->enabled() ? self::fundFields($data) : []),
-            'weekdays' => array_values(array_map('intval', array_filter(is_array($data['weekdays'] ?? null) ? $data['weekdays'] : [], is_numeric(...)))),
+            'weekdays' => $weekdays,
+            ...$schedule,
             'starts_on' => Input::optionalString($data, 'starts_on'),
             'ends_on' => Input::optionalString($data, 'ends_on'),
             'location' => Input::optionalString($data, 'location'),

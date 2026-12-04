@@ -225,6 +225,11 @@ return [
         'enabled' => filter_var(env('SAAS_REFUND_ACCRUAL', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Orari e turni di corsi ed eventi (piano del 4/12/2026): spento, prima solo all'associazione di prova.
+    'shifts' => [
+        'enabled' => filter_var(env('SAAS_SHIFTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'person_delete' => [
         'enabled' => filter_var(env('SAAS_PERSON_DELETE', false), FILTER_VALIDATE_BOOLEAN),
     ],
