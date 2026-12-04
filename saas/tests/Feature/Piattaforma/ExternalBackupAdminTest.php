@@ -31,7 +31,7 @@ beforeEach(function (): void {
 it('salva la destinazione cifrata, la porta nella configurazione e scrive nel registro solo le chiavi', function (): void {
     $this->get('/saas/admin/impostazioni/copia-esterna')->assertOk()
         ->assertSee('Copia esterna dei backup')->assertSee('non impostata')->assertSee('mai fatta')
-        ->assertSee('la loro conservazione è a carico dell\'associazione');
+        ->assertSee('la loro conservazione è a carico dell\'associazione', false);
 
     $this->post('/saas/admin/impostazioni/copia-esterna', ['settings' => [
         'external_host' => 'copie.example.test', 'external_port' => '23', 'external_username' => 'u-prova',
