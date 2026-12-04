@@ -39,7 +39,7 @@ asem_ok( 30 === (int) $tu_a['slot_minutes'] && 'single' === $tu_a['slot_mode'], 
 $tu_n  = $tu_acts->add_dates( $tu_ev, array( array( 'type' => 'weekly', 'days' => array( 4 ), 'from' => '10:00', 'to' => '18:00', 'start' => $tu_d1, 'end' => $tu_d2 ) ) );
 $tu_ss = $tu_acts->sessions( $tu_ev );
 asem_ok( $tu_n >= 32 && 0 === $tu_n % 16 && count( $tu_ss ) === $tu_n, 'turni: ogni giovedì diventa 16 turni (' . $tu_n . ' in tutto)' );
-$tu_one = $tu_acts->create( array( 'name' => 'Evento senza turni', 'social_year' => $tu_sy, 'kind' => 'event', 'slot_minutes' => 30 ) );
+$tu_one = $tu_acts->create( array( 'name' => 'Evento senza turni', 'social_year' => $tu_sy, 'kind' => 'event', 'slot_minutes' => 30, 'session' => array( 'session_date' => $tu_d1, 'start_time' => '10:00' ) ) );
 asem_ok( 0 === (int) $tu_acts->get( $tu_one )['slot_minutes'], 'turni: solo per gli eventi ricorrenti' );
 
 $tu_p1 = Plugin::people()->create( array( 'type' => 'ordinary', 'first_name' => 'Tina', 'last_name' => 'Turno', 'email' => 'tina.turno@example.com' ) );
