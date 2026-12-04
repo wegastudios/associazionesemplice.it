@@ -71,7 +71,7 @@ function asem_lb_old_payments(): array {
 			$months = implode( ', ', array_map( function ( $mm ) {
 				return Admin\Ui::month( $mm['month'] );
 			}, $s['summary']['unpaid_months'] ) );
-			$add( $p, $a['name'] . ' · ' . $months, max( 0, -$s['summary']['balance'] ) );
+			$add( $p, $a['name'] . ' · ' . $months . ( $s['summary']['balance'] >= 0 ? ' (coperto dal credito)' : '' ), max( 0, -$s['summary']['balance'] ) );
 		}
 	}
 	return $by;
@@ -132,6 +132,15 @@ try { // un incasso della mensilità di Bruno e un versamento parziale della quo
 	$lb_ledger->record_receipt( array( 'date' => $lb_today, 'account_id' => (int) $lb_cash['id'], 'method' => 'cash', 'person_id' => $lb_c, 'lines' => array( array( 'category_id' => $lb_cat['membership'], 'amount_cents' => 300, 'social_year' => Settings::membership_year()->label() ) ) ) );
 } catch ( \Throwable $lb_x ) {
 	WP_CLI::log( 'nota: incasso di prova non registrato (' . $lb_x->getMessage() . ')' );
+}
+// Lia ha versato il mese dopo e non questo: il mese resta scoperto ma il saldo del corso è in pari → «coperto dal credito», niente «Incassa»
+$lb_next = ( new \DateTimeImmutable( $lb_month . '-01' ) )->modify( '+1 month' )->format( 'Y-m' );
+$lb_l    = 0;
+if ( in_array( $lb_next, $lb_sy->months(), true ) ) {
+	$lb_l  = $lb_mk( 'Lia', true );
+	$lb_cc = $lb_acts->create( array( 'name' => 'Corso coperto', 'social_year' => $lb_sy->label(), 'kind' => 'course', 'monthly_fee_cents' => 2000 ) ); // corso a parte: i conteggi del «Corso a blocchi» restano quelli
+	$lb_acts->enroll( $lb_cc, $lb_l, $lb_month );
+	$lb_ledger->record_receipt( array( 'date' => $lb_today, 'account_id' => (int) $lb_cash['id'], 'method' => 'cash', 'person_id' => $lb_l, 'lines' => array( array( 'category_id' => $lb_cat['activity_fee'], 'amount_cents' => 2000, 'activity_id' => $lb_cc, 'competence_month' => $lb_next ) ) ) );
 }
 $lb_ev1 = $lb_acts->create( array( 'name' => 'Serata a blocchi', 'social_year' => $lb_sy->label(), 'kind' => 'event', 'fee_cents' => 1000, 'session' => array( 'session_date' => $lb_today, 'capacity' => 20 ) ) );
 $lb_ev2 = $lb_acts->create( array( 'name' => 'Ricorrente a blocchi', 'social_year' => $lb_sy->label(), 'kind' => 'recurring', 'fee_cents' => 500 ) );
@@ -249,13 +258,21 @@ foreach ( array( 1, 0 ) as $lb_flag ) {
 	$lb_same = true;
 	foreach ( array_slice( $lb_rows, 0, 12 ) as $lb_r ) {
 		$lb_i = strpos( $lb_html, esc_html( implode( ' + ', $lb_r['what'] ) ), $lb_pos );
-		if ( false === $lb_i || false === strpos( $lb_html, esc_html( Money::format( (int) $lb_r['cents'] ) ), $lb_i ) ) {
+		if ( false === $lb_i || ( (int) $lb_r['cents'] > 0 && false === strpos( $lb_html, esc_html( Money::format( (int) $lb_r['cents'] ) ), $lb_i ) ) ) {
 			$lb_same = false;
 			break;
 		}
 		$lb_pos = $lb_i + 1;
 	}
 	asem_ok( $lb_rows && $lb_same && false !== strpos( $lb_html, 'Pagamenti da incassare (' . count( $lb_rows ) . ')' ), 'bacheca: pagamenti da incassare uguali al calcolo di prima, stessi importi e stesso ordine (quota al saldo ' . ( $lb_flag ? 'accesa' : 'spenta' ) . ', ' . count( $lb_rows ) . ' persone)' );
+	asem_ok( false === strpos( $lb_html, '<strong>' . esc_html( Money::format( 0 ) ) . '</strong>' ), 'bacheca: nessun «Incassa» a 0,00 € (chi è coperto dal credito ha la scritta, senza importo)' );
+	if ( $lb_l ) {
+		$lb_li  = $lb_ref[ $lb_l ] ?? null;
+		$lb_at  = strpos( $lb_html, 'Lia Blocchi</a>' );
+		$lb_seg = false === $lb_at ? '' : substr( $lb_html, $lb_at, (int) strpos( $lb_html . '</li>', '</li>', $lb_at ) - $lb_at );
+		asem_ok( $lb_li && 0 === (int) $lb_li['cents'] && false !== strpos( implode( ' + ', $lb_li['what'] ), 'Corso coperto · ' ) && false !== strpos( implode( ' + ', $lb_li['what'] ), '(coperto dal credito)' )
+			&& ( false === $lb_at || ( false !== strpos( $lb_seg, '(coperto dal credito)' ) && false === strpos( $lb_seg, 'Incassa' ) ) ), 'bacheca: mese scoperto ma saldo del corso in pari → riga «coperto dal credito», senza importo né «Incassa»' );
+	}
 }
 Settings::update( array( 'limits' => $lb_flag0 ) );
 
