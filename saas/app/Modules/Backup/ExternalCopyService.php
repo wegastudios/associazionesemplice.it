@@ -22,7 +22,6 @@ final readonly class ExternalCopyService implements ExternalCopy
         private FilesystemManager $files,
         private DatabaseManager $db,
         private ExternalState $state,
-        private ExternalSync $sync,
     ) {}
 
     public function test(): array
@@ -80,7 +79,7 @@ final readonly class ExternalCopyService implements ExternalCopy
 
     public function problem(): ?string
     {
-        if (! $this->sync->enabled()) {
+        if (! ExternalSync::isEnabled($this->config)) {
             return null;
         }
         $s = $this->state->get();

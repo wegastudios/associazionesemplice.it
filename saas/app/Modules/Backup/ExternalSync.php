@@ -32,9 +32,15 @@ final readonly class ExternalSync
     /** Acceso dal file d'ambiente e attivato dal pannello (dopo la prova e la conferma UE). */
     public function enabled(): bool
     {
-        return $this->config->get('saas.backup.external.enabled') === true
-            && $this->config->get('saas.backup.external.active') === true
-            && is_array($this->config->get('filesystems.disks.backups_external'));
+        return self::isEnabled($this->config);
+    }
+
+    /** Senza costruire nulla (il controllo di salute non deve aprire lo spazio dei backup per saperlo). */
+    public static function isEnabled(Repository $config): bool
+    {
+        return $config->get('saas.backup.external.enabled') === true
+            && $config->get('saas.backup.external.active') === true
+            && is_array($config->get('filesystems.disks.backups_external'));
     }
 
     /**
