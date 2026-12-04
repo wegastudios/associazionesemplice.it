@@ -450,7 +450,7 @@ final readonly class SessionService
         }
         $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $from, $weekday, $start, $end): void {
             foreach ($drop as $s) {
-                SessionBooking::query()->where('session_id', $s->id)->exists() ? $s->forceFill(['cancelled_at' => now()])->save() : $s->delete();
+                $s->forceFill(['cancelled_at' => now()])->save(); // annullato, non cancellato: se torna nell'orario si riattiva
             }
             foreach ($revive as [$s, $slot]) {
                 $s->forceFill(['cancelled_at' => null, 'end_time' => $slot['end']])->save();
