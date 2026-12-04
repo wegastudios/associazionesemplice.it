@@ -44,7 +44,7 @@ Quando cambi il mese dell'anno fiscale compare il riquadro **«Cosa succede alle
 ## Da sapere
 
 - Il mese si sceglie **prima di chiudere il primo anno fiscale**: dopo la prima chiusura resta **bloccato**, anche se poi l'anno viene riaperto.
-- Le **verifiche prima della chiusura** dell'anno fiscale (per esempio i fondi non rimborsati) e il rendiconto per cassa sono funzioni di {piano_contabile} e {piano_fiscale}.
+- Le **verifiche prima della chiusura** dell'anno fiscale (per esempio i rimborsi senza spese documentate) e il rendiconto per cassa e per competenza sono funzioni di {piano_contabile} e {piano_fiscale}.
 MD,
     ],
     [
