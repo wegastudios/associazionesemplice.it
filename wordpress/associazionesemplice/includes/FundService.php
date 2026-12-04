@@ -313,6 +313,49 @@ class FundService {
 		return array( 'per_fund' => $per, 'totals' => FundYears::totals( $per ) );
 	}
 
+	/**
+	 * Fondi per anno fiscale (regola del titolare, 4/12/2026): ogni fondo vive nel suo anno fiscale. Comincia con il «saldo dall'anno prima»,
+	 * che non è in prima nota e non è una spesa del nuovo anno (l'accantonamento è già contato nell'anno in cui si è fatto); a fine anno il
+	 * saldo passa da solo all'anno dopo. Un reincasso o una nuova spesa veri si registrano come movimenti normali.
+	 *
+	 * @return array ['per_fund' => [fund_id => [anno => [opening, accrued, out, closing]]], 'totals' => [anno => [...]]] (centesimi)
+	 */
+	public function annual(): array {
+		$by    = array();
+		$first = null;
+		foreach ( $this->year_entries() as $r ) {
+			$y   = (int) $r['year'];
+			$fid = (int) $r['fund_id'];
+			$k   = 'share' === $r['kind'] ? 'accrued' : 'out';
+			$by[ $fid ][ $y ][ $k ] = ( $by[ $fid ][ $y ][ $k ] ?? 0 ) + (int) $r['cents'];
+			$first = null === $first ? $y : min( $first, $y );
+		}
+		$per = array();
+		$tot = array();
+		if ( null === $first ) {
+			return array( 'per_fund' => $per, 'totals' => $tot );
+		}
+		$last = max( FiscalYears::current(), max( array_map( 'max', array_map( 'array_keys', $by ) ) ) );
+		foreach ( $by as $fid => $years ) {
+			$bal = 0;
+			for ( $y = min( array_keys( $years ) ); $y <= $last; $y++ ) {
+				$acc = (int) ( $years[ $y ]['accrued'] ?? 0 );
+				$out = (int) ( $years[ $y ]['out'] ?? 0 );
+				if ( 0 === $bal && 0 === $acc && 0 === $out ) {
+					continue; // un fondo a zero senza movimenti non compare in quell'anno
+				}
+				$row               = array( 'opening' => $bal, 'accrued' => $acc, 'out' => $out, 'closing' => $bal + $acc - $out );
+				$per[ $fid ][ $y ] = $row;
+				foreach ( $row as $k => $c ) {
+					$tot[ $y ][ $k ] = ( $tot[ $y ][ $k ] ?? 0 ) + $c;
+				}
+				$bal = $row['closing'];
+			}
+		}
+		ksort( $tot );
+		return array( 'per_fund' => $per, 'totals' => $tot );
+	}
+
 	/** Quanto resta da rimborsare degli accantonamenti fatti fino a quell'anno solare (compreso): se è più di zero, quell'anno non si chiude. */
 	public function unsettled_until_year( int $year ): int {
 		$sum = 0;

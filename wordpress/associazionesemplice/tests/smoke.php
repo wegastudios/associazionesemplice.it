@@ -5163,18 +5163,14 @@ try {
 }
 asem_ok( $threw, 'anni solari: si registra solo negli anni creati' );
 
-// fondi e chiusura dell'anno: un anno finito con fondi non rimborsati non si chiude
+// fondi e chiusura dell'anno (regola del titolare, 4/12/2026): i fondi non fermano la chiusura, il saldo passa all'anno dopo
 $fyear_fund = $funds->create( 'Fondo anno', 0 );
 $funds->deposit( $fyear_fund, 4000, $fy_far . '-06-01' );
 $yr = $funds->yearly();
 asem_ok( 4000 === $yr['per_fund'][ $fyear_fund ][ $fy_far ]['unsettled'] && $funds->unsettled_until_year( $fy_far ) >= 4000, 'fondi: per ogni anno solare si vede quanto resta da rimborsare' );
-$threw = false;
-try {
-	\AssociazioneSemplice\FiscalYears::close( $fy_far );
-} catch ( \InvalidArgumentException $e ) {
-	$threw = false !== strpos( $e->getMessage(), 'fondi' );
-}
-asem_ok( $threw && \AssociazioneSemplice\FiscalYears::is_open( $fy_far ), 'anni solari: con fondi non rimborsati l\'anno non si chiude' );
+asem_ok( ! preg_grep( '/fondi/', \AssociazioneSemplice\FiscalYears::blockers( $fy_far ) ), 'anni fiscali: i fondi non rimborsati non fermano più la chiusura' );
+$an = $funds->annual()['per_fund'][ $fyear_fund ] ?? array();
+asem_ok( 0 === ( $an[ $fy_far ]['opening'] ?? -1 ) && 4000 === ( $an[ $fy_far ]['accrued'] ?? 0 ) && 4000 === ( $an[ $fy_far ]['closing'] ?? 0 ) && 4000 === ( $an[ $fy_far + 1 ]['opening'] ?? 0 ) && 0 === ( $an[ $fy_far + 1 ]['accrued'] ?? -1 ) && 4000 === ( $an[ $cy ]['opening'] ?? 0 ), 'fondi annuali: il saldo a fine anno passa all\'anno dopo come saldo dall\'anno prima, senza essere un nuovo accantonamento' );
 $rep_far = Plugin::reports()->period( $fy_far . '-01-01', $fy_far . '-12-31' );
 asem_ok( $rep_far['fund_accrued'] >= 4000 && array() !== array_filter( $rep_far['expenses'], function ( $x ) {
 	return 0 === strpos( $x['name'], 'Accantonamenti' );
@@ -5183,8 +5179,10 @@ $rep_a = Plugin::reports()->period( $cy . '-01-01', $cy . '-12-31' );
 $funds->settle( $fyear_fund, (int) $cash['id'], 'cash', $today );
 $rep_b = Plugin::reports()->period( $cy . '-01-01', $cy . '-12-31' );
 asem_ok( $rep_b['total_expense'] === $rep_a['total_expense'], 'anno solare: pagare il rimborso non conta due volte (' . $rep_a['total_expense'] . ' = ' . $rep_b['total_expense'] . ')' );
+$an = $funds->annual()['per_fund'][ $fyear_fund ] ?? array();
+asem_ok( 4000 === ( $an[ $cy ]['opening'] ?? 0 ) && 4000 === ( $an[ $cy ]['out'] ?? 0 ) && 0 === ( $an[ $cy ]['closing'] ?? -1 ), 'fondi annuali: il rimborso pagato quest\'anno chiude il saldo arrivato dall\'anno prima' );
 \AssociazioneSemplice\FiscalYears::close( $fy_far );
-asem_ok( ! \AssociazioneSemplice\FiscalYears::is_open( $fy_far ), 'anni solari: rimborsato tutto, l\'anno finito si chiude' );
+asem_ok( ! \AssociazioneSemplice\FiscalYears::is_open( $fy_far ), 'anni solari: l\'anno finito si chiude' );
 \AssociazioneSemplice\FiscalYears::reopen( $fy_far, 'prova di riapertura' );
 // l'anno in corso non si chiude e si apre da solo
 $threw = false;
