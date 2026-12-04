@@ -445,7 +445,7 @@ check( 'promemoria: nessun avviso per i rinnovi automatici', ! in_array( 's2', a
 Portale\Emails::save( $db, 'renewed', 'Rinnovato {dominio}', 'Fino al {scadenza} per {dominio} {strano}', true );
 $mails = array();
 $billing->notify( 'renewed', $billing->subscription( $ds['id'] ) );
-check( 'email: modello personalizzato con segnaposto sostituiti', 1 === count( $mails ) && 'Rinnovato dora.it' === $mails[0][1] && false !== strpos( $mails[0][2], 'per dora.it {strano}' ) && false !== strpos( $mails[0][2], 'associazionesemplice.it' ) );
+check( 'email: modello personalizzato con segnaposto sostituiti', 1 === count( $mails ) && 'Rinnovato dora.it' === $mails[0][1] && false !== strpos( $mails[0][2], 'per dora.it' ) && false === strpos( $mails[0][2], '{strano}' ) && false !== strpos( $mails[0][2], 'associazionesemplice.it' ) );
 check( 'email: segnaposto sconosciuti segnalati', array( 'strano' ) === Portale\Emails::unknownVars( 'renewed', 'ciao {strano} {dominio}' ) );
 Portale\Emails::save( $db, 'renewed', 'Rinnovato', 'Testo', false );
 $mails = array();
