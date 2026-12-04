@@ -208,6 +208,11 @@ return [
         'enabled' => filter_var(env('SAAS_FUNDS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Regola dei fondi del plugin (PR 1601): spenta finché il titolare non decide P1-P4; spenta = i fondi come prima.
+    'fund_rule' => [
+        'enabled' => filter_var(env('SAAS_FUND_RULE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // «Elimina persona» = anonimizza, con la conservazione dei certificati medici (dal plugin: PeopleService::delete,
     // Privacy::anonymize, CertificateRetention). Spento: niente pulsante né rotta, niente pulizia notturna né avviso.
     'person_delete' => [

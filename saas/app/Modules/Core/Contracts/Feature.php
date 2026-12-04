@@ -20,6 +20,9 @@ enum Feature: string
     case VolunteerRefunds = 'volunteer_refunds';
     case LedgerAttachments = 'ledger_attachments';
     case FundWatch = 'fund_watch';
+    // Regola dei fondi del plugin (PR 1599 e 1601): rimborso annullato = fondo riaperto, attività annullata = residuo liberato,
+    // rimborsi oltre l'accantonato nel rendiconto, «Porta a zero». Spenta finché il titolare non decide P1-P4.
+    case FundRule = 'fund_rule';
     case PersonDelete = 'person_delete';
     // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService).
     case Budget = 'budget';
@@ -62,6 +65,7 @@ enum Feature: string
             self::VolunteerRefunds => 'Rimborsi spese dei volontari',
             self::LedgerAttachments => 'Allegati della prima nota',
             self::FundWatch => 'Spese ai fondi e quadratura',
+            self::FundRule => 'Fondi: regola dei rimborsi annullati e delle attività annullate',
             self::PersonDelete => 'Elimina persona e conservazione dei certificati',
             self::Budget => 'Bilancio preventivo e report di gestione',
             self::FivePerMille => '5 per mille',
@@ -89,7 +93,7 @@ enum Feature: string
     public function requires(): array
     {
         return match ($this) {
-            self::FundWatch => [self::Funds],
+            self::FundWatch, self::FundRule => [self::Funds],
             self::AiQuestions => [self::AiByok],
             self::EInvoiceArchive => [self::EInvoice],
             default => [],
@@ -111,7 +115,7 @@ enum Feature: string
             self::AiByok, self::AiQuestions => Package::AiByok,
             self::MemberApp => Package::MemberApp,
             self::EInvoiceArchive => Package::EInvoiceArchive,
-            self::Funds, self::VolunteerRefunds, self::Budget => Package::Treasury,
+            self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
             self::DoubleEntry => Package::AdvancedAccounting,
             default => null,
