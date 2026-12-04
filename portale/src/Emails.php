@@ -244,9 +244,18 @@ final class Emails {
 			return false;
 		}
 		$vars += array( 'email' => $to, 'account_url' => rtrim( (string) Config::get( 'base_url' ), '/' ) . '/account', 'supporto_url' => SupportSso::supportUrl() );
-		$subject = trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) );
-		$text = self::render( $t['body'], $vars );
+		$subject = self::noBraces( $event, trim( str_replace( array( "\r", "\n" ), ' ', self::render( $t['subject'], $vars ) ) ) );
+		$text    = self::noBraces( $event, self::render( $t['body'], $vars ) );
 		return Mailer::send( $to, $subject, $text . self::footer( $vars ) . "\n", null, null, self::replyTo(), self::html( $event, $subject, $text, $vars ) );
+	}
+
+	/** Un segnaposto rimasto {così} dopo la sostituzione non deve mai arrivare a un cliente: si scrive nel log e si toglie. */
+	private static function noBraces( string $event, string $s ): string {
+		if ( ! preg_match_all( '/\{[a-z_]+\}/', $s, $m ) ) {
+			return $s;
+		}
+		error_log( '[portale] email ' . $event . ': segnaposto non sostituito ' . implode( ' ', array_unique( $m[0] ) ) );
+		return (string) preg_replace( array( '/\{[a-z_]+\}/', '/[ \t]+([,.;:])/', '/[ \t]{2,}/' ), array( '', '$1', ' ' ), $s );
 	}
 
 	/** Invia il modello com'è adesso (anche se spento) con dati di esempio: serve a vedere l'effetto prima di usarlo. */

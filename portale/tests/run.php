@@ -1038,6 +1038,12 @@ $lyS2 = Portale\EmailLayout::render( 'T', "Ciao,\nuna riga <b>strana</b> & https
 check( 'layout: HTML protetto, elenco, riquadro dati; un solo pulsante (gli altri indirizzi sono link)', false !== strpos( $lyS2, '&lt;b&gt;strana&lt;/b&gt;' ) && false === strpos( $lyS2, '<b>strana' ) && false !== strpos( $lyS2, '<li' ) && false !== strpos( $lyS2, '<strong>Importo:</strong>' ) && 1 === substr_count( $lyS2, 'display:inline-block;padding:14px 28px' ) && false !== strpos( $lyS2, '#b42318' ) );
 $lyM = Mailer::mime( "uno\n.due", '<p>ciao</p>' );
 check( 'posta: multipart/alternative con testo e HTML in base64', 0 === strpos( $lyM['headers'], 'Content-Type: multipart/alternative' ) && false !== strpos( $lyM['body'], base64_encode( "uno\r\n.due" ) ) && false !== strpos( $lyM['body'], base64_encode( '<p>ciao</p>' ) ) && 'Content-Type: text/plain; charset=UTF-8' === Mailer::mime( 'x', null )['headers'] );
+// Nessuna graffa a un cliente: un segnaposto non valorizzato si toglie (e si scrive nel log).
+$lyText = array();
+$lyHtml = array();
+Portale\Emails::send( $mdb, 'saas_welcome', 'ly@esempio.it', array( 'nome' => 'Luca', 'associazione' => 'Prova', 'piano' => 'Medio', 'gestionale_url' => 'x', 'link_password' => 'y' ) );
+$lyAll = implode( ' ', array_keys( $lyText ) ) . ' ' . implode( ' ', $lyText ) . ' ' . implode( ' ', $lyHtml );
+check( 'email: un segnaposto dimenticato (periodo) non arriva mai al cliente come {periodo}', 1 === count( $lyText ) && false === strpos( $lyAll, '{periodo}' ) && 0 === preg_match( '/\{[a-z_]+\}/', $lyAll ) &&false !== strpos( (string) reset( $lyText ), 'Piano: Medio, pagamento.' ) );
 // L'HTML segue il messaggio anche in coda.
 Mailer::$sender = null;
 $lyPrevDb = Mailer::$db;
