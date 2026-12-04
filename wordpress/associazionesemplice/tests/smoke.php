@@ -14786,6 +14786,7 @@ require __DIR__ . '/smoke_cassa_competenza.php'; // rendiconto per competenza e 
 require __DIR__ . '/smoke_cambio_orario.php'; // eventi ricorrenti e corsi: nuovo orario da un giorno in poi
 require __DIR__ . '/smoke_collegamenti.php'; // prima nota ↔ schede di persone ed eventi/corsi
 require __DIR__ . '/smoke_turni_eventi.php'; // eventi ricorrenti a turni: divisione, un turno = una prenotazione, posti per turno, cambio orario, calendario
+require __DIR__ . '/smoke_turni_corsi.php'; // corsi a turni: turno fisso o da prenotare, gruppi, posti, lezioni spostate, cambio orario, richiesta del socio
 require __DIR__ . '/smoke_rimborso_annullato.php'; // rimborso pagato con l'uscita annullata: torna «Approvato, da pagare»
 require __DIR__ . '/smoke_rimborsi_competenza.php'; // rimborsi spese approvati: uscita dell'anno della spesa per competenza, del pagamento per cassa
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum

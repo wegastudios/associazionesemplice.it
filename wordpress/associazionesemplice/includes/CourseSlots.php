@@ -459,7 +459,7 @@ final class CourseSlots {
 		$who  = array();
 		if ( self::FIXED === self::mode( $a ) ) {
 			foreach ( self::fixed_rows( (int) $a['id'], $from ) as $r ) {
-				if ( (int) $r['weekday'] === $day && ! in_array( (string) $r['slot_start'], $keep, true ) ) {
+				if ( (int) $r['weekday'] === $day && ! in_array( (string) $r['slot_start'], $keep, true ) && self::covers_day( $r, $day, $from ) ) {
 					$who[ self::label( $day, (string) $r['slot_start'], self::add_minutes( (string) $r['slot_start'], (int) $a['slot_minutes'] ) ) ][] = self::name( (int) $r['person_id'] );
 				}
 			}
@@ -476,6 +476,13 @@ final class CourseSlots {
 			$out[] = $k . ': ' . implode( ', ', $names );
 		}
 		return $out;
+	}
+
+	/** Il turno fisso vale almeno in un giorno di quella settimana dal giorno $from in poi (un turno chiuso prima del primo giorno utile non conta). */
+	private static function covers_day( array $r, int $day, string $from ): bool {
+		$d = new \DateTimeImmutable( max( $from, (string) $r['from_date'] ) );
+		$d = $d->modify( '+' . ( ( $day - (int) $d->format( 'N' ) + 7 ) % 7 ) . ' days' );
+		return empty( $r['until_date'] ) || $d->format( 'Y-m-d' ) <= (string) $r['until_date'];
 	}
 
 	private static function name( int $person_id ): string {
