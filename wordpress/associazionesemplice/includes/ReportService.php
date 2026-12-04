@@ -17,9 +17,12 @@ class ReportService {
 	/**
 	 * Gestione per cassa pura (opzione dell'ente, 4/12/2026): il rendiconto per competenza coincide con quello per cassa. I fondi continuano a
 	 * dire quanto si deve ai volontari, ma non entrano nel rendiconto.
+	 *
+	 * Perimetro del titolare (4/12/2026): la scelta tra competenza e cassa è della contabilità avanzata (Pro Contabile e oltre). Nella base
+	 * l'unica cosa per competenza sono i fondi, sempre: senza la contabilità avanzata l'opzione non vale.
 	 */
 	public static function cash_only(): bool {
-		return ! empty( Settings::get( 'cash_basis' ) );
+		return ! empty( Settings::get( 'cash_basis' ) ) && Edition::has( 'reports' );
 	}
 
 	/**
