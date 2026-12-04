@@ -139,9 +139,9 @@ final class PollRules
     /**
      * Controlla le scelte fatte e le riduce a numeri senza doppioni.
      *
-     * @param  list<int>  $chosen
-     * @param  list<int>  $validIds
-     * @return list<int>
+     * @param  list<int|string>  $chosen
+     * @param  list<int|string>  $validIds
+     * @return list<int|string>
      *
      * @throws InvalidArgumentException
      */
@@ -170,24 +170,24 @@ final class PollRules
      * Le schede da salvare per un voto PALESE. Nel voto segreto nessuna scheda: restano solo i contatori delle opzioni e
      * l'elenco di chi ha votato, senza legame tra le due cose.
      *
-     * @param  list<int>  $optionIds
-     * @return list<array{poll_id: int, option_id: int, person_id: int}>
+     * @param  list<int|string>  $optionIds
+     * @return list<array{poll_id: int|string, option_id: int|string, person_id: int|string}>
      */
-    public static function ballotRows(int $pollId, bool $secret, int $personId, array $optionIds): array
+    public static function ballotRows(int|string $pollId, bool $secret, int|string $personId, array $optionIds): array
     {
         if ($secret) {
             return [];
         }
 
-        return array_map(static fn (int $oid): array => ['poll_id' => $pollId, 'option_id' => $oid, 'person_id' => $personId], $optionIds);
+        return array_map(static fn (int|string $oid): array => ['poll_id' => $pollId, 'option_id' => $oid, 'person_id' => $personId], $optionIds);
     }
 
     /**
      * Conta le scelte per opzione.
      *
-     * @param  list<int>  $optionIds  tutte le opzioni, nell'ordine di visualizzazione
-     * @param  list<int>  $votes  una voce per ogni scelta registrata (l'opzione scelta)
-     * @return array<int, int> opzione => voti (anche zero)
+     * @param  list<int|string>  $optionIds  tutte le opzioni, nell'ordine di visualizzazione
+     * @param  list<int|string>  $votes  una voce per ogni scelta registrata (l'opzione scelta)
+     * @return array<int|string, int> opzione => voti (anche zero)
      */
     public static function tally(array $optionIds, array $votes): array
     {
@@ -213,8 +213,8 @@ final class PollRules
     /**
      * Le opzioni che hanno preso più voti (più di una se pari). Vuoto se nessuno ha votato.
      *
-     * @param  array<int, int>  $tally
-     * @return list<int>
+     * @param  array<int|string, int>  $tally
+     * @return list<int|string>
      */
     public static function winners(array $tally): array
     {
