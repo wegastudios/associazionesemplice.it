@@ -315,6 +315,8 @@ final readonly class RegistrationCancellation
         $this->connection()->table('app.course_month_dues')->where('activity_id', $a->id)->where('person_id', $personId)->where('month', '>', $last)->delete();
         $e->cancelled_at = now()->toIso8601String();
         $e->save();
+        // Il turno fisso torna libero dal mese dopo l'ultimo frequentato (corsi a turni, PR 5).
+        app(CourseSlotService::class)->release($a->id, $personId, date('Y-m-d', (int) strtotime($last.'-01 12:00:00 UTC +1 month')));
     }
 
     private function onlineOpen(string $activityId, string $personId, ?SessionBooking $booking): bool

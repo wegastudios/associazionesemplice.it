@@ -17,6 +17,7 @@ use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\ActivityRules;
 use App\Modules\Attivita\Rules\CourseSchedule;
+use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\Pricing;
 use App\Modules\Attivita\Rules\RedDays;
@@ -359,11 +360,22 @@ final readonly class ActivityService implements Activities
             throw new ActivityError(implode(' ', $errors));
         }
         // Turni degli eventi con prenotazioni (piano turni, PR 4): solo per le attività con prenotazione delle date.
+        // Corsi a turno fisso (PR 5): la durata, il modo e i posti per turno; ogni fascia dell'orario dura almeno un turno.
         if (array_key_exists('slot_minutes', $data)) {
-            $minutes = is_int($data['slot_minutes']) && ($data['kind'] ?? null) === ActivityKind::Recurring->value ? $data['slot_minutes'] : 0;
+            $kind = $data['kind'] ?? null;
+            $minutes = is_int($data['slot_minutes']) && in_array($kind, [ActivityKind::Recurring->value, ActivityKind::Course->value], true) ? $data['slot_minutes'] : 0;
             $data['slot_minutes'] = $minutes;
             $data['slot_mode'] = $minutes > 0 ? (($data['slot_mode'] ?? null) === 'single' ? 'single' : 'seats') : null;
-            if ($activity->exists && ($minutes !== $activity->slot_minutes || $data['slot_mode'] !== $activity->slot_mode) && $this->bookedFromToday($activity->id)) {
+            $course = $kind === ActivityKind::Course->value;
+            $data['slot_book'] = $course && $minutes > 0 ? CourseSlots::FIXED : null;
+            $data['slot_seats'] = $course && $data['slot_mode'] === 'seats' && is_int($data['slot_seats'] ?? null) ? max(1, min(500, $data['slot_seats'])) : 1;
+            if ($course && $minutes > 0) {
+                CourseSlots::validate(is_array($data['schedule'] ?? null) ? $data['schedule'] : $activity->schedule, $minutes);
+            }
+            if ($activity->exists && $course && ($minutes !== $activity->slot_minutes || $data['slot_book'] !== $activity->slot_book) && app(CourseSlotService::class)->inUse($activity->id)) {
+                throw new ActivityError('Ci sono turni assegnati o prenotati da oggi in poi: per cambiare la durata o il tipo dei turni toglili prima, oppure crea un nuovo corso con «Riproponi».');
+            }
+            if ($activity->exists && ! $course && ($minutes !== $activity->slot_minutes || $data['slot_mode'] !== $activity->slot_mode) && $this->bookedFromToday($activity->id)) {
                 throw new ActivityError('Ci sono turni prenotati da oggi in poi: la durata e il modo dei turni non cambiano più. Per un\'altra organizzazione usa «Riproponi».');
             }
         }
@@ -720,6 +732,23 @@ final readonly class ActivityService implements Activities
         return $enrollment;
     }
 
+    /**
+     * Iscrizione con il turno fisso scelto (corsi a turni, PR 5): il turno vale dal primo giorno del primo mese dovuto (o da
+     * oggi). Tutto o niente: se il turno è occupato l'iscrizione non si fa.
+     */
+    public function enrollWithSlot(string $activityId, string $personId, ?string $startMonth, string $slot, ?string $userId = null): Enrollment
+    {
+        $pick = CourseSlots::parse($slot) ?? throw new ActivityError('Scegli uno dei turni del corso.');
+
+        return $this->connection()->transaction(function () use ($activityId, $personId, $startMonth, $pick, $userId): Enrollment {
+            $e = $this->enroll($activityId, $personId, $startMonth);
+            app(CourseSlotService::class)->assign($this->find($activityId), $e->person_id, $pick[0], $pick[1],
+                CourseSlots::enrollFrom($e->start_month, now('Europe/Rome')->toDateString()), null, null, $userId);
+
+            return $e;
+        });
+    }
+
     /** Chi ha iscritto un altro socio adulto ne paga i mesi fino a $until compreso (dal plugin, set_month_payer). */
     public function setMonthPayer(string $activityId, string $personId, string $payerId, string $until): void
     {
@@ -760,6 +789,8 @@ final readonly class ActivityService implements Activities
         }
         $enrollment->end_month = max($last, $enrollment->start_month);
         $enrollment->save();
+        // Il turno torna libero dal mese dopo l'ultimo dovuto (come il plugin).
+        app(CourseSlotService::class)->release($activity->id, $enrollment->person_id, date('Y-m-d', (int) strtotime($enrollment->end_month.'-01 12:00:00 UTC +1 month')));
         // Chi aveva pagato in anticipo i mesi dopo (per esempio nella moneta interna) va rimborsato.
         Event::dispatch(new EnrollmentClosed($activity->id, $enrollment->person_id, $enrollment->end_month));
     }
@@ -987,6 +1018,17 @@ final readonly class ActivityService implements Activities
             throw new ActivityError('Quella fascia d\'orario finisce prima del giorno scelto.');
         }
         $first = is_string($r['from'] ?? null) ? $r['from'] : ($a->starts_on?->format('Y-m-d') ?? $year['start']);
+        if (CourseSlotService::on($a)) {
+            // Corso a turni: serve la fine, e chi ha un turno fuori dal nuovo orario blocca il cambio (come il plugin, 4/12/2026).
+            if ($end === null || $start === null) {
+                throw new ActivityError('Per un corso a turni indica anche l\'ora di fine del nuovo orario.');
+            }
+            CourseSlots::validate([['start' => $start, 'end' => $end]], $a->slot_minutes);
+            $who = app(CourseSlotService::class)->outside($a, is_numeric($r['day'] ?? null) ? (int) $r['day'] : 0, max($from, $first), $start, $end);
+            if ($who !== []) {
+                throw new ActivityError('Questi turni sono fuori dal nuovo orario e sono assegnati: spostali in un altro turno, poi riprova. '.implode('; ', $who).'.');
+            }
+        }
         $out = [];
         foreach ($rows as $i => $row) {
             if ($i !== $index) {

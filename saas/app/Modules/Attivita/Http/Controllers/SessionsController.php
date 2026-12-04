@@ -10,6 +10,7 @@ use App\Modules\Attivita\Rules\CalendarView;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\ActivityVat;
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\CourseSlotService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\Ledger;
@@ -246,7 +247,7 @@ final readonly class SessionsController
         $withTime = static fn (string $d): string => self::dayLabel($d).(($times[$d] ?? []) === [] ? '' : ', '.implode(' e ', array_map(static fn (array $t): string => $t['start'].($t['end'] === null ? '' : '–'.$t['end']), $times[$d])));
 
         return Inertia::render('Attivita/Presenze', [
-            'activity' => ['id' => $a->id, 'name' => $a->name],
+            'activity' => ['id' => $a->id, 'name' => $a->name, 'slot_course' => CourseSlotService::fixed($a)],
             'month' => $month,
             'monthLabel' => ActivityService::monthLabel($month),
             'previous' => date('Y-m', (int) strtotime($first.' -1 month')),

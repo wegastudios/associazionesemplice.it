@@ -91,6 +91,10 @@ final class ActivityCopy
             'first_month' => $a->first_month,
             'credit_price' => $a->credit_price,
             'red_days' => $a->red_days,
+            // Turni (PR 4 e 5): si copiano le impostazioni, mai i turni assegnati o prenotati.
+            'slot_minutes' => $a->slot_minutes,
+            'slot_mode' => $a->slot_mode,
+            'slot_seats' => $a->slot_seats,
         ];
         if ($a->fund_mode !== null) {
             $data += ['fund_mode' => $a->fund_mode, 'fund_value' => $a->fund_value];

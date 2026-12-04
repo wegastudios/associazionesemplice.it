@@ -11,6 +11,7 @@ use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Rules\CourseSchedule;
+use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
@@ -18,6 +19,7 @@ use App\Modules\Attivita\Services\ActivityCopy;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
+use App\Modules\Attivita\Services\CourseSlotService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -69,6 +71,7 @@ final readonly class ActivitiesController
         private Funds $funds,
         private Features $features,
         private ActivityCopy $copies,
+        private CourseSlotService $slots,
     ) {}
 
     /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
@@ -438,14 +441,46 @@ final readonly class ActivitiesController
         $data = Input::of($request->validate([
             'person_id' => ['required', 'uuid'],
             'start_month' => ['nullable', 'date_format:Y-m'],
+            'slot' => ['nullable', 'string', 'max:8'],
         ]));
+        $slot = $this->features->enabled(Feature::Shifts) ? Input::optionalString($data, 'slot') : null;
+        $user = $request->user()?->getAuthIdentifier();
 
-        return $this->attempt(function () use ($activity, $data): RedirectResponse {
-            $e = $this->activities->enroll($activity, Input::string($data, 'person_id'), Input::optionalString($data, 'start_month'));
+        return $this->attempt(function () use ($activity, $data, $slot, $user): RedirectResponse {
+            $e = $slot !== null && $slot !== ''
+                ? $this->activities->enrollWithSlot($activity, Input::string($data, 'person_id'), Input::optionalString($data, 'start_month'), $slot, is_string($user) ? $user : null)
+                : $this->activities->enroll($activity, Input::string($data, 'person_id'), Input::optionalString($data, 'start_month'));
             $note = $this->trials->note($e->activity_id, $e->person_id);
             $share = $e->trial_from === null ? '' : ' Il primo mese si paga in proporzione: '.$e->trial_left.' su '.$e->trial_total.', dal '.date('d/m/Y', (int) strtotime($e->trial_from)).'.';
 
             return back()->with('status', 'Iscrizione registrata.'.($note === '' ? '' : ' '.$note).$share);
+        });
+    }
+
+    /** Corsi a turno fisso (piano turni, PR 5): il turno di un iscritto dal giorno scelto in poi. */
+    public function assignSlot(Request $request, string $activity, string $person): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+        $data = Input::of($request->validate([
+            'slot' => ['required', 'string', 'max:8'],
+            'from' => ['required', 'date_format:Y-m-d'],
+        ]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return $this->attempt(function () use ($activity, $person, $data, $user): RedirectResponse {
+            $a = $this->activities->find($activity);
+            $pick = CourseSlots::parse(Input::string($data, 'slot')) ?? throw new ActivityError('Scegli uno dei turni del corso.');
+            if (! Enrollment::query()->where('activity_id', $a->id)->where('person_id', $person)->whereNull('end_month')->exists()) {
+                throw new ActivityError('La persona non è tra gli iscritti del corso.');
+            }
+            $from = Input::string($data, 'from');
+            $year = $this->activities->year($a);
+            if ($from > $year['end']) {
+                throw new ActivityError(ActivityService::beyondYear($from, $year));
+            }
+            $this->slots->assign($a, $person, $pick[0], $pick[1], $from, null, null, is_string($user) ? $user : null);
+
+            return back()->with('status', 'Turno assegnato dal '.date('d/m/Y', (int) strtotime($from)).'.');
         });
     }
 
@@ -557,6 +592,7 @@ final readonly class ActivitiesController
                 'schedule_label' => CourseSchedule::label($activity->schedule),
                 'slot_minutes' => $activity->slot_minutes,
                 'slot_mode' => $activity->slot_mode ?? '',
+                'slot_seats' => $activity->slot_seats,
                 'starts_on' => $activity->starts_on?->format('Y-m-d'),
                 'ends_on' => $activity->ends_on?->format('Y-m-d'),
                 'location' => $activity->location,
@@ -643,6 +679,11 @@ final readonly class ActivitiesController
             'shifts' => $this->features->enabled(Feature::Shifts),
             // «Riproponi» (piano turni, PR 2): i valori proposti per la nuova edizione.
             'copy' => $activity !== null && $this->features->enabled(Feature::Shifts) ? $this->copies->proposal($activity) : null,
+            // Corsi a turno fisso (PR 5): i turni da scegliere da oggi, con i posti liberi, e il turno di ogni iscritto.
+            'slots' => $activity !== null && $this->features->enabled(Feature::Shifts) && CourseSlotService::fixed($activity) ? [
+                'options' => $this->slots->options($activity, now('Europe/Rome')->toDateString()),
+                'people' => $this->slots->nextLabels($activity, array_values(array_map(static fn (array $s): string => $s['person_id'], array_filter($status, static fn (array $s): bool => $s['active'])))),
+            ] : null,
         ]);
     }
 
@@ -684,6 +725,7 @@ final readonly class ActivitiesController
             'schedule' => ['nullable', 'array', 'max:28'],
             'slot_minutes' => ['nullable', 'integer', 'between:0,720', 'not_in:1,2,3,4'],
             'slot_mode' => ['nullable', Rule::in(['single', 'seats'])],
+            'slot_seats' => ['nullable', 'integer', 'between:1,500'],
         ]));
         $vatRate = null;
         if (Input::bool($data, 'with_vat', false)) {
@@ -714,10 +756,11 @@ final readonly class ActivitiesController
                 throw ValidationException::withMessages(['schedule' => $e->getMessage()]);
             }
         }
-        // Turni degli eventi con prenotazioni (PR 4): solo con l'interruttore; senza, non si tocca.
-        if ($this->features->enabled(Feature::Shifts) && Input::string($data, 'kind') === ActivityKind::Recurring->value) {
+        // Turni degli eventi con prenotazioni (PR 4) e dei corsi (PR 5): solo con l'interruttore; senza, non si tocca.
+        if ($this->features->enabled(Feature::Shifts) && in_array(Input::string($data, 'kind'), [ActivityKind::Recurring->value, ActivityKind::Course->value], true)) {
             $schedule['slot_minutes'] = is_numeric($data['slot_minutes'] ?? null) ? (int) $data['slot_minutes'] : 0;
             $schedule['slot_mode'] = Input::optionalString($data, 'slot_mode');
+            $schedule['slot_seats'] = is_numeric($data['slot_seats'] ?? null) ? (int) $data['slot_seats'] : 1;
         }
 
         return [

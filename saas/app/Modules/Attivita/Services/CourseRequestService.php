@@ -12,9 +12,12 @@ use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\EnrollmentRequest;
 use App\Modules\Attivita\Rules\CourseSchedule;
+use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\Pricing;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\GroupPeople;
@@ -62,6 +65,8 @@ final readonly class CourseRequestService implements CourseRequests
         private OrgContacts $contacts,
         private RateLimiter $limiter,
         private AuditLog $audit,
+        private CourseSlotService $slots,
+        private Features $features,
     ) {}
 
     public function courses(string $actorId): array
@@ -76,19 +81,22 @@ final readonly class CourseRequestService implements CourseRequests
         $out = [];
         foreach ($this->open($month) as $a) {
             $people = [];
+            // Corsi a turno fisso (PR 5): il turno di chi è già iscritto.
+            $turns = $this->slotsOpen($a) ? $this->slots->nextLabels($a, array_values(array_filter($ids, static fn (string $id): bool => in_array($a->id.':'.$id, $enrolled, true)))) : [];
             foreach ($mine as $p) {
                 $key = $a->id.':'.$p['id'];
                 $people[] = ['id' => $p['id'], 'name' => $p['id'] === $actorId ? 'Io' : $p['name'], 'me' => $p['id'] === $actorId,
-                    'state' => in_array($key, $enrolled, true) ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null)];
+                    'state' => in_array($key, $enrolled, true) ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null), 'slot' => $turns[$p['id']] ?? null];
             }
             $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true), 'lessons_text' => $this->lessonsText($a), 'schedule' => CourseSchedule::label($a->schedule) ?: null,
+                'slots' => $this->slotsOpen($a) ? $this->slots->options($a, CourseSlots::enrollFrom($month, now('Europe/Rome')->toDateString())) : null,
                 'share' => TrialService::shares($a), 'people' => $people];
         }
 
         return $out;
     }
 
-    public function request(string $activityId, string $actorId, array $sel, string $ip): int
+    public function request(string $activityId, string $actorId, array $sel, string $ip, ?string $slot = null): int
     {
         $n = ($sel['me'] ? 1 : 0) + count($sel['people']) + count($sel['new_guests']) + count($sel['others']);
         if ($n < 1) {
@@ -111,6 +119,16 @@ final readonly class CourseRequestService implements CourseRequests
         }
         if (($sel['new_guests'] !== [] || $sel['others'] !== []) && ! $this->members->isActive($actorId)) {
             throw new ActivityError('La tua tessera non è valida: non puoi iscrivere altre persone. Rinnova la quota in segreteria o dalla tua area soci.');
+        }
+        // Corso a turno fisso (PR 5): il turno chiesto, libero per tutte le persone chieste insieme. Vuoto = sceglie la segreteria.
+        $pick = $this->slotsOpen($activity) ? CourseSlots::parse($slot) : null;
+        $slot = null;
+        if ($pick !== null) {
+            $left = $this->slots->fixedLeft($activity, $pick[0], $pick[1], CourseSlots::enrollFrom(self::month(), now('Europe/Rome')->toDateString()));
+            if ($left < 1 || (CourseSlotService::seats($activity) > 1 && $left < $n)) {
+                throw new ActivityError('Il turno scelto non ha più posto: scegline un altro.');
+            }
+            $slot = $pick[0].'|'.$pick[1];
         }
 
         $allowed = $this->ownPeople($actorId);
@@ -161,14 +179,14 @@ final readonly class CourseRequestService implements CourseRequests
 
         $group = $n > 1 ? bin2hex(random_bytes(8)) : null;
         try {
-            $count = $this->connection()->transaction(function () use ($activity, $actorId, $sel, $own, $others, $group): int {
+            $count = $this->connection()->transaction(function () use ($activity, $actorId, $sel, $own, $others, $group, $slot): int {
                 $ids = $own;
                 foreach ($sel['new_guests'] as $g) {
                     $ids[] = $this->groupPeople->createGuest($actorId, $g['first'], $g['last'], $g['phone'], $g['email'] !== '' ? $g['email'] : null);
                 }
                 foreach ([...$ids, ...$others] as $pid) {
                     EnrollmentRequest::query()->create(['activity_id' => $activity->id, 'person_id' => $pid, 'booked_by' => $pid !== $actorId ? $actorId : null,
-                        'group_key' => $group, 'status' => 'waiting']);
+                        'group_key' => $group, 'status' => 'waiting', 'slot' => $slot]);
                     $this->audit->record('enrollment_request.created', 'app.activities', $activity->id, ['person_id' => $pid] + ($pid !== $actorId ? ['booked_by' => $actorId] : []));
                 }
 
@@ -217,16 +235,27 @@ final readonly class CourseRequestService implements CourseRequests
     /** La segreteria approva: iscrizione dal mese in corso; per un altro socio adulto il primo mese lo paga chi l'ha iscritto. */
     public function approve(string $activityId, string $requestId, ?string $userId): string
     {
-        $r = $this->connection()->transaction(function () use ($activityId, $requestId, $userId): EnrollmentRequest {
+        $slotNote = '';
+        $r = $this->connection()->transaction(function () use ($activityId, $requestId, $userId, &$slotNote): EnrollmentRequest {
             $r = EnrollmentRequest::query()->where('activity_id', $activityId)->whereKey($requestId)->lockForUpdate()->first();
             if ($r === null || $r->status !== 'waiting') {
                 throw new ActivityError('Richiesta non trovata o già gestita.');
             }
             $month = self::month();
             try {
-                $this->activities->enroll($r->activity_id, $r->person_id, $month);
+                $e = $this->activities->enroll($r->activity_id, $r->person_id, $month);
             } catch (ActivityError $e) {
                 throw new ActivityError('Non è stato possibile iscrivere: '.$e->getMessage(), 0, $e);
+            }
+            // Il turno fisso chiesto si assegna se è ancora libero; altrimenti si sceglie dalla scheda del corso.
+            $pick = CourseSlots::parse($r->slot);
+            if ($pick !== null) {
+                try {
+                    $this->slots->assign($this->activities->find($r->activity_id), $r->person_id, $pick[0], $pick[1],
+                        CourseSlots::enrollFrom($e->start_month, now('Europe/Rome')->toDateString()), $r->group_key, $r->booked_by, $userId);
+                } catch (ActivityError) {
+                    $slotNote = ' Il turno chiesto non è più libero: assegnalo dalla scheda del corso.';
+                }
             }
             if ($this->otherAdult($r)) {
                 $this->activities->setMonthPayer($r->activity_id, $r->person_id, (string) $r->booked_by, $month);
@@ -239,7 +268,13 @@ final readonly class CourseRequestService implements CourseRequests
         $other = $this->otherAdult($r);
         $this->approvedMails($r, $other);
 
-        return $other ? 'Richiesta approvata: il socio è iscritto al corso; il primo mese lo paga chi l\'ha iscritto.' : 'Richiesta approvata: la persona è iscritta al corso.';
+        return ($other ? 'Richiesta approvata: il socio è iscritto al corso; il primo mese lo paga chi l\'ha iscritto.' : 'Richiesta approvata: la persona è iscritta al corso.').$slotNote;
+    }
+
+    /** Il corso a turno fisso accetta il turno nella richiesta (con l'interruttore acceso). */
+    private function slotsOpen(Activity $a): bool
+    {
+        return CourseSlotService::fixed($a) && $this->features->enabled(Feature::Shifts);
     }
 
     /** «Approva tutte»: le richieste ancora in attesa inviate insieme. */
