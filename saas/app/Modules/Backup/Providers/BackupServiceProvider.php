@@ -7,6 +7,7 @@ namespace App\Modules\Backup\Providers;
 use App\Modules\Backup\BackupConfig;
 use App\Modules\Backup\Backups;
 use App\Modules\Backup\Console\BackupDumpCommand;
+use App\Modules\Backup\Console\BackupExternalCommand;
 use App\Modules\Backup\Console\BackupPruneCommand;
 use App\Modules\Backup\Console\BackupRestoreTestCommand;
 use App\Modules\Backup\Contracts\BackupCompression;
@@ -41,12 +42,14 @@ final class BackupServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([BackupDumpCommand::class, BackupRestoreTestCommand::class, BackupPruneCommand::class]);
+        $this->commands([BackupDumpCommand::class, BackupRestoreTestCommand::class, BackupPruneCommand::class, BackupExternalCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             if ($this->app->environment(['production', 'staging'])) {
                 $schedule->command('saas:backup:dump')->hourlyAt(7)->withoutOverlapping(50);
                 $schedule->command('saas:backup:prune')->dailyAt('05:11');
+                // Copia esterna (4/12/2026): dopo i dump; il comando non fa nulla finché non è accesa e attivata.
+                $schedule->command('saas:backup:external')->hourlyAt(37)->withoutOverlapping(55);
             }
             if ($this->app->environment('staging') && $this->app->make(BackupConfig::class)->hasKeyPair()) {
                 $schedule->command('saas:backup:restore-test')->weeklyOn(1, '06:17')->withoutOverlapping();

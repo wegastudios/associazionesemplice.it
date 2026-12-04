@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Backup;
 
 use App\Modules\Backup\Contracts\ExternalCopy;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Filesystem\FilesystemManager;
@@ -20,6 +21,8 @@ final readonly class ExternalCopyService implements ExternalCopy
         private Repository $config,
         private FilesystemManager $files,
         private DatabaseManager $db,
+        private ExternalState $state,
+        private ExternalSync $sync,
     ) {}
 
     public function test(): array
@@ -71,7 +74,24 @@ final readonly class ExternalCopyService implements ExternalCopy
             // Si attiva solo dopo una prova riuscita fatta dopo l'ultima modifica della destinazione.
             'can_activate' => $configured && $lastTest !== null && $lastTest['ok']
                 && ($lastChange === null || strtotime($lastTest['at']) >= strtotime($lastChange)),
+            'sync' => $this->state->get(),
         ];
+    }
+
+    public function problem(): ?string
+    {
+        if (! $this->sync->enabled()) {
+            return null;
+        }
+        $s = $this->state->get();
+        if ($s['error_since'] !== null) {
+            return "invio non riuscito dal {$s['error_since']}: ".($s['reason'] ?? 'motivo non indicato');
+        }
+        if ($s['ok_at'] === null || CarbonImmutable::parse($s['ok_at'])->lt(CarbonImmutable::now()->subHours(3))) {
+            return 'nessun invio riuscito nelle ultime 3 ore';
+        }
+
+        return null;
     }
 
     /** Una riga, corta, senza a capo: il messaggio della libreria può essere lungo. */
