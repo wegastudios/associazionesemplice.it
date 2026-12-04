@@ -110,7 +110,7 @@ it('non tocca le associazioni senza abbonamento dal portale', function (): void 
 });
 
 it('per la Fattura elettronica l\'avviso chiede di scaricare l\'esportazione completa per la conservazione di legge', function (): void {
-    $mail = (new App\Modules\Portale\Notifications\AddOnDataNotice('Anna', 'Polisportiva Alfa', 'einvoice', '04/12/2027'))->toMail(new stdClass);
+    $mail = (new AddOnDataNotice('Anna', 'Polisportiva Alfa', 'einvoice', '04/12/2027'))->toMail(new stdClass);
     $text = implode("\n", $mail->introLines);
 
     expect($mail->subject)->toBe('Associazione Semplice · I dati della fattura elettronica si cancellano il 04/12/2027')
@@ -120,7 +120,7 @@ it('per la Fattura elettronica l\'avviso chiede di scaricare l\'esportazione com
         ->and($text)->toContain('Gestionale → Esportazione completa')
         ->and($text)->toContain('Archivio di legge');
 
-    $other = (new App\Modules\Portale\Notifications\AddOnDataNotice('', 'Polisportiva Alfa', 'site', '04/12/2027'))->toMail(new stdClass);
+    $other = (new AddOnDataNotice('', 'Polisportiva Alfa', 'site', '04/12/2027'))->toMail(new stdClass);
     expect($other->subject)->toBe('Associazione Semplice · I dati di «Sito» si cancellano il 04/12/2027')
         ->and($other->greeting)->toBe('Ciao,');
 });
