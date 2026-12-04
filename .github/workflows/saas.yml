@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Controlli senza i test: stile, dipendenze, frontend, rotte, configurazione, PHPStan.
   check:
     name: SaaS (PHP 8.3, PostgreSQL 16)
     runs-on: ubuntu-24.04
@@ -134,5 +135,78 @@ jobs:
       - name: PHPStan
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
-      - name: Test
-        run: vendor/bin/pest --colors=always
+  # Test in tre parti parallele (4/12/2026): in un solo lavoro avevano raggiunto il limite dei 20 minuti. Ogni parte ha il
+  # suo PostgreSQL e prepara da sé dipendenze, frontend e database di prova; Pest divide i file con --shard.
+  test:
+    name: Test ${{ matrix.shard }}/3 (PHP 8.3, PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: saas
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres-ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql, pgsql, sodium, intl, mbstring, redis
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('saas/composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Come il pacchetto del server (H21), anche per i test.
+      - name: Autoloader solo mappa
+        run: composer dump-autoload --classmap-authoritative --no-interaction
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: saas/package-lock.json
+
+      - name: Frontend (Vite)
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Ruoli e database di prova
+        run: scripts/db-locale.sh
+
+      - name: Ambiente
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      - name: Test (parte ${{ matrix.shard }} di 3)
+        run: vendor/bin/pest --colors=always --shard=${{ matrix.shard }}/3
