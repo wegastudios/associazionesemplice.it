@@ -23,7 +23,7 @@ $v      = (string) @filemtime( __DIR__ . '/../public/assets/portale.css' );
 <meta name="theme-color" content="#1f218c">
 <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=<?php echo e( $v ); ?>"><link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png?v=<?php echo e( $v ); ?>"><link rel="alternate icon" href="/assets/brand/favicon.ico?v=<?php echo e( $v ); ?>"><link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v=<?php echo e( $v ); ?>">
 <link rel="stylesheet" href="/assets/portale.css?v=<?php echo e( $v ); ?>">
-<?php echo \Portale\Tracking::slot( 'head' ); ?></head>
+<?php echo \Portale\Analytics::script( $path ), \Portale\Tracking::slot( 'head' ); ?></head>
 <body<?php echo $bar ? ' class="has-bar"' : ''; ?>>
 <a class="skip" href="#main">Vai al contenuto</a>
 <?php if ( \Portale\Maintenance::on() && \Portale\Maintenance::bypass() ) : ?><div role="status" style="background:#efca5c;color:#1f218c;text-align:center;padding:.5rem 1rem;font-weight:700">Manutenzione attiva: i visitatori vedono la pagina di manutenzione. Si spegne da «Impostazioni del portale».</div><?php endif; ?>
