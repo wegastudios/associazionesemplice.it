@@ -92,6 +92,8 @@ final class Actions {
 			'asem_stop_renewal'       => 'stop_renewal',
 			'asem_add_session'        => 'add_session',
 			'asem_update_session'     => 'update_session',
+			'asem_change_sessions_time' => 'change_sessions_time',
+			'asem_change_course_time' => 'change_course_time',
 			'asem_generate_sessions'  => 'generate_sessions',
 			'asem_add_dates'          => 'add_dates',
 			'asem_cancel_session'     => 'cancel_session',
@@ -893,6 +895,28 @@ final class Actions {
 	private static function update_session( array $p ): array {
 		Plugin::activities()->update_session( (int) $p['session_id'], self::session_fields( $p ) );
 		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Data aggiornata.' );
+	}
+
+	/** Evento ricorrente: nuovo orario delle date da un giorno in poi; i prenotati restano e si elencano, da avvisare. */
+	private static function change_sessions_time( array $p ): array {
+		$aid = (int) $p['activity_id'];
+		$res = Plugin::activities()->change_sessions_time( $aid, (string) ( $p['from'] ?? '' ), (int) ( $p['weekday'] ?? 0 ), (string) ( $p['only_start'] ?? '' ), (string) ( $p['start_time'] ?? '' ), (string) ( $p['end_time'] ?? '' ) );
+		$msg = $res['changed'] . ( 1 === $res['changed'] ? ' data con il nuovo orario.' : ' date con il nuovo orario.' );
+		if ( $res['booked'] ) {
+			$list = array();
+			foreach ( $res['booked'] as $b ) {
+				$list[] = gmdate( 'd/m', strtotime( $b['session_date'] ) ) . ' (prima alle ' . $b['start_time'] . '): ' . implode( ', ', $b['names'] );
+			}
+			$msg .= ' ' . \AssociazioneSemplice\Texts::t( 'Le prenotazioni restano: avvisa del nuovo orario' ) . ' — ' . implode( '; ', $list ) . '.';
+		}
+		return array( Ui::url( 'asem-activity', array( 'id' => $aid ) ), $msg );
+	}
+
+	/** Corso: nuovo orario di una lezione settimanale da un giorno in poi. */
+	private static function change_course_time( array $p ): array {
+		$aid = (int) $p['activity_id'];
+		Plugin::activities()->change_course_time( $aid, (int) ( $p['slot'] ?? -1 ), (string) ( $p['from'] ?? '' ), (string) ( $p['start_time'] ?? '' ), (string) ( $p['end_time'] ?? '' ) );
+		return array( Ui::url( 'asem-activity', array( 'id' => $aid ) ), 'Nuovo orario salvato: vale dal ' . gmdate( 'd/m/Y', strtotime( (string) $p['from'] ) ) . ', prima resta quello di prima.' );
 	}
 
 	private static function generate_sessions( array $p ): array {

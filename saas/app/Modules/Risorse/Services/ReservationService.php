@@ -23,6 +23,7 @@ use App\Modules\Risorse\Models\Reservation;
 use App\Modules\Risorse\Models\Resource;
 use App\Modules\Risorse\Rules\ResourceRules;
 use App\Modules\Soci\Contracts\Members;
+use App\Modules\Soci\Contracts\Suspensions;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -83,6 +84,9 @@ final readonly class ReservationService
         $holder = $personId === null ? self::filled($in['holder_name'] ?? null) : null;
         if ($personId === null && $holder === null) {
             throw new ResourceError('Scegli la persona dall\'anagrafica o scrivi il nome di chi prenota.');
+        }
+        if ($personId !== null && app(Suspensions::class)->isSuspended($personId)) {
+            throw new ResourceError('Il socio è sospeso: va riattivato dalla sua scheda prima di prenotare.');
         }
         $date = (string) ($in['date'] ?? '');
         $units = (int) ($in['units'] ?? 1);

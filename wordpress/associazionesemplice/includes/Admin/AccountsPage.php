@@ -77,6 +77,20 @@ final class AccountsPage {
 		echo '</tbody></table></details>';
 	}
 
+	/** @var array|null fondi per anno fiscale, letti una volta per pagina */
+	private static $annual = null;
+
+	/** Il fondo nell'anno fiscale in corso (saldo dall'anno prima, accantonato, uscito), oppure null. */
+	private static function fund_year( int $fund_id ): ?array {
+		if ( ! method_exists( Plugin::funds(), 'annual' ) ) {
+			return null;
+		}
+		if ( null === self::$annual ) {
+			self::$annual = Plugin::funds()->annual()['per_fund'];
+		}
+		return self::$annual[ $fund_id ][ \AssociazioneSemplice\FiscalYears::current() ] ?? null;
+	}
+
 	private static function fund_card( array $f, string $back, string $today ): void {
 		$accounts = array();
 		foreach ( Plugin::ledger()->accounts() as $a ) {
@@ -85,6 +99,10 @@ final class AccountsPage {
 		$coins = (int) ( $f['coins'] ?? 0 );
 		$coin  = \AssociazioneSemplice\CoinName::class;
 		echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . '</h2><p class="asem-big">' . Ui::money( $f['balance'] ) . ( $coins ? ' <span class="description">· ' . esc_html( $coin::n( $coins ) ) . '</span>' : '' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		$yr = self::fund_year( (int) $f['id'] );
+		if ( $yr && 0 !== $yr['opening'] ) { // il fondo vive nel suo anno fiscale: si vede il saldo arrivato dall'anno prima (regola del titolare, 4/12/2026)
+			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Saldo dall\'anno prima {saldo}, accantonato nell\'anno {acc}, rimborsato o liberato nell\'anno {out}.', array( 'saldo' => \AssociazioneSemplice\Money::format( $yr['opening'] ), 'acc' => \AssociazioneSemplice\Money::format( $yr['accrued'] ), 'out' => \AssociazioneSemplice\Money::format( $yr['out'] ) ) ) ) . '</p>';
+		}
 		if ( $coins ) {
 			echo '<p class="description">' . esc_html( 'Quota dei mesi di corso pagati in ' . $coin::plural() . ': non è denaro e non entra nei saldi dei conti né nel rendiconto. Convertila in euro per liquidarla, oppure accreditala al volontario socio.' ) . '</p>';
 			echo '<details><summary>' . esc_html( 'Converti ' . $coin::plural() . ' in euro' ) . '</summary><p class="description">Scrivi quanto vale in euro la quota da convertire: entra nel fondo e si liquida come sempre. Restano scritti i due movimenti.</p>';

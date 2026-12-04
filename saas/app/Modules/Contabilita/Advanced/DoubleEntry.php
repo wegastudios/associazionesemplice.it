@@ -370,9 +370,12 @@ final readonly class DoubleEntry
             $lines = [];
             if ($income) {
                 $lines[] = ['code' => $fin, 'debit' => $gross, 'credit' => 0, 'detail' => $account];
-                $toCredit = min($net, $duesPaid[$s('id')] ?? 0);
-                if ($toCredit > 0) {
-                    $lines[] = ['code' => ChartRules::MEMBER_RECEIVABLE, 'debit' => 0, 'credit' => $toCredit, 'detail' => 'Quota già tra i crediti'];
+                $due = $duesPaid[$s('id')] ?? null;
+                $toCredit = $due === null ? 0 : min($net, $due['cents']);
+                if ($due !== null && $toCredit > 0) {
+                    // Il credito della quota; se era già chiuso come perdita (socio sospeso), una sopravvenienza attiva.
+                    $lines[] = ['code' => $due['code'], 'debit' => 0, 'credit' => $toCredit,
+                        'detail' => $due['code'] === ChartRules::MEMBER_RECEIVABLE ? 'Quota già tra i crediti' : 'Quota pagata dopo la sospensione'];
                 }
                 if ($net - $toCredit > 0) {
                     $lines[] = ['code' => $code, 'debit' => 0, 'credit' => $net - $toCredit, 'detail' => ''];

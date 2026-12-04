@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Anni solari della contabilità: si creano, si chiudono e si riaprono a mano.
- * Si può incassare, spendere e girare denaro solo in un anno solare aperto. Un anno non si chiude finché ha fondi accantonati non rimborsati.
+ * Si può incassare, spendere e girare denaro solo in un anno solare aperto. I fondi non fermano la chiusura: il saldo passa all'anno dopo (4/12/2026).
  */
 final class FiscalYears {
 
@@ -319,10 +319,7 @@ final class FiscalYears {
 		if ( $year >= self::current() ) {
 			$out[] = 'l\'anno ' . ( $year === self::current() ? 'è ancora in corso' : 'non è ancora iniziato' ) . ' (si chiude dopo la sua fine)';
 		}
-		$funds = Plugin::funds()->unsettled_until_year( $year );
-		if ( $funds > 0 ) {
-			$out[] = 'ci sono fondi accantonati non ancora rimborsati (' . Money::format( $funds ) . '): rimborsali o libera le somme prima di chiudere l\'anno';
-		}
+		// I fondi non fermano più la chiusura (regola del titolare, 4/12/2026): il saldo a fine anno passa da solo all'anno dopo come «saldo dall'anno prima»
 		return function_exists( 'apply_filters' ) ? (array) apply_filters( 'asem_year_close_blockers', $out, $year ) : $out; // un'estensione aggiunge i suoi motivi
 	}
 

@@ -465,6 +465,19 @@ final class ActivitiesPage {
 		if ( ! $next ) {
 			echo '<p class="description">Nessuna lezione nei prossimi 60 giorni.</p>';
 		}
+		$weekly = ActivityService::slots( $activity );
+		if ( $weekly ) {
+			$opts = array();
+			foreach ( $weekly as $i => $w ) {
+				$opts[ $i ] = \AssociazioneSemplice\Schedule::DAYS[ (int) $w['day'] ] . ( $w['start'] ? ' ' . $w['start'] . ( $w['end'] ? '–' . $w['end'] : '' ) : '' ) . ( $w['from'] ? ' dal ' . Ui::date( (string) $w['from'] ) : '' ) . ( $w['until'] ? ' al ' . Ui::date( (string) $w['until'] ) : '' );
+			}
+			echo '<details><summary>Cambia orario da un giorno in poi</summary><p class="description">Per esempio «da gennaio dalle 12:30 alle 18»: fino al giorno prima resta l\'orario di adesso, dal giorno scelto vale il nuovo. Lezioni spostate o annullate a mano restano come sono; iscrizioni e contributi non cambiano.</p>';
+			Ui::form_open( 'asem_change_course_time', $back );
+			echo wp_kses( Ui::hidden( 'activity_id', $id ) . '<p>Lezione <select name="slot">' . Ui::options( $opts, 0 ) . '</select> dal <input type="date" name="from" value="' . esc_attr( $today ) . '" required></p>'
+				. '<p>Nuovo orario: dalle <input type="time" name="start_time" required> alle <input type="time" name="end_time"> <button class="button">Cambia orario</button></p>', Html::allowed() );
+			Ui::form_close();
+			echo '</details>';
+		}
 		foreach ( $next as $o ) {
 			Ui::form_open( 'asem_lesson_exception', $back, false, 'asem-inline' );
 			echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'date', $o['date'] ), Html::allowed() );
@@ -804,7 +817,7 @@ final class ActivitiesPage {
 
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo · anno delle attività ' . esc_html( $activity['social_year'] ) . '</h2><table class="asem-kv">'
 			. '<tr><td>Dovuto finora</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassato</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table>' . self::to_collect_details( self::course_debtors( $statuses ), 'Mesi' ) . '</div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $to_collect ) . '</strong></td></tr></table>' . self::to_collect_details( self::course_debtors( $statuses ), 'Mesi' ) . self::ledger_link( (int) $activity['id'] ) . '</div>', Html::allowed() );
 
 		$enrolled_ids = array();
 		foreach ( $statuses as $s ) {
@@ -1034,7 +1047,12 @@ final class ActivitiesPage {
 		echo wp_kses( '<div class="asem-card"><h2>Riepilogo</h2><table class="asem-kv">'
 			. '<tr><td>Date</td><td>' . count( $sessions ) . '</td></tr><tr><td>Partecipanti (persone distinte)</td><td>' . (int) Plugin::activities()->active_participants( $id ) . '</td></tr>'
 			. '<tr><td>Contributi dovuti dalle prenotazioni</td><td>' . Ui::money( $due ) . '</td></tr><tr><td>Incassati</td><td>' . Ui::money( $paid ) . '</td></tr>'
-			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table>' . self::to_collect_details( $debtors, 'Date' ) . '</div>', Html::allowed() );
+			. '<tr><td><strong>Ancora da incassare</strong></td><td><strong>' . Ui::money( $due - $paid ) . '</strong></td></tr></table>' . self::to_collect_details( $debtors, 'Date' ) . self::ledger_link( $id ) . '</div>', Html::allowed() );
+	}
+
+	/** Collegamento ai movimenti dell'attività in prima nota (tutti gli anni), se chi guarda la può aprire. */
+	private static function ledger_link( int $activity_id ): string {
+		return LedgerPage::reachable() ? '<p><a href="' . esc_url( LedgerPage::url_for( array( 'activity' => $activity_id ) ) ) . '">Movimenti in prima nota</a></p>' : '';
 	}
 
 	/**
@@ -1116,6 +1134,15 @@ final class ActivitiesPage {
 			echo '<p>Luogo <input type="text" name="location"> posti <input type="number" min="1" name="capacity" class="small-text"> <span class="description">(per le date che aggiungi; posti vuoti = nessun limite)</span></p>'
 				. '<p><button class="button button-primary">Aggiungi le date</button> <span class="description">Le date già presenti non vengono duplicate (massimo 400 alla volta).</span></p>';
 			Ui::form_close();
+			if ( $upcoming ) {
+				echo '<h3>Cambia orario da un giorno in poi</h3><p class="description">Per esempio «da gennaio dalle 12:30 alle 18»: cambia l\'orario di tutte le date dal giorno scelto in poi, anche solo di un giorno della settimana. Chi è già prenotato resta prenotato: alla fine vedi l\'elenco delle persone da avvisare.</p>';
+				Ui::form_open( 'asem_change_sessions_time', $back );
+				echo wp_kses( Ui::hidden( 'activity_id', $id ) . '<p>Dal <input type="date" name="from" value="' . esc_attr( current_time( 'Y-m-d' ) ) . '" required> '
+					. '<select name="weekday">' . Ui::options( array( 0 => 'tutti i giorni' ) + \AssociazioneSemplice\Schedule::DAYS, 0 ) . '</select> '
+					. 'solo le date delle ore <input type="time" name="only_start"> <span class="description">(facoltativo)</span></p>'
+					. '<p>Nuovo orario: dalle <input type="time" name="start_time" required> alle <input type="time" name="end_time"> <button class="button">Cambia orario</button></p>', Html::allowed() );
+				Ui::form_close();
+			}
 			echo '</div>';
 		}
 	}

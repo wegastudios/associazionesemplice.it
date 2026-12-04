@@ -27,6 +27,7 @@ use App\Modules\Risorse\Contracts\ResourceBookings;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\People;
+use App\Modules\Soci\Contracts\Suspensions;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -307,6 +308,9 @@ final readonly class SessionService
     public function book(string $sessionId, string $personId, ?string $priceList = null, bool $usePackage = false, ?string $userId = null, ?string $bookedBy = null): SessionBooking
     {
         $bookedBy = $bookedBy === $personId ? null : $bookedBy;
+        if (app(Suspensions::class)->isSuspended($personId)) {
+            throw new ActivityError('Il socio è sospeso: va riattivato dalla sua scheda prima di prenotarlo.');
+        }
 
         return $this->connection()->transaction(function () use ($sessionId, $personId, $priceList, $usePackage, $userId, $bookedBy): SessionBooking {
             // La data bloccata finché la transazione non finisce: due prenotazioni insieme non superano i posti.
