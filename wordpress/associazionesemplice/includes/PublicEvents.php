@@ -1052,7 +1052,7 @@ final class PublicEvents {
 		$nav   = $filters ? self::list_nav( $cat, $start ) : '';
 		$limit = max( 1, min( 100, (int) ( $atts['limite'] ?? 30 ) ) );
 		$posts = self::posts_by_activity( $cat );
-		$rows  = self::trim_recurring( self::rows( $posts, $start . '-01', $end . '-31' ), Db::today() );
+		$rows  = self::upcoming_first( self::trim_recurring( self::rows( $posts, $start . '-01', $end . '-31' ), Db::today() ), Db::today() );
 		$rows  = array_slice( $rows, 0, $limit );
 		if ( ! $rows ) {
 			return Frontend\Views::shell( $bar . $nav . '<p class="asemf-muted">' . esc_html( $empty ) . '</p>', 'asemf-events' );
@@ -1078,6 +1078,34 @@ final class PublicEvents {
 			$html .= self::card( $posts[ $aid ], $a, $s, $ts, $btn );
 		}
 		return Frontend\Views::shell( $bar . $nav . $html . '</ul>', 'asemf-events' );
+	}
+
+	/**
+	 * Mese in corso: prima gli eventi ancora da tenere (anche quelli in corso), poi quelli già finiti, ognuno nel suo ordine di data.
+	 * Gli altri mesi restano in ordine di data (richiesta del titolare, 4/12/2026).
+	 *
+	 * @param array[] $rows righe già in ordine di data
+	 * @return array[]
+	 */
+	public static function upcoming_first( array $rows, string $today ): array {
+		$month = substr( $today, 0, 7 );
+		$out   = array();
+		$past  = array();
+		foreach ( $rows as $s ) {
+			if ( substr( (string) $s['session_date'], 0, 7 ) !== $month ) {
+				if ( $past && (string) $s['session_date'] > $month ) { // finito il mese in corso: prima di passare al mese dopo, i suoi eventi già tenuti
+					array_push( $out, ...$past );
+					$past = array();
+				}
+				$out[] = $s;
+			} elseif ( ActivityService::last_day( $s ) < $today ) {
+				$past[] = $s;
+			} else {
+				$out[] = $s;
+			}
+		}
+		array_push( $out, ...$past );
+		return $out;
 	}
 
 	/** Frecce dell'elenco: la finestra di mesi si sposta di uno indietro o avanti. */
