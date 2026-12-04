@@ -289,7 +289,11 @@ final class ProRegisters {
 		foreach ( $s['accounts'] as $a ) {
 			echo '<tr><td>' . esc_html( $a['name'] ) . '</td><td style="text-align:right">' . Ui::money( $a['opening'] ) . '</td><td style="text-align:right">' . Ui::money( $a['closing'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
-		echo '<tr><td><strong>Totale</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['opening_total'] ) . '</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['closing_total'] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td><strong>Totale</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['opening_total'] ) . '</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['closing_total'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( 0 !== (int) ( $s['funds_total'] ?? 0 ) ) { // a fine anno, la parte dei saldi vincolata nei fondi (sì del titolare, 4/12/2026)
+			echo '<tr><td>' . esc_html( \AssociazioneSemplice\Texts::t( 'di cui vincolato nei fondi (rimborsi ai volontari)' ) ) . '</td><td></td><td style="text-align:right">' . Ui::money( (int) $s['funds_total'] ) . '</td></tr><tr><td><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Disponibilità reale' ) ) . '</strong></td><td></td><td style="text-align:right"><strong>' . Ui::money( (int) $s['available'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody></table>';
 		echo '<h2>Relazione sull\'andamento della gestione</h2>';
 		if ( $cl || $snap ) { // anno fiscale chiuso: la relazione è nella fotografia e non si cambia
 			echo '<p>' . ( '' !== trim( (string) $s['notes'] ) ? nl2br( esc_html( (string) $s['notes'] ) ) : '<em>Nessuna relazione scritta.</em>' ) . '</p><p class="description">L\'anno fiscale è chiuso: la relazione è quella emessa alla chiusura. Per cambiarla riapri l\'anno fiscale da <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Anni fiscali</a>.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -306,6 +310,10 @@ final class ProRegisters {
 		Ui::form_open( 'asem_save_acct', Ui::url( 'asem-acct' ) );
 		echo '<p><label><input type="checkbox" name="reports_enabled" value="1"' . checked( ! empty( Settings::get( 'reports_enabled' ) ), true, false ) . '> <strong>Report e rendiconto</strong></label><br>'
 			. '<span class="description">Mostra le schede «Report» e «Rendiconto» in Contabilità (valutazione dell\'anno delle attività, rendiconto per cassa in PDF). Spegnile se la contabilità la tiene qualcun altro: la prima nota resta.</span></p>';
+		if ( method_exists( \AssociazioneSemplice\ReportService::class, 'cash_only' ) ) { // opzione del 4/12/2026: su un gratuito più vecchio non c'è
+			echo '<p><input type="hidden" name="cash_basis_shown" value="1"><label><input type="checkbox" name="cash_basis" value="1"' . checked( ! empty( Settings::get( 'cash_basis' ) ), true, false ) . '> <strong>Gestione per cassa pura</strong></label><br>'
+				. '<span class="description">Di partenza il rendiconto dell\'associazione è per competenza: gli accantonamenti per i rimborsi ai volontari contano nell\'anno in cui si fanno, e accanto c\'è il rendiconto per cassa per il commercialista. Con questa opzione c\'è solo la vista per cassa: entrate e uscite contano quando i soldi entrano ed escono. I fondi continuano a dire quanto si deve ai volontari.</span></p>';
+		}
 		echo '<p><button class="button button-primary">Salva</button></p>';
 		Ui::form_close();
 		echo '<h2>Dove sono le altre impostazioni contabili</h2><ul>'

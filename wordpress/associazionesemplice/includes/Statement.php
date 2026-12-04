@@ -88,8 +88,10 @@ final class Statement {
 	/** @return array dati del rendiconto calcolati ora dalla prima nota, qualunque sia lo stato dell'esercizio */
 	public static function live( int $year ): array {
 		$svc  = new ReportService();
-		$cur  = $svc->period( ...FiscalYears::range( $year ) );
-		$prev = $svc->period( ...FiscalYears::range( $year - 1 ) );
+		list( $cf, $ct ) = FiscalYears::range( $year );
+		list( $pf, $pt ) = FiscalYears::range( $year - 1 );
+		$cur  = $svc->period( $cf, $ct, true ); // fac simile del Mod. D: solo cassa, senza accantonamenti (4/12/2026)
+		$prev = $svc->period( $pf, $pt, true );
 		$accounts = array();
 		foreach ( $cur['accounts'] as $a ) {
 			$accounts[] = array( 'name' => (string) $a['account']['name'], 'opening' => (int) $a['opening'], 'closing' => (int) $a['closing'] );

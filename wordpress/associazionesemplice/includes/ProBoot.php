@@ -45,7 +45,7 @@ final class ProBoot {
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
 		'reports'    => array( 'asem-reports' ),
-		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ),
+		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),
@@ -199,6 +199,7 @@ final class ProBoot {
 			2
 		);
 		add_action( 'asem_tx_voided', array( Refunds::class, 'on_tx_voided' ), 15, 1 ); // uscita di un rimborso pagato annullata: il rimborso torna «Approvato, da pagare» (come nel gestionale)
+		add_filter( 'asem_competence_adjust', array( Refunds::class, 'competence_adjust' ), 10, 3 ); // rimborsi spese approvati: uscita dell'anno della spesa nel rendiconto per competenza (4/12/2026)
 		add_action( 'asem_tx_voided', array( PaymentService::class, 'on_tx_voided' ), 20, 2 ); // incasso online annullato: il pagamento si segna «da controllare» (da rimborsare?), senza rimborsare nulla
 		add_filter( 'asem_settings_defaults', array( ProSettings::class, 'defaults' ) );
 		add_filter( 'asem_settings_clean', array( ProSettings::class, 'clean' ), 10, 2 );

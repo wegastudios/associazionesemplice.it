@@ -62,7 +62,7 @@ final class ReportsPage {
 		self::funds_by_year();
 	}
 
-	/** Per ogni anno solare: totale accantonato nei fondi, già rimborsato o liberato e ancora da rimborsare (finché è più di zero, l'anno non si chiude). */
+	/** Per ogni anno fiscale: saldo dall'anno prima, movimenti e saldo che passa all'anno dopo; poi, per anno di competenza, accantonato, già rimborsato o liberato e ancora da rimborsare. */
 	public static function funds_by_year(): void {
 		$yearly = Plugin::funds()->yearly();
 		$tot    = $yearly['totals'];
@@ -71,11 +71,21 @@ final class ReportsPage {
 			echo '<p class="description">Nessun accantonamento registrato.</p>';
 			return;
 		}
+		if ( method_exists( Plugin::funds(), 'annual' ) ) { // ogni fondo vive nel suo anno fiscale e comincia con il saldo dall'anno prima (regola del titolare, 4/12/2026)
+			echo '<table class="widefat striped"><thead><tr><th>Anno fiscale</th><th>Saldo dall\'anno prima</th><th>Accantonato nell\'anno</th><th>Rimborsato o liberato nell\'anno</th><th>Saldo a fine anno</th><th>Anno</th></tr></thead><tbody>';
+			foreach ( Plugin::funds()->annual()['totals'] as $y => $r ) {
+				$fy = \AssociazioneSemplice\FiscalYears::get( (int) $y );
+				echo '<tr><td>' . esc_html( \AssociazioneSemplice\FiscalYears::label( (int) $y ) ) . '</td><td>' . Ui::money( $r['opening'] ) . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['out'] ) . '</td><td>' . Ui::money( $r['closing'] ) // phpcs:ignore WordPress.Security.EscapeOutput
+					. ( 0 !== $r['closing'] ? ' <span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'passa al {anno}', array( 'anno' => \AssociazioneSemplice\FiscalYears::label( (int) $y + 1 ) ) ) ) . '</span>' : '' ) . '</td><td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . '</td></tr>';
+			}
+			echo '</tbody></table><p class="description">Il saldo dall\'anno prima non è in prima nota e non è una spesa dell\'anno: l\'accantonamento è già contato nell\'anno in cui si è fatto. Un reincasso o una nuova spesa veri si registrano come movimenti normali.</p>';
+			echo '<h4>Accantonamenti per anno di competenza</h4>';
+		}
 		echo '<table class="widefat striped"><thead><tr><th>Anno fiscale</th><th>Accantonato</th><th>Rimborsato o liberato</th><th>Da rimborsare</th><th>Anno</th></tr></thead><tbody>';
 		foreach ( $tot as $y => $r ) {
 			$fy = \AssociazioneSemplice\FiscalYears::get( (int) $y );
 			echo '<tr><td>' . (int) $y . '</td><td>' . Ui::money( $r['accrued'] ) . '</td><td>' . Ui::money( $r['settled'] ) . '</td><td>' . ( $r['unsettled'] > 0 ? '<strong class="asem-warn">' . Ui::money( $r['unsettled'] ) . '</strong>' : Ui::money( 0 ) ) . '</td>' // phpcs:ignore WordPress.Security.EscapeOutput
-				. '<td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . ( $r['unsettled'] > 0 && $fy && 'open' === $fy['status'] ? ' <span class="description">(non si può chiudere finché resta da rimborsare)</span>' : '' ) . '</td></tr>';
+				. '<td>' . ( $fy ? ( 'open' === $fy['status'] ? 'aperto' : 'chiuso' ) : '—' ) . '</td></tr>';
 		}
 		$funds = Plugin::funds()->all( true );
 		$rows  = self::funds_year_rows( $yearly['per_fund'], $funds, method_exists( Plugin::funds(), 'voided_payouts' ) ? Plugin::funds()->voided_payouts() : array() ); // il Pro nuovo su un gratuito più vecchio: senza il motivo, niente errore
@@ -203,11 +213,24 @@ final class ReportsPage {
 	private static function solar(): void {
 		$year = Ui::get_int( 'year', FiscalYears::current() );
 		list( $from, $to ) = FiscalYears::range( $year );
-		$r    = Plugin::reports()->period( $from, $to );
+		// Due viste e raccordo: scelta fiscale, solo nel Pro Fiscale (risposta del titolare del 4/12/2026). Nel Pro Contabile una vista sola, il
+		// mondo reale: entrate e uscite, con i fondi come per tutti. Il Pro nuovo su un gratuito più vecchio: una vista sola.
+		$two  = method_exists( \AssociazioneSemplice\ReportService::class, 'cash_only' ) && \AssociazioneSemplice\Edition::has( 'fiscal' );
+		$pure = $two && \AssociazioneSemplice\ReportService::cash_only();
+		$cash = $two && ( $pure || 'cassa' === Ui::get_str( 'basis' ) );
+		$r    = $two ? Plugin::reports()->period( $from, $to, $cash ) : Plugin::reports()->period( $from, $to );
 		self::nav( 'solar', $year, 'Anno fiscale ' . FiscalYears::label( $year ) );
+		if ( $two ) { // due viste dalla stessa prima nota (4/12/2026): gestione per competenza e fac simile per cassa per il commercialista
+			if ( $pure ) {
+				echo '<p class="description">Gestione per cassa pura (Opzioni contabili): il rendiconto conta entrate e uscite quando i soldi entrano ed escono, senza accantonamenti.</p>';
+			} else {
+				echo '<p>' . ( $cash ? '<a class="button" href="' . esc_url( Ui::url( 'asem-reports', array( 'mode' => 'solar', 'year' => $year ) ) ) . '">Per competenza</a> <strong class="button button-primary">Per cassa</strong>' : '<strong class="button button-primary">Per competenza</strong> <a class="button" href="' . esc_url( Ui::url( 'asem-reports', array( 'mode' => 'solar', 'year' => $year, 'basis' => 'cassa' ) ) ) . '">Per cassa</a>' ) . '</p>'
+					. '<p class="description">' . ( $cash ? 'Rendiconto per cassa: solo entrate e uscite di cassa dell\'anno, i rimborsi contano quando si pagano. È il fac simile per il commercialista (Mod. D).' : 'Rendiconto per competenza (la gestione dell\'associazione): la cassa, più gli accantonamenti per i rimborsi dell\'anno, meno le somme liberate, senza i rimborsi già accantonati.' ) . '</p>';
+			}
+		}
 		$fy = \AssociazioneSemplice\FiscalYears::get( $year );
 		echo '<p>' . ( $fy ? ( 'open' === $fy['status'] ? '<span class="asem-ok">Anno aperto</span>' : '<strong class="asem-warn">Anno chiuso</strong>' ) : '<span class="description">Anno non creato</span>' ) . ' · <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Anni fiscali</a></p>';
-		echo '<p>' . Exports::link( 'period', array( 'from' => $from, 'to' => $to ), 'Esporta rendiconto (CSV)' ) . ' ' . Exports::link( 'ledger', array( 'from' => $from, 'to' => $to ), 'Esporta prima nota (CSV)' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<p>' . Exports::link( 'period', array( 'from' => $from, 'to' => $to ), 'Esporta rendiconto per cassa (CSV)' ) . ' ' . Exports::link( 'ledger', array( 'from' => $from, 'to' => $to ), 'Esporta prima nota (CSV)' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 
 		echo '<h3>Saldi dei conti</h3><table class="widefat striped"><thead><tr><th>Conto</th><th>Iniziale</th><th>Entrate</th><th>Uscite</th><th>Giroconti</th><th>Finale</th></tr></thead><tbody>';
 		foreach ( $r['accounts'] as $a ) {
@@ -223,7 +246,19 @@ final class ReportsPage {
 			echo '<tr><td colspan="2"><strong>Totale</strong></td><td><strong>' . Ui::money( $pair[1] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		echo '<p><strong>Avanzo / disavanzo: ' . Ui::money( $r['result'] ) . '</strong></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		if ( $r['fund_accrued'] || $r['fund_released'] ) {
+		if ( $two && ! $pure && method_exists( Plugin::reports(), 'reconciliation' ) ) { // prospetto di raccordo tra le due viste (proposta comune Plugin e gestionale, 4/12/2026)
+			$rc   = Plugin::reports()->reconciliation( $from, $to );
+			$rest = $rc['accrual'] - $rc['cash'] - (int) array_sum( array_column( $rc['lines'], 'cents' ) );
+			echo '<h3>Raccordo tra cassa e competenza</h3><table class="widefat striped"><tbody><tr><td>Risultato per cassa</td><td>' . Ui::money( $rc['cash'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			foreach ( $rc['lines'] as $l ) {
+				echo '<tr><td>' . esc_html( $l['label'] ) . '</td><td>' . Ui::money( $l['cents'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 0 !== $rest ) {
+				echo '<tr><td>altre rettifiche di competenza</td><td>' . Ui::money( $rest ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '<tr><td><strong>Risultato per competenza</strong></td><td><strong>' . Ui::money( $rc['accrual'] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		if ( ! $two && ( $r['fund_accrued'] || $r['fund_released'] ) ) {
 			echo '<p class="description">Le uscite comprendono i fondi accantonati nell\'anno (' . esc_html( \AssociazioneSemplice\Money::format( $r['fund_accrued'] ) ) . ')' . ( $r['fund_released'] ? ', al netto di ' . esc_html( \AssociazioneSemplice\Money::format( $r['fund_released'] ) ) . ' liberati' : '' ) . ', anche se il rimborso non è ancora stato pagato; il pagamento del rimborso non si conta una seconda volta. Nota per il commercialista: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato: trovi il dettaglio nella tabella «Fondi per anno fiscale» qui sotto.</p>';
 		}
 		self::funds_by_year();

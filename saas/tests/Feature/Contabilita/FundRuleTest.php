@@ -38,7 +38,7 @@ it('con la regola spenta i fondi restano come prima: niente riapertura, niente l
             ->and($funds->get($id)['closed_at'])->not->toBeNull()
             ->and($funds->total())->toBe(0)
             ->and($funds->payoutExcess())->toBe([])
-            ->and(fn () => $funds->bringToZero($id, '2026-03-10'))->toThrow(LedgerError::class);
+            ->and(fn () => $funds->bringToZero($id))->toThrow(LedgerError::class);
     });
     $this->artisan('saas:funds:reopen-voided', ['org' => $this->org->id])->assertSuccessful();
     $this->orgContext()->run($this->org->id, function (): void {
@@ -144,11 +144,11 @@ it('2B: un rimborso pagato oltre l\'accantonato è un\'uscita del rendiconto; «
         $line = fn (): ?array => collect(app(StatementService::class)->forYear($year)['expense'])->firstWhere('category', 'Rimborsi pagati oltre l\'accantonato (fondi)');
         expect($line()['cents'] ?? null)->toBe(1000);
 
-        expect(app(FundService::class)->bringToZero($id, '2026-03-10'))->toBe(1000)
+        expect(app(FundService::class)->bringToZero($id))->toBe(1000)
             ->and($funds->balance($id))->toBe(0)
             ->and($line())->toBeNull()
             ->and(DB::table('audit.log')->where('action', 'fund.brought_to_zero')->count())->toBe(1)
-            ->and(fn () => $funds->bringToZero($id, '2026-03-10'))->toThrow(LedgerError::class, 'non è sotto zero');
+            ->and(fn () => $funds->bringToZero($id))->toThrow(LedgerError::class, 'non è sotto zero');
     });
 });
 
@@ -163,6 +163,43 @@ it('la pagina mostra i fondi da sistemare e «Porta a zero» si fa dalla pagina'
     });
     $this->actingAs($op)->get('/gestionale/fondi')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('unbalanced.0.id', $id)->where('unbalanced.0.below_zero', true)->where('unbalanced.0.closed', true));
-    $this->actingAs($op)->post('/gestionale/fondi/'.$id.'/porta-a-zero', ['date' => '2026-03-10'])->assertSessionHasNoErrors();
+    $this->actingAs($op)->post('/gestionale/fondi/'.$id.'/porta-a-zero')->assertSessionHasNoErrors();
     $this->actingAs($op)->get('/gestionale/fondi')->assertInertia(fn (Assert $page) => $page->where('unbalanced', []));
+});
+
+it('P3: il rimborso oltre l\'accantonato è un costo dell\'anno degli accantonamenti; se è chiuso, rettifica nel primo anno aperto', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
+        $income = fn (string $date): string => app(Ledger::class)->recordIncome(new Income($date, $cash, [new IncomeLine($donation, 5000)], null, null, false))['transactions'][0];
+        $id = $funds->create('Rimborso — Corso', null, null, 0, null);
+        $funds->shareToFund($id, 1000, '2026-03-10', $income('2026-03-10'), 'Parte del pagamento');
+        $late = $income('2026-06-01');
+        $funds->shareToFund($id, 500, '2026-06-01', $late, 'Parte del pagamento');
+        $y2026 = app(FiscalYearService::class)->yearFor('2026-06-01');
+        $y2027 = app(FiscalYearService::class)->yearFor('2027-01-15');
+        expect($funds->settle($id, $cash, null, '2027-01-15', true, null))->toBe(1500);
+        app(Ledger::class)->void($late, 'Incasso sbagliato');
+
+        $tx = (string) DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'payout')->value('tx_id');
+        expect($funds->payoutExcess()[$tx])->toBe(['cents' => 500, 'paid' => '2027-01-15', 'date' => '2026-12-31', 'competence' => 2026, 'rettifica' => false]);
+        $lines = fn (int $year): array => collect(app(StatementService::class)->forYear($year)['expense'])->where('group', 'Accantonamenti')->pluck('cents', 'category')->all();
+        expect($lines($y2026)['Rimborsi pagati oltre l\'accantonato (fondi)'] ?? null)->toBe(500)
+            ->and(array_key_exists('Rimborsi pagati oltre l\'accantonato (fondi)', $lines($y2027)))->toBeFalse();
+
+        // Anno 2026 chiuso: la parte in più va al primo giorno del 2027, come rettifica con l'anno di competenza.
+        DB::table('app.fiscal_years')->where('year', $y2026)->update(['status' => 'closed', 'closed_at' => now()]);
+        expect($funds->payoutExcess()[$tx])->toBe(['cents' => 500, 'paid' => '2027-01-15', 'date' => '2027-01-01', 'competence' => 2026, 'rettifica' => true])
+            ->and($funds->payoutExcessAdjustmentsIn('2027-01-01', '2027-12-31'))->toBe([2026 => 500])
+            ->and($lines($y2027))->toHaveKey('Rettifica di competenza dell\'anno 2026: rimborsi oltre l\'accantonato (fondi)')
+            ->and(array_key_exists('Rimborsi pagati oltre l\'accantonato (fondi)', $lines($y2027)))->toBeFalse();
+
+        // «Porta a zero»: nell'anno di competenza del fondo, qui come rettifica nel 2027.
+        $this->travelTo(new DateTimeImmutable('2027-02-01 10:00:00'));
+        expect($funds->bringToZero($id))->toBe(500);
+        $zero = DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'share')->whereNull('tx_id')->first(['entry_date', 'note']);
+        expect(substr((string) $zero?->entry_date, 0, 10))->toBe('2027-01-01')
+            ->and($zero?->note)->toBe('Portato a zero: rimborsi o liberazioni oltre l\'accantonato (rettifica di competenza dell\'anno 2026)');
+    });
 });

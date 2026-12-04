@@ -386,12 +386,16 @@ final readonly class DoubleEntry
             } else {
                 if ((bool) ($r->payout ?? false)) {
                     // Regola dei fondi del plugin (2B): la parte pagata oltre l'accantonato è costo, il resto chiude il fondo.
-                    $excess = min($gross, $payoutExcess[$s('id')]['cents'] ?? 0);
+                    // Di competenza di un altro anno (P3, 4/12/2026): là è un accantonamento in più, qui il fondo paga tutto.
+                    $x = $payoutExcess[$s('id')] ?? null;
+                    $here = $x !== null && $x['date'] >= $fy['starts_on'] && $x['date'] <= $fy['ends_on'];
+                    $excess = $here ? min($gross, $x['cents']) : 0;
                     if ($gross - $excess > 0) {
                         $lines[] = ['code' => ChartRules::FUNDS, 'debit' => $gross - $excess, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
                     }
                     if ($excess > 0) {
-                        $lines[] = ['code' => $code, 'debit' => $excess, 'credit' => 0, 'detail' => 'Rimborso pagato oltre l\'accantonato'];
+                        $lines[] = ['code' => $code, 'debit' => $excess, 'credit' => 0, 'detail' => 'Rimborso pagato oltre l\'accantonato'
+                            .($x !== null && $x['rettifica'] ? ' (rettifica di competenza dell\'anno '.$x['competence'].')' : '')];
                     }
                 } else {
                     // IVA detraibile in parte (spesa promiscua, pro-rata dell'anno): la parte che non si detrae è costo.
@@ -415,7 +419,14 @@ final readonly class DoubleEntry
             $entries[] = $e;
         }
         $f = $this->funds->inPeriod($fy['starts_on'], $fy['ends_on']);
-        $net = $f['accrued'] - $f['released'];
+        // Rimborsi oltre l'accantonato di competenza di quest'anno ma pagati in un altro: accantonamento in più (P3).
+        $late = 0;
+        foreach ($payoutExcess as $x) {
+            if ($x['date'] >= $fy['starts_on'] && $x['date'] <= $fy['ends_on'] && ($x['paid'] < $fy['starts_on'] || $x['paid'] > $fy['ends_on'])) {
+                $late += $x['cents'];
+            }
+        }
+        $net = $f['accrued'] - $f['released'] + $late;
         if ($net !== 0) {
             $entries[] = ['id' => 'fondi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato', 'source' => self::FUNDS, 'lines' => [
                 ['code' => ChartRules::ACCRUALS, 'debit' => max(0, $net), 'credit' => max(0, -$net), 'detail' => ''],
