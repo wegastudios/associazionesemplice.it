@@ -50,6 +50,13 @@ const isBookable = computed(() => form.kind === 'recurring');
 const dates = useForm({ from: today, to: '', weekly: false, start: '', end: '', end_date: '', confirm_long: false, location: a.location ?? '', capacity: '' });
 const submitDates = () => dates.transform((d) => ({ ...d, to: d.weekly ? d.to || null : null, capacity: d.capacity || null, start: d.start || null, end: d.end || null, end_date: d.end_date || null }))
     .post(`/gestionale/attivita/${props.activity.id}/date`, { preserveScroll: true, onSuccess: () => dates.reset('to', 'weekly', 'end_date', 'confirm_long') });
+// Elenco date raggruppato per giorno (piano turni, PR 7): gli orari o i turni dello stesso giorno sotto un'unica intestazione.
+const dayGroups = computed(() => (props.activity?.sessions ?? []).reduce((out, d) => {
+    const last = out[out.length - 1];
+    if (last && !d.end_date && !last.items[0].end_date && last.date === d.date) last.items.push(d);
+    else out.push({ date: d.date, key: d.id, items: [d] });
+    return out;
+}, []));
 const longDays = computed(() => {
     if (!dates.end_date || dates.end_date <= dates.from) return 0;
     const n = Math.round((Date.parse(dates.end_date) - Date.parse(dates.from)) / 86400000) + 1;
@@ -316,14 +323,17 @@ const label = 'space-y-1 text-sm';
             <h2 id="dates-title" class="mb-3 text-lg font-bold">Date</h2>
             <p v-if="!activity.sessions.length" class="mb-3 text-sm text-muted">Nessuna data: aggiungi la prima.</p>
             <ul class="divide-y divide-line text-sm">
-                <li v-for="d in activity.sessions" :key="d.id" class="flex flex-wrap items-center gap-3 py-2" :class="d.cancelled ? 'text-muted line-through' : ''">
-                    <Link :href="`/gestionale/attivita/date/${d.id}`" class="font-semibold text-accent hover:underline">{{ d.label }}<template v-if="d.start"> · {{ d.start }}<template v-if="d.end">–{{ d.end }}</template></template></Link>
+                <template v-for="g in dayGroups" :key="g.key">
+                <li v-if="g.items.length > 1" class="pb-1 pt-3 font-semibold first-letter:uppercase">{{ g.items[0].label }} <span class="font-normal text-muted">· {{ g.items.length }} {{ activity.slot_minutes ? 'turni' : 'orari' }}</span></li>
+                <li v-for="d in g.items" :key="d.id" class="flex flex-wrap items-center gap-3 py-2" :class="[d.cancelled ? 'text-muted line-through' : '', g.items.length > 1 ? 'border-t-0 pl-4' : '']">
+                    <Link :href="`/gestionale/attivita/date/${d.id}`" class="font-semibold text-accent hover:underline"><template v-if="g.items.length === 1">{{ d.label }}<template v-if="d.start"> · </template></template><template v-if="d.start">{{ d.start }}<template v-if="d.end">–{{ d.end }}</template></template><template v-else-if="g.items.length > 1">senza orario</template></Link>
                     <span v-if="d.location" class="text-muted">{{ d.location }}</span>
                     <span v-if="!d.cancelled" :class="['rounded px-2 py-0.5', d.free === 0 ? 'bg-danger/15 text-danger' : 'bg-surface']">{{ d.taken }} {{ d.taken === 1 ? 'prenotato' : 'prenotati' }}<template v-if="d.capacity"> su {{ d.capacity }}</template></span>
                     <span v-if="d.waiting" class="text-muted">{{ d.waiting }} in attesa</span>
                     <span v-if="d.cancelled">annullata</span>
                     <span v-else-if="d.ongoing" class="rounded bg-salvia/15 px-2 py-0.5 font-semibold">In corso</span>
                 </li>
+                </template>
             </ul>
             <form v-if="canEdit && !activity.archived" class="mt-4 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitDates">
                 <label :class="label"><span class="font-semibold">Data</span><input v-model="dates.from" type="date" :class="field" required /></label>

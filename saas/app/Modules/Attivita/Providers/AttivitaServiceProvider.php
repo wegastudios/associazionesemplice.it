@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Providers;
 
 use App\Modules\Ai\Contracts\MetricSource;
+use App\Modules\Attivita\Console\SendActivityRemindersCommand;
 use App\Modules\Attivita\Console\SendCreditNoticesCommand;
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
@@ -84,10 +85,12 @@ final class AttivitaServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [AttestatoService::class, 'onPersonDeleted']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendCreditNoticesCommand::class]);
+            $this->commands([SendCreditNoticesCommand::class, SendActivityRemindersCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Avvisi degli importi a favore in scadenza: una volta al giorno, dopo i promemoria delle tessere.
                 $schedule->command('saas:course-credits:notify')->dailyAt('10:47')->withoutOverlapping(30);
+                // Promemoria «domani» di date prenotate e turni delle lezioni (piano turni, PR 7): nel pomeriggio del giorno prima.
+                $schedule->command('saas:activity-reminders:send')->dailyAt('16:17')->withoutOverlapping(30);
             });
         }
     }

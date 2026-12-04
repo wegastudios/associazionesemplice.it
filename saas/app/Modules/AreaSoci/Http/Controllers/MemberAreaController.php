@@ -14,6 +14,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\DonationInvites;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Documenti\Contracts\QrCode;
@@ -46,6 +48,7 @@ final readonly class MemberAreaController
         private GroupPeople $groupPeople,
         private Credits $credits,
         private MemberWallet $wallet,
+        private Features $features,
     ) {}
 
     public function card(Request $request): Response
@@ -150,9 +153,22 @@ final readonly class MemberAreaController
         ]);
     }
 
+    /** «Aggiungi al calendario» (piano turni, PR 7): il file .ics con le date prenotate e i turni della scheda aperta. */
+    public function calendar(): HttpResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+
+        return response($this->activities->calendar($this->current->active()), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="calendario.ics"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function events(): Response
     {
         return $this->page('AreaSoci/Eventi', [
+            'calendar' => $this->features->enabled(Feature::Shifts),
             'online' => $this->payments->providers() !== [],
             'justBooked' => session()->pull('invite_after_booking') === true && $this->invites->enabled(DonationInvites::CONFIRM),
             'events' => array_map(fn (array $e): array => $e + [
