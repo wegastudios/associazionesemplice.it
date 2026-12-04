@@ -87,13 +87,13 @@ Possono farlo **solo gli amministratori del sito e il presidente e il vicepresid
 |---|---|---|
 | **Anagrafica soci** | Rubrica e scheda persona, libro soci, dati per il RUNTS, affiliazioni, tessere, polizze, registro dei volontari. Creare, modificare ed eliminare soci, approvare le domande di adesione, sospendere o riattivare. | Per esportare l'elenco soci serve anche «Importa ed esporta dati». |
 | **Certificati medici** | Elenco completo dei certificati, caricarli e toglierli, esportarli in CSV. | Vedi la regola più sotto. |
-| **Corsi** | Elenco, scheda, iscrizioni, lezioni, presenze, registro presenze, calendario. | Con Eventi condivide l'elenco «Corsi ed eventi» e il calendario: si aprono se c'è almeno uno dei due. |
-| **Eventi** | Elenco, scheda, prenotazioni, lista d'attesa, check-in, staff, richieste di evento, pagina «Prenota». | Come Corsi. |
+| **Corsi** | Elenco, scheda, iscrizioni, lezioni, turni, cambio orario, presenze, registro presenze, calendario. | Con Eventi condivide l'elenco «Corsi ed eventi» e il calendario: si aprono se c'è almeno uno dei due. |
+| **Eventi** | Elenco, scheda, prenotazioni, turni, cambio orario, lista d'attesa, check-in, staff, richieste di evento, pagina «Prenota». | Come Corsi. |
 | **Risorse prenotabili** | Sale e attrezzi: schede, prenotazioni, blocchi, assegnazioni, occupazione. | L'incasso di una prenotazione resta di «Incassi». |
 | **Incassi** | Nuovo incasso, cassa per più persone, vendita di AssoCrediti (o del nome scelto dall'associazione), controllo dei pagamenti online, ricevute, allegati. | Per scegliere chi paga serve l'Anagrafica, o la ricerca minima (vedi sotto). |
-| **Registrazione delle spese** | Nuova spesa, collegare o togliere una spesa da un fondo, allegati. | Come Incassi. |
-| **Emissione dei rimborsi** | Rimborsi ai volontari (richiesta, approvazione, pagamento, file e CSV) e rimborsi dei pagamenti online. | — |
-| **Visualizzazione di fondi, casse e conti** | Cassa, prima nota, conti e fondi, giroconti, rendiconto provvisorio, contabilità, report, rendiconto, 5 per mille, preventivo, ricevuta sostitutiva, conteggio di cassa, annullamenti. In Bacheca i saldi. | Importare la prima nota chiede anche «Importa ed esporta dati» e «Anagrafica soci». |
+| **Registrare le spese** | Nuova spesa, collegare o togliere una spesa da un fondo, allegati. | Come Incassi. |
+| **Emettere i rimborsi** | Rimborsi ai volontari (richiesta, approvazione, pagamento, file e CSV) e rimborsi dei pagamenti online. | — |
+| **Vedere fondi, casse e conti** | Cassa, prima nota, conti e fondi (compreso «Porta a zero»), giroconti, rendiconto provvisorio, contabilità, report, rendiconto, 5 per mille, preventivo, ricevuta sostitutiva, conteggio di cassa, annullamenti. In Bacheca i saldi. | Importare la prima nota chiede anche «Importa ed esporta dati» e «Anagrafica soci». |
 | **Comunicazioni** | Avvisi, newsletter, SMS e promemoria ai soci; rinvio delle email e degli SMS non partiti. | Gli avvisi che partono da altre aree (convocare un'assemblea, annunciare una votazione o una convenzione) chiedono anche questa area. |
 | **Documenti dell'associazione** | Archivio dei documenti (statuto, moduli): elenco, caricare, modificare, eliminare. | — |
 | **Assemblee, verbali e votazioni** | Convocazione, presenze, deleghe, chiusura, verbali, votazioni; verbali e votazioni in PDF e CSV. | Convocare e annunciare una votazione mandano un avviso: serve anche «Comunicazioni». |
@@ -131,6 +131,8 @@ Queste funzioni il dipendente **non le ha mai**, qualunque spunta abbia: tutte l
 - **Gli amministratori di WordPress hanno tutto** e **non si possono mai togliere né limitare dal plugin**: se un utente è anche amministratore del sito, vede e fa tutto anche con il ruolo Dipendente.
 - **Gli altri entrano nel pannello solo** con il ruolo **Segreteria** o **Dipendente** (si assegnano dalla scheda del socio e da **Rubrica soci → Dipendenti**) o come **presidente o vicepresidente in regola**.
 - **I ruoli standard di WordPress** (Editore, Autore, Collaboratore, Sottoscrittore) **non danno accesso al plugin**.
+
+A chi può gestire i dipendenti compare in Bacheca l'avviso **«Rivedi i permessi dei dipendenti: ora si danno per area.»**, con il link **«Apri i dipendenti»**: sparisce quando apri la pagina.
 
 Se prima qualcuno entrava con un ruolo di WordPress, agli amministratori compare in Bacheca l'avviso **«Alcuni utenti entravano nel pannello con un ruolo di WordPress (per esempio Editore): ora non entrano più. Se servono, dagli il ruolo Segreteria o Dipendente.»**, con l'elenco delle persone e il link **«Apri i dipendenti»**. L'avviso non si chiude da solo: sparisce quando un amministratore apre la pagina **Dipendenti**.
 
