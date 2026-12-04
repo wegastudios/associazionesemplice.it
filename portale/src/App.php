@@ -184,6 +184,9 @@ final class App {
 		} elseif ( $get && '/robots.txt' === $path ) {
 			View::headers( 'text/plain; charset=utf-8' );
 			echo Seo::robots();
+		} elseif ( $get && '/llms.txt' === $path && Config::get( 'indexable', false ) ) {
+			View::headers( 'text/plain; charset=utf-8' );
+			echo Seo::llms();
 		} elseif ( $get && '/sitemap.xml' === $path ) {
 			View::headers( 'application/xml; charset=utf-8' );
 			echo Seo::sitemap();
