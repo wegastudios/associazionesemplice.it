@@ -74,6 +74,11 @@ final readonly class YearsController
             // Fondi per i rimborsi (E4): accantonati nell'anno, nota per il commercialista, fondi per anno, blocco della chiusura.
             'funds' => self::fundsNote($s['funds'] ?? null),
             'fundYears' => $fundYears,
+            // Regola dei fondi (QA-4): sotto i conti, di cui vincolato nei fondi, con il saldo dall'anno prima.
+            'fundsBound' => ! isset($s['funds']['bound']) ? null : [
+                'opening' => Money::format($this->funds->boundAt(date('Y-m-d', (int) strtotime($s['starts_on'].' -1 day')))),
+                'closing' => Money::format($s['funds']['bound']),
+            ],
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
             'closeBlocks' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeBlocks($s['year']),

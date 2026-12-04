@@ -11,6 +11,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\StatementService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
@@ -202,4 +203,30 @@ it('P3: il rimborso oltre l\'accantonato è un costo dell\'anno degli accantonam
         expect(substr((string) $zero?->entry_date, 0, 10))->toBe('2027-01-01')
             ->and($zero?->note)->toBe('Portato a zero: rimborsi o liberazioni oltre l\'accantonato (rettifica di competenza dell\'anno 2026)');
     });
+});
+
+it('C2/QA-4: con la regola il saldo del fondo passa all\'anno dopo, la chiusura non si ferma e il rendiconto mostra il vincolato', function (): void {
+    $op = $this->createUser('tesoriere@example.com', twoFactor: true);
+    $this->addOperator($this->org, $op, OrgRole::Owner);
+    $year = $this->orgContext()->run($this->org->id, function (): int {
+        $funds = app(FundService::class);
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
+        $tx = app(Ledger::class)->recordIncome(new Income('2026-03-10', $cash, [new IncomeLine($donation, 5000)], null, null, false))['transactions'][0];
+        $id = $funds->create('Rimborso — Corso', null, null, 0, null);
+        $funds->shareToFund($id, 1200, '2026-03-10', $tx, 'Parte del pagamento');
+        $year = app(FiscalYearService::class)->yearFor('2026-03-10');
+        expect(app(FundYearClose::class)->blocker($year))->toBeNull()
+            ->and(app(StatementService::class)->forYear($year)['funds']['bound'] ?? null)->toBe(1200)
+            ->and($funds->boundAt('2025-12-31'))->toBe(0);
+
+        config(['saas.fund_rule.enabled' => false]);
+        expect(app(FundYearClose::class)->blocker($year))->toContain('fondi accantonati non ancora rimborsati')
+            ->and(app(StatementService::class)->forYear($year)['funds'])->not->toHaveKey('bound');
+        config(['saas.fund_rule.enabled' => true]);
+
+        return $year;
+    });
+    $this->actingAs($op)->get('/gestionale/rendiconto/'.$year)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('fundsBound.closing', '12,00 €')->where('fundsBound.opening', '0,00 €'));
 });

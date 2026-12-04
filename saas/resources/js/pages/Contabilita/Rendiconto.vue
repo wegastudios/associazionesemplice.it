@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] }, closeBlocks: { type: Array, default: () => [] },
     closeConfirms: { type: Array, default: () => [] },
-    funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] } });
+    funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] }, fundsBound: { type: Object, default: null } });
 
 const reopen = useForm({ reason: '', confirm_year: '' });
 // Le cose da confermare (rimborsi non documentati): la chiusura parte solo con la spunta.
@@ -72,6 +72,9 @@ const field = 'field';
                 <tbody>
                     <tr v-for="a in statement.accounts" :key="a.name" class="border-t border-line">
                         <td class="py-2">{{ a.name }}</td><td class="py-2 text-right tabular-nums">{{ a.opening }}</td><td class="py-2 text-right tabular-nums">{{ a.closing }}</td>
+                    </tr>
+                    <tr v-if="fundsBound" class="border-t border-line text-muted">
+                        <td class="py-2">di cui vincolato nei fondi (rimborsi da pagare ai volontari)</td><td class="py-2 text-right tabular-nums">{{ fundsBound.opening }}</td><td class="py-2 text-right tabular-nums">{{ fundsBound.closing }}</td>
                     </tr>
                 </tbody>
             </table>
