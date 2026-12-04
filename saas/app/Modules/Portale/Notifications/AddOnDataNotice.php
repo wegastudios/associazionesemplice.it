@@ -39,10 +39,26 @@ final class AddOnDataNotice extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $name = self::NAMES[$this->package] ?? $this->package;
+        $greeting = $this->ownerName !== '' ? "Ciao {$this->ownerName}," : 'Ciao,';
+
+        // Fattura elettronica: la conservazione delle fatture per i termini di legge è dell'associazione (testo deciso con
+        // Audit il 4/12/2026): l'unica azione è scaricare l'esportazione completa.
+        if ($this->package === 'einvoice') {
+            return (new MailMessage)
+                ->subject("Associazione Semplice · I dati della fattura elettronica si cancellano il {$this->purgeOn}")
+                ->greeting($greeting)
+                ->line("{$this->orgName} non ha più l'add-on Fattura elettronica.")
+                ->line('Le fatture emesse e ricevute, le ricevute dello SDI e le bozze sono state conservate per 12 mesi.')
+                ->line("Il {$this->purgeOn} si cancellano per sempre.")
+                ->line('La conservazione delle fatture per i termini di legge è a carico dell\'associazione.')
+                ->line('Scarica adesso l\'esportazione completa (file XML delle fatture emesse e ricevute, elenchi, ricevute dello SDI e indice con le impronte) da Gestionale → Esportazione completa. Resta disponibile fino a quel giorno.')
+                ->line('Se vuoi tenerle, riattiva l\'add-on o attiva l\'Archivio di legge prima di quella data.')
+                ->line('Se non ti servono, non devi fare niente.');
+        }
 
         return (new MailMessage)
             ->subject("Associazione Semplice · I dati di «{$name}» si cancellano il {$this->purgeOn}")
-            ->greeting($this->ownerName !== '' ? "Ciao {$this->ownerName}," : 'Ciao,')
+            ->greeting($greeting)
             ->line("{$this->orgName} non ha più l'add-on «{$name}». I suoi dati sono stati conservati per 12 mesi, senza essere visibili né esportabili.")
             ->line("Il {$this->purgeOn} si cancellano per sempre.")
             ->line('Se vuoi tenerli, riattiva l\'add-on dall\'abbonamento prima di quella data: tutto riappare com\'era e puoi scaricare la copia di sicurezza.')

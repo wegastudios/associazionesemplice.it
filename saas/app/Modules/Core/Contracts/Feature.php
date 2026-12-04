@@ -24,6 +24,9 @@ enum Feature: string
     // rimborsi oltre l'accantonato nel rendiconto, «Porta a zero». Spenta finché il titolare non decide P1-P4.
     case FundRule = 'fund_rule';
     case PersonDelete = 'person_delete';
+    // Sospensione dei soci (decisione del titolare 4/12/2026): Sospendi e Riattiva a mano, e sospensione automatica dopo un anno
+    // fiscale in attesa di rinnovo, con la chiusura del credito della quota non pagata (passo F).
+    case MemberSuspension = 'member_suspension';
     // Bilancio preventivo e report di gestione (add-on Tesoreria, dal plugin Budget e ReportService).
     case Budget = 'budget';
     // 5 per mille: messaggio ai soci e registro dei contributi con le scadenze del rendiconto (add-on Fiscale, dal plugin FivePerMille).
@@ -67,6 +70,7 @@ enum Feature: string
             self::FundWatch => 'Spese ai fondi e quadratura',
             self::FundRule => 'Fondi: regola dei rimborsi annullati e delle attività annullate',
             self::PersonDelete => 'Elimina persona e conservazione dei certificati',
+            self::MemberSuspension => 'Sospensione dei soci dopo un anno in attesa di rinnovo',
             self::Budget => 'Bilancio preventivo e report di gestione',
             self::FivePerMille => '5 per mille',
             self::ProvisionalStatement => 'Rendiconto provvisorio',

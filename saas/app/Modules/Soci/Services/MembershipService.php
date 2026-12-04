@@ -15,6 +15,7 @@ use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\PeopleError;
+use App\Modules\Soci\Contracts\Suspensions;
 use App\Modules\Soci\Models\MemberLevel;
 use App\Modules\Soci\Models\Membership;
 use App\Modules\Soci\Models\Person;
@@ -164,6 +165,10 @@ final readonly class MembershipService implements Members
     public function renewWithPayment(string $personId, string $accountId, ?int $amountCents = null, ?string $date = null, ?string $socialYear = null, ?PaymentMethod $method = null, bool $anyway = false): array
     {
         $person = $this->member($personId);
+        // Socio sospeso: va riattivato a mano prima di incassargli la quota (un pagamento online già arrivato si registra lo stesso).
+        if (! $anyway && $person->suspended_at !== null && app(Suspensions::class)->isSuspended($person->id)) {
+            throw new PeopleError(['Il socio è sospeso: riattivalo dalla sua scheda prima di incassare la quota.']);
+        }
         $plan = $socialYear === null ? $this->renewalPlan($person->id, $date) : ['year' => $socialYear, 'free' => null];
         $year = SocialYear::fromLabel($plan['year'], $this->startMonth());
         $amount = $amountCents ?? $this->feeFor($person);
