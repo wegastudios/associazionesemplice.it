@@ -37,6 +37,18 @@ final class Analytics {
 		$_SESSION['ga_purchase'] = $params;
 	}
 
+	/** Formato standard e-commerce di GA4: importo, valuta, articoli e transazione vanno sotto «ecommerce». */
+	private static function shape( array $e ): array {
+		$ec = array();
+		foreach ( array( 'currency', 'value', 'items', 'transaction_id' ) as $k ) {
+			if ( array_key_exists( $k, $e ) ) {
+				$ec[ $k ] = $e[ $k ];
+				unset( $e[ $k ] );
+			}
+		}
+		return $ec ? $e + array( 'ecommerce' => $ec ) : $e;
+	}
+
 	/** Script da stampare nell'head (vuoto se non ci sono eventi). Svuota anche la coda della sessione. */
 	public static function script( string $path ): string {
 		$events = self::$now;
@@ -48,6 +60,7 @@ final class Analytics {
 			$events[] = array( 'event' => 'purchase', 'transaction_id' => bin2hex( random_bytes( 8 ) ) ) + $_SESSION['ga_purchase'];
 			unset( $_SESSION['ga_purchase'] );
 		}
+		$events    = array_map( array( __CLASS__, 'shape' ), $events );
 		self::$now = array();
 		if ( ! $events ) {
 			return '';

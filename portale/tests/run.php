@@ -509,7 +509,7 @@ check( 'analytics: gli eventi della pagina e quelli rimandati escono insieme, po
 Portale\Analytics::pendingPurchase( Portale\Analytics::item( 'procontabile', 'year', 11900 ) );
 check( 'analytics: l\'acquisto non esce fuori da /grazie', '' === Portale\Analytics::script( '/account' ) );
 $gaBuy = Portale\Analytics::script( '/grazie' );
-check( 'analytics: su /grazie esce un solo purchase con importo e articolo', false !== strpos( $gaBuy, '"event":"purchase"' ) && false !== strpos( $gaBuy, '"value":119' ) && false !== strpos( $gaBuy, 'procontabile-year' ) && '' === Portale\Analytics::script( '/grazie' ) );
+check( 'analytics: su /grazie esce un solo purchase con importo e articolo', false !== strpos( $gaBuy, '"event":"purchase"' ) && false !== strpos( $gaBuy, '"ecommerce":{"currency":"EUR","value":119' ) && false !== strpos( $gaBuy, 'procontabile-year' ) && '' === Portale\Analytics::script( '/grazie' ) );
 Portale\Analytics::push( 'generate_lead', array( 'lead_type' => '</script><b>' ) );
 check( 'analytics: i valori non possono chiudere lo script', false === strpos( Portale\Analytics::script( '/' ), '</script><b>' ) );
 $_SESSION = array();
