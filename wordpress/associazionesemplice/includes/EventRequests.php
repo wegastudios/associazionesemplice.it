@@ -748,7 +748,7 @@ final class EventRequests {
 		try {
 			foreach ( $list as $i => $p ) {
 				$pid = $existing[ $i ] ? (int) $existing[ $i ]['id'] : self::new_guest( $p, ! empty( $data['image_ok'] ), 0 === $i ? (string) $row['email'] : '' );
-				$svc->book( (int) $s['id'], $pid, array( 'approved' => true ) ); // richiesta confermata (o approvata dalla segreteria)
+				$svc->book( (int) $s['id'], $pid, array( 'approved' => true, 'slot_group' => $i > 0 ) ); // richiesta confermata (o approvata dalla segreteria); nei turni il gruppo della stessa richiesta occupa un turno solo
 				$booked[] = array( 'person_id' => $pid, 'session_id' => (int) $s['id'] );
 				$fee     += self::guest_fee( $a );
 			}

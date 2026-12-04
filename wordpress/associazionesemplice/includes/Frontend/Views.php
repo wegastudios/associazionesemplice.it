@@ -1692,8 +1692,14 @@ final class Views {
 		$cap    = null === $s['capacity'] ? null : (int) $s['capacity'];
 		$booked = (int) ( $s['booked_count'] ?? 0 );
 		$full   = null !== $cap && $booked >= $cap;
-		$html   = '<li><div>' . $prefix . '<strong>' . esc_html( self::date_long( $s['session_date'] ) ) . ( $s['start_time'] ? '<span class="asemf-sep"> · </span><span class="asemf-time">ore ' . esc_html( $s['start_time'] ) . '</span>' : '' ) . '</strong>'
+		$slot   = (int) ( $activity['slot_minutes'] ?? 0 ) > 0; // evento a turni: il turno ha inizio e fine
+		$single = $slot && 'single' === (string) ( $activity['slot_mode'] ?? '' );
+		if ( $single ) { // un turno = una prenotazione: libero o occupato
+			$full = $booked > 0;
+		}
+		$html   = '<li><div>' . $prefix . '<strong>' . esc_html( self::date_long( $s['session_date'] ) ) . ( $s['start_time'] ? '<span class="asemf-sep"> · </span><span class="asemf-time">ore ' . esc_html( $s['start_time'] . ( $slot && ! empty( $s['end_time'] ) ? '–' . $s['end_time'] : '' ) ) . '</span>' : '' ) . '</strong>'
 			. ( $s['location'] ? '<div class="asemf-small">' . esc_html( $s['location'] ) . '</div>' : '' )
+			. ( $single ? '<div class="asemf-small">' . esc_html( \AssociazioneSemplice\Texts::t( $full ? 'Turno occupato' : 'Turno libero' ) ) . '</div>' : '' )
 			. ( null !== $cap ? '<div class="asemf-small">' . ( $full ? 'Posti esauriti · lista d\'attesa' : ( $left = max( 0, $cap - $booked ) ) . ( 1 === $left ? ' posto libero' : ' posti liberi' ) ) . '</div>' : '' ) . '</div><div class="asemf-actions">';
 		if ( ! $ctx['logged'] ) {
 			if ( empty( $ctx['hide_login'] ) ) { // negli elenchi non c'è: la prenotazione si fa dalla pagina dell'evento
@@ -1899,7 +1905,8 @@ final class Views {
 	/** Le date di un evento con i posti e il modulo per prenotarsi (stesse regole dell'area soci). Per la pagina pubblica dell'evento. */
 	public static function event_booking( array $activity ): string {
 		self::no_cache();
-		$rows = Plugin::activities()->upcoming_sessions( 50, (int) $activity['id'] );
+		$slots = (int) ( $activity['slot_minutes'] ?? 0 ) > 0; // evento a turni: più turni per giorno, raggruppati
+		$rows  = Plugin::activities()->upcoming_sessions( $slots ? 200 : 50, (int) $activity['id'] );
 		if ( ! $rows ) {
 			$past = \AssociazioneSemplice\PublicEvents::past_sessions( (int) $activity['id'] ); // già svolto: le date passate, senza prenotazione
 			if ( ! $past ) {
@@ -1913,7 +1920,12 @@ final class Views {
 		}
 		$ctx  = self::booking_context();
 		$html = '<h3 class="asemf-event-h">Date e prenotazione</h3><ul class="asemf-list asemf-upcoming">';
+		$day  = '';
 		foreach ( $rows as $s ) {
+			if ( $slots && $day !== (string) $s['session_date'] ) { // un titolo per giorno, poi i suoi turni
+				$day   = (string) $s['session_date'];
+				$html .= '<li class="asemf-day"><strong>' . esc_html( self::date_long( $day ) ) . '</strong></li>';
+			}
 			$html .= self::session_row( $s, $activity, $ctx );
 		}
 		$html .= '</ul>';

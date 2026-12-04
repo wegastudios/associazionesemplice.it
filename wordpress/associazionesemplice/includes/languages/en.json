@@ -3221,6 +3221,14 @@
   "(anche quelli pagati per altri)" : "(including those paid for others)",
   "mostra tutta la prima nota" : "show the whole cash book",
   "Movimenti in prima nota" : "Cash book transactions",
-  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book"
+  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book",
+  "Turni" : "Time slots",
+  "Dividi in turni da" : "Split into slots of",
+  "minuti" : "minutes",
+  "un turno = una prenotazione (persona o gruppo)" : "one slot = one booking (person or group)",
+  "posti per turno" : "seats per slot",
+  "Solo per gli eventi ricorrenti. Per esempio «ogni giovedì dalle 10 alle 18» a turni da 30 minuti diventa 16 turni, ognuno con il suo orario. Con «un turno = una prenotazione» chi prenota per primo, da solo o con il suo gruppo, occupa il turno; con «posti per turno» ogni turno ha i posti indicati. Vale per le date che aggiungi da ora: quelle già create restano come sono. 0 = nessun turno." : "Recurring events only. For example «every Thursday from 10 to 18» in 30-minute slots becomes 16 slots, each with its own time. With «one slot = one booking» whoever books first, alone or with their group, takes the slot; with «seats per slot» each slot has the seats you set. It applies to the dates you add from now on: those already created stay as they are. 0 = no slots.",
+  "Turno occupato" : "Slot taken",
+  "Turno libero" : "Slot free"
  }
 }

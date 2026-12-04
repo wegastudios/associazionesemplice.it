@@ -195,6 +195,15 @@ final class ActivitiesPage {
 			. '<p class="description">Per chi paga con bonifico o contanti: se il contributo non arriva entro queste ore dalla prenotazione, il posto passa a chi è in lista d\'attesa. Vale solo con posti limitati e un contributo; chi ha già versato qualcosa o sta pagando online non perde mai il posto. 0 = nessun limite.</p></td></tr>';
 	}
 
+	/** Riga del modulo: evento ricorrente diviso in turni (4/12/2026). */
+	private static function slot_row( ?array $a, string $row_class ): string {
+		$m    = $a ? (int) ( $a['slot_minutes'] ?? 0 ) : 0;
+		$mode = $a ? (string) ( $a['slot_mode'] ?? '' ) : '';
+		return '<tr class="' . esc_attr( $row_class ) . '"><th>' . esc_html( \AssociazioneSemplice\Texts::t( 'Turni' ) ) . '</th><td><label>' . esc_html( \AssociazioneSemplice\Texts::t( 'Dividi in turni da' ) ) . ' <input type="number" name="slot_minutes" min="0" max="720" step="5" class="small-text" value="' . (int) $m . '"> ' . esc_html( \AssociazioneSemplice\Texts::t( 'minuti' ) ) . '</label> '
+			. '<select name="slot_mode"><option value="single"' . selected( 'seats' !== $mode, true, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'un turno = una prenotazione (persona o gruppo)' ) ) . '</option><option value="seats"' . selected( 'seats', $mode, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'posti per turno' ) ) . '</option></select>'
+			. '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Solo per gli eventi ricorrenti. Per esempio «ogni giovedì dalle 10 alle 18» a turni da 30 minuti diventa 16 turni, ognuno con il suo orario. Con «un turno = una prenotazione» chi prenota per primo, da solo o con il suo gruppo, occupa il turno; con «posti per turno» ogni turno ha i posti indicati. Vale per le date che aggiungi da ora: quelle già create restano come sono. 0 = nessun turno.' ) ) . '</p></td></tr>';
+	}
+
 	/** Riga del modulo: biglietto QR per le prenotazioni (solo eventi ed eventi ricorrenti, spento di default). */
 	private static function qr_row( ?array $a, string $row_class ): string {
 		if ( ! \AssociazioneSemplice\Settings::tickets_enabled() ) {
@@ -305,6 +314,7 @@ final class ActivitiesPage {
 		echo wp_kses( self::cancel_rows( null, 'asem-row-sessions' ), Html::allowed() );
 		echo wp_kses( self::qr_row( null, 'asem-row-sessions' ), Html::allowed() );
 		echo wp_kses( self::hold_row( null, 'asem-row-sessions' ), Html::allowed() );
+		echo wp_kses( self::slot_row( null, 'asem-row-sessions' ), Html::allowed() );
 		echo wp_kses( self::weekday_row( null, 'asem-row-course', false ), Html::allowed() );
 		echo '<tr><th><span class="asem-fee-label">Contributo soci</span></th><td><input type="text" name="fee" inputmode="decimal" placeholder="0,00"> € <span class="description">0 o vuoto = gratuito</span></td></tr>';
 		echo '<tr><th>Contributo ospiti</th><td><input type="text" name="guest_fee" inputmode="decimal" placeholder="uguale ai soci"> € <span class="description">vuoto = come i soci · 0 = gratuito per gli ospiti</span></td></tr>';
@@ -785,6 +795,9 @@ final class ActivitiesPage {
 			echo wp_kses( self::cancel_rows( $activity, '' ), Html::allowed() );
 			echo wp_kses( self::qr_row( $activity, '' ), Html::allowed() );
 			echo wp_kses( self::hold_row( $activity, '' ), Html::allowed() );
+			if ( ActivityKind::RECURRING === $activity['kind'] ) {
+				echo wp_kses( self::slot_row( $activity, '' ), Html::allowed() );
+			}
 		} else {
 			echo wp_kses( self::weekday_row( $activity, '' ), Html::allowed() );
 		}

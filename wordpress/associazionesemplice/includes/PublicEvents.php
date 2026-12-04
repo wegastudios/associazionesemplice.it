@@ -1392,6 +1392,50 @@ final class PublicEvents {
 		exit;
 	}
 
+	/**
+	 * Le date da mettere nel calendario. Evento a turni (4/12/2026): chi ha prenotato riceve solo i turni suoi e delle persone che ha
+	 * prenotato; gli altri un appuntamento per giorno, dal primo all'ultimo turno.
+	 *
+	 * @param array[] $sessions
+	 * @return array[]
+	 */
+	public static function ics_sessions( array $a, array $sessions, ?int $person_id = null ): array {
+		if ( (int) ( $a['slot_minutes'] ?? 0 ) <= 0 || ! $sessions ) {
+			return $sessions;
+		}
+		if ( null === $person_id ) {
+			$me        = MemberSession::logged_in() ? Access::current_person() : null;
+			$person_id = $me ? (int) $me['id'] : 0;
+		}
+		if ( $person_id > 0 ) {
+			$ids  = array_map( 'intval', array_column( $sessions, 'id' ) );
+			$mine = array_map(
+				'intval',
+				(array) Db::db()->get_col( Db::db()->prepare( 'SELECT DISTINCT session_id FROM ' . Db::t( 'bookings' ) . " WHERE status = 'booked' AND ( person_id = %d OR booked_by = %d ) AND session_id IN (" . implode( ',', $ids ) . ')', $person_id, $person_id ) ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
+			);
+			if ( $mine ) {
+				return array_values( array_filter( $sessions, function ( $s ) use ( $mine ) {
+					return in_array( (int) $s['id'], $mine, true );
+				} ) );
+			}
+		}
+		$days = array();
+		foreach ( $sessions as $s ) {
+			$d = (string) $s['session_date'];
+			if ( ! isset( $days[ $d ] ) ) {
+				$days[ $d ] = $s;
+				continue;
+			}
+			if ( (string) $s['start_time'] < (string) $days[ $d ]['start_time'] ) {
+				$days[ $d ]['start_time'] = $s['start_time'];
+			}
+			if ( (string) $s['end_time'] > (string) $days[ $d ]['end_time'] ) {
+				$days[ $d ]['end_time'] = $s['end_time'];
+			}
+		}
+		return array_values( $days );
+	}
+
 	/** Calendario delle date dell'evento; vuoto se non ce ne sono o se chi guarda non può leggere la pagina (contenuto riservato). */
 	public static function ics_for( \WP_Post $post ): string {
 		if ( ! Frontend\Restrict::can_view_post( (int) $post->ID ) ) {
@@ -1403,7 +1447,7 @@ final class PublicEvents {
 			return '';
 		}
 		$events = array();
-		foreach ( self::upcoming_sessions( $aid ) as $s ) {
+		foreach ( self::ics_sessions( $a, self::upcoming_sessions( $aid ) ) as $s ) {
 			$events[] = array(
 				'uid'         => 'asem-evento-' . (int) $s['id'] . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
 				'summary'     => (string) $post->post_title,

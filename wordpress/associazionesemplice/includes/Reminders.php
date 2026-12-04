@@ -387,7 +387,7 @@ final class Reminders {
 		$db       = Db::db();
 		$rows     = $db->get_results(
 			$db->prepare(
-				'SELECT b.id AS booking_id, b.person_id, s.id AS session_id, s.session_date, s.start_time, s.location, a.name AS activity_name FROM ' . Db::t( 'bookings' ) . ' b '
+				'SELECT b.id AS booking_id, b.person_id, s.id AS session_id, s.session_date, s.start_time, s.end_time, s.location, a.name AS activity_name, a.slot_minutes FROM ' . Db::t( 'bookings' ) . ' b '
 				. 'JOIN ' . Db::t( 'sessions' ) . ' s ON s.id = b.session_id AND s.cancelled_at IS NULL JOIN ' . Db::t( 'activities' ) . " a ON a.id = s.activity_id AND a.deleted_at IS NULL WHERE b.status = 'booked' AND s.session_date = %s",
 				$tomorrow
 			),
@@ -405,7 +405,7 @@ final class Reminders {
 			}
 			$who  = '' !== $to['about'] ? 'di ' . $to['about'] . ' ' : '';
 			$body = 'ti ricordiamo la prenotazione ' . $who . 'per «' . $r['activity_name'] . '» di domani, ' . ( new \DateTimeImmutable( $r['session_date'] ) )->format( 'd/m/Y' )
-				. ( $r['start_time'] ? ' alle ' . $r['start_time'] : '' ) . ( $r['location'] ? ', ' . $r['location'] : '' ) . '. Se non puoi venire, annulla dall\'area soci, se l\'evento lo permette.';
+				. ( $r['start_time'] ? ( (int) ( $r['slot_minutes'] ?? 0 ) > 0 && ! empty( $r['end_time'] ) ? ' nel tuo turno dalle ' . $r['start_time'] . ' alle ' . $r['end_time'] : ' alle ' . $r['start_time'] ) : '' ) . ( $r['location'] ? ', ' . $r['location'] : '' ) . '. Se non puoi venire, annulla dall\'area soci, se l\'evento lo permette.';
 			if ( $send && ! self::deliver( $to, (int) $p['id'], 'event', (string) $r['session_id'], 'Domani: ' . $r['activity_name'], $body ) ) {
 				if ( self::$out_of_budget ) {
 					break; // tetto orario delle email raggiunto: il resto all'ora piena dopo

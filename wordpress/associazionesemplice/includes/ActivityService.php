@@ -84,6 +84,8 @@ class ActivityService {
 				'cancellable'          => ActivityKind::uses_sessions( $d['kind'] ) ? $d['cancellable'] : 0,
 				'cancel_policy'        => ActivityKind::uses_sessions( $d['kind'] ) ? $d['cancel_policy'] : null,
 				'booking_qr'           => ActivityKind::uses_sessions( $d['kind'] ) ? $d['booking_qr'] : 0,
+				'slot_minutes'         => ActivityKind::RECURRING === $d['kind'] && $d['slot_minutes'] >= 5 ? $d['slot_minutes'] : 0,
+				'slot_mode'            => ActivityKind::RECURRING === $d['kind'] && $d['slot_minutes'] >= 5 ? ( $d['slot_mode'] ?: 'single' ) : '',
 				'lesson_weekday'       => ActivityKind::COURSE === $d['kind'] ? $d['lesson_weekday'] : 0,
 				'billing'              => ActivityKind::COURSE === $d['kind'] ? $d['billing'] : 'monthly',
 				'trial_days'           => ActivityKind::COURSE === $d['kind'] ? $d['trial_days'] : 0,
@@ -154,6 +156,8 @@ class ActivityService {
 				'cancellable'          => ActivityKind::uses_sessions( $current['kind'] ) ? $d['cancellable'] : 0,
 				'cancel_policy'        => ActivityKind::uses_sessions( $current['kind'] ) ? $d['cancel_policy'] : null,
 				'booking_qr'           => ActivityKind::uses_sessions( $current['kind'] ) ? $d['booking_qr'] : 0,
+				'slot_minutes'         => ActivityKind::RECURRING === $current['kind'] && $d['slot_minutes'] >= 5 ? $d['slot_minutes'] : 0,
+				'slot_mode'            => ActivityKind::RECURRING === $current['kind'] && $d['slot_minutes'] >= 5 ? ( $d['slot_mode'] ?: 'single' ) : '',
 				'lesson_weekday'       => ActivityKind::COURSE === $d['kind'] ? $d['lesson_weekday'] : 0,
 				'billing'              => ActivityKind::COURSE === $d['kind'] ? $d['billing'] : 'monthly',
 				'lesson_start'        => ActivityKind::COURSE === $d['kind'] ? $d['lesson_start'] : null,
@@ -297,6 +301,8 @@ class ActivityService {
 			'cancellable'          => ! empty( $in['cancellable'] ) ? 1 : 0,
 			'cancel_policy'        => isset( $in['cancel_policy'] ) && CancelPolicy::is_valid( (string) $in['cancel_policy'] ) ? (string) $in['cancel_policy'] : null,
 			'booking_qr'           => ! empty( $in['booking_qr'] ) ? 1 : 0,
+			'slot_minutes'         => max( 0, min( 720, (int) ( $in['slot_minutes'] ?? 0 ) ) ),
+			'slot_mode'            => in_array( (string) ( $in['slot_mode'] ?? '' ), array( 'single', 'seats' ), true ) ? (string) $in['slot_mode'] : '',
 			'lesson_weekday'       => $weekly ? $weekly[0]['day'] : 0,
 			'slots'                => $slots,
 			'lesson_slots'         => $slots ? wp_json_encode( $slots ) : null,
@@ -507,6 +513,9 @@ class ActivityService {
 		if ( ! $dates ) {
 			throw new \InvalidArgumentException( 'Aggiungi almeno una data.' );
 		}
+		if ( (int) ( $a['slot_minutes'] ?? 0 ) > 0 ) { // evento a turni: ogni data si divide in turni, ognuno una data con il suo orario
+			$dates = Schedule::split( $dates, (int) $a['slot_minutes'] );
+		}
 		if ( ActivityKind::EVENT === $a['kind'] && ( count( $dates ) > 1 || $this->sessions( $activity_id ) ) ) {
 			throw new \InvalidArgumentException( 'Un evento una tantum ha una sola data: per più date scegli «Evento ricorrente».' );
 		}
@@ -576,6 +585,89 @@ class ActivityService {
 	}
 
 	/**
+	 * Cambio orario di un evento a turni (4/12/2026): per ogni giorno dal giorno scelto, i turni dentro il nuovo orario restano, quelli fuori
+	 * si tolgono e i mancanti si creano. Un turno fuori dal nuovo orario con prenotazioni ferma tutto: si restituisce l'elenco di chi spostare.
+	 *
+	 * @return array{changed:int,booked:array[]}
+	 */
+	private function change_slot_times( array $a, string $from, int $weekday, string $start, ?string $end ): array {
+		if ( null === $end ) {
+			throw new \InvalidArgumentException( 'Per un evento a turni indica anche l\'ora di fine del nuovo orario.' );
+		}
+		$aid  = (int) $a['id'];
+		$days = array();
+		foreach ( $this->sessions( $aid ) as $s ) {
+			if ( ! empty( $s['cancelled_at'] ) || (string) $s['session_date'] < $from ) {
+				continue;
+			}
+			if ( $weekday >= 1 && $weekday <= 7 && (int) ( new \DateTimeImmutable( (string) $s['session_date'] ) )->format( 'N' ) !== $weekday ) {
+				continue;
+			}
+			$days[ (string) $s['session_date'] ][] = $s;
+		}
+		if ( ! $days ) {
+			throw new \InvalidArgumentException( 'Nessuna data da cambiare da quel giorno con le scelte fatte.' );
+		}
+		$plan    = array(); // giorno => [ 'drop' => sessioni da togliere, 'add' => turni da creare ]
+		$blocked = array();
+		$by      = $this->bookings_for_sessions( array_map( 'intval', array_column( array_merge( ...array_values( $days ) ), 'id' ) ) );
+		foreach ( $days as $date => $list ) {
+			$want = array();
+			foreach ( Schedule::split( array( array( 'date' => $date, 'start' => $start, 'end' => $end ) ), (int) $a['slot_minutes'] ) as $t ) {
+				$want[ $t['start'] . '|' . $t['end'] ] = $t;
+			}
+			$drop = array();
+			foreach ( $list as $s ) {
+				$key = substr( (string) $s['start_time'], 0, 5 ) . '|' . substr( (string) $s['end_time'], 0, 5 );
+				if ( isset( $want[ $key ] ) ) {
+					unset( $want[ $key ] ); // il turno c'è già con lo stesso orario: resta, con le sue prenotazioni
+					continue;
+				}
+				$names = array();
+				foreach ( $by[ (int) $s['id'] ] ?? array() as $b ) {
+					if ( ! empty( $b['active'] ) ) {
+						$names[] = trim( $b['first_name'] . ' ' . $b['last_name'] );
+					}
+				}
+				if ( $names ) {
+					$blocked[] = array( 'session_date' => $date, 'start_time' => substr( (string) $s['start_time'], 0, 5 ), 'names' => $names );
+				}
+				$drop[] = (int) $s['id'];
+			}
+			$plan[ $date ] = array( 'drop' => $drop, 'add' => array_values( $want ) );
+		}
+		if ( $blocked ) { // si blocca e si dice chi spostare (scelta del titolare, 4/12/2026)
+			$who = array();
+			foreach ( $blocked as $x ) {
+				$who[] = gmdate( 'd/m', strtotime( $x['session_date'] ) ) . ' ' . $x['start_time'] . ': ' . implode( ', ', $x['names'] );
+			}
+			throw new \InvalidArgumentException( 'Questi turni sono fuori dal nuovo orario e hanno prenotazioni: spostale in un altro turno o annullale, poi riprova. ' . implode( '; ', $who ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		$adds = array();
+		foreach ( $plan as $p ) {
+			$adds = array_merge( $adds, $p['add'] );
+		}
+		$this->assert_dates_free( (int) $a['id'], $adds );
+		$tbl     = Db::t( 'sessions' );
+		$changed = 0;
+		$tpl     = reset( $days )[0];
+		foreach ( $plan as $p ) {
+			foreach ( $p['drop'] as $sid ) {
+				$this->db()->update( $tbl, array( 'cancelled_at' => Db::now() ), array( 'id' => $sid ) ); // senza prenotazioni attive: si annulla, la storia resta
+				$changed++;
+			}
+		}
+		foreach ( $adds as $t ) {
+			$n = $this->normalize_session( array( 'session_date' => $t['date'], 'start_time' => $t['start'], 'end_date' => null, 'end_time' => $t['end'], 'location' => $tpl['location'] ?? null, 'capacity' => isset( $tpl['capacity'] ) ? (int) $tpl['capacity'] : null ) );
+			$this->validate_session( $n );
+			$this->insert_session( $aid, $n );
+			$changed++;
+		}
+		Audit::log( 'session.time_changed', 'activity', $aid, array( 'from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end, 'count' => $changed, 'slots' => true ) );
+		return array( 'changed' => $changed, 'booked' => array() );
+	}
+
+	/**
 	 * Cambia l'orario delle date di un evento ricorrente da un giorno in poi (richiesta del titolare, 4/12/2026: «da gennaio dalle 12:30 alle 18»).
 	 * Si cambiano le date non annullate dal giorno $from compreso, del giorno della settimana scelto (0 = tutti) e, se indicato, solo quelle che
 	 * oggi iniziano all'ora $only_start. Le prenotazioni seguono la data (la data resta): si restituisce l'elenco dei prenotati da avvisare.
@@ -597,6 +689,9 @@ class ActivityService {
 		}
 		if ( null !== $end && $end <= $start ) {
 			throw new \InvalidArgumentException( 'L\'ora di fine deve venire dopo quella di inizio.' );
+		}
+		if ( (int) ( $a['slot_minutes'] ?? 0 ) > 0 ) {
+			return $this->change_slot_times( $a, (string) self::clean_date( $from ), $weekday, $start, $end );
 		}
 		$only_start = self::clean_time( (string) $only_start );
 		$pick       = array();
@@ -732,6 +827,13 @@ class ActivityService {
 	 *
 	 * @param array $opt price_list (chiave del listino), guest_of (PriceLists::GUEST_*: solo segreteria), use_package (true = scala un ingresso da un pacchetto già pagato)
 	 */
+	const SLOT_TAKEN = 'Questo turno è già prenotato: scegli un altro orario.';
+
+	/** Evento a turni «un turno = una prenotazione»: il turno è già di qualcuno (una persona o un gruppo prenotato insieme)? */
+	public function slot_taken( array $a, int $session_id ): bool {
+		return 'single' === (string) ( $a['slot_mode'] ?? '' ) && (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'bookings' ) . " WHERE session_id = %d AND status = 'booked'", $session_id ) ) > 0;
+	}
+
 	public function book( int $session_id, int $person_id, array $opt = array() ): int {
 		$s = $this->session( $session_id );
 		if ( ! $s || $s['cancelled_at'] ) {
@@ -760,6 +862,9 @@ class ActivityService {
 				$existing = $this->db()->get_row( $this->db()->prepare( "SELECT * FROM $tbl WHERE session_id = %d AND person_id = %d", $session_id, $person_id ), ARRAY_A );
 				if ( $existing && 'booked' === $existing['status'] ) {
 					throw new \InvalidArgumentException( 'Questa persona è già prenotata a questa data.' );
+				}
+				if ( empty( $opt['slot_group'] ) && $this->slot_taken( $a, $session_id ) ) {
+					throw new \InvalidArgumentException( self::SLOT_TAKEN );
 				}
 				if ( null !== $s['capacity'] ) {
 					$taken = (int) $this->db()->get_var( $this->db()->prepare( "SELECT COUNT(*) FROM $tbl WHERE session_id = %d AND status = 'booked'", $session_id ) );
@@ -812,6 +917,9 @@ class ActivityService {
 		$busy = (string) apply_filters( 'asem_booking_errors', '', $session_id, $booker_id ); // fascia occupata: dipende dalla data, si dice prima di cercare chiunque
 		if ( '' !== $busy ) {
 			throw new BookingFailure( $busy, BookingFailure::CONFLICT, $booker_id );
+		}
+		if ( $this->slot_taken( $a, $session_id ) ) {
+			throw new BookingFailure( self::SLOT_TAKEN, BookingFailure::FULL );
 		}
 		if ( null !== $s['capacity'] ) {
 			if ( (int) ( $a['hold_hours'] ?? 0 ) > 0 ) {
@@ -931,6 +1039,9 @@ class ActivityService {
 							throw new BookingFailure( self::PAID_BY_ANOTHER, BookingFailure::ALREADY, $pid );
 						}
 						$old[ $pid ] = $existing;
+					}
+					if ( $this->slot_taken( $a, $session_id ) ) {
+						throw new BookingFailure( self::SLOT_TAKEN, BookingFailure::FULL );
 					}
 					if ( null !== $s['capacity'] ) {
 						$taken = (int) $db->get_var( $db->prepare( "SELECT COUNT(*) FROM $tbl WHERE session_id = %d AND status = 'booked'", $session_id ) );

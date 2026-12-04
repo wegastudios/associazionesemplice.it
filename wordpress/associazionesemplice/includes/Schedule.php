@@ -11,6 +11,9 @@ final class Schedule {
 
 	const MAX_DATES = 400;
 
+	/** Turni in una volta: un giovedì 10–18 a mezz'ora sono 16 turni, un anno di giovedì circa 830. */
+	const MAX_SLOTS = 2000;
+
 	const DAYS = array( 1 => 'Lunedì', 2 => 'Martedì', 3 => 'Mercoledì', 4 => 'Giovedì', 5 => 'Venerdì', 6 => 'Sabato', 7 => 'Domenica' );
 
 	/** Date comprese tra $from e $to (incluse) che cadono nel giorno della settimana indicato (1 = lunedì … 7 = domenica). @return string[] */
@@ -52,6 +55,35 @@ final class Schedule {
 		}
 		ksort( $out );
 		return array_values( $out );
+	}
+
+	/**
+	 * Divide ogni data in turni di $minutes minuti (eventi a turni, 4/12/2026): «ogni giovedì 10–18» a mezz'ora diventa 16 date da 10:00–10:30
+	 * a 17:30–18:00. L'ultimo pezzo più corto di un turno non si crea.
+	 *
+	 * @param array[] $dates come da {@see expand()}
+	 * @return array[] le date dei turni, nello stesso formato
+	 * @throws \InvalidArgumentException
+	 */
+	public static function split( array $dates, int $minutes, int $max = self::MAX_SLOTS ): array {
+		$out = array();
+		foreach ( $dates as $d ) {
+			if ( empty( $d['start'] ) || empty( $d['end'] ) || ! empty( $d['end_date'] ) ) {
+				throw new \InvalidArgumentException( 'Per dividere in turni ogni data ha bisogno dell\'ora di inizio e di fine, nello stesso giorno.' );
+			}
+			$t   = (int) substr( $d['start'], 0, 2 ) * 60 + (int) substr( $d['start'], 3, 2 );
+			$end = (int) substr( $d['end'], 0, 2 ) * 60 + (int) substr( $d['end'], 3, 2 );
+			if ( $t + $minutes > $end ) {
+				throw new \InvalidArgumentException( 'Il ' . gmdate( 'd/m/Y', strtotime( (string) $d['date'] ) ) . ' l\'orario è più corto di un turno (' . $minutes . ' minuti).' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+			}
+			for ( ; $t + $minutes <= $end; $t += $minutes ) {
+				$out[] = array( 'date' => $d['date'], 'start' => sprintf( '%02d:%02d', intdiv( $t, 60 ), $t % 60 ), 'end' => sprintf( '%02d:%02d', intdiv( $t + $minutes, 60 ), ( $t + $minutes ) % 60 ) );
+				if ( count( $out ) > $max ) {
+					throw new \InvalidArgumentException( "Troppi turni in una volta (massimo $max): accorcia il periodo." ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**
