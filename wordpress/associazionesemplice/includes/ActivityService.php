@@ -864,7 +864,7 @@ class ActivityService {
 					throw new \InvalidArgumentException( 'Questa persona è già prenotata a questa data.' );
 				}
 				if ( empty( $opt['slot_group'] ) && $this->slot_taken( $a, $session_id ) ) {
-					throw new \InvalidArgumentException( self::SLOT_TAKEN );
+					throw new \InvalidArgumentException( self::SLOT_TAKEN ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- testo fisso, mostrato solo dopo esc_html
 				}
 				if ( null !== $s['capacity'] ) {
 					$taken = (int) $this->db()->get_var( $this->db()->prepare( "SELECT COUNT(*) FROM $tbl WHERE session_id = %d AND status = 'booked'", $session_id ) );
