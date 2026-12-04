@@ -14,9 +14,14 @@ use AssociazioneSemplice\Settings;
 
 $co_acts  = Plugin::activities();
 $co_today = Db::today();
-$co_sy    = Settings::social_year()->label();
-$co_d1    = gmdate( 'Y-m-d', strtotime( $co_today . ' +1 day' ) );
-$co_d2    = gmdate( 'Y-m-d', strtotime( $co_today . ' +35 days' ) );
+$co_year  = Settings::social_year();
+if ( (int) ( ( $co_year->end()->getTimestamp() - strtotime( $co_today ) ) / DAY_IN_SECONDS ) < 45 ) { // a fine anno le cinque settimane di prova cadrebbero nell'anno dopo: si prova nell'anno successivo
+	$co_year = $co_year->next();
+}
+$co_base  = $co_year->start()->format( 'Y-m-d' ) > $co_today ? $co_year->start()->format( 'Y-m-d' ) : $co_today;
+$co_sy    = $co_year->label();
+$co_d1    = gmdate( 'Y-m-d', strtotime( $co_base . ' +1 day' ) );
+$co_d2    = gmdate( 'Y-m-d', strtotime( $co_base . ' +35 days' ) );
 
 // evento ricorrente: tutti i giovedì dalle 10 alle 18
 $co_ev = $co_acts->create( array( 'name' => 'Bagno sonoro', 'social_year' => $co_sy, 'kind' => 'recurring', 'fee_cents' => 1500 ) );
@@ -46,7 +51,7 @@ asem_ok( 1 === $co_r2['changed'], 'cambio orario: «solo le date delle ore» cam
 $co_h = asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Cambia orario da un giorno in poi', array( 'id' => $co_ev ) );
 
 // corso: il giovedì dalle 10 alle 18 diventa dalle 12:30 dal giorno scelto; prima resta com'era
-$co_c   = $co_acts->create( array( 'name' => 'Corso sonoro', 'social_year' => $co_sy, 'kind' => 'course', 'fee_cents' => 3000, 'starts_on' => $co_today, 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 4, 'start' => '10:00', 'end' => '18:00' ) ) ) );
+$co_c   = $co_acts->create( array( 'name' => 'Corso sonoro', 'social_year' => $co_sy, 'kind' => 'course', 'fee_cents' => 3000, 'starts_on' => $co_base, 'lesson_slots' => array( array( 'type' => 'weekly', 'day' => 4, 'start' => '10:00', 'end' => '18:00' ) ) ) );
 $co_acts->change_course_time( $co_c, 0, $co_mid, '12:30', '18:00' );
 $co_w = ActivityService::slots( $co_acts->get( $co_c ) );
 $co_old = array_values( array_filter( $co_w, function ( $w ) {
@@ -56,7 +61,7 @@ $co_new = array_values( array_filter( $co_w, function ( $w ) {
 	return '12:30' === $w['start'];
 } ) );
 asem_ok( 2 === count( $co_w ) && 1 === count( $co_old ) && 1 === count( $co_new ) && gmdate( 'Y-m-d', strtotime( $co_mid . ' -1 day' ) ) === $co_old[0]['until'] && $co_mid === $co_new[0]['from'] && '18:00' === $co_new[0]['end'] && 4 === (int) $co_new[0]['day'], 'cambio orario corso: fino al giorno prima alle 10, dal giorno scelto alle 12:30' );
-$co_dates = array_values( array_filter( \AssociazioneSemplice\Calendar::occurrences( $co_today, $co_d2 ), function ( $o ) use ( $co_c ) {
+$co_dates = array_values( array_filter( \AssociazioneSemplice\Calendar::occurrences( $co_base, $co_d2 ), function ( $o ) use ( $co_c ) {
 	return (int) $o['activity_id'] === $co_c;
 } ) );
 $co_cok   = true;
@@ -64,7 +69,7 @@ foreach ( $co_dates as $l ) {
 	$co_cok = $co_cok && ( (string) $l['date'] >= $co_mid ? '12:30' : '10:00' ) === substr( (string) $l['start'], 0, 5 );
 }
 asem_ok( $co_dates && $co_cok, 'cambio orario corso: il calendario delle lezioni segue il nuovo orario solo dal giorno scelto' );
-$co_acts->change_course_time( $co_c, 0, $co_today, '09:00', '17:00' );
+$co_acts->change_course_time( $co_c, 0, $co_base, '09:00', '17:00' );
 $co_w2 = ActivityService::slots( $co_acts->get( $co_c ) );
 asem_ok( 2 === count( $co_w2 ) && in_array( '09:00', array_column( $co_w2, 'start' ), true ), 'cambio orario corso: dal primo giorno cambia solo l\'orario, senza spezzare' );
 $co_hc = asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Cambia orario da un giorno in poi', array( 'id' => $co_c ) );
