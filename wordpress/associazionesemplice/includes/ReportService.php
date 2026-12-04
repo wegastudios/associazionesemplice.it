@@ -90,6 +90,40 @@ class ReportService {
 		);
 	}
 
+	/**
+	 * Prospetto di raccordo cassa ↔ competenza (proposta comune Plugin e gestionale, 4/12/2026): dal risultato per cassa, riga per riga, al
+	 * risultato per competenza. Le righe con importo zero non compaiono.
+	 *
+	 * @return array{cash:int,lines:array<int,array{label:string,cents:int}>,accrual:int}
+	 */
+	public function reconciliation( string $from, string $to ): array {
+		$funds = Plugin::funds();
+		$paid  = 0;
+		$ids   = array_keys( $funds->payout_transactions() );
+		if ( $ids ) {
+			$paid = (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COALESCE(SUM(amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' WHERE voided_at IS NULL AND tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', $ids ) ) . ')', $from, $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
+		}
+		$lines = array(
+			array( 'label' => 'meno gli accantonamenti per i rimborsi dell\'anno', 'cents' => -$funds->accrued_in( $from, $to ) ),
+			array( 'label' => 'più le somme liberate dai fondi', 'cents' => $funds->released_in( $from, $to ) ),
+			array( 'label' => 'più i rimborsi pagati nell\'anno e già accantonati', 'cents' => $paid ),
+			array( 'label' => 'meno i rimborsi pagati oltre l\'accantonato, nell\'anno della quota venuta meno', 'cents' => -$funds->payout_excess_in( $from, $to ) ),
+		);
+		$cash = $this->period_result( $from, $to, true );
+		return array(
+			'cash'    => $cash,
+			'lines'   => array_values(
+				array_filter(
+					$lines,
+					function ( $l ) {
+						return 0 !== $l['cents'];
+					}
+				)
+			),
+			'accrual' => $this->period_result( $from, $to ),
+		);
+	}
+
 	/** Le righe di competenza dei fondi che si aggiungono alle uscite di cassa (senza i rimborsi già accantonati). */
 	private function accrual_lines( string $from, string $to, array $expenses ): array {
 		// Fondi accantonati: sono uscite dell'anno in cui si accantonano, anche se il rimborso non è ancora stato pagato
