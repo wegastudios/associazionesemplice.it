@@ -86,8 +86,10 @@ it('ripristina dalla copia esterna, e senza destinazione impostata lo dice', fun
     Storage::disk('backups')->deleteDirectory('testing');
 
     try {
-        expect(Artisan::call('saas:backup:restore-test', ['--esterna' => true]))->toBe(0, Artisan::output())
-            ->and(Artisan::output())->toContain($path)
+        $code = Artisan::call('saas:backup:restore-test', ['--esterna' => true]);
+        $output = Artisan::output(); // si legge una volta sola: la seconda lettura è vuota
+        expect($code)->toBe(0, $output)
+            ->and($output)->toContain($path)
             ->and(DB::connection('pgsql_restore')->table('app.orgs')->count())->toBe(1);
     } finally {
         (new Illuminate\Filesystem\Filesystem)->deleteDirectory($dir);
