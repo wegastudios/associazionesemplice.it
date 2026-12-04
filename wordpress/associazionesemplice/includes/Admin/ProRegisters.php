@@ -289,7 +289,11 @@ final class ProRegisters {
 		foreach ( $s['accounts'] as $a ) {
 			echo '<tr><td>' . esc_html( $a['name'] ) . '</td><td style="text-align:right">' . Ui::money( $a['opening'] ) . '</td><td style="text-align:right">' . Ui::money( $a['closing'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
-		echo '<tr><td><strong>Totale</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['opening_total'] ) . '</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['closing_total'] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td><strong>Totale</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['opening_total'] ) . '</strong></td><td style="text-align:right"><strong>' . Ui::money( $s['closing_total'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( 0 !== (int) ( $s['funds_total'] ?? 0 ) ) { // a fine anno, la parte dei saldi vincolata nei fondi (sì del titolare, 4/12/2026)
+			echo '<tr><td>' . esc_html( \AssociazioneSemplice\Texts::t( 'di cui vincolato nei fondi (rimborsi ai volontari)' ) ) . '</td><td></td><td style="text-align:right">' . Ui::money( (int) $s['funds_total'] ) . '</td></tr><tr><td><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Disponibilità reale' ) ) . '</strong></td><td></td><td style="text-align:right"><strong>' . Ui::money( (int) $s['available'] ) . '</strong></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody></table>';
 		echo '<h2>Relazione sull\'andamento della gestione</h2>';
 		if ( $cl || $snap ) { // anno fiscale chiuso: la relazione è nella fotografia e non si cambia
 			echo '<p>' . ( '' !== trim( (string) $s['notes'] ) ? nl2br( esc_html( (string) $s['notes'] ) ) : '<em>Nessuna relazione scritta.</em>' ) . '</p><p class="description">L\'anno fiscale è chiuso: la relazione è quella emessa alla chiusura. Per cambiarla riapri l\'anno fiscale da <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Anni fiscali</a>.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
