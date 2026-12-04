@@ -39,6 +39,11 @@ final class Settings {
 			}
 		}
 		Config::set( 'plans', $plans );
+		// Codice di verifica di Search Console (solo il valore del meta tag), salvato nel database: non serve toccare config.php.
+		$seo = self::read( $db, 'seo' );
+		if ( isset( $seo['google_verification'] ) ) {
+			Config::set( 'seo.google_verification', (string) $seo['google_verification'] );
+		}
 		Config::set( 'promo', self::read( $db, 'promo' ) );
 		Config::set( 'plan_vat', self::read( $db, 'plan_vat' ) );
 
