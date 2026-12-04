@@ -512,6 +512,16 @@ final class Views {
 		if ( $ev['allowed'] ) {
 			$html .= '<div class="asemf-small asemf-muted">' . esc_html( $ev['message'] ) . '</div>'
 				. self::form( 'asem_front_cancel_booking', self::hidden( 'session_id', $sid ) . self::hidden( 'person_id', $pid ), 'Annulla prenotazione', 'Annullare la prenotazione?', 'asemf-inline' );
+			$targets = empty( $b['checked_in_at'] ) && ! \AssociazioneSemplice\PublicEvents::options( (int) ( $b['activity_id'] ?? 0 ) )['approval'] ? $svc->move_targets( $sid, $pid, true ) : array();
+			if ( $targets ) { // entro gli stessi termini della disdetta ci si sposta su un'altra data o un altro turno con posto
+				$opts = '';
+				foreach ( $targets as $t ) {
+					$opts .= '<option value="' . (int) $t['id'] . '">' . esc_html( self::date_long( (string) $t['session_date'] ) . ( ! empty( $t['start_time'] ) ? ' · ore ' . substr( (string) $t['start_time'], 0, 5 ) . ( ! empty( $t['end_time'] ) ? '–' . substr( (string) $t['end_time'], 0, 5 ) : '' ) : '' ) ) . '</option>';
+				}
+				$html .= '<details class="asemf-details"><summary>Cambia data o turno</summary>'
+					. self::form( 'asem_front_move_booking', self::hidden( 'session_id', $sid ) . self::hidden( 'person_id', $pid ) . '<div class="asemf-fields"><label>Nuova data <select name="to_session_id" required><option value="">— scegli —</option>' . $opts . '</select></label></div>', 'Sposta la prenotazione' )
+					. '<p class="asemf-small asemf-muted">Il contributo e i pagamenti già fatti restano validi per la nuova data.</p></details>';
+			}
 		} else {
 			$html .= '<div class="asemf-small asemf-muted">' . esc_html( $ev['message'] ) . '</div>';
 		}

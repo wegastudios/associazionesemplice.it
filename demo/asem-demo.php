@@ -150,7 +150,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_front_credit_charge', 'asem_front_credit_pay', 'asem_front_door', 'asem_front_door_group', 'asem_front_expense', 'asem_front_expense_docs',
 		'asem_front_decline_booking', 'asem_front_expense_fields', 'asem_front_group', 'asem_front_init', 'asem_front_new_member', 'asem_front_notice', 'asem_front_pay',
 		'asem_front_profile', 'asem_front_proxy', 'asem_front_proxy_revoke', 'asem_front_refund', 'asem_front_refund_cancel', 'asem_front_regen_qr', 'asem_front_request',
-		'asem_front_res_book', 'asem_front_res_cancel', 'asem_front_res_gate', 'asem_front_res_unwait', 'asem_front_res_wait', 'asem_front_signature_image', 'asem_front_tfa_cancel', 'asem_front_tfa_off', 'asem_front_tfa_regen', 'asem_front_transfer_booking',
+		'asem_front_res_book', 'asem_front_res_cancel', 'asem_front_res_gate', 'asem_front_res_unwait', 'asem_front_res_wait', 'asem_front_signature_image', 'asem_front_tfa_cancel', 'asem_front_tfa_off', 'asem_front_tfa_regen', 'asem_front_transfer_booking', 'asem_front_move_booking',
 		'asem_front_vote', 'asem_front_waitlist_join', 'asem_front_waitlist_leave', 'asem_fund_create', 'asem_fund_deposit', 'asem_fund_release',
 		'asem_fund_coins_convert', 'asem_fund_coins_credit', 'asem_fund_settle', 'asem_fund_settle_', 'asem_fy_auto', 'asem_gate_html', 'asem_generate_sessions', 'asem_guide_dismiss', 'asem_guide_dismissed',
 		'asem_guide_options', 'asem_host', 'asem_ical', 'asem_ical_salt', 'asem_ics', 'asem_import_', 'asem_import_1_', 'asem_import_apply',

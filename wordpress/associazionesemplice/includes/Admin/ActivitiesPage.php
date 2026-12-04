@@ -1314,6 +1314,26 @@ final class ActivitiesPage {
 		echo '</details>';
 	}
 
+	/** Le date future dell'evento (non annullate) su cui spostare una prenotazione, tolta quella di partenza: lette una volta per pagina. */
+	private static function move_options( int $activity_id, int $session_id ): string {
+		static $cache = array();
+		if ( ! isset( $cache[ $activity_id ] ) ) {
+			$today                 = \AssociazioneSemplice\Db::today();
+			$cache[ $activity_id ] = array_values( array_filter( Plugin::activities()->sessions( $activity_id ), function ( $t ) use ( $today ) {
+				return empty( $t['cancelled_at'] ) && (string) $t['session_date'] >= $today;
+			} ) );
+		}
+		$html = '';
+		foreach ( $cache[ $activity_id ] as $t ) {
+			if ( (int) $t['id'] === $session_id ) {
+				continue;
+			}
+			$time  = ! empty( $t['start_time'] ) ? ' · ' . substr( (string) $t['start_time'], 0, 5 ) . ( ! empty( $t['end_time'] ) ? '–' . substr( (string) $t['end_time'], 0, 5 ) : '' ) : '';
+			$html .= '<option value="' . (int) $t['id'] . '">' . esc_html( gmdate( 'd/m/Y', strtotime( (string) $t['session_date'] ) ) . $time ) . '</option>';
+		}
+		return $html;
+	}
+
 	/** Cella "Ingresso" di una prenotazione: ora di ingresso e pulsante per registrarlo o annullarlo. */
 	private static function checkin_cell( array $b, int $session_id, int $activity_id, string $back, bool $session_cancelled ): void {
 		if ( ! $b['active'] || $session_cancelled ) {
@@ -1475,6 +1495,15 @@ final class ActivitiesPage {
 						echo '<p class="description">Il pagamento già fatto passa alla nuova persona; se il suo contributo è maggiore (es. ospite) resta da pagare la differenza. Se il posto era prenotato e pagato da un altro socio, il pagante resta lui.</p>';
 						Ui::form_close();
 						echo '</details>';
+						$move_opts = self::move_options( $id, (int) $s['id'] );
+						if ( '' !== $move_opts && empty( $b['checked_in_at'] ) ) {
+							echo '<details style="margin-top:6px"><summary>Sposta su un\'altra data o un altro turno</summary>';
+							Ui::form_open( 'asem_move_booking', $back );
+							echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'session_id', $s['id'] ) . Ui::hidden( 'person_id', $b['person_id'] ) . '<select name="to_session_id" required><option value="">— scegli la data —</option>' . $move_opts . '</select> <button class="button button-small">Sposta</button>', Html::allowed() );
+							echo '<p class="description">Contributo e pagamenti già fatti seguono la nuova data; la persona riceve un\'email.</p>';
+							Ui::form_close();
+							echo '</details>';
+						}
 					}
 					echo '</td></tr>';
 				}

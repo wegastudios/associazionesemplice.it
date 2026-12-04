@@ -119,6 +119,7 @@ final class Actions {
 			'asem_adult_invite'       => 'adult_invite',
 			'asem_send_notice'        => 'send_notice',
 			'asem_transfer_booking'   => 'transfer_booking',
+			'asem_move_booking'       => 'move_booking',
 			'asem_cancel_booking'     => 'cancel_booking',
 			'asem_waitlist_remove'    => 'waitlist_remove',
 			'asem_backup_restore'     => 'backup_restore',
@@ -1657,6 +1658,12 @@ final class Actions {
 	private static function transfer_booking( array $p ): array {
 		Plugin::activities()->transfer_booking( (int) $p['session_id'], (int) $p['person_id'], (int) ( $p['to_person_id'] ?? 0 ), false, true );
 		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Posto ceduto: il pagamento già fatto passa alla nuova persona.' );
+	}
+
+	/** Sposta una prenotazione su un'altra data o un altro turno dello stesso evento: contributo e pagamenti la seguono, la persona riceve un'email. */
+	private static function move_booking( array $p ): array {
+		Plugin::activities()->move_booking( (int) $p['session_id'], (int) $p['person_id'], (int) ( $p['to_session_id'] ?? 0 ) );
+		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Prenotazione spostata: contributo e pagamenti seguono la nuova data, la persona riceve un\'email.' );
 	}
 
 	/** Crea la pagina del sito con l'informativa privacy (si compila da sola con i dati dell'ente) e la collega alle impostazioni. */

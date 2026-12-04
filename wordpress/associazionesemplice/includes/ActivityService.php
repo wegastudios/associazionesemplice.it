@@ -2054,6 +2054,125 @@ class ActivityService {
 		Audit::log( 'booking.transferred', 'activity', (int) $a['id'], array( 'session' => $session_id, 'from' => $from_id, 'to' => $to_id, 'fee' => $fee ) + ( $payer ? array( 'payer' => $payer ) : array() ) );
 	}
 
+	/**
+	 * Date future dello stesso evento su cui spostare una prenotazione: non annullate, diverse da quella di partenza.
+	 * Dall'area soci ($member) solo quelle prenotabili online, con posto e, nei turni «una prenotazione», libere.
+	 *
+	 * @return array[] righe di sessions
+	 */
+	public function move_targets( int $session_id, int $person_id, bool $member = false ): array {
+		$s = $this->session( $session_id );
+		$a = $s ? $this->get( (int) $s['activity_id'] ) : null;
+		if ( ! $s || ! $a ) {
+			return array();
+		}
+		$today = Db::today();
+		$sess  = Db::t( 'sessions' );
+		$bk    = Db::t( 'bookings' );
+		$mine  = array_map( 'intval', (array) $this->db()->get_col( $this->db()->prepare( "SELECT b.session_id FROM $bk b JOIN $sess s ON s.id = b.session_id WHERE s.activity_id = %d AND b.person_id = %d", (int) $a['id'], $person_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+		$count = array();
+		foreach ( (array) $this->db()->get_results( $this->db()->prepare( "SELECT b.session_id, COUNT(*) AS n FROM $bk b JOIN $sess s ON s.id = b.session_id WHERE s.activity_id = %d AND b.status = 'booked' GROUP BY b.session_id", (int) $a['id'] ), ARRAY_A ) as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+			$count[ (int) $r['session_id'] ] = (int) $r['n'];
+		}
+		$single = 'single' === (string) ( $a['slot_mode'] ?? '' );
+		$out    = array();
+		foreach ( $this->sessions( (int) $a['id'] ) as $t ) {
+			$tid = (int) $t['id'];
+			if ( $tid === $session_id || ! empty( $t['cancelled_at'] ) || (string) $t['session_date'] < $today || in_array( $tid, $mine, true ) ) {
+				continue; // una vecchia riga della persona su quella data (anche annullata) occupa il posto della chiave: non si propone
+			}
+			$n = $count[ $tid ] ?? 0;
+			if ( $member && ( ! self::online_bookable( $t ) || ( $single && $n > 0 ) || ( null !== $t['capacity'] && $n >= (int) $t['capacity'] ) ) ) {
+				continue;
+			}
+			$out[] = $t;
+		}
+		return $out;
+	}
+
+	private function active_count( int $session_id ): int {
+		return (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'bookings' ) . " WHERE session_id = %d AND status = 'booked'", $session_id ) );
+	}
+
+	/**
+	 * Sposta una prenotazione attiva su un'altra data o un altro turno dello stesso evento (richiesta del titolare, 4/12/2026: la segreteria e il socio).
+	 * È la stessa prenotazione: contributo, sconti, carnet, chi l'ha fatta e gli incassi seguono la data. Il posto lasciato passa alla lista d'attesa.
+	 *
+	 * @param bool $member true dall'area soci: entro i termini di disdetta, solo verso date prenotabili online, mai per gli eventi su richiesta
+	 */
+	public function move_booking( int $session_id, int $person_id, int $to_session_id, bool $member = false ): void {
+		$s = $this->session( $session_id );
+		$t = $this->session( $to_session_id );
+		if ( ! $s || ! $t || $session_id === $to_session_id || (int) $s['activity_id'] !== (int) $t['activity_id'] ) {
+			throw new \InvalidArgumentException( 'Scegli un\'altra data dello stesso evento.' );
+		}
+		if ( ! empty( $t['cancelled_at'] ) || (string) $t['session_date'] < Db::today() ) {
+			throw new \InvalidArgumentException( 'Questa data non è più disponibile.' );
+		}
+		$a = $this->get( (int) $s['activity_id'] );
+		$b = $this->booking( $session_id, $person_id );
+		if ( ! $a || ! $b || 'booked' !== $b['status'] ) {
+			throw new \InvalidArgumentException( 'La prenotazione da spostare non è attiva.' );
+		}
+		if ( ! empty( $b['checked_in_at'] ) ) {
+			throw new \InvalidArgumentException( 'L\'ingresso è già registrato: la prenotazione non si sposta.' );
+		}
+		if ( $member ) {
+			if ( ! $this->cancellation_for( $session_id, $person_id )['allowed'] ) {
+				throw new \InvalidArgumentException( 'I termini per cambiare questa prenotazione sono scaduti: rivolgiti alla segreteria.' );
+			}
+			if ( ! self::online_bookable( $t ) || PublicEvents::options( (int) $a['id'] )['approval'] ) {
+				throw new \InvalidArgumentException( 'Per questa data le prenotazioni online sono chiuse: rivolgiti alla segreteria.' );
+			}
+		}
+		$conflict = (string) apply_filters( 'asem_booking_errors', '', $to_session_id, $person_id ); // le stesse regole di una prenotazione nuova (risorse, sovrapposizioni)
+		if ( '' !== $conflict ) {
+			throw new \InvalidArgumentException( $conflict ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		// gli incassi della prenotazione cambiano data: se uno è in un esercizio chiuso non si può (la prima nota di un anno chiuso non si tocca)
+		YearLock::assert_rows_open( 'transactions', 'tx_date', $this->db()->prepare( 'session_id = %d AND person_id = %d', $session_id, $person_id ) );
+		if ( null !== $t['capacity'] && (int) ( $a['hold_hours'] ?? 0 ) > 0 ) {
+			Holds::release_expired( $to_session_id );
+		}
+		$tbl = Db::t( 'bookings' );
+		Db::with_lock(
+			'asem_book_' . $to_session_id,
+			function () use ( $tbl, $a, $b, $t, $session_id, $person_id, $to_session_id ) {
+				if ( $this->booking( $to_session_id, $person_id ) ) {
+					throw new \InvalidArgumentException( 'Questa persona ha già una prenotazione (anche annullata) per quella data: prenotala da lì.' );
+				}
+				if ( $this->slot_taken( $a, $to_session_id ) ) {
+					throw new \InvalidArgumentException( self::SLOT_TAKEN ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- testo fisso, mostrato solo dopo esc_html
+				}
+				if ( null !== $t['capacity'] && $this->active_count( $to_session_id ) >= (int) $t['capacity'] ) {
+					throw new \InvalidArgumentException( 'Posti esauriti per questa data (' . (int) $t['capacity'] . ').' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+				}
+				$this->in_transaction(
+					function () use ( $tbl, $b, $session_id, $person_id, $to_session_id ) {
+						$this->db()->update( $tbl, array( 'session_id' => $to_session_id ), array( 'id' => (int) $b['id'] ) );
+						$this->db()->update( Db::t( 'transactions' ), array( 'session_id' => $to_session_id ), array( 'session_id' => $session_id, 'person_id' => $person_id ) );
+					}
+				);
+			}
+		);
+		Audit::log( 'booking.moved', 'activity', (int) $a['id'], array( 'from' => $session_id, 'to' => $to_session_id, 'person_id' => $person_id, 'member' => $member ? 1 : 0 ) );
+		Waitlist::promote( $session_id ); // si è liberato un posto: entra il primo della lista d'attesa
+		$who = Plugin::people()->get( $person_id );
+		$rcp = $who ? Reminders::recipient( $who ) : null;
+		if ( $rcp ) { // conferma alla persona (o a chi ne fa le veci), con la data nuova
+			$when  = function ( array $x ): string {
+				return gmdate( 'd/m/Y', strtotime( (string) $x['session_date'] ) ) . ( ! empty( $x['start_time'] ) ? ' alle ' . substr( (string) $x['start_time'], 0, 5 ) : '' );
+			};
+			$assoc = (string) Settings::get( 'association_name' );
+			Texts::mail(
+				$rcp['email'],
+				Texts::subject( 'Prenotazione spostata: ' . $a['name'] ),
+				'Ciao ' . $rcp['name'] . ",\n\nla prenotazione per «" . $a['name'] . '» è stata spostata dal ' . $when( $s ) . ' al ' . $when( $t ) . ".\nIl contributo e i pagamenti già fatti restano validi. Il biglietto QR si apre di nuovo dall'area soci e vale per la nuova data."
+					. ( '' !== $assoc ? "\n\n—\n" . $assoc : '' )
+			);
+		}
+	}
+
 	/** Una sola transazione per tutto il plugin (quella della prima nota): dentro un'operazione unica ci si unisce, invece di confermarla a metà. */
 	private function in_transaction( callable $fn ) {
 		return Plugin::ledger()->in_batch( $fn );
