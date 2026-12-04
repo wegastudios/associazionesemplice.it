@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -54,6 +54,7 @@ const put = (url, data = {}) => {
 const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
 const useDomain = (use) => put(`/gestionale/sito/${props.site.id}/dominio`, { use });
+const setStats = (on) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on });
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
 const imageAlt = ref('');
 const imageError = ref('');
@@ -131,6 +132,18 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                     <button type="button" class="btn btn-secondary ml-2" @click="useDomain(false)">Togli questo indirizzo</button></p>
                 <p v-else>Hai già collegato e verificato <strong>{{ ownDomain }}</strong> per l'area soci: il sito può rispondere anche lì.
                     <button type="button" class="btn btn-secondary ml-2" @click="useDomain(true)">Usa questo indirizzo</button></p>
+            </div>
+            <div class="space-y-1 text-sm">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" :checked="site.stats" @change="setStats($event.target.checked)" />
+                    Statistiche senza cookie: contano solo quante volte è aperta ogni pagina (niente indirizzi IP, niente dati dei visitatori).
+                </label>
+                <template v-if="site.stats">
+                    <p>Ultimi {{ visits.days }} giorni: <strong>{{ visits.total }}</strong> visite.</p>
+                    <ul v-if="visits.pages.length" class="list-disc pl-5">
+                        <li v-for="p in visits.pages" :key="p.path">{{ p.path }} — {{ p.hits }}</li>
+                    </ul>
+                </template>
             </div>
             <p v-if="pubError" class="text-sm font-semibold text-danger" role="alert">{{ pubError }}</p>
             <ul v-if="versions.length" class="divide-y divide-line text-sm">

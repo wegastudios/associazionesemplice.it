@@ -15,6 +15,7 @@ use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteVersion;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
+use App\Modules\Sito\Services\SiteStats;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -46,6 +47,7 @@ final readonly class PublicSiteController
         private SiteModeration $moderation,
         private AddOns $addOns,
         private SiteAssets $assets,
+        private SiteStats $stats,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -92,6 +94,11 @@ final readonly class PublicSiteController
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
             abort(404);
+        }
+        if (request()->isMethod('GET') && ($key === 'index.html' || str_ends_with($key, '/index.html'))) {
+            $page = $key === 'index.html' ? '/' : '/'.substr($key, 0, -10);
+            $agent = request()->userAgent();
+            $this->context->run($orgId, fn () => $this->stats->record($siteId, $page, $agent));
         }
         $ext = pathinfo($key, PATHINFO_EXTENSION);
 

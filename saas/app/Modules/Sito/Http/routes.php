@@ -25,6 +25,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::delete('/sito/{site}/immagini/{asset}', [SitesController::class, 'removeImage'])->whereUuid(['site', 'asset'])->name('site.image.remove');
     Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');
     Route::put('/sito/{site}/dominio', [SitesController::class, 'setDomain'])->whereUuid('site')->name('site.domain');
+    Route::put('/sito/{site}/statistiche', [SitesController::class, 'setStats'])->whereUuid('site')->name('site.stats');
     Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
     Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
