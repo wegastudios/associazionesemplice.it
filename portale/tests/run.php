@@ -491,13 +491,11 @@ check( 'seo: pagine private senza canonical né Open Graph', '' === Portale\Seo:
 Config::set( 'seo', array( 'google_verification' => 'abc123_DEF-456xyz' ) );
 check( 'seo: il codice di Search Console, se valido, diventa il meta tag (anche nelle pagine private)', false !== strpos( Portale\Seo::tags( '/account', 'A', 'x' ), '<meta name="google-site-verification" content="abc123_DEF-456xyz">' ) );
 Config::set( 'seo', array() );
-$sgDb = testDb();
-migrated( $sgDb );
-$sgDb->run( 'INSERT INTO settings (name, val) VALUES (?,?)', array( 'seo', (string) json_encode( array( 'google_verification' => 'kkFtYxkIxgyfs76-d_F3cH0xLWv2X7Wac2SMZprv4m8' ) ) ) );
-Portale\Settings::load( $sgDb );
+$db->run( 'INSERT INTO settings (name, val) VALUES (?,?)', array( 'seo', (string) json_encode( array( 'google_verification' => 'kkFtYxkIxgyfs76-d_F3cH0xLWv2X7Wac2SMZprv4m8' ) ) ) );
+Portale\Settings::load( $db );
 check( 'seo: il codice di Search Console salvato nel database arriva al meta tag', 'kkFtYxkIxgyfs76-d_F3cH0xLWv2X7Wac2SMZprv4m8' === Portale\Seo::googleVerification() );
 Config::set( 'seo', array() );
-$sgDb = null; // libera la connessione (il CI ha pochi posti)
+$db->run( 'DELETE FROM settings WHERE name = ?', array( 'seo' ) );
 Config::set( 'seo', array( 'google_verification' => '"><script>' ) );
 check( 'seo: un codice non valido viene ignorato', '' === Portale\Seo::googleVerification() && '' === Portale\Seo::tags( '/account', 'A', 'x' ) );
 Config::set( 'seo', array() );
