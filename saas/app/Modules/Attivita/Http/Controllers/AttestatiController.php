@@ -51,7 +51,7 @@ final readonly class AttestatiController
             'signers' => AttestatoRules::signerChoices(),
             'period' => ['from' => $from, 'to' => $to],
             'people' => $people,
-            'canEdit' => ($request->user()?->can('people.edit') ?? false) && ($request->user()?->can('courses.manage') ?? false),
+            'canEdit' => $request->user()?->can('people.edit') === true && $request->user()->can('courses.manage'),
         ]);
     }
 
