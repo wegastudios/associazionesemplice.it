@@ -269,7 +269,7 @@ final readonly class PollService
         $voters = $this->voteCount($pollId);
         $names = [];
         if ($withNames && ! $p->secret) {
-            $who = $this->namesOf(array_values(array_unique(PollVote::query()->where('poll_id', $pollId)->pluck('person_id')->map(strval(...))->all())));
+            $who = $this->namesOf(array_values(array_unique(self::strings(PollVote::query()->where('poll_id', $pollId)->pluck('person_id')->all()))));
             foreach (PollVote::query()->where('poll_id', $pollId)->get() as $v) {
                 $names[$v->option_id][] = $who[$v->person_id] ?? 'Persona anonimizzata';
             }
@@ -297,7 +297,7 @@ final readonly class PollService
      */
     public function voterNames(string $pollId): array
     {
-        $ids = array_values(array_map(strval(...), PollVoter::query()->where('poll_id', $pollId)->pluck('person_id')->all()));
+        $ids = self::strings(PollVoter::query()->where('poll_id', $pollId)->pluck('person_id')->all());
         $who = $this->namesOf($ids);
         $names = array_map(static fn (string $id): string => $who[$id] ?? 'Persona anonimizzata', $ids);
         sort($names);
@@ -338,6 +338,15 @@ final readonly class PollService
     {
         $this->lock->assertOpen(substr(self::local($p->opens_at), 0, 10));
         $this->lock->assertOpen(substr(self::local($p->closes_at), 0, 10));
+    }
+
+    /**
+     * @param  array<mixed>  $values
+     * @return list<string>
+     */
+    private static function strings(array $values): array
+    {
+        return array_values(array_filter($values, is_string(...)));
     }
 
     /** @param  array<string, mixed>  $in */
