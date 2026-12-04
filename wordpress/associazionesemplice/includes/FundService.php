@@ -440,8 +440,10 @@ class FundService {
 	private function entries_by_fund( int $fund_id = 0 ): array {
 		$e     = Db::t( 'fund_entries' );
 		$t     = Db::t( 'transactions' );
+		$fy    = Db::t( 'fiscal_years' );
+		$m     = FiscalYears::start_month() - 1;
 		$where = $fund_id > 0 ? $this->db()->prepare( ' WHERE e.fund_id = %d', $fund_id ) : '';
-		$rows  = $this->db()->get_results( "SELECT e.id, e.fund_id, e.kind, e.cents, e.tx_id, e.entry_date, (e.tx_id IS NOT NULL AND t.voided_at IS NOT NULL) AS voided FROM $e e LEFT JOIN $t t ON t.id = e.tx_id$where ORDER BY e.entry_date, e.id", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- tabelle interne, filtro preparato
+		$rows  = $this->db()->get_results( "SELECT e.id, e.fund_id, e.kind, e.cents, e.tx_id, e.entry_date, (e.tx_id IS NOT NULL AND t.voided_at IS NOT NULL) AS voided, fy.year AS closed_year FROM $e e LEFT JOIN $t t ON t.id = e.tx_id LEFT JOIN $fy fy ON fy.year = YEAR(DATE_SUB(e.entry_date, INTERVAL $m MONTH)) AND fy.status = 'closed'$where ORDER BY e.entry_date, e.id", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- tabelle interne, filtro preparato
 		$by    = array();
 		foreach ( $rows as $r ) {
 			$by[ (int) $r['fund_id'] ][] = $r;
@@ -464,7 +466,7 @@ class FundService {
 				continue;
 			}
 			if ( (int) $r['voided'] ) {
-				$pool[] = array( 'cents' => (int) $r['cents'], 'date' => (string) $r['entry_date'] );
+				$pool[] = array( 'cents' => (int) $r['cents'], 'date' => (string) $r['entry_date'], 'closed' => $r['closed_year'] ?? null );
 			} else {
 				$left += (int) $r['cents'];
 			}
@@ -481,6 +483,7 @@ class FundService {
 				if ( $pool ) {
 					$take = min( $rest, $pool[0]['cents'] );
 					$date = $pool[0]['date'];
+					$shut = $pool[0]['closed'];
 					$pool[0]['cents'] -= $take;
 					if ( $pool[0]['cents'] <= 0 ) {
 						array_shift( $pool );
@@ -488,8 +491,9 @@ class FundService {
 				} else {
 					$take = $rest;
 					$date = (string) $r['entry_date'];
+					$shut = $r['closed_year'] ?? null;
 				}
-				$out[] = array( 'kind' => (string) $r['kind'], 'tx_id' => (int) $r['tx_id'], 'cents' => $take, 'date' => $date );
+				$out[] = array( 'kind' => (string) $r['kind'], 'tx_id' => (int) $r['tx_id'], 'cents' => $take, 'date' => $date, 'closed' => null === $shut ? null : (int) $shut );
 				$rest -= $take;
 			}
 		}
@@ -514,7 +518,7 @@ class FundService {
 					$out[ $u['tx_id'] ] = array( 'cents' => 0, 'date' => $u['date'], 'pieces' => array() );
 				}
 				$out[ $u['tx_id'] ]['cents']   += $u['cents'];
-				$out[ $u['tx_id'] ]['pieces'][] = array( 'cents' => $u['cents'], 'date' => $u['date'] );
+				$out[ $u['tx_id'] ]['pieces'][] = array( 'cents' => $u['cents'], 'date' => $u['date'], 'closed' => $u['closed'] );
 			}
 		}
 		return $out;
@@ -531,7 +535,7 @@ class FundService {
 		$out = array( 'current' => 0, 'rettifiche' => array() );
 		foreach ( $this->payout_excess() as $x ) {
 			foreach ( $x['pieces'] as $p ) {
-				$c = self::competence_date( $p['date'] );
+				$c = null === ( $p['closed'] ?? null ) ? array( 'date' => $p['date'], 'year' => null ) : self::competence_date( $p['date'] ); // lo stato dell'anno arriva con i movimenti: niente query in più
 				if ( $c['date'] < $from || $c['date'] > $to ) {
 					continue;
 				}
