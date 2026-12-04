@@ -53,7 +53,7 @@ beforeEach(function (): void {
 });
 
 /** @return array<string, string> */
-function assemblyForm(array $extra = []): array
+function assemblyPageForm(array $extra = []): array
 {
     return $extra + ['kind' => 'ordinary', 'title' => 'Assemblea dei soci', 'first_call_at' => '2099-04-10T10:00', 'second_call_at' => '2099-04-11T10:00', 'place' => 'Sede', 'agenda' => '1. Rendiconto'];
 }
@@ -70,7 +70,7 @@ it('senza pacchetto le pagine delle assemblee non esistono', function (): void {
 });
 
 it('crea, convoca, registra presenze e deleghe, chiude e crea il verbale dalle pagine', function (): void {
-    $this->actingAs($this->anna)->post('/gestionale/vita-associativa/assemblee', assemblyForm())->assertRedirect();
+    $this->actingAs($this->anna)->post('/gestionale/vita-associativa/assemblee', assemblyPageForm())->assertRedirect();
     $id = $this->orgContext()->run($this->alfa->id, fn (): string => Assembly::query()->sole()->id);
     $base = "/gestionale/vita-associativa/assemblee/{$id}";
 
@@ -95,6 +95,6 @@ it('crea, convoca, registra presenze e deleghe, chiude e crea il verbale dalle p
 });
 
 it('un errore di regola torna sul modulo e non cambia nulla', function (): void {
-    $this->actingAs($this->anna)->post('/gestionale/vita-associativa/assemblee', assemblyForm(['title' => '']))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post('/gestionale/vita-associativa/assemblee', assemblyPageForm(['title' => '']))->assertSessionHasErrors('form');
     expect($this->orgContext()->run($this->alfa->id, fn (): int => Assembly::query()->count()))->toBe(0);
 });
