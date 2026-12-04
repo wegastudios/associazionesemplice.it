@@ -915,6 +915,22 @@ asem_ok( false === strpos( \AssociazioneSemplice\PublicEvents::list_html( array(
 $_GET['asem_vista'] = 'mese'; // e Calendario in una pagina con l'elenco
 asem_ok( false !== strpos( \AssociazioneSemplice\PublicEvents::list_html(), 'asemf-cal' ), 'eventi: il pulsante Calendario vale più del modo elenco della pagina' );
 unset( $_GET['asem_vista'] );
+// Mese in corso: prima gli eventi ancora da tenere (anche quelli su più giorni in corso), poi quelli già finiti; gli altri mesi in ordine di data
+$uf = \AssociazioneSemplice\PublicEvents::upcoming_first(
+	array(
+		array( 'session_date' => '2031-02-20', 'id' => 'feb' ),
+		array( 'session_date' => '2031-03-02', 'id' => 'finito1' ),
+		array( 'session_date' => '2031-03-05', 'end_date' => '2031-03-12', 'id' => 'in-corso' ),
+		array( 'session_date' => '2031-03-08', 'id' => 'finito2' ),
+		array( 'session_date' => '2031-03-10', 'id' => 'oggi' ),
+		array( 'session_date' => '2031-03-25', 'id' => 'prossimo' ),
+		array( 'session_date' => '2031-04-03', 'id' => 'aprile' ),
+	),
+	'2031-03-10'
+);
+asem_ok( array( 'feb', 'in-corso', 'oggi', 'prossimo', 'finito1', 'finito2', 'aprile' ) === array_column( $uf, 'id' ), 'elenco eventi: nel mese in corso prima quelli da tenere, poi quelli già tenuti; gli altri mesi in ordine (' . implode( ',', array_column( $uf, 'id' ) ) . ')' );
+$uf = \AssociazioneSemplice\PublicEvents::upcoming_first( array( array( 'session_date' => '2031-03-02', 'id' => 'a' ), array( 'session_date' => '2031-03-20', 'id' => 'b' ) ), '2031-03-10' );
+asem_ok( array( 'b', 'a' ) === array_column( $uf, 'id' ), 'elenco eventi: solo il mese in corso, quelli già tenuti in fondo' );
 // Elenco a finestra di mesi: corrente e prossimo, frecce avanti e indietro, anche nel passato (storico)
 asem_ok( false !== strpos( \AssociazioneSemplice\PublicEvents::list_html(), 'asemf-list-nav' ) && false === strpos( \AssociazioneSemplice\PublicEvents::list_html( array( 'filtri' => 'no' ) ), 'asemf-list-nav' ), 'elenco eventi: le frecce dei mesi ci sono, senza filtri no' );
 $_GET['asem_mese'] = gmdate( 'Y-m', strtotime( gmdate( 'Y-m-01' ) . ' +8 months' ) );
