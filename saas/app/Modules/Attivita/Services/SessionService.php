@@ -421,7 +421,7 @@ final readonly class SessionService
             }
         }
         $dropIds = array_map(static fn (ActivitySession $s): string => $s->id, $drop);
-        $rows = SessionBooking::query()->whereIn('session_id', $dropIds === [] ? [''] : $dropIds)->where('status', 'booked')->get(['session_id', 'person_id']);
+        $rows = SessionBooking::query()->whereIn('session_id', $dropIds)->where('status', 'booked')->get(['session_id', 'person_id']);
         if ($rows->isNotEmpty()) {
             $people = $this->people(array_values(array_unique(array_map(static fn (SessionBooking $b): string => $b->person_id, $rows->all()))));
             $msg = [];
