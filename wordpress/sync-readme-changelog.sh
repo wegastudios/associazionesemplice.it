@@ -19,6 +19,10 @@ tr -d '\r' < "$log" | awk '
 	v != "" && /^- / { sub(/^- /, ""); print "* " $0; next }
 	v != "" && NF { print }
 ' > "$new"
+# Il readme del gratuito è quello di WordPress.org, in inglese: le due righe fisse si scrivono in inglese (scelta del titolare, 4/12/2026, per la 1.4.0).
+if [ "$1" = "free" ]; then
+	sed -i -e 's/^\* Prima versione\.$/* First release./' -e 's/^Changelog di tutte le versioni: /Changelog of all versions: /' "$new"
+fi
 # 2) il readme: tutto fino a «== Changelog ==», poi le voci nuove, poi le vecchie che il log non ha
 tr -d '\r' < "$readme" | awk -v newfile="$new" '
 	BEGIN {

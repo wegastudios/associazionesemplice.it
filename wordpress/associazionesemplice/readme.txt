@@ -4,7 +4,7 @@ Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.48
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,51 +134,6 @@ The front-end style sheet and script (`assets/frontend.css` and `assets/frontend
 
 == Changelog ==
 
-= 1.3.48 =
-* Altro: aggiunto ciò che serve ai nuovi dettagli dei fondi di Associazione Semplice Pro 1.3.31.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.47 =
-* Nuovo: nel riepilogo di corsi ed eventi, sotto «Ancora da incassare», si apre l'elenco di chi deve ancora pagare, con i mesi o le date e l'importo di ciascuno.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.46 =
-* Nuovo: un conto sotto zero non blocca più nulla: dopo il salvataggio compare un avviso con l'importo e in Bacheca resta una voce finché il conto non torna a zero o sopra.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.45 =
-* Altro: cancellando un'iscrizione o eliminando un corso prima della prima lezione del mese, una lezione annullata già restituita non si restituisce una seconda volta.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.44 =
-* Sicurezza: «Elimina persona» cancella davvero i dati personali (nome, contatti, codice fiscale, indirizzo, note, accessi); i movimenti restano, e negli anni aperti il nome sparisce da tutte le descrizioni, anche dei movimenti intestati ad altri. Non si elimina chi ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future: il pannello dice cosa sistemare. Le persone eliminate con le versioni precedenti si anonimizzano da sole, un po' ogni notte.
-* Sicurezza: «Togli» un allegato di prima nota cancella davvero il file e il suo nome; resta la traccia. Anche gli allegati tolti in passato si ripuliscono da soli.
-* Altro: restituire una quota o un contributo già incassato è uno storno dell'entrata. In prima nota l'uscita va sulla stessa voce dell'incasso, con «Storno»; nel rendiconto la voce compare al netto. Le restituzioni già registrate negli anni aperti si spostano da sole; gli anni chiusi non cambiano.
-* Altro: l'iscrizione di un non socio non pagata nel termine libera il posto anche se la prima lezione del mese non è ancora tenuta.
-Da fare dopo l'aggiornamento:
-* Se usi il Pro, aggiorna anche quello.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.43 =
-* Altro: eliminando un corso con «Annulla gli incassi», gli importi a favore (lezioni pagate e non tenute, comprese quelle annullate) si restituiscono come con «Restituisci».
-* Altro: nella cassa per più persone dell'area soci, un corso a lezioni lasciato senza importo propone il dovuto del mese (al netto delle lezioni annullate e di quanto già versato), non il prezzo di una lezione.
-* Altro: eliminando un corso, l'email agli iscritti dice «Corso annullato» e «il corso … è stato annullato».
-* Ottimizzazione: nel pannello da telefono la scheda della persona e le impostazioni delle comunicazioni non scorrono più di lato.
-Da fare dopo l'aggiornamento:
-* Se usi il Pro, aggiorna anche quello.
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-= 1.3.42 =
-* Sicurezza: verifica in due passaggi, spenta di partenza: ognuno la accende per sé con un'app di codici e riceve 10 codici di riserva. Vale per i soci nell'area soci e per gli utenti WordPress (amministratori, segreteria, dipendenti). Con la verifica accesa, password per le applicazioni e XML-RPC sono rifiutate.
-* Sicurezza: in Limiti e soglie l'associazione può richiederla, con due scelte separate: dipendenti e segreteria, soci. Chi non l'ha accesa la attiva al primo ingresso. L'amministratore la spegne dalla scheda della persona; il socio può spegnerla anche con un codice di riserva o con un link via email.
-* Nuovo: la prova gratuita di chi non è socio si registra solo dopo la presa visione dell'avviso «Chi non è socio non è coperto dall'assicurazione dell'associazione» (per un minore la dà chi ne è responsabile).
-* Nuovo: l'importo a favore di una lezione annullata scade anche per chi non è socio, l'ultimo giorno dell'anno fiscale della lezione, con un avviso prima; per i soci nulla cambia.
-* Altro: chi prenota o iscrive un altro socio vede nome e cognome della persona nel riepilogo e nelle email, dopo la conferma (le ricevute restano con il numero di tessera). Se la segreteria cede il posto a un'altra persona, il pagante resta lo stesso.
-* Altro: nei movimenti del fondo la quota tolta si chiama «Annullo dell'accantonamento».
-Da fare dopo l'aggiornamento:
-* Se usi il Pro, aggiorna anche quello.
-* Se vuoi la verifica in due passaggi per tutti, attivala in Limiti e soglie (prima accendila sul tuo utente e conserva i codici di riserva).
-Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
-
-
-Le versioni precedenti sono nel file CHANGELOG.md del plugin.
+= 1.4.0 =
+* First release.
+Changelog of all versions: https://associazionesemplice.it/wordpress/changelog
