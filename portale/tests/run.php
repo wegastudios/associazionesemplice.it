@@ -748,8 +748,8 @@ if ( class_exists( 'ZipArchive' ) ) {
 	$active = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 86400 ), 'plan_code' => 'free' );
 	$pro    = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 86400 ), 'plan_code' => 'full' );
 	$lapsed = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 86400 ), 'plan_code' => 'full' );
-	check( 'accesso: licenza gratuita → nessun pacchetto dal portale (il gratuito è su WordPress.org)', array() === Portale\Releases::entitled( array( $active ) ) );
-	check( 'accesso: Pro attivo → solo il Pro', array( 'pro' ) === Portale\Releases::entitled( array( $active, $pro ) ) );
+	check( 'accesso: licenza gratuita → solo il gratuito', array( 'free' ) === Portale\Releases::entitled( array( $active ) ) );
+	check( 'accesso: Pro attivo → gratuito e Pro', array( 'free', 'pro' ) === Portale\Releases::entitled( array( $active, $pro ) ) );
 	check( 'accesso: Pro scaduto → niente', array() === Portale\Releases::entitled( array( $lapsed ) ) );
 	check( 'accesso: senza licenze → niente', array() === Portale\Releases::entitled( array() ) );
 	check( 'scarico: senza licenza Pro rifiutato', null !== throwsUser( function () use ( $rdb, $active ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $active ), 'pro', '1.1.4' ); } ) );
@@ -761,7 +761,6 @@ if ( class_exists( 'ZipArchive' ) ) {
 	check( 'scarico: 11° scarico in 24 ore rifiutato', null !== throwsUser( function () use ( $rdb, $pro, $now ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'pro', '1.1.4', $now ); } ) );
 	check( 'scarico: il giorno dopo si riparte', is_file( Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'pro', '1.1.4', $now + 90000 ) ) );
 	check( 'scarico: amministratore senza limiti né licenza', is_file( Portale\Releases::authorize( $rdb, 'c9', true, array(), 'pro', '1.1.4', $now ) ) );
-	check( 'scarico: il gratuito non si scarica dal portale, rimando a WordPress.org', false !== strpos( (string) throwsUser( function () use ( $rdb, $pro ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'free', '1.0.12' ); } ), 'WordPress.org' ) );
 	check( 'pacchetti: versione letta dall\'intestazione', '1.2.3' === Portale\Releases::headerVersion( "<?php\n/**\n * Version:           1.2.3\n */" ) );
 	check( 'pacchetti: Stable tag non scambiato per Version', '' === Portale\Releases::headerVersion( "Stable tag: 1.2.3\nRequires at least: 6.0" ) );
 }
@@ -1316,6 +1315,10 @@ if ( class_exists( 'ZipArchive' ) ) {
 	$lp = json_decode( ( new Portale\LicenseProxy( $vdb, new WegaClient( 'https://license.test/api/v1', 't' ) ) )->latest( '4.4.4.4', 1700000000 )[1], true );
 	check( 'versioni: l\'avviso aggiornamenti propone 1.2', '1.2' === $lp['free']['version'] );
 	check( 'versioni: scarico della 1.2 autorizzato', is_file( Portale\Releases::authorize( $vdb, 'k', true, array(), 'free', '1.2' ) ) );
+	Portale\Releases::$publicFrom = '0';
+	$vfs = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 86400 ), 'plan_code' => 'free' );
+	check( "gratuito: l'ultima versione si scarica da WordPress.org, non dal portale", false !== strpos( (string) throwsUser( function () use ( $vdb, $vfs ) { Portale\Releases::authorize( $vdb, 'k', false, array( $vfs ), 'free', '1.2' ); } ), 'WordPress.org' ) );
+	check( "gratuito: le versioni precedenti all'ultima si scaricano dal portale con la licenza in regola", is_file( Portale\Releases::authorize( $vdb, 'k', false, array( $vfs ), 'free', '1.1.20' ) ) );
 	Portale\Releases::$publicFrom = '1.3';
 	check( 'versioni nascoste: il cliente che chiede una versione sotto soglia riceve «non disponibile», lo staff la scarica', null !== throwsUser( function () use ( $vdb ) { Portale\Releases::authorize( $vdb, 'k', false, array(), 'free', '1.2' ); } ) && is_file( Portale\Releases::authorize( $vdb, 'k', true, array(), 'free', '1.2' ) ) );
 	Portale\Releases::$publicFrom = '0';
@@ -1998,7 +2001,7 @@ $oldSub = $mk( 'old', 'cA', 'full', 'active', '2026-04-01 00:00:00' ); // scadut
 $frSub  = $mk( 'fr', 'cA', 'free', 'active', '2027-01-01 00:00:00' );
 check( 'download: licenza in regola scarica qualunque versione', null !== Portale\Plugin\DownloadLink::allowed( $adb, $okSub, 'pro', '1.0.0', $now ) );
 check( 'download: licenza scaduta solo l\'ultima versione precedente alla scadenza', null !== Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.1.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.2.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.0.0', $now ) );
-check( 'download: licenza gratuita non scarica nulla dal portale', null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'pro', '1.0.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'free', '1.0.0', $now ) );
+check( 'download: licenza gratuita non scarica il Pro', null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'pro', '1.0.0', $now ) && null !== Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'free', '1.0.0', $now ) );
 $link = Portale\Plugin\DownloadLink::create( $adb, $okSub, 'pro', '1.2.0', $now );
 check( 'download: il collegamento punta a /wordpress/scarica con token', 0 === strpos( $link, 'https://portale.test/wordpress/scarica?t=' ) );
 $tok = (string) substr( $link, strpos( $link, 't=' ) + 2 );

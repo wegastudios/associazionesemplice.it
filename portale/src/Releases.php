@@ -412,7 +412,7 @@ final class Releases {
 	}
 
 	/**
-	 * Prodotti che il cliente può scaricare: solo il Pro, con un piano a pagamento
+	 * Prodotti che il cliente può scaricare: il gratuito con qualunque licenza in regola (solo le versioni precedenti all'ultima: l'ultima sta su WordPress.org), il Pro con un piano a pagamento
 	 * (o in prova) in regola. Una licenza scaduta o con pagamento non riuscito non dà accesso.
 	 * @param array $subs licenze del cliente
 	 * @return string[]
@@ -423,6 +423,7 @@ final class Releases {
 			if ( 'Attiva' !== sub_status( $s )[0] ) {
 				continue;
 			}
+			$out['free'] = 'free';
 			if ( 'free' !== $s['plan_code'] ) {
 				$out['pro'] = 'pro';
 			}
@@ -443,14 +444,17 @@ final class Releases {
 			throw new UserError( 'Questa versione non è disponibile.' );
 		}
 		if ( ! $isAdmin ) {
-			if ( 'free' === $product ) {
-				throw new UserError( 'Il plugin gratuito si scarica da WordPress.org: https://wordpress.org/plugins/associazionesemplice/' );
-			}
 			if ( ! self::isPublic( (string) $rel['version'] ) ) {
 				throw new UserError( 'Questa versione non è disponibile.' ); // nascosta: si scarica solo la 1.4.0 e le successive
 			}
 			if ( ! in_array( $product, self::entitled( $subs ), true ) ) {
 				throw new UserError( 'Per scaricare questo pacchetto serve una licenza attiva' . ( 'pro' === $product ? ' di un piano Pro.' : '.' ) );
+			}
+			if ( 'free' === $product ) {
+				$visible = self::visible( self::all( $db, 'free' ) );
+				if ( $visible && (string) $visible[0]['version'] === (string) $rel['version'] ) {
+					throw new UserError( 'L\'ultima versione del plugin gratuito si scarica da WordPress.org: https://wordpress.org/plugins/associazionesemplice/' );
+				}
 			}
 			if ( self::recentDownloads( $db, $customerId, $now ) >= Settings::limit( 'download_day' ) ) {
 				throw new UserError( 'Hai raggiunto il limite di scarichi di oggi: riprova domani.' );

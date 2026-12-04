@@ -78,14 +78,18 @@ $csrf = Portale\App::csrf();
 		<div class="sub-top"><h2>Scarica il plugin</h2></div>
 		<?php foreach ( $releases as $prod => $list ) : if ( ! $list ) { continue; } ?>
 			<p style="margin:12px 0 6px"><b><?php echo e( Portale\Releases::PRODUCTS[ $prod ][1] ); ?></b> <span class="muted small">versione <?php echo e( $list[0]['version'] ); ?> · <?php echo e( date_it( $list[0]['created_at'] ) ); ?></span></p>
+			<?php if ( 'free' === $prod ) : ?>
+			<a class="btn" href="https://wordpress.org/plugins/associazionesemplice/">Scarica la <?php echo e( $list[0]['version'] ); ?> da WordPress.org</a>
+			<?php else : ?>
 			<a class="btn" href="/scarica/<?php echo e( $prod ); ?>/<?php echo e( $list[0]['version'] ); ?>">Scarica la <?php echo e( $list[0]['version'] ); ?></a>
+			<?php endif; ?>
 			<?php if ( count( $list ) > 1 ) : ?>
 			<details style="margin-top:10px"><summary class="muted small">Versioni precedenti, per tornare indietro</summary>
 				<ul class="muted small" style="margin:8px 0 0;padding-left:18px"><?php foreach ( array_slice( $list, 1 ) as $r ) : ?><li><a href="/scarica/<?php echo e( $prod ); ?>/<?php echo e( $r['version'] ); ?>"><?php echo e( $r['version'] ); ?></a> · <?php echo e( date_it( $r['created_at'] ) ); ?><?php echo $r['note'] ? ' · ' . e( $r['note'] ) : ''; ?></li><?php endforeach; ?></ul>
 			</details>
 			<?php endif; ?>
 		<?php endforeach; ?>
-		<p class="hint"><b>Il plugin gratuito si scarica sempre da <a href="https://wordpress.org/plugins/associazionesemplice/">WordPress.org</a></b> (Plugin → Aggiungi nuovo) e si aggiorna da lì. Il Pro è solo qui, con la licenza in regola.</p>
+		<p class="hint"><b>L'ultima versione del plugin gratuito si scarica da <a href="https://wordpress.org/plugins/associazionesemplice/">WordPress.org</a></b> (Plugin → Aggiungi nuovo) e si aggiorna da lì. Da qui, con la licenza in regola, scarichi le versioni precedenti (dalla 1.4.0 in poi) se WordPress.org non le mette a disposizione. Il Pro è solo qui.</p>
 		<p class="hint"><b>Aggiorna sempre insieme il plugin gratuito e il Pro:</b> se ne aggiorni uno solo, WordPress mostra un avviso finché non aggiorni anche l'altro. Il Pro si aggiorna da WordPress (Bacheca → Aggiornamenti); da qui scarichi lo zip se vuoi installarlo a mano con <b>Plugin → Aggiungi nuovo → Carica plugin</b>. Per tornare a una versione precedente carichi il suo zip: i dati restano.</p>
 	</div>
 	<?php endif; ?>
