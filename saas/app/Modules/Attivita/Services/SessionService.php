@@ -289,6 +289,84 @@ final readonly class SessionService
         return $this->promote($s->id);
     }
 
+    /**
+     * Cambio orario da un giorno in poi (piano turni, PR 3; come change_sessions_time del plugin 1.4.0): le date non annullate
+     * dal giorno $from compreso, del giorno della settimana scelto (0 = tutti) e, se indicato, solo quelle che oggi iniziano
+     * alle $onlyStart prendono il nuovo orario. Le prenotazioni seguono la data: si restituisce chi avvisare. Tutto o niente.
+     *
+     * @return array{changed: int, booked: list<array{date: string, start: string|null, names: list<string>}>}
+     */
+    public function changeTimes(string $activityId, string $from, int $weekday, ?string $onlyStart, ?string $start, ?string $end): array
+    {
+        $activity = $this->bookable($activityId);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) !== 1 || ! checkdate((int) substr($from, 5, 2), (int) substr($from, 8, 2), (int) substr($from, 0, 4))) {
+            throw new ActivityError('Indica da quale giorno vale il nuovo orario.');
+        }
+        $year = $this->activities->year($activity);
+        if ($from > $year['end']) {
+            throw new ActivityError(ActivityService::beyondYear($from, $year));
+        }
+        $this->activities->assertFiscalYearOpen($from);
+        $start = SessionRules::time($start) ?? throw new ActivityError('Indica l\'ora di inizio del nuovo orario.');
+        $end = SessionRules::time($end);
+        $onlyStart = SessionRules::time($onlyStart);
+        $pick = [];
+        $perDay = [];
+        foreach (ActivitySession::query()->where('activity_id', $activity->id)->whereNull('cancelled_at')->where('session_date', '>=', $from)->orderBy('session_date')->get() as $s) {
+            $d = $s->session_date->format('Y-m-d');
+            if (($weekday >= 1 && $weekday <= 7 && (int) $s->session_date->format('N') !== $weekday) || ($onlyStart !== null && $s->start_time !== $onlyStart)) {
+                continue;
+            }
+            $pick[] = $s;
+            $perDay[$d] = ($perDay[$d] ?? 0) + 1;
+        }
+        if ($pick === []) {
+            throw new ActivityError('Nessuna data da cambiare da quel giorno con le scelte fatte.');
+        }
+        foreach ($perDay as $d => $n) {
+            if ($n > 1) {
+                throw new ActivityError('Il '.date('d/m/Y', (int) strtotime($d)).' ci sono più date dell\'evento: scegli in «solo le date delle ore» quale orario cambiare.');
+            }
+        }
+        $ids = array_map(static fn (ActivitySession $s): string => $s->id, $pick);
+        foreach ($pick as $s) {
+            $d = $s->session_date->format('Y-m-d');
+            $endDate = $s->end_date?->format('Y-m-d');
+            if ($endDate === null && $end !== null && $end <= $start) {
+                throw new ActivityError('L\'ora di fine deve venire dopo quella di inizio.');
+            }
+            if (ActivitySession::query()->where('activity_id', $activity->id)->where('session_date', $d)->where('start_time', $start)->whereNotIn('id', $ids)->exists()) {
+                throw new ActivityError('Il '.date('d/m/Y', (int) strtotime($d)).' c\'è già una data dell\'evento alle '.$start.'.');
+            }
+            if (! $activity->occupy_on_booking && $activity->resource_block === null) {
+                $this->assertFree($activity, $d, $start, $end, $s->id, $endDate);
+            }
+            $this->activities->assertBlockFits($activity, [SessionRules::slot($d, $start, $end, $endDate)], $s->id);
+        }
+        $booked = [];
+        $rows = SessionBooking::query()->whereIn('session_id', $ids)->where('status', 'booked')->get(['session_id', 'person_id']);
+        $people = $this->people(array_values(array_unique(array_map(static fn (SessionBooking $b): string => $b->person_id, $rows->all()))));
+        foreach ($pick as $s) {
+            $names = [];
+            foreach ($rows as $b) {
+                if ($b->session_id === $s->id && isset($people[$b->person_id])) {
+                    $names[] = $people[$b->person_id]['name'];
+                }
+            }
+            if ($names !== []) {
+                $booked[] = ['date' => $s->session_date->format('Y-m-d'), 'start' => $s->start_time, 'names' => $names];
+            }
+        }
+        $this->connection()->transaction(function () use ($activity, $pick, $start, $end, $from, $weekday): void {
+            foreach ($pick as $s) {
+                $s->fill(['start_time' => $start, 'end_time' => $end])->save();
+            }
+            $this->audit->record('session.time_changed', 'app.activities', $activity->id, ['from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end, 'count' => count($pick)]);
+        });
+
+        return ['changed' => count($pick), 'booked' => $booked];
+    }
+
     /** Annulla la data (con $future anche le successive). Le prenotazioni restano ma non contano; i rimborsi a parte. */
     public function cancelSession(string $sessionId, bool $future = false): int
     {
