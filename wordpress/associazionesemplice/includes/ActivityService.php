@@ -440,6 +440,21 @@ class ActivityService {
 		}
 	}
 
+	/**
+	 * Cambio orario «da un giorno» oltre la fine dell'anno delle attività (per esempio «da gennaio» detto a dicembre, con l'anno che finisce il 31/12):
+	 * quelle date sono dell'attività dell'anno dopo, e l'orario si cambia lì (decisione dell'Audit, 4/12/2026).
+	 */
+	private static function assert_change_in_year( array $a, string $from ): void {
+		$label = (string) ( $a['social_year'] ?? '' );
+		if ( '' === $label ) {
+			return;
+		}
+		$end = SocialYear::from_label( $label, Settings::start_month() )->end()->format( 'Y-m-d' );
+		if ( $from > $end ) {
+			throw new \InvalidArgumentException( 'Il giorno scelto (' . ( new \DateTimeImmutable( $from ) )->format( 'd/m/Y' ) . ') è fuori dall\'anno delle attività ' . $label . ', che finisce il ' . ( new \DateTimeImmutable( $end ) )->format( 'd/m/Y' ) . ': cambia l\'orario nell\'attività dell\'anno dopo (se non c\'è ancora, creala con «Riproponi»).' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+	}
+
 	private function insert_session( int $activity_id, array $s ): int {
 		$act = $this->get( $activity_id );
 		if ( $act ) {
@@ -703,6 +718,7 @@ class ActivityService {
 		if ( null === self::clean_date( $from ) ) {
 			throw new \InvalidArgumentException( 'Indica da quale giorno vale il nuovo orario.' );
 		}
+		self::assert_change_in_year( $a, $from );
 		$start = self::clean_time( (string) $start );
 		$end   = self::clean_time( (string) $end );
 		if ( null === $start ) {
@@ -792,6 +808,7 @@ class ActivityService {
 		if ( null === $from ) {
 			throw new \InvalidArgumentException( 'Indica da quale giorno vale il nuovo orario.' );
 		}
+		self::assert_change_in_year( $a, $from );
 		if ( null === $start ) {
 			throw new \InvalidArgumentException( 'Indica l\'ora di inizio del nuovo orario.' );
 		}

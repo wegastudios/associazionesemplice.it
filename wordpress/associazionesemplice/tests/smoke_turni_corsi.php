@@ -90,6 +90,17 @@ asem_ok( null !== asem_throws( function () use ( $tc_acts, $tc_id ) {
 $tc_acts->change_course_time( $tc_id, 0, '2031-03-25', '10:00', '12:30' );
 asem_ok( 5 === count( CourseSlots::day_slots( $tc_acts->get( $tc_id ), '2031-03-27' ) ), 'corsi a turni: un orario che tiene dentro tutti i turni si cambia' );
 
+// «da gennaio» oltre la fine dell'anno delle attività: si cambia nell'attività dell'anno dopo
+$tc_after = gmdate( 'Y-m-d', strtotime( Settings::social_year( '2031-03-04' )->end()->format( 'Y-m-d' ) . ' +10 days' ) );
+$tc_msg   = asem_throws( function () use ( $tc_acts, $tc_id, $tc_after ) {
+	$tc_acts->change_course_time( $tc_id, 0, $tc_after, '10:00', '12:00' );
+} );
+asem_ok( null !== $tc_msg && false !== strpos( (string) $tc_msg, 'Riproponi' ), 'cambio orario: un giorno oltre la fine dell\'anno delle attività rimanda all\'attività dell\'anno dopo' );
+$tc_msg = asem_throws( function () use ( $tc_acts, $tc_ev, $tc_after ) {
+	$tc_acts->change_sessions_time( $tc_ev, $tc_after, 0, null, '10:00', '12:00' );
+} );
+asem_ok( null !== $tc_msg && false !== strpos( (string) $tc_msg, 'Riproponi' ), 'cambio orario: anche per gli eventi ricorrenti' );
+
 // cancellazione: il turno si libera dal mese dopo
 $tc_acts->enroll( $tc_id, $tc_p3, '2031-03' );
 $tc_acts->cancel( $tc_id, $tc_p3, '2031-03' );
