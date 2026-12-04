@@ -11,7 +11,7 @@ const courseError = computed(() => page.props.errors?.course ?? null);
 const openFor = ref(null);
 const blankGuest = () => ({ first: '', last: '', phone: '', email: '' });
 const blankOther = () => ({ last: '', card: '' });
-const form = useForm({ me: false, people: [], new_guests: [blankGuest(), blankGuest()], others: [blankOther(), blankOther()] });
+const form = useForm({ me: false, people: [], new_guests: [blankGuest(), blankGuest()], others: [blankOther(), blankOther()], slot: '' });
 const open = (c) => {
     openFor.value = c.id;
     form.reset();
@@ -54,7 +54,7 @@ const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei 
                         <p v-if="c.lessons_text" class="text-sm text-muted">{{ c.lessons_text }}</p>
                         <ul class="mt-1 text-sm">
                             <li v-for="p in c.people.filter((x) => x.state)" :key="p.id">
-                                <template v-if="p.state === 'enrolled'">✓ {{ p.name }}: iscritto</template>
+                                <template v-if="p.state === 'enrolled'">✓ {{ p.name }}: iscritto<template v-if="p.slot">, turno {{ p.slot }}</template></template>
                                 <template v-else>{{ p.name }}: richiesta inviata, in attesa della segreteria</template>
                             </li>
                         </ul>
@@ -68,6 +68,12 @@ const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei 
                         <label v-for="p in c.people.filter((x) => !x.state)" :key="p.id" class="mr-4 inline-flex items-center gap-2">
                             <input type="checkbox" :checked="p.me ? form.me : form.people.includes(p.id)" @change="toggle(p, $event.target.checked)" /> {{ p.name }}</label>
                     </fieldset>
+                    <label v-if="c.slots" class="block"><span class="mb-1 block font-semibold">Il turno, ogni settimana</span>
+                        <select v-model="form.slot" class="field">
+                            <option value="">lo sceglie la segreteria</option>
+                            <option v-for="s in c.slots" :key="s.key" :value="s.key" :disabled="s.left < 1">{{ s.label }}{{ s.left < 1 ? " (occupato)" : "" }}</option>
+                        </select>
+                        <span class="block text-muted">Vale per tutte le persone che iscrivi adesso. La segreteria lo assegna all'approvazione, se è ancora libero.</span></label>
                     <fieldset><legend class="mb-1 font-semibold">Iscrivi ospiti nuovi · {{ c.guest_fee }}</legend>
                         <p class="mb-1 text-muted">Gli ospiti nuovi restano tra i tuoi ospiti anche se la segreteria non accoglie la richiesta.</p>
                         <div v-for="(g, i) in form.new_guests" :key="'g' + i" class="mb-2 grid gap-2 sm:grid-cols-4">

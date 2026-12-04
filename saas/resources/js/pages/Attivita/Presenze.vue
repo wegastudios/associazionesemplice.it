@@ -46,7 +46,7 @@ const all = (on) => { form.present = on ? props.roster.map((p) => p.id) : []; };
                 <p v-if="!roster.length" class="text-sm text-muted">Nessuno atteso in questa data.</p>
                 <fieldset v-else :disabled="!canEdit || future" class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     <legend class="sr-only">Presenti</legend>
-                    <label v-for="p in roster" :key="p.id" class="flex items-center gap-2 field w-auto"><input v-model="form.present" type="checkbox" :value="p.id" /> {{ p.name }}</label>
+                    <label v-for="p in roster" :key="p.id" class="flex items-center gap-2 field w-auto"><input v-model="form.present" type="checkbox" :value="p.id" /> {{ p.name }}<span v-if="p.slot" class="text-muted"> · turno {{ p.slot }}</span><span v-else-if="activity.slot_course" class="text-muted"> · (senza turno)</span></label>
                 </fieldset>
                 <div v-if="canEdit && roster.length" class="mt-4 flex flex-wrap items-center gap-3">
                     <button type="submit" class="btn btn-primary" :disabled="form.processing || future">Registra le presenze</button>

@@ -26,6 +26,7 @@ final readonly class AttendanceService
         private OrgContext $context,
         private ActivityService $activities,
         private AuditLog $audit,
+        private CourseSlotService $slots,
     ) {}
 
     /** @return list<string> le date in cui si tiene l'attività tra $from e $to (comprese) */
@@ -60,7 +61,7 @@ final readonly class AttendanceService
         return LessonCalendar::dates($a, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $from, $to);
     }
 
-    /** @return list<array{id: string, name: string}> chi è atteso a quella data */
+    /** @return list<array{id: string, name: string, slot: string|null}> chi è atteso a quella data (nei corsi a turni in ordine di turno) */
     public function roster(Activity $a, string $date): array
     {
         $c = $this->connection();
@@ -80,8 +81,16 @@ final readonly class AttendanceService
         $out = [];
         foreach ($q->whereNull('p.deleted_at')->orderBy('p.last_name')->orderBy('p.first_name')->distinct()->get(['p.id', 'p.first_name', 'p.last_name']) as $p) {
             if (is_string($p->id ?? null)) {
-                $out[] = ['id' => $p->id, 'name' => trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : ''))];
+                $out[] = ['id' => $p->id, 'name' => trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : '')), 'slot' => null];
             }
+        }
+        if (CourseSlotService::fixed($a)) {
+            // Corso a turni (PR 5): il turno di ognuno quel giorno, e l'elenco in ordine di turno; chi non ce l'ha va in fondo.
+            foreach ($out as $i => $p) {
+                $s = $this->slots->personSlot($a, $p['id'], $date);
+                $out[$i]['slot'] = $s === null ? null : $s['start'].'–'.$s['end'];
+            }
+            usort($out, static fn (array $x, array $y): int => [$x['slot'] ?? '~', $x['name']] <=> [$y['slot'] ?? '~', $y['name']]);
         }
 
         return $out;

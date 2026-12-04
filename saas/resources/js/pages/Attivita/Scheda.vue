@@ -6,14 +6,14 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, copy: { type: Object, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, copy: { type: Object, default: null }, slots: { type: Object, default: null },
 });
 
 const a = props.activity ?? {};
 const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
-    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || 'seats',
+    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || (a.kind === 'course' ? 'single' : 'seats'), slot_seats: a.slot_seats ?? 1,
     starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
@@ -27,7 +27,7 @@ const saveMoving = () => { form.move_conflicts = true; save(); form.move_conflic
 const canBlock = computed(() => form.kind === 'recurring' && form.resource !== '' && form.resource !== 'none' && !form.occupy_on_booking);
 const resourceBlocks = computed(() => props.blocks[form.resource] ?? []);
 const pickBlock = () => { form.block_name = resourceBlocks.value.find((b) => b.key === form.block_with)?.label ?? ''; };
-const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined, slot_minutes: props.shifts && d.kind === 'recurring' ? Number(d.slot_minutes) || 0 : undefined, slot_mode: props.shifts && d.kind === 'recurring' && Number(d.slot_minutes) > 0 ? d.slot_mode : undefined });
+const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined, slot_minutes: props.shifts && ['recurring', 'course'].includes(d.kind) ? Number(d.slot_minutes) || 0 : undefined, slot_mode: props.shifts && ['recurring', 'course'].includes(d.kind) && Number(d.slot_minutes) > 0 ? d.slot_mode : undefined, slot_seats: props.shifts && d.kind === 'course' && d.slot_mode === 'seats' ? Number(d.slot_seats) || 1 : undefined });
 const save = () => (props.activity
     ? form.transform(clean).put(`/gestionale/attivita/${props.activity.id}`, { preserveScroll: true })
     : form.transform(clean).post('/gestionale/attivita'));
@@ -56,8 +56,8 @@ const longDays = computed(() => {
     return n > 7 ? n : 0;
 });
 
-const enroll = useForm({ person_id: '', start_month: '' });
-const submitEnroll = () => enroll.transform((d) => ({ ...d, start_month: d.start_month || null }))
+const enroll = useForm({ person_id: '', start_month: '', slot: '' });
+const submitEnroll = () => enroll.transform((d) => ({ ...d, start_month: d.start_month || null, slot: d.slot || null }))
     .post(`/gestionale/attivita/${props.activity.id}/iscrizioni`, { preserveScroll: true, onSuccess: () => enroll.reset() });
 // Prova gratuita: la registra la segreteria a prova fatta; per chi non è socio serve la presa visione dell'avviso sull'assicurazione.
 const trial = useForm({ person_id: '', date: today, insurance_ack: false });
@@ -83,6 +83,11 @@ const recalcMonth = (m) => confirm('Rifare le lezioni di questo mese con il cale
 const restoreLesson = (c) => router.delete(`/gestionale/attivita/${props.activity.id}/lezioni/${c.id}`, { preserveScroll: true });
 const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('it-IT');
+// Corsi a turno fisso (PR 5): il turno di un iscritto da un giorno in poi.
+const slotFor = ref(null);
+const slotForm = useForm({ slot: '', from: today });
+const startSlot = (e) => { slotFor.value = e.person_id; slotForm.reset(); slotForm.clearErrors(); };
+const submitSlot = () => slotForm.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${slotFor.value}/turno`, { preserveScroll: true, onSuccess: () => { slotFor.value = null; } });
 const unenroll = (e) => window.confirm(`Chiudere l'iscrizione di ${e.name ?? 'questa persona'}? I pagamenti già registrati restano in prima nota.`) && router.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${e.person_id}/chiudi`, {}, { preserveScroll: true });
 
 const paying = ref(null);
@@ -232,14 +237,16 @@ const label = 'space-y-1 text-sm';
                     </div>
                     <span class="block text-xs text-muted">Una parte di ogni pagamento ricevuto va nel fondo «Rimborso (volontario) — (attività)». Il pagamento entra comunque nella cassa o nel conto usato: la parte accantonata si sottrae dalla disponibilità reale, finché non chiudi il fondo registrando il rimborso. Serve indicare il referente.</span>
                 </div>
-                <div v-if="isBookable && shifts" :class="[label, 'sm:col-span-3']">
+                <div v-if="(isBookable || isCourse) && shifts" :class="[label, 'sm:col-span-3']">
                     <span class="font-semibold">Turni</span>
                     <div class="flex flex-wrap items-end gap-2">
                         <label class="flex flex-col gap-1"><span>Durata di un turno (minuti)</span><input v-model.number="form.slot_minutes" type="number" min="0" max="720" step="5" :class="field" /></label>
-                        <label v-if="form.slot_minutes > 0" class="flex flex-col gap-1"><span>Prenotazione</span>
-                            <select v-model="form.slot_mode" :class="field"><option value="seats">posti per turno</option><option value="single">un turno, una prenotazione</option></select></label>
+                        <label v-if="form.slot_minutes > 0" class="flex flex-col gap-1"><span>{{ isCourse ? 'Chi sta in un turno' : 'Prenotazione' }}</span>
+                            <select v-model="form.slot_mode" :class="field"><option value="seats">posti per turno</option><option value="single">{{ isCourse ? 'un turno, una iscrizione' : 'un turno, una prenotazione' }}</option></select></label>
+                        <label v-if="isCourse && form.slot_minutes > 0 && form.slot_mode === 'seats'" class="flex flex-col gap-1"><span>Posti per turno</span><input v-model.number="form.slot_seats" type="number" min="1" max="500" :class="field" /></label>
                     </div>
-                    <span class="text-muted">0 = senza turni. Con i turni, aggiungendo le date l'orario di ogni giorno si divide in turni da prenotare uno per uno. «Un turno, una prenotazione»: il turno è di chi lo prenota (con le persone che prenota insieme).</span>
+                    <span v-if="isCourse" class="text-muted">0 = senza turni. Con i turni ogni lezione dell'orario si divide in turni e ogni iscritto ha lo stesso turno ogni settimana: lo sceglie all'iscrizione (anche dall'area soci) e si cambia da un giorno in poi. «Un turno, una iscrizione»: il turno è di una persona o delle persone iscritte insieme. Il contributo resta quello del corso.</span>
+                    <span v-else class="text-muted">0 = senza turni. Con i turni, aggiungendo le date l'orario di ogni giorno si divide in turni da prenotare uno per uno. «Un turno, una prenotazione»: il turno è di chi lo prenota (con le persone che prenota insieme).</span>
                     <span v-if="form.errors.slot_minutes" class="text-danger">{{ form.errors.slot_minutes }}</span>
                 </div>
                 <label v-if="isBookable" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Listini</span>
@@ -349,6 +356,8 @@ const label = 'space-y-1 text-sm';
                             <span :class="['rounded px-2 py-0.5', e.regular ? 'bg-salvia/15' : 'bg-danger/15 text-danger']">{{ e.regular ? 'in regola' : 'da versare ' + e.balance_label.replace('-', '') }}</span>
                             <span class="text-muted">dovuto {{ e.due }} · versato {{ e.paid }}</span>
                             <span v-if="e.paid_by" class="text-muted">· iscritto da un altro socio: {{ e.paid_by }}</span>
+                            <span v-if="slots && e.active" class="text-muted">· turno: {{ slots.people[e.person_id] ?? 'non assegnato' }}</span>
+                            <button v-if="slots && e.active && canEdit && !activity.archived" type="button" class="text-accent hover:underline" @click="startSlot(e)">{{ slots.people[e.person_id] ? 'Cambia turno' : 'Assegna il turno' }}</button>
                             <button v-for="c in e.coin_months ?? []" :key="c.month" type="button" class="text-accent hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline" :disabled="c.short" :title="c.short ? 'Saldo insufficiente' : undefined" @click="payCoins(e, c)">{{ c.label }}</button>
                             <span class="ml-auto flex gap-3">
                                 <button v-if="canEdit && canAccounting && !activity.archived" type="button" class="font-semibold text-accent hover:underline" @click="startPay(e)">Incassa</button>
@@ -360,6 +369,15 @@ const label = 'space-y-1 text-sm';
                             <template v-if="e.paid_months.length">Pagati: {{ e.paid_months.map(monthLabel).join(', ') }}. </template>
                             <template v-if="e.unpaid.length">Da pagare: {{ e.unpaid.map(monthLabel).join(', ') }}.</template>
                         </p>
+                        <form v-if="slots && slotFor === e.person_id" class="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line p-3" @submit.prevent="submitSlot">
+                            <label :class="label"><span class="font-semibold">Turno</span>
+                                <select v-model="slotForm.slot" :class="field" required><option value="" disabled>Scegli…</option><option v-for="s in slots.options" :key="s.key" :value="s.key">{{ s.label }}{{ s.left < 1 ? ' (occupato)' : '' }}</option></select></label>
+                            <label :class="label"><span class="font-semibold">Dal</span><input v-model="slotForm.from" type="date" :class="field" required /></label>
+                            <button type="submit" class="btn btn-primary" :disabled="slotForm.processing">Salva il turno</button>
+                            <button type="button" class="btn btn-secondary" @click="slotFor = null">Chiudi</button>
+                            <span v-if="slotForm.errors.ledger" class="w-full text-danger">{{ slotForm.errors.ledger }}</span>
+                            <span class="w-full text-xs text-muted">Fino al giorno prima resta il turno di prima.</span>
+                        </form>
                         <form v-if="paying === e.person_id" class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
                             <div v-if="activity.monthly" class="sm:col-span-4"><span class="font-semibold">Mesi</span>
                                 <div class="flex flex-wrap gap-3 pt-1"><label v-for="m in activity.months" :key="m.value" class="flex items-center gap-1"><input v-model="pay.months" type="checkbox" :value="m.value" /> {{ m.label }}</label></div>
@@ -379,6 +397,8 @@ const label = 'space-y-1 text-sm';
                     <div class="min-w-64 flex-1 space-y-1 text-sm"><label for="enroll-person" class="font-semibold">Iscrivi una persona</label><PersonPicker id="enroll-person" v-model="enroll.person_id" /></div>
                     <label v-if="activity.monthly" class="space-y-1 text-sm"><span class="block font-semibold">Dal mese</span>
                         <select v-model="enroll.start_month" :class="field"><option value="">questo mese</option><option v-for="m in activity.months" :key="m.value" :value="m.value">{{ m.label }}</option></select></label>
+                    <label v-if="slots" class="space-y-1 text-sm"><span class="block font-semibold">Turno</span>
+                        <select v-model="enroll.slot" :class="field"><option value="">da assegnare</option><option v-for="s in slots.options" :key="s.key" :value="s.key" :disabled="s.left < 1">{{ s.label }}{{ s.left < 1 ? ' (occupato)' : '' }}</option></select></label>
                     <button type="submit" class="btn btn-secondary" :disabled="!enroll.person_id || enroll.processing">Iscrivi</button>
                 </form>
             </section>

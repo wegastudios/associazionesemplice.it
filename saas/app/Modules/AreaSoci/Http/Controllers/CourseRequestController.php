@@ -42,7 +42,8 @@ final readonly class CourseRequestController
     {
         $sel = GroupBookingController::selection($request);
         try {
-            $n = $this->courses->request($activity, $this->current->require()['person'], $sel, (string) $request->ip());
+            $slot = $request->input('slot');
+            $n = $this->courses->request($activity, $this->current->require()['person'], $sel, (string) $request->ip(), is_string($slot) && $slot !== '' ? $slot : null);
         } catch (ActivityError $e) {
             throw ValidationException::withMessages(['course' => $e->getMessage()]);
         }

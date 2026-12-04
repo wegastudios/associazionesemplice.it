@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
  * @property string $person_id
  * @property string|null $booked_by
  * @property string|null $group_key
+ * @property string|null $slot turno fisso chiesto («4|10:30», corsi a turni)
  * @property string $status waiting|approved|rejected
  * @property CarbonImmutable|null $decided_at
  * @property string|null $decided_by
@@ -28,7 +29,7 @@ final class EnrollmentRequest extends OrgModel
     protected $table = 'app.enrollment_requests';
 
     /** @var list<string> */
-    protected $fillable = ['activity_id', 'person_id', 'booked_by', 'group_key', 'status', 'decided_at', 'decided_by'];
+    protected $fillable = ['activity_id', 'person_id', 'booked_by', 'group_key', 'status', 'decided_at', 'decided_by', 'slot'];
 
     /** @return array<string, string> */
     protected function casts(): array
