@@ -11,6 +11,7 @@ use App\Modules\Attivita\Contracts\CourseRequests;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\EnrollmentRequest;
+use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\Pricing;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
@@ -80,7 +81,7 @@ final readonly class CourseRequestService implements CourseRequests
                 $people[] = ['id' => $p['id'], 'name' => $p['id'] === $actorId ? 'Io' : $p['name'], 'me' => $p['id'] === $actorId,
                     'state' => in_array($key, $enrolled, true) ? 'enrolled' : (in_array($key, $waiting, true) ? 'waiting' : null)];
             }
-            $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true), 'lessons_text' => $this->lessonsText($a),
+            $out[] = ['id' => $a->id, 'name' => $a->name, 'fee' => $this->fee($a, false), 'guest_fee' => $this->fee($a, true), 'lessons_text' => $this->lessonsText($a), 'schedule' => CourseSchedule::label($a->schedule) ?: null,
                 'share' => TrialService::shares($a), 'people' => $people];
         }
 

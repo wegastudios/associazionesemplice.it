@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Rules\CalendarView;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\ActivityVat;
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -217,6 +219,9 @@ final readonly class SessionsController
         }
         $marks = $day === null ? [] : $this->attendance->marks($a->id, $day);
         $summary = $this->attendance->summary($a->id, $first, $last);
+        // Orario della lezione accanto al giorno (piano turni, PR 1b): solo i corsi con l'orario settimanale.
+        $times = $a->kind === ActivityKind::Course ? LessonCalendar::times($a, $dates) : [];
+        $withTime = static fn (string $d): string => self::dayLabel($d).(($times[$d] ?? []) === [] ? '' : ', '.implode(' e ', array_map(static fn (array $t): string => $t['start'].($t['end'] === null ? '' : '–'.$t['end']), $times[$d])));
 
         return Inertia::render('Attivita/Presenze', [
             'activity' => ['id' => $a->id, 'name' => $a->name],
@@ -226,7 +231,7 @@ final readonly class SessionsController
             'next' => date('Y-m', (int) strtotime($first.' +1 month')),
             'dates' => array_map(static fn (string $d): array => ['value' => $d, 'label' => self::dayLabel($d), 'done' => in_array($d, $summary['dates'], true)], $dates),
             'day' => $day,
-            'dayLabel' => $day === null ? null : self::dayLabel($day),
+            'dayLabel' => $day === null ? null : $withTime($day),
             'span' => $day === null ? null : $this->attendance->span($a, $day),
             'future' => $day !== null && $day > $today,
             'saved' => $marks !== [],
