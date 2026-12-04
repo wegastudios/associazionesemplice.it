@@ -388,6 +388,25 @@ final readonly class ActivitiesController
         }
     }
 
+    /** Cambio orario di un corso da un giorno in poi (piano turni, PR 3): la fascia si spezza al giorno scelto. */
+    public function changeCourseTime(Request $request, string $activity): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+        $data = Input::of($request->validate([
+            'index' => ['required', 'integer', 'between:0,27'],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'start' => ['required', 'string', 'max:5'],
+            'end' => ['required', 'string', 'max:5'],
+        ]));
+
+        return $this->attempt(function () use ($activity, $data): RedirectResponse {
+            $a = $this->activities->changeCourseTime($activity, is_numeric($data['index'] ?? null) ? (int) $data['index'] : -1, Input::string($data, 'from'),
+                Input::optionalString($data, 'start'), Input::optionalString($data, 'end'));
+
+            return back()->with('status', 'Orario cambiato dal '.date('d/m/Y', (int) strtotime(Input::string($data, 'from'))).'. Ora: '.CourseSchedule::label($a->schedule).'.');
+        });
+    }
+
     /** «Riproponi» (piano turni, PR 2): una nuova edizione con gli stessi dati, senza iscritti né prenotazioni. */
     public function repropose(Request $request, string $activity): RedirectResponse
     {

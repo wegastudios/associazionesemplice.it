@@ -58,7 +58,7 @@ function demoExemptions(): array
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
         'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/prenotazioni/{reservation}/annulla',
-        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi',
+        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi',
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta', 'gestionale/rimborsi/{refund}/annulla',
         'gestionale/risorse/{resource}/preventivo',

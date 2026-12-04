@@ -41,6 +41,28 @@ final readonly class SessionsController
         private Features $features,
     ) {}
 
+    /** Cambio orario da un giorno in poi (piano turni, PR 3): le prenotazioni seguono la data, il messaggio dice chi avvisare. */
+    public function changeTimes(Request $request, string $activity): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+        $data = Input::of($request->validate([
+            'from' => ['required', 'date_format:Y-m-d'],
+            'weekday' => ['nullable', 'integer', 'between:0,7'],
+            'only_start' => ['nullable', 'string', 'max:5'],
+            'start' => ['required', 'string', 'max:5'],
+            'end' => ['nullable', 'string', 'max:5'],
+        ]));
+
+        return self::attempt(function () use ($activity, $data): RedirectResponse {
+            $r = $this->sessions->changeTimes($activity, Input::string($data, 'from'), is_numeric($data['weekday'] ?? null) ? (int) $data['weekday'] : 0,
+                Input::optionalString($data, 'only_start'), Input::optionalString($data, 'start'), Input::optionalString($data, 'end'));
+            $who = array_map(static fn (array $b): string => date('d/m', (int) strtotime($b['date'])).($b['start'] === null ? '' : ' '.$b['start']).': '.implode(', ', $b['names']), $r['booked']);
+
+            return back()->with('status', ($r['changed'] === 1 ? '1 data cambiata.' : $r['changed'].' date cambiate.')
+                .($who === [] ? '' : ' Le prenotazioni restano: avvisa chi è prenotato del nuovo orario. '.implode('; ', $who).'.'));
+        });
+    }
+
     public function addDates(Request $request, string $activity): RedirectResponse
     {
         $data = Input::of($request->validate([

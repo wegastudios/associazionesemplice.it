@@ -39,6 +39,12 @@ const checkedDays = computed(() => [...form.weekdays].sort((x, y) => x - y));
 const rowsOf = (day) => form.schedule.filter((r) => r.day === day);
 const addRow = (day) => { form.schedule.push({ day, start: '', end: '', from: null, until: null }); };
 const removeRow = (row) => { form.schedule.splice(form.schedule.indexOf(row), 1); };
+// Cambio d'orario da un giorno in poi (piano turni, PR 3): per una fascia del corso, o per le date dell'evento con prenotazioni.
+const change = useForm({ index: 0, from: today, start: '', end: '' });
+const submitChange = () => change.post(`/gestionale/attivita/${props.activity.id}/orario/cambia`, { preserveScroll: true, onSuccess: () => { change.reset('start', 'end'); form.schedule = (props.activity.schedule ?? []).map((r) => ({ ...r })); } });
+const times = useForm({ from: today, weekday: 0, only_start: '', start: '', end: '' });
+const submitTimes = () => times.transform((d) => ({ ...d, only_start: d.only_start || null, end: d.end || null }))
+    .post(`/gestionale/attivita/${props.activity.id}/date/orario`, { preserveScroll: true, onSuccess: () => times.reset('only_start', 'start', 'end') });
 const isBookable = computed(() => form.kind === 'recurring');
 
 const dates = useForm({ from: today, to: '', weekly: false, start: '', end: '', end_date: '', confirm_long: false, location: a.location ?? '', capacity: '' });
@@ -170,7 +176,16 @@ const label = 'space-y-1 text-sm';
                         <button type="button" class="underline" @click="addRow(day)">{{ rowsOf(day).length ? '+ altra fascia' : '+ orario' }}</button>
                     </div>
                     <span v-if="form.errors.schedule" class="text-danger">{{ form.errors.schedule }}</span>
-                    <span v-else-if="a.schedule_label" class="text-muted">Ora: {{ a.schedule_label }}.</span>
+                    <span v-else-if="activity?.schedule_label" class="text-muted">Ora: {{ activity.schedule_label }}.</span>
+                    <div v-if="activity && (activity.schedule ?? []).length && canEdit" class="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-line p-3">
+                        <span class="w-full font-semibold">Cambia l'orario da un giorno in poi</span>
+                        <select v-model="change.index" :class="field" aria-label="Fascia da cambiare"><option v-for="(r, i) in activity.schedule" :key="i" :value="i">{{ dayNames[r.day - 1] }} {{ r.start }}–{{ r.end }}{{ r.from ? ` dal ${r.from.split('-').reverse().join('/')}` : '' }}{{ r.until ? ` al ${r.until.split('-').reverse().join('/')}` : '' }}</option></select>
+                        <label class="flex flex-col gap-1"><span>Dal</span><input v-model="change.from" type="date" :class="field" /></label>
+                        <input v-model="change.start" type="time" :class="field" aria-label="Nuovo inizio" /><span>–</span><input v-model="change.end" type="time" :class="field" aria-label="Nuova fine" />
+                        <button type="button" class="btn btn-secondary" :disabled="change.processing" @click="submitChange">Cambia</button>
+                        <span v-if="change.errors.ledger" class="w-full text-danger">{{ change.errors.ledger }}</span>
+                        <span class="w-full text-xs text-muted">Fino al giorno prima resta l'orario di prima. Le lezioni spostate o annullate a mano restano come sono.</span>
+                    </div>
                 </div>
                 <label :class="label"><span class="font-semibold">Luogo</span><input v-model="form.location" :class="field" maxlength="190" /></label>
                 <div :class="[label, 'sm:col-span-2']">
@@ -296,6 +311,18 @@ const label = 'space-y-1 text-sm';
                 <label :class="label"><span class="font-semibold">Posti</span><input v-model="dates.capacity" type="number" min="1" :class="field" placeholder="senza limite" /></label>
                 <label :class="[label, 'sm:col-span-2']"><span class="font-semibold">Luogo</span><input v-model="dates.location" :class="field" maxlength="190" /></label>
                 <div class="sm:col-span-4"><button type="submit" class="btn btn-primary" :disabled="dates.processing">Aggiungi {{ dates.weekly ? 'le date' : 'la data' }}</button></div>
+            </form>
+            <form v-if="shifts && canEdit && !activity.archived && activity.sessions.length" class="mt-4 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitTimes">
+                <p class="text-sm font-semibold sm:col-span-4">Cambia l'orario da un giorno in poi</p>
+                <label :class="label"><span class="font-semibold">Dal</span><input v-model="times.from" type="date" :class="field" required /></label>
+                <label :class="label"><span class="font-semibold">Giorno</span><select v-model="times.weekday" :class="field"><option :value="0">tutti</option><option v-for="(d, i) in dayNames" :key="d" :value="i + 1">{{ d }}</option></select></label>
+                <label :class="label"><span class="font-semibold">Solo le date delle ore</span><input v-model="times.only_start" type="time" :class="field" /><span class="block text-xs text-muted">Vuoto = tutte.</span></label>
+                <div :class="label"><span class="font-semibold">Nuovo orario</span><div class="flex gap-2"><input v-model="times.start" type="time" :class="field" required aria-label="Dalle" /><input v-model="times.end" type="time" :class="field" aria-label="Alle" /></div></div>
+                <div class="sm:col-span-4">
+                    <span v-if="times.errors.ledger" class="mb-2 block text-danger">{{ times.errors.ledger }}</span>
+                    <span class="mb-2 block text-xs text-muted">Le prenotazioni restano sulla data: dopo il cambio trovi l'elenco di chi avvisare.</span>
+                    <button type="submit" class="btn btn-secondary" :disabled="times.processing">Cambia l'orario</button>
+                </div>
             </form>
         </section>
 

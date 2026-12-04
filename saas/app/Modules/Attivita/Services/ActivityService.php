@@ -16,6 +16,7 @@ use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\ActivityRules;
+use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\Pricing;
 use App\Modules\Attivita\Rules\RedDays;
@@ -946,6 +947,64 @@ final readonly class ActivityService implements Activities
         $category = $categoryId ?? $this->ledger->categoryFor(CategoryKind::ActivityCost) ?? throw new ActivityError('Manca la voce «Costo attività» in prima nota.');
 
         return $this->ledger->recordExpense(new Expense($date, $accountId, $category, $cents, $method, $description !== '' ? $description : $activity->name, null, $documentRef, null, $activity->id));
+    }
+
+    /**
+     * Cambio orario di un corso da un giorno in poi (piano turni, PR 3; come change_course_time del plugin 1.4.0): la fascia
+     * $index si spezza, fino al giorno prima resta l'orario di prima e dal giorno scelto vale il nuovo (stesso giorno della
+     * settimana, stessa fine). Dal primo giorno della fascia cambia solo l'orario. Lezioni spostate o annullate a mano restano.
+     */
+    public function changeCourseTime(string $id, int $index, string $from, ?string $start, ?string $end): Activity
+    {
+        $a = $this->find($id);
+        if ($a->kind !== ActivityKind::Course) {
+            throw new ActivityError('Il cambio orario delle lezioni vale per i corsi.');
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) !== 1 || ! checkdate((int) substr($from, 5, 2), (int) substr($from, 8, 2), (int) substr($from, 0, 4))) {
+            throw new ActivityError('Indica da quale giorno vale il nuovo orario.');
+        }
+        $year = $this->year($a);
+        if ($from > $year['end']) {
+            throw new ActivityError(self::beyondYear($from, $year));
+        }
+        $this->assertFiscalYearOpen($from);
+        $rows = array_values($a->schedule);
+        $r = $rows[$index] ?? null;
+        if (! is_array($r)) {
+            throw new ActivityError('Scegli la fascia d\'orario da cambiare.');
+        }
+        $until = is_string($r['until'] ?? null) ? $r['until'] : null;
+        if ($until !== null && $from > $until) {
+            throw new ActivityError('Quella fascia d\'orario finisce prima del giorno scelto.');
+        }
+        $first = is_string($r['from'] ?? null) ? $r['from'] : ($a->starts_on?->format('Y-m-d') ?? $year['start']);
+        $out = [];
+        foreach ($rows as $i => $row) {
+            if ($i !== $index) {
+                $out[] = $row;
+            } elseif ($from <= $first) {
+                $out[] = ['start' => $start, 'end' => $end] + $row; // dal primo giorno: cambia solo l'orario
+            } else {
+                $out[] = ['until' => date('Y-m-d', (int) strtotime($from.' -1 day'))] + $row;
+                $out[] = ['day' => $row['day'] ?? null, 'start' => $start, 'end' => $end, 'from' => $from, 'until' => $until];
+            }
+        }
+        $a->schedule = CourseSchedule::normalize($out, $a->weekdays);
+        if ($a->resource_id !== null) {
+            $this->assertCourseFree($a);
+        }
+        $a->save();
+
+        return $a;
+    }
+
+    /** Un cambio che parte dentro un anno fiscale chiuso si rifiuta, come per le lezioni (contributi e restituzioni dipendono dal calendario). */
+    public function assertFiscalYearOpen(string $date): void
+    {
+        $year = $this->connection()->table('app.fiscal_years')->where('status', 'closed')->where('starts_on', '<=', $date)->where('ends_on', '>=', $date)->value('year');
+        if (is_numeric($year)) {
+            throw new ActivityError('L\'anno fiscale '.$year.' è chiuso: l\'orario di quel periodo non si cambia più. Per correggerlo riapri l\'anno dal Rendiconto.');
+        }
     }
 
     /**
