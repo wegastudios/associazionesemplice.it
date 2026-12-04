@@ -1566,6 +1566,8 @@ asem_wizard( array( 'entity_form' => 'aps' ) );
 asem_ok( 'aps' === Settings::get( 'entity_form' ) && 'aps' === Settings::get( 'runts_section' ), 'forma dell\'ente: APS con la sezione RUNTS vuota la precompila' );
 asem_wizard( array( 'entity_form' => 'asd' ) );
 asem_ok( 'asd' === Settings::get( 'entity_form' ) && 'aps' === Settings::get( 'runts_section' ), 'forma dell\'ente: la forma e la sezione del RUNTS sono dati separati' );
+asem_wizard( array( 'entity_form' => 'culturale' ) );
+asem_ok( 'culturale' === Settings::get( 'entity_form' ) && 'Associazione culturale' === \AssociazioneSemplice\EntityRules::form_short( 'culturale' ) && 'culturale' === array_keys( \AssociazioneSemplice\EntityRules::forms() )[0], 'forma dell\'ente: «Associazione culturale» si sceglie ed è la prima proposta' );
 asem_ok( '' === \AssociazioneSemplice\EntityRules::mismatch_warning( 'asd', 'aps' ) && '' === \AssociazioneSemplice\EntityRules::mismatch_warning( 'aps', 'aps' ) && '' === \AssociazioneSemplice\EntityRules::mismatch_warning( 'odv', '' ), 'forma dell\'ente: nessun avviso se coerente, se la sezione manca o se la forma non è APS/ODV' );
 $de_ent  = array( 'entity_type' => $wz_ent, 'member_term' => $wz_mem, 'social_year_start_month' => '9' ); // gli altri campi della scheda, com'erano
 $de_save = Admin\TechActions::save_entity( array_merge( asem_wz_entity(), $de_ent, array( 'secretary_email' => 'segreteria@example.org', 'secretary_phone' => '011 1234567', 'no_vat' => '1', 'entity_form' => 'aps', 'runts_section' => 'odv' ) ) );
@@ -1740,6 +1742,17 @@ asem_ok( 1 === (int) Settings::get( 'fivepm_enabled' ), 'procedura: il 5 per mil
 ob_start();
 Admin\WizardPage::render();
 $wz_html3 = (string) ob_get_clean();
+// procedura: PEC, partita IVA e RUNTS si compilano oppure si spunta la casella prima di andare avanti; se il salvataggio fallisce le risposte tornano
+asem_ok( false !== strpos( $wz_html3, 'data-or="no_pec"' ) && false !== strpos( $wz_html3, 'data-or="no_vat"' ) && false !== strpos( $wz_html3, 'data-or="no_runts"' ) && false !== strpos( $wz_html3, 'pattern="[0-9]{5}"' ), 'procedura: PEC, partita IVA e RUNTS bloccano «Avanti» se vuoti e senza la casella' );
+$wz_js = '';
+foreach ( array_keys( wp_scripts()->registered ) as $wz_h ) {
+	$wz_after = implode( "\n", (array) wp_scripts()->get_data( $wz_h, 'after' ) );
+	if ( 0 === strpos( (string) $wz_h, 'asem-inline-' ) && false !== strpos( $wz_after, 'asem-wiz-draft' ) ) {
+		$wz_js = $wz_after;
+	}
+}
+asem_ok( '' !== $wz_js && false !== strpos( $wz_js, 'noValidate' ) && false !== strpos( $wz_js, 'sessionStorage' ) && false !== strpos( $wz_js, 'asem_err=' ) && false === strpos( $wz_js, 'input[required],select[required]' ), 'procedura: controllo di tutti i campi a ogni passo e all\'invio, risposte ripristinate dopo un errore' );
+@file_put_contents( __DIR__ . '/wizard-inline.js', $wz_js ); // phpcs:ignore // la CI ne controlla la sintassi con node --check
 asem_ok( false !== strpos( $wz_html3, 'Partita IVA' ) && false !== strpos( $wz_html3, 'data-if="has_vat=1"' ) && false !== strpos( $wz_html3, 'name="vat_number"' ) && false !== strpos( $wz_html3, 'data-if="mod[accounting]=1"' ) && false !== strpos( $wz_html3, 'name="fivepm_enabled"' ) && false !== strpos( $wz_html3, 'name="legal_address"' ), 'procedura: passo partita IVA con i campi che compaiono solo se c\'è, e domanda sul 5 per mille legata alla contabilità' );
 asem_ok( false !== strpos( $wz_html3, 'name="go_import"' ) && false !== strpos( $wz_html3, 'Elenco dei soci' ) && false === strpos( $wz_html3, 'name="mod[import]"' ), 'procedura: passo per importare l\'elenco di soci e ospiti, sempre proposto (le importazioni non si chiedono)' );
 Settings::update( array( 'payment_provider' => 'none', 'bank_enabled' => 0 ) );
