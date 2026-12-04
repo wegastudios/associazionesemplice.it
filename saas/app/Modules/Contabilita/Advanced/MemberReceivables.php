@@ -7,9 +7,11 @@ namespace App\Modules\Contabilita\Advanced;
 use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\DuesReceivables;
 use App\Modules\Soci\Contracts\Members;
+use App\Modules\Soci\Contracts\MemberSuspended;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
@@ -19,14 +21,20 @@ use Illuminate\Database\DatabaseManager;
  *   a fine anno la segreteria sceglie dall'elenco e per ognuno nasce un credito verso il socio contro il ricavo delle quote.
  * - Il credito non si storna il primo giorno dell'anno dopo: lo chiude l'incasso della tessera di quell'anno, che in
  *   partita doppia va a ridurre il credito invece che a ricavo (il ricavo non si conta due volte).
- * - Chi non ha presenze non genera quota. Cosa succede al credito quando il socio decade (un anno fiscale in attesa,
- *   poi sospensione automatica) è ancora da decidere: qui non si chiude da solo.
+ * - Chi non ha presenze non genera quota.
+ * - Quando il socio viene sospeso da solo (un anno fiscale in attesa, decisione del titolare 4/12/2026) il credito non
+ *   pagato si chiude contro perdite su crediti, alla data della sospensione (l'ultimo giorno dell'anno in attesa, per
+ *   competenza); se quell'anno è chiuso, nel primo anno aperto come rettifica con l'anno di competenza (risposta Q-B).
+ *   Se poi il socio paga, l'incasso è una sopravvenienza attiva.
  * Solo con la Contabilità avanzata (partita doppia). Il rendiconto per cassa non cambia. DA FAR CONTROLLARE AI CONSULENTI.
  */
 final readonly class MemberReceivables
 {
     /** Chiave della proposta delle scritture: «quota:<persona>». */
     public const PREFIX = 'quota:';
+
+    /** Chiave della scrittura che chiude un credito come perdita: «perdita:<scrittura del credito>». */
+    public const LOSS = 'perdita:';
 
     public function __construct(
         private ManualEntries $entries,
@@ -91,9 +99,10 @@ final readonly class MemberReceivables
     }
 
     /**
-     * I crediti registrati per l'anno, con lo stato: pagato se la tessera di quell'anno ha un incasso valido.
+     * I crediti registrati per l'anno, con lo stato: pagato se la tessera di quell'anno ha un incasso valido; chiuso
+     * come perdita se il socio è stato sospeso prima di pagare.
      *
-     * @return list<array{entry_id: string, person_id: string, name: string, cents: int, paid: bool}>
+     * @return list<array{entry_id: string, person_id: string, cents: int, lost: bool, name: string, paid: bool}>
      */
     public function rows(int $year): array
     {
@@ -114,14 +123,15 @@ final readonly class MemberReceivables
     }
 
     /**
-     * Per il libro giornale: l'incasso della tessera che chiude un credito => la parte che va al credito.
+     * Per il libro giornale: l'incasso della tessera che chiude un credito => la parte e il conto da usare invece del ricavo
+     * (il credito; la sopravvenienza attiva se il credito era già chiuso come perdita).
      *
-     * @return array<string, int>
+     * @return array<string, array{cents: int, code: string}>
      */
     public function settlements(): array
     {
         $pairs = [];
-        $cents = [];
+        $parts = [];
         foreach ($this->connection()->table('app.gl_entries')->where('template', 'member_receivable')->where('proposal', 'like', self::PREFIX.'%')
             ->whereNull('voided_at')->distinct()->pluck('fiscal_year')->all() as $year) {
             if (! is_numeric($year)) {
@@ -130,31 +140,113 @@ final readonly class MemberReceivables
             $label = $this->label((int) $year);
             foreach ($this->stored((int) $year) as $r) {
                 $pairs[] = ['person' => $r['person_id'], 'label' => $label];
-                $key = $r['person_id'].'|'.$label;
-                $cents[$key] = ($cents[$key] ?? 0) + $r['cents'];
+                $parts[$r['person_id'].'|'.$label] = ['cents' => $r['cents'], 'code' => $r['lost'] ? ChartRules::CONTINGENT_GAIN : ChartRules::MEMBER_RECEIVABLE];
             }
         }
         $out = [];
         foreach ($this->dues->payments($pairs) as $key => $tx) {
-            $out[$tx] = ($out[$tx] ?? 0) + ($cents[$key] ?? 0);
+            if (isset($parts[$key])) {
+                $out[$tx] = $parts[$key];
+            }
         }
 
         return $out;
     }
 
+    /** Socio sospeso da solo: i suoi crediti non pagati si chiudono come perdita. */
+    public function onSuspended(MemberSuspended $event): void
+    {
+        if ($this->ledger->enabled()) {
+            $this->closeAsLoss($event->personId, $event->date);
+        }
+    }
+
     /**
-     * Le scritture dei crediti di un anno, non annullate: la persona dalla chiave, l'importo dalla riga in dare.
+     * Chiude come perdita i crediti non pagati del socio, alla data (o nel primo anno aperto, come rettifica, se l'anno di
+     * quella data è chiuso).
      *
-     * @return list<array{entry_id: string, person_id: string, cents: int}>
+     * @return int i crediti chiusi
+     */
+    public function closeAsLoss(string $personId, string $date): int
+    {
+        $years = $this->connection()->table('app.gl_entries')->where('template', 'member_receivable')->where('proposal', self::PREFIX.$personId)
+            ->whereNull('voided_at')->distinct()->pluck('fiscal_year')->all();
+        $target = $this->openYearFor($date);
+        if ($target === null) {
+            return 0;
+        }
+        $name = $this->dues->names([$personId])[$personId] ?? '';
+        $n = 0;
+        foreach ($years as $year) {
+            if (! is_numeric($year)) {
+                continue;
+            }
+            foreach ($this->rows((int) $year) as $r) {
+                if ($r['person_id'] !== $personId || $r['paid'] || $r['lost']) {
+                    continue;
+                }
+                $label = $this->label((int) $year);
+                $description = 'Quota associativa '.$label.' non pagata: socio sospeso'.($target['rettifica'] ? ' (rettifica di competenza dell\'anno '.$target['competence'].')' : '');
+                $this->entries->addReceivableLoss($target['year'], $target['date'], $description, $r['cents'], $r['entry_id'], $name);
+                $n++;
+            }
+        }
+        if ($n > 0) {
+            $this->audit->record('double_entry.member_receivable_lost', 'app.gl_entries', null, ['person_id' => $personId, 'count' => $n, 'date' => $target['date']]);
+        }
+
+        return $n;
+    }
+
+    /**
+     * L'anno fiscale e la data della scrittura: quelli della data se l'anno è aperto; altrimenti il primo giorno del primo
+     * anno aperto dopo, come rettifica (risposta del titolare a Q-B, 4/12/2026). Null se non c'è un anno aperto.
+     *
+     * @return array{year: int, date: string, rettifica: bool, competence: int}|null
+     */
+    private function openYearFor(string $date): ?array
+    {
+        $competence = null;
+        $first = null;
+        foreach ($this->ledger->years() as $y) {
+            if ($y['starts_on'] <= $date && $y['ends_on'] >= $date) {
+                $competence = $y;
+            }
+            if ($y['status'] === 'open' && $y['starts_on'] > $date && ($first === null || $y['starts_on'] < $first['starts_on'])) {
+                $first = $y;
+            }
+        }
+        if ($competence === null) {
+            return null;
+        }
+        if ($competence['status'] === 'open') {
+            return ['year' => $competence['year'], 'date' => $date, 'rettifica' => false, 'competence' => $competence['year']];
+        }
+
+        return $first === null ? null : ['year' => $first['year'], 'date' => $first['starts_on'], 'rettifica' => true, 'competence' => $competence['year']];
+    }
+
+    /**
+     * Le scritture dei crediti di un anno, non annullate: la persona dalla chiave, l'importo dalla riga in dare, e se il
+     * credito è già chiuso come perdita.
+     *
+     * @return list<array{entry_id: string, person_id: string, cents: int, lost: bool}>
      */
     private function stored(int $year): array
     {
+        $c = $this->connection();
+        $lost = [];
+        foreach ($c->table('app.gl_entries')->where('template', 'member_receivable_loss')->where('proposal', 'like', self::LOSS.'%')->whereNull('voided_at')->pluck('proposal') as $p) {
+            if (is_string($p)) {
+                $lost[substr($p, strlen(self::LOSS))] = true;
+            }
+        }
         $out = [];
-        foreach ($this->connection()->table('app.gl_entries as e')->join('app.gl_entry_lines as l', 'l.entry_id', '=', 'e.id')
+        foreach ($c->table('app.gl_entries as e')->join('app.gl_entry_lines as l', 'l.entry_id', '=', 'e.id')
             ->where('e.fiscal_year', $year)->where('e.template', 'member_receivable')->where('e.proposal', 'like', self::PREFIX.'%')->whereNull('e.voided_at')
             ->where('l.debit_cents', '>', 0)->get(['e.id', 'e.proposal', 'l.debit_cents']) as $r) {
             if (is_string($r->id ?? null) && is_string($r->proposal ?? null) && is_numeric($r->debit_cents ?? null)) {
-                $out[] = ['entry_id' => $r->id, 'person_id' => substr($r->proposal, strlen(self::PREFIX)), 'cents' => (int) $r->debit_cents];
+                $out[] = ['entry_id' => $r->id, 'person_id' => substr($r->proposal, strlen(self::PREFIX)), 'cents' => (int) $r->debit_cents, 'lost' => isset($lost[$r->id])];
             }
         }
 

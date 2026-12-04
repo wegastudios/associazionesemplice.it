@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Fatturazione\Providers;
 
+use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Fatturazione\Console\DigestCommand;
@@ -15,6 +16,7 @@ use App\Modules\Fatturazione\Export\EInvoiceDataExport;
 use App\Modules\Fatturazione\Menu\FatturazioneMenu;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
 use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
+use App\Modules\Fatturazione\Services\EInvoiceAddOnData;
 use App\Modules\Fatturazione\Services\QuotaService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
@@ -37,6 +39,7 @@ final class FatturazioneServiceProvider extends ServiceProvider
         $this->app->bind(EInvoiceUsage::class, QuotaService::class);
         $this->app->tag([FatturazioneMenu::class], MenuSection::TAG);
         $this->app->tag([EInvoiceDataExport::class], DataExport::TAG);
+        $this->app->tag([EInvoiceAddOnData::class], AddOnData::TAG);
     }
 
     public function boot(): void
