@@ -326,6 +326,58 @@ final class Refunds {
 		Audit::log( 'refund.payment_voided', 'refund', (int) $r['id'], array( 'tx' => (int) $tx_id, 'paid_on' => (string) $r['paid_on'] ) );
 	}
 
+	/**
+	 * Filtro `asem_competence_adjust` (gestione per competenza, 4/12/2026, sì del titolare): un rimborso spese approvato è un'uscita dell'anno
+	 * della spesa, sotto la voce «Rimborso spese socio/volontario», anche se si paga dopo; il pagamento non si conta di nuovo. Se l'anno della
+	 * spesa è chiuso, va nel primo anno aperto come rettifica di anni precedenti. I rimborsi pagati in un anno già chiuso restano com'erano
+	 * (contati nell'anno del pagamento). Una sola query, con lo stato degli anni fiscali.
+	 *
+	 * @param mixed $adj
+	 */
+	public static function competence_adjust( $adj, string $from = '', string $to = '' ): array {
+		$adj = is_array( $adj ) ? $adj : array();
+		if ( '' === $from || ! method_exists( FundService::class, 'competence_date' ) ) {
+			return $adj;
+		}
+		$db   = self::db();
+		$rows = $db->get_results(
+			$db->prepare(
+				'SELECT r.expense_date, r.amount_cents, r.status, r.tx_id, t.tx_date, fe.year AS expense_closed, ft.year AS paid_closed, (SELECT name FROM ' . Db::t( 'categories' ) . " WHERE kind = 'member_reimbursement' AND deleted_at IS NULL ORDER BY id LIMIT 1) AS cat"
+				. ' FROM ' . Db::t( 'refunds' ) . ' r LEFT JOIN ' . Db::t( 'transactions' ) . ' t ON t.id = r.tx_id AND t.voided_at IS NULL'
+				. ' LEFT JOIN ' . Db::t( 'fiscal_years' ) . " fe ON fe.year = YEAR(DATE_SUB(r.expense_date, INTERVAL %d MONTH)) AND fe.status = 'closed'"
+				. ' LEFT JOIN ' . Db::t( 'fiscal_years' ) . " ft ON ft.year = YEAR(DATE_SUB(t.tx_date, INTERVAL %d MONTH)) AND ft.status = 'closed'"
+				. ' WHERE r.status IN (%s, %s) AND ( r.expense_date BETWEEN %s AND %s OR t.tx_date BETWEEN %s AND %s OR fe.year IS NOT NULL )',
+				FiscalYears::start_month() - 1,
+				FiscalYears::start_month() - 1,
+				RefundRules::APPROVED,
+				RefundRules::PAID,
+				$from,
+				$to,
+				$from,
+				$to
+			),
+			ARRAY_A
+		) ?: array();
+		foreach ( $rows as $row ) {
+			if ( RefundRules::PAID === $row['status'] ) {
+				if ( empty( $row['tx_date'] ) || null !== $row['paid_closed'] ) {
+					continue; // pagato in un anno chiuso: resta contato lì, per cassa
+				}
+				$adj['exclude'][] = (int) $row['tx_id'];
+			}
+			$at = null === $row['expense_closed'] ? array( 'date' => (string) $row['expense_date'], 'year' => null ) : FundService::competence_date( (string) $row['expense_date'] );
+			if ( $at['date'] < $from || $at['date'] > $to ) {
+				continue;
+			}
+			if ( null === $at['year'] ) {
+				$adj['lines'][] = array( 'name' => (string) ( $row['cat'] ?? 'Rimborso spese socio/volontario' ), 'cents' => (int) $row['amount_cents'] );
+			} else {
+				$adj['rettifiche'][ $at['year'] ] = ( $adj['rettifiche'][ $at['year'] ] ?? 0 ) + (int) $row['amount_cents'];
+			}
+		}
+		return $adj;
+	}
+
 	// ---------- File ----------
 
 	public static function file_url( int $id ): string {

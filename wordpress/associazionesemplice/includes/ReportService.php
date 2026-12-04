@@ -58,7 +58,8 @@ class ReportService {
 		}
 
 		// Rimborsi dei fondi: la spesa è già contata quando si accantona (nell'anno dell'incasso), quindi il pagamento del rimborso non si conta una seconda volta
-		$payouts = $cash ? array() : array_keys( Plugin::funds()->payout_transactions() );
+		$adj     = $cash ? self::NO_ADJUST : $this->competence_adjust( $from, $to );
+		$payouts = $cash ? array() : array_merge( array_keys( Plugin::funds()->payout_transactions() ), $adj['exclude'] );
 		$fiscal = $this->fiscal_groups();
 		$decorate = function ( array $list ) use ( $fiscal ) {
 			foreach ( $list as &$l ) {
@@ -68,7 +69,7 @@ class ReportService {
 		};
 		$income   = $decorate( $this->category_totals( $from, $to, 'income' ) );
 		$expenses = $decorate( $this->category_totals( $from, $to, 'expense', false, $payouts ) );
-		$expenses = $cash ? $expenses : $this->accrual_lines( $from, $to, $expenses );
+		$expenses = $cash ? $expenses : $this->accrual_lines( $from, $to, $expenses, $adj, $fiscal );
 		$ti = array_sum( array_column( $income, 'cents' ) );
 		$te = array_sum( array_column( $expenses, 'cents' ) );
 
@@ -90,8 +91,44 @@ class ReportService {
 		);
 	}
 
-	/** Le righe di competenza dei fondi che si aggiungono alle uscite di cassa (senza i rimborsi già accantonati). */
-	private function accrual_lines( string $from, string $to, array $expenses ): array {
+	const NO_ADJUST = array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array() );
+
+	/**
+	 * Rettifiche di competenza delle estensioni, per esempio i rimborsi spese dei volontari approvati (Pro, 4/12/2026): movimenti di cassa da
+	 * non contare nel periodo, righe di uscita da aggiungere (con il nome della voce, che resta nella sua voce di rendiconto) e rettifiche di
+	 * anni chiusi per anno di competenza.
+	 *
+	 * @return array{exclude:int[],lines:array<int,array{name:string,cents:int}>,rettifiche:array<int,int>}
+	 */
+	public function competence_adjust( string $from, string $to ): array {
+		$adj = function_exists( 'apply_filters' ) ? (array) apply_filters( 'asem_competence_adjust', self::NO_ADJUST, $from, $to ) : self::NO_ADJUST;
+		return array(
+			'exclude'    => array_map( 'intval', (array) ( $adj['exclude'] ?? array() ) ),
+			'lines'      => array_values( (array) ( $adj['lines'] ?? array() ) ),
+			'rettifiche' => (array) ( $adj['rettifiche'] ?? array() ),
+		);
+	}
+
+	/** Le uscite in più (o in meno) per competenza rispetto alla cassa che vengono dalle estensioni, nel periodo. */
+	public function adjust_cents( string $from, string $to, array $adj ): int {
+		$sum = array_sum( array_map( 'intval', array_column( $adj['lines'], 'cents' ) ) ) + array_sum( array_map( 'intval', $adj['rettifiche'] ) );
+		if ( $adj['exclude'] ) {
+			$sum -= (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COALESCE(SUM(amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' WHERE voided_at IS NULL AND type = %s AND tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', $adj['exclude'] ) ) . ')', 'expense', $from, $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
+		}
+		return $sum;
+	}
+
+	/** Le righe di competenza dei fondi e delle estensioni che si aggiungono alle uscite di cassa (senza i rimborsi già accantonati). */
+	private function accrual_lines( string $from, string $to, array $expenses, array $adj = self::NO_ADJUST, array $fiscal = array() ): array {
+		foreach ( $adj['lines'] as $l ) { // stessa voce della prima nota: la riga si somma, così resta nella sua voce di rendiconto
+			$name = (string) ( $l['name'] ?? '' );
+			$at   = array_search( $name, array_column( $expenses, 'name' ), true );
+			if ( false === $at ) {
+				$expenses[] = array( 'name' => $name, 'cents' => (int) $l['cents'], 'fiscal_group' => $fiscal[ $name ] ?? null );
+			} else {
+				$expenses[ $at ]['cents'] += (int) $l['cents'];
+			}
+		}
 		// Fondi accantonati: sono uscite dell'anno in cui si accantonano, anche se il rimborso non è ancora stato pagato
 		$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 		$fund_released = Plugin::funds()->released_in( $from, $to );
@@ -107,6 +144,9 @@ class ReportService {
 		}
 		foreach ( $excess['rettifiche'] as $y => $c ) {
 			$rettifiche[ $y ] = ( $rettifiche[ $y ] ?? 0 ) + $c;
+		}
+		foreach ( $adj['rettifiche'] as $y => $c ) {
+			$rettifiche[ (int) $y ] = ( $rettifiche[ (int) $y ] ?? 0 ) + (int) $c;
 		}
 		ksort( $rettifiche );
 		foreach ( $rettifiche as $y => $c ) {
@@ -188,7 +228,7 @@ class ReportService {
 			return $income - $expense;
 		}
 		$funds   = Plugin::funds();
-		return $income - ( $expense + $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + $funds->payout_excess_in( $from, $to ) );
+		return $income - ( $expense + $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + $funds->payout_excess_in( $from, $to ) + $this->adjust_cents( $from, $to, $this->competence_adjust( $from, $to ) ) );
 	}
 
 	private function fiscal_groups(): array {

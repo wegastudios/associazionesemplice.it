@@ -41,6 +41,10 @@ final class BalanceWatch {
 		}
 		$funds = Plugin::funds();
 		$sum['expense'] += $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + ( method_exists( $funds, 'payout_excess_in' ) ? $funds->payout_excess_in( $from, $to ) : 0 ); // rimborsi oltre l'accantonato (regola del 3/12/2026); su un gratuito più vecchio non c'è
+		if ( method_exists( ReportService::class, 'competence_adjust' ) ) { // rimborsi spese approvati per competenza (4/12/2026)
+			$rs              = new ReportService();
+			$sum['expense'] += $rs->adjust_cents( $from, $to, $rs->competence_adjust( $from, $to ) );
+		}
 		return array( 'income' => $sum['income'], 'expense' => $sum['expense'], 'result' => $sum['income'] - $sum['expense'] );
 	}
 

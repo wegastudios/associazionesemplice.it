@@ -244,7 +244,7 @@ if ( class_exists( '\AssociazioneSemplice\YearEndCheck' ) ) {
 	}
 	$rt_q0 = $wpdb->num_queries;
 	\AssociazioneSemplice\YearEndCheck::year_result( 2003 );
-	asem_ok( $wpdb->num_queries - $rt_q0 <= 6, 'controllo di fine anno: il risultato di un anno costa poche query (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
+	asem_ok( $wpdb->num_queries - $rt_q0 <= 7, 'controllo di fine anno: il risultato di un anno costa poche query (con i rimborsi spese approvati del Pro, 4/12/2026) (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
 }
 
 // pulizia
