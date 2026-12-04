@@ -11,6 +11,7 @@ use App\Modules\Fatturazione\Models\EInvoiceInbox;
 use App\Modules\Fatturazione\Services\EInvoiceAddOnData;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 // Dati della fattura elettronica a pacchetto tolto: bozze sempre, il resto no con l'Archivio di legge (10 anni). Dati inventati.
@@ -53,7 +54,7 @@ function edData(): AddOnData
 it('senza l\'Archivio cancella bozze, emesse, ricevute e passaggi', function (): void {
     edRights(['einvoice' => ['yearly' => 50]]);
     $left = $this->orgContext()->run($this->alfa->id, function () {
-        $old = edInvoice(1, '2015-03-01');
+        $old = edInvoice(1, '2027-03-01');
         edInvoice(null, '2027-03-01');
         $recent = edInvoice(2, '2027-03-02');
         EInvoiceEvent::create(['einvoice_id' => $old->id, 'kind' => 'accepted', 'detail' => 'ok']);
@@ -70,14 +71,15 @@ it('senza l\'Archivio cancella bozze, emesse, ricevute e passaggi', function ():
 
 it('con l\'Archivio di legge tiene tutto ciò che ha meno di 10 anni e cancella le bozze e il più vecchio', function (): void {
     edRights(['einvoice' => ['yearly' => 50], 'einvoice_archive' => []]);
+    $this->travelTo(CarbonImmutable::parse('2038-06-01')); // le fatture dal 2027: dieci anni dopo le prime sono vecchie
     $left = $this->orgContext()->run($this->alfa->id, function () {
-        $old = edInvoice(1, '2010-03-01');
+        $old = edInvoice(1, '2027-03-01');
         edInvoice(null, '2027-03-01');
-        $recent = edInvoice(2, now()->subYears(2)->toDateString());
+        $recent = edInvoice(2, '2036-03-01');
         EInvoiceEvent::create(['einvoice_id' => $old->id, 'kind' => 'accepted', 'detail' => 'ok']);
         EInvoiceEvent::create(['einvoice_id' => $recent->id, 'kind' => 'accepted', 'detail' => 'ok']);
-        EInvoiceInbox::create(['bridge_id' => 'p-old', 'file_name' => 'old.xml', 'xml' => '<x/>', 'issue_date' => '2010-01-01']);
-        EInvoiceInbox::create(['bridge_id' => 'p-new', 'file_name' => 'new.xml', 'xml' => '<x/>', 'issue_date' => now()->subYear()->toDateString()]);
+        EInvoiceInbox::create(['bridge_id' => 'p-old', 'file_name' => 'old.xml', 'xml' => '<x/>', 'issue_date' => '2027-01-01']);
+        EInvoiceInbox::create(['bridge_id' => 'p-new', 'file_name' => 'new.xml', 'xml' => '<x/>', 'issue_date' => '2037-03-01']);
         edData()->purge();
 
         return [EInvoice::query()->pluck('number')->all(), EInvoiceEvent::query()->count(), EInvoiceInbox::query()->pluck('bridge_id')->all()];
@@ -88,9 +90,10 @@ it('con l\'Archivio di legge tiene tutto ciò che ha meno di 10 anni e cancella 
 
 it('una fattura richiamata da una nota di credito che resta non si cancella', function (): void {
     edRights(['einvoice' => ['yearly' => 50], 'einvoice_archive' => []]);
+    $this->travelTo(CarbonImmutable::parse('2038-06-01')); // le fatture dal 2027: dieci anni dopo le prime sono vecchie
     $left = $this->orgContext()->run($this->alfa->id, function () {
-        $old = edInvoice(1, '2010-03-01');
-        edInvoice(2, now()->subYear()->toDateString(), $old->id);
+        $old = edInvoice(1, '2027-03-01');
+        edInvoice(2, '2037-03-01', $old->id);
         edData()->purge();
 
         return EInvoice::query()->count();
