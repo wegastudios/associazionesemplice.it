@@ -34,6 +34,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/soci', [PeopleController::class, 'store'])->name('people.store');
         Route::put('/soci/{person}', [PeopleController::class, 'update'])->whereUuid('person')->name('people.update');
         Route::post('/soci/{person}/uscita', [PeopleController::class, 'leave'])->whereUuid('person')->name('people.leave');
+        // Sospendi e Riattiva (SAAS_MEMBER_SUSPENSION, 404 se spento).
+        Route::post('/soci/{person}/sospendi', [PeopleController::class, 'suspend'])->whereUuid('person')->name('people.suspend');
+        Route::post('/soci/{person}/riattiva', [PeopleController::class, 'reactivate'])->whereUuid('person')->name('people.reactivate');
         // «Elimina» = anonimizza: spento con SAAS_PERSON_DELETE (404).
         Route::post('/soci/{person}/elimina', [PeopleController::class, 'destroy'])->whereUuid('person')->name('people.destroy');
         Route::post('/soci/{person}/tessera-manuale', [PeopleController::class, 'grant'])->whereUuid('person')->name('people.grant');

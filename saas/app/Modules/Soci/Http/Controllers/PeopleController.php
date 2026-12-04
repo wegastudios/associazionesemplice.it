@@ -26,6 +26,7 @@ use App\Modules\Soci\Services\MemberLimit;
 use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleService;
 use App\Modules\Soci\Services\PersonDeletion;
+use App\Modules\Soci\Services\SuspensionService;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -228,6 +229,31 @@ final readonly class PeopleController
         });
     }
 
+    /** «Sospendi»: il socio non si prenota, non si iscrive e non gli si incassa la quota finché non lo si riattiva. */
+    public function suspend(string $person): RedirectResponse
+    {
+        $suspensions = app(SuspensionService::class);
+        abort_unless($suspensions->enabled(), 404);
+
+        return $this->attempt(function () use ($suspensions, $person): RedirectResponse {
+            $suspensions->suspend($person);
+
+            return back()->with('status', 'Socio sospeso: è inattivo finché non lo riattivi.');
+        });
+    }
+
+    public function reactivate(string $person): RedirectResponse
+    {
+        $suspensions = app(SuspensionService::class);
+        abort_unless($suspensions->enabled(), 404);
+
+        return $this->attempt(function () use ($suspensions, $person): RedirectResponse {
+            $suspensions->reactivate($person);
+
+            return back()->with('status', 'Socio riattivato.');
+        });
+    }
+
     /** Ricerca rapida per la prima nota e i collegamenti (ospitante, tutore): solo nome e tessera. */
     public function lookup(Request $request): JsonResponse
     {
@@ -306,6 +332,8 @@ final readonly class PeopleController
                 'joined_on' => $person->joined_on?->format('Y-m-d'),
                 'left_on' => $person->left_on?->format('d/m/Y'),
                 'left_reason' => $person->left_reason,
+                'suspended_on' => app(SuspensionService::class)->enabled() ? $person->suspended_at?->setTimezone('Europe/Rome')->format('d/m/Y') : null,
+                'can_suspend' => app(SuspensionService::class)->enabled() && $person->type->isMember() && ! $person->type->isAutoRenewed(),
                 'minor' => Age::isMinor($person->birth_date?->format('Y-m-d'), now()->toDateString()),
                 'active' => $this->memberships->isActive($person->id),
                 'memberships' => $this->memberships->history($person->id),

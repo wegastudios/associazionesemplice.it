@@ -215,6 +215,11 @@ return [
 
     // «Elimina persona» = anonimizza, con la conservazione dei certificati medici (dal plugin: PeopleService::delete,
     // Privacy::anonymize, CertificateRetention). Spento: niente pulsante né rotta, niente pulizia notturna né avviso.
+    // Sospensione dei soci: a mano e automatica dopo un anno fiscale in attesa di rinnovo (4/12/2026). Spenta.
+    'member_suspension' => [
+        'enabled' => filter_var(env('SAAS_MEMBER_SUSPENSION', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'person_delete' => [
         'enabled' => filter_var(env('SAAS_PERSON_DELETE', false), FILTER_VALIDATE_BOOLEAN),
     ],

@@ -87,7 +87,7 @@ final readonly class DoubleEntryController
             'templates' => array_map(static fn (array $t): array => ['label' => $t['label'], 'hint' => $t['hint'], 'economic' => $t['economic']], EntryTemplates::all()),
             'manual' => $year === null ? [] : array_map(static fn (array $e): array => [
                 'id' => $e['id'], 'date' => self::d($e['date']), 'description' => $e['description'], 'reverse_next' => $e['reverse_next'], 'voided' => $e['voided'],
-                'template' => EntryTemplates::get($e['template'])['label'] ?? 'Scrittura libera',
+                'template' => $e['template'] === 'member_receivable_loss' ? 'Perdita sul credito di una quota' : (EntryTemplates::get($e['template'])['label'] ?? 'Scrittura libera'),
                 'lines' => array_map(static fn (array $l): array => ['code' => $l['code'], 'name' => $names[$l['code']] ?? $l['code'], 'detail' => $l['detail'],
                     'debit' => $l['debit'] === 0 ? '' : Money::format($l['debit']), 'credit' => $l['credit'] === 0 ? '' : Money::format($l['credit'])], $e['lines']),
             ], $this->manual->list($year)),
@@ -100,7 +100,7 @@ final readonly class DoubleEntryController
                 'code' => $this->duesCode(),
                 'candidates' => array_map(static fn (array $c): array => ['person_id' => $c['person_id'], 'name' => $c['name'], 'amount' => $c['cents'] > 0 ? Money::plain($c['cents']) : ''],
                     $this->receivables->candidates($year)),
-                'rows' => array_map(static fn (array $r): array => ['name' => $r['name'], 'amount' => Money::format($r['cents']), 'paid' => $r['paid']], $this->receivables->rows($year)),
+                'rows' => array_map(static fn (array $r): array => ['name' => $r['name'], 'amount' => Money::format($r['cents']), 'paid' => $r['paid'], 'lost' => $r['lost']], $this->receivables->rows($year)),
             ],
             'assetKinds' => array_map(static fn (array $k): array => ['label' => $k['label'], 'rate' => self::percent($k['rate_bp'])], AssetRules::kinds()),
             'assets' => $year === null ? [] : array_map(static fn (array $a): array => [

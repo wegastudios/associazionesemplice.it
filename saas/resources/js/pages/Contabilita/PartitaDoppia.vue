@@ -352,7 +352,7 @@ const print = () => window.print();
                     <div v-if="dues.rows.length" class="space-y-1">
                         <h3 class="font-semibold">Già tra i crediti</h3>
                         <p v-for="(r, i) in dues.rows" :key="i" class="flex justify-between gap-2 border-t border-line pt-1 text-sm">
-                            <span>{{ r.name }}</span><span class="tabular-nums">{{ r.amount }} <span class="text-xs" :class="r.paid ? 'text-muted' : 'text-danger'">{{ r.paid ? 'pagata' : 'in attesa' }}</span></span>
+                            <span>{{ r.name }}</span><span class="tabular-nums">{{ r.amount }} <span class="text-xs" :class="r.paid ? 'text-muted' : 'text-danger'">{{ r.paid ? (r.lost ? 'pagata dopo la sospensione' : 'pagata') : (r.lost ? 'persa: socio sospeso' : 'in attesa') }}</span></span>
                         </p>
                     </div>
                 </div>
