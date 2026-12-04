@@ -235,6 +235,7 @@ final class App {
 				throw new UserError( 'Hai richiesto troppi link: riprova tra un po\'.' );
 			}
 			$this->sendLink( $cust, $this->auth->issue( $cust['id'], $sub['id'] ), 'free_confirm', array( 'dominio' => $sub['domain'] ) );
+			Analytics::push( 'generate_lead', array( 'lead_type' => 'free_license' ) );
 			View::render( 'message', array( 'title' => 'Controlla la posta', 'text' => 'Ti abbiamo scritto un link per confermare l\'email e ricevere la chiave.' ) );
 		} elseif ( $get && '/registrati' === $path ) {
 			$next = $this->buyTarget( $_GET );
@@ -306,6 +307,7 @@ final class App {
 				header( 'Location: /account/dati?plan=' . rawurlencode( $plan ) . '&period=' . rawurlencode( $period ), true, 303 );
 				return;
 			}
+			Analytics::push( 'begin_checkout', Analytics::item( $plan, $period, (int) $price['cents'] ) );
 			View::render( 'buy', array( 'cust' => $cust,
 				'plan' => $plan, 'period' => $period, 'price' => $price, 'label' => Config::get( 'plans.' . $plan . '.label' ),
 				'methods' => $this->billing->methods( $price, false ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
@@ -323,6 +325,9 @@ final class App {
 			if ( ! Registration::billingComplete( $cust ) ) {
 				throw new UserError( 'Prima di pagare completa i dati di fatturazione del tuo account.' );
 			}
+			$gaPrice = Config::price( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ) );
+			$gaItem  = Analytics::item( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ), $gaPrice ? (int) $gaPrice['cents'] : null );
+			Analytics::pendingPurchase( $gaItem );
 			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, '' ); // il codice sconto valeva solo col pagamento singolo: non si chiede più
 			header( 'Location: ' . $url, true, 303 );
 		} elseif ( $get && '/paypal/ritorno' === $path ) {
@@ -518,6 +523,7 @@ final class App {
 			header( 'Location: /account', true, 303 );
 		} elseif ( ! $get && '/account/prova' === $path ) {
 			$this->billing->startTrial( $this->customerId(), (string) $this->in( 'id' ) );
+			Analytics::later( 'start_trial', array( 'product' => 'plugin_pro' ) );
 			header( 'Location: /account', true, 303 );
 		} elseif ( ! $get && '/account/rinnova' === $path ) {
 			$url = $this->billing->startRenewal( (string) $this->in( 'id' ), $this->customerId(), (string) $this->in( 'provider' ) );
@@ -851,6 +857,7 @@ final class App {
 		$_SESSION['admin']    = false;
 		$this->billing->touchCustomer( (string) $cust['id'] );
 		$_SESSION['acc_flash'] = 'Account creato. Ti abbiamo scritto un link per confermare l\'email.';
+		Analytics::later( 'sign_up', array( 'method' => 'email' ) );
 		header( 'Location: ' . ( '' !== $next ? $next : '/account' ), true, 303 );
 	}
 
@@ -870,6 +877,7 @@ final class App {
 		}
 		list( $state, $text ) = Contact::submit( $this->db, $in, $this->clientIp() );
 		if ( 'ok' === $state ) {
+			Analytics::push( 'generate_lead', array( 'lead_type' => 'contact' ) );
 			View::render( 'message', array( 'title' => 'Messaggio inviato', 'text' => 'Grazie: abbiamo ricevuto il tuo messaggio e ti risponderemo all\'indirizzo che ci hai lasciato.' ) );
 			return;
 		}
@@ -1004,12 +1012,15 @@ final class App {
 			$this->formLimit();
 			if ( 'trial' === (string) $this->in( 'step' ) ) {
 				$email = SaasCheckout::startTrial( $this->db, $this->billing, $v );
+				Analytics::later( 'start_trial', array( 'product' => 'gestionale' ) );
 				$_SESSION['grazie'] = array( 'kind' => 'saas', 'trial' => true, 'associazione' => $v['org_name'], 'email' => $email );
 				header( 'Location: /grazie', true, 303 );
 				return;
 			}
 			if ( 'pay' === (string) $this->in( 'step' ) ) {
 				$url = SaasCheckout::start( $this->db, $this->billing, $v + array( 'seen_total' => $_POST['seen_total'] ?? '', 'convert' => $convert ) );
+				Analytics::later( 'begin_checkout', array( 'product' => 'gestionale' ) );
+				Analytics::pendingPurchase( array( 'currency' => 'EUR', 'value' => 0, 'product' => 'gestionale' ) );
 				$_SESSION['grazie'] = array( 'kind' => 'saas', 'associazione' => $v['org_name'], 'email' => $v['email'] ); // la pagina «Grazie» sa che ordine è
 				header( 'Location: ' . $url, true, 303 );
 				return;
