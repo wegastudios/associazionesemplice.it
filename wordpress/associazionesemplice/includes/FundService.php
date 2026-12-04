@@ -136,13 +136,13 @@ class FundService {
 		return null;
 	}
 
-	/** Totale accantonato nei fondi (a oggi o fino a una data inclusa). */
+	/** Totale accantonato nei fondi (a oggi o fino a una data inclusa). Un fondo sotto zero conta zero: non è denaro da togliere alla disponibilità (regola del titolare, 3/12/2026). */
 	public function total( ?string $up_to = null ): int {
 		$where = null === $up_to ? '1=1' : $this->db()->prepare( 'e.entry_date <= %s', $up_to );
 		return (int) array_sum(
 			array_map(
 				function ( $r ) {
-					return (int) $r['bal'];
+					return max( 0, (int) $r['bal'] );
 				},
 				$this->db()->get_results( $this->balance_sql( $where ), ARRAY_A ) ?: array()
 			)
@@ -351,6 +351,132 @@ class FundService {
 		return $out;
 	}
 
+	// ---------- Regola del titolare (3/12/2026): rimborso annullato, rimborso oltre l'accantonato, «Porta a zero» ----------
+
+	/** Movimenti di prima nota che pagano un rimborso di fondo (letti una volta per richiesta: l'annullo di un import ne annulla centinaia). @var array<int,true>|null */
+	private static $payout_tx = null;
+
+	/**
+	 * Azione `asem_tx_voided`: se in prima nota si annulla l'uscita del rimborso di un fondo, il fondo si riapre con quella somma, che si paga di
+	 * nuovo o si libera dalla sua scheda (come i rimborsi spese, che tornano «Approvato, da pagare»).
+	 */
+	public static function on_tx_voided( $tx_id ): void {
+		$db = Db::db();
+		$e  = Db::t( 'fund_entries' );
+		if ( null === self::$payout_tx ) {
+			self::$payout_tx = array_fill_keys( array_map( 'intval', $db->get_col( "SELECT tx_id FROM $e WHERE kind = 'payout' AND tx_id IS NOT NULL" ) ?: array() ), true ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabella interna
+		}
+		if ( ! isset( self::$payout_tx[ (int) $tx_id ] ) ) {
+			return;
+		}
+		foreach ( $db->get_col( $db->prepare( "SELECT DISTINCT fund_id FROM $e WHERE kind = 'payout' AND tx_id = %d", (int) $tx_id ) ) ?: array() as $fid ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabella interna
+			self::reopen( (int) $fid, 'fund.reopened_payout_voided', array( 'tx' => (int) $tx_id ) );
+		}
+	}
+
+	private static function reopen( int $fund_id, string $event, array $data ): bool {
+		$db = Db::db();
+		$n  = (int) $db->query( $db->prepare( 'UPDATE ' . Db::t( 'funds' ) . ' SET closed_at = NULL WHERE id = %d AND closed_at IS NOT NULL', $fund_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabella interna
+		if ( $n ) {
+			Audit::log( $event, 'fund', $fund_id, $data );
+		}
+		return $n > 0;
+	}
+
+	/** Opzione che segna fatta la riapertura dei fondi chiusi con il rimborso annullato prima della regola. */
+	const REOPEN_DONE = 'asem_funds_voided_payouts_reopened';
+
+	/**
+	 * Casi passati (una volta sola, dopo l'aggiornamento): si riaprono i fondi chiusi il cui rimborso è stato annullato in prima nota e che hanno
+	 * ancora una somma da rimborsare. Ogni riapertura resta nel registro delle attività. @return int fondi riaperti
+	 */
+	public static function reopen_voided_payouts(): int {
+		$n      = 0;
+		$voided = Plugin::funds()->voided_payouts();
+		foreach ( Plugin::funds()->all( true ) as $f ) {
+			if ( null !== $f['closed_at'] && (int) $f['balance'] > 0 && isset( $voided[ (int) $f['id'] ] ) ) {
+				$n += self::reopen( (int) $f['id'], 'fund.reopened_payout_voided_past', array( 'cents' => (int) $f['balance'] ) ) ? 1 : 0;
+			}
+		}
+		return $n;
+	}
+
+	/** Da `admin_init`: la riapertura dei casi passati, una volta sola, a tabelle pronte. */
+	public static function maybe_reopen_voided_payouts(): void {
+		if ( get_option( self::REOPEN_DONE ) || ! Plugin::schema_ready() || wp_doing_ajax() || wp_doing_cron() ) {
+			return;
+		}
+		self::reopen_voided_payouts();
+		update_option( self::REOPEN_DONE, 1, false );
+	}
+
+	/**
+	 * Rimborsi pagati oltre gli accantonamenti ancora validi (per esempio perché poi sono stati annullati gli incassi): la parte in più è
+	 * un'uscita dell'anno in cui il rimborso è stato pagato, così un pagamento vero non sparisce dal rendiconto. Gli accantonamenti di un fondo
+	 * coprono le uscite (liberazioni e rimborsi) in ordine di data; quello che resta scoperto di un rimborso è la parte in più.
+	 *
+	 * @return array<int,array{cents:int,date:string}> id del movimento di prima nota => parte in più e data del rimborso
+	 */
+	public function payout_excess(): array {
+		$e    = Db::t( 'fund_entries' );
+		$t    = Db::t( 'transactions' );
+		$rows = $this->db()->get_results( "SELECT e.fund_id, e.kind, e.cents, e.tx_id, e.entry_date FROM $e e LEFT JOIN $t t ON t.id = e.tx_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) ORDER BY e.entry_date, e.id", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabelle interne
+		$by   = array();
+		foreach ( $rows as $r ) {
+			$by[ (int) $r['fund_id'] ][] = $r;
+		}
+		$out = array();
+		foreach ( $by as $list ) {
+			$left = 0;
+			foreach ( $list as $r ) {
+				if ( 'share' === $r['kind'] ) {
+					$left += (int) $r['cents'];
+				}
+			}
+			foreach ( $list as $r ) {
+				if ( 'share' === $r['kind'] || (int) $r['cents'] <= 0 ) {
+					continue;
+				}
+				$covered = min( $left, (int) $r['cents'] );
+				$left   -= $covered;
+				if ( 'payout' === $r['kind'] && ! empty( $r['tx_id'] ) && (int) $r['cents'] > $covered ) {
+					$out[ (int) $r['tx_id'] ] = array( 'cents' => (int) $r['cents'] - $covered, 'date' => (string) $r['entry_date'] );
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** Parte dei rimborsi pagati oltre l'accantonato, con data del rimborso nel periodo (si somma alle uscite del rendiconto). */
+	public function payout_excess_in( string $from, string $to ): int {
+		$sum = 0;
+		foreach ( $this->payout_excess() as $x ) {
+			if ( $x['date'] >= $from && $x['date'] <= $to ) {
+				$sum += $x['cents'];
+			}
+		}
+		return $sum;
+	}
+
+	/**
+	 * «Porta a zero» un fondo sotto zero (casi passati: un evento eliminato ha tolto gli accantonamenti ma non le liberazioni o i rimborsi già
+	 * fatti). Registra alla data indicata un accantonamento uguale alla differenza: nel rendiconto è un'uscita di quell'anno, e il rimborso pagato
+	 * oltre l'accantonato smette di contare come parte in più. Si fa solo a mano. @return int centesimi registrati
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public function bring_to_zero( int $fund_id, string $date ): int {
+		$f = $this->get( $fund_id );
+		if ( ! $f || (int) $f['balance'] >= 0 ) {
+			throw new \InvalidArgumentException( 'Il fondo non è sotto zero.' );
+		}
+		YearLock::assert_date_open( $date );
+		$cents = -(int) $f['balance'];
+		$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'share', 'cents' => $cents, 'coins' => 0, 'entry_date' => $date, 'note' => 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato', 'created_at' => Db::now() ) );
+		Audit::log( 'fund.brought_to_zero', 'fund', $fund_id, array( 'cents' => $cents ) );
+		return $cents;
+	}
+
 	/** Uscite di rimborso già conteggiate come accantonamento: id del movimento => centesimi (per non contarle due volte nel rendiconto dell'anno in cui si pagano). */
 	public function payout_transactions(): array {
 		$e   = Db::t( 'fund_entries' );
@@ -406,6 +532,7 @@ class FundService {
 								)
 							);
 							$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'payout', 'cents' => $f['balance'], 'tx_id' => $tx_id, 'entry_date' => $date, 'note' => 'Rimborso pagato', 'created_at' => Db::now() ) );
+							self::$payout_tx = null; // un nuovo rimborso: chi annulla nella stessa richiesta lo deve vedere
 						}
 						$this->db()->update( Db::t( 'funds' ), array( 'closed_at' => Db::now() ), array( 'id' => $fund_id ) );
 						Audit::log( 'fund.settled', 'fund', $fund_id, array( 'cents' => $f['balance'], 'tx' => $tx_id ) );

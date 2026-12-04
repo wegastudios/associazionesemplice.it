@@ -103,7 +103,7 @@ final class DeleteActivityPage {
 			. '<li>' . (int) $p['sessions'] . ( 1 === $p['sessions'] ? ' data' : ' date' ) . ' e tutte le prenotazioni (' . (int) $p['bookings'] . ' attive), la lista d\'attesa e le presenze</li>'
 			. '<li>' . (int) $p['enrollments'] . ' iscrizioni in corso e ' . (int) $p['staff'] . ( 1 === (int) $p['staff'] ? ' persona dello staff</li>' : ' persone dello staff</li>' )
 			. '<li>' . (int) $p['notices'] . ' avvisi inviati e i collegamenti (WooCommerce, pagine riservate)</li>'
-			. ( $p['fund_cents'] > 0 ? '<li>le somme accantonate per il rimborso del referente (' . esc_html( Money::format( (int) $p['fund_cents'] ) ) . ')</li>' : '' )
+			. ( $p['fund_cents'] > 0 ? '<li>' . esc_html( \AssociazioneSemplice\Texts::t( 'quanto resta nel fondo per il rimborso del referente (oggi {cents}) si libera e torna all\'associazione; le quote degli incassi che si annullano smettono di contare da sole', array( 'cents' => Money::format( (int) $p['fund_cents'] ) ) ) ) . '</li>' : '' )
 			. '</ul>';
 
 		echo '<h3>Soldi collegati all\'evento</h3>';

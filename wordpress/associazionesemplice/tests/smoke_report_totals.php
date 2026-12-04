@@ -76,6 +76,11 @@ function asem_ref_period( string $from, string $to ): array {
 	if ( 0 !== $fund_accrued - $fund_released ) {
 		$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released, 'fiscal_group' => null );
 	}
+	// regola del 3/12/2026: un rimborso pagato oltre gli accantonamenti ancora validi conta, per la parte in più, nell'anno del pagamento
+	$fund_excess = method_exists( Plugin::funds(), 'payout_excess_in' ) ? Plugin::funds()->payout_excess_in( $from, $to ) : 0;
+	if ( $fund_excess > 0 ) {
+		$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $fund_excess, 'fiscal_group' => null );
+	}
 	$ti    = array_sum( array_column( $income, 'cents' ) );
 	$te    = array_sum( array_column( $expenses, 'cents' ) );
 	$funds = Plugin::funds()->available( $to );

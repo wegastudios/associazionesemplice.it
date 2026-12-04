@@ -158,7 +158,9 @@ final class Plugin {
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( __NAMESPACE__ . '\\FileMigration', 'auto_certs' ) ); // dopo l'aggiornamento i certificati medici già caricati partono da soli
 			add_action( 'admin_init', array( __NAMESPACE__ . '\\Install', 'maybe_realign_memberships' ) ); // la tessera segue l'anno fiscale: se la copia di sicurezza non era riuscita si riprova
+			add_action( 'admin_init', array( __NAMESPACE__ . '\\FundService', 'maybe_reopen_voided_payouts' ) ); // una volta: si riaprono i fondi chiusi con il rimborso annullato in prima nota (regola del 3/12/2026)
 		}
+		add_action( 'asem_tx_voided', array( __NAMESPACE__ . '\\FundService', 'on_tx_voided' ), 16, 1 ); // uscita del rimborso di un fondo annullata in prima nota: il fondo si riapre
 		foreach ( self::jobs() as $hook => $j ) {
 			add_action( $hook, array( __NAMESPACE__ . '\\' . $j[2], $j[3] ) ); // il lavoro resta un'azione con il suo nome: la esegue il giro dei lavori (o un evento singolo)
 		}

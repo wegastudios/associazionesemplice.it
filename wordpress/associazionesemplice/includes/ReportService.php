@@ -60,6 +60,11 @@ class ReportService {
 		if ( 0 !== $fund_accrued - $fund_released ) {
 			$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released, 'fiscal_group' => null );
 		}
+		// Rimborsi pagati oltre gli accantonamenti ancora validi: la parte in più è un'uscita dell'anno del pagamento (regola del 3/12/2026)
+		$fund_excess = Plugin::funds()->payout_excess_in( $from, $to );
+		if ( $fund_excess > 0 ) {
+			$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $fund_excess, 'fiscal_group' => null );
+		}
 		$ti = array_sum( array_column( $income, 'cents' ) );
 		$te = array_sum( array_column( $expenses, 'cents' ) );
 
@@ -144,7 +149,7 @@ class ReportService {
 		}
 		$expense = (int) $this->db()->get_var( $this->db()->prepare( $sql, $from, $to, 'expense' ) );
 		$funds   = Plugin::funds();
-		return $income - ( $expense + $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) );
+		return $income - ( $expense + $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + $funds->payout_excess_in( $from, $to ) );
 	}
 
 	private function fiscal_groups(): array {
