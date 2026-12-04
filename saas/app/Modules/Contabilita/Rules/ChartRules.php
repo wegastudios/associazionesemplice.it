@@ -45,6 +45,9 @@ final class ChartRules
     /** Sopravvenienze attive: nel Mod. B stanno negli altri ricavi, rendite e proventi (A.10). */
     public const CONTINGENT_GAIN = 'RG.A.R10';
 
+    /** Debito verso i volontari per i rimborsi spese approvati e non ancora pagati a fine anno (altri debiti). */
+    public const REFUND_DEBT = 'SP.DB.12';
+
     public const ACCRUALS = 'RG.A.C6';
 
     public const OPENING = 'SP.PN.III.1';
