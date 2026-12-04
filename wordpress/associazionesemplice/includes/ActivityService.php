@@ -575,6 +575,140 @@ class ActivityService {
 		return $made;
 	}
 
+	/**
+	 * Cambia l'orario delle date di un evento ricorrente da un giorno in poi (richiesta del titolare, 4/12/2026: «da gennaio dalle 12:30 alle 18»).
+	 * Si cambiano le date non annullate dal giorno $from compreso, del giorno della settimana scelto (0 = tutti) e, se indicato, solo quelle che
+	 * oggi iniziano all'ora $only_start. Le prenotazioni seguono la data (la data resta): si restituisce l'elenco dei prenotati da avvisare.
+	 *
+	 * @return array{changed:int,booked:array[]} booked: session_date, start_time, names (persone con una prenotazione attiva)
+	 */
+	public function change_sessions_time( int $activity_id, string $from, int $weekday, ?string $only_start, ?string $start, ?string $end ): array {
+		$a = $this->assert_uses_sessions( $this->get( $activity_id ) );
+		if ( ActivityKind::RECURRING !== $a['kind'] ) {
+			throw new \InvalidArgumentException( 'Il cambio orario da una data vale per gli eventi ricorrenti: per una data sola usa «Modifica la data».' );
+		}
+		if ( null === self::clean_date( $from ) ) {
+			throw new \InvalidArgumentException( 'Indica da quale giorno vale il nuovo orario.' );
+		}
+		$start = self::clean_time( (string) $start );
+		$end   = self::clean_time( (string) $end );
+		if ( null === $start ) {
+			throw new \InvalidArgumentException( 'Indica l\'ora di inizio del nuovo orario.' );
+		}
+		if ( null !== $end && $end <= $start ) {
+			throw new \InvalidArgumentException( 'L\'ora di fine deve venire dopo quella di inizio.' );
+		}
+		$only_start = self::clean_time( (string) $only_start );
+		$pick       = array();
+		$day_count  = array();
+		foreach ( $this->sessions( $activity_id ) as $s ) {
+			if ( ! empty( $s['cancelled_at'] ) || (string) $s['session_date'] < $from ) {
+				continue;
+			}
+			if ( $weekday >= 1 && $weekday <= 7 && (int) ( new \DateTimeImmutable( (string) $s['session_date'] ) )->format( 'N' ) !== $weekday ) {
+				continue;
+			}
+			if ( null !== $only_start && substr( (string) $s['start_time'], 0, 5 ) !== $only_start ) {
+				continue;
+			}
+			$pick[] = $s;
+			$day_count[ (string) $s['session_date'] ] = ( $day_count[ (string) $s['session_date'] ] ?? 0 ) + 1;
+		}
+		if ( ! $pick ) {
+			throw new \InvalidArgumentException( 'Nessuna data da cambiare da quel giorno con le scelte fatte.' );
+		}
+		foreach ( $day_count as $date => $n ) {
+			if ( $n > 1 ) {
+				throw new \InvalidArgumentException( 'Il ' . gmdate( 'd/m/Y', strtotime( $date ) ) . ' ci sono più date dell\'evento: scegli in «solo le date delle ore» quale orario cambiare.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+			}
+		}
+		$taken = array();
+		foreach ( $this->sessions( $activity_id ) as $s ) {
+			$taken[ $s['session_date'] . '|' . substr( (string) $s['start_time'], 0, 5 ) ] = (int) $s['id'];
+		}
+		$moves = array();
+		foreach ( $pick as $s ) {
+			$key = $s['session_date'] . '|' . $start;
+			if ( isset( $taken[ $key ] ) && $taken[ $key ] !== (int) $s['id'] ) {
+				throw new \InvalidArgumentException( 'Il ' . gmdate( 'd/m/Y', strtotime( (string) $s['session_date'] ) ) . ' c\'è già una data dell\'evento alle ' . $start . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+			}
+			$n = $this->normalize_session( array_merge( $s, array( 'start_time' => $start, 'end_time' => $end ) ) );
+			$this->validate_session( $n );
+			$moves[] = array( 'id' => (int) $s['id'], 'date' => (string) $s['session_date'], 'end_date' => $n['end_date'], 'start' => $start, 'end' => $end );
+		}
+		$this->assert_dates_free( $activity_id, array_map( function ( $m ) {
+			return array( 'date' => $m['date'], 'end_date' => $m['end_date'], 'start' => $m['start'], 'end' => $m['end'] );
+		}, $moves ) );
+		$booked = array();
+		$by     = $this->bookings_for_sessions( array_column( $moves, 'id' ) );
+		foreach ( $pick as $s ) {
+			$names = array();
+			foreach ( $by[ (int) $s['id'] ] ?? array() as $b ) {
+				if ( ! empty( $b['active'] ) ) {
+					$names[] = trim( $b['first_name'] . ' ' . $b['last_name'] );
+				}
+			}
+			if ( $names ) {
+				$booked[] = array( 'session_date' => (string) $s['session_date'], 'start_time' => substr( (string) $s['start_time'], 0, 5 ), 'names' => $names );
+			}
+		}
+		foreach ( $moves as $m ) {
+			$this->db()->update( Db::t( 'sessions' ), array( 'start_time' => $m['start'], 'end_time' => $m['end'] ), array( 'id' => $m['id'] ) );
+		}
+		Audit::log( 'session.time_changed', 'activity', $activity_id, array( 'from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end, 'count' => count( $moves ) ) );
+		return array( 'changed' => count( $moves ), 'booked' => $booked );
+	}
+
+	/**
+	 * Cambia l'orario di una lezione settimanale di un corso da un giorno in poi: la regola si spezza, fino al giorno prima resta l'orario
+	 * di prima e dal giorno scelto vale il nuovo (stesso giorno della settimana, stessa fine). Lezioni spostate o annullate a mano restano.
+	 *
+	 * @param int $slot indice della lezione settimanale in {@see slots()}
+	 */
+	public function change_course_time( int $activity_id, int $slot, string $from, ?string $start, ?string $end ): void {
+		$a = $this->get( $activity_id );
+		if ( ! $a || ActivityKind::COURSE !== $a['kind'] ) {
+			throw new \InvalidArgumentException( 'Corso non trovato.' );
+		}
+		$from  = self::clean_date( $from );
+		$start = self::clean_time( (string) $start );
+		$end   = self::clean_time( (string) $end );
+		if ( null === $from ) {
+			throw new \InvalidArgumentException( 'Indica da quale giorno vale il nuovo orario.' );
+		}
+		if ( null === $start ) {
+			throw new \InvalidArgumentException( 'Indica l\'ora di inizio del nuovo orario.' );
+		}
+		if ( null !== $end && $end <= $start ) {
+			throw new \InvalidArgumentException( 'L\'ora di fine deve venire dopo quella di inizio.' );
+		}
+		$weekly = self::slots( $a );
+		if ( ! isset( $weekly[ $slot ] ) ) {
+			throw new \InvalidArgumentException( 'Scegli la lezione settimanale da cambiare.' );
+		}
+		$r     = $weekly[ $slot ];
+		$first = (string) ( $r['from'] ?: ( $a['starts_on'] ?: '' ) );
+		if ( $r['until'] && $from > (string) $r['until'] ) {
+			throw new \InvalidArgumentException( 'Quella lezione settimanale finisce prima del giorno scelto.' );
+		}
+		$out = array();
+		foreach ( self::lessons( $a ) as $l ) {
+			$same = 'weekly' === $l['type'] && (int) $l['day'] === (int) $r['day'] && $l['start'] === $r['start'] && $l['from'] === $r['from'] && $l['until'] === $r['until'];
+			if ( ! $same ) {
+				$out[] = $l;
+				continue;
+			}
+			if ( '' !== $first && $from <= $first ) { // dal primo giorno: cambia solo l'orario
+				$out[] = array_merge( $l, array( 'start' => $start, 'end' => $end ) );
+				continue;
+			}
+			$out[] = array_merge( $l, array( 'until' => ( new \DateTimeImmutable( $from ) )->modify( '-1 day' )->format( 'Y-m-d' ) ) );
+			$out[] = array( 'type' => 'weekly', 'day' => (int) $l['day'], 'start' => $start, 'end' => $end, 'from' => $from, 'until' => $l['until'] );
+		}
+		$this->update( $activity_id, array( 'lesson_slots' => $out ) );
+		Audit::log( 'course.time_changed', 'activity', $activity_id, array( 'from' => $from, 'day' => (int) $r['day'], 'start' => $start, 'end' => $end ) );
+	}
+
 	/** Annulla una data. Le prenotazioni restano ma non contano più; eventuali pagamenti vanno rimborsati a mano. */
 	public function cancel_session( int $session_id, bool $and_future = false ): int {
 		$s = $this->session( $session_id );

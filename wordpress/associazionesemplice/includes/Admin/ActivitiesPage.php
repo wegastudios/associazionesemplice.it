@@ -465,6 +465,19 @@ final class ActivitiesPage {
 		if ( ! $next ) {
 			echo '<p class="description">Nessuna lezione nei prossimi 60 giorni.</p>';
 		}
+		$weekly = ActivityService::slots( $activity );
+		if ( $weekly ) {
+			$opts = array();
+			foreach ( $weekly as $i => $w ) {
+				$opts[ $i ] = \AssociazioneSemplice\Schedule::DAYS[ (int) $w['day'] ] . ( $w['start'] ? ' ' . $w['start'] . ( $w['end'] ? '–' . $w['end'] : '' ) : '' ) . ( $w['from'] ? ' dal ' . Ui::date( (string) $w['from'] ) : '' ) . ( $w['until'] ? ' al ' . Ui::date( (string) $w['until'] ) : '' );
+			}
+			echo '<details><summary>Cambia orario da un giorno in poi</summary><p class="description">Per esempio «da gennaio dalle 12:30 alle 18»: fino al giorno prima resta l\'orario di adesso, dal giorno scelto vale il nuovo. Lezioni spostate o annullate a mano restano come sono; iscrizioni e contributi non cambiano.</p>';
+			Ui::form_open( 'asem_change_course_time', $back );
+			echo wp_kses( Ui::hidden( 'activity_id', $id ) . '<p>Lezione <select name="slot">' . Ui::options( $opts, 0 ) . '</select> dal <input type="date" name="from" value="' . esc_attr( $today ) . '" required></p>'
+				. '<p>Nuovo orario: dalle <input type="time" name="start_time" required> alle <input type="time" name="end_time"> <button class="button">Cambia orario</button></p>', Html::allowed() );
+			Ui::form_close();
+			echo '</details>';
+		}
 		foreach ( $next as $o ) {
 			Ui::form_open( 'asem_lesson_exception', $back, false, 'asem-inline' );
 			echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'date', $o['date'] ), Html::allowed() );
@@ -1121,6 +1134,15 @@ final class ActivitiesPage {
 			echo '<p>Luogo <input type="text" name="location"> posti <input type="number" min="1" name="capacity" class="small-text"> <span class="description">(per le date che aggiungi; posti vuoti = nessun limite)</span></p>'
 				. '<p><button class="button button-primary">Aggiungi le date</button> <span class="description">Le date già presenti non vengono duplicate (massimo 400 alla volta).</span></p>';
 			Ui::form_close();
+			if ( $upcoming ) {
+				echo '<h3>Cambia orario da un giorno in poi</h3><p class="description">Per esempio «da gennaio dalle 12:30 alle 18»: cambia l\'orario di tutte le date dal giorno scelto in poi, anche solo di un giorno della settimana. Chi è già prenotato resta prenotato: alla fine vedi l\'elenco delle persone da avvisare.</p>';
+				Ui::form_open( 'asem_change_sessions_time', $back );
+				echo wp_kses( Ui::hidden( 'activity_id', $id ) . '<p>Dal <input type="date" name="from" value="' . esc_attr( current_time( 'Y-m-d' ) ) . '" required> '
+					. '<select name="weekday">' . Ui::options( array( 0 => 'tutti i giorni' ) + \AssociazioneSemplice\Schedule::DAYS, 0 ) . '</select> '
+					. 'solo le date delle ore <input type="time" name="only_start"> <span class="description">(facoltativo)</span></p>'
+					. '<p>Nuovo orario: dalle <input type="time" name="start_time" required> alle <input type="time" name="end_time"> <button class="button">Cambia orario</button></p>', Html::allowed() );
+				Ui::form_close();
+			}
 			echo '</div>';
 		}
 	}
