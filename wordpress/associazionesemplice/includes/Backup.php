@@ -311,6 +311,8 @@ final class Backup {
 		array( 'course_credit_uses', 'credit_id', 'course_credits' ),
 		array( 'course_credit_payments', 'activity_id', 'activities' ),
 		array( 'course_credit_payments', 'person_id', 'people' ),
+		array( 'course_slots', 'activity_id', 'activities' ),
+		array( 'course_slots', 'person_id', 'people' ),
 		array( 'sessions', 'activity_id', 'activities' ),
 		array( 'bookings', 'person_id', 'people' ),
 		array( 'bookings', 'booked_by', 'people' ),
@@ -1116,6 +1118,9 @@ final class Backup {
 			if ( ! isset( $m['tables'][ $t ] ) ) {
 				$tables_wipe[] = $t; // copia di prima dei corsi a lezioni
 			}
+		}
+		if ( ! isset( $m['tables']['asem_course_slots'] ) ) {
+			$tables_wipe[] = 'asem_course_slots'; // copia di prima dei corsi a turni: i turni di adesso rimandano a persone e corsi di prima, si svuotano
 		}
 		if ( ! isset( $m['tables']['asem_trials'] ) ) {
 			$tables_wipe[] = 'asem_trials'; // copia di prima delle prove gratuite: quelle di adesso rimandano a persone e corsi di prima, si svuotano

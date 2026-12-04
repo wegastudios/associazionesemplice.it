@@ -206,6 +206,9 @@
 			$$('.asem-row-event').forEach(function (r) { r.style.display = k === 'event' ? '' : 'none'; });
 			$$('.asem-row-sessions').forEach(function (r) { r.style.display = k === 'course' ? 'none' : ''; });
 			$$('.asem-row-course').forEach(function (r) { r.style.display = k === 'course' ? '' : 'none'; });
+			$$('.asem-row-slots').forEach(function (r) { r.style.display = k === 'event' ? 'none' : ''; }); // turni: eventi ricorrenti e corsi
+			$$('.asem-slot-course').forEach(function (r) { r.style.display = k === 'course' ? '' : 'none'; });
+			$$('.asem-slot-event').forEach(function (r) { r.style.display = k === 'course' ? 'none' : ''; });
 			$$('.asem-row-event input[name="session_date"]').forEach(function (i) { i.required = k === 'event'; });
 			$$('.asem-fee-label').forEach(function (l) { l.textContent = k === 'course' ? 'Contributo soci' : 'Contributo soci (a evento)'; });
 			var hint = $('#asem-kind-hint'); if (hint) { hint.textContent = kindHints[k] || ''; }

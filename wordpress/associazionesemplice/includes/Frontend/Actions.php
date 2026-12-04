@@ -26,6 +26,7 @@ final class Actions {
 		'asem_front_request'        => 'do_request',
 		'asem_front_course_request' => 'do_course_request',
 		'asem_front_course_leave'   => 'do_course_leave',
+		'asem_front_course_slot'    => 'do_course_slot',
 		'asem_front_accept_rules'   => 'do_accept_rules',
 		'asem_front_accept_for'     => 'do_accept_for',
 		'asem_front_waitlist_join'  => 'do_waitlist_join',
@@ -230,8 +231,47 @@ final class Actions {
 		if ( ! Plugin::people()->is_active_member( (int) $subject['id'] ) ) {
 			throw new \InvalidArgumentException( self::card_invalid( $subject, $actor, 'iscriverti' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
-		\AssociazioneSemplice\EventRequests::course_member_request( (int) ( $post['activity_id'] ?? 0 ), $person_id );
+		$slot = self::course_slot_pick( Plugin::activities()->get( (int) ( $post['activity_id'] ?? 0 ) ), $post, 1 );
+		\AssociazioneSemplice\EventRequests::course_member_request( (int) ( $post['activity_id'] ?? 0 ), $person_id, 0, '', true, $slot );
 		return 'Richiesta inviata. La segreteria esamina le richieste in ordine di arrivo e ti scrive.';
+	}
+
+	/**
+	 * Corso a turno fisso: il turno scelto nella richiesta d'iscrizione («4|10:30»), libero per le persone chieste insieme. Vuoto se il corso non ha
+	 * turni fissi o il socio lascia la scelta alla segreteria. La segreteria lo assegna all'approvazione, se è ancora libero.
+	 */
+	private static function course_slot_pick( ?array $a, array $post, int $n ): string {
+		$key  = (string) ( $post['slot'] ?? '' );
+		$slot = \AssociazioneSemplice\CourseSlots::parse( $key );
+		if ( ! $a || ! $slot || ! \AssociazioneSemplice\CourseSlots::on( $a ) || \AssociazioneSemplice\CourseSlots::FIXED !== \AssociazioneSemplice\CourseSlots::mode( $a ) ) {
+			return '';
+		}
+		$left = \AssociazioneSemplice\CourseSlots::fixed_left( $a, $slot[0], $slot[1], \AssociazioneSemplice\CourseSlots::enroll_from( \AssociazioneSemplice\EventRequests::course_month() ) );
+		if ( $left < 1 || ( 1 < \AssociazioneSemplice\CourseSlots::seats( $a ) && $left < $n ) ) {
+			throw new \InvalidArgumentException( 'Il turno scelto non ha più posto: scegline un altro.' );
+		}
+		return $key;
+	}
+
+	/** Corso con il turno da prenotare ogni settimana: l'iscritto prenota o toglie il turno di una lezione. */
+	public static function do_course_slot( array $post ): string {
+		$actor = self::actor();
+		$pid   = (int) $actor['id'];
+		\AssociazioneSemplice\MemberThrottle::hit( 'cancel', $pid, 'member_cancel_per_10min' );
+		$a = Plugin::activities()->get( (int) ( $post['activity_id'] ?? 0 ) );
+		if ( ! $a || ! \AssociazioneSemplice\CourseSlots::on( $a ) || \AssociazioneSemplice\CourseSlots::WEEKLY !== \AssociazioneSemplice\CourseSlots::mode( $a ) ) {
+			throw new \InvalidArgumentException( 'Questo corso non ha turni da prenotare.' );
+		}
+		if ( 'unbook' === (string) ( $post['mode'] ?? '' ) ) {
+			\AssociazioneSemplice\CourseSlots::unbook( (int) $a['id'], $pid, (string) ( $post['date'] ?? '' ) );
+			return 'Fatto: il turno è di nuovo libero.';
+		}
+		$pick = explode( '|', (string) ( $post['lesson'] ?? '' ) );
+		if ( 2 !== count( $pick ) ) {
+			throw new \InvalidArgumentException( 'Scegli la lezione e il turno.' );
+		}
+		\AssociazioneSemplice\CourseSlots::book( $a, $pid, $pick[0], $pick[1], '', $pid );
+		return 'Fatto: turno prenotato il ' . \AssociazioneSemplice\Admin\Ui::date( $pick[0] ) . ' alle ' . $pick[1] . '.';
 	}
 
 	/**
@@ -379,11 +419,12 @@ final class Actions {
 			throw new \InvalidArgumentException( self::OTHER_MEMBER_COURSE_FAIL ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		$group = $n > 1 ? substr( md5( wp_generate_password( 32, true, true ) ), 0, 16 ) : '';
+		$slot  = self::course_slot_pick( $activity, $post, $n );
 		foreach ( $new_guests as $g ) { // restano tra gli ospiti anche se la segreteria respinge la richiesta
 			$mine[ self::add_guest_checked( $actor, $g[0], $g[1], $g[2], $g[3] ) ] = true;
 		}
 		foreach ( array_keys( $mine + $other_ids ) as $pid ) {
-			\AssociazioneSemplice\EventRequests::course_member_request( $cid, (int) $pid, $aid, $group, false );
+			\AssociazioneSemplice\EventRequests::course_member_request( $cid, (int) $pid, $aid, $group, false, $slot );
 		}
 		\AssociazioneSemplice\EventRequests::course_staff_mail( $activity, $n );
 		return 1 === $n ? 'Richiesta inviata. La segreteria esamina le richieste in ordine di arrivo e ti scrive.' : 'Richieste inviate per ' . $n . ' persone. La segreteria le esamina in ordine di arrivo e ti scrive.';

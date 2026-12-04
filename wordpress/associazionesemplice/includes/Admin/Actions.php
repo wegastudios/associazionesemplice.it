@@ -88,6 +88,7 @@ final class Actions {
 			'asem_course_credit'      => 'course_credit',
 			'asem_course_credits_expire' => 'course_credits_expire',
 			'asem_enroll_variant'     => 'enroll_variant',
+			'asem_course_slot'        => 'course_slot',
 			'asem_cancel_enrollment'  => 'cancel_enrollment',
 			'asem_stop_renewal'       => 'stop_renewal',
 			'asem_add_session'        => 'add_session',
@@ -769,6 +770,10 @@ final class Actions {
 		if ( array_key_exists( 'slot_minutes', $p ) ) { // eventi ricorrenti a turni (4/12/2026)
 			$data['slot_minutes'] = max( 0, min( 720, (int) $p['slot_minutes'] ) );
 			$data['slot_mode']    = 'seats' === (string) ( $p['slot_mode'] ?? '' ) ? 'seats' : 'single';
+			if ( array_key_exists( 'slot_book', $p ) ) { // corsi a turni: turno fisso o da prenotare, posti per turno
+				$data['slot_book']  = 'weekly' === (string) $p['slot_book'] ? 'weekly' : 'fixed';
+				$data['slot_seats'] = max( 0, min( 999, (int) ( $p['slot_seats'] ?? 0 ) ) );
+			}
 		}
 		if ( array_key_exists( 'hold_hours', $p ) ) { // solo gli eventi hanno il campo
 			$data['hold_hours'] = max( 0, min( 720, (int) $p['hold_hours'] ) );
@@ -1281,8 +1286,17 @@ final class Actions {
 	private static function enroll( array $p ): array {
 		$pid = (int) ( $p['person_id'] ?? 0 );
 		self::assert_not_suspended( $pid );
-		$day = (string) ( $p['pay_from'] ?? '' );
+		$day  = (string) ( $p['pay_from'] ?? '' );
+		$slot = \AssociazioneSemplice\CourseSlots::parse( (string) ( $p['slot'] ?? '' ) ); // corso a turno fisso: il turno scelto all'iscrizione
+		$act  = $slot ? Plugin::activities()->get( (int) $p['activity_id'] ) : null;
+		$from = $act ? \AssociazioneSemplice\CourseSlots::enroll_from( (string) $p['start_month'] ) : '';
+		if ( $act && ! \AssociazioneSemplice\CourseSlots::fixed_free( $act, $slot[0], $slot[1], $from, $pid ) ) {
+			throw new \InvalidArgumentException( 'Il turno scelto è già occupato: scegline un altro.' );
+		}
 		Plugin::activities()->enroll( (int) $p['activity_id'], $pid, (string) $p['start_month'], '' === $day ? null : $day );
+		if ( $act ) {
+			\AssociazioneSemplice\CourseSlots::assign( $act, $pid, $slot[0], $slot[1], $from );
+		}
 		$trial = self::trial_message( (int) $p['activity_id'], $pid, (string) $p['start_month'] );
 		if ( isset( $p['price_list'] ) ) { // variante del contributo scelta dalla segreteria
 			Plugin::activities()->set_enrollment_price( (int) $p['activity_id'], $pid, (string) $p['price_list'], (string) ( $p['fee_note'] ?? '' ) );
@@ -1291,6 +1305,36 @@ final class Actions {
 			return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ) . '#asem-enroll-person', 'Iscrizione registrata: puoi inserire la prossima.' . $trial . self::membership_warning( $pid ) );
 		}
 		return self::after_signup( $pid, Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Iscrizione registrata.' . $trial, (int) $p['activity_id'] );
+	}
+
+	/** Corsi a turni: turno fisso dal giorno scelto, oppure prenotazione o disdetta del turno di una lezione. */
+	private static function course_slot( array $p ): array {
+		$aid  = (int) ( $p['activity_id'] ?? 0 );
+		$pid  = (int) ( $p['person_id'] ?? 0 );
+		$a    = Plugin::activities()->get( $aid );
+		$back = Ui::url( 'asem-activity', array( 'id' => $aid ) );
+		if ( ! $a || ! \AssociazioneSemplice\CourseSlots::on( $a ) ) {
+			throw new \InvalidArgumentException( 'Il corso non ha turni.' );
+		}
+		if ( 'unbook' === (string) ( $p['mode'] ?? '' ) ) {
+			\AssociazioneSemplice\CourseSlots::unbook( $aid, $pid, (string) ( $p['date'] ?? '' ) );
+			return array( $back, 'Prenotazione del turno tolta.' );
+		}
+		if ( \AssociazioneSemplice\CourseSlots::WEEKLY === \AssociazioneSemplice\CourseSlots::mode( $a ) ) {
+			$pick = explode( '|', (string) ( $p['lesson'] ?? '' ) );
+			if ( 2 !== count( $pick ) ) {
+				throw new \InvalidArgumentException( 'Scegli la lezione e il turno.' );
+			}
+			\AssociazioneSemplice\CourseSlots::book( $a, $pid, $pick[0], $pick[1] );
+			return array( $back, 'Turno prenotato: ' . Ui::date( $pick[0] ) . ' alle ' . $pick[1] . '.' );
+		}
+		$slot = \AssociazioneSemplice\CourseSlots::parse( (string) ( $p['slot'] ?? '' ) );
+		$from = (string) ( $p['from'] ?? '' );
+		if ( ! $slot || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) ) {
+			throw new \InvalidArgumentException( 'Scegli il turno e da quale giorno vale.' );
+		}
+		\AssociazioneSemplice\CourseSlots::assign( $a, $pid, $slot[0], $slot[1], $from );
+		return array( $back, 'Turno assegnato dal ' . Ui::date( $from ) . '.' );
 	}
 
 	private static function enroll_variant( array $p ): array {

@@ -882,7 +882,7 @@ final class EventRequests {
 	}
 
 	/** Mese di partenza dell'iscrizione: sempre il mese corrente. */
-	private static function course_month(): string {
+	public static function course_month(): string {
 		return substr( Db::today(), 0, 7 );
 	}
 
@@ -892,7 +892,7 @@ final class EventRequests {
 	}
 
 	/** Un socio (o un suo ospite o minore) chiede l'iscrizione al corso: la segreteria le esamina nell'ordine di arrivo. @throws \InvalidArgumentException */
-	public static function course_member_request( int $activity_id, int $person_id, int $booked_by = 0, string $group_key = '', bool $notify = true ): void {
+	public static function course_member_request( int $activity_id, int $person_id, int $booked_by = 0, string $group_key = '', bool $notify = true, string $slot = '' ): void {
 		$a = Plugin::activities()->get( $activity_id );
 		$p = Plugin::people()->get( $person_id );
 		if ( ! $a || ! $p || ! self::course_open( $a ) ) {
@@ -906,6 +906,7 @@ final class EventRequests {
 			Db::t( 'event_requests' ),
 			array( 'activity_id' => $activity_id, 'session_id' => 0, 'person_id' => $person_id, 'seats' => 1, 'status' => 'approval', 'token_hash' => hash( 'sha256', wp_generate_password( 32, false, false ) ), 'created_at' => $now, 'updated_at' => $now )
 				+ ( $booked_by > 0 && $booked_by !== $person_id ? array( 'booked_by' => $booked_by ) : array() ) + ( '' !== $group_key ? array( 'group_key' => $group_key ) : array() )
+				+ ( '' !== $slot ? array( 'data' => wp_json_encode( array( 'slot' => $slot ) ) ) : array() ) // corso a turno fisso: il turno chiesto, assegnato all'approvazione
 		);
 		Audit::log( 'event_request.course_member', 'activity', $activity_id, array( 'person_id' => $person_id ) + ( $booked_by > 0 && $booked_by !== $person_id ? array( 'booked_by' => $booked_by ) : array() ) );
 		if ( $notify ) {
@@ -1083,6 +1084,21 @@ final class EventRequests {
 	 *
 	 * @return array{ok:bool,message:string}
 	 */
+	/** Il turno fisso chiesto dal socio: si assegna se è ancora libero, altrimenti resta da assegnare dalla scheda del corso. @return string nota per la segreteria */
+	private static function assign_requested_slot( array $a, array $row, string $month ): string {
+		$data = json_decode( (string) ( $row['data'] ?? '' ), true );
+		$slot = is_array( $data ) ? CourseSlots::parse( (string) ( $data['slot'] ?? '' ) ) : null;
+		if ( ! $slot || ! CourseSlots::on( $a ) || CourseSlots::FIXED !== CourseSlots::mode( $a ) ) {
+			return '';
+		}
+		try {
+			CourseSlots::assign( $a, (int) $row['person_id'], $slot[0], $slot[1], CourseSlots::enroll_from( $month ), (string) ( $row['group_key'] ?? '' ), (int) ( $row['booked_by'] ?? 0 ) );
+			return '';
+		} catch ( \InvalidArgumentException $e ) {
+			return ' Il turno chiesto non è più libero: assegnalo dalla scheda del corso.';
+		}
+	}
+
 	private static function enroll_request( array $row, string $prev ): array {
 		$svc   = Plugin::activities();
 		$a     = $svc->get( (int) $row['activity_id'] );
@@ -1098,11 +1114,12 @@ final class EventRequests {
 				return array( 'ok' => false, 'message' => 'Non è stato possibile iscrivere: ' . $e->getMessage() );
 			}
 			self::set( (int) $row['id'], array( 'status' => 'booked', 'data' => null ) );
+			$note  = self::assign_requested_slot( $a, $row, $month );
 			$payer = self::other_member_booker( $row );
 			if ( $payer ) { // un altro socio adulto iscritto da chi ha chiesto: il primo mese lo paga lui, poi la persona
 				$svc->set_month_payer( (int) $a['id'], (int) $row['person_id'], $payer, $month );
 				self::course_other_mails( $a, (int) $row['person_id'], $payer, $month );
-				return array( 'ok' => true, 'message' => 'Richiesta approvata: il socio è iscritto al corso; il primo mese lo paga chi l\'ha iscritto.' );
+				return array( 'ok' => true, 'message' => 'Richiesta approvata: il socio è iscritto al corso; il primo mese lo paga chi l\'ha iscritto.' . $note );
 			}
 			$to = self::recipient( $row );
 			if ( '' !== $to ) {
@@ -1110,7 +1127,7 @@ final class EventRequests {
 				$whom = ! empty( $row['booked_by'] ) && $p ? 'di ' . trim( $p['first_name'] . ' ' . $p['last_name'] ) . ' ' : '';
 				Texts::mail( $to, \AssociazioneSemplice\Texts::subject( 'Iscrizione approvata: ' . $a['name'] ), 'La richiesta di iscrizione ' . $whom . 'al corso «' . $a['name'] . '» è stata approvata: ' . ( '' !== $whom ? 'è iscritto' : 'sei iscritto' ) . ' dal mese corrente. Trovi il corso nella tua area soci.' );
 			}
-			return array( 'ok' => true, 'message' => 'Richiesta approvata: il socio è iscritto al corso.' );
+			return array( 'ok' => true, 'message' => 'Richiesta approvata: il socio è iscritto al corso.' . $note );
 		}
 		$data = json_decode( (string) $row['data'], true );
 		$p    = is_array( $data ) && ! empty( $data['people'][0] ) ? $data['people'][0] : array();
@@ -1152,6 +1169,11 @@ final class EventRequests {
 			if ( ! empty( $r['person_id'] ) ) {
 				$mp           = Plugin::people()->get( (int) $r['person_id'] );
 				$r['names'][] = $mp ? trim( $mp['first_name'] . ' ' . $mp['last_name'] ) . ( MemberType::GUEST === $mp['type'] ? ' (ospite)' : ' (socio)' ) : 'Socio';
+				$want         = is_array( $d ) ? CourseSlots::parse( (string) ( $d['slot'] ?? '' ) ) : null;
+				if ( $want ) { // corso a turno fisso: il turno chiesto
+					$days         = array( 1 => 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica' );
+					$r['names'][] = 'turno chiesto: ' . $days[ $want[0] ] . ' dalle ' . $want[1];
+				}
 			}
 			$r['differs'] = array(); // schede esistenti con lo stesso codice fiscale ma altri dati: approvando si userebbe quella scheda
 			$r['members'] = array(); // soci con lo stesso codice fiscale: non si può prenotare come ospite
