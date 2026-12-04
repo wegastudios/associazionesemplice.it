@@ -14,6 +14,7 @@ use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\PaymentCalc;
 use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Attivita\Rules\SessionRules;
+use App\Modules\Attivita\Services\ActivityCopy;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
@@ -67,6 +68,7 @@ final readonly class ActivitiesController
         private CourseCoins $courseCoins,
         private Funds $funds,
         private Features $features,
+        private ActivityCopy $copies,
     ) {}
 
     /** Richieste di iscrizione dall'area soci: la segreteria approva (una, o tutte quelle inviate insieme) o rifiuta. */
@@ -386,6 +388,25 @@ final readonly class ActivitiesController
         }
     }
 
+    /** «Riproponi» (piano turni, PR 2): una nuova edizione con gli stessi dati, senza iscritti né prenotazioni. */
+    public function repropose(Request $request, string $activity): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:160'],
+            'social_year' => ['nullable', 'regex:/^\d{4}(\/\d{4})?$/'],
+            'starts_on' => ['nullable', 'date_format:Y-m-d'],
+            'ends_on' => ['nullable', 'date_format:Y-m-d'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        return $this->attempt(function () use ($activity, $data): RedirectResponse {
+            $new = $this->copies->duplicate($activity, $data);
+
+            return redirect()->route('activities.show', $new->id)->with('status', 'Nuova edizione creata ('.$new->social_year.'): iscrizioni e prenotazioni partono da zero.');
+        });
+    }
+
     public function archive(Request $request, string $activity): RedirectResponse
     {
         $archived = $request->boolean('archived');
@@ -599,6 +620,8 @@ final readonly class ActivitiesController
             'funds' => $this->funds->enabled(),
             // Orario settimanale dei corsi (piano turni, PR 1).
             'shifts' => $this->features->enabled(Feature::Shifts),
+            // «Riproponi» (piano turni, PR 2): i valori proposti per la nuova edizione.
+            'copy' => $activity !== null && $this->features->enabled(Feature::Shifts) ? $this->copies->proposal($activity) : null,
         ]);
     }
 

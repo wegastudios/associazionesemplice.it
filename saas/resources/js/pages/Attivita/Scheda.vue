@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean,
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, copy: { type: Object, default: null },
 });
 
 const a = props.activity ?? {};
@@ -94,6 +94,11 @@ const spend = useForm({ account_id: props.accounts[0]?.id ?? '', date: today, am
 const submitSpend = () => spend.transform((d) => ({ ...d, method: d.method || null }))
     .post(`/gestionale/attivita/${props.activity.id}/spese`, { preserveScroll: true, onSuccess: () => spend.reset('amount', 'description', 'document_ref') });
 const archive = (archived) => router.post(`/gestionale/attivita/${props.activity.id}/archivia`, { archived }, { preserveScroll: true });
+// «Riproponi»: nuova edizione con gli stessi dati (corsi: nuovo anno delle attività; eventi: nuova data).
+const copyForm = useForm({ name: a.name ?? '', social_year: props.copy?.year ?? '', starts_on: '', ends_on: '', date: props.copy?.date ?? '' });
+const submitCopy = () => copyForm.transform((d) => (a.kind === 'course'
+    ? { name: d.name, social_year: d.social_year, starts_on: d.starts_on || null, ends_on: d.ends_on || null }
+    : { name: d.name, date: d.date })).post(`/gestionale/attivita/${props.activity.id}/riproponi`);
 const monthLabel = (m) => props.activity.months.find((x) => x.value === m)?.label ?? m;
 
 const field = 'field';
@@ -224,6 +229,27 @@ const label = 'space-y-1 text-sm';
                 <Link v-if="activity && !activity.archived && refunds && canEdit" :href="`/gestionale/attivita/${activity.id}/annulla-attivita`" class="btn btn-danger">Annulla l'attività</Link>
             </div>
         </form>
+
+        <section v-if="activity && copy && canEdit" class="mt-6 card p-4 sm:p-5" aria-labelledby="copy-title">
+            <h2 id="copy-title" class="mb-1 text-lg font-bold">Riproponi</h2>
+            <p class="mb-3 text-sm text-muted">Crea una nuova edizione con gli stessi dati (contributi, listini, referente, regole, luogo, risorsa e orario). Iscrizioni, prenotazioni e incassi non si copiano: la nuova attività parte vuota.</p>
+            <form class="grid gap-3 sm:grid-cols-3" @submit.prevent="submitCopy">
+                <label :class="label"><span class="font-semibold">Nome</span><input v-model="copyForm.name" :class="field" maxlength="160" /></label>
+                <template v-if="activity.kind === 'course'">
+                    <label :class="label"><span class="font-semibold">Anno delle attività</span>
+                        <select v-model="copyForm.social_year" :class="field" required><option v-for="y in props.copy.years" :key="y" :value="y">{{ y }}{{ y === activity.social_year ? ' (stesso anno)' : '' }}</option></select></label>
+                    <div :class="label"><span class="font-semibold">Dal / al</span>
+                        <div class="flex gap-2"><input v-model="copyForm.starts_on" type="date" :class="field" aria-label="Dal" /><input v-model="copyForm.ends_on" type="date" :class="field" aria-label="Al" /></div>
+                        <span class="text-muted">Vuoti: le date di prima, spostate di settimane intere (stessi giorni della settimana).</span></div>
+                </template>
+                <label v-else :class="label"><span class="font-semibold">{{ activity.kind === 'event' ? 'Nuova data' : 'Nuova prima data' }}</span><input v-model="copyForm.date" type="date" :class="field" required />
+                    <span v-if="activity.kind === 'recurring'" class="text-muted">Le altre date si spostano dello stesso numero di giorni.</span></label>
+                <div class="sm:col-span-3">
+                    <span v-if="copyForm.errors.ledger" class="mb-2 block text-danger">{{ copyForm.errors.ledger }}</span>
+                    <button type="submit" class="btn btn-primary" :disabled="copyForm.processing">Riproponi</button>
+                </div>
+            </form>
+        </section>
 
         <SitoAttivita v-if="activity && site" :activity-id="activity.id" :site="site" />
 
