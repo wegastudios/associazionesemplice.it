@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Advanced;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
@@ -46,6 +47,9 @@ final readonly class DoubleEntry
     public const OPENING = 'apertura';
 
     public const FUNDS = 'fondi';
+
+    /** Rimborsi spese approvati e non pagati a fine anno (competenza, 4/12/2026). */
+    public const REFUNDS = 'rimborsi';
 
     /** Il primo anno fiscale tenuto in partita doppia (fase F4); senza, il primo anno fiscale dell'associazione. */
     public const START_KEY = 'contabilita.partita_doppia_dal';
@@ -326,6 +330,9 @@ final readonly class DoubleEntry
         $payoutExcess = app(FundService::class)->payoutExcess();
         // Quote dei soci ancora da incassare (F): l'incasso della tessera chiude il credito invece di andare a ricavo.
         $duesPaid = app(MemberReceivables::class)->settlements();
+        // Rimborsi spese per competenza: il pagamento di un rimborso di un anno prima chiude il debito.
+        $refunds = app(RefundAccruals::class);
+        $refundsPaid = $refunds->settledIn($fy);
         $open = $this->opening($fy);
         $entries = $open['lines'] === [] ? [] : [$open];
         $transfers = [];
@@ -400,7 +407,10 @@ final readonly class DoubleEntry
                 } else {
                     // IVA detraibile in parte (spesa promiscua, pro-rata dell'anno): la parte che non si detrae è costo.
                     $credit = $reversal ? $vat : VatRules::deductible($vat, $n('vat_deductible_bp'), $n('prorata_bp'));
-                    $lines[] = ['code' => $code, 'debit' => $net + $vat - $credit, 'credit' => 0, 'detail' => $reversal ? 'Storno dell\'entrata' : ($credit !== $vat ? 'con l\'IVA non detraibile' : '')];
+                    $owed = $refundsPaid[$s('id')] ?? null;
+                    $lines[] = $owed !== null
+                        ? ['code' => ChartRules::REFUND_DEBT, 'debit' => $net + $vat - $credit, 'credit' => 0, 'detail' => 'Rimborso spese di competenza del '.$owed]
+                        : ['code' => $code, 'debit' => $net + $vat - $credit, 'credit' => 0, 'detail' => $reversal ? 'Storno dell\'entrata' : ($credit !== $vat ? 'con l\'IVA non detraibile' : '')];
                     if ($credit !== 0) {
                         $lines[] = ['code' => $reversal ? ChartRules::VAT_DEBT : ChartRules::VAT_CREDIT, 'debit' => $credit, 'credit' => 0, 'detail' => 'IVA'];
                     }
@@ -431,6 +441,17 @@ final readonly class DoubleEntry
             $entries[] = ['id' => 'fondi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato', 'source' => self::FUNDS, 'lines' => [
                 ['code' => ChartRules::ACCRUALS, 'debit' => max(0, $net), 'credit' => max(0, -$net), 'detail' => ''],
                 ['code' => ChartRules::FUNDS, 'debit' => max(0, -$net), 'credit' => max(0, $net), 'detail' => ''],
+            ]];
+        }
+        // Rimborsi spese della spesa dell'anno, approvati e non pagati a fine anno: costo dell'anno, debito verso i volontari.
+        $unpaid = $refunds->unpaidAt($fy);
+        if ($unpaid !== []) {
+            $category = $refunds->categoryId();
+            $cents = array_sum(array_column($unpaid, 'cents'));
+            $entries[] = ['id' => 'rimborsi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Rimborsi spese dell\'anno approvati e non ancora pagati', 'source' => self::REFUNDS, 'lines' => [
+                ['code' => ($category !== null ? $map[$category] ?? null : null) ?? ChartRules::defaultFor(CategoryKind::MemberReimbursement->value, false), 'debit' => $cents, 'credit' => 0,
+                    'detail' => 'Rimborsi n. '.implode(', ', array_column($unpaid, 'number'))],
+                ['code' => ChartRules::REFUND_DEBT, 'debit' => 0, 'credit' => $cents, 'detail' => 'Debito verso i volontari'],
             ]];
         }
         usort($entries, static fn (array $a, array $b): int => [$a['date'], $a['source'] !== self::OPENING] <=> [$b['date'], $b['source'] !== self::OPENING]);

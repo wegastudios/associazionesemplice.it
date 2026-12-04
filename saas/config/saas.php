@@ -220,6 +220,11 @@ return [
         'enabled' => filter_var(env('SAAS_MEMBER_SUSPENSION', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Rimborsi spese per competenza nella partita doppia (Contabilità avanzata, 4/12/2026). Spenti.
+    'refund_accrual' => [
+        'enabled' => filter_var(env('SAAS_REFUND_ACCRUAL', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'person_delete' => [
         'enabled' => filter_var(env('SAAS_PERSON_DELETE', false), FILTER_VALIDATE_BOOLEAN),
     ],

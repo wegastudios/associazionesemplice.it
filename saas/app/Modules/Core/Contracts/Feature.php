@@ -39,6 +39,8 @@ enum Feature: string
     case L398 = 'l398';
     // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
     case DoubleEntry = 'double_entry';
+    // Rimborsi spese ai volontari per competenza nella partita doppia (titolare 4/12/2026): costo dell'anno della spesa, debito a fine anno.
+    case RefundAccrual = 'refund_accrual';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -77,6 +79,7 @@ enum Feature: string
             self::VatRegisters => 'Registri e liquidazione IVA',
             self::L398 => 'Regime L.398',
             self::DoubleEntry => 'Partita doppia e competenza',
+            self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
@@ -99,6 +102,7 @@ enum Feature: string
         return match ($this) {
             self::FundWatch, self::FundRule => [self::Funds],
             self::AiQuestions => [self::AiByok],
+            self::RefundAccrual => [self::DoubleEntry, self::VolunteerRefunds],
             self::EInvoiceArchive => [self::EInvoice],
             default => [],
         };
@@ -121,7 +125,7 @@ enum Feature: string
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
-            self::DoubleEntry => Package::AdvancedAccounting,
+            self::DoubleEntry, self::RefundAccrual => Package::AdvancedAccounting,
             default => null,
         };
     }
