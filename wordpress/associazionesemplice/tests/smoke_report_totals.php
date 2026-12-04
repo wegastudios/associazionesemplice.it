@@ -73,13 +73,24 @@ function asem_ref_period( string $from, string $to ): array {
 	$expenses = $decorate( $group( 'expense' ) );
 	$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 	$fund_released = Plugin::funds()->released_in( $from, $to );
-	if ( 0 !== $fund_accrued - $fund_released ) {
-		$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released, 'fiscal_group' => null );
+	// gestione per competenza (4/12/2026): i movimenti di fondo per conto di un anno chiuso stanno in una riga a parte, con l'anno
+	$rettifiche = Plugin::funds()->stored_rettifiche_in( $from, $to );
+	if ( 0 !== $fund_accrued - $fund_released - array_sum( $rettifiche ) ) {
+		$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released - array_sum( $rettifiche ), 'fiscal_group' => null );
 	}
-	// regola del 3/12/2026: un rimborso pagato oltre gli accantonamenti ancora validi conta, per la parte in più, nell'anno del pagamento
-	$fund_excess = method_exists( Plugin::funds(), 'payout_excess_in' ) ? Plugin::funds()->payout_excess_in( $from, $to ) : 0;
-	if ( $fund_excess > 0 ) {
-		$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $fund_excess, 'fiscal_group' => null );
+	// un rimborso pagato oltre gli accantonamenti ancora validi conta, per la parte in più, nell'anno della quota venuta meno
+	$excess = Plugin::funds()->payout_excess_lines( $from, $to );
+	if ( $excess['current'] > 0 ) {
+		$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $excess['current'], 'fiscal_group' => null );
+	}
+	foreach ( $excess['rettifiche'] as $y => $c ) {
+		$rettifiche[ $y ] = ( $rettifiche[ $y ] ?? 0 ) + $c;
+	}
+	ksort( $rettifiche );
+	foreach ( $rettifiche as $y => $c ) {
+		if ( 0 !== $c ) {
+			$expenses[] = array( 'name' => \AssociazioneSemplice\Texts::t( 'Rettifiche di anni precedenti (anno {anno})', array( 'anno' => \AssociazioneSemplice\FiscalYears::label( (int) $y ) ) ), 'cents' => $c, 'fiscal_group' => null );
+		}
 	}
 	$ti    = array_sum( array_column( $income, 'cents' ) );
 	$te    = array_sum( array_column( $expenses, 'cents' ) );

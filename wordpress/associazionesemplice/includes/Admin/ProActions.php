@@ -407,13 +407,13 @@ final class ProActions {
 		return array( Ui::url( 'asem-accounts' ), $tx ? 'Rimborso registrato in prima nota e fondo chiuso.' : 'Fondo a zero: chiuso.' );
 	}
 
-	/** Fondo sotto zero (rimborsi o liberazioni oltre l'accantonato): la differenza diventa un accantonamento della data scelta (regola del titolare, 3/12/2026). */
+	/** Fondo sotto zero (rimborsi o liberazioni oltre l'accantonato): la differenza diventa un accantonamento alle date di competenza (regole del titolare, 3/12 e 4/12/2026). */
 	public static function fund_bring_to_zero( array $p ): array {
 		if ( ! method_exists( Plugin::funds(), 'bring_to_zero' ) ) {
 			throw new \InvalidArgumentException( 'Aggiorna Associazione Semplice per usare questa funzione.' );
 		}
-		$cents = Plugin::funds()->bring_to_zero( (int) ( $p['id'] ?? 0 ), (string) ( $p['date'] ?? current_time( 'Y-m-d' ) ) );
-		return array( Ui::url( 'asem-accounts' ), 'Fondo portato a zero: ' . Money::format( $cents ) . ' contati come accantonamento.' );
+		$cents = Plugin::funds()->bring_to_zero( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-accounts' ), \AssociazioneSemplice\Texts::t( 'Fondo portato a zero: {importo} contati come accantonamento alle date delle quote venute meno.', array( 'importo' => Money::format( $cents ) ) ) );
 	}
 
 	public static function close_account( array $p ): array {
