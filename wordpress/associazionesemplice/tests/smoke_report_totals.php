@@ -45,8 +45,8 @@ function asem_ref_period( string $from, string $to ): array {
 		);
 	}
 	$payouts = Plugin::funds()->payout_transactions();
-	$adj     = method_exists( Plugin::reports(), 'competence_adjust' ) ? Plugin::reports()->competence_adjust( $from, $to ) : array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 ); // rimborsi spese approvati per competenza (Pro, 4/12/2026)
-	foreach ( $adj['exclude'] as $x ) {
+	$adj     = method_exists( Plugin::reports(), 'competence_adjust' ) ? Plugin::reports()->competence_adjust( $from, $to ) : array( 'skip_tx' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 ); // rimborsi spese approvati per competenza (Pro, 4/12/2026)
+	foreach ( $adj['skip_tx'] as $x ) {
 		$payouts[ (int) $x ] = 0;
 	}
 	$group   = function ( string $type ) use ( $rows, $payouts ) {

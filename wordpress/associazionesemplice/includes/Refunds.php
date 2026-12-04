@@ -363,7 +363,7 @@ final class Refunds {
 				if ( empty( $row['tx_date'] ) || null !== $row['paid_closed'] ) {
 					continue; // pagato in un anno chiuso: resta contato lì, per cassa
 				}
-				$adj['exclude'][] = (int) $row['tx_id'];
+				$adj['skip_tx'][] = (int) $row['tx_id'];
 			}
 			$at = null === $row['expense_closed'] ? array( 'date' => (string) $row['expense_date'], 'year' => null ) : FundService::competence_date( (string) $row['expense_date'] );
 			if ( $at['date'] < $from || $at['date'] > $to ) {

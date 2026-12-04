@@ -59,7 +59,7 @@ class ReportService {
 
 		// Rimborsi dei fondi: la spesa è già contata quando si accantona (nell'anno dell'incasso), quindi il pagamento del rimborso non si conta una seconda volta
 		$adj     = $cash ? self::NO_ADJUST : $this->competence_adjust( $from, $to );
-		$payouts = $cash ? array() : array_merge( array_keys( Plugin::funds()->payout_transactions() ), $adj['exclude'] );
+		$payouts = $cash ? array() : array_merge( array_keys( Plugin::funds()->payout_transactions() ), $adj['skip_tx'] );
 		$fiscal = $this->fiscal_groups();
 		$decorate = function ( array $list ) use ( $fiscal ) {
 			foreach ( $list as &$l ) {
@@ -131,19 +131,19 @@ class ReportService {
 		);
 	}
 
-	const NO_ADJUST = array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 );
+	const NO_ADJUST = array( 'skip_tx' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 );
 
 	/**
 	 * Rettifiche di competenza delle estensioni, per esempio i rimborsi spese dei volontari approvati (Pro, 4/12/2026): movimenti di cassa da
 	 * non contare nel periodo, righe di uscita da aggiungere (con il nome della voce, che resta nella sua voce di rendiconto) e rettifiche di
 	 * anni chiusi per anno di competenza. «carried»: dei movimenti esclusi, quanto è di competenza di un altro periodo (serve al raccordo).
 	 *
-	 * @return array{exclude:int[],lines:array<int,array{name:string,cents:int}>,rettifiche:array<int,int>,carried:int}
+	 * @return array{skip_tx:int[],lines:array<int,array{name:string,cents:int}>,rettifiche:array<int,int>,carried:int}
 	 */
 	public function competence_adjust( string $from, string $to ): array {
 		$adj = function_exists( 'apply_filters' ) ? (array) apply_filters( 'asem_competence_adjust', self::NO_ADJUST, $from, $to ) : self::NO_ADJUST;
 		return array(
-			'exclude'    => array_map( 'intval', (array) ( $adj['exclude'] ?? array() ) ),
+			'skip_tx'    => array_map( 'intval', (array) ( $adj['skip_tx'] ?? array() ) ),
 			'lines'      => array_values( (array) ( $adj['lines'] ?? array() ) ),
 			'rettifiche' => (array) ( $adj['rettifiche'] ?? array() ),
 			'carried'    => (int) ( $adj['carried'] ?? 0 ),
@@ -153,8 +153,8 @@ class ReportService {
 	/** Le uscite in più (o in meno) per competenza rispetto alla cassa che vengono dalle estensioni, nel periodo. */
 	public function adjust_cents( string $from, string $to, array $adj ): int {
 		$sum = array_sum( array_map( 'intval', array_column( $adj['lines'], 'cents' ) ) ) + array_sum( array_map( 'intval', $adj['rettifiche'] ) );
-		if ( $adj['exclude'] ) {
-			$sum -= (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COALESCE(SUM(amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' WHERE voided_at IS NULL AND type = %s AND tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', $adj['exclude'] ) ) . ')', 'expense', $from, $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
+		if ( $adj['skip_tx'] ) {
+			$sum -= (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COALESCE(SUM(amount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' WHERE voided_at IS NULL AND type = %s AND tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', $adj['skip_tx'] ) ) . ')', 'expense', $from, $to ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- id interi
 		}
 		return $sum;
 	}
