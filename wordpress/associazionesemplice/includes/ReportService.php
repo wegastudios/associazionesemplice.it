@@ -109,8 +109,13 @@ class ReportService {
 			array( 'label' => 'più le somme liberate dai fondi', 'cents' => $funds->released_in( $from, $to ) ),
 			array( 'label' => 'più i rimborsi pagati nell\'anno e già accantonati', 'cents' => $paid ),
 			array( 'label' => 'meno i rimborsi pagati oltre l\'accantonato, nell\'anno della quota venuta meno', 'cents' => -$funds->payout_excess_in( $from, $to ) ),
-			array( 'label' => 'meno i rimborsi spese approvati di competenza dell\'anno, più quelli pagati nell\'anno', 'cents' => -$this->adjust_cents( $from, $to, $this->competence_adjust( $from, $to ) ) ),
 		);
+		// Rimborsi spese approvati (Pro): due righe, come chiesto dal Fiscale (4/12/2026). Il netto è adjust_cents; «carried» sono i pagamenti
+		// dell'anno di competenza di anni precedenti, già contati per competenza nel loro anno.
+		$adj     = $this->competence_adjust( $from, $to );
+		$carried = (int) $adj['carried'];
+		$lines[] = array( 'label' => 'meno i rimborsi spese approvati di competenza dell\'anno e non pagati nell\'anno', 'cents' => -( $this->adjust_cents( $from, $to, $adj ) + $carried ) );
+		$lines[] = array( 'label' => 'più i rimborsi spese pagati nell\'anno ma di competenza di anni precedenti', 'cents' => $carried );
 		$cash = $this->period_result( $from, $to, true );
 		return array(
 			'cash'    => $cash,
@@ -126,14 +131,14 @@ class ReportService {
 		);
 	}
 
-	const NO_ADJUST = array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array() );
+	const NO_ADJUST = array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 );
 
 	/**
 	 * Rettifiche di competenza delle estensioni, per esempio i rimborsi spese dei volontari approvati (Pro, 4/12/2026): movimenti di cassa da
 	 * non contare nel periodo, righe di uscita da aggiungere (con il nome della voce, che resta nella sua voce di rendiconto) e rettifiche di
-	 * anni chiusi per anno di competenza.
+	 * anni chiusi per anno di competenza. «carried»: dei movimenti esclusi, quanto è di competenza di un altro periodo (serve al raccordo).
 	 *
-	 * @return array{exclude:int[],lines:array<int,array{name:string,cents:int}>,rettifiche:array<int,int>}
+	 * @return array{exclude:int[],lines:array<int,array{name:string,cents:int}>,rettifiche:array<int,int>,carried:int}
 	 */
 	public function competence_adjust( string $from, string $to ): array {
 		$adj = function_exists( 'apply_filters' ) ? (array) apply_filters( 'asem_competence_adjust', self::NO_ADJUST, $from, $to ) : self::NO_ADJUST;
@@ -141,6 +146,7 @@ class ReportService {
 			'exclude'    => array_map( 'intval', (array) ( $adj['exclude'] ?? array() ) ),
 			'lines'      => array_values( (array) ( $adj['lines'] ?? array() ) ),
 			'rettifiche' => (array) ( $adj['rettifiche'] ?? array() ),
+			'carried'    => (int) ( $adj['carried'] ?? 0 ),
 		);
 	}
 

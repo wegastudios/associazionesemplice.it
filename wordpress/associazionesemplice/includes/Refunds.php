@@ -367,6 +367,9 @@ final class Refunds {
 			}
 			$at = null === $row['expense_closed'] ? array( 'date' => (string) $row['expense_date'], 'year' => null ) : FundService::competence_date( (string) $row['expense_date'] );
 			if ( $at['date'] < $from || $at['date'] > $to ) {
+				if ( RefundRules::PAID === $row['status'] && $row['tx_date'] >= $from && $row['tx_date'] <= $to ) {
+					$adj['carried'] = (int) ( $adj['carried'] ?? 0 ) + (int) $row['amount_cents']; // pagato ora, di competenza di un altro anno
+				}
 				continue;
 			}
 			if ( null === $at['year'] ) {

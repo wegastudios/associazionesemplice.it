@@ -51,5 +51,17 @@ asem_ok( $rc_rep->period_result( $rc_from, $rc_to ) === $rc_comp2['result'], 'ri
 if ( class_exists( '\AssociazioneSemplice\BalanceWatch' ) ) {
 	asem_ok( \AssociazioneSemplice\BalanceWatch::totals( $rc_from, $rc_to )['result'] === $rc_comp2['result'], 'vigilanza di bilancio: conta i rimborsi per competenza come il rendiconto' );
 }
+if ( method_exists( $rc_rep, 'reconciliation' ) ) { // raccordo in due righe, come chiesto dal Fiscale (4/12/2026)
+	$rc_sum = function ( array $rc ) {
+		return $rc['cash'] + array_sum( array_column( $rc['lines'], 'cents' ) );
+	};
+	$rc_rc = $rc_rep->reconciliation( $rc_from, $rc_to );
+	asem_ok( $rc_sum( $rc_rc ) === $rc_rc['accrual'], 'raccordo dell\'anno: dalla cassa, riga per riga, si arriva al risultato per competenza' );
+	if ( $rc_day !== $rc_tod ) {
+		$rc_rt  = $rc_rep->reconciliation( $rc_tod, $rc_tod );
+		$rc_lab = array_column( $rc_rt['lines'], 'cents', 'label' );
+		asem_ok( ( $rc_lab['più i rimborsi spese pagati nell\'anno ma di competenza di anni precedenti'] ?? 0 ) >= 700 && $rc_sum( $rc_rt ) === $rc_rt['accrual'], 'raccordo del giorno del pagamento: il rimborso di competenza di prima ha la sua riga e i conti tornano' );
+	}
+}
 Plugin::ledger()->void( $rc_tx, 'prova competenza' );
 asem_ok( RefundRules::APPROVED === Refunds::get( $rc_id )['status'] && $rc_rep->period( $rc_from, $rc_to )['total_expense'] === $rc_comp['total_expense'], 'pagamento annullato: torna da pagare e per competenza resta l\'uscita dell\'anno della spesa' );

@@ -3225,7 +3225,8 @@
   "più i rimborsi pagati nell'anno e già accantonati" : "plus the reimbursements paid in the year and already provided for",
   "meno i rimborsi pagati oltre l'accantonato, nell'anno della quota venuta meno" : "minus the reimbursements paid beyond the provision, in the year of the share that was lost",
   "altre rettifiche di competenza" : "other accrual adjustments",
-  "meno i rimborsi spese approvati di competenza dell'anno, più quelli pagati nell'anno" : "minus the expense reimbursements approved for the year, plus those paid in the year",
+  "meno i rimborsi spese approvati di competenza dell'anno e non pagati nell'anno" : "minus the expense reimbursements approved for the year and not paid in the year",
+  "più i rimborsi spese pagati nell'anno ma di competenza di anni precedenti" : "plus the expense reimbursements paid in the year but belonging to previous years",
   "Esporta rendiconto per cassa (CSV)" : "Export cash-basis financial statement (CSV)",
   "Gestione per cassa pura" : "Pure cash management",
   "Di partenza il rendiconto dell'associazione è per competenza: gli accantonamenti per i rimborsi ai volontari contano nell'anno in cui si fanno, e accanto c'è il rendiconto per cassa per il commercialista. Con questa opzione c'è solo la vista per cassa: entrate e uscite contano quando i soldi entrano ed escono. I fondi continuano a dire quanto si deve ai volontari." : "By default the association's financial statement is on an accrual basis: provisions for volunteers' reimbursements count in the year they are made, and next to it there is the cash-basis statement for the accountant. With this option there is only the cash view: income and expenses count when the money comes in and goes out. The funds still show what is owed to the volunteers."
