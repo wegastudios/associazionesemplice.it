@@ -14786,6 +14786,7 @@ require __DIR__ . '/smoke_dettaglio_fondi.php'; // fondi: dettaglio fondo per fo
 require __DIR__ . '/smoke_regola_fondi.php'; // fondi: rimborso annullato riapre, evento eliminato libera il residuo, rimborso oltre l'accantonato
 require __DIR__ . '/smoke_cassa_competenza.php'; // rendiconto per competenza e per cassa pura, quadratura, gestione per cassa pura
 require __DIR__ . '/smoke_rimborso_annullato.php'; // rimborso pagato con l'uscita annullata: torna «Approvato, da pagare»
+require __DIR__ . '/smoke_rimborsi_competenza.php'; // rimborsi spese approvati: uscita dell'anno della spesa per competenza, del pagamento per cassa
 require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'entrata: rendiconto al netto, «storno» in prima nota, aggiornamento una tantum
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente

@@ -45,6 +45,10 @@ function asem_ref_period( string $from, string $to ): array {
 		);
 	}
 	$payouts = Plugin::funds()->payout_transactions();
+	$adj     = method_exists( Plugin::reports(), 'competence_adjust' ) ? Plugin::reports()->competence_adjust( $from, $to ) : array( 'exclude' => array(), 'lines' => array(), 'rettifiche' => array() ); // rimborsi spese approvati per competenza (Pro, 4/12/2026)
+	foreach ( $adj['exclude'] as $x ) {
+		$payouts[ (int) $x ] = 0;
+	}
 	$group   = function ( string $type ) use ( $rows, $payouts ) {
 		$by = array();
 		foreach ( $rows as $r ) {
@@ -71,6 +75,14 @@ function asem_ref_period( string $from, string $to ): array {
 	};
 	$income   = $decorate( $group( 'income' ) );
 	$expenses = $decorate( $group( 'expense' ) );
+	foreach ( $adj['lines'] as $l ) {
+		$at = array_search( $l['name'], array_column( $expenses, 'name' ), true );
+		if ( false === $at ) {
+			$expenses[] = array( 'name' => $l['name'], 'cents' => (int) $l['cents'], 'fiscal_group' => $fiscal[ $l['name'] ] ?? null );
+		} else {
+			$expenses[ $at ]['cents'] += (int) $l['cents'];
+		}
+	}
 	$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 	$fund_released = Plugin::funds()->released_in( $from, $to );
 	// gestione per competenza (4/12/2026): i movimenti di fondo per conto di un anno chiuso stanno in una riga a parte, con l'anno
@@ -85,6 +97,9 @@ function asem_ref_period( string $from, string $to ): array {
 	}
 	foreach ( $excess['rettifiche'] as $y => $c ) {
 		$rettifiche[ $y ] = ( $rettifiche[ $y ] ?? 0 ) + $c;
+	}
+	foreach ( $adj['rettifiche'] as $y => $c ) {
+		$rettifiche[ (int) $y ] = ( $rettifiche[ (int) $y ] ?? 0 ) + (int) $c;
 	}
 	ksort( $rettifiche );
 	foreach ( $rettifiche as $y => $c ) {
