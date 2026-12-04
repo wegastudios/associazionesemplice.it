@@ -28,7 +28,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::put('/attivita/{activity}', [ActivitiesController::class, 'update'])->whereUuid('activity')->name('activities.update');
         Route::post('/attivita/{activity}/orario/cambia', [ActivitiesController::class, 'changeCourseTime'])->whereUuid('activity')->name('activities.schedule.change');
         Route::post('/attivita/{activity}/date/orario', [SessionsController::class, 'changeTimes'])->whereUuid('activity')->name('sessions.change-times');
-        Route::post('/attivita/{activity}/riproponi',[ActivitiesController::class, 'repropose'])->whereUuid('activity')->name('activities.repropose');
+        Route::post('/attivita/{activity}/riproponi', [ActivitiesController::class, 'repropose'])->whereUuid('activity')->name('activities.repropose');
         Route::post('/attivita/{activity}/archivia', [ActivitiesController::class, 'archive'])->whereUuid('activity')->name('activities.archive');
         Route::post('/attivita/{activity}/iscrizioni', [ActivitiesController::class, 'enroll'])->whereUuid('activity')->name('activities.enroll');
         Route::post('/attivita/{activity}/date', [SessionsController::class, 'addDates'])->whereUuid('activity')->name('sessions.add');
