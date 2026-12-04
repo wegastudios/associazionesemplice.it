@@ -3209,6 +3209,15 @@
   "(chiuso)" : "(closed)",
   "fondo sotto zero" : "fund below zero",
   "Il fondo non è sotto zero." : "The fund is not below zero.",
-  "Portato a zero: rimborsi o liberazioni oltre l'accantonato" : "Brought to zero: reimbursements or releases beyond the provision"
+  "Portato a zero: rimborsi o liberazioni oltre l'accantonato" : "Brought to zero: reimbursements or releases beyond the provision",
+  "Fondi: saldo a fine anno" : "Funds: year-end balance",
+  "passa al {anno}" : "carried to {anno}",
+  "Saldo dall'anno prima" : "Balance from the previous year",
+  "Accantonato nell'anno" : "Set aside in the year",
+  "Rimborsato o liberato nell'anno" : "Reimbursed or released in the year",
+  "Saldo a fine anno" : "Year-end balance",
+  "Saldo dall'anno prima {saldo}, accantonato nell'anno {acc}, rimborsato o liberato nell'anno {out}." : "Balance from the previous year {saldo}, set aside in the year {acc}, reimbursed or released in the year {out}.",
+  "Accantonamenti per anno di competenza" : "Provisions by accrual year",
+  "Il saldo dall'anno prima non è in prima nota e non è una spesa dell'anno: l'accantonamento è già contato nell'anno in cui si è fatto. Un reincasso o una nuova spesa veri si registrano come movimenti normali." : "The balance from the previous year is not in the cash book and is not an expense of the year: the provision was already counted in the year it was made. An actual new receipt or new expense is recorded as a normal movement."
  }
 }

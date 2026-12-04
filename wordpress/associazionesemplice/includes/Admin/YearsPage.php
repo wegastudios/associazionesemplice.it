@@ -35,19 +35,19 @@ final class YearsPage {
 		$back   = Ui::url( 'asem-years' );
 		$years  = FiscalYears::all();
 		$latest = FiscalYears::latest();
-		$totals = Plugin::funds()->yearly()['totals'];
+		$totals = Plugin::funds()->annual()['totals'];
 		$last   = FiscalYears::last_closed();
 		Ui::header( 'Anni fiscali' );
 		echo '<p class="description">Incassi, spese e giroconti si registrano solo negli anni fiscali <strong>aperti</strong>. Un anno fiscale chiuso non si modifica più: nemmeno allegati, saldi iniziali o cessazioni dei soci. Gli anni si chiudono in ordine, dal più vecchio; si può riaprire solo l\'ultimo chiuso, indicando il motivo, che resta scritto per sempre. '
-			. 'L\'anno in corso non si chiude; il nuovo anno si apre da solo il primo giorno. Un anno finito non si chiude finché ha fondi accantonati non ancora rimborsati. La tessera dei soci segue l\'anno fiscale.</p>';
+			. 'L\'anno in corso non si chiude; il nuovo anno si apre da solo il primo giorno. I fondi per i rimborsi vivono nel loro anno fiscale: quello che resta a fine anno passa da solo all\'anno dopo come «saldo dall\'anno prima», che non entra in prima nota e non è una spesa del nuovo anno. La tessera dei soci segue l\'anno fiscale.</p>';
 		if ( null !== $last ) {
 			echo '<p class="description">I documenti definitivi sono emessi e bloccati alla chiusura dell\'anno fiscale: non cambiano più.</p>';
 		}
-		echo '<table class="widefat striped"><thead><tr><th>Anno</th><th>Stato</th><th>Movimenti</th><th>Fondi da rimborsare</th><th></th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>Anno</th><th>Stato</th><th>Movimenti</th><th>Fondi: saldo a fine anno</th><th></th></tr></thead><tbody>';
 		foreach ( $years as $y ) {
 			$year     = (int) $y['year'];
 			$open     = 'open' === $y['status'];
-			$unsettled = (int) ( $totals[ $year ]['unsettled'] ?? 0 );
+			$carry     = (int) ( $totals[ $year ]['closing'] ?? 0 );
 			$cl        = $open ? null : FiscalYears::current_closure( $year );
 			$ver       = $cl && (int) $cl['version'] > 1 ? ' <span class="description">(chiusura n. ' . (int) $cl['version'] . ')</span>' : '';
 			if ( $cl ) { // libro soci di quell'anno fiscale: fotografato alla chiusura, ricostruito dopo, oppure ancora no
@@ -57,7 +57,7 @@ final class YearsPage {
 				}
 			}
 			echo wp_kses( '<tr><td><strong>' . esc_html( FiscalYears::label( $year ) ) . '</strong></td><td>' . ( $open ? '<span class="asem-ok">aperto</span>' : '<strong>chiuso</strong>' . ( $y['closed_at'] ? ' <span class="description">il ' . esc_html( mysql2date( 'd/m/Y', $y['closed_at'] ) ) . '</span>' : '' ) . $ver ) . '</td>'
-				. '<td>' . (int) FiscalYears::movements( $year ) . '</td><td>' . ( $unsettled > 0 ? '<strong class="asem-warn">' . Ui::money( $unsettled ) . '</strong>' : Ui::money( 0 ) ) . '</td><td>', Html::allowed() );
+				. '<td>' . (int) FiscalYears::movements( $year ) . '</td><td>' . Ui::money( $carry ) . ( 0 !== $carry ? ' <span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'passa al {anno}', array( 'anno' => FiscalYears::label( $year + 1 ) ) ) ) . '</span>' : '' ) . '</td><td>', Html::allowed() );
 			if ( $open && $year >= FiscalYears::current() ) {
 				echo '<span class="description">' . ( $year === FiscalYears::current() ? 'anno in corso: si chiude dopo la fine dell\'anno' : 'anno non ancora iniziato' ) . '</span>';
 			} elseif ( $open ) {
