@@ -68,6 +68,12 @@ final readonly class ActivityParticipantsService implements ActivityParticipants
         return $rosters;
     }
 
+    public function presentIds(string $from, string $to): array
+    {
+        return $this->ids($this->connection()->table('app.attendance')->where('present', true)
+            ->whereBetween('lesson_date', [$from, $to])->distinct()->orderBy('person_id')->pluck('person_id')->all());
+    }
+
     /**
      * @param  array<int|string, mixed>  $values
      * @return list<string>

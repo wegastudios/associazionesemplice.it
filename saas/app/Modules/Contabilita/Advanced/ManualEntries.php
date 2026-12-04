@@ -85,6 +85,34 @@ final readonly class ManualEntries
     }
 
     /**
+     * La quota di un socio ancora da incassare (F, decisione del titolare 4/12/2026): credito verso il socio contro il
+     * ricavo scelto, alla fine dell'anno. Non si storna l'anno dopo: la chiude l'incasso della tessera di quell'anno.
+     * Una sola per socio e anno (chiave della proposta «quota:<persona>»). DA FAR CONTROLLARE AI CONSULENTI.
+     *
+     * @throws LedgerError
+     */
+    public function addMemberReceivable(int $year, string $description, string $code, int $cents, string $personId, string $name): string
+    {
+        $names = $this->ledger->names();
+        if (! isset($names[$code]) || ChartRules::nature($code) !== ChartRules::REVENUE) {
+            throw new LedgerError('Scegli un conto di ricavo.');
+        }
+        if ($cents <= 0) {
+            throw new LedgerError('La quota di '.$name.' deve essere maggiore di zero.');
+        }
+        $proposal = MemberReceivables::PREFIX.$personId;
+        if ($this->connection()->table('app.gl_entries')->where('fiscal_year', $year)->where('proposal', $proposal)->whereNull('voided_at')->exists()) {
+            throw new LedgerError('La quota di '.$name.' è già tra i crediti dell\'anno.');
+        }
+        $lines = [];
+        foreach (EntryTemplates::lines('member_receivable', $code, $cents) as $l) {
+            $lines[] = $l + ['detail' => $l['code'] === $code ? '' : $name];
+        }
+
+        return $this->save($year, $this->ledger->fiscalYear($year)['ends_on'], $description, 'member_receivable', $lines, false, $proposal);
+    }
+
+    /**
      * Una scrittura libera: almeno due righe, ognuna o in dare o in avere, con dare e avere uguali.
      *
      * @param  list<array{code: string, debit: int, credit: int, detail: string}>  $lines

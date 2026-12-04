@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Advanced\DoubleEntry;
 use App\Modules\Contabilita\Advanced\DoubleEntryCsv;
 use App\Modules\Contabilita\Advanced\FinancialStatements;
 use App\Modules\Contabilita\Advanced\ManualEntries;
+use App\Modules\Contabilita\Advanced\MemberReceivables;
 use App\Modules\Contabilita\Advanced\StartBalances;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
@@ -37,6 +38,7 @@ final readonly class DoubleEntryController
         private AssetRegister $assets,
         private StartBalances $start,
         private FinancialStatements $statements,
+        private MemberReceivables $receivables,
     ) {}
 
     public function index(Request $request): Response
@@ -92,6 +94,14 @@ final readonly class DoubleEntryController
             'proposals' => $year === null ? [] : array_map(static fn (array $p): array => [
                 'key' => $p['key'], 'label' => $p['label'], 'name' => $p['name'], 'code' => $p['code'], 'amount' => Money::format($p['cents']), 'done' => $p['done'],
             ], $this->manual->proposals($year)),
+            // Quote dei soci ancora da incassare (F): elenco da scegliere e crediti già registrati, con lo stato.
+            'dues' => $year === null ? null : [
+                'label' => $this->receivables->label($year),
+                'code' => $this->duesCode(),
+                'candidates' => array_map(static fn (array $c): array => ['person_id' => $c['person_id'], 'name' => $c['name'], 'amount' => $c['cents'] > 0 ? Money::plain($c['cents']) : ''],
+                    $this->receivables->candidates($year)),
+                'rows' => array_map(static fn (array $r): array => ['name' => $r['name'], 'amount' => Money::format($r['cents']), 'paid' => $r['paid']], $this->receivables->rows($year)),
+            ],
             'assetKinds' => array_map(static fn (array $k): array => ['label' => $k['label'], 'rate' => self::percent($k['rate_bp'])], AssetRules::kinds()),
             'assets' => $year === null ? [] : array_map(static fn (array $a): array => [
                 'id' => $a['id'], 'name' => $a['name'], 'kind' => AssetRules::kind($a['kind'])['label'] ?? $a['kind'], 'acquired_on' => self::d($a['acquired_on']),
@@ -293,6 +303,27 @@ final readonly class DoubleEntryController
         return $this->attempt(fn () => $this->manual->void($entry), 'Scrittura annullata.');
     }
 
+    /** Quote dei soci ancora da incassare (F): registra i crediti scelti, una scrittura per socio. */
+    public function dues(Request $request, int $year): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'code' => ['required', 'string', 'max:24'],
+            'rows' => ['required', 'array', 'max:2000'],
+            'rows.*.person_id' => ['required', 'uuid'],
+            'rows.*.amount' => ['required', 'string', 'max:20'],
+        ]));
+        $chosen = [];
+        foreach (Input::rows($data, 'rows') as $r) {
+            $cents = Money::parse(is_string($r['amount'] ?? null) ? $r['amount'] : null);
+            if ($cents === null || ! is_string($r['person_id'] ?? null)) {
+                return back()->with('error', 'Importo non valido.');
+            }
+            $chosen[$r['person_id']] = $cents;
+        }
+
+        return $this->attempt(fn () => $this->receivables->book($year, Input::string($data, 'code'), $chosen), count($chosen) === 1 ? 'Registrata la quota da incassare.' : 'Registrate '.count($chosen).' quote da incassare.');
+    }
+
     /** Assestamento guidato: registra i risconti scelti. */
     public function adjust(Request $request, int $year): RedirectResponse
     {
@@ -412,6 +443,18 @@ final readonly class DoubleEntryController
         $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
         return ($names[(int) substr($month, 5, 2) - 1] ?? '').' '.substr($month, 0, 4);
+    }
+
+    /** Il conto di ricavo proposto per le quote da incassare: quello della categoria delle quote associative. */
+    private function duesCode(): string
+    {
+        foreach ($this->ledger->categories() as $c) {
+            if ($c['kind'] === 'membership' && $c['income']) {
+                return $c['code'];
+            }
+        }
+
+        return '';
     }
 
     private static function d(string $date): string
