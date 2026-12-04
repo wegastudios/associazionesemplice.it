@@ -3209,6 +3209,12 @@
   "(chiuso)" : "(closed)",
   "fondo sotto zero" : "fund below zero",
   "Il fondo non è sotto zero." : "The fund is not below zero.",
-  "Portato a zero: rimborsi o liberazioni oltre l'accantonato" : "Brought to zero: reimbursements or releases beyond the provision"
+  "Portato a zero: rimborsi o liberazioni oltre l'accantonato" : "Brought to zero: reimbursements or releases beyond the provision",
+  "Prima nota — tutti gli anni" : "Cash book — all years",
+  "Movimenti di" : "Transactions of",
+  "(anche quelli pagati per altri)" : "(including those paid for others)",
+  "mostra tutta la prima nota" : "show the whole cash book",
+  "Movimenti in prima nota" : "Cash book transactions",
+  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book"
  }
 }

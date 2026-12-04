@@ -781,10 +781,16 @@ final class PeoplePage {
 		if ( ! $rows ) {
 			return;
 		}
+		$ledger = LedgerPage::reachable();
 		echo '<div class="asem-card"><h2>Ultimi movimenti</h2><table class="widefat striped"><tbody>';
 		foreach ( $rows as $r ) {
-			echo wp_kses( '<tr><td>' . Ui::date( $r['tx_date'] ) . '</td><td>' . esc_html( $r['category_name'] . ( $r['activity_name'] ? ' · ' . $r['activity_name'] : '' ) ) . '</td><td>' . esc_html( Money::format( (int) $r['amount_cents'] ) ) . '</td></tr>', Html::allowed() );
+			$act = $r['activity_name'] ? ' · <a href="' . esc_url( Ui::url( 'asem-activity', array( 'id' => (int) $r['activity_id'] ) ) ) . '">' . esc_html( $r['activity_name'] ) . '</a>' : '';
+			echo wp_kses( '<tr><td>' . Ui::date( $r['tx_date'] ) . '</td><td>' . esc_html( $r['category_name'] ) . $act . '</td><td>' . esc_html( Money::format( (int) $r['amount_cents'] ) ) . '</td></tr>', Html::allowed() );
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table>';
+		if ( $ledger ) {
+			echo '<p><a href="' . esc_url( LedgerPage::url_for( array( 'person' => (int) $p['id'] ) ) ) . '">Tutti i suoi movimenti in prima nota</a></p>';
+		}
+		echo '</div>';
 	}
 }
