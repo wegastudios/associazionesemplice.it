@@ -584,6 +584,8 @@ final readonly class ActivitiesController
                     'balance_label' => Money::format($s['summary']['balance']),
                     'regular' => $s['summary']['regular'],
                     'unpaid' => array_map(static fn (array $m): string => $m['month'], $s['summary']['unpaid_months']),
+                    // Mesi non pagati ma coperti da quanto versato in più su altri mesi (regola del plugin 1.4.1): niente da incassare.
+                    'covered' => array_keys(array_filter($s['summary']['to_pay'], static fn (int $c): bool => $c === 0)),
                     'paid_months' => array_values(array_map(static fn (array $m): string => $m['month'], array_filter($s['summary']['months'], static fn (array $m): bool => in_array($m['state'], [PaymentCalc::PAID, PaymentCalc::ADVANCE], true)))),
                 ], $status),
                 'movements' => array_map(static fn (array $m): array => [

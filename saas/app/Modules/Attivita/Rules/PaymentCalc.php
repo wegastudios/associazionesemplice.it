@@ -10,7 +10,7 @@ use DateTimeImmutable;
  * Situazione dei pagamenti di una persona in un'attività, mese per mese (dal PaymentCalc del plugin).
  *
  * @phpstan-type Month array{month: string, due: int, paid: int, state: string, missing: int}
- * @phpstan-type Summary array{months: list<Month>, total_due: int, total_paid: int, balance: int, regular: bool, unpaid_months: list<Month>, upcoming: array{month: string, date: string, fee: int}|null}
+ * @phpstan-type Summary array{months: list<Month>, total_due: int, total_paid: int, balance: int, regular: bool, unpaid_months: list<Month>, to_pay: array<string, int>, upcoming: array{month: string, date: string, fee: int}|null}
  */
 final class PaymentCalc
 {
@@ -145,6 +145,15 @@ final class PaymentCalc
     {
         $due = (int) array_sum(array_column($months, 'due'));
         $paid = (int) array_sum(array_column($months, 'paid'));
+        $unpaid = array_values(array_filter($months, static fn (array $x): bool => in_array($x['state'], [self::UNPAID, self::PARTIAL], true)));
+        // Quanto chiedere per ogni mese non pagato (regola del plugin 1.4.1, «coperto dal credito»): mai più di quanto manca sul
+        // saldo del corso, a partire dal mese più vecchio. Un mese a 0 è coperto da quanto versato in più su altri mesi.
+        $left = max(0, $due - $paid);
+        $toPay = [];
+        foreach ($unpaid as $m) {
+            $toPay[$m['month']] = min($m['missing'], $left);
+            $left -= $toPay[$m['month']];
+        }
 
         return [
             'months' => $months,
@@ -152,7 +161,8 @@ final class PaymentCalc
             'total_paid' => $paid,
             'balance' => $paid - $due, // > 0 credito, < 0 da versare
             'regular' => $paid >= $due,
-            'unpaid_months' => array_values(array_filter($months, static fn (array $x): bool => in_array($x['state'], [self::UNPAID, self::PARTIAL], true))),
+            'unpaid_months' => $unpaid,
+            'to_pay' => $toPay,
             'upcoming' => $upcoming,
         ];
     }

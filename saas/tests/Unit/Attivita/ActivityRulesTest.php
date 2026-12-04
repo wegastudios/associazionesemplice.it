@@ -95,3 +95,20 @@ it('controlla i dati dell\'attività', function (): void {
         ->and(ActivityRules::validate(['instructor_person_id' => 'x'] + $ok, MemberType::Ordinary))->not->toBe([])
         ->and(ActivityRules::validate(['instructor_person_id' => 'x'] + $ok, MemberType::Volunteer))->toBe([]);
 });
+
+it('un mese non pagato è coperto dal credito se il saldo del corso è in pari, altrimenti si chiede solo quanto manca', function (): void {
+    $months = ['2026-01', '2026-02', '2026-03', '2026-04'];
+    // Gennaio pagato due volte: febbraio è coperto, marzo no.
+    $s = PaymentCalc::compute(3000, '2026-01', null, '2026-03', $months, ['2026-01' => 6000]);
+    expect(array_column($s['unpaid_months'], 'month'))->toBe(['2026-02', '2026-03'])
+        ->and($s['to_pay'])->toBe(['2026-02' => 3000, '2026-03' => 0])
+        ->and($s['regular'])->toBeFalse();
+
+    // Saldo in pari: nessun mese da chiedere.
+    $even = PaymentCalc::compute(3000, '2026-01', null, '2026-02', $months, ['2026-01' => 6000]);
+    expect($even['to_pay'])->toBe(['2026-02' => 0])->and($even['regular'])->toBeTrue();
+
+    // Senza versamenti in più, ogni mese chiede il suo.
+    $plain = PaymentCalc::compute(3000, '2026-01', null, '2026-02', $months, ['2026-01' => 1000]);
+    expect($plain['to_pay'])->toBe(['2026-01' => 2000, '2026-02' => 3000]);
+});

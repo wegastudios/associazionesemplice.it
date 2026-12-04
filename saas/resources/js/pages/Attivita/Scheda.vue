@@ -84,7 +84,7 @@ const pay = useForm({ person_id: '', account_id: props.accounts[0]?.id ?? '', da
 const startPay = (e) => {
     paying.value = e.person_id;
     pay.person_id = e.person_id;
-    pay.months = props.activity.monthly ? e.unpaid.slice(0, 1) : [];
+    pay.months = props.activity.monthly ? e.unpaid.filter((m) => !(e.covered ?? []).includes(m)).slice(0, 1) : [];
     pay.amount = '';
 };
 const submitPay = () => pay.transform((d) => ({ ...d, amount: d.amount || null, method: d.method || null }))
@@ -320,7 +320,7 @@ const label = 'space-y-1 text-sm';
                         </div>
                         <p v-if="activity.monthly && (e.unpaid.length || e.paid_months.length)" class="mt-1 text-xs text-muted">
                             <template v-if="e.paid_months.length">Pagati: {{ e.paid_months.map(monthLabel).join(', ') }}. </template>
-                            <template v-if="e.unpaid.length">Da pagare: {{ e.unpaid.map(monthLabel).join(', ') }}.</template>
+                            <template v-if="e.unpaid.length">Da pagare: {{ e.unpaid.map((m) => monthLabel(m) + ((e.covered ?? []).includes(m) ? ' (coperto dal credito)' : '')).join(', ') }}.</template>
                         </p>
                         <form v-if="paying === e.person_id" class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
                             <div v-if="activity.monthly" class="sm:col-span-4"><span class="font-semibold">Mesi</span>

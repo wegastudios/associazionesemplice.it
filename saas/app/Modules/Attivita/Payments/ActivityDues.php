@@ -65,10 +65,12 @@ final readonly class ActivityDues implements PayableDues
                         $payer = $e->monthPayer($m['month']);
                         // Il mese lo paga chi ha iscritto la persona: sta tra i suoi dovuti, non tra quelli di chi partecipa.
                         $mineToPay = $payer === null ? $own && $s['active'] : in_array($payer, $personIds, true);
-                        if ($m['missing'] > 0 && $mineToPay) {
+                        // Un mese coperto da quanto versato in più su altri mesi non si chiede (regola del plugin 1.4.1).
+                        $ask = $s['summary']['to_pay'][$m['month']] ?? $m['missing'];
+                        if ($ask > 0 && $mineToPay) {
                             $who = $payer === null ? $s['name'] : $s['name'].', '.$this->activities->otherMemberLabel($s['person_id']);
                             $out[] = ['key' => 'm:'.$a->id.':'.$s['person_id'].':'.$m['month'], 'person_id' => $payer ?? $s['person_id'], 'group' => 'Corsi',
-                                'label' => $a->name.' · '.ActivityService::monthLabel($m['month']).self::lessonsText($a, $e, $m['month'], $s['fee']).' · '.$who, 'amount_cents' => $m['missing'],
+                                'label' => $a->name.' · '.ActivityService::monthLabel($m['month']).self::lessonsText($a, $e, $m['month'], $s['fee']).' · '.$who, 'amount_cents' => $ask,
                                 'donation' => $this->activities->paysAsDonation($s['person_id'])];
                         }
                     }
