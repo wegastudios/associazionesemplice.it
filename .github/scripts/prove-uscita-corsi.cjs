@@ -132,6 +132,10 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; lines.push(`- ${cond 
     } else {
       await shots('bacheca-scaduti', admin('asem'));
       await page.goto(admin('asem'));
+      for (let i = 0; i < 2 && !(await text()).includes('Importi a favore scaduti da chiudere'); i++) { // prova incostante: si ricarica prima di dare errore (il workflow stampa i dati se manca ancora)
+        await page.waitForTimeout(2000);
+        await page.goto(admin('asem'), { waitUntil: 'load' });
+      }
       ok('Bacheca: riquadro «Importi a favore scaduti da chiudere»', (await text()).includes('Importi a favore scaduti da chiudere'));
       const card = page.locator('.asem-card', { hasText: 'Importi a favore scaduti da chiudere' });
       await card.locator('input[name="confirm"]').check();

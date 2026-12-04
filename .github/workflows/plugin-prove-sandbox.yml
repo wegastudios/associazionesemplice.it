@@ -146,7 +146,11 @@ jobs:
           rc=0
           node ../../.github/scripts/prove-uscita-corsi.cjs http://localhost:8888 1 ../../uscita || rc=1
           wpc option update asem_prova_oggi "$(node -e 'console.log(require(process.argv[1]).phase2)' "$PWD/../../uscita/dati.json")"
-          node ../../.github/scripts/prove-uscita-corsi.cjs http://localhost:8888 2 ../../uscita || rc=1
+          if ! node ../../.github/scripts/prove-uscita-corsi.cjs http://localhost:8888 2 ../../uscita; then
+            rc=1
+            # prova incostante (riquadro «Importi a favore scaduti» a volte assente): data in uso e importi a favore nel registro, per vedere la causa
+            wpc eval 'echo "oggi per il plugin: " . \AssociazioneSemplice\Db::today() . "\n"; foreach ( $GLOBALS["wpdb"]->get_results( "SELECT id, person_id, lesson_date, status, cents, refunded_cents, expired_cents FROM " . \AssociazioneSemplice\Db::t( "course_credits" ), ARRAY_A ) as $r ) { echo "importo a favore: " . implode( " ", $r ) . " · scade " . \AssociazioneSemplice\CourseCredits::expires_for( $r ) . "\n"; } echo "scaduti aperti per la Bacheca: " . count( \AssociazioneSemplice\CourseCredits::expired_open() ) . "\n";' || true
+          fi
           wpc eval 'unlink( WPMU_PLUGIN_DIR . "/asem-data-prova.php" ); delete_option( "asem_prova_oggi" );'
           node -e 'const f=process.argv[1]; const d=require(f); delete d.member; require("fs").writeFileSync(f, JSON.stringify(d))' "$PWD/../../uscita/dati.json" # l'accesso del socio di prova non va nell'artefatto
           cat ../../uscita/esito.md >> "$GITHUB_STEP_SUMMARY" || true
