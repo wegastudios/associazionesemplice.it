@@ -67,6 +67,22 @@ cancellazione:
 - Non si promette quindi «illeggibili subito»: si promette che le chiavi sono distrutte subito e che le copie scadono da
   sole entro 30 giorni.
 
+## 3 quater. Copia esterna su SFTP (decisione del titolare, 4/12/2026)
+
+Quando la copia esterna è attiva (Gestisci SaaS → Impostazioni → Copia esterna), ogni ora i dump cifrati vanno anche su
+un server SFTP **nell'Unione europea**. Sulla destinazione vale la **stessa scadenza del server**: 48 ore di dump orari,
+poi uno al giorno per 30 giorni; oltre i 30 giorni si cancellano (`saas:backup:external`). Restano valide le avvertenze
+del §3 bis. Due condizioni per poter dire ancora «entro 30 giorni»:
+
+- l'utente SFTP deve poter **cancellare** nella sua cartella (la prova del pannello scrive e cancella un file);
+- la destinazione **non deve tenere istantanee o un cestino** che allunghino la conservazione. Se li tiene, vanno spenti
+  oppure la frase ai clienti va cambiata, come per il cestino di OneDrive (§3 ter).
+
+Nella copia esterna ci sono **solo i database**. **I file delle associazioni** (allegati, scansioni, documenti caricati)
+**non sono in nessuna copia automatica**: la loro conservazione è a carico dell'associazione, che li scarica con
+«Copie di sicurezza» (decisione del titolare del 4/12/2026). Le **chiavi** restano fuori: stanno nella copia di
+recupero offline ([CHIAVE_REMOTA.md](CHIAVE_REMOTA.md)).
+
 ## 3 ter. Seconda copia dei dump (decisione del titolare, 24/11/2026)
 
 Dal momento in cui si attiva la seconda copia ([COPIA_ONEDRIVE.md](COPIA_ONEDRIVE.md)) i dump cifrati stanno anche sul PC

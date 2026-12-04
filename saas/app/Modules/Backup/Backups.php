@@ -104,9 +104,9 @@ final readonly class Backups
         return ['path' => $path, 'size' => $size, 'sha256' => $sha256, 'tables' => $tables, 'estimated' => $estimated];
     }
 
-    public function latest(string $name): ?string
+    public function latest(string $name, ?Filesystem $disk = null): ?string
     {
-        $files = $this->dumps($name);
+        $files = $this->dumps($name, $disk);
 
         return $files === [] ? null : array_key_last($files);
     }
@@ -118,14 +118,17 @@ final readonly class Backups
      * Prima di toccare il database di prova controlla che non sia uno di quelli veri e, per i dump nel formato nuovo,
      * che database, ora e ambiente scritti nel dato autenticato corrispondano a ciò che ci si aspetta.
      *
+     * Con $disk legge da un altro disco con la stessa struttura (la copia esterna, 4/12/2026).
+     *
      * @return array{path: string, tables: int, rows: int, seconds: float, legacy: bool}
      */
-    public function restoreTest(string $name, ?string $path = null): array
+    public function restoreTest(string $name, ?string $path = null, ?Filesystem $disk = null): array
     {
         $started = microtime(true);
+        $disk ??= $this->disk;
         $this->assertRestoreTargetIsSeparate($name);
-        $path ??= $this->latest($name) ?? throw new RuntimeException("Nessun backup di {$name}.");
-        $manifest = json_decode((string) $this->disk->get($path.'.json'), true, 8, JSON_THROW_ON_ERROR);
+        $path ??= $this->latest($name, $disk) ?? throw new RuntimeException("Nessun backup di {$name}.");
+        $manifest = json_decode((string) $disk->get($path.'.json'), true, 8, JSON_THROW_ON_ERROR);
         if (! is_array($manifest) || ! is_array($manifest['tables'] ?? null) || ! is_string($manifest['sha256'] ?? null)) {
             throw new RuntimeException('Descrizione del backup mancante.');
         }
@@ -133,7 +136,7 @@ final readonly class Backups
         $encrypted = $this->temp();
         $plain = $this->temp();
         try {
-            $in = $this->disk->readStream($path) ?? throw new RuntimeException('Backup non leggibile.');
+            $in = $disk->readStream($path) ?? throw new RuntimeException('Backup non leggibile.');
             $out = fopen($encrypted, 'wb') ?: throw new RuntimeException('File temporaneo non scrivibile.');
             stream_copy_to_stream($in, $out);
             fclose($out);

@@ -86,6 +86,14 @@ Con un solo ambiente, la **prova di ripristino** (che non gira dove sta la produ
 chiave privata dei backup) si fa a mano dal computer di chi gestisce, con la coppia di chiavi dei backup in un `.env`
 locale e il database di prova locale: `php artisan saas:backup:restore-test`.
 
+**Copia esterna (4/12/2026).** Quando è attiva (Gestisci SaaS → Impostazioni → Copia esterna, più `SAAS_BACKUP_EXTERNAL`
+acceso sul server), ogni ora `saas:backup:external` manda i dump cifrati a un server SFTP nell'UE e là li cancella oltre i
+30 giorni. La prova di ripristino **dalla copia esterna** si fa dallo stesso computer: nel `.env` locale
+`SAAS_BACKUP_EXTERNAL_SFTP_HOST`, `_PORT`, `_USERNAME`, `_KEY_PATH`, `_FINGERPRINT`, `_ROOT` (una chiave di sola lettura,
+se il servizio lo permette), poi
+`php artisan saas:backup:restore-test --esterna --file=production/shared/AAAA/MM/shared-AAAAMMGGTHHMMSSZ.dump.enc`.
+Almeno una volta dopo l'attivazione, poi a ogni cambio di destinazione.
+
 **Ogni ambiente si rilascia solo dal ramo `main`**: il workflow rifiuta ogni altro ramo (il passo «Rilascio» non parte).
 Il pacchetto e lo script `remote.sh` che girano sul server vengono dal ramo scelto, quindi un ramo qualunque non deve
 poter arrivare al server nemmeno per prova.
