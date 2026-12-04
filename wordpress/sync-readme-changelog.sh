@@ -19,9 +19,18 @@ tr -d '\r' < "$log" | awk '
 	v != "" && /^- / { sub(/^- /, ""); print "* " $0; next }
 	v != "" && NF { print }
 ' > "$new"
-# Il readme del gratuito è quello di WordPress.org, in inglese: le due righe fisse si scrivono in inglese (scelta del titolare, 4/12/2026, per la 1.4.0).
+# Il readme del gratuito è quello di WordPress.org, in inglese (scelta del titolare, 4/12/2026): le voci si traducono con changelog-en.tsv
+# (italiano<TAB>inglese) e il link finale si scrive in inglese. Una voce senza traduzione ferma lo script: va aggiunta al file.
 if [ "$1" = "free" ]; then
-	sed -i -e 's/^\* Prima versione\.$/* First release./' -e 's/^Changelog di tutte le versioni: /Changelog of all versions: /' "$new"
+	tmpen="$(mktemp)"
+	tr -d '\r' < changelog-en.tsv | awk -F'\t' -v out="$tmpen" '
+		FNR == NR { if ($0 !~ /^#/ && NF == 2) en[$1] = $2; next }
+		/^\* / { it = substr($0, 3); if (!(it in en)) { print "Manca la traduzione inglese in changelog-en.tsv: " it > "/dev/stderr"; bad = 1 } else { $0 = "* " en[it] } }
+		/^Changelog di tutte le versioni: / { sub(/^Changelog di tutte le versioni: /, "Changelog of all versions: ") }
+		{ print > out }
+		END { exit bad }
+	' - "$new"
+	mv "$tmpen" "$new"
 fi
 # 2) il readme: tutto fino a «== Changelog ==», poi le voci nuove, poi le vecchie che il log non ha
 tr -d '\r' < "$readme" | awk -v newfile="$new" '
