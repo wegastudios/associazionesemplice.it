@@ -3204,7 +3204,6 @@
   "quanto resta nel fondo per il rimborso del referente (oggi {cents}) si libera e torna all'associazione; le quote degli incassi che si annullano smettono di contare da sole" : "what is left in the coordinator's reimbursement fund (today {cents}) is released and goes back to the association; the shares of the receipts being voided stop counting on their own",
   "Rimborsi pagati oltre l'accantonato (fondi)" : "Reimbursements paid beyond the provision (funds)",
   "Fondi sotto zero" : "Funds below zero",
-  "Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell'anno del pagamento («Rimborsi pagati oltre l'accantonato»). Con «Porta a zero» la differenza diventa invece un accantonamento della data che scegli e il fondo torna a zero." : "More was reimbursed or released than is still set aside, usually because a receipt was voided after the reimbursement. In the financial statement the excess already counts as an expense of the payment year («Reimbursements paid beyond the provision»). With «Bring to zero» the difference becomes a provision on the date you choose instead, and the fund goes back to zero.",
   "Porta a zero" : "Bring to zero",
   "(chiuso)" : "(closed)",
   "fondo sotto zero" : "fund below zero",
@@ -3221,6 +3220,9 @@
   "(anche quelli pagati per altri)" : "(including those paid for others)",
   "mostra tutta la prima nota" : "show the whole cash book",
   "Movimenti in prima nota" : "Cash book transactions",
-  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book"
+  "Tutti i suoi movimenti in prima nota" : "All their transactions in the cash book",
+  "Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell'anno della quota venuta meno, cioè dell'anno in cui il referente ha lavorato («Rimborsi pagati oltre l'accantonato»). Con «Porta a zero» la differenza diventa un accantonamento di quelle stesse date e il fondo torna a zero: l'anno della spesa non cambia. Se quell'anno è chiuso, va nel primo anno aperto come rettifica di anni precedenti." : "More was reimbursed or released than is still set aside, usually because a receipt was voided after the reimbursement. In the financial statement the excess already counts as an expense of the year of the share that was lost, that is the year the coordinator worked («Reimbursements paid beyond the provision»). With «Bring to zero» the difference becomes a provision on those same dates and the fund goes back to zero: the year of the expense does not change. If that year is closed, it goes into the first open year as a prior-year adjustment.",
+  "Rettifiche di anni precedenti (anno {anno})" : "Prior-year adjustments (year {anno})",
+  "Fondo portato a zero: {importo} contati come accantonamento alle date delle quote venute meno." : "Fund brought to zero: {importo} counted as a provision on the dates of the shares that were lost."
  }
 }

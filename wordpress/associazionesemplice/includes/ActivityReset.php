@@ -421,7 +421,7 @@ final class ActivityReset {
 		$cents = (int) $f['balance'];
 		if ( $cents > 0 && null === $f['closed_at'] ) {
 			try {
-				$funds->release( $fund_id, $cents, Db::today(), mb_substr( 'Liberato: evento eliminato (' . $name . ')', 0, 255 ) );
+				$cents = $funds->release_rest_at_competence( $fund_id, mb_substr( 'Liberato: evento eliminato (' . $name . ')', 0, 255 ) ); // all'anno degli accantonamenti che restano (gestione per competenza, 4/12/2026)
 			} catch ( \InvalidArgumentException $e ) {
 				return 0;
 			}

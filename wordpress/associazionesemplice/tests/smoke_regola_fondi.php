@@ -3,8 +3,10 @@
  * Fondi, regola del titolare (3/12/2026):
  *  1A rimborso annullato in prima nota → il fondo si riapre (anche i casi passati, una volta sola);
  *  2A evento eliminato → gli accantonamenti restano, il residuo si libera, il fondo si chiude a zero;
- *  2B rimborso pagato oltre l'accantonato → la parte in più è un'uscita dell'anno del pagamento; «Porta a zero» a mano;
+ *  2B rimborso pagato oltre l'accantonato → la parte in più è un'uscita dell'anno della quota venuta meno; «Porta a zero» a mano;
  *  un fondo sotto zero non aumenta la disponibilità reale.
+ * Gestione per competenza (4/12/2026): eccedenza, «Porta a zero» e residuo liberato vanno all'anno degli accantonamenti; se quell'anno
+ * è chiuso, nel primo anno aperto come «Rettifiche di anni precedenti».
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -76,7 +78,7 @@ $rf_res2  = (int) Plugin::reports()->period_result( $rf_today, $rf_today );
 \AssociazioneSemplice\ActivityReset::delete( $rf_ev2, 'void' );
 $rf_ex    = $rf_funds->payout_excess();
 asem_ok( -250 === (int) $rf_get( $rf_fe2 )['balance'] && isset( $rf_ex[ $rf_pay2 ] ) && 250 === $rf_ex[ $rf_pay2 ]['cents'], '2B: incasso annullato dopo il rimborso, il fondo è a −250 e il rimborso pagato oltre l\'accantonato vale 250' );
-asem_ok( $rf_funds->payout_excess_in( $rf_today, $rf_today ) >= 250, '2B: la parte in più è un\'uscita del periodo del pagamento' );
+asem_ok( $rf_funds->payout_excess_in( $rf_today, $rf_today ) >= 250, '2B: la parte in più è un\'uscita del periodo della quota venuta meno (qui lo stesso giorno)' );
 $rf_neg = 0;
 foreach ( $rf_funds->all( true ) as $rf_x ) {
 	$rf_neg += min( 0, (int) $rf_x['balance'] );
@@ -100,6 +102,56 @@ if ( class_exists( '\AssociazioneSemplice\Discrepancies' ) ) {
 }
 
 // «Porta a zero» a mano
-asem_ok( 250 === $rf_funds->bring_to_zero( $rf_fe2, $rf_today ) && 0 === (int) $rf_get( $rf_fe2 )['balance'] && ! isset( $rf_funds->payout_excess()[ $rf_pay2 ] ), '«Porta a zero»: registra la differenza come accantonamento di oggi e il rimborso non è più oltre l\'accantonato' );
-asem_ok( null !== asem_throws( function () use ( $rf_funds, $rf_fe2, $rf_today ) { $rf_funds->bring_to_zero( $rf_fe2, $rf_today ); } ), '«Porta a zero»: su un fondo non sotto zero non si fa' );
+asem_ok( 250 === $rf_funds->bring_to_zero( $rf_fe2 ) && 0 === (int) $rf_get( $rf_fe2 )['balance'] && ! isset( $rf_funds->payout_excess()[ $rf_pay2 ] ), '«Porta a zero»: registra la differenza come accantonamento alla data della quota venuta meno e il rimborso non è più oltre l\'accantonato' );
+asem_ok( null !== asem_throws( function () use ( $rf_funds, $rf_fe2 ) { $rf_funds->bring_to_zero( $rf_fe2 ); } ), '«Porta a zero»: su un fondo non sotto zero non si fa' );
 asem_ok( (int) Plugin::reports()->period_result( $rf_today, $rf_today ) === $rf_res2 - 1000 + 0, 'rendiconto: dopo l\'incasso annullato e «Porta a zero» il risultato scende solo dell\'incasso annullato (il rimborso resta contato una volta)' );
+
+// Competenza (4/12/2026): la parte in più va alla data della quota venuta meno, non a quella del pagamento
+$rf_dv = \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::current() )[0]; // primo giorno dell'anno fiscale in corso (aperto)
+$rf_fx = $rf_funds->create( 'Fondo regola competenza', 100, $rf_vol, $rf_today );
+Db::db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $rf_fx, 'kind' => 'share', 'cents' => 200, 'coins' => 0, 'tx_id' => $rf_tx1, 'entry_date' => $rf_dv, 'note' => 'Quota di un incasso poi annullato', 'created_at' => Db::now() ) ); // $rf_tx1 è un movimento annullato
+Db::db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $rf_fx, 'kind' => 'payout', 'cents' => 300, 'coins' => 0, 'tx_id' => $rf_tx1b, 'entry_date' => $rf_today, 'note' => 'Rimborso pagato', 'created_at' => Db::now() ) );
+$rf_xx = $rf_funds->payout_excess()[ $rf_tx1b ] ?? array( 'cents' => 0, 'pieces' => array() );
+asem_ok( 200 === $rf_xx['cents'] && 1 === count( $rf_xx['pieces'] ) && $rf_dv === $rf_xx['pieces'][0]['date'], 'competenza: i 200 pagati oltre l\'accantonato prendono la data della quota annullata, non quella del pagamento' );
+if ( $rf_dv !== $rf_today ) {
+	$rf_l = $rf_funds->payout_excess_lines( $rf_dv, $rf_dv );
+	asem_ok( 200 === $rf_l['current'] && ! $rf_l['rettifiche'], 'competenza: la parte in più conta nel giorno (e nell\'anno) della quota venuta meno' );
+}
+$rf_funds->bring_to_zero( $rf_fx );
+$rf_bz = Db::db()->get_row( Db::db()->prepare( 'SELECT entry_date, cents FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'share' AND note LIKE %s", $rf_fx, 'Portato a zero%' ), ARRAY_A );
+asem_ok( $rf_bz && $rf_dv === $rf_bz['entry_date'] && 200 === (int) $rf_bz['cents'] && 0 === (int) $rf_get( $rf_fx )['balance'], '«Porta a zero»: l\'accantonamento va alla data della quota venuta meno (pulizia, l\'anno non cambia)' );
+
+// Residuo liberato alla data degli accantonamenti che restano
+$rf_fy = $rf_funds->create( 'Fondo regola residuo', 150, $rf_vol, $rf_dv );
+asem_ok( 150 === $rf_funds->release_rest_at_competence( $rf_fy, 'Prova residuo' ) && 0 === (int) $rf_get( $rf_fy )['balance'] && $rf_dv === (string) Db::db()->get_var( Db::db()->prepare( 'SELECT entry_date FROM ' . Db::t( 'fund_entries' ) . " WHERE fund_id = %d AND kind = 'release'", $rf_fy ) ), 'residuo: si libera alla data dell\'accantonamento, non a oggi' );
+
+// Anno chiuso: rettifica nel primo anno aperto, con l'anno di competenza
+$rf_made = ! \AssociazioneSemplice\FiscalYears::get( 2018 );
+if ( $rf_made ) {
+	\AssociazioneSemplice\FiscalYears::create( 2018 );
+}
+$rf_st = (string) \AssociazioneSemplice\FiscalYears::get( 2018 )['status'];
+Db::db()->update( Db::t( 'fiscal_years' ), array( 'status' => 'closed' ), array( 'year' => 2018 ) );
+$rf_cd = \AssociazioneSemplice\FundService::competence_date( \AssociazioneSemplice\FiscalYears::range( 2018 )[0] );
+asem_ok( 2018 === $rf_cd['year'] && $rf_cd['date'] > \AssociazioneSemplice\FiscalYears::range( 2018 )[1] && ! \AssociazioneSemplice\YearLock::is_closed_date( $rf_cd['date'] ), 'anno chiuso: l\'importo va al primo giorno del primo anno aperto dopo, come rettifica dell\'anno chiuso' );
+$rf_co = \AssociazioneSemplice\FundService::competence_date( $rf_today );
+asem_ok( $rf_today === $rf_co['date'] && null === $rf_co['year'], 'anno aperto: l\'importo resta alla sua data' );
+if ( $rf_made ) {
+	Db::db()->delete( Db::t( 'fiscal_years' ), array( 'year' => 2018 ) );
+} else {
+	Db::db()->update( Db::t( 'fiscal_years' ), array( 'status' => $rf_st ), array( 'year' => 2018 ) );
+}
+
+// Rettifiche registrate: il rendiconto le mostra a parte, con l'anno
+$rf_fz = $rf_funds->create( 'Fondo regola rettifica', 0, $rf_vol, $rf_today );
+Db::db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $rf_fz, 'kind' => 'share', 'cents' => 70, 'coins' => 0, 'entry_date' => $rf_today, 'note' => \AssociazioneSemplice\FundService::RETTIFICA . '2018): prova', 'created_at' => Db::now() ) );
+$rf_rt = $rf_funds->stored_rettifiche_in( $rf_today, $rf_today );
+$rf_rp = Plugin::reports()->period( $rf_today, $rf_today );
+asem_ok( 70 === ( $rf_rt[2018] ?? 0 ) && in_array( \AssociazioneSemplice\Texts::t( 'Rettifiche di anni precedenti (anno {anno})', array( 'anno' => \AssociazioneSemplice\FiscalYears::label( 2018 ) ) ), array_column( $rf_rp['expenses'], 'name' ), true ), 'rettifica: nel rendiconto una riga «Rettifiche di anni precedenti (anno 2018)»' );
+asem_ok( (int) $rf_rp['result'] === Plugin::reports()->period_result( $rf_today, $rf_today ), 'rettifica: il risultato del rendiconto e quello veloce coincidono' );
+
+// pulizia: i fondi di prova non restano
+foreach ( array( $rf_fx, $rf_fy, $rf_fz ) as $rf_id ) {
+	Db::db()->delete( Db::t( 'fund_entries' ), array( 'fund_id' => $rf_id ) );
+	Db::db()->delete( Db::t( 'funds' ), array( 'id' => $rf_id ) );
+}
