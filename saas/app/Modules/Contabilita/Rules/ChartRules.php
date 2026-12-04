@@ -36,6 +36,9 @@ final class ChartRules
 
     public const FUNDS = 'SP.FR.3';
 
+    /** Crediti verso associati: le quote dei soci ancora da incassare (F). */
+    public const MEMBER_RECEIVABLE = 'SP.C.II.2';
+
     public const ACCRUALS = 'RG.A.C6';
 
     public const OPENING = 'SP.PN.III.1';

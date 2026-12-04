@@ -34,4 +34,12 @@ interface ActivityParticipants
      * @return list<array{id: string, name: string, kind: string, social_year: string, enrolled: list<string>, count: int}>
      */
     public function rosters(?string $date = null): array;
+
+    /**
+     * Chi è stato segnato presente ad almeno una lezione tra le due date (incluse), per le quote dei soci ancora da
+     * incassare (partita doppia). Solo identificativi; nomi e quote da Soci.
+     *
+     * @return list<string>
+     */
+    public function presentIds(string $from, string $to): array;
 }

@@ -324,6 +324,8 @@ final readonly class DoubleEntry
         }
         $assetTx = $this->assets->txAccounts();
         $payoutExcess = app(FundService::class)->payoutExcess();
+        // Quote dei soci ancora da incassare (F): l'incasso della tessera chiude il credito invece di andare a ricavo.
+        $duesPaid = app(MemberReceivables::class)->settlements();
         $open = $this->opening($fy);
         $entries = $open['lines'] === [] ? [] : [$open];
         $transfers = [];
@@ -368,7 +370,13 @@ final readonly class DoubleEntry
             $lines = [];
             if ($income) {
                 $lines[] = ['code' => $fin, 'debit' => $gross, 'credit' => 0, 'detail' => $account];
-                $lines[] = ['code' => $code, 'debit' => 0, 'credit' => $net, 'detail' => ''];
+                $toCredit = min($net, $duesPaid[$s('id')] ?? 0);
+                if ($toCredit > 0) {
+                    $lines[] = ['code' => ChartRules::MEMBER_RECEIVABLE, 'debit' => 0, 'credit' => $toCredit, 'detail' => 'Quota già tra i crediti'];
+                }
+                if ($net - $toCredit > 0) {
+                    $lines[] = ['code' => $code, 'debit' => 0, 'credit' => $net - $toCredit, 'detail' => ''];
+                }
                 if ($vat !== 0) {
                     $lines[] = ['code' => ChartRules::VAT_DEBT, 'debit' => 0, 'credit' => $vat, 'detail' => 'IVA'];
                 }
