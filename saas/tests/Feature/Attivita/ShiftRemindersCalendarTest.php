@@ -18,7 +18,6 @@ use App\Modules\Core\Contracts\FeatureSetting;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
