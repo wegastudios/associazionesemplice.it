@@ -6,14 +6,14 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean,
 });
 
 const a = props.activity ?? {};
 const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
-    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [],
+    fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })),
     starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
@@ -27,12 +27,18 @@ const saveMoving = () => { form.move_conflicts = true; save(); form.move_conflic
 const canBlock = computed(() => form.kind === 'recurring' && form.resource !== '' && form.resource !== 'none' && !form.occupy_on_booking);
 const resourceBlocks = computed(() => props.blocks[form.resource] ?? []);
 const pickBlock = () => { form.block_name = resourceBlocks.value.find((b) => b.key === form.block_with)?.label ?? ''; };
-const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null });
+const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined });
 const save = () => (props.activity
     ? form.transform(clean).put(`/gestionale/attivita/${props.activity.id}`, { preserveScroll: true })
     : form.transform(clean).post('/gestionale/attivita'));
 const days = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
 const isCourse = computed(() => form.kind === 'course');
+// Orario settimanale (funzione «Orari e turni»): una o più fasce per ogni giorno delle lezioni.
+const dayNames = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+const checkedDays = computed(() => [...form.weekdays].sort((x, y) => x - y));
+const rowsOf = (day) => form.schedule.filter((r) => r.day === day);
+const addRow = (day) => { form.schedule.push({ day, start: '', end: '', from: null, until: null }); };
+const removeRow = (row) => { form.schedule.splice(form.schedule.indexOf(row), 1); };
 const isBookable = computed(() => form.kind === 'recurring');
 
 const dates = useForm({ from: today, to: '', weekly: false, start: '', end: '', end_date: '', confirm_long: false, location: a.location ?? '', capacity: '' });
@@ -143,6 +149,23 @@ const label = 'space-y-1 text-sm';
                     <span class="font-semibold">Giorni delle lezioni</span>
                     <div class="flex flex-wrap gap-3 pt-1"><label v-for="(d, i) in days" :key="d" class="flex items-center gap-1"><input v-model="form.weekdays" type="checkbox" :value="i + 1" /> {{ d }}</label></div>
                     <span class="text-muted">La mensilità di un mese è dovuta dalla sua prima lezione.</span>
+                </div>
+                <div v-if="isCourse && shifts" :class="[label, 'sm:col-span-2']">
+                    <span class="font-semibold">Orario delle lezioni</span>
+                    <span v-if="!checkedDays.length" class="text-muted">Scegli prima i giorni delle lezioni.</span>
+                    <div v-for="day in checkedDays" :key="day" class="flex flex-wrap items-center gap-2 pt-1">
+                        <span class="w-24">{{ dayNames[day - 1] }}</span>
+                        <span v-for="(row, i) in rowsOf(day)" :key="i" class="flex items-center gap-1">
+                            <input v-model="row.start" type="time" :class="field" :aria-label="`Inizio ${dayNames[day - 1]}`" />
+                            <span>–</span>
+                            <input v-model="row.end" type="time" :class="field" :aria-label="`Fine ${dayNames[day - 1]}`" />
+                            <span v-if="row.from || row.until" class="text-muted">{{ row.from ? `dal ${row.from.split('-').reverse().join('/')}` : '' }} {{ row.until ? `al ${row.until.split('-').reverse().join('/')}` : '' }}</span>
+                            <button type="button" class="text-muted underline" @click="removeRow(row)">togli</button>
+                        </span>
+                        <button type="button" class="underline" @click="addRow(day)">{{ rowsOf(day).length ? '+ altra fascia' : '+ orario' }}</button>
+                    </div>
+                    <span v-if="form.errors.schedule" class="text-danger">{{ form.errors.schedule }}</span>
+                    <span v-else-if="a.schedule_label" class="text-muted">Ora: {{ a.schedule_label }}.</span>
                 </div>
                 <label :class="label"><span class="font-semibold">Luogo</span><input v-model="form.location" :class="field" maxlength="190" /></label>
                 <div :class="[label, 'sm:col-span-2']">
