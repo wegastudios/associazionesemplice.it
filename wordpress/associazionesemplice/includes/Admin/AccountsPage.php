@@ -77,6 +77,20 @@ final class AccountsPage {
 		echo '</tbody></table></details>';
 	}
 
+	/** @var array|null fondi per anno fiscale, letti una volta per pagina */
+	private static $annual = null;
+
+	/** Il fondo nell'anno fiscale in corso (saldo dall'anno prima, accantonato, uscito), oppure null. */
+	private static function fund_year( int $fund_id ): ?array {
+		if ( ! method_exists( Plugin::funds(), 'annual' ) ) {
+			return null;
+		}
+		if ( null === self::$annual ) {
+			self::$annual = Plugin::funds()->annual()['per_fund'];
+		}
+		return self::$annual[ $fund_id ][ \AssociazioneSemplice\FiscalYears::current() ] ?? null;
+	}
+
 	private static function fund_card( array $f, string $back, string $today ): void {
 		$accounts = array();
 		foreach ( Plugin::ledger()->accounts() as $a ) {
@@ -85,6 +99,10 @@ final class AccountsPage {
 		$coins = (int) ( $f['coins'] ?? 0 );
 		$coin  = \AssociazioneSemplice\CoinName::class;
 		echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . '</h2><p class="asem-big">' . Ui::money( $f['balance'] ) . ( $coins ? ' <span class="description">· ' . esc_html( $coin::n( $coins ) ) . '</span>' : '' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		$yr = self::fund_year( (int) $f['id'] );
+		if ( $yr && 0 !== $yr['opening'] ) { // il fondo vive nel suo anno fiscale: si vede il saldo arrivato dall'anno prima (regola del titolare, 4/12/2026)
+			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Saldo dall\'anno prima {saldo}, accantonato nell\'anno {acc}, rimborsato o liberato nell\'anno {out}.', array( 'saldo' => \AssociazioneSemplice\Money::format( $yr['opening'] ), 'acc' => \AssociazioneSemplice\Money::format( $yr['accrued'] ), 'out' => \AssociazioneSemplice\Money::format( $yr['out'] ) ) ) ) . '</p>';
+		}
 		if ( $coins ) {
 			echo '<p class="description">' . esc_html( 'Quota dei mesi di corso pagati in ' . $coin::plural() . ': non è denaro e non entra nei saldi dei conti né nel rendiconto. Convertila in euro per liquidarla, oppure accreditala al volontario socio.' ) . '</p>';
 			echo '<details><summary>' . esc_html( 'Converti ' . $coin::plural() . ' in euro' ) . '</summary><p class="description">Scrivi quanto vale in euro la quota da convertire: entra nel fondo e si liquida come sempre. Restano scritti i due movimenti.</p>';
@@ -121,7 +139,7 @@ final class AccountsPage {
 	}
 
 	/** Fondi sotto zero, aperti o chiusi: rimborsi o liberazioni oltre l'accantonato (per esempio dopo l'annullo di un incasso). «Porta a zero» lo sistema a mano. */
-	private static function funds_below_zero( string $back, string $today ): void {
+	private static function funds_below_zero( string $back ): void {
 		if ( ! method_exists( Plugin::funds(), 'bring_to_zero' ) ) {
 			return;
 		}
@@ -134,12 +152,12 @@ final class AccountsPage {
 		if ( ! $neg ) {
 			return;
 		}
-		echo '<h2>Fondi sotto zero</h2><p class="description">Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell\'anno del pagamento («Rimborsi pagati oltre l\'accantonato»). Con «Porta a zero» la differenza diventa invece un accantonamento della data che scegli e il fondo torna a zero.</p><div class="asem-grid">';
+		echo '<h2>Fondi sotto zero</h2><p class="description">Si è rimborsato o liberato più di quanto resta accantonato, di solito perché dopo il rimborso è stato annullato un incasso. Nel rendiconto la parte in più conta già come uscita dell\'anno della quota venuta meno, cioè dell\'anno in cui il referente ha lavorato («Rimborsi pagati oltre l\'accantonato»). Con «Porta a zero» la differenza diventa un accantonamento di quelle stesse date e il fondo torna a zero: l\'anno della spesa non cambia. Se quell\'anno è chiuso, va nel primo anno aperto come rettifica di anni precedenti.</p><div class="asem-grid">';
 		foreach ( $neg as $f ) {
 			echo '<div class="asem-card"><h2>' . esc_html( $f['name'] ) . ( null !== $f['closed_at'] ? ' <span class="description">(chiuso)</span>' : '' ) . '</h2><p class="asem-big">' . Ui::money( (int) $f['balance'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			self::fund_entries( $f );
 			Ui::form_open( 'asem_fund_bring_to_zero', $back );
-			echo Ui::hidden( 'id', $f['id'] ) . '<p>Data <input type="date" name="date" value="' . esc_attr( $today ) . '" required> <button class="button" onclick="return confirm(\'Contare la differenza come accantonamento e portare il fondo a zero?\')">Porta a zero</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo Ui::hidden( 'id', $f['id'] ) . '<p><button class="button" onclick="return confirm(\'Contare la differenza come accantonamento e portare il fondo a zero?\')">Porta a zero</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			Ui::form_close();
 			echo '</div>';
 		}
@@ -182,7 +200,7 @@ final class AccountsPage {
 			echo '<p>Nessun fondo aperto. Si creano da soli quando incassi un corso o un evento con una parte per il rimborso (si imposta nella scheda dell\'attività), oppure a mano con "Nuovo fondo" qui sotto.</p>';
 		}
 
-		self::funds_below_zero( $back, $today );
+		self::funds_below_zero( $back );
 		ReportsPage::funds_by_year();
 		WatchPage::funds_lists(); // spese documentate non rimborsate e fondi non documentati (Pro Fiscale)
 

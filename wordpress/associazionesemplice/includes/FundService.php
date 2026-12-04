@@ -313,6 +313,49 @@ class FundService {
 		return array( 'per_fund' => $per, 'totals' => FundYears::totals( $per ) );
 	}
 
+	/**
+	 * Fondi per anno fiscale (regola del titolare, 4/12/2026): ogni fondo vive nel suo anno fiscale. Comincia con il «saldo dall'anno prima»,
+	 * che non è in prima nota e non è una spesa del nuovo anno (l'accantonamento è già contato nell'anno in cui si è fatto); a fine anno il
+	 * saldo passa da solo all'anno dopo. Un reincasso o una nuova spesa veri si registrano come movimenti normali.
+	 *
+	 * @return array ['per_fund' => [fund_id => [anno => [opening, accrued, out, closing]]], 'totals' => [anno => [...]]] (centesimi)
+	 */
+	public function annual(): array {
+		$by    = array();
+		$first = null;
+		foreach ( $this->year_entries() as $r ) {
+			$y   = (int) $r['year'];
+			$fid = (int) $r['fund_id'];
+			$k   = 'share' === $r['kind'] ? 'accrued' : 'out';
+			$by[ $fid ][ $y ][ $k ] = ( $by[ $fid ][ $y ][ $k ] ?? 0 ) + (int) $r['cents'];
+			$first = null === $first ? $y : min( $first, $y );
+		}
+		$per = array();
+		$tot = array();
+		if ( null === $first ) {
+			return array( 'per_fund' => $per, 'totals' => $tot );
+		}
+		$last = max( FiscalYears::current(), max( array_map( 'max', array_map( 'array_keys', $by ) ) ) );
+		foreach ( $by as $fid => $years ) {
+			$bal = 0;
+			for ( $y = min( array_keys( $years ) ); $y <= $last; $y++ ) {
+				$acc = (int) ( $years[ $y ]['accrued'] ?? 0 );
+				$out = (int) ( $years[ $y ]['out'] ?? 0 );
+				if ( 0 === $bal && 0 === $acc && 0 === $out ) {
+					continue; // un fondo a zero senza movimenti non compare in quell'anno
+				}
+				$row               = array( 'opening' => $bal, 'accrued' => $acc, 'out' => $out, 'closing' => $bal + $acc - $out );
+				$per[ $fid ][ $y ] = $row;
+				foreach ( $row as $k => $c ) {
+					$tot[ $y ][ $k ] = ( $tot[ $y ][ $k ] ?? 0 ) + $c;
+				}
+				$bal = $row['closing'];
+			}
+		}
+		ksort( $tot );
+		return array( 'per_fund' => $per, 'totals' => $tot );
+	}
+
 	/** Quanto resta da rimborsare degli accantonamenti fatti fino a quell'anno solare (compreso): se è più di zero, quell'anno non si chiude. */
 	public function unsettled_until_year( int $year ): int {
 		$sum = 0;
@@ -410,71 +453,239 @@ class FundService {
 		update_option( self::REOPEN_DONE, 1, false );
 	}
 
+	/** Inizio della nota dei movimenti di fondo registrati in un anno aperto per conto di un anno chiuso: il rendiconto li mostra a parte. */
+	const RETTIFICA = 'Rettifica di anni precedenti (anno ';
+
 	/**
-	 * Rimborsi pagati oltre gli accantonamenti ancora validi (per esempio perché poi sono stati annullati gli incassi): la parte in più è
-	 * un'uscita dell'anno in cui il rimborso è stato pagato, così un pagamento vero non sparisce dal rendiconto. Gli accantonamenti di un fondo
-	 * coprono le uscite (liberazioni e rimborsi) in ordine di data; quello che resta scoperto di un rimborso è la parte in più.
+	 * Dove va un importo di competenza di una data (regola del titolare, 4/12/2026: gestione per competenza, il chiuso resta chiuso): nella data
+	 * stessa se il suo anno fiscale è aperto; se è chiuso, nel primo giorno del primo anno aperto dopo, come rettifica di anni precedenti.
 	 *
-	 * @return array<int,array{cents:int,date:string}> id del movimento di prima nota => parte in più e data del rimborso
+	 * @return array{date:string,year:?int} year = anno fiscale di competenza quando l'importo diventa una rettifica, altrimenti null
 	 */
-	public function payout_excess(): array {
-		$e    = Db::t( 'fund_entries' );
-		$t    = Db::t( 'transactions' );
-		$rows = $this->db()->get_results( "SELECT e.fund_id, e.kind, e.cents, e.tx_id, e.entry_date FROM $e e LEFT JOIN $t t ON t.id = e.tx_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) ORDER BY e.entry_date, e.id", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabelle interne
-		$by   = array();
+	public static function competence_date( string $date ): array {
+		$closed = YearLock::closed_year_of( $date );
+		if ( null === $closed ) {
+			return array( 'date' => $date, 'year' => null );
+		}
+		$y = $closed + 1;
+		while ( $y < $closed + 100 && YearLock::is_closed_date( FiscalYears::range( $y )[0] ) ) {
+			++$y;
+		}
+		return array( 'date' => FiscalYears::range( $y )[0], 'year' => $closed );
+	}
+
+	/** Nota per un movimento di fondo registrato come rettifica di un anno chiuso. */
+	private static function rettifica_note( ?int $year, string $note ): string {
+		return mb_substr( null === $year ? $note : self::RETTIFICA . FiscalYears::label( $year ) . '): ' . $note, 0, 255 );
+	}
+
+	/** Movimenti di tutti i fondi (o di uno), in ordine di data, con gli accantonamenti di incassi annullati segnati. @return array<int,array<int,array>> fund_id => righe */
+	private function entries_by_fund( int $fund_id = 0 ): array {
+		$e     = Db::t( 'fund_entries' );
+		$t     = Db::t( 'transactions' );
+		$fy    = Db::t( 'fiscal_years' );
+		$m     = FiscalYears::start_month() - 1;
+		$where = $fund_id > 0 ? $this->db()->prepare( ' WHERE e.fund_id = %d', $fund_id ) : '';
+		$rows  = $this->db()->get_results( "SELECT e.id, e.fund_id, e.kind, e.cents, e.tx_id, e.entry_date, (e.tx_id IS NOT NULL AND t.voided_at IS NOT NULL) AS voided, fy.year AS closed_year FROM $e e LEFT JOIN $t t ON t.id = e.tx_id LEFT JOIN $fy fy ON fy.year = YEAR(DATE_SUB(e.entry_date, INTERVAL $m MONTH)) AND fy.status = 'closed'$where ORDER BY e.entry_date, e.id", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- tabelle interne, filtro preparato
+		$by    = array();
 		foreach ( $rows as $r ) {
 			$by[ (int) $r['fund_id'] ][] = $r;
 		}
-		$out = array();
-		foreach ( $by as $list ) {
-			$left = 0;
-			foreach ( $list as $r ) {
-				if ( 'share' === $r['kind'] ) {
-					$left += (int) $r['cents'];
-				}
+		return $by;
+	}
+
+	/**
+	 * Le uscite di un fondo (liberazioni e rimborsi) oltre gli accantonamenti ancora validi. Gli accantonamenti validi coprono le uscite in ordine
+	 * di data; ogni parte scoperta prende la data della quota venuta meno (accantonamenti di incassi annullati, dal più vecchio), cioè l'anno in cui
+	 * il referente ha lavorato. Se non ci sono quote annullate a cui attribuirla (dati vecchi), resta la data dell'uscita.
+	 *
+	 * @return array<int,array{kind:string,tx_id:int,cents:int,date:string}>
+	 */
+	private static function uncovered( array $list ): array {
+		$left = 0;
+		$pool = array();
+		foreach ( $list as $r ) {
+			if ( 'share' !== $r['kind'] ) {
+				continue;
 			}
-			foreach ( $list as $r ) {
-				if ( 'share' === $r['kind'] || (int) $r['cents'] <= 0 ) {
+			if ( (int) $r['voided'] ) {
+				$pool[] = array( 'cents' => (int) $r['cents'], 'date' => (string) $r['entry_date'], 'closed' => $r['closed_year'] ?? null );
+			} else {
+				$left += (int) $r['cents'];
+			}
+		}
+		$out = array();
+		foreach ( $list as $r ) {
+			if ( 'share' === $r['kind'] || (int) $r['voided'] || (int) $r['cents'] <= 0 ) {
+				continue;
+			}
+			$covered = min( max( 0, $left ), (int) $r['cents'] );
+			$left   -= $covered;
+			$rest    = (int) $r['cents'] - $covered;
+			while ( $rest > 0 ) {
+				if ( $pool ) {
+					$take = min( $rest, $pool[0]['cents'] );
+					$date = $pool[0]['date'];
+					$shut = $pool[0]['closed'];
+					$pool[0]['cents'] -= $take;
+					if ( $pool[0]['cents'] <= 0 ) {
+						array_shift( $pool );
+					}
+				} else {
+					$take = $rest;
+					$date = (string) $r['entry_date'];
+					$shut = $r['closed_year'] ?? null;
+				}
+				$out[] = array( 'kind' => (string) $r['kind'], 'tx_id' => (int) $r['tx_id'], 'cents' => $take, 'date' => $date, 'closed' => null === $shut ? null : (int) $shut );
+				$rest -= $take;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Rimborsi pagati oltre gli accantonamenti ancora validi (per esempio perché poi sono stati annullati gli incassi): la parte in più è
+	 * un'uscita dell'anno della quota venuta meno, non dell'anno del pagamento (gestione per competenza, 4/12/2026), così un pagamento vero
+	 * non sparisce dal rendiconto e resta nell'anno della prestazione.
+	 *
+	 * @return array<int,array{cents:int,date:string,pieces:array<int,array{cents:int,date:string}>}> id del movimento di prima nota => parte in più, data della prima parte e parti per data
+	 */
+	public function payout_excess(): array {
+		$out = array();
+		foreach ( $this->entries_by_fund() as $list ) {
+			foreach ( self::uncovered( $list ) as $u ) {
+				if ( 'payout' !== $u['kind'] || $u['tx_id'] <= 0 ) {
 					continue;
 				}
-				$covered = min( $left, (int) $r['cents'] );
-				$left   -= $covered;
-				if ( 'payout' === $r['kind'] && ! empty( $r['tx_id'] ) && (int) $r['cents'] > $covered ) {
-					$out[ (int) $r['tx_id'] ] = array( 'cents' => (int) $r['cents'] - $covered, 'date' => (string) $r['entry_date'] );
+				if ( ! isset( $out[ $u['tx_id'] ] ) ) {
+					$out[ $u['tx_id'] ] = array( 'cents' => 0, 'date' => $u['date'], 'pieces' => array() );
+				}
+				$out[ $u['tx_id'] ]['cents']   += $u['cents'];
+				$out[ $u['tx_id'] ]['pieces'][] = array( 'cents' => $u['cents'], 'date' => $u['date'], 'closed' => $u['closed'] );
+			}
+		}
+		return $out;
+	}
+
+	/** Parte dei rimborsi pagati oltre l'accantonato che conta nel periodo (rettifiche di anni chiusi comprese): si somma alle uscite del rendiconto. */
+	public function payout_excess_in( string $from, string $to ): int {
+		$l = $this->payout_excess_lines( $from, $to );
+		return $l['current'] + array_sum( $l['rettifiche'] );
+	}
+
+	/** Come payout_excess_in, separando le rettifiche di anni chiusi. @return array{current:int,rettifiche:array<int,int>} anno di competenza => centesimi */
+	public function payout_excess_lines( string $from, string $to ): array {
+		$out = array( 'current' => 0, 'rettifiche' => array() );
+		foreach ( $this->payout_excess() as $x ) {
+			foreach ( $x['pieces'] as $p ) {
+				$c = null === ( $p['closed'] ?? null ) ? array( 'date' => $p['date'], 'year' => null ) : self::competence_date( $p['date'] ); // lo stato dell'anno arriva con i movimenti: niente query in più
+				if ( $c['date'] < $from || $c['date'] > $to ) {
+					continue;
+				}
+				if ( null === $c['year'] ) {
+					$out['current'] += $p['cents'];
+				} else {
+					$out['rettifiche'][ $c['year'] ] = ( $out['rettifiche'][ $c['year'] ] ?? 0 ) + $p['cents'];
 				}
 			}
 		}
 		return $out;
 	}
 
-	/** Parte dei rimborsi pagati oltre l'accantonato, con data del rimborso nel periodo (si somma alle uscite del rendiconto). */
-	public function payout_excess_in( string $from, string $to ): int {
-		$sum = 0;
-		foreach ( $this->payout_excess() as $x ) {
-			if ( $x['date'] >= $from && $x['date'] <= $to ) {
-				$sum += $x['cents'];
+	/**
+	 * Accantonamenti e liberazioni del periodo registrati come rettifica di un anno chiuso: il rendiconto li mostra a parte, con l'anno.
+	 *
+	 * @return array<int,int> anno di competenza => centesimi (accantonamenti in più, liberazioni in meno)
+	 */
+	public function stored_rettifiche_in( string $from, string $to ): array {
+		$e    = Db::t( 'fund_entries' );
+		$t    = Db::t( 'transactions' );
+		$rows = $this->db()->get_results( $this->db()->prepare( "SELECT e.kind, e.cents, e.note FROM $e e LEFT JOIN $t t ON t.id = e.tx_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) AND e.kind IN ('share','release') AND e.note LIKE %s AND e.entry_date BETWEEN %s AND %s", $this->db()->esc_like( self::RETTIFICA ) . '%', $from, $to ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tabelle interne
+		$out  = array();
+		foreach ( $rows as $r ) {
+			if ( ! preg_match( '/^' . preg_quote( self::RETTIFICA, '/' ) . '(\d{4})/u', (string) $r['note'], $m ) ) {
+				continue;
 			}
+			$y         = (int) $m[1];
+			$out[ $y ] = ( $out[ $y ] ?? 0 ) + ( 'share' === $r['kind'] ? 1 : -1 ) * (int) $r['cents'];
 		}
-		return $sum;
+		return $out;
 	}
 
 	/**
 	 * «Porta a zero» un fondo sotto zero (casi passati: un evento eliminato ha tolto gli accantonamenti ma non le liberazioni o i rimborsi già
-	 * fatti). Registra alla data indicata un accantonamento uguale alla differenza: nel rendiconto è un'uscita di quell'anno, e il rimborso pagato
-	 * oltre l'accantonato smette di contare come parte in più. Si fa solo a mano. @return int centesimi registrati
+	 * fatti). Registra la differenza come accantonamento alle date di competenza delle parti scoperte, cioè delle quote venute meno: è una
+	 * pulizia, l'anno a cui va la spesa non cambia. Se quell'anno è chiuso, l'accantonamento va nel primo anno aperto come rettifica.
+	 * Si fa solo a mano. Il secondo parametro non si usa più (c'era quando la data si sceglieva). @return int centesimi registrati
 	 *
 	 * @throws \InvalidArgumentException
 	 */
-	public function bring_to_zero( int $fund_id, string $date ): int {
+	public function bring_to_zero( int $fund_id, string $unused_date = '' ): int {
+		unset( $unused_date );
 		$f = $this->get( $fund_id );
 		if ( ! $f || (int) $f['balance'] >= 0 ) {
 			throw new \InvalidArgumentException( 'Il fondo non è sotto zero.' );
 		}
-		YearLock::assert_date_open( $date );
-		$cents = -(int) $f['balance'];
-		$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'share', 'cents' => $cents, 'coins' => 0, 'entry_date' => $date, 'note' => 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato', 'created_at' => Db::now() ) );
-		Audit::log( 'fund.brought_to_zero', 'fund', $fund_id, array( 'cents' => $cents ) );
+		$cents  = -(int) $f['balance'];
+		$by_day = array();
+		foreach ( self::uncovered( $this->entries_by_fund( $fund_id )[ $fund_id ] ?? array() ) as $u ) {
+			$by_day[ $u['date'] ] = ( $by_day[ $u['date'] ] ?? 0 ) + $u['cents'];
+		}
+		$missing = $cents - array_sum( $by_day );
+		if ( $missing > 0 ) { // non dovrebbe succedere: per sicurezza la differenza va a oggi
+			$by_day[ Db::today() ] = ( $by_day[ Db::today() ] ?? 0 ) + $missing;
+		}
+		foreach ( $by_day as $day => $c ) {
+			$at = self::competence_date( (string) $day );
+			YearLock::assert_date_open( $at['date'] );
+			$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'share', 'cents' => $c, 'coins' => 0, 'entry_date' => $at['date'], 'note' => self::rettifica_note( $at['year'], 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato' ), 'created_at' => Db::now() ) );
+		}
+		Audit::log( 'fund.brought_to_zero', 'fund', $fund_id, array( 'cents' => $cents, 'dates' => array_keys( $by_day ) ) );
 		return $cents;
+	}
+
+	/**
+	 * Libera quanto resta in un fondo alle date degli accantonamenti che restano (i più recenti, perché le uscite coprono prima i più vecchi):
+	 * la somma torna all'associazione nell'anno in cui era stata accantonata. Se quell'anno è chiuso, nel primo anno aperto come rettifica.
+	 * @return int centesimi liberati
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public function release_rest_at_competence( int $fund_id, string $note ): int {
+		$f = $this->get( $fund_id );
+		if ( ! $f || null !== $f['closed_at'] || (int) $f['balance'] <= 0 ) {
+			return 0;
+		}
+		$rest   = (int) $f['balance'];
+		$by_day = array();
+		$list   = array_reverse( $this->entries_by_fund( $fund_id )[ $fund_id ] ?? array() );
+		foreach ( $list as $r ) {
+			if ( $rest <= 0 ) {
+				break;
+			}
+			if ( 'share' !== $r['kind'] || (int) $r['voided'] || (int) $r['cents'] <= 0 ) {
+				continue;
+			}
+			$take                       = min( $rest, (int) $r['cents'] );
+			$by_day[ $r['entry_date'] ] = ( $by_day[ $r['entry_date'] ] ?? 0 ) + $take;
+			$rest                      -= $take;
+		}
+		if ( $rest > 0 ) {
+			$by_day[ Db::today() ] = ( $by_day[ Db::today() ] ?? 0 ) + $rest;
+		}
+		$at_list = array();
+		foreach ( $by_day as $day => $c ) {
+			$at = self::competence_date( (string) $day );
+			YearLock::assert_date_open( $at['date'] );
+			$at_list[] = array( $at, $c );
+		}
+		$done = 0;
+		foreach ( $at_list as $x ) {
+			$this->db()->insert( Db::t( 'fund_entries' ), array( 'fund_id' => $fund_id, 'kind' => 'release', 'cents' => $x[1], 'entry_date' => $x[0]['date'], 'note' => self::rettifica_note( $x[0]['year'], $note ), 'created_at' => Db::now() ) );
+			$done += $x[1];
+		}
+		Audit::log( 'fund.released', 'fund', $fund_id, array( 'cents' => $done, 'dates' => array_keys( $by_day ) ) );
+		return $done;
 	}
 
 	/** Uscite di rimborso già conteggiate come accantonamento: id del movimento => centesimi (per non contarle due volte nel rendiconto dell'anno in cui si pagano). */

@@ -45,6 +45,10 @@ function asem_ref_period( string $from, string $to ): array {
 		);
 	}
 	$payouts = Plugin::funds()->payout_transactions();
+	$adj     = method_exists( Plugin::reports(), 'competence_adjust' ) ? Plugin::reports()->competence_adjust( $from, $to ) : array( 'skip_tx' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 ); // rimborsi spese approvati per competenza (Pro, 4/12/2026)
+	foreach ( $adj['skip_tx'] as $x ) {
+		$payouts[ (int) $x ] = 0;
+	}
 	$group   = function ( string $type ) use ( $rows, $payouts ) {
 		$by = array();
 		foreach ( $rows as $r ) {
@@ -71,19 +75,49 @@ function asem_ref_period( string $from, string $to ): array {
 	};
 	$income   = $decorate( $group( 'income' ) );
 	$expenses = $decorate( $group( 'expense' ) );
+	foreach ( $adj['lines'] as $l ) {
+		$at = array_search( $l['name'], array_column( $expenses, 'name' ), true );
+		if ( false === $at ) {
+			$expenses[] = array( 'name' => $l['name'], 'cents' => (int) $l['cents'], 'fiscal_group' => $fiscal[ $l['name'] ] ?? null );
+		} else {
+			$expenses[ $at ]['cents'] += (int) $l['cents'];
+		}
+	}
 	$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 	$fund_released = Plugin::funds()->released_in( $from, $to );
-	if ( 0 !== $fund_accrued - $fund_released ) {
-		$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released, 'fiscal_group' => null );
+	// gestione per competenza (4/12/2026): i movimenti di fondo per conto di un anno chiuso stanno in una riga a parte, con l'anno
+	$rettifiche = Plugin::funds()->stored_rettifiche_in( $from, $to );
+	if ( 0 !== $fund_accrued - $fund_released - array_sum( $rettifiche ) ) {
+		$expenses[] = array( 'name' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $fund_accrued - $fund_released - array_sum( $rettifiche ), 'fiscal_group' => null );
 	}
-	// regola del 3/12/2026: un rimborso pagato oltre gli accantonamenti ancora validi conta, per la parte in più, nell'anno del pagamento
-	$fund_excess = method_exists( Plugin::funds(), 'payout_excess_in' ) ? Plugin::funds()->payout_excess_in( $from, $to ) : 0;
-	if ( $fund_excess > 0 ) {
-		$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $fund_excess, 'fiscal_group' => null );
+	// un rimborso pagato oltre gli accantonamenti ancora validi conta, per la parte in più, nell'anno della quota venuta meno
+	$excess = Plugin::funds()->payout_excess_lines( $from, $to );
+	if ( $excess['current'] > 0 ) {
+		$expenses[] = array( 'name' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $excess['current'], 'fiscal_group' => null );
+	}
+	foreach ( $excess['rettifiche'] as $y => $c ) {
+		$rettifiche[ $y ] = ( $rettifiche[ $y ] ?? 0 ) + $c;
+	}
+	foreach ( $adj['rettifiche'] as $y => $c ) {
+		$rettifiche[ (int) $y ] = ( $rettifiche[ (int) $y ] ?? 0 ) + (int) $c;
+	}
+	ksort( $rettifiche );
+	foreach ( $rettifiche as $y => $c ) {
+		if ( 0 !== $c ) {
+			$expenses[] = array( 'name' => \AssociazioneSemplice\Texts::t( 'Rettifiche di anni precedenti (anno {anno})', array( 'anno' => \AssociazioneSemplice\FiscalYears::label( (int) $y ) ) ), 'cents' => $c, 'fiscal_group' => null );
+		}
 	}
 	$ti    = array_sum( array_column( $income, 'cents' ) );
 	$te    = array_sum( array_column( $expenses, 'cents' ) );
 	$funds = Plugin::funds()->available( $to );
+	$cash_res = 0; // per cassa pura: tutte le entrate meno tutte le uscite del periodo, rimborsi compresi, senza fondi
+	foreach ( $rows as $r ) {
+		if ( 'income' === $r['type'] ) {
+			$cash_res += (int) $r['amount_cents'];
+		} elseif ( 'expense' === $r['type'] ) {
+			$cash_res -= (int) $r['amount_cents'];
+		}
+	}
 	return array(
 		'from' => $from, 'to' => $to, 'accounts' => $accounts, 'income' => $income, 'expenses' => $expenses,
 		'total_income' => $ti, 'total_expense' => $te, 'result' => $ti - $te,
@@ -93,6 +127,9 @@ function asem_ref_period( string $from, string $to ): array {
 		'fund_released' => $fund_released,
 		'funds_total'   => $funds['funds'],
 		'available'     => array_sum( array_column( $accounts, 'closing' ) ) - $funds['funds'],
+		'basis'         => 'competenza',
+		'cash_result'   => $cash_res,
+		'difference'    => $cash_res - ( $ti - $te ), // quadratura con la vista per cassa pura (4/12/2026)
 	);
 }
 
@@ -233,7 +270,7 @@ if ( class_exists( '\AssociazioneSemplice\YearEndCheck' ) ) {
 	}
 	$rt_q0 = $wpdb->num_queries;
 	\AssociazioneSemplice\YearEndCheck::year_result( 2003 );
-	asem_ok( $wpdb->num_queries - $rt_q0 <= 6, 'controllo di fine anno: il risultato di un anno costa poche query (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
+	asem_ok( $wpdb->num_queries - $rt_q0 <= 7, 'controllo di fine anno: il risultato di un anno costa poche query (con i rimborsi spese approvati del Pro, 4/12/2026) (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
 }
 
 // pulizia

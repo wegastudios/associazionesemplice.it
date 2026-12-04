@@ -73,9 +73,15 @@ final readonly class StatementService
         if ($funds['accrued'] !== 0 || $funds['released'] !== 0) {
             $expense[] = ['group' => 'Accantonamenti', 'category' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $funds['accrued'] - $funds['released']];
         }
-        // Regola dei fondi del plugin (2B): la parte di un rimborso pagata oltre l'accantonato è un'uscita dell'anno del pagamento.
-        if ($funds['excess'] > 0) {
-            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $funds['excess']];
+        // Regola dei fondi del plugin (2B): la parte di un rimborso pagata oltre l'accantonato è un costo dell'anno di
+        // competenza (P3, 4/12/2026); quella di un anno chiuso è una rettifica, su una riga per anno (Q-B).
+        $adjustments = app(FundService::class)->payoutExcessAdjustmentsIn($fy->starts_on, $fy->ends_on);
+        $current = $funds['excess'] - array_sum($adjustments);
+        if ($current > 0) {
+            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $current];
+        }
+        foreach ($adjustments as $year => $cents) {
+            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rettifica di competenza dell\'anno '.$year.': rimborsi oltre l\'accantonato (fondi)', 'cents' => $cents];
         }
         $totalIncome = array_sum(array_column($income, 'cents'));
         $totalExpense = array_sum(array_column($expense, 'cents'));

@@ -42,6 +42,7 @@ final class Settings {
 			'board_councillors'       => 7,     // posti da consigliere nel consiglio direttivo (più 1 presidente e 1 vicepresidente)
 			'card_enabled'            => 1,     // tessera digitale nell'area soci
 			'reports_enabled'         => 1,     // report e rendiconto
+			'cash_basis'              => 0,     // gestione per cassa pura: rendiconto senza accantonamenti (4/12/2026)
 			'language'                => 'it',  // lingua dei testi (pacchetti di traduzione)
 			'patron_day'              => '',   // festa del patrono, «MM-GG» (vuoto = nessuna): giorno senza lezioni per i corsi che saltano i festivi
 			'closures'                => '',   // chiusure dell'associazione, una per riga: giorni senza lezioni per i corsi che saltano i festivi
@@ -217,6 +218,7 @@ final class Settings {
 		$clean['board_councillors']       = max( 0, min( 30, (int) $clean['board_councillors'] ) );
 		$clean['card_enabled']            = empty( $clean['card_enabled'] ) ? 0 : 1;
 		$clean['reports_enabled']         = empty( $clean['reports_enabled'] ) ? 0 : 1;
+		$clean['cash_basis']              = empty( $clean['cash_basis'] ) ? 0 : 1;
 		$clean['language']                = preg_match( '/^[a-z]{2,3}(_[A-Z]{2})?$/', (string) $clean['language'] ) ? (string) $clean['language'] : 'it';
 		$clean['patron_day']              = RedDays::clean_patron( (string) $clean['patron_day'] );
 		$clean['closures']                = RedDays::closures_text( RedDays::parse_closures( (string) $clean['closures'] ) );

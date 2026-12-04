@@ -98,14 +98,13 @@ final readonly class FundsController
         return $this->attempt(fn () => $this->funds->release($fund, $cents, $date), 'Somma liberata: è tornata nella disponibilità reale.');
     }
 
-    /** «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): accantonamento pari al negativo, alla data scelta. */
-    public function bringToZero(Request $request, string $fund): RedirectResponse
+    /** «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): accantonamento pari al negativo, nell'anno di competenza del fondo. */
+    public function bringToZero(string $fund): RedirectResponse
     {
         $this->enabled();
         abort_unless($this->funds->rule(), 404);
-        $data = Input::of($request->validate(['date' => ['required', 'date_format:Y-m-d']]));
 
-        return $this->attempt(fn () => $this->funds->bringToZero($fund, Input::string($data, 'date')), 'Fondo portato a zero.');
+        return $this->attempt(fn () => $this->funds->bringToZero($fund), 'Fondo portato a zero.');
     }
 
     public function settle(Request $request, string $fund): RedirectResponse
