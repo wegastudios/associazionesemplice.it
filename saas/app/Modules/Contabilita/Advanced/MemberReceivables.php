@@ -10,8 +10,8 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\DuesReceivables;
-use App\Modules\Soci\Contracts\MemberSuspended;
 use App\Modules\Soci\Contracts\Members;
+use App\Modules\Soci\Contracts\MemberSuspended;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
