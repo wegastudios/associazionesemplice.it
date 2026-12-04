@@ -576,6 +576,20 @@ final readonly class FundService implements Funds
         return $sum;
     }
 
+    /**
+     * Somme vincolate nei fondi alla data (regola dei fondi, QA-4 del 4/12/2026): il saldo di ogni fondo a quella data,
+     * che passa all'anno dopo come «saldo dall'anno prima»; un fondo sotto zero conta zero.
+     */
+    public function boundAt(string $date): int
+    {
+        $sum = 0;
+        foreach ($this->balances(null, $date) as $b) {
+            $sum += max(0, $b['cents']);
+        }
+
+        return $sum;
+    }
+
     /** La regola dei fondi del plugin (PR 1601) è accesa: interruttore a parte, spento finché il titolare non decide. */
     public function rule(): bool
     {

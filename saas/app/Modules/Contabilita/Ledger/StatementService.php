@@ -19,7 +19,7 @@ use Illuminate\Database\DatabaseManager;
  *     income: list<array{group: string, category: string, cents: int}>,
  *     expense: list<array{group: string, category: string, cents: int}>,
  *     totals: array{income: int, expense: int, result: int},
- *     funds?: array{accrued: int, released: int, excess?: int},
+ *     funds?: array{accrued: int, released: int, excess?: int, bound?: int},
  *     net_of_reversals?: bool,
  *     accounts: list<array{name: string, opening: int, closing: int}>
  * }
@@ -113,7 +113,8 @@ final readonly class StatementService
             'income' => $income,
             'expense' => $expense,
             'totals' => ['income' => $totalIncome, 'expense' => $totalExpense, 'result' => $totalIncome - $totalExpense],
-            'funds' => $funds,
+            // Regola dei fondi (QA-4, 4/12/2026): di cui vincolato nei fondi a fine anno, sotto i conti.
+            'funds' => $funds + (app(FundService::class)->rule() ? ['bound' => app(FundService::class)->boundAt($fy->ends_on)] : []),
             // Dall'1/12/2026 le entrate sono al netto degli storni; le fotografie più vecchie non hanno questa chiave.
             'net_of_reversals' => true,
             'accounts' => array_values(array_map(static fn (object $a): array => [

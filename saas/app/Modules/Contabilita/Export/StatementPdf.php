@@ -60,6 +60,13 @@ final class StatementPdf
             $pdf->text($w - 56, $y, Money::format($a['closing']), 10, false, 'R');
             $y += 15;
         }
+        // Regola dei fondi (QA-4, 4/12/2026): quanto dei saldi è vincolato nei fondi a fine anno.
+        if (isset($s['funds']['bound'])) {
+            $y = $this->need($pdf, $y, 20);
+            $pdf->text(56, $y, 'di cui vincolato nei fondi (rimborsi da pagare ai volontari)', 10);
+            $pdf->text($w - 56, $y, Money::format($s['funds']['bound']), 10, false, 'R');
+            $y += 15;
+        }
 
         return $pdf->output();
     }
