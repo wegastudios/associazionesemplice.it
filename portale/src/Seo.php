@@ -25,7 +25,7 @@ final class Seo {
 	public static function pages(): array {
 		$out = array();
 		foreach ( array_merge( Site::MARKETING, self::EXTRA ) as $p ) {
-			if ( in_array( $p, self::NEVER, true ) || ( '/saas' === $p && ! SaasSale::on() ) ) {
+			if ( in_array( $p, self::NEVER, true ) || ( in_array( $p, array( '/saas', '/condizioni-gestionale' ), true ) && ! SaasSale::on() ) ) {
 				continue;
 			}
 			$out[] = $p;
@@ -58,6 +58,28 @@ final class Seo {
 			$out .= 'Disallow: ' . $d . "\n";
 		}
 		return $out . 'Sitemap: ' . self::base() . "/sitemap.xml\n";
+	}
+
+	/**
+	 * Riassunto del sito per le intelligenze artificiali (/llms.txt, formato llmstxt.org): chi siamo, le pagine che contano, dove sono guide e supporto.
+	 * Solo con il sito aperto ai motori di ricerca; stessi elenchi della sitemap, nessun dato riservato.
+	 */
+	public static function llms(): string {
+		$out  = "# Associazione Semplice\n\n";
+		$out .= "> Plugin per WordPress per gestire soci, tessere, corsi ed eventi, prima nota e rendiconto di associazioni (ASD, APS, ODV e altri enti del Terzo settore). Gratuito, con piani Pro per pagamenti online, contabilità e parte fiscale. Sito in italiano.\n\n";
+		$out .= "## Pagine principali\n\n";
+		foreach ( self::pages() as $p ) {
+			if ( in_array( $p, array( '/accedi', '/free', '/contatti' ), true ) ) {
+				continue;
+			}
+			$d    = Site::description( $p );
+			$out .= '- [' . ( '/' === $p ? 'Home' : $p ) . '](' . self::canonical( $p ) . ')' . ( '' !== $d ? ': ' . $d : '' ) . "\n";
+		}
+		$sup = rtrim( (string) SupportSso::supportUrl(), '/' );
+		if ( '' !== $sup ) {
+			$out .= "\n## Guide e supporto\n\n- [Guide e assistenza]($sup): guide passo passo, domande frequenti e assistenza per chi usa il plugin.\n";
+		}
+		return $out;
 	}
 
 	/** Codice di verifica di Google Search Console (solo il valore del meta tag), vuoto se non configurato o non valido. */
