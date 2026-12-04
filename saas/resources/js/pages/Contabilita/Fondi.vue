@@ -11,9 +11,9 @@ const props = defineProps({
 });
 // «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): data scelta, conferma prima di registrare.
 const zeroForms = reactive({});
-const zf = (u) => (zeroForms[u.id] ??= { date: props.today, errors: {} });
+const zf = (u) => (zeroForms[u.id] ??= { errors: {} });
 const toZero = (u) => window.confirm(`Portare a zero il fondo «${u.name}» con un accantonamento di ${u.amount.replace('-', '').replace('−', '')}?`)
-    && router.post(`/gestionale/fondi/${u.id}/porta-a-zero`, { date: zf(u).date },
+    && router.post(`/gestionale/fondi/${u.id}/porta-a-zero`, {},
         { preserveScroll: true, onSuccess: () => { delete zeroForms[u.id]; }, onError: (err) => { zf(u).errors = err; } });
 // «Riattiva» la moneta scaduta a fine anno sociale: quantità (di partenza tutta) e motivo obbligatorio.
 const reviveForms = reactive({});
@@ -118,10 +118,10 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
                     <p>{{ u.name }}: <span class="tabular-nums" :class="u.below_zero ? 'text-danger' : ''">{{ u.amount }}</span>
                         <span v-if="u.closed" class="text-muted"> (chiuso)</span></p>
                     <form v-if="canEdit && u.below_zero" class="flex flex-wrap items-end gap-2" @submit.prevent="toZero(u)">
-                        <label class="space-y-1"><span class="block">Data</span><input v-model="zf(u).date" type="date" required :class="field" /></label>
                         <button type="submit" class="btn btn-secondary btn-sm">Porta a zero</button>
+                        <span class="text-xs text-muted">Va nell’anno dei suoi accantonamenti; se è chiuso, come rettifica nel primo anno aperto.</span>
                     </form>
-                    <p v-if="zf(u).errors.ledger || zf(u).errors.date" class="font-semibold text-danger" role="alert">{{ zf(u).errors.ledger || zf(u).errors.date }}</p>
+                    <p v-if="zf(u).errors.ledger" class="font-semibold text-danger" role="alert">{{ zf(u).errors.ledger }}</p>
                 </li>
             </ul>
         </section>
