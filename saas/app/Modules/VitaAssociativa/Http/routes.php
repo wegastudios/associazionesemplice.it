@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\VitaAssociativa\Http\Controllers\AssembliesController;
 use App\Modules\VitaAssociativa\Http\Controllers\MinutesController;
+use App\Modules\VitaAssociativa\Http\Controllers\PollsController;
 use Illuminate\Support\Facades\Route;
 
 // Add-on «association_life»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
@@ -13,6 +14,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::get('/vita-associativa/assemblee', [AssembliesController::class, 'index'])->name('life.assemblies');
         Route::get('/vita-associativa/assemblee/{assembly}', [AssembliesController::class, 'show'])->whereUuid('assembly')->name('life.assemblies.show');
         Route::get('/vita-associativa/assemblee/{assembly}/foglio-presenze.csv', [AssembliesController::class, 'sheet'])->whereUuid('assembly')->name('life.assemblies.sheet');
+        Route::get('/vita-associativa/votazioni', [PollsController::class, 'index'])->name('life.polls');
+        Route::get('/vita-associativa/votazioni/{poll}', [PollsController::class, 'show'])->whereUuid('poll')->name('life.polls.show');
     });
 
     Route::middleware('can:people.edit')->group(static function (): void {
@@ -30,5 +33,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::post('/vita-associativa/assemblee/{assembly}/deleghe/togli', [AssembliesController::class, 'removeProxy'])->whereUuid('assembly')->name('life.assemblies.proxy.remove');
         Route::post('/vita-associativa/assemblee/{assembly}/chiudi', [AssembliesController::class, 'hold'])->whereUuid('assembly')->name('life.assemblies.hold');
         Route::post('/vita-associativa/assemblee/{assembly}/verbale', [AssembliesController::class, 'minutes'])->whereUuid('assembly')->name('life.assemblies.minutes');
+
+        Route::post('/vita-associativa/votazioni', [PollsController::class, 'store'])->name('life.polls.store');
+        Route::put('/vita-associativa/votazioni/{poll}', [PollsController::class, 'update'])->whereUuid('poll')->name('life.polls.update');
+        Route::post('/vita-associativa/votazioni/{poll}/togli', [PollsController::class, 'destroy'])->whereUuid('poll')->name('life.polls.delete');
     });
 });
