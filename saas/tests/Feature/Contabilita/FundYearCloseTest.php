@@ -30,7 +30,7 @@ it('nel rendiconto la quota è un\'uscita dell\'anno in cui si accantona; il rim
 
         $funds->settle($id, Account::query()->sole()->id, null, '2026-03-10', true, null);
         $s = app(StatementService::class)->forYear($year);
-        expect($line()['cents'] ?? null)->toBe(2500)->and($s['totals']['expense'])->toBe(2500)->and($s['funds'] ?? null)->toBe(['accrued' => 3000, 'released' => 500]);
+        expect($line()['cents'] ?? null)->toBe(2500)->and($s['totals']['expense'])->toBe(2500)->and($s['funds'] ?? null)->toBe(['accrued' => 3000, 'released' => 500, 'excess' => 0]);
     });
 });
 
