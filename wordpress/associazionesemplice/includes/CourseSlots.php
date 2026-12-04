@@ -283,10 +283,13 @@ final class CourseSlots {
 		$move = self::moved_to( $aid, $date );
 		$orig = $move ? (string) $move['lesson_date'] : $date;
 		$row  = self::fixed_of( $aid, $person_id, $orig );
-		if ( ! $row ) {
+		if ( ! $row || (int) $row['weekday'] !== (int) gmdate( 'N', strtotime( $orig ) ) ) { // il turno è di un giorno della settimana: negli altri giorni di lezione non c'è
 			return null;
 		}
 		if ( ! $move ) {
+			if ( ! in_array( (string) $row['slot_start'], array_column( self::day_slots( $a, $date ), 'start' ), true ) ) {
+				return null; // quel giorno niente lezione (o annullata), oppure il turno non è nell'orario di quel giorno
+			}
 			return array( 'start' => (string) $row['slot_start'], 'end' => self::add_minutes( (string) $row['slot_start'], $min ) );
 		}
 		$rule = self::rule( $a, (int) $row['weekday'], $orig );
