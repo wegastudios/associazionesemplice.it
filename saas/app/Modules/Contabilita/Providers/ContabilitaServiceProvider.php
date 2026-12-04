@@ -8,6 +8,7 @@ use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Contabilita\Advanced\DoubleEntryAddOnData;
 use App\Modules\Contabilita\Advanced\DoubleEntryDataExport;
 use App\Modules\Contabilita\Advanced\DoubleEntrySnapshots;
+use App\Modules\Contabilita\Advanced\MemberReceivables;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
@@ -84,6 +85,7 @@ use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
+use App\Modules\Soci\Contracts\MemberSuspended;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -139,6 +141,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
         Event::listen(TransactionVoided::class, [VolunteerRefundService::class, 'onVoided']);
         // Regola dei fondi del plugin (1A): annullato il pagamento di un rimborso, il fondo si riapre.
         Event::listen(TransactionVoided::class, [FundService::class, 'onVoided']);
+        // Socio sospeso da solo: il credito della quota non pagata si chiude come perdita (passo F, 4/12/2026).
+        Event::listen(MemberSuspended::class, [MemberReceivables::class, 'onSuspended']);
         // Spese ai fondi (E9b-E9c): documenti arrivati, attribuzione automatica; alla chiusura, rimborsi non documentati.
         Event::listen(AttachmentsAdded::class, [ExpenseFundService::class, 'onAttachments']);
         Event::listen(FiscalYearClosed::class, [FundWatchYearClose::class, 'take']);

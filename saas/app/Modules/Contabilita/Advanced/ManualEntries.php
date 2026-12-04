@@ -113,6 +113,26 @@ final readonly class ManualEntries
     }
 
     /**
+     * Il credito di una quota chiuso come perdita quando il socio viene sospeso (decisione del titolare 4/12/2026):
+     * perdite su crediti (oneri diversi) contro il credito verso il socio. Una sola per credito («perdita:<scrittura>»).
+     * DA FAR CONTROLLARE AI CONSULENTI.
+     *
+     * @throws LedgerError
+     */
+    public function addReceivableLoss(int $year, string $date, string $description, int $cents, string $creditEntryId, string $name): string
+    {
+        $proposal = MemberReceivables::LOSS.$creditEntryId;
+        if ($this->connection()->table('app.gl_entries')->where('proposal', $proposal)->whereNull('voided_at')->exists()) {
+            throw new LedgerError('Il credito di '.$name.' è già chiuso.');
+        }
+
+        return $this->save($year, $date, $description, 'member_receivable_loss', [
+            ['code' => ChartRules::CONTINGENT_LOSS, 'debit' => $cents, 'credit' => 0, 'detail' => $name],
+            ['code' => ChartRules::MEMBER_RECEIVABLE, 'debit' => 0, 'credit' => $cents, 'detail' => $name],
+        ], false, $proposal);
+    }
+
+    /**
      * Una scrittura libera: almeno due righe, ognuna o in dare o in avere, con dare e avere uguali.
      *
      * @param  list<array{code: string, debit: int, credit: int, detail: string}>  $lines
