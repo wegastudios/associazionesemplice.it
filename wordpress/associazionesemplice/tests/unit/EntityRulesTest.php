@@ -29,8 +29,9 @@ final class EntityRulesTest extends TestCase {
 	}
 
 	public function test_forms(): void {
-		$this->assertSame( array( 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' ), EntityRules::FORM_KEYS );
+		$this->assertSame( array( 'culturale', 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' ), EntityRules::FORM_KEYS );
 		$this->assertSame( 'APS', EntityRules::form_short( 'aps' ) );
 		$this->assertSame( 'Circolo', EntityRules::form_short( 'circolo' ) );
+		$this->assertSame( 'Associazione culturale', EntityRules::form_short( 'culturale' ) );
 	}
 }

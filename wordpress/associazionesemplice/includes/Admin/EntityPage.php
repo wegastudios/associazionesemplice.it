@@ -80,24 +80,24 @@ final class EntityPage {
 
 	public static function seat_rows( array $s ): string {
 		return '<tr><th><label for="asem-legal-address">' . esc_html( Texts::t( 'Sede legale' ) ) . ' *</label></th><td><input type="text" id="asem-legal-address" name="legal_address" value="' . esc_attr( (string) $s['legal_address'] ) . '" class="regular-text" required placeholder="' . esc_attr( Texts::t( 'Indirizzo' ) ) . '"> '
-			. '<input type="text" name="legal_zip" value="' . esc_attr( (string) $s['legal_zip'] ) . '" size="6" maxlength="5" inputmode="numeric" required placeholder="CAP" aria-label="CAP"> '
+			. '<input type="text" name="legal_zip" value="' . esc_attr( (string) $s['legal_zip'] ) . '" size="6" maxlength="5" inputmode="numeric" required pattern="[0-9]{5}" title="5 cifre" placeholder="CAP" aria-label="CAP"> '
 			. '<input type="text" name="legal_city" value="' . esc_attr( (string) $s['legal_city'] ) . '" required placeholder="' . esc_attr( Texts::t( 'Comune' ) ) . '" aria-label="' . esc_attr( Texts::t( 'Comune' ) ) . '"> '
-			. '<input type="text" name="legal_province" value="' . esc_attr( (string) $s['legal_province'] ) . '" size="4" maxlength="2" required placeholder="Prov." aria-label="Prov."></td></tr>';
+			. '<input type="text" name="legal_province" value="' . esc_attr( (string) $s['legal_province'] ) . '" size="4" maxlength="2" required pattern="[A-Za-z]{2}" title="Sigla di 2 lettere" placeholder="Prov." aria-label="Prov."></td></tr>';
 	}
 
 	/** Partita IVA: dato dell'ente (il calcolo dell'IVA è delle funzioni aggiuntive); se non ce l'ha, la casella. */
 	public static function vat_row( array $s ): string {
-		return '<tr><th><label for="asem-vat-number">' . esc_html( Texts::t( 'Partita IVA' ) ) . '</label></th><td><input type="text" id="asem-vat-number" name="vat_number" value="' . esc_attr( (string) $s['vat_number'] ) . '" class="regular-text" maxlength="13" placeholder="' . esc_attr( Texts::t( '11 cifre' ) ) . '" autocomplete="off">'
+		return '<tr><th><label for="asem-vat-number">' . esc_html( Texts::t( 'Partita IVA' ) ) . '</label></th><td><input type="text" id="asem-vat-number" name="vat_number" value="' . esc_attr( (string) $s['vat_number'] ) . '" data-or="no_vat" class="regular-text" maxlength="13" placeholder="' . esc_attr( Texts::t( '11 cifre' ) ) . '" autocomplete="off">'
 			. self::none_box( 'no_vat', ! empty( $s['no_vat'] ), Texts::t( 'L\'associazione non ha la partita IVA' ) ) . '</td></tr>';
 	}
 
 	public static function runts_row( array $s ): string {
-		return '<tr><th><label for="asem-runts-number">' . esc_html( Texts::t( 'Numero RUNTS (con la sezione)' ) ) . '</label></th><td><input type="text" id="asem-runts-number" name="runts_number" value="' . esc_attr( (string) $s['runts_number'] ) . '" class="regular-text">'
+		return '<tr><th><label for="asem-runts-number">' . esc_html( Texts::t( 'Numero RUNTS (con la sezione)' ) ) . '</label></th><td><input type="text" id="asem-runts-number" name="runts_number" value="' . esc_attr( (string) $s['runts_number'] ) . '" data-or="no_runts" class="regular-text">'
 			. self::none_box( 'no_runts', ! empty( $s['no_runts'] ), Texts::t( 'L\'associazione non è iscritta al RUNTS' ) ) . '</td></tr>';
 	}
 
 	public static function pec_row( array $s ): string {
-		return '<tr><th><label for="asem-pec">' . esc_html( Texts::t( 'PEC' ) ) . '</label></th><td><input type="email" id="asem-pec" name="pec" value="' . esc_attr( (string) $s['pec'] ) . '" class="regular-text">'
+		return '<tr><th><label for="asem-pec">' . esc_html( Texts::t( 'PEC' ) ) . '</label></th><td><input type="email" id="asem-pec" name="pec" value="' . esc_attr( (string) $s['pec'] ) . '" data-or="no_pec" class="regular-text">'
 			. self::none_box( 'no_pec', ! empty( $s['no_pec'] ), Texts::t( 'L\'associazione non ha una PEC' ) ) . '</td></tr>';
 	}
 

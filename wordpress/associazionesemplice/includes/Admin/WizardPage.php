@@ -207,8 +207,20 @@ final class WizardPage {
 			. 'f.querySelector(".asem-wiz-count").textContent="";'
 			. 'f.querySelector("[data-wiz=back]").style.display=n>0?"":"none";f.querySelector("[data-wiz=next]").style.display=n<v.length-1?"":"none";f.querySelector("[data-wiz=finish]").style.display=n===v.length-1?"":"none";}'
 			. 'f.addEventListener("change",show);'
-			. 'f.querySelector("[data-wiz=next]").addEventListener("click",function(){var r=[].slice.call(steps[cur].querySelectorAll("input[required],select[required]"));for(var q=0;q<r.length;q++){if(!r[q].disabled&&!r[q].checkValidity()){r[q].reportValidity();return;}}var v=vis(),n=v.indexOf(steps[cur]);cur=steps.indexOf(v[Math.min(n+1,v.length-1)]);show();window.scrollTo(0,0);});'
+			// Campi «da compilare oppure spuntare la casella» (PEC, partita IVA, RUNTS): data-or è il nome della casella.
+			. 'function fix(sc){[].slice.call(sc.querySelectorAll("[data-or]")).forEach(function(i){var b=f.querySelector("[name=\\""+i.getAttribute("data-or")+"\\"]");i.setCustomValidity(!i.disabled&&i.value.trim()===""&&!(b&&b.checked)?"Compila questo campo oppure spunta la casella qui sotto.":"");});}'
+			. 'function bad(st){fix(st);var r=[].slice.call(st.querySelectorAll("input,select,textarea"));for(var q=0;q<r.length;q++){if(!r[q].disabled&&!r[q].checkValidity())return r[q];}return null;}'
+			// Si va avanti e si invia solo con il passo completo; all'invio si controllano tutti i passi e si apre quello da completare.
+			. 'function firstBad(){var v=vis();for(var k=0;k<v.length;k++){var e=bad(v[k]);if(e)return [v[k],e];}return null;}'
+			. 'f.noValidate=true;'
+			. 'f.querySelector("[data-wiz=next]").addEventListener("click",function(){var e=bad(steps[cur]);if(e){e.reportValidity();return;}var v=vis(),n=v.indexOf(steps[cur]);cur=steps.indexOf(v[Math.min(n+1,v.length-1)]);show();window.scrollTo(0,0);});'
 			. 'f.querySelector("[data-wiz=back]").addEventListener("click",function(){var v=vis(),n=v.indexOf(steps[cur]);cur=steps.indexOf(v[Math.max(n-1,0)]);show();window.scrollTo(0,0);});'
-			. 'show();})();' );
+			// Copia delle risposte nella scheda del browser (mai le frasi segrete): se il salvataggio torna con un errore si ritrova tutto.
+			. 'var K="asem-wiz-draft";'
+			. 'function save(){try{var d=[];[].slice.call(f.elements).forEach(function(i){if(!i.name||/^(password|hidden|submit|button|file)$/.test(i.type))return;d.push([i.name,i.type,i.value,i.checked]);});sessionStorage.setItem(K,JSON.stringify(d));}catch(x){}}'
+			. 'function load(){var d;try{d=JSON.parse(sessionStorage.getItem(K)||"null");}catch(x){}if(!d)return false;var seen={};d.forEach(function(r){var els=[].slice.call(f.querySelectorAll("[name=\\""+r[0]+"\\"]"));if(r[1]==="checkbox"||r[1]==="radio"){els.forEach(function(e){if(e.value===r[2]&&!e.disabled)e.checked=r[3];});}else{var n=seen[r[0]]||0;seen[r[0]]=n+1;if(els[n]&&!els[n].disabled)els[n].value=r[2];}});return true;}'
+			. 'f.addEventListener("submit",function(ev){var b=firstBad();if(b){ev.preventDefault();cur=steps.indexOf(b[0]);show();b[1].reportValidity();return;}save();});'
+			. 'var back=/[?&]asem_err=/.test(location.search)&&load();if(!back){try{sessionStorage.removeItem(K);}catch(x){}}'
+			. 'show();if(back){var b=firstBad();if(b){cur=steps.indexOf(b[0]);show();}}})();' );
 	}
 }

@@ -103,7 +103,7 @@ final class Settings {
 			'pec'                     => '',        // PEC dell'ente
 			'vat_number'              => '',        // partita IVA dell'ente (11 cifre): è un dato dell'ente, anche senza le funzioni IVA
 			'no_vat'                  => 0,         // casella «L'associazione non ha la partita IVA»
-			'entity_form'             => '',        // forma dell'ente: '', 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' (vedi EntityRules); separata dalla sezione del RUNTS
+			'entity_form'             => '',        // forma dell'ente: '', 'culturale', 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' (vedi EntityRules); separata dalla sezione del RUNTS
 			'no_runts'                => 0,         // casella «L'associazione non è iscritta al RUNTS»
 			'no_pec'                  => 0,         // casella «L'associazione non ha una PEC»
 			'sdi_code'                => '',        // codice destinatario per la fatturazione elettronica
