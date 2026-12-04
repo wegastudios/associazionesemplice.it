@@ -166,7 +166,7 @@ final readonly class MembershipService implements Members
     {
         $person = $this->member($personId);
         // Socio sospeso: va riattivato a mano prima di incassargli la quota (un pagamento online già arrivato si registra lo stesso).
-        if (! $anyway && app(Suspensions::class)->isSuspended($person->id)) {
+        if (! $anyway && $person->suspended_at !== null && app(Suspensions::class)->isSuspended($person->id)) {
             throw new PeopleError(['Il socio è sospeso: riattivalo dalla sua scheda prima di incassare la quota.']);
         }
         $plan = $socialYear === null ? $this->renewalPlan($person->id, $date) : ['year' => $socialYear, 'free' => null];
