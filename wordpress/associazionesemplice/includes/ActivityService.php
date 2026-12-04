@@ -84,8 +84,10 @@ class ActivityService {
 				'cancellable'          => ActivityKind::uses_sessions( $d['kind'] ) ? $d['cancellable'] : 0,
 				'cancel_policy'        => ActivityKind::uses_sessions( $d['kind'] ) ? $d['cancel_policy'] : null,
 				'booking_qr'           => ActivityKind::uses_sessions( $d['kind'] ) ? $d['booking_qr'] : 0,
-				'slot_minutes'         => ActivityKind::RECURRING === $d['kind'] && $d['slot_minutes'] >= 5 ? $d['slot_minutes'] : 0,
-				'slot_mode'            => ActivityKind::RECURRING === $d['kind'] && $d['slot_minutes'] >= 5 ? ( $d['slot_mode'] ?: 'single' ) : '',
+				'slot_minutes'         => self::slotted( $d['kind'], $d ) ? $d['slot_minutes'] : 0,
+				'slot_mode'            => self::slotted( $d['kind'], $d ) ? ( $d['slot_mode'] ?: 'single' ) : '',
+				'slot_book'            => ActivityKind::COURSE === $d['kind'] && self::slotted( $d['kind'], $d ) ? $d['slot_book'] : '',
+				'slot_seats'           => ActivityKind::COURSE === $d['kind'] && self::slotted( $d['kind'], $d ) && 'seats' === $d['slot_mode'] ? max( 2, $d['slot_seats'] ) : 0,
 				'lesson_weekday'       => ActivityKind::COURSE === $d['kind'] ? $d['lesson_weekday'] : 0,
 				'billing'              => ActivityKind::COURSE === $d['kind'] ? $d['billing'] : 'monthly',
 				'trial_days'           => ActivityKind::COURSE === $d['kind'] ? $d['trial_days'] : 0,
@@ -134,6 +136,9 @@ class ActivityService {
 		$d = $this->normalize( array_merge( $current, $this->with_fee_alias( $in ) ) );
 		$d['kind'] = $current['kind']; // il tipo non si cambia dopo la creazione
 		$this->validate( $d );
+		if ( ActivityKind::COURSE === $current['kind'] && ( (int) $current['slot_minutes'] !== ( self::slotted( $current['kind'], $d ) ? (int) $d['slot_minutes'] : 0 ) || ( (int) $current['slot_minutes'] > 0 && (string) $current['slot_book'] !== (string) $d['slot_book'] ) ) && CourseSlots::in_use( $id ) ) {
+			throw new \InvalidArgumentException( 'Ci sono turni assegnati o prenotati da oggi in poi: per cambiare la durata o il tipo dei turni toglili prima, oppure crea un nuovo corso con «Riproponi».' );
+		}
 		if ( $d['billing'] !== $current['billing'] && in_array( 'lessons', array( $d['billing'], $current['billing'] ), true ) && $this->has_income( $id ) ) {
 			throw new \InvalidArgumentException( self::billing_locked_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
@@ -156,8 +161,10 @@ class ActivityService {
 				'cancellable'          => ActivityKind::uses_sessions( $current['kind'] ) ? $d['cancellable'] : 0,
 				'cancel_policy'        => ActivityKind::uses_sessions( $current['kind'] ) ? $d['cancel_policy'] : null,
 				'booking_qr'           => ActivityKind::uses_sessions( $current['kind'] ) ? $d['booking_qr'] : 0,
-				'slot_minutes'         => ActivityKind::RECURRING === $current['kind'] && $d['slot_minutes'] >= 5 ? $d['slot_minutes'] : 0,
-				'slot_mode'            => ActivityKind::RECURRING === $current['kind'] && $d['slot_minutes'] >= 5 ? ( $d['slot_mode'] ?: 'single' ) : '',
+				'slot_minutes'         => self::slotted( $current['kind'], $d ) ? $d['slot_minutes'] : 0,
+				'slot_mode'            => self::slotted( $current['kind'], $d ) ? ( $d['slot_mode'] ?: 'single' ) : '',
+				'slot_book'            => ActivityKind::COURSE === $current['kind'] && self::slotted( $current['kind'], $d ) ? $d['slot_book'] : '',
+				'slot_seats'           => ActivityKind::COURSE === $current['kind'] && self::slotted( $current['kind'], $d ) && 'seats' === $d['slot_mode'] ? max( 2, $d['slot_seats'] ) : 0,
 				'lesson_weekday'       => ActivityKind::COURSE === $d['kind'] ? $d['lesson_weekday'] : 0,
 				'billing'              => ActivityKind::COURSE === $d['kind'] ? $d['billing'] : 'monthly',
 				'lesson_start'        => ActivityKind::COURSE === $d['kind'] ? $d['lesson_start'] : null,
@@ -303,6 +310,8 @@ class ActivityService {
 			'booking_qr'           => ! empty( $in['booking_qr'] ) ? 1 : 0,
 			'slot_minutes'         => max( 0, min( 720, (int) ( $in['slot_minutes'] ?? 0 ) ) ),
 			'slot_mode'            => in_array( (string) ( $in['slot_mode'] ?? '' ), array( 'single', 'seats' ), true ) ? (string) $in['slot_mode'] : '',
+			'slot_book'            => CourseSlots::WEEKLY === (string) ( $in['slot_book'] ?? '' ) ? CourseSlots::WEEKLY : CourseSlots::FIXED,
+			'slot_seats'           => max( 0, min( 999, (int) ( $in['slot_seats'] ?? 0 ) ) ),
 			'lesson_weekday'       => $weekly ? $weekly[0]['day'] : 0,
 			'slots'                => $slots,
 			'lesson_slots'         => $slots ? wp_json_encode( $slots ) : null,
@@ -322,6 +331,11 @@ class ActivityService {
 		);
 	}
 
+	/** L'attività si divide in turni: eventi ricorrenti e corsi, con turni da almeno 5 minuti. */
+	private static function slotted( string $kind, array $d ): bool {
+		return in_array( $kind, array( ActivityKind::RECURRING, ActivityKind::COURSE ), true ) && (int) ( $d['slot_minutes'] ?? 0 ) >= 5;
+	}
+
 	private function validate( array $d ): void {
 		$instructor = $d['instructor_person_id'] ? Plugin::people()->get( $d['instructor_person_id'] ) : null;
 		$errors     = Rules::validate_activity( $d, $instructor );
@@ -333,6 +347,13 @@ class ActivityService {
 			if ( $slot['start'] && $slot['end'] && $slot['end'] <= $slot['start'] ) {
 				$errors[] = 'L\'orario di fine deve essere dopo quello di inizio.';
 				break;
+			}
+		}
+		if ( ActivityKind::COURSE === $d['kind'] && self::slotted( $d['kind'], $d ) ) { // corso a turni: ogni lezione ha inizio e fine e dura almeno un turno
+			try {
+				CourseSlots::validate( $d['slots'], (int) $d['slot_minutes'] );
+			} catch ( \InvalidArgumentException $e ) {
+				$errors[] = $e->getMessage();
 			}
 		}
 		if ( $d['starts_on'] && $d['ends_on'] && $d['ends_on'] < $d['starts_on'] ) {
@@ -785,6 +806,16 @@ class ActivityService {
 		$first = (string) ( $r['from'] ?: ( $a['starts_on'] ?: '' ) );
 		if ( $r['until'] && $from > (string) $r['until'] ) {
 			throw new \InvalidArgumentException( 'Quella lezione settimanale finisce prima del giorno scelto.' );
+		}
+		if ( CourseSlots::on( $a ) ) { // corso a turni: serve la fine, e chi ha un turno fuori dal nuovo orario blocca il cambio (scelta del titolare, 4/12/2026)
+			if ( null === $end ) {
+				throw new \InvalidArgumentException( 'Per un corso a turni indica anche l\'ora di fine del nuovo orario.' );
+			}
+			CourseSlots::validate( array( array( 'start' => $start, 'end' => $end ) ), (int) $a['slot_minutes'] );
+			$who = CourseSlots::outside( $a, (int) $r['day'], $from, $start, $end );
+			if ( $who ) {
+				throw new \InvalidArgumentException( 'Questi turni sono fuori dal nuovo orario e sono assegnati o prenotati: spostali in un altro turno, poi riprova. ' . implode( '; ', $who ) . '.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+			}
 		}
 		$out = array();
 		foreach ( self::lessons( $a ) as $l ) {
@@ -2080,6 +2111,7 @@ class ActivityService {
 	public function cancel( int $activity_id, int $person_id, string $last_month ): void {
 		$this->assert_month( $last_month );
 		$this->db()->update( Db::t( 'enrollments' ), array( 'end_month' => $last_month ), array( 'activity_id' => $activity_id, 'person_id' => $person_id ) );
+		CourseSlots::release( $activity_id, $person_id, ( new \DateTimeImmutable( $last_month . '-01' ) )->modify( '+1 month' )->format( 'Y-m-d' ) ); // il turno torna libero dal mese dopo l'ultimo
 		Audit::log( 'activity.unenrolled', 'activity', $activity_id, array( 'person_id' => $person_id, 'last_month' => $last_month ) );
 	}
 

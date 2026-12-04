@@ -356,6 +356,34 @@ final class Views {
 		return null === $x ? 0 : $x[0];
 	}
 
+	/** Corso a turni nell'area soci: il turno fisso, oppure le prossime lezioni con il turno prenotato e la scelta di un turno libero. */
+	private static function course_slot_html( array $act, int $person_id ): string {
+		if ( ! \AssociazioneSemplice\CourseSlots::on( $act ) ) {
+			return '';
+		}
+		if ( \AssociazioneSemplice\CourseSlots::FIXED === \AssociazioneSemplice\CourseSlots::mode( $act ) ) {
+			$r = \AssociazioneSemplice\CourseSlots::fixed_next( (int) $act['id'], $person_id );
+			return '<div class="asemf-small">' . esc_html( $r ? \AssociazioneSemplice\Texts::t( 'Il tuo turno' ) . ': ' . \AssociazioneSemplice\CourseSlots::label( (int) $r['weekday'], (string) $r['slot_start'], \AssociazioneSemplice\CourseSlots::fixed_end( $act, $r, \AssociazioneSemplice\Db::today() ) ) . ( (string) $r['from_date'] > \AssociazioneSemplice\Db::today() ? ' (' . \AssociazioneSemplice\Texts::t( 'dal' ) . ' ' . self::date_long( (string) $r['from_date'] ) . ')' : '' ) : \AssociazioneSemplice\Texts::t( 'Il turno te lo assegna la segreteria.' ) ) . '</div>';
+		}
+		$html = '';
+		$opts = '';
+		foreach ( \AssociazioneSemplice\CourseSlots::upcoming( $act, $person_id, 4 ) as $u ) {
+			if ( $u['mine'] ) {
+				$html .= '<div class="asemf-small">' . esc_html( self::date_long( $u['date'] ) . ': ' . \AssociazioneSemplice\Texts::t( 'il tuo turno dalle' ) . ' ' . $u['mine']['start'] . ' ' . \AssociazioneSemplice\Texts::t( 'alle' ) . ' ' . $u['mine']['end'] ) . '</div>'
+					. self::form( 'asem_front_course_slot', self::hidden( 'activity_id', (int) $act['id'] ) . self::hidden( 'date', $u['date'] ) . self::hidden( 'mode', 'unbook' ), \AssociazioneSemplice\Texts::t( 'Togli il turno' ), false, 'asemf-inline' );
+			}
+			foreach ( $u['slots'] as $s ) {
+				if ( $s['left'] > 0 && ! $s['mine'] ) {
+					$opts .= '<option value="' . esc_attr( $u['date'] . '|' . $s['start'] ) . '">' . esc_html( self::date_long( $u['date'] ) . ' ' . $s['start'] . '–' . $s['end'] ) . '</option>';
+				}
+			}
+		}
+		if ( '' !== $opts ) {
+			$html .= self::form( 'asem_front_course_slot', self::hidden( 'activity_id', (int) $act['id'] ) . '<label>' . esc_html( \AssociazioneSemplice\Texts::t( 'Prenota il turno' ) ) . ' <select name="lesson">' . $opts . '</select></label> ', \AssociazioneSemplice\Texts::t( 'Prenota' ), false, 'asemf-inline' );
+		}
+		return $html;
+	}
+
 	public static function section_activities( array $p ): string {
 		$html  = '<section class="asemf-section"><h3>Le mie attività</h3>';
 		$today = current_time( 'Y-m-d' );
@@ -380,7 +408,7 @@ final class Views {
 						. ( null === $e['end_month'] ? self::form( 'asem_front_course_leave', self::hidden( 'activity_id', (int) $e['activity_id'] ), 'Ritirati dal corso', 'Ritirarti dal corso? Dal mese prossimo non sei più iscritto e non devi più nulla.', 'asemf-inline' ) : '' );
 				}
 				$html .= '<tr><td class="asemf-cell-main">' . esc_html( $s['activity']['name'] ) . '</td><td data-label="Anno">' . esc_html( $s['activity']['social_year'] ) . '</td><td data-label="Iscrizione">'
-					. ( null === $e['end_month'] ? 'Attiva' : 'Conclusa' ) . '</td><td data-label="Pagamenti">' . self::pay_text( $s['summary'] ) . $unpd . '</td></tr>';
+					. ( null === $e['end_month'] ? 'Attiva' . self::course_slot_html( $act, (int) $p['id'] ) : 'Conclusa' ) . '</td><td data-label="Pagamenti">' . self::pay_text( $s['summary'] ) . $unpd . '</td></tr>';
 			}
 			$html .= '</tbody></table></div>';
 		}
@@ -1132,6 +1160,16 @@ final class Views {
 	}
 
 	/** Calendario del mese: lezioni dei corsi e date degli eventi, con in evidenza le attività a cui partecipa il socio. */
+	/** Corso a turni nel calendario dell'area soci: il turno della persona in quella lezione (già escapato; vuoto se non ne ha). */
+	private static function my_slot_text( array $o, int $person_id ): string {
+		if ( 'course' !== (string) $o['kind'] ) {
+			return '';
+		}
+		$a = Plugin::activities()->get( (int) $o['activity_id'] );
+		$s = $a && \AssociazioneSemplice\CourseSlots::on( $a ) ? \AssociazioneSemplice\CourseSlots::person_slot( $a, $person_id, (string) $o['date'] ) : null;
+		return $s ? ' <strong>' . esc_html( '· ' . \AssociazioneSemplice\Texts::t( 'il tuo turno dalle' ) . ' ' . $s['start'] . ' ' . \AssociazioneSemplice\Texts::t( 'alle' ) . ' ' . $s['end'] ) . '</strong>' : '';
+	}
+
 	public static function section_calendar( array $p ): string {
 		$month = isset( $_GET['asemf_m'] ) ? sanitize_text_field( wp_unslash( $_GET['asemf_m'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( ! preg_match( '/^\d{4}-(0[1-9]|1[0-2])$/', $month ) ) {
@@ -1160,7 +1198,7 @@ final class Views {
 				foreach ( $items as $o ) {
 					$html .= '<div class="asemf-small">' . ( $o['start'] ? esc_html( $o['start'] . ( $o['end'] ? '-' . $o['end'] : '' ) ) . ' &middot; ' : '' ) . esc_html( $o['title'] . \AssociazioneSemplice\Calendar::day_label( $o ) )
 						. ( $o['location'] ? ' <span class="asemf-muted">&middot; ' . esc_html( $o['location'] ) . '</span>' : '' )
-						. ( in_array( (int) $o['activity_id'], $mine, true ) ? ' <strong>&middot; sei iscritto</strong>' : '' ) . '</div>';
+						. ( in_array( (int) $o['activity_id'], $mine, true ) ? ' <strong>&middot; sei iscritto</strong>' . self::my_slot_text( $o, (int) $p['id'] ) : '' ) . '</div>';
 				}
 				$html .= '</div></li>';
 			}
@@ -2023,6 +2061,17 @@ final class Views {
 				$f .= '<div class="asemf-fields"><label>' . esc_html( 'Cognome (' . $n . ')' ) . ' <input type="text" name="other_last[]" maxlength="120" autocomplete="off"></label><label>Numero di tessera <input type="text" name="other_card[]" maxlength="40" autocomplete="off"></label></div>';
 			}
 			$f .= '</details>';
+		}
+		if ( \AssociazioneSemplice\CourseSlots::on( $activity ) && \AssociazioneSemplice\CourseSlots::FIXED === \AssociazioneSemplice\CourseSlots::mode( $activity ) ) { // corso a turno fisso: si chiede un turno, uguale per chi si iscrive insieme
+			$from = \AssociazioneSemplice\CourseSlots::enroll_from( \AssociazioneSemplice\EventRequests::course_month() );
+			$opts = '<option value="">' . esc_html( \AssociazioneSemplice\Texts::t( '— lo sceglie la segreteria —' ) ) . '</option>';
+			foreach ( \AssociazioneSemplice\CourseSlots::choices( $activity, $from ) as $c ) {
+				$left = \AssociazioneSemplice\CourseSlots::fixed_left( $activity, $c['day'], $c['start'], $from );
+				if ( $left > 0 ) {
+					$opts .= '<option value="' . esc_attr( $c['day'] . '|' . $c['start'] ) . '">' . esc_html( \AssociazioneSemplice\CourseSlots::label( $c['day'], $c['start'], $c['end'] ) . ( 1 < \AssociazioneSemplice\CourseSlots::seats( $activity ) ? ' (' . $left . ' ' . \AssociazioneSemplice\Texts::t( 'posti liberi' ) . ')' : '' ) ) . '</option>';
+				}
+			}
+			$f .= '<p><label>' . esc_html( \AssociazioneSemplice\Texts::t( 'Il tuo turno, ogni settimana' ) ) . ' <select name="slot">' . $opts . '</select></label></p>';
 		}
 		return '<p class="asemf-small asemf-muted">Dopo la conferma della segreteria l\'iscrizione parte da questo mese; il contributo è quello indicato per il corso.' . ( \AssociazioneSemplice\Trials::shares( $activity ) ? ' Il primo mese si paga in proporzione alle lezioni che restano dal giorno della conferma.' : '' )
 			. ' Il contributo delle persone che iscrivi è a tuo carico (per un altro socio solo il primo mese). Al massimo ' . (int) Actions::GROUP_MAX . ' persone per volta.</p>'

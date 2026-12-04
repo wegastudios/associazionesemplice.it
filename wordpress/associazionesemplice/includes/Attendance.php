@@ -48,6 +48,15 @@ final class Attendance {
 				return strcasecmp( $x['last_name'] . ' ' . $x['first_name'], $y['last_name'] . ' ' . $y['first_name'] );
 			} );
 		}
+		if ( CourseSlots::on( $a ) ) { // corso a turni: il turno di ognuno quel giorno, e l'elenco in ordine di turno
+			foreach ( $out as $id => $r ) {
+				$s                  = CourseSlots::person_slot( $a, (int) $id, $date );
+				$out[ $id ]['slot'] = $s ? $s['start'] . '–' . $s['end'] : '';
+			}
+			uasort( $out, function ( $x, $y ) {
+				return array( '' === $x['slot'] ? '~' : $x['slot'], $x['last_name'] . ' ' . $x['first_name'] ) <=> array( '' === $y['slot'] ? '~' : $y['slot'], $y['last_name'] . ' ' . $y['first_name'] );
+			} );
+		}
 		return array_values( $out );
 	}
 

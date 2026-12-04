@@ -195,13 +195,20 @@ final class ActivitiesPage {
 			. '<p class="description">Per chi paga con bonifico o contanti: se il contributo non arriva entro queste ore dalla prenotazione, il posto passa a chi è in lista d\'attesa. Vale solo con posti limitati e un contributo; chi ha già versato qualcosa o sta pagando online non perde mai il posto. 0 = nessun limite.</p></td></tr>';
 	}
 
-	/** Riga del modulo: evento ricorrente diviso in turni (4/12/2026). */
+	/** Riga del modulo: evento ricorrente o corso diviso in turni (4/12/2026). Nel modulo nuovo ($a null) ci sono anche le scelte dei corsi, che si vedono solo per i corsi. */
 	private static function slot_row( ?array $a, string $row_class ): string {
-		$m    = $a ? (int) ( $a['slot_minutes'] ?? 0 ) : 0;
-		$mode = $a ? (string) ( $a['slot_mode'] ?? '' ) : '';
+		$m      = $a ? (int) ( $a['slot_minutes'] ?? 0 ) : 0;
+		$mode   = $a ? (string) ( $a['slot_mode'] ?? '' ) : '';
+		$course = ! $a || ActivityKind::COURSE === $a['kind'];
+		$event  = ! $a || ActivityKind::COURSE !== $a['kind'];
+		$book   = $a ? (string) ( $a['slot_book'] ?? '' ) : '';
+		$extra  = $course ? '<span class="asem-slot-course"> <select name="slot_book"><option value="fixed"' . selected( 'weekly' !== $book, true, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'turno fisso scelto all\'iscrizione' ) ) . '</option><option value="weekly"' . selected( 'weekly', $book, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'turno da prenotare ogni settimana' ) ) . '</option></select> '
+			. '<label>' . esc_html( \AssociazioneSemplice\Texts::t( 'posti per turno' ) ) . ' <input type="number" name="slot_seats" min="0" max="999" class="small-text" value="' . (int) ( $a['slot_seats'] ?? 0 ) . '"></label></span>'
+			. '<p class="description asem-slot-course">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nei corsi: con il turno fisso ogni iscritto sceglie all\'iscrizione un turno che vale ogni settimana (per esempio giovedì 10:30–11:00); con il turno da prenotare l\'iscritto, o la segreteria, sceglie ogni settimana un turno libero. I posti per turno valgono solo con «posti per turno». Lezioni, presenze e contributi restano quelli del corso.' ) ) . '</p>' : '';
 		return '<tr class="' . esc_attr( $row_class ) . '"><th>' . esc_html( \AssociazioneSemplice\Texts::t( 'Turni' ) ) . '</th><td><label>' . esc_html( \AssociazioneSemplice\Texts::t( 'Dividi in turni da' ) ) . ' <input type="number" name="slot_minutes" min="0" max="720" step="5" class="small-text" value="' . (int) $m . '"> ' . esc_html( \AssociazioneSemplice\Texts::t( 'minuti' ) ) . '</label> '
 			. '<select name="slot_mode"><option value="single"' . selected( 'seats' !== $mode, true, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'un turno = una prenotazione (persona o gruppo)' ) ) . '</option><option value="seats"' . selected( 'seats', $mode, false ) . '>' . esc_html( \AssociazioneSemplice\Texts::t( 'posti per turno' ) ) . '</option></select>'
-			. '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Solo per gli eventi ricorrenti. Per esempio «ogni giovedì dalle 10 alle 18» a turni da 30 minuti diventa 16 turni, ognuno con il suo orario. Con «un turno = una prenotazione» chi prenota per primo, da solo o con il suo gruppo, occupa il turno; con «posti per turno» ogni turno ha i posti indicati. Vale per le date che aggiungi da ora: quelle già create restano come sono. 0 = nessun turno.' ) ) . '</p></td></tr>';
+			. $extra
+			. ( $event ? '<p class="description asem-slot-event">' . esc_html( \AssociazioneSemplice\Texts::t( 'Solo per gli eventi ricorrenti. Per esempio «ogni giovedì dalle 10 alle 18» a turni da 30 minuti diventa 16 turni, ognuno con il suo orario. Con «un turno = una prenotazione» chi prenota per primo, da solo o con il suo gruppo, occupa il turno; con «posti per turno» ogni turno ha i posti indicati. Vale per le date che aggiungi da ora: quelle già create restano come sono. 0 = nessun turno.' ) ) . '</p>' : '' ) . '</td></tr>';
 	}
 
 	/** Riga del modulo: biglietto QR per le prenotazioni (solo eventi ed eventi ricorrenti, spento di default). */
@@ -314,7 +321,7 @@ final class ActivitiesPage {
 		echo wp_kses( self::cancel_rows( null, 'asem-row-sessions' ), Html::allowed() );
 		echo wp_kses( self::qr_row( null, 'asem-row-sessions' ), Html::allowed() );
 		echo wp_kses( self::hold_row( null, 'asem-row-sessions' ), Html::allowed() );
-		echo wp_kses( self::slot_row( null, 'asem-row-sessions' ), Html::allowed() );
+		echo wp_kses( self::slot_row( null, 'asem-row-slots' ), Html::allowed() );
 		echo wp_kses( self::weekday_row( null, 'asem-row-course', false ), Html::allowed() );
 		echo '<tr><th><span class="asem-fee-label">Contributo soci</span></th><td><input type="text" name="fee" inputmode="decimal" placeholder="0,00"> € <span class="description">0 o vuoto = gratuito</span></td></tr>';
 		echo '<tr><th>Contributo ospiti</th><td><input type="text" name="guest_fee" inputmode="decimal" placeholder="uguale ai soci"> € <span class="description">vuoto = come i soci · 0 = gratuito per gli ospiti</span></td></tr>';
@@ -495,6 +502,7 @@ final class ActivitiesPage {
 				. '<label><input type="checkbox" name="notify" value="1" checked> avvisa gli iscritti</label> '
 				. '<button class="button" name="mode" value="cancel">Annulla solo questa lezione</button> <button class="button" name="mode" value="cancel_from">Annulla questa lezione e le successive</button><br>Sposta a <input type="date" name="new_date"> dalle <input type="time" name="new_start"> alle <input type="time" name="new_end"> <button class="button" name="mode" value="move">Sposta</button></p>';
 			Ui::form_close();
+			echo wp_kses( self::lesson_slots_html( $activity, (string) $o['date'] ), Html::allowed() );
 		}
 		$red = \AssociazioneSemplice\CourseCalendar::red_lessons( $activity, \AssociazioneSemplice\Db::today(), gmdate( 'Y-m-d', strtotime( \AssociazioneSemplice\Db::today() . ' +60 days' ) ) );
 		if ( $red ) {
@@ -518,6 +526,30 @@ final class ActivitiesPage {
 			echo '</ul>';
 		}
 		echo '</div>';
+	}
+
+	/** Corso a turni: chi c'è in ogni turno di una lezione, e quali turni sono liberi. Vuoto per i corsi senza turni. */
+	private static function lesson_slots_html( array $activity, string $date ): string {
+		if ( ! \AssociazioneSemplice\CourseSlots::on( $activity ) ) {
+			return '';
+		}
+		$slots = \AssociazioneSemplice\CourseSlots::day_slots( $activity, $date );
+		if ( ! $slots ) {
+			return '';
+		}
+		$who  = \AssociazioneSemplice\CourseSlots::occupants( $activity, $date, \AssociazioneSemplice\CourseSlots::enrolled_ids( (int) $activity['id'], substr( $date, 0, 7 ) ) );
+		$rows = '';
+		$busy = 0;
+		foreach ( $slots as $s ) {
+			$names = array();
+			foreach ( $who[ $s['start'] ] ?? array() as $pid ) {
+				$p       = Plugin::people()->get( (int) $pid );
+				$names[] = $p ? trim( $p['first_name'] . ' ' . $p['last_name'] ) : '#' . (int) $pid;
+			}
+			$busy += $names ? 1 : 0;
+			$rows .= '<li>' . esc_html( $s['start'] . '–' . $s['end'] . ': ' . ( $names ? implode( ', ', $names ) : \AssociazioneSemplice\Texts::t( 'libero' ) ) ) . '</li>';
+		}
+		return '<details class="asem-detail"><summary>' . esc_html( \AssociazioneSemplice\Texts::t( 'Turni' ) . ': ' . $busy . ' ' . \AssociazioneSemplice\Texts::t( 'su' ) . ' ' . count( $slots ) . ' ' . \AssociazioneSemplice\Texts::t( 'con iscritti' ) ) . '</summary><ul>' . $rows . '</ul></details>';
 	}
 
 	private static function calendar_card( array $activity ): void {
@@ -800,6 +832,7 @@ final class ActivitiesPage {
 			}
 		} else {
 			echo wp_kses( self::weekday_row( $activity, '' ), Html::allowed() );
+			echo wp_kses( self::slot_row( $activity, '' ), Html::allowed() ); // corso a turni (4/12/2026)
 		}
 		echo wp_kses( Ui::vat_row( \AssociazioneSemplice\Fiscal::activity_rate( $activity ), \AssociazioneSemplice\Fiscal::INCLUDED, 'I contributi' ), Html::allowed() );
 		echo wp_kses( '<tr><th>Referente</th><td>' . Ui::person_select( 'instructor_person_id', $volunteers, $activity['instructor_person_id'], '— nessuno —', 'asem-instructor' ) . '</td></tr>', Html::allowed() );
@@ -853,6 +886,9 @@ final class ActivitiesPage {
 		}
 		if ( PriceLists::for_activity( $activity ) ) {
 			echo wp_kses( '<p>Contributo: ' . self::variant_select( $activity, '' ) . ' <input type="text" name="fee_note" placeholder="Nota (facoltativa)" size="28" maxlength="190"></p>', Html::allowed() );
+		}
+		if ( \AssociazioneSemplice\CourseSlots::on( $activity ) && \AssociazioneSemplice\CourseSlots::FIXED === \AssociazioneSemplice\CourseSlots::mode( $activity ) ) { // corso a turno fisso: il turno si sceglie all'iscrizione
+			echo wp_kses( '<p>' . esc_html( \AssociazioneSemplice\Texts::t( 'Turno' ) ) . ': ' . self::slot_select( $activity, \AssociazioneSemplice\Db::today(), '' ) . '</p>', Html::allowed() );
 		}
 		echo '<p>';
 		submit_button( 'Iscrivi e vai alla cassa', 'primary', 'go_cash', false );
@@ -962,6 +998,75 @@ final class ActivitiesPage {
 		echo '</div>';
 	}
 
+	/** Scelta del turno fisso: i turni del corso da quel giorno, con i posti liberi; quelli occupati non si scelgono. */
+	private static function slot_select( array $activity, string $from, string $current ): string {
+		$opts = '<option value="">' . esc_html( \AssociazioneSemplice\Texts::t( '— senza turno, da assegnare —' ) ) . '</option>';
+		foreach ( \AssociazioneSemplice\CourseSlots::choices( $activity, $from ) as $c ) {
+			$key   = $c['day'] . '|' . $c['start'];
+			$left  = \AssociazioneSemplice\CourseSlots::fixed_left( $activity, $c['day'], $c['start'], $from );
+			$mine  = $key === $current;
+			$state = $mine ? \AssociazioneSemplice\Texts::t( 'il suo' ) : ( $left < 1 ? \AssociazioneSemplice\Texts::t( 'occupato' ) : ( 1 === \AssociazioneSemplice\CourseSlots::seats( $activity ) ? \AssociazioneSemplice\Texts::t( 'libero' ) : $left . ' ' . \AssociazioneSemplice\Texts::t( 'posti liberi' ) ) );
+			$opts .= '<option value="' . esc_attr( $key ) . '"' . selected( $mine, true, false ) . disabled( $left < 1 && ! $mine, true, false ) . '>' . esc_html( \AssociazioneSemplice\CourseSlots::label( $c['day'], $c['start'], $c['end'] ) . ' (' . $state . ')' ) . '</option>';
+		}
+		return '<select name="slot">' . $opts . '</select>';
+	}
+
+	/** Il turno dell'iscritto nel riepilogo: quello fisso, o le prossime lezioni prenotate. */
+	private static function slot_text( array $activity, int $person_id ): string {
+		if ( ! \AssociazioneSemplice\CourseSlots::on( $activity ) ) {
+			return '';
+		}
+		if ( \AssociazioneSemplice\CourseSlots::FIXED === \AssociazioneSemplice\CourseSlots::mode( $activity ) ) {
+			$r = \AssociazioneSemplice\CourseSlots::fixed_next( (int) $activity['id'], $person_id );
+			return $r ? ' · ' . esc_html( \AssociazioneSemplice\Texts::t( 'turno' ) . ' ' . \AssociazioneSemplice\CourseSlots::label( (int) $r['weekday'], (string) $r['slot_start'], \AssociazioneSemplice\CourseSlots::fixed_end( $activity, $r, \AssociazioneSemplice\Db::today() ) ) . ( (string) $r['from_date'] > \AssociazioneSemplice\Db::today() ? ' ' . \AssociazioneSemplice\Texts::t( 'dal' ) . ' ' . Ui::date( (string) $r['from_date'] ) : '' ) ) : ' <span class="asem-warn">· ' . esc_html( \AssociazioneSemplice\Texts::t( 'senza turno' ) ) . '</span>';
+		}
+		$n = 0;
+		foreach ( \AssociazioneSemplice\CourseSlots::upcoming( $activity, $person_id ) as $u ) {
+			$n += $u['mine'] ? 1 : 0;
+		}
+		return ' · ' . esc_html( $n . ' ' . \AssociazioneSemplice\Texts::t( 'turni prenotati nelle prossime lezioni' ) );
+	}
+
+	/** Cambio del turno fisso da un giorno, oppure prenotazione dei turni delle prossime lezioni. */
+	private static function slot_controls( array $activity, int $person_id, string $back ): void {
+		$id = (int) $activity['id'];
+		if ( \AssociazioneSemplice\CourseSlots::FIXED === \AssociazioneSemplice\CourseSlots::mode( $activity ) ) {
+			$r = \AssociazioneSemplice\CourseSlots::fixed_next( $id, $person_id );
+			Ui::form_open( 'asem_course_slot', $back, false, 'asem-inline' );
+			echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'person_id', $person_id ) . '<p>' . esc_html( \AssociazioneSemplice\Texts::t( 'Turno' ) ) . ' ' . self::slot_select( $activity, \AssociazioneSemplice\Db::today(), $r ? (int) $r['weekday'] . '|' . $r['slot_start'] : '' )
+				. ' ' . esc_html( \AssociazioneSemplice\Texts::t( 'dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( \AssociazioneSemplice\Db::today() ) . '" required> <button class="button">' . esc_html( \AssociazioneSemplice\Texts::t( 'Cambia turno' ) ) . '</button></p>', Html::allowed() );
+			Ui::form_close();
+			return;
+		}
+		$opts = '';
+		$list = '';
+		foreach ( \AssociazioneSemplice\CourseSlots::upcoming( $activity, $person_id ) as $u ) {
+			foreach ( $u['slots'] as $s ) {
+				if ( $s['left'] > 0 || $s['mine'] ) {
+					$opts .= '<option value="' . esc_attr( $u['date'] . '|' . $s['start'] ) . '"' . selected( $s['mine'], true, false ) . '>' . esc_html( Ui::date( $u['date'] ) . ' ' . $s['start'] . '–' . $s['end'] . ( $s['mine'] ? ' (' . \AssociazioneSemplice\Texts::t( 'il suo' ) . ')' : '' ) ) . '</option>';
+				}
+			}
+			if ( $u['mine'] ) {
+				$list .= '<li>' . esc_html( Ui::date( $u['date'] ) . ' ' . $u['mine']['start'] . '–' . $u['mine']['end'] ) . ' ';
+				ob_start();
+				Ui::form_open( 'asem_course_slot', $back, false, 'asem-inline' );
+				echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'person_id', $person_id ) . Ui::hidden( 'date', $u['date'] ) . '<button class="button button-small" name="mode" value="unbook">' . esc_html( \AssociazioneSemplice\Texts::t( 'Togli' ) ) . '</button>', Html::allowed() );
+				Ui::form_close();
+				$list .= (string) ob_get_clean() . '</li>';
+			}
+		}
+		if ( $list ) {
+			echo wp_kses( '<ul>' . $list . '</ul>', Html::allowed() );
+		}
+		if ( '' === $opts ) {
+			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun turno libero nelle prossime lezioni.' ) ) . '</p>';
+			return;
+		}
+		Ui::form_open( 'asem_course_slot', $back, false, 'asem-inline' );
+		echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'person_id', $person_id ) . '<p>' . esc_html( \AssociazioneSemplice\Texts::t( 'Prenota il turno' ) ) . ' <select name="lesson">' . $opts . '</select> <button class="button">' . esc_html( \AssociazioneSemplice\Texts::t( 'Prenota' ) ) . '</button></p>', Html::allowed() );
+		Ui::form_close();
+	}
+
 	private static function course_enrolled( array $activity, SocialYear $year, string $back ): void {
 		$id            = (int) $activity['id'];
 		$statuses      = Plugin::activities()->status_for_activity( $id );
@@ -993,6 +1098,7 @@ final class ActivitiesPage {
 				. '<em>(' . esc_html( MemberType::label( $e['type'] ) ) . ')</em> — ' . Ui::pay_status( $s['summary'] )
 				. ( $active ? '' : ' <span class="asem-warn">· cancellato dopo ' . esc_html( Ui::month( $e['end_month'] ) ) . '</span>' )
 				. ( self::variant_text( $activity, $e ) )
+				. ( $active ? self::slot_text( $activity, (int) $e['person_id'] ) : '' )
 				. (string) apply_filters( 'asem_course_enrolled_extra', '', $activity, $e, $s['summary'] ) // la Pro: pagare il mese nella moneta interna
 				. ( (int) $s['summary']['balance'] < 0 ? ' <a class="button button-small button-primary" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => (int) $e['person_id'], 'due' => 1 ) ) ) . '">Paga</a>' : '' )
 				. ( current_user_can( Plugin::CAP ) ? ' ' . self::cancel_control( $id, array( 'id' => (int) $e['person_id'], 'first_name' => (string) $e['first_name'], 'last_name' => (string) $e['last_name'] ), 0, 'Elimina' ) : '' )
@@ -1009,6 +1115,9 @@ final class ActivitiesPage {
 				echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'person_id', $e['person_id'] ) . '<p>Contributo: ' . self::variant_select( $activity, (string) ( $e['price_list'] ?? '' ) )
 					. ' <input type="text" name="fee_note" value="' . esc_attr( (string) ( $e['fee_note'] ?? '' ) ) . '" placeholder="Nota (es. sorella iscritta a Danza)" size="28" maxlength="190"> <button class="button">Salva</button></p>', Html::allowed() );
 				Ui::form_close();
+			}
+			if ( $active && \AssociazioneSemplice\CourseSlots::on( $activity ) ) {
+				self::slot_controls( $activity, (int) $e['person_id'], $back );
 			}
 			if ( $active ) { // «Non rinnova»: finito il periodo pagato non è più dovuto nulla, senza scegliere il mese
 				Ui::form_open( 'asem_stop_renewal', $back, false, 'asem-inline' );
