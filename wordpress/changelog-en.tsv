@@ -1,0 +1,3 @@
+# Righe del changelog (CHANGELOG.md, italiano) → readme di WordPress.org (inglese). Una riga: italiano<TAB>inglese, senza «- » iniziale. Le usano sync-readme-changelog.sh e VersionTest.
+Prima versione.	First release.
+Altro: ottimizzazioni del sistema pagamenti.	Other: payment system improvements.

@@ -55,8 +55,19 @@ final class VersionTest extends TestCase {
 			preg_match( '/^## (\d+\.\d+\.\d+)[^\n]*\n((?:.+\n?)+)/m', $log, $l );
 			$this->assertNotEmpty( $l, "$dir: manca la voce più recente nel log" );
 			$expected = preg_replace( '/^- /m', '* ', trim( $l[2] ) );
-			if ( 'associazionesemplice' === $dir ) { // readme di WordPress.org, in inglese: le due righe fisse in inglese (come sync-readme-changelog.sh)
-				$expected = preg_replace( array( '/^\* Prima versione\.$/m', '/^Changelog di tutte le versioni: /m' ), array( '* First release.', 'Changelog of all versions: ' ), $expected );
+			if ( 'associazionesemplice' === $dir ) { // readme di WordPress.org, in inglese: voci tradotte con changelog-en.tsv e link in inglese (come sync-readme-changelog.sh)
+				$en = array();
+				foreach ( explode( "\n", str_replace( "\r", '', (string) file_get_contents( $root . '/changelog-en.tsv' ) ) ) as $row ) {
+					$cols = explode( "\t", $row );
+					if ( 2 === count( $cols ) && '#' !== substr( $row, 0, 1 ) ) {
+						$en[ '* ' . $cols[0] ] = '* ' . $cols[1];
+					}
+				}
+				$lines = array();
+				foreach ( explode( "\n", $expected ) as $row ) {
+					$lines[] = $en[ $row ] ?? preg_replace( '/^Changelog di tutte le versioni: /', 'Changelog of all versions: ', $row );
+				}
+				$expected = implode( "\n", $lines );
 			}
 			preg_match( '/^= ' . preg_quote( $l[1], '/' ) . ' =\s*\n((?:.+\n?)+)/m', $readme, $r );
 			$this->assertSame( $expected, trim( $r[1] ?? '' ), "$dir: il changelog del readme.txt per {$l[1]} deve ripetere CHANGELOG.md (lancia wordpress/sync-readme-changelog.sh)" );
