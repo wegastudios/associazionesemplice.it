@@ -1227,6 +1227,15 @@ case "$ACTION" in
     echo "SAAS_SITE (globale): $(onoff "$(get SAAS_SITE)")"
     echo "$ACTION: eseguita."
     ;;
+  accendi-turni-prova|spegni-turni-prova)
+    # Solo produzione. Sì scritto del titolare il 4/12/2026 nella chat del Gestionale («Sì, solo prova»): orari e turni di
+    # eventi e corsi accesi SOLO per l'associazione di prova «PROVA – non cliente»; SAAS_SHIFTS globale resta spento e non si tocca.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-turni-prova ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione shifts $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_SHIFTS (globale): $(onoff "$(get SAAS_SHIFTS)")"
+    echo "$ACTION: eseguita."
+    ;;
   gd-webp)
     # Sola lettura: PHP ha GD con WebP (immagini del Sito)? Prova a creare e leggere un'immagine WebP in memoria.
     "$PHP" -r '
