@@ -336,8 +336,8 @@ final class Refunds {
 	 */
 	public static function competence_adjust( $adj, string $from = '', string $to = '' ): array {
 		$adj = is_array( $adj ) ? $adj : array();
-		if ( '' === $from || ! method_exists( FundService::class, 'competence_date' ) ) {
-			return $adj;
+		if ( '' === $from || ! method_exists( FundService::class, 'competence_date' ) || ! Edition::has( 'reports' ) ) {
+			return $adj; // perimetro del titolare (4/12/2026): nella base solo i fondi sono per competenza, i rimborsi spese contano al pagamento
 		}
 		$db   = self::db();
 		$rows = $db->get_results(

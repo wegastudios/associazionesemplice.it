@@ -9,6 +9,10 @@ defined( 'ABSPATH' ) || exit;
 if ( ! class_exists( '\AssociazioneSemplice\Refunds' ) || ! \AssociazioneSemplice\Edition::has( 'refunds' ) || ! method_exists( '\AssociazioneSemplice\Refunds', 'competence_adjust' ) ) {
 	return;
 }
+if ( ! \AssociazioneSemplice\Edition::has( 'reports' ) ) { // base: i rimborsi spese contano al pagamento, per competenza solo con la contabilità avanzata
+	asem_ok( \AssociazioneSemplice\ReportService::NO_ADJUST === \AssociazioneSemplice\Refunds::competence_adjust( \AssociazioneSemplice\ReportService::NO_ADJUST, '2000-01-01', '2099-12-31' ), 'base: nessuna rettifica di competenza per i rimborsi spese' );
+	return;
+}
 
 use AssociazioneSemplice\Db;
 use AssociazioneSemplice\Plugin;
