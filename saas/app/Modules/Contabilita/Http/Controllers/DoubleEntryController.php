@@ -320,6 +320,7 @@ final readonly class DoubleEntryController
             }
             $chosen[$r['person_id']] = $cents;
         }
+
         return $this->attempt(fn () => $this->receivables->book($year, Input::string($data, 'code'), $chosen), count($chosen) === 1 ? 'Registrata la quota da incassare.' : 'Registrate '.count($chosen).' quote da incassare.');
     }
 
