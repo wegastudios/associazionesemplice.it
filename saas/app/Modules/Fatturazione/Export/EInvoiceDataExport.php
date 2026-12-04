@@ -9,6 +9,7 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\Fatturazione\Models\EInvoice;
+use App\Modules\Fatturazione\Models\EInvoiceDigest;
 use App\Modules\Fatturazione\Models\EInvoiceEvent;
 use App\Modules\Fatturazione\Models\EInvoiceInbox;
 use App\Modules\Fatturazione\Rules\Amounts;
@@ -28,6 +29,12 @@ final readonly class EInvoiceDataExport implements DataExport
         $files = [];
         $names = [];
 
+        // Impronte già registrate (registro solo in aggiunta): origine e id → [impronta, data].
+        $registered = [];
+        foreach (EInvoiceDigest::query()->whereIn('source', ['issued', 'received'])->get() as $d) {
+            $registered[$d->source.':'.$d->ref_id] = [$d->sha256, $d->captured_at->toIso8601String()];
+        }
+        $index = [];
         $issued = [];
         $receipts = [];
         foreach (EInvoice::query()->whereNotNull('seq')->orderBy('year')->orderBy('type')->orderBy('seq')->get() as $i) {
@@ -36,7 +43,9 @@ final readonly class EInvoiceDataExport implements DataExport
                 $i->status, (string) $i->file_name, $i->ledger_ids === null ? 'No' : 'Sì',
             ];
             if ($i->xml !== null) {
-                $files['fatture-elettroniche/emesse/'.$this->unique($names, 'emesse', (string) ($i->file_name ?? 'fattura.xml'))] = $i->xml;
+                $path = 'fatture-elettroniche/emesse/'.$this->unique($names, 'emesse', (string) ($i->file_name ?? 'fattura.xml'));
+                $files[$path] = $i->xml;
+                $index[] = $this->indexRow($path, 'Fattura emessa', $i->xml, $registered['issued:'.$i->id] ?? null);
             }
             foreach (EInvoiceEvent::query()->where('einvoice_id', $i->id)->orderBy('created_at')->get() as $e) {
                 $receipts[] = [(string) $i->number, $e->created_at->toIso8601String(), $e->kind, $e->detail];
@@ -53,13 +62,35 @@ final readonly class EInvoiceDataExport implements DataExport
                 (string) $r->number, (string) $r->doc_type, (string) $r->issue_date, (string) $r->supplier_name, (string) $r->supplier_vat,
                 $r->total_cents === null ? '' : Amounts::format($r->total_cents), $r->status, $r->file_name,
             ];
-            $files['fatture-elettroniche/ricevute/'.$this->unique($names, 'ricevute', $r->file_name)] = $r->xml;
+            $path = 'fatture-elettroniche/ricevute/'.$this->unique($names, 'ricevute', $r->file_name);
+            $files[$path] = $r->xml;
+            $index[] = $this->indexRow($path, 'Fattura ricevuta', $r->xml, $registered['received:'.$r->id] ?? null);
         }
         if ($received !== []) {
             $files['fatture-elettroniche/elenco-ricevute.csv'] = Csv::build(['Numero', 'Tipo', 'Data', 'Fornitore', 'Partita IVA', 'Totale', 'Stato', 'File'], $received);
         }
 
+        // Indice di conservazione: per ogni XML l'impronta SHA-256 di oggi, quella registrata e se coincidono. Serve a provare che i file
+        // non sono cambiati e a versarli nel servizio di conservazione dell'Agenzia delle Entrate.
+        if ($index !== []) {
+            $files['fatture-elettroniche/indice-conservazione.csv'] = Csv::build(['File', 'Tipo', 'Impronta SHA-256', 'Impronta registrata', 'Registrata il', 'Controllo'], $index);
+        }
+
         return $files;
+    }
+
+    /**
+     * @param  array{0: string, 1: string}|null  $registered
+     * @return list<string>
+     */
+    private function indexRow(string $path, string $kind, string $xml, ?array $registered): array
+    {
+        $hash = hash('sha256', $xml);
+
+        return [
+            $path, $kind, $hash, $registered[0] ?? '', $registered[1] ?? '',
+            $registered === null ? 'Non ancora registrata' : ($registered[0] === $hash ? 'Corrisponde' : 'DIVERSA: il file è cambiato'),
+        ];
     }
 
     /**
