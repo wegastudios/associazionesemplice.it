@@ -306,6 +306,10 @@ final class ProRegisters {
 		Ui::form_open( 'asem_save_acct', Ui::url( 'asem-acct' ) );
 		echo '<p><label><input type="checkbox" name="reports_enabled" value="1"' . checked( ! empty( Settings::get( 'reports_enabled' ) ), true, false ) . '> <strong>Report e rendiconto</strong></label><br>'
 			. '<span class="description">Mostra le schede «Report» e «Rendiconto» in Contabilità (valutazione dell\'anno delle attività, rendiconto per cassa in PDF). Spegnile se la contabilità la tiene qualcun altro: la prima nota resta.</span></p>';
+		if ( method_exists( \AssociazioneSemplice\ReportService::class, 'cash_only' ) ) { // opzione del 4/12/2026: su un gratuito più vecchio non c'è
+			echo '<p><input type="hidden" name="cash_basis_shown" value="1"><label><input type="checkbox" name="cash_basis" value="1"' . checked( ! empty( Settings::get( 'cash_basis' ) ), true, false ) . '> <strong>Gestione per cassa pura</strong></label><br>'
+				. '<span class="description">Di partenza il rendiconto dell\'associazione è per competenza: gli accantonamenti per i rimborsi ai volontari contano nell\'anno in cui si fanno, e accanto c\'è il rendiconto per cassa per il commercialista. Con questa opzione c\'è solo la vista per cassa: entrate e uscite contano quando i soldi entrano ed escono. I fondi continuano a dire quanto si deve ai volontari.</span></p>';
+		}
 		echo '<p><button class="button button-primary">Salva</button></p>';
 		Ui::form_close();
 		echo '<h2>Dove sono le altre impostazioni contabili</h2><ul>'

@@ -389,7 +389,11 @@ final class TechActions {
 	}
 
 	public static function save_acct( array $p ): array {
-		Settings::update( array( 'reports_enabled' => ! empty( $p['reports_enabled'] ) ? 1 : 0 ) );
+		$vals = array( 'reports_enabled' => ! empty( $p['reports_enabled'] ) ? 1 : 0 );
+		if ( ! empty( $p['cash_basis_shown'] ) ) { // la casella c'è solo nei moduli che la mostrano: un modulo più vecchio non la spegne
+			$vals['cash_basis'] = ! empty( $p['cash_basis'] ) ? 1 : 0;
+		}
+		Settings::update( $vals );
 		return array( Ui::url( 'asem-acct' ), 'Opzioni contabili salvate.' );
 	}
 }
