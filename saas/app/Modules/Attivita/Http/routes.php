@@ -49,6 +49,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'cancelBooking'])->whereUuid('booking');
         Route::post('/attivita/{activity}/iscrizioni/{person}/chiudi', [ActivitiesController::class, 'unenroll'])->whereUuid(['activity', 'person'])->name('activities.unenroll');
         Route::post('/attivita/{activity}/iscrizioni/{person}/turno', [ActivitiesController::class, 'assignSlot'])->whereUuid(['activity', 'person'])->name('activities.slot.assign');
+        Route::post('/attivita/{activity}/iscrizioni/{person}/turno/lezione', [ActivitiesController::class, 'bookSlot'])->whereUuid(['activity', 'person'])->name('activities.slot.book');
         Route::post('/attivita/{activity}/prove', [ActivitiesController::class, 'addTrial'])->whereUuid('activity')->name('activities.trials.add');
         Route::delete('/attivita/{activity}/prove/{trial}', [ActivitiesController::class, 'removeTrial'])->whereUuid(['activity', 'trial'])->name('activities.trials.remove');
         Route::post('/attivita/{activity}/lezioni/annulla', [ActivitiesController::class, 'cancelLesson'])->whereUuid('activity')->name('activities.lessons.cancel');

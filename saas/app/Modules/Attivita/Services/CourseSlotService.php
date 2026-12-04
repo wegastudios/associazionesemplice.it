@@ -8,11 +8,13 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\CourseSlot;
+use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
 /**
@@ -20,10 +22,13 @@ use Illuminate\Database\DatabaseManager;
  * (segreteria, o richiesta dall'area soci approvata) e vale ogni settimana da un giorno in poi; si cambia da un giorno in poi
  * (la riga di prima finisce il giorno prima). Un turno è di una persona o di un gruppo (slot_mode «single») oppure ha
  * slot_seats posti. Lezioni, presenze e contributi restano quelli del corso: il turno dice solo a che ora viene la persona.
+ *
+ * Con slot_book «weekly» (PR 6, come il turno settimanale del plugin) il turno non è fisso: l'iscritto lo prenota lezione per
+ * lezione (riga con weekday 0 e lesson_date), dall'area soci o in segreteria, fino al giorno della lezione.
  */
 final readonly class CourseSlotService
 {
-    public function __construct(private DatabaseManager $db, private OrgContext $context, private AuditLog $audit) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private AuditLog $audit, private ActivityService $activities) {}
 
     /** Il corso è diviso in turni. */
     public static function on(Activity $a): bool
@@ -175,10 +180,15 @@ final readonly class CourseSlotService
      */
     public function personSlot(Activity $a, string $personId, string $date): ?array
     {
-        if (! self::fixed($a)) {
+        if (! self::on($a)) {
             return null;
         }
         $min = $a->slot_minutes;
+        if (self::mode($a) === CourseSlots::WEEKLY) {
+            $start = $this->bookedStart($a->id, $personId, $date);
+
+            return $start === null ? null : ['start' => $start, 'end' => CourseSlots::addMinutes($start, $min)];
+        }
         $move = LessonException::query()->where('activity_id', $a->id)->where('action', 'move')->where('new_date', $date)->first();
         $orig = $move !== null ? $move->lesson_date->format('Y-m-d') : $date;
         if ($move === null && LessonException::query()->where('activity_id', $a->id)->where('lesson_date', $date)->whereIn('action', ['cancel', 'move'])->exists()) {
@@ -204,6 +214,155 @@ final readonly class CourseSlotService
         $start = CourseSlots::addMinutes(substr($move->new_start, 0, 5), $k * $min);
 
         return ['start' => $start, 'end' => CourseSlots::addMinutes($start, $min)];
+    }
+
+    /**
+     * I turni di una lezione (con l'orario della lezione spostata, se c'è); nessuno se quel giorno non c'è lezione.
+     *
+     * @return list<array{start: string, end: string}>
+     */
+    public function daySlots(Activity $a, string $date): array
+    {
+        if (! self::on($a) || $this->lessonDates($a, $date, $date) === []) {
+            return [];
+        }
+        $out = [];
+        foreach (LessonCalendar::times($a, [$date])[$date] ?? [] as $l) {
+            $out = [...$out, ...CourseSlots::split($l['start'], $l['end'], $a->slot_minutes)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Prenota il turno di una lezione (corsi con il turno da prenotare, PR 6). Una persona ha un turno per lezione:
+     * prenotarne un altro cambia quello di prima. Serve l'iscrizione al corso in quel mese.
+     *
+     * @throws ActivityError
+     */
+    public function book(Activity $a, string $personId, string $date, string $start, ?string $group = null, ?string $by = null, ?string $userId = null): void
+    {
+        if (! self::on($a) || self::mode($a) !== CourseSlots::WEEKLY) {
+            throw new ActivityError('Il corso non ha turni da prenotare.');
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            throw new ActivityError('Scegli la lezione.');
+        }
+        if ($date < self::today()) {
+            throw new ActivityError('La lezione è già passata.');
+        }
+        $month = substr($date, 0, 7);
+        if (! Enrollment::query()->where('activity_id', $a->id)->where('person_id', $personId)->where('start_month', '<=', $month)
+            ->whereRaw('(end_month IS NULL OR end_month >= ?)', [$month])->exists()) {
+            throw new ActivityError('Per prenotare il turno serve l\'iscrizione al corso in quel mese.');
+        }
+        if (! in_array($start, array_column($this->daySlots($a, $date), 'start'), true)) {
+            throw new ActivityError('Quel giorno il corso non ha questo turno.');
+        }
+        $this->connection()->transaction(function () use ($a, $personId, $date, $start, $group, $by, $userId): void {
+            // Il corso bloccato finché la transazione non finisce: due prenotazioni insieme non superano i posti.
+            Activity::query()->whereKey($a->id)->lockForUpdate()->first(['id']);
+            $held = [];
+            foreach (CourseSlot::query()->where('activity_id', $a->id)->where('lesson_date', $date)->where('slot_start', $start)
+                ->where('person_id', '<>', $personId)->whereNull('voided_at')->get() as $r) {
+                $held[self::seats($a) === 1 ? self::holder($r) : 'p'.$r->person_id] = true;
+            }
+            unset($held[$group !== null ? 'g'.$group : 'p'.$personId]);
+            if (count($held) >= self::seats($a)) {
+                throw new ActivityError('Il turno scelto è già occupato: scegline un altro.');
+            }
+            CourseSlot::query()->where('activity_id', $a->id)->where('person_id', $personId)->where('lesson_date', $date)->whereNull('voided_at')
+                ->update(['voided_at' => now()]);
+            CourseSlot::query()->create(['activity_id' => $a->id, 'person_id' => $personId, 'weekday' => 0, 'lesson_date' => $date, 'slot_start' => $start,
+                'group_key' => $group, 'booked_by' => $by, 'created_by' => $userId]);
+            $this->audit->record('course.slot_booked', 'app.activities', $a->id, ['person_id' => $personId, 'date' => $date, 'start' => $start]);
+        });
+    }
+
+    /** Toglie la prenotazione del turno di una lezione. */
+    public function unbook(string $activityId, string $personId, string $date): void
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            throw new ActivityError('Scegli la lezione.');
+        }
+        if ($date < self::today()) {
+            throw new ActivityError('La lezione è già passata.');
+        }
+        $n = CourseSlot::query()->where('activity_id', $activityId)->where('person_id', $personId)->where('lesson_date', $date)->whereNull('voided_at')
+            ->update(['voided_at' => now()]);
+        if ($n === 0) {
+            throw new ActivityError('Per quella lezione non c\'è un turno prenotato.');
+        }
+        $this->audit->record('course.slot_unbooked', 'app.activities', $activityId, ['person_id' => $personId, 'date' => $date]);
+    }
+
+    /** Posti liberi di un turno in una lezione (turno da prenotare). */
+    public function dayLeft(Activity $a, string $date, string $start): int
+    {
+        $held = [];
+        foreach (CourseSlot::query()->where('activity_id', $a->id)->where('lesson_date', $date)->where('slot_start', $start)->whereNull('voided_at')->get() as $r) {
+            $held[self::seats($a) === 1 ? self::holder($r) : 'p'.$r->person_id] = true;
+        }
+
+        return max(0, self::seats($a) - count($held));
+    }
+
+    /**
+     * Le prossime lezioni (da oggi, al massimo $n nei prossimi 60 giorni) con i turni, i posti liberi e quello della persona.
+     *
+     * @return list<array{date: string, label: string, mine: string|null, slots: list<array{start: string, end: string, left: int}>}>
+     */
+    public function upcoming(Activity $a, ?string $personId, int $n = 6): array
+    {
+        $today = self::today();
+        $out = [];
+        if (! self::on($a) || self::mode($a) !== CourseSlots::WEEKLY) {
+            return $out;
+        }
+        foreach ($this->lessonDates($a, $today, date('Y-m-d', (int) strtotime($today.' 12:00:00 UTC +60 days'))) as $d) {
+            $slots = [];
+            foreach ($this->daySlots($a, $d) as $t) {
+                $slots[] = $t + ['left' => $this->dayLeft($a, $d, $t['start'])];
+            }
+            if ($slots === []) {
+                continue;
+            }
+            $mine = $personId === null ? null : $this->bookedStart($a->id, $personId, $d);
+            $out[] = ['date' => $d, 'label' => self::dayLabel($d), 'mine' => $mine, 'slots' => $slots];
+            if (count($out) >= $n) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Chi ha prenotato i turni delle lezioni indicate (per la scheda del corso), in ordine di turno e di nome.
+     *
+     * @param  list<string>  $dates
+     * @return array<string, list<array{person_id: string, name: string, start: string}>>
+     */
+    public function bookings(string $activityId, array $dates): array
+    {
+        $out = [];
+        if ($dates === []) {
+            return $out;
+        }
+        $rows = CourseSlot::query()->where('activity_id', $activityId)->whereIn('lesson_date', $dates)->whereNull('voided_at')->get();
+        $names = $this->names(array_values(array_unique(array_map(static fn (CourseSlot $r): string => $r->person_id, $rows->all()))));
+        foreach ($rows as $r) {
+            $d = $r->lesson_date?->format('Y-m-d');
+            if ($d !== null) {
+                $out[$d][] = ['person_id' => $r->person_id, 'name' => $names[$r->person_id] ?? '', 'start' => $r->slot_start];
+            }
+        }
+        foreach ($out as $d => $list) {
+            usort($list, static fn (array $x, array $y): int => [$x['start'], $x['name']] <=> [$y['start'], $y['name']]);
+            $out[$d] = $list;
+        }
+
+        return $out;
     }
 
     /** Il corso ha turni fissi che valgono da oggi in poi (o prenotazioni di turni da oggi, PR 6). */
@@ -240,6 +399,13 @@ final readonly class CourseSlotService
         foreach ($this->fixedRows($a->id, $from) as $r) {
             if ($r->weekday === $day && ! in_array($r->slot_start, $keep, true) && self::coversDay($r, $day, $from)) {
                 $who[CourseSlots::label($day, $r->slot_start, CourseSlots::addMinutes($r->slot_start, $a->slot_minutes))][] = $r->person_id;
+            }
+        }
+        // Turno da prenotare (PR 6): le prenotazioni delle lezioni da $from di quel giorno della settimana fuori dal nuovo orario.
+        foreach (CourseSlot::query()->where('activity_id', $a->id)->whereNull('voided_at')->where('lesson_date', '>=', $from)->orderBy('lesson_date')->orderBy('slot_start')->get() as $r) {
+            $d = $r->lesson_date?->format('Y-m-d');
+            if ($d !== null && (int) gmdate('N', (int) strtotime($d.' 12:00:00 UTC')) === $day && ! in_array($r->slot_start, $keep, true)) {
+                $who[substr($d, 8, 2).'/'.substr($d, 5, 2).' '.$r->slot_start][] = $r->person_id;
             }
         }
         $names = $this->names(array_values(array_unique(array_merge([], ...array_values($who)))));
@@ -284,6 +450,35 @@ final readonly class CourseSlotService
         return $r->until_date === null || $first <= $r->until_date->format('Y-m-d');
     }
 
+    /** L'ora del turno prenotato dalla persona per quella lezione. */
+    private function bookedStart(string $activityId, string $personId, string $date): ?string
+    {
+        $start = CourseSlot::query()->where('activity_id', $activityId)->where('person_id', $personId)->where('lesson_date', $date)->whereNull('voided_at')->value('slot_start');
+
+        return is_string($start) ? $start : null;
+    }
+
+    /** @return list<string> le lezioni del corso tra $from e $to */
+    private function lessonDates(Activity $a, string $from, string $to): array
+    {
+        $year = $this->activities->year($a);
+
+        return LessonCalendar::dates($a, $a->starts_on?->format('Y-m-d') ?? $year['start'], $a->ends_on?->format('Y-m-d') ?? $year['end'], $from, $to);
+    }
+
+    /** «lunedì 23/03» */
+    private static function dayLabel(string $date): string
+    {
+        $days = [1 => 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+
+        return $days[(int) gmdate('N', (int) strtotime($date.' 12:00:00 UTC'))].' '.substr($date, 8, 2).'/'.substr($date, 5, 2);
+    }
+
+    private function connection(): ConnectionInterface
+    {
+        return $this->db->connection($this->context->require()->connection);
+    }
+
     private static function holder(CourseSlot $r): string
     {
         return $r->group_key !== null ? 'g'.$r->group_key : 'p'.$r->person_id;
@@ -299,7 +494,7 @@ final readonly class CourseSlotService
         if ($ids === []) {
             return $out;
         }
-        foreach ($this->db->connection($this->context->require()->connection)->table('app.people')->whereIn('id', $ids)->get(['id', 'first_name', 'last_name']) as $p) {
+        foreach ($this->connection()->table('app.people')->whereIn('id', $ids)->get(['id', 'first_name', 'last_name']) as $p) {
             if (is_string($p->id ?? null)) {
                 $out[$p->id] = trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : ''));
             }

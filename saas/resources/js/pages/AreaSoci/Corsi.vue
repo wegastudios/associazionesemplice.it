@@ -22,6 +22,15 @@ const toggle = (p, on) => {
     form.people = on ? [...form.people, p.id] : form.people.filter((x) => x !== p.id);
 };
 const send = (c) => form.post(`/area/corsi/${c.id}/richiesta`, { preserveScroll: true, onSuccess: () => { openFor.value = null; } });
+// Corsi con il turno da prenotare: il turno di ogni lezione si sceglie, si cambia o si toglie da qui.
+const slotBusy = ref(false);
+const bookSlot = (c, p, l, el) => {
+    const start = el.value;
+    if (start === "" && !confirm(`Togliere il turno di ${l.label}?`)) { el.value = l.mine ?? ""; return; }
+    slotBusy.value = true;
+    router.post(`/area/corsi/${c.id}/turno`, { person: p.id, date: l.date, start }, { preserveScroll: true, onError: () => { el.value = l.mine ?? ""; }, onFinish: () => { slotBusy.value = false; } });
+};
+const slotText = (s) => `${s.start}–${s.end}`;
 const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei più iscritto e non devi più nulla.') && router.post(`/area/corsi/${b.activity_id}/ritirati`, {}, { preserveScroll: true });
 </script>
 
@@ -58,6 +67,21 @@ const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei 
                                 <template v-else>{{ p.name }}: richiesta inviata, in attesa della segreteria</template>
                             </li>
                         </ul>
+                        <template v-for="p in c.people.filter((x) => x.lessons)" :key="'l' + p.id">
+                            <div class="mt-3 text-sm">
+                                <p class="font-semibold">{{ p.me ? 'I tuoi turni' : `Turni di ${p.name}` }} nelle prossime lezioni</p>
+                                <p v-if="!p.lessons.length" class="text-muted">Nessuna lezione in programma.</p>
+                                <ul v-else class="mt-1 divide-y divide-line">
+                                    <li v-for="l in p.lessons" :key="l.date" class="flex flex-wrap items-center gap-2 py-1.5">
+                                        <span class="w-32 font-medium">{{ l.label }}</span>
+                                        <select class="field" :aria-label="`Turno di ${l.label}`" :value="l.mine ?? ''" :disabled="slotBusy" @change="bookSlot(c, p, l, $event.target)">
+                                            <option value="">nessun turno</option>
+                                            <option v-for="s in l.slots" :key="s.start" :value="s.start" :disabled="s.left < 1 && s.start !== l.mine">{{ slotText(s) }}{{ s.start === l.mine ? '' : (s.left < 1 ? ' (occupato)' : ` (${s.left} ${s.left === 1 ? 'posto' : 'posti'})`) }}</option>
+                                        </select>
+                                    </li>
+                                </ul>
+                            </div>
+                        </template>
                     </div>
                     <button v-if="openFor !== c.id" type="button" class="btn btn-secondary" @click="open(c)">Chiedi l'iscrizione</button>
                 </div>
