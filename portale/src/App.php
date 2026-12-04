@@ -953,7 +953,7 @@ final class App {
 			'subs' => $subs, 'email' => $this->customerEmail( $cid ), 'trial' => $trial, 'trial_days' => Settings::limit( 'trial_days' ),
 			'trial_label' => (string) Config::get( 'plans.' . Config::get( 'trial_plan', 'full' ) . '.label', 'Pro' ),
 			'areas' => $idn ? $idn['areas'] : array(), 'saas' => array_map( function ( $r ) { $r['re'] = SaasAccount::reactivation( $r, $this->db ); return $r; }, SaasAccount::forCustomer( $this->db, $cid ) ), 'billing' => $this->billing, 'is_admin' => ! empty( $_SESSION['staff'] ),
-			'releases' => array_combine( Releases::entitled( $subs ), array_map( function ( $p ) { return Releases::all( $this->db, $p ); }, Releases::entitled( $subs ) ) ) ?: array(),
+			'releases' => array_combine( Releases::entitled( $subs ), array_map( function ( $p ) { return Releases::visible( Releases::all( $this->db, $p ) ); }, Releases::entitled( $subs ) ) ) ?: array(),
 		) );
 	}
 

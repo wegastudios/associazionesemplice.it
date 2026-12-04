@@ -1044,6 +1044,9 @@ $lyHtml = array();
 Portale\Emails::send( $mdb, 'saas_welcome', 'ly@esempio.it', array( 'nome' => 'Luca', 'associazione' => 'Prova', 'piano' => 'Medio', 'gestionale_url' => 'x', 'link_password' => 'y' ) );
 $lyAll = implode( ' ', array_keys( $lyText ) ) . ' ' . implode( ' ', $lyText ) . ' ' . implode( ' ', $lyHtml );
 check( 'email: un segnaposto dimenticato (periodo) non arriva mai al cliente come {periodo}', 1 === count( $lyText ) && false === strpos( $lyAll, '{periodo}' ) && 0 === preg_match( '/\{[a-z_]+\}/', $lyAll ) &&false !== strpos( (string) reset( $lyText ), 'Piano: Medio, pagamento.' ) );
+// Versioni mostrate sul portale: solo dalla 1.4.0 in poi (le precedenti restano sul server e negli aggiornamenti).
+$vsRows = array( array( 'version' => '1.4.1' ), array( 'version' => '1.4.0' ), array( 'version' => '1.3.48' ), array( 'version' => '1.3.9' ) );
+check( 'versioni pubbliche: le precedenti alla 1.4.0 si nascondono, dalla 1.4.0 in poi si mostrano', array( '1.4.1', '1.4.0' ) === array_column( Portale\Releases::visible( $vsRows ), 'version' ) && array() === Portale\Releases::visible( array( array( 'version' => '1.3.48' ) ) ) );
 // L'HTML segue il messaggio anche in coda.
 Mailer::$sender = null;
 $lyPrevDb = Mailer::$db;

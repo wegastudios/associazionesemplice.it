@@ -63,7 +63,7 @@ final class Sections {
 	public static function releases( Db $db ): array {
 		$out = array();
 		foreach ( array( 'free' => 'Plugin gratuito', 'pro' => 'Plugin Pro' ) as $product => $label ) {
-			$all = Releases::all( $db, $product );
+			$all = Releases::visible( Releases::all( $db, $product ) );
 			$out[ $product ] = array(
 				'label'    => $label,
 				'versions' => $all,
