@@ -67,6 +67,33 @@ it('fa un dump cifrato e lo ripristina con le stesse righe', function (): void {
     expect($restored)->toBe(['Bruno', 'Maria', 'Mario']);
 });
 
+it('ripristina dalla copia esterna, e senza destinazione impostata lo dice', function (): void {
+    $this->createOrg('Polisportiva Alfa');
+    $this->artisan('saas:backup:dump', ['--database' => ['shared']])->assertSuccessful();
+    $path = (string) app(Backups::class)->latest('shared');
+
+    config(['filesystems.disks.backups_external' => null]);
+    expect(Artisan::call('saas:backup:restore-test', ['--esterna' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('Copia esterna non impostata');
+
+    // La destinazione ha solo questo dump: dallo spazio dei backup sparisce, quindi il ripristino legge da fuori.
+    $dir = storage_path('framework/testing/copia-esterna-ripristino');
+    $disk = ['driver' => 'local', 'root' => $dir, 'throw' => true];
+    config(['filesystems.disks.backups_external' => $disk]);
+    $external = Storage::build($disk);
+    $external->put($path, (string) Storage::disk('backups')->get($path));
+    $external->put($path.'.json', (string) Storage::disk('backups')->get($path.'.json'));
+    Storage::disk('backups')->deleteDirectory('testing');
+
+    try {
+        expect(Artisan::call('saas:backup:restore-test', ['--esterna' => true]))->toBe(0, Artisan::output())
+            ->and(Artisan::output())->toContain($path)
+            ->and(DB::connection('pgsql_restore')->table('app.orgs')->count())->toBe(1);
+    } finally {
+        (new Illuminate\Filesystem\Filesystem)->deleteDirectory($dir);
+    }
+});
+
 it('si accorge di un backup alterato e non ripristina', function (): void {
     $this->createOrg('Polisportiva Alfa');
     $backups = app(Backups::class);

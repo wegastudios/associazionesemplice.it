@@ -38,6 +38,7 @@ const day = (d) => (d ? d.split('-').reverse().join('/') : '');
             <p class="mb-3">Contiene due parti: «Dati per il programma» (per riportare i dati nel plugin o nel gestionale Associazione Semplice) e «Documenti leggibili» (PDF e tabelle che si aprono senza programma, da consegnare).</p>
             <ul class="mb-4 list-disc space-y-1 pl-5">
                 <li>Contiene dati personali: conservala con cura. Resta traccia di chi scarica la copia.</li>
+                <li>Le nostre copie automatiche riguardano i dati del gestionale. I file caricati (allegati, scansioni, documenti) non sono nelle nostre copie automatiche: la loro conservazione spetta all'associazione, per esempio scaricando questa copia.</li>
                 <li>La prima nota e l'anagrafica si possono ricaricare con «Importa da Excel o CSV», nelle pagine Prima nota e Soci.</li>
             </ul>
             <p v-if="page.props.errors?.export" class="mb-3 font-semibold text-danger" role="alert">{{ page.props.errors.export }}</p>
