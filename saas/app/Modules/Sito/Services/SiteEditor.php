@@ -394,7 +394,7 @@ final readonly class SiteEditor
             SectionType::Gallery => 'Galleria', SectionType::Contact => 'Contatti', SectionType::Support => 'Sostienici',
             SectionType::Community => 'Comunità', SectionType::Events => 'Eventi', SectionType::Courses => 'Corsi',
             SectionType::Hours => 'Orari', SectionType::Places => 'Sedi e spazi', SectionType::Documents => 'Documenti',
-            SectionType::Join => 'Iscriviti', SectionType::Sponsors => 'Sponsor', SectionType::Cta => 'Invito',
+            SectionType::Join => 'Iscriviti', SectionType::Sponsors => 'Sponsor', SectionType::Cta => 'Invito', SectionType::Transparency => 'Trasparenza',
         };
     }
 
@@ -403,7 +403,7 @@ final readonly class SiteEditor
         return match ($name) {
             'title' => 'Titolo', 'subtitle' => 'Sottotitolo', 'body' => 'Testo', 'intro' => 'Introduzione', 'cta_label' => 'Testo del pulsante',
             'label' => 'Etichetta', 'text' => 'Testo', 'author' => 'Autore', 'question' => 'Domanda', 'answer' => 'Risposta', 'caption' => 'Didascalia',
-            'hours' => 'Orari', 'value' => 'Numero', 'name' => 'Nome', 'address' => 'Indirizzo', 'capacity' => 'Capienza', 'description' => 'Descrizione',
+            'hours' => 'Orari', 'value' => 'Numero', 'name' => 'Nome', 'address' => 'Indirizzo', 'capacity' => 'Capienza', 'description' => 'Descrizione', 'grantor' => 'Ente che ha erogato', 'amount' => 'Importo', 'date' => 'Data o periodo', 'purpose' => 'Causale',
             default => ucfirst(str_replace('_', ' ', $name)),
         };
     }

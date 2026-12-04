@@ -294,6 +294,10 @@ final class SiteGenerator
                 .(self::str($i, 'link') !== '' ? '</a>' : '').'</li>').'</ul>',
             SectionType::Events => $this->events($props, $variant, $content),
             SectionType::Courses => $this->courses($props, $content),
+            SectionType::Transparency => $this->heading($props).self::paragraphs(self::str($props, 'body'))
+                .'<ul class="docs">'.$this->each($props, static fn (array $i): string => '<li><strong>'.self::e(self::str($i, 'grantor')).'</strong>: '
+                    .self::e(self::str($i, 'amount')).(self::str($i, 'date') !== '' ? ' — '.self::e(self::str($i, 'date')) : '')
+                    .(self::str($i, 'purpose') !== '' ? ' <span>'.self::e(self::str($i, 'purpose')).'</span>' : '').'</li>').'</ul>',
             SectionType::Cta => $this->heading($props).self::paragraphs(self::str($props, 'body'))
                 .'<p><a class="btn" '.self::href(self::str($props, 'link')).'>'.self::e(self::str($props, 'label')).'</a></p>',
         };
