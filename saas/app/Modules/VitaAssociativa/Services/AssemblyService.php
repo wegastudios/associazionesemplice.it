@@ -151,6 +151,12 @@ final readonly class AssemblyService
         return $this->voters->ids($this->today());
     }
 
+    /** @return list<array{id: string, name: string}> i soci con diritto di intervenire oggi, per cognome */
+    public function eligiblePeople(): array
+    {
+        return $this->named($this->eligibleIds());
+    }
+
     public function isEligible(string $personId): bool
     {
         return $this->voters->isVoter($personId, $this->today());
