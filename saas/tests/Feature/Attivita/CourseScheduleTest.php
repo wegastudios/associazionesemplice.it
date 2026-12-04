@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Models\Activity;
+use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\CourseSchedule;
+use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\AttendanceService;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FeatureSetting;
@@ -74,4 +77,20 @@ it('salva l\'orario dalla scheda solo con la funzione accesa', function (): void
 
     // Un giorno non tra quelli delle lezioni torna come errore del campo.
     $this->put("/gestionale/attivita/{$id}", ['weekdays' => [1]] + $payload)->assertSessionHasErrors('schedule');
+});
+
+it('il calendario mostra le lezioni con l\'orario, e la lezione spostata con il suo orario nuovo', function (): void {
+    $org = $this->createOrg('Polisportiva Alfa');
+    $this->orgContext()->run($org->id, function (): void {
+        $yoga = app(ActivityService::class)->save(null, [
+            'name' => 'Yoga', 'kind' => 'course', 'social_year' => '2030', 'billing' => 'monthly', 'fee_cents' => 3000, 'weekdays' => [1, 4],
+            'starts_on' => '2030-01-07', 'ends_on' => '2030-01-31',
+            'schedule' => [['day' => 1, 'start' => '18:00', 'end' => '19:00', 'from' => null, 'until' => null]],
+        ]);
+        LessonException::create(['activity_id' => $yoga->id, 'lesson_date' => '2030-01-14', 'action' => 'move', 'new_date' => '2030-01-15', 'new_start' => '20:00', 'new_end' => '21:00']);
+        $items = array_map(static fn (array $x): string => $x['date'].' '.($x['start'] ?? '-').' '.($x['end'] ?? '-'), app(AttendanceService::class)->calendar('2030-01-07', '2030-01-17'));
+
+        // Il giovedì non ha fasce: la lezione resta senza orario, come prima.
+        expect($items)->toBe(['2030-01-07 18:00 19:00', '2030-01-10 - -', '2030-01-15 20:00 21:00', '2030-01-17 - -']);
+    });
 });

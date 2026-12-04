@@ -7,6 +7,7 @@ namespace App\Modules\Attivita\Services;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\CourseCalendar;
+use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\RedDays;
 use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,32 @@ final class LessonCalendar
         }
 
         return CourseCalendar::dates($a->weekdays, $courseFrom, $courseTo, $from, $to, LessonException::forActivity($a->id), self::red($a, $from, $to), self::attended($a, $from, $to));
+    }
+
+    /**
+     * Gli orari delle lezioni tra $from e $to (piano turni, PR 1b): la lezione spostata con un orario nuovo tiene quello,
+     * le altre prendono le fasce dell'orario settimanale valide quel giorno. Vuoto per una data = lezione senza orario.
+     *
+     * @param  list<string>  $dates  le lezioni, da {@see dates}
+     * @return array<string, list<array{start: string, end: string|null}>>
+     */
+    public static function times(Activity $a, array $dates): array
+    {
+        $moved = [];
+        if ($dates !== [] && is_string($a->getKey())) {
+            foreach (LessonException::query()->where('activity_id', $a->id)->where('action', 'move')->whereNotNull('new_start')->get() as $e) {
+                $d = ($e->new_date ?? $e->lesson_date)->format('Y-m-d');
+                if (is_string($e->new_start) && in_array($d, $dates, true)) {
+                    $moved[$d][] = ['start' => substr($e->new_start, 0, 5), 'end' => is_string($e->new_end) ? substr($e->new_end, 0, 5) : null];
+                }
+            }
+        }
+        $out = [];
+        foreach ($dates as $d) {
+            $out[$d] = $moved[$d] ?? CourseSchedule::forDate($a->schedule, $d);
+        }
+
+        return $out;
     }
 
     /** @return list<array{date: string, reason: string}> le lezioni saltate per un giorno rosso */

@@ -194,9 +194,14 @@ final readonly class AttendanceService
             if ($a->kind->usesSessions()) {
                 continue;
             }
-            foreach ($this->lessonDates($a, $from, $to) as $d) {
-                $out[] = ['date' => $d, 'start' => null, 'end' => null, 'title' => $a->name, 'kind' => $a->kind->label(), 'activity_id' => $a->id,
-                    'location' => $a->location, 'session_id' => null, 'taken' => null, 'capacity' => null, 'span' => null];
+            $dates = $this->lessonDates($a, $from, $to);
+            // Corsi con l'orario settimanale (piano turni, PR 1b): una riga per fascia, con inizio e fine.
+            $times = $a->kind === ActivityKind::Course ? LessonCalendar::times($a, $dates) : [];
+            foreach ($dates as $d) {
+                foreach (($times[$d] ?? []) !== [] ? $times[$d] : [['start' => null, 'end' => null]] as $t) {
+                    $out[] = ['date' => $d, 'start' => $t['start'], 'end' => $t['end'], 'title' => $a->name, 'kind' => $a->kind->label(), 'activity_id' => $a->id,
+                        'location' => $a->location, 'session_id' => null, 'taken' => null, 'capacity' => null, 'span' => null];
+                }
             }
         }
         $names = [];
