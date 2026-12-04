@@ -148,7 +148,7 @@ it('dopo il primo voto restano modificabili solo titolo e testo: risposte e segr
 it('una votazione in un anno fiscale chiuso non si crea, non si cambia, non si cancella', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $p = polls()->save(null, pollForm());
-        DB::table('app.fiscal_years')->insert(['org_id' => $this->org->id, 'year' => (int) now('Europe/Rome')->format('Y'), 'starts_on' => now('Europe/Rome')->format('Y').'-01-01', 'ends_on' => now('Europe/Rome')->format('Y').'-12-31', 'status' => 'closed', 'closed_at' => now()]);
+        DB::table('app.fiscal_years')->where('org_id', $this->org->id)->where('year', (int) now('Europe/Rome')->format('Y'))->update(['status' => 'closed', 'closed_at' => now()]); // l'esercizio dell'anno c'è già: lo si chiude
 
         expect(fn () => polls()->save(null, pollForm()))->toThrow(InvalidArgumentException::class, 'chiuso')
             ->and(fn () => polls()->save($p->id, pollForm(['title' => 'Cambiato'])))->toThrow(InvalidArgumentException::class, 'chiuso')

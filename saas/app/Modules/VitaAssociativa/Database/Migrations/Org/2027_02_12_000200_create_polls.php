@@ -96,6 +96,7 @@ return new class extends Migration
         SQL);
         DB::statement('CREATE INDEX poll_votes_poll ON app.poll_votes (org_id, poll_id, option_id)');
         DB::statement('CREATE INDEX poll_votes_person ON app.poll_votes (org_id, person_id)');
+        DB::statement('CREATE INDEX poll_votes_option ON app.poll_votes (org_id, option_id)');
         OrgSchema::isolate('app.poll_votes');
         OrgSchema::grant('app.poll_votes', ['SELECT', 'INSERT']);
     }
