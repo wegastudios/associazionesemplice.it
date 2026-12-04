@@ -234,11 +234,17 @@ final class ReportsPage {
 			echo '<tr><td colspan="2"><strong>Totale</strong></td><td><strong>' . Ui::money( $pair[1] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		echo '<p><strong>Avanzo / disavanzo: ' . Ui::money( $r['result'] ) . '</strong></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		if ( $two && ! $pure ) { // riga di quadratura tra le due viste: differenza tra cassa e competenza = variazione dei fondi per rimborsi
-			$res_cash = $cash ? (int) $r['result'] : (int) $r['cash_result'];
-			$res_comp = $cash ? Plugin::reports()->period_result( $from, $to ) : (int) $r['result'];
-			$vars     = array( 'altro' => \AssociazioneSemplice\Money::format( $cash ? $res_comp : $res_cash ), 'diff' => \AssociazioneSemplice\Money::format( $res_cash - $res_comp ) );
-			echo '<p class="description">' . esc_html( $cash ? \AssociazioneSemplice\Texts::t( 'Per competenza il risultato è {altro}. Differenza tra cassa e competenza: {diff}, cioè quanto è stato accantonato nei fondi o approvato come rimborso spese ai volontari, meno quanto è stato pagato o liberato.', $vars ) : \AssociazioneSemplice\Texts::t( 'Per cassa il risultato è {altro}. Differenza tra cassa e competenza: {diff}, cioè quanto è stato accantonato nei fondi o approvato come rimborso spese ai volontari, meno quanto è stato pagato o liberato.', $vars ) ) . '</p>';
+		if ( $two && ! $pure && method_exists( Plugin::reports(), 'reconciliation' ) ) { // prospetto di raccordo tra le due viste (proposta comune Plugin e gestionale, 4/12/2026)
+			$rc   = Plugin::reports()->reconciliation( $from, $to );
+			$rest = $rc['accrual'] - $rc['cash'] - (int) array_sum( array_column( $rc['lines'], 'cents' ) );
+			echo '<h3>Raccordo tra cassa e competenza</h3><table class="widefat striped"><tbody><tr><td>Risultato per cassa</td><td>' . Ui::money( $rc['cash'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			foreach ( $rc['lines'] as $l ) {
+				echo '<tr><td>' . esc_html( $l['label'] ) . '</td><td>' . Ui::money( $l['cents'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			if ( 0 !== $rest ) {
+				echo '<tr><td>altre rettifiche di competenza</td><td>' . Ui::money( $rest ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '<tr><td><strong>Risultato per competenza</strong></td><td><strong>' . Ui::money( $rc['accrual'] ) . '</strong></td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		if ( ! $two && ( $r['fund_accrued'] || $r['fund_released'] ) ) {
 			echo '<p class="description">Le uscite comprendono i fondi accantonati nell\'anno (' . esc_html( \AssociazioneSemplice\Money::format( $r['fund_accrued'] ) ) . ')' . ( $r['fund_released'] ? ', al netto di ' . esc_html( \AssociazioneSemplice\Money::format( $r['fund_released'] ) ) . ' liberati' : '' ) . ', anche se il rimborso non è ancora stato pagato; il pagamento del rimborso non si conta una seconda volta. Nota per il commercialista: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato: trovi il dettaglio nella tabella «Fondi per anno fiscale» qui sotto.</p>';

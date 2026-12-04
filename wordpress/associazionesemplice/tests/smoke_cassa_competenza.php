@@ -36,6 +36,8 @@ foreach ( $cc_funds->payout_transactions() as $cc_tx => $cc_c ) {
 $cc_var = $cc_funds->accrued_in( $cc_from, $cc_to ) - $cc_funds->released_in( $cc_from, $cc_to ) + $cc_funds->payout_excess_in( $cc_from, $cc_to ) - $cc_paid + $cc_rep->adjust_cents( $cc_from, $cc_to, $cc_rep->competence_adjust( $cc_from, $cc_to ) ); // più i rimborsi spese approvati per competenza (Pro)
 asem_ok( $cc_comp['cash_result'] === $cc_pure['result'] && $cc_comp['difference'] === $cc_pure['result'] - $cc_comp['result'] && $cc_comp['difference'] === $cc_var, 'quadratura: la differenza tra cassa e competenza è la variazione dei fondi (' . $cc_comp['difference'] . ' = ' . $cc_var . ')' );
 asem_ok( $cc_rep->period_result( $cc_from, $cc_to, true ) === $cc_pure['result'] && $cc_rep->period_result( $cc_from, $cc_to ) === $cc_comp['result'], 'risultato veloce: uguale al rendiconto nelle due viste' );
+$cc_rc = $cc_rep->reconciliation( $cc_from, $cc_to );
+asem_ok( $cc_rc['cash'] === $cc_pure['result'] && $cc_rc['accrual'] === $cc_comp['result'] && $cc_rc['cash'] + array_sum( array_column( $cc_rc['lines'], 'cents' ) ) === $cc_rc['accrual'], 'raccordo: dal risultato per cassa, riga per riga, si arriva a quello per competenza' );
 $cc_tx2 = $cc_funds->settle( $cc_fund, (int) $cc_cash['id'], 'cash', $cc_today );
 $cc_pure2 = $cc_rep->period( $cc_from, $cc_to, true );
 $cc_comp2 = $cc_rep->period( $cc_from, $cc_to );
