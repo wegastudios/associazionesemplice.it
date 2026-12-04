@@ -250,9 +250,49 @@ final class SessionRules
     }
 
     /** Posti liberi (null = senza limite). */
-    public static function free(?int $capacity, int $taken): ?int
+    /** Posti liberi; con i turni «uno alla volta» il turno è pieno appena qualcuno (una persona o un gruppo) l'ha prenotato. */
+    public static function free(?int $capacity, int $taken, bool $single = false): ?int
     {
+        if ($single && $taken > 0) {
+            return 0;
+        }
+
         return $capacity === null ? null : max(0, $capacity - $taken);
+    }
+
+    /** Turni in una volta al massimo: un giovedì 10-18 a mezz'ora sono 16 turni, un anno di giovedì circa 830. */
+    public const MAX_SLOTS = 2000;
+
+    /**
+     * Divide ogni data in turni di $minutes minuti (eventi a turni, come Schedule::split del plugin): «giovedì 10-18» a
+     * mezz'ora diventa 16 turni, da 10:00-10:30 a 17:30-18:00. L'ultimo pezzo più corto di un turno non si crea.
+     *
+     * @param  list<string>  $dates
+     * @return list<array{date: string, start: string, end: string}>
+     *
+     * @throws ActivityError
+     */
+    public static function split(array $dates, ?string $start, ?string $end, ?string $endDate, int $minutes): array
+    {
+        if ($start === null || $end === null || $endDate !== null) {
+            throw new ActivityError('Per dividere in turni ogni data ha bisogno dell\'ora di inizio e di fine, nello stesso giorno.');
+        }
+        $from = (int) substr($start, 0, 2) * 60 + (int) substr($start, 3, 2);
+        $to = (int) substr($end, 0, 2) * 60 + (int) substr($end, 3, 2);
+        if ($from + $minutes > $to) {
+            throw new ActivityError('L\'orario è più corto di un turno ('.$minutes.' minuti).');
+        }
+        $out = [];
+        foreach ($dates as $d) {
+            for ($t = $from; $t + $minutes <= $to; $t += $minutes) {
+                $out[] = ['date' => $d, 'start' => sprintf('%02d:%02d', intdiv($t, 60), $t % 60), 'end' => sprintf('%02d:%02d', intdiv($t + $minutes, 60), ($t + $minutes) % 60)];
+                if (count($out) > self::MAX_SLOTS) {
+                    throw new ActivityError('Troppi turni in una volta (massimo '.self::MAX_SLOTS.'): accorcia il periodo.');
+                }
+            }
+        }
+
+        return $out;
     }
 
     private static function assertDate(string $date): void
