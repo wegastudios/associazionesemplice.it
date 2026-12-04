@@ -32,7 +32,13 @@ interface ExternalCopy
      * Stato per la pagina: destinazione impostata, attiva dal pannello, interruttore del server, ultima prova, ultima
      * modifica e ultima copia di recupero delle chiavi (che resta offline, fuori da questa copia).
      *
-     * @return array{configured: bool, active: bool, enabled: bool, last_test: array{ok: bool, at: string}|null, last_change: string|null, recovery_at: string|null, can_activate: bool}
+     * @return array{configured: bool, active: bool, enabled: bool, last_test: array{ok: bool, at: string}|null, last_change: string|null, recovery_at: string|null, can_activate: bool, sync: array{ok_at: string|null, error_since: string|null, reason: string|null, notified: bool}}
      */
     public function status(): array;
+
+    /**
+     * Per il controllo di salute (solo avviso): null se la copia non è in funzione o va bene; altrimenti il problema
+     * (invio non riuscito, o nessun invio riuscito da più di 3 ore).
+     */
+    public function problem(): ?string;
 }

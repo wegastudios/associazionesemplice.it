@@ -252,14 +252,15 @@ final readonly class Backups
      *
      * @return int dump cancellati
      */
-    public function prune(string $name, CarbonImmutable $now): int
+    public function prune(string $name, CarbonImmutable $now, ?Filesystem $disk = null): int
     {
+        $disk ??= $this->disk;
         $hourly = $now->subHours(48);
         $daily = $now->subDays(30);
         $kept = [];
         $deleted = 0;
 
-        foreach ($this->dumps($name) as $path => $at) {
+        foreach ($this->dumps($name, $disk) as $path => $at) {
             $day = $at->format('Y-m-d');
             $keep = $at->gte($hourly) || ($at->gte($daily) && ! isset($kept[$day]));
             if ($keep) {
@@ -267,18 +268,24 @@ final readonly class Backups
 
                 continue;
             }
-            $this->disk->delete([$path, $path.'.json']);
+            $disk->delete([$path, $path.'.json']);
             $deleted++;
         }
 
         return $deleted;
     }
 
-    /** @return array<string, CarbonImmutable> percorso => ora del dump, dal più vecchio */
-    private function dumps(string $name): array
+    /**
+     * I dump di un database, dal più vecchio: dallo spazio dei backup o da un altro disco con la stessa struttura
+     * (la copia esterna).
+     *
+     * @return array<string, CarbonImmutable> percorso => ora del dump
+     */
+    public function dumps(string $name, ?Filesystem $disk = null): array
     {
+        $disk ??= $this->disk;
         $found = [];
-        foreach ($this->disk->allFiles($this->config->prefix().'/'.$name) as $file) {
+        foreach ($disk->allFiles($this->config->prefix().'/'.$name) as $file) {
             if (preg_match('/-(\d{8}T\d{6}Z)\.dump\.enc$/', $file, $m) === 1) {
                 $found[$file] = CarbonImmutable::createFromFormat('Ymd\THis\Z', $m[1], 'UTC') ?: CarbonImmutable::now();
             }

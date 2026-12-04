@@ -21,6 +21,16 @@
                     mai fatta
                 @endif
             </li>
+            <li>Ultimo invio dei dump:
+                @if ($status['sync']['error_since'])
+                    <strong>non riuscito</strong> dal {{ $status['sync']['error_since'] }} ({{ $status['sync']['reason'] }})
+                @elseif ($status['sync']['ok_at'])
+                    riuscito il {{ \Illuminate\Support\Carbon::parse($status['sync']['ok_at'])->timezone('Europe/Rome')->format('d/m/Y H:i') }}
+                @else
+                    nessuno
+                @endif
+                <span class="muted">(ogni ora; oltre i 30 giorni le copie esterne si cancellano)</span>
+            </li>
             <li>Ultima copia di recupero delle chiavi:
                 {{ $status['recovery_at'] ? \Illuminate\Support\Carbon::parse($status['recovery_at'])->timezone('Europe/Rome')->format('d/m/Y') : 'nessuna registrata' }}
                 <span class="muted">(le chiavi non vanno in questa copia: restano nella copia di recupero offline, in due posti)</span>

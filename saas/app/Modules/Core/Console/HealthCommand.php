@@ -6,6 +6,7 @@ namespace App\Modules\Core\Console;
 
 use App\Modules\AreaSoci\Contracts\PaymentWebhookHealth;
 use App\Modules\Backup\Contracts\BackupCompression;
+use App\Modules\Backup\Contracts\ExternalCopy;
 use App\Modules\Cifratura\Contracts\KeyVault;
 use App\Modules\Contabilita\Contracts\BalanceCheck;
 use App\Modules\Core\Contracts\DatabaseNames;
@@ -59,7 +60,7 @@ final class HealthCommand extends Command
 
     protected $description = 'Controlla database, migrazioni, servizio chiavi e spazi dei file';
 
-    public function handle(DatabaseManager $db, DatabaseNames $databases, KeyVault $vault, WebRuntimeProbe $probe, BalanceCheck $balances, BackupCompression $compression): int
+    public function handle(DatabaseManager $db, DatabaseNames $databases, KeyVault $vault, WebRuntimeProbe $probe, BalanceCheck $balances, BackupCompression $compression, ExternalCopy $external): int
     {
         $this->roleAudit = null;
         $this->roleNotes = [];
@@ -111,6 +112,12 @@ final class HealthCommand extends Command
             'copia dei dati' => function () use ($compression): void {
                 if ($compression->fellBackToGzip()) {
                     throw new RuntimeException('compressione zstd non disponibile, uso gzip');
+                }
+            },
+            // Copia esterna dei dump (4/12/2026): solo se accesa e attivata; un problema è sempre un avviso.
+            'copia esterna dei backup' => function () use ($external): void {
+                if (($problem = $external->problem()) !== null) {
+                    throw new RuntimeException($problem);
                 }
             },
         ];
