@@ -28,7 +28,7 @@ final class DownloadLink {
 			return null;
 		}
 		$rel = Releases::get( $db, $product, $version );
-		if ( ! $rel || in_array( $sub['status'], array( 'pending', 'canceled', 'merged' ), true ) ) {
+		if ( ! $rel || ! Releases::isPublic( (string) $rel['version'] ) || in_array( $sub['status'], array( 'pending', 'canceled', 'merged' ), true ) ) {
 			return null;
 		}
 		$exp = ! empty( $sub['expires_at'] ) ? strtotime( $sub['expires_at'] . ' UTC' ) : 0;

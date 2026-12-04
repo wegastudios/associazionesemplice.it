@@ -259,10 +259,18 @@ final class Releases {
 	/** Prima versione mostrata sul portale (decisione del titolare 4/12/2026): le precedenti restano sul server e negli aggiornamenti, ma non si vedono. */
 	const PUBLIC_FROM = '1.4.0';
 
+	/** Soglia in uso (nei test si abbassa per provare scarichi di versioni vecchie). */
+	public static $publicFrom = self::PUBLIC_FROM;
+
+	/** Vero se la versione è tra quelle mostrate (dalla 1.4.0). */
+	public static function isPublic( string $version ): bool {
+		return version_compare( $version, self::$publicFrom, '>=' );
+	}
+
 	/** Solo le versioni da mostrare ai clienti e al pubblico (elenchi, novità, area riservata); non tocca file, firme né aggiornamenti. */
 	public static function visible( array $rows ): array {
 		return array_values( array_filter( $rows, function ( $r ) {
-			return version_compare( (string) $r['version'], self::PUBLIC_FROM, '>=' );
+			return version_compare( (string) $r['version'], self::$publicFrom, '>=' );
 		} ) );
 	}
 
@@ -444,6 +452,9 @@ final class Releases {
 			throw new UserError( 'Questa versione non è disponibile.' );
 		}
 		if ( ! $isAdmin ) {
+			if ( ! self::isPublic( (string) $rel['version'] ) ) {
+				throw new UserError( 'Questa versione non è disponibile.' ); // nascosta: si scarica solo la 1.4.0 e le successive
+			}
 			if ( ! in_array( $product, self::entitled( $subs ), true ) ) {
 				throw new UserError( 'Per scaricare questo pacchetto serve una licenza attiva' . ( 'pro' === $product ? ' di un piano Pro.' : '.' ) );
 			}

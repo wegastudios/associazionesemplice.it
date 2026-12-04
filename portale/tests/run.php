@@ -3,6 +3,8 @@
 require __DIR__ . '/../src/bootstrap.php';
 
 use Portale\{Billing, Config, Db, Domain, Http, Mailer, Releases, Stripe, UserError, WegaClient, WegaException, Webhooks};
+// Soglia delle versioni mostrate: nelle prove si abbassa (usano 1.0.x, 1.1.x…); le prove della soglia vera la rialzano e la rimettono.
+Portale\Releases::$publicFrom = '0';
 
 $fails = 0;
 function check( string $name, bool $ok ): void {
@@ -1045,8 +1047,10 @@ Portale\Emails::send( $mdb, 'saas_welcome', 'ly@esempio.it', array( 'nome' => 'L
 $lyAll = implode( ' ', array_keys( $lyText ) ) . ' ' . implode( ' ', $lyText ) . ' ' . implode( ' ', $lyHtml );
 check( 'email: un segnaposto dimenticato (periodo) non arriva mai al cliente come {periodo}', 1 === count( $lyText ) && false === strpos( $lyAll, '{periodo}' ) && 0 === preg_match( '/\{[a-z_]+\}/', $lyAll ) &&false !== strpos( (string) reset( $lyText ), 'Piano: Medio, pagamento.' ) );
 // Versioni mostrate sul portale: solo dalla 1.4.0 in poi (le precedenti restano sul server e negli aggiornamenti).
+Portale\Releases::$publicFrom = Portale\Releases::PUBLIC_FROM;
 $vsRows = array( array( 'version' => '1.4.1' ), array( 'version' => '1.4.0' ), array( 'version' => '1.3.48' ), array( 'version' => '1.3.9' ) );
-check( 'versioni pubbliche: le precedenti alla 1.4.0 si nascondono, dalla 1.4.0 in poi si mostrano', array( '1.4.1', '1.4.0' ) === array_column( Portale\Releases::visible( $vsRows ), 'version' ) && array() === Portale\Releases::visible( array( array( 'version' => '1.3.48' ) ) ) );
+check( 'versioni pubbliche: le precedenti alla 1.4.0 si nascondono, dalla 1.4.0 in poi si mostrano', array( '1.4.1', '1.4.0' ) === array_column( Portale\Releases::visible( $vsRows ), 'version' ) && array() === Portale\Releases::visible( array( array( 'version' => '1.3.48' ) ) ) && Portale\Releases::isPublic( '1.4.0' ) && ! Portale\Releases::isPublic( '1.3.48' ) );
+Portale\Releases::$publicFrom = '0';
 // L'HTML segue il messaggio anche in coda.
 Mailer::$sender = null;
 $lyPrevDb = Mailer::$db;
@@ -1289,6 +1293,9 @@ if ( class_exists( 'ZipArchive' ) ) {
 	$lp = json_decode( ( new Portale\LicenseProxy( $vdb, new WegaClient( 'https://license.test/api/v1', 't' ) ) )->latest( '4.4.4.4', 1700000000 )[1], true );
 	check( 'versioni: l\'avviso aggiornamenti propone 1.2', '1.2' === $lp['free']['version'] );
 	check( 'versioni: scarico della 1.2 autorizzato', is_file( Portale\Releases::authorize( $vdb, 'k', true, array(), 'free', '1.2' ) ) );
+	Portale\Releases::$publicFrom = '1.3';
+	check( 'versioni nascoste: il cliente che chiede una versione sotto soglia riceve «non disponibile», lo staff la scarica', null !== throwsUser( function () use ( $vdb ) { Portale\Releases::authorize( $vdb, 'k', false, array(), 'free', '1.2' ); } ) && is_file( Portale\Releases::authorize( $vdb, 'k', true, array(), 'free', '1.2' ) ) );
+	Portale\Releases::$publicFrom = '0';
 }
 
 // --- Aggiornamento diretto dei plugin da WordPress ------------------------------------------------
