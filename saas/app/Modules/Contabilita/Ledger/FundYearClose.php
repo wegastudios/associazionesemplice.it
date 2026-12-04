@@ -64,6 +64,10 @@ final readonly class FundYearClose implements YearCloseNote
     /** Il motivo per cui l'anno non si chiude, o null. */
     public function blocker(int $year): ?string
     {
+        // Regola dei fondi (C2 del plugin, «Sì, così» del titolare 4/12/2026): il saldo passa all'anno dopo, la chiusura non si ferma.
+        if ($this->funds->rule()) {
+            return null;
+        }
         $open = $this->funds->unsettledUntilYear($year);
 
         return $open > 0 ? 'Ci sono fondi accantonati non ancora rimborsati ('.Money::format($open).'): rimborsali o libera le somme prima di chiudere l\'anno fiscale.' : null;
