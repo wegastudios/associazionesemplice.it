@@ -69,6 +69,27 @@ final readonly class PlatformConfig
             ], static fn (mixed $v): bool => $v !== null));
         }
 
+        // Copia esterna (4/12/2026): un disco a parte, in aggiunta a quello dei backup. Senza impronta dell'host non si
+        // costruisce: ci si collegherebbe a qualunque server risponda a quel nome. Attiva solo con la conferma UE.
+        $c->set('saas.backup.external.active', false);
+        if (isset($s['external.host'], $s['external.fingerprint'])) {
+            $c->set('filesystems.disks.backups_external', array_filter([
+                'driver' => 'sftp',
+                'host' => $s['external.host'],
+                'port' => (int) ($s['external.port'] ?? 22),
+                'username' => $s['external.username'] ?? null,
+                'privateKey' => $s['external.private_key'] ?? null,
+                'passphrase' => $s['external.passphrase'] ?? null,
+                'password' => $s['external.password'] ?? null,
+                'hostFingerprint' => $s['external.fingerprint'],
+                'root' => $s['external.root'] ?? '/backups',
+                'visibility' => 'private',
+                'timeout' => 20,
+                'throw' => true,
+            ], static fn (mixed $v): bool => $v !== null));
+            $c->set('saas.backup.external.active', ($s['external.active'] ?? '') === '1' && ($s['external.in_eu'] ?? '') === '1');
+        }
+
         // Servizio chiavi.
         $set('saas.crypto.service_url', $s['keys.service_url'] ?? null);
         $set('saas.crypto.signing_key', $s['keys.signing_key'] ?? null);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Piattaforma\Http\Controllers\AdminCatalogController;
 use App\Modules\Piattaforma\Http\Controllers\AdminCatalogEditorController;
 use App\Modules\Piattaforma\Http\Controllers\AdminConsoleController;
+use App\Modules\Piattaforma\Http\Controllers\AdminExternalBackupController;
 use App\Modules\Piattaforma\Http\Controllers\AdminLoginController;
 use App\Modules\Piattaforma\Http\Controllers\AdminOrgsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminOwnerExportsController;
@@ -86,6 +87,14 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
             ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.resume');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
+        // Copia esterna dei dump su SFTP (4/12/2026): destinazione, prova di collegamento, attivazione.
+        Route::get('impostazioni/copia-esterna', [AdminExternalBackupController::class, 'show'])->name('platform.settings.external');
+        Route::post('impostazioni/copia-esterna', [AdminExternalBackupController::class, 'save'])
+            ->middleware('platform.staff:write')->name('platform.settings.external.save');
+        Route::post('impostazioni/copia-esterna/prova', [AdminExternalBackupController::class, 'test'])
+            ->middleware(['platform.staff:write', 'throttle:6,1'])->name('platform.settings.external.test');
+        Route::post('impostazioni/copia-esterna/attiva', [AdminExternalBackupController::class, 'activate'])
+            ->middleware('platform.staff:write')->name('platform.settings.external.activate');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');
         Route::post('esci', [AdminLoginController::class, 'logout'])->name('platform.logout');
     });
