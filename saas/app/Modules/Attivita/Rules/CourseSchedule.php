@@ -90,7 +90,7 @@ final class CourseSchedule
         $dow = (int) gmdate('N', $ts);
         $out = [];
         foreach ($schedule as $s) {
-            if (! is_array($s) || (int) ($s['day'] ?? 0) !== $dow) {
+            if (! is_array($s) || (is_numeric($s['day'] ?? null) ? (int) $s['day'] : 0) !== $dow) {
                 continue;
             }
             $from = self::date($s['from'] ?? null);
@@ -121,7 +121,7 @@ final class CourseSchedule
             if (! is_array($s)) {
                 continue;
             }
-            $day = (int) ($s['day'] ?? 0);
+            $day = is_numeric($s['day'] ?? null) ? (int) $s['day'] : 0;
             $until = self::date($s['until'] ?? null);
             $start = self::time($s['start'] ?? null);
             $end = self::time($s['end'] ?? null);
@@ -135,7 +135,10 @@ final class CourseSchedule
         return implode(', ', $parts);
     }
 
-    /** @param array{from: string|null, until: string|null} $a @param array{from: string|null, until: string|null} $b */
+    /**
+     * @param  array{from: string|null, until: string|null}  $a
+     * @param  array{from: string|null, until: string|null}  $b
+     */
     private static function periodsOverlap(array $a, array $b): bool
     {
         return ($a['until'] === null || $b['from'] === null || $b['from'] <= $a['until'])
