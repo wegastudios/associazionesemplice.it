@@ -64,7 +64,7 @@ final class ActivityCopy
      * di settimane intere). Evento: 'date' (obbligatoria). Evento con prenotazioni: 'date' = la nuova prima data, le altre si
      * spostano dello stesso numero di giorni. Per tutti: 'name' per cambiare il nome.
      *
-     * @param  array<string, mixed>  $in
+     * @param  array<mixed>  $in
      *
      * @throws ActivityError
      */
@@ -124,7 +124,7 @@ final class ActivityCopy
      * Date e orario del corso nel nuovo anno: si spostano di settimane intere, così i giorni della settimana restano gli
      * stessi; nulla va oltre la fine dell'anno nuovo.
      *
-     * @param  array<string, mixed>  $in
+     * @param  array<mixed>  $in
      * @return array<string, mixed>
      */
     private function courseDates(Activity $a, array $in): array
