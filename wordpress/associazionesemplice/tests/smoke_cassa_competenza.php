@@ -51,6 +51,11 @@ if ( class_exists( '\AssociazioneSemplice\Statement' ) ) {
 
 // opzione «gestione per cassa pura»: la vista per competenza coincide con quella per cassa
 Settings::update( array( 'cash_basis' => 1 ) );
+if ( ! \AssociazioneSemplice\Edition::has( 'reports' ) ) { // base: i fondi sono sempre per competenza, l'opzione è della contabilità avanzata
+	asem_ok( ! \AssociazioneSemplice\ReportService::cash_only() && 'competenza' === $cc_rep->period( $cc_from, $cc_to )['basis'], 'base: senza la contabilità avanzata i fondi restano per competenza anche con l\'opzione' );
+	Settings::update( array( 'cash_basis' => 0 ) );
+	return;
+}
 $cc_opt = $cc_rep->period( $cc_from, $cc_to );
 asem_ok( \AssociazioneSemplice\ReportService::cash_only() && 'cassa' === $cc_opt['basis'] && $cc_opt['result'] === $cc_pure2['result'] && $cc_rep->period_result( $cc_from, $cc_to ) === $cc_pure2['result'], 'gestione per cassa pura: il rendiconto è per cassa anche senza chiederlo' );
 if ( class_exists( '\AssociazioneSemplice\BalanceWatch' ) ) {
