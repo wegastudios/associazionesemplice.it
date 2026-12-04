@@ -19,7 +19,7 @@ use Illuminate\Database\DatabaseManager;
  *     income: list<array{group: string, category: string, cents: int}>,
  *     expense: list<array{group: string, category: string, cents: int}>,
  *     totals: array{income: int, expense: int, result: int},
- *     funds?: array{accrued: int, released: int},
+ *     funds?: array{accrued: int, released: int, excess?: int},
  *     net_of_reversals?: bool,
  *     accounts: list<array{name: string, opening: int, closing: int}>
  * }
@@ -72,6 +72,10 @@ final readonly class StatementService
         $funds = app(FundYearClose::class)->inPeriod($fy->starts_on, $fy->ends_on);
         if ($funds['accrued'] !== 0 || $funds['released'] !== 0) {
             $expense[] = ['group' => 'Accantonamenti', 'category' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $funds['accrued'] - $funds['released']];
+        }
+        // Regola dei fondi del plugin (2B): la parte di un rimborso pagata oltre l'accantonato è un'uscita dell'anno del pagamento.
+        if ($funds['excess'] > 0) {
+            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $funds['excess']];
         }
         $totalIncome = array_sum(array_column($income, 'cents'));
         $totalExpense = array_sum(array_column($expense, 'cents'));

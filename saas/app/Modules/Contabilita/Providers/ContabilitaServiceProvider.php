@@ -12,6 +12,7 @@ use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
+use App\Modules\Contabilita\Console\FundsReopenVoidedCommand;
 use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
 use App\Modules\Contabilita\Console\ProvisionalSnapshotsCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
@@ -136,13 +137,15 @@ final class ContabilitaServiceProvider extends ServiceProvider
         Event::listen(FiscalYearReopened::class, [DoubleEntrySnapshots::class, 'supersede']);
         // Rimborsi ai volontari (E8a): stornato il movimento del pagamento, il rimborso torna da pagare.
         Event::listen(TransactionVoided::class, [VolunteerRefundService::class, 'onVoided']);
+        // Regola dei fondi del plugin (1A): annullato il pagamento di un rimborso, il fondo si riapre.
+        Event::listen(TransactionVoided::class, [FundService::class, 'onVoided']);
         // Spese ai fondi (E9b-E9c): documenti arrivati, attribuzione automatica; alla chiusura, rimborsi non documentati.
         Event::listen(AttachmentsAdded::class, [ExpenseFundService::class, 'onAttachments']);
         Event::listen(FiscalYearClosed::class, [FundWatchYearClose::class, 'take']);
         // Persona eliminata: il suo nome esce dal nome dei fondi a lei intestati.
         Event::listen(PersonDeleted::class, [FundService::class, 'onPersonDeleted']);
         if ($this->app->runningInConsole()) {
-            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class]);
+            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class, FundsReopenVoidedCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:receipts:fix')->hourlyAt(23)->withoutOverlapping(50);

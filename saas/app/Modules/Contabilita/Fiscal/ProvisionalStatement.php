@@ -69,7 +69,7 @@ final readonly class ProvisionalStatement
             }
         }
         $f = $this->funds->inPeriod($from, $to);
-        $sum['expense'] += $f['accrued'] - $f['released'];
+        $sum['expense'] += $f['accrued'] - $f['released'] + $f['excess'];
 
         return $sum + ['result' => $sum['income'] - $sum['expense']];
     }

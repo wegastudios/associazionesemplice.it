@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Attivita\Services\ActivityCancellation;
+use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Contabilita\Contracts\CategoryKind;
+use App\Modules\Contabilita\Contracts\Income;
+use App\Modules\Contabilita\Contracts\IncomeLine;
+use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Ledger\FiscalYearService;
+use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Ledger\StatementService;
+use App\Modules\Contabilita\Models\Account;
+use App\Modules\Contabilita\Models\Category;
+use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Soci\Services\MembershipService;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
+
+// Regola dei fondi del plugin (PR 1599) copiata nel gestionale: rimborso annullato, attività annullata,
+// rimborsi oltre l'accantonato, «Porta a zero», disponibilità reale. Dati inventati.
+
+beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-03-10 10:00:00'));
+    config(['saas.funds.enabled' => true]);
+    $this->org = $this->createOrg('Circolo Sigma');
+});
+
+/** Un incasso di 50,00 € con 10,00 € nel fondo, poi il rimborso pagato: il fondo si chiude. @return array{0: string, 1: string} fondo, incasso */
+function fundPaidOut(): array
+{
+    $funds = app(FundService::class);
+    $cash = Account::query()->where('type', 'cash')->sole()->id;
+    $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
+    $tx = app(Ledger::class)->recordIncome(new Income('2026-03-10', $cash, [new IncomeLine($donation, 5000)], null, null, false))['transactions'][0];
+    $id = $funds->create('Rimborso — Gita', null, null, 0, null);
+    $funds->shareToFund($id, 1000, '2026-03-10', $tx, 'Parte del pagamento');
+    expect($funds->settle($id, $cash, null, '2026-03-10', true, null))->toBe(1000);
+
+    return [$id, $tx];
+}
+
+it('1A: rimborso annullato in prima nota, il fondo si riapre con la somma da rimborsare', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        [$id] = fundPaidOut();
+        $payout = DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'payout')->value('tx_id');
+        expect($funds->total())->toBe(0);
+
+        app(Ledger::class)->void($payout, 'Rimborso sbagliato');
+        expect($funds->get($id)['closed_at'])->toBeNull()
+            ->and($funds->balance($id))->toBe(1000)
+            ->and($funds->total())->toBe(1000)
+            ->and(DB::table('audit.log')->where('action', 'fund.reopened_payout_voided')->count())->toBe(1);
+    });
+});
+
+it('1A: se l\'attività ha già un fondo aperto, quello chiuso resta chiuso con il saldo e il registro lo dice', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $gita = app(ActivityService::class)->save(null, ['name' => 'Gita', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'monthly', 'fee_cents' => 4000, 'weekdays' => [1]]);
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $old = $funds->openFor($gita->id, 'Rimborso — Gita', null);
+        $funds->deposit($old, 800, '2026-03-10');
+        $funds->settle($old, $cash, null, '2026-03-10', true, null);
+        $new = $funds->openFor($gita->id, 'Rimborso — Gita', null);
+        expect($new)->not->toBe($old);
+
+        app(Ledger::class)->void(DB::table('app.fund_entries')->where('fund_id', $old)->where('kind', 'payout')->value('tx_id'), 'Prova');
+        expect($funds->get($old)['closed_at'])->not->toBeNull()
+            ->and($funds->balance($old))->toBe(800)
+            ->and($funds->total())->toBe(800)
+            ->and(DB::table('audit.log')->where('action', 'fund.reopen_blocked')->count())->toBe(1);
+    });
+});
+
+it('il comando una tantum riapre i casi di prima e non si ripete', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        [$id] = fundPaidOut();
+        $payout = DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'payout')->value('tx_id');
+        // Un annullo fatto prima della regola: il movimento è annullato ma il fondo è rimasto chiuso.
+        app(Ledger::class)->void($payout, 'Prova');
+        DB::table('app.funds')->where('id', $id)->update(['closed_at' => now()]);
+        expect(app(FundService::class)->get($id)['closed_at'])->not->toBeNull();
+    });
+    $this->artisan('saas:funds:reopen-voided', ['org' => $this->org->id])->assertSuccessful();
+    $this->artisan('saas:funds:reopen-voided', ['org' => $this->org->id])->assertSuccessful();
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(DB::table('app.funds')->whereNull('closed_at')->count())->toBe(1)
+            ->and(DB::table('audit.log')->where('action', 'fund.reopened_payout_voided_past')->count())->toBe(1);
+    });
+});
+
+it('2A: attività annullata, il residuo del fondo si libera e il fondo si chiude', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $gita = app(ActivityService::class)->save(null, ['name' => 'Gita', 'kind' => 'course', 'social_year' => app(MembershipService::class)->socialYearLabel(),
+            'billing' => 'monthly', 'fee_cents' => 4000, 'weekdays' => [1]]);
+        $id = $funds->openFor($gita->id, 'Rimborso — Gita', null);
+        $funds->deposit($id, 1200, '2026-03-10');
+
+        $sum = app(ActivityCancellation::class)->cancel($gita->id, ActivityCancellation::VOID, false, false);
+        expect($sum['fund_released'])->toBe(1200)
+            ->and($funds->balance($id))->toBe(0)
+            ->and($funds->get($id)['closed_at'])->not->toBeNull()
+            ->and(DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'release')->value('note'))->toBe('Liberato: attività annullata (Gita)')
+            ->and(DB::table('app.fund_entries')->where('fund_id', $id)->where('kind', 'share')->sum('cents'))->toEqual(1200);
+    });
+});
+
+it('2B: un rimborso pagato oltre l\'accantonato è un\'uscita del rendiconto; «Porta a zero» la annulla', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        [$id, $income] = fundPaidOut();
+        // Annullato l'incasso, la parte nel fondo non conta più: il rimborso è stato pagato senza accantonato.
+        app(Ledger::class)->void($income, 'Incasso sbagliato');
+        expect($funds->balance($id))->toBe(-1000)
+            ->and($funds->total())->toBe(0)
+            ->and($funds->get($id)['closed_at'])->not->toBeNull();
+
+        $year = app(FiscalYearService::class)->yearFor('2026-03-10');
+        $line = fn (): ?array => collect(app(StatementService::class)->forYear($year)['expense'])->firstWhere('category', 'Rimborsi pagati oltre l\'accantonato (fondi)');
+        expect($line()['cents'] ?? null)->toBe(1000);
+
+        expect(app(FundService::class)->bringToZero($id, '2026-03-10'))->toBe(1000)
+            ->and($funds->balance($id))->toBe(0)
+            ->and($line())->toBeNull()
+            ->and(DB::table('audit.log')->where('action', 'fund.brought_to_zero')->count())->toBe(1)
+            ->and(fn () => $funds->bringToZero($id, '2026-03-10'))->toThrow(LedgerError::class, 'non è sotto zero');
+    });
+});
+
+it('la pagina mostra i fondi da sistemare e «Porta a zero» si fa dalla pagina', function (): void {
+    $op = $this->createUser('op@example.com', twoFactor: true);
+    $this->addOperator($this->org, $op, OrgRole::Owner);
+    $id = $this->orgContext()->run($this->org->id, function (): string {
+        [$id, $income] = fundPaidOut();
+        app(Ledger::class)->void($income, 'Prova');
+
+        return $id;
+    });
+    $this->actingAs($op)->get('/gestionale/fondi')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('unbalanced.0.id', $id)->where('unbalanced.0.below_zero', true)->where('unbalanced.0.closed', true));
+    $this->actingAs($op)->post('/gestionale/fondi/'.$id.'/porta-a-zero', ['date' => '2026-03-10'])->assertSessionHasNoErrors();
+    $this->actingAs($op)->get('/gestionale/fondi')->assertInertia(fn (Assert $page) => $page->where('unbalanced', []));
+});

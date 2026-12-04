@@ -18,6 +18,9 @@ interface Funds
     /** Il fondo aperto dell'attività, se c'è (senza crearlo). */
     public function openId(string $activityId): ?string;
 
+    /** Attività annullata: il residuo del suo fondo si libera oggi e il fondo a zero si chiude. @return int i centesimi liberati */
+    public function releaseRest(string $activityId, string $activityName): int;
+
     /** Accantona $cents nel fondo alla data (anno fiscale aperto). Con $txId la quota sparisce se l'incasso si storna. */
     public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string;
 

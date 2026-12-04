@@ -14,6 +14,7 @@ use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\Fruition;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Expense;
+use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
@@ -112,7 +113,7 @@ final readonly class ActivityCancellation
     /**
      * Annulla l'attività.
      *
-     * @return array{refunds: int, refund_cents: int, voided: int, expenses_voided: int, favor_cents: int, notified: int}
+     * @return array{refunds: int, refund_cents: int, voided: int, expenses_voided: int, favor_cents: int, notified: int, fund_released: int}
      *
      * @throws ActivityError
      */
@@ -132,7 +133,7 @@ final readonly class ActivityCancellation
         $ctx = $this->fruition->for($a);
         $mailTo = $notify ? $this->recipients($a, $ctx) : [];
         $today = now('Europe/Rome')->toDateString();
-        $sum = ['refunds' => 0, 'refund_cents' => 0, 'voided' => 0, 'expenses_voided' => 0, 'favor_cents' => 0, 'notified' => 0];
+        $sum = ['refunds' => 0, 'refund_cents' => 0, 'voided' => 0, 'expenses_voided' => 0, 'favor_cents' => 0, 'notified' => 0, 'fund_released' => 0];
         $this->connection()->transaction(function () use ($a, $ctx, $mode, $voidCosts, $today, &$sum): void {
             Activity::query()->whereKey($a->id)->lockForUpdate()->value('id');
             $plan = $this->plan($a, $ctx);
@@ -182,6 +183,12 @@ final readonly class ActivityCancellation
                 $s->save();
             }
             $this->closeEnrollments($a, $ctx);
+            // Regola dei fondi del plugin (2A, «evento eliminato»): gli accantonamenti restano, il residuo si libera oggi e il
+            // fondo a zero si chiude. Dopo gli annullamenti, così un rimborso annullato ha già riaperto il fondo.
+            $funds = app(Funds::class);
+            if ($funds->enabled()) {
+                $sum['fund_released'] = $funds->releaseRest($a->id, $a->name);
+            }
             $a->archived_at = now()->toImmutable();
             $a->save();
             $this->audit->record('activity.cancelled', 'app.activities', $a->id, ['name' => $a->name, 'mode' => $mode, 'refunds' => $sum['refunds'], 'refund_cents' => $sum['refund_cents'],

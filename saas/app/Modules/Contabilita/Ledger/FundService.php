@@ -12,6 +12,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
@@ -555,15 +556,184 @@ final readonly class FundService implements Funds
         if (! $this->enabled()) {
             return 0;
         }
-        $open = $this->connection()->table('app.funds')->whereNull('closed_at')->pluck('id')->all();
+        // Come il plugin (regola dei fondi, PR 1599): tutti i fondi, anche chiusi; un fondo sotto zero conta zero.
         $sum = 0;
-        foreach ($this->balances() as $id => $b) {
-            if (in_array($id, $open, true)) {
-                $sum += $b['cents'];
+        foreach ($this->balances() as $b) {
+            $sum += max(0, $b['cents']);
+        }
+
+        return $sum;
+    }
+
+    /**
+     * Rimborso annullato in prima nota (regola dei fondi del plugin, 1A, decisione del titolare 3/12/2026): il fondo chiuso
+     * che ha un rimborso annullato e un saldo di nuovo positivo si riapre con la somma da rimborsare (le voci del movimento
+     * annullato non contano più da sole). Se l'attività ha già un altro fondo aperto non si riapre (un solo fondo aperto per
+     * attività): resta chiuso con il saldo, visibile nella pagina Fondi, e il registro lo dice. Si può ripetere senza danni.
+     *
+     * @param  bool  $past  i casi di prima della regola (comando una tantum): voce di registro a parte
+     * @return int i fondi riaperti
+     */
+    public function reopenVoidedPayouts(bool $past = false): int
+    {
+        if (! $this->enabled()) {
+            return 0;
+        }
+        $c = $this->connection();
+        $ids = $c->table('app.funds as f')->whereNotNull('f.closed_at')
+            ->whereExists(static fn (Builder $q) => $q->from('app.fund_entries as e')->join('app.transactions as t', 't.id', '=', 'e.tx_id')
+                ->whereColumn('e.fund_id', 'f.id')->where('e.kind', 'payout')->whereNotNull('t.voided_at'))
+            ->pluck('f.id')->all();
+        $reopened = 0;
+        foreach ($ids as $id) {
+            if (! is_string($id) || ($cents = $this->balance($id)) <= 0) {
+                continue;
+            }
+            $activity = $c->table('app.funds')->where('id', $id)->value('activity_id');
+            if (is_string($activity) && $this->openId($activity) !== null) {
+                $this->audit->record('fund.reopen_blocked', 'app.funds', $id, ['cents' => $cents]);
+
+                continue;
+            }
+            $c->table('app.funds')->where('id', $id)->update(['closed_at' => null]);
+            $this->audit->record($past ? 'fund.reopened_payout_voided_past' : 'fund.reopened_payout_voided', 'app.funds', $id, ['cents' => $cents]);
+            $reopened++;
+        }
+
+        return $reopened;
+    }
+
+    /** Un movimento annullato in prima nota: se era il pagamento di un rimborso, il fondo si riapre. */
+    public function onVoided(TransactionVoided $event): void
+    {
+        if ($this->connection()->table('app.fund_entries')->where('tx_id', $event->transactionId)->where('kind', 'payout')->exists()) {
+            $this->reopenVoidedPayouts();
+        }
+    }
+
+    /**
+     * Rimborsi pagati oltre l'accantonato (regola dei fondi del plugin, 2B): per fondo, gli accantonamenti validi coprono in
+     * ordine di data liberazioni e rimborsi; la parte non coperta di un rimborso è un'uscita dell'anno del pagamento. Se il
+     * pagamento sta in un anno fiscale chiuso, la parte in più si data al primo giorno del primo anno aperto: l'anno
+     * chiuso resta com'è (proposta ad Audit, 4/12/2026). DA FAR CONTROLLARE AI CONSULENTI.
+     *
+     * @return array<string, array{cents: int, date: string}> id del pagamento => parte in più e data
+     */
+    public function payoutExcess(): array
+    {
+        if (! $this->enabled()) {
+            return [];
+        }
+        $byFund = [];
+        foreach ($this->live()->where('e.cents', '>', 0)->orderBy('e.entry_date')->orderBy('e.id')->get(['e.fund_id', 'e.kind', 'e.cents', 'e.tx_id', 'e.entry_date']) as $r) {
+            $v = get_object_vars($r);
+            if (is_string($v['fund_id'] ?? null) && is_string($v['kind'] ?? null) && is_numeric($v['cents'] ?? null)) {
+                $byFund[$v['fund_id']][] = ['kind' => $v['kind'], 'cents' => (int) $v['cents'], 'tx' => is_string($v['tx_id'] ?? null) ? $v['tx_id'] : null,
+                    'date' => is_string($v['entry_date'] ?? null) ? substr($v['entry_date'], 0, 10) : ''];
+            }
+        }
+        $out = [];
+        foreach ($byFund as $rows) {
+            $left = 0;
+            foreach ($rows as $e) {
+                if (in_array($e['kind'], ['share', 'revive'], true)) {
+                    $left += $e['cents'];
+                }
+            }
+            foreach ($rows as $e) {
+                if (in_array($e['kind'], ['share', 'revive'], true)) {
+                    continue;
+                }
+                $cover = min($left, $e['cents']);
+                $left -= $cover;
+                if ($e['kind'] === 'payout' && $e['tx'] !== null && $e['cents'] > $cover) {
+                    $out[$e['tx']] = ['cents' => $e['cents'] - $cover, 'date' => $this->openDate($e['date'])];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** La parte dei rimborsi pagata oltre l'accantonato, nel periodo. */
+    public function payoutExcessIn(string $from, string $to): int
+    {
+        $sum = 0;
+        foreach ($this->payoutExcess() as $x) {
+            if ($x['date'] >= $from && $x['date'] <= $to) {
+                $sum += $x['cents'];
             }
         }
 
         return $sum;
+    }
+
+    /**
+     * «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): un accantonamento pari al negativo, alla data
+     * scelta (anno aperto), che annulla la parte pagata oltre l'accantonato.
+     *
+     * @return int i centesimi accantonati
+     *
+     * @throws LedgerError
+     */
+    public function bringToZero(string $fundId, string $date): int
+    {
+        if ($this->get($fundId) === null) {
+            throw new LedgerError('Fondo non trovato.');
+        }
+        $cents = $this->connection()->transaction(function () use ($fundId, $date): int {
+            $this->lock($fundId);
+            $balance = $this->balance($fundId);
+            if ($balance >= 0) {
+                throw new LedgerError('Il fondo non è sotto zero.');
+            }
+            $this->entry($fundId, 'share', -$balance, 0, $date, null, 'Portato a zero: rimborsi o liberazioni oltre l\'accantonato');
+
+            return -$balance;
+        });
+        $this->audit->record('fund.brought_to_zero', 'app.funds', $fundId, ['cents' => $cents]);
+
+        return $cents;
+    }
+
+    /**
+     * Attività annullata (regola dei fondi del plugin, 2A, «evento eliminato»): gli accantonamenti restano, il residuo
+     * si libera oggi e il fondo si chiude se resta a zero. In un anno fiscale chiuso non si libera: il fondo resta aperto.
+     *
+     * @return int i centesimi liberati
+     */
+    public function releaseRest(string $activityId, string $activityName): int
+    {
+        $fund = $this->openId($activityId);
+        if ($fund === null) {
+            return 0;
+        }
+        $cents = max(0, $this->balance($fund));
+        try {
+            if ($cents > 0) {
+                $this->release($fund, $cents, $this->today(), mb_substr('Liberato: attività annullata ('.$activityName.')', 0, 255));
+            }
+        } catch (LedgerError) {
+            return 0;
+        }
+        if ($this->balance($fund) === 0 && $this->coins($fund) === 0) {
+            $this->connection()->table('app.funds')->where('id', $fund)->update(['closed_at' => now()]);
+            $this->audit->record('fund.closed', 'app.funds', $fund, ['reason' => 'activity_cancelled']);
+        }
+
+        return $cents;
+    }
+
+    /** La data, o il primo giorno del primo anno fiscale aperto se la data cade in un anno chiuso. */
+    private function openDate(string $date): string
+    {
+        $closed = $this->connection()->table('app.fiscal_years')->where('status', 'closed')->where('starts_on', '<=', $date)->where('ends_on', '>=', $date)->exists();
+        if (! $closed) {
+            return $date;
+        }
+        $first = $this->connection()->table('app.fiscal_years')->where('status', '<>', 'closed')->where('starts_on', '>', $date)->min('starts_on');
+
+        return is_string($first) ? substr($first, 0, 10) : $date;
     }
 
     /**

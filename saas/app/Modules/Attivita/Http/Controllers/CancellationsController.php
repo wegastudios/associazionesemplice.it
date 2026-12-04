@@ -117,6 +117,9 @@ final readonly class CancellationsController
         if ($sum['favor_cents'] > 0) {
             $parts[] = 'restituiti '.Money::format($sum['favor_cents']).' a favore';
         }
+        if ($sum['fund_released'] > 0) {
+            $parts[] = 'liberati '.Money::format($sum['fund_released']).' dal fondo dell\'attività';
+        }
 
         return redirect('/gestionale/attivita/'.$activity)->with('status', 'Attività annullata e archiviata'.($parts !== [] ? ': '.implode(', ', $parts) : '').'.'
             .($sum['notified'] > 0 ? ' Avvisi inviati: '.$sum['notified'].'.' : ''));

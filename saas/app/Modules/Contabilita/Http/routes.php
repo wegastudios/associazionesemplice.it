@@ -130,6 +130,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');
             Route::post('/fondi/{fund}/accantona', [FundsController::class, 'deposit'])->whereUuid('fund')->name('funds.deposit');
             Route::post('/fondi/{fund}/libera', [FundsController::class, 'release'])->whereUuid('fund')->name('funds.release');
+            Route::post('/fondi/{fund}/porta-a-zero', [FundsController::class, 'bringToZero'])->whereUuid('fund')->name('funds.zero');
             Route::post('/fondi/{fund}/converti', [FundsController::class, 'convertCoins'])->whereUuid('fund')->name('funds.coins.convert');
             Route::post('/fondi/{fund}/accredita', [FundsController::class, 'creditCoins'])->whereUuid('fund')->name('funds.coins.credit');
             // Moneta scaduta a fine anno sociale: «Riattiva», con il motivo (AssoCrediti, scadenza scelta dall'associazione).
