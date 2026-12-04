@@ -51,7 +51,8 @@ return [
 
         // Copia esterna dei dump (4/12/2026): sul server si imposta dal pannello (PlatformConfig, che prende il posto di
         // questo). Qui solo per il computer di chi gestisce, per la prova di ripristino con --esterna. Senza impronta no.
-        'backups_external' => env('SAAS_BACKUP_EXTERNAL_SFTP_HOST') && env('SAAS_BACKUP_EXTERNAL_SFTP_FINGERPRINT') ? [
+        // Il disco c'è solo se impostato: un disco null fa fallire l'avvio di Laravel.
+        ...(env('SAAS_BACKUP_EXTERNAL_SFTP_HOST') && env('SAAS_BACKUP_EXTERNAL_SFTP_FINGERPRINT') ? ['backups_external' => [
             'driver' => 'sftp',
             'host' => env('SAAS_BACKUP_EXTERNAL_SFTP_HOST'),
             'port' => (int) env('SAAS_BACKUP_EXTERNAL_SFTP_PORT', 22),
@@ -61,7 +62,7 @@ return [
             'root' => env('SAAS_BACKUP_EXTERNAL_SFTP_ROOT', '/backups'),
             'timeout' => 30,
             'throw' => true,
-        ] : null,
+        ]] : []),
 
         // File delle associazioni, già cifrati (Cifratura\Files): fuori dalla cartella pubblica, mai serviti
         // direttamente dal server web.
