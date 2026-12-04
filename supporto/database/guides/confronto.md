@@ -60,6 +60,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 |---|---|---|---|
 | Corsi con rinnovo mensile, trimestrale o pagamento unico | ✓ | ✓ | ✓ |
 | Elenco «Dettagli: da chi» sotto «Ancora da incassare» nel riepilogo di corsi ed eventi: chi deve ancora pagare, con mesi o date non saldati e importo | ✓ | ✓ | ✓ |
+| Eventi e corsi a turni: ogni data divisa in turni da prenotare, con turno fisso o da prenotare ogni settimana nei corsi | ✓ | ✓ | ✓ |
+| Cambio orario da un giorno in poi per eventi ricorrenti e corsi | ✓ | ✓ | ✓ |
 | Lezioni di un corso annullate o spostate, con avviso agli iscritti | ✓ | ✓ | ✓ |
 | Varianti del contributo dei corsi (per esempio «Famiglia», «Secondo corso»), assegnate a mano a ogni iscritto | ✓ | ✓ | ✓ |
 | Sport (elenco basato sull'elenco CONI) e disciplina dell'ente su corsi ed eventi | ✓ | ✓ | ✓ |
@@ -113,6 +115,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 |---|---|---|---|
 | Prima nota con cassa unica | ✓ | ✓ | ✓ |
 | Incassi con calcolo del resto | ✓ | ✓ | ✓ |
+| Prima nota collegata a persone, eventi e corsi, con filtri e collegamenti dalle schede | ✓ | ✓ | ✓ |
 | Spese con scontrini e fatture allegati | ✓ | ✓ | ✓ |
 | Importazione ed esportazione della prima nota | ✓ | ✓ | ✓ |
 | Donazioni con PayPal | ✓ | ✓ | ✓ |
@@ -141,6 +144,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Voce di prima nota per risorsa: Una voce per ogni risorsa, separata nei report | — | ✓ | ✓ |
 | Disponibilità reale dei fondi: Quanto resta davvero dei fondi, con liberazione e chiusura | — | ✓ | ✓ |
 | Fondi da rimborsare per anno: Tabella dei fondi da rimborsare per anno | — | ✓ | ✓ |
+| Fondi per anno fiscale: il saldo passa da solo all'anno dopo, senza fermare la chiusura | — | ✓ | ✓ |
+| Regole dei fondi: rimborso annullato che riapre il fondo, evento eliminato che libera il residuo, «Porta a zero» | — | ✓ | ✓ |
 | Dettaglio dei totali dei fondi: Fondo per fondo, con il motivo di ogni differenza, e le spese che formano i totali | — | ✓ | ✓ |
 | Ricevute in PDF e attestazione annuale | — | ✓ | ✓ |
 | Ricevute numerate per anno fiscale: Ogni ricevuta ha un numero che riparte a ogni anno fiscale; si può annullare e sostituire con «Emetti la ricevuta sostitutiva»; le ricevute annullate non si vedono più ai soci | — | ✓ | ✓ |
@@ -155,7 +160,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 |---|---|---|---|
 | IVA: Su quote, attività, incassi e spese | — | — | ✓ |
 | 5 per mille: Con il rendiconto sull'utilizzo | — | — | ✓ |
-| Rendiconto per cassa: Pronto per il commercialista | — | — | ✓ |
+| Rendiconto per competenza e per cassa: la gestione dell'associazione per competenza, il Mod. D per cassa pronto per il commercialista, con il raccordo tra i due e l'opzione «gestione per cassa pura» | — | — | ✓ |
 | Anno fiscale con verifiche: Verifiche prima della chiusura dell'anno fiscale del rendiconto per cassa | — | — | ✓ |
 | Rendiconto definitivo: Alla chiusura dell'anno fiscale il rendiconto diventa definitivo, con un PDF numerato (n. 1/2026) che non cambia più; prima è una bozza | — | — | ✓ |
 | Spese documentate sui fondi dei rimborsi: Attribuite in automatico ai fondi dei rimborsi, con elenchi e CSV | — | — | ✓ |
@@ -224,7 +229,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 ## Passare da una versione all'altra
 
 - **Da Free a {piano_contabile}**: si aggiungono pagamenti online, livelli di socio, conti e fondi, ricevute, comunicazioni, app, wallet e personalizzazione dei testi.
-- **Da {piano_contabile} a {piano_fiscale}**: si aggiungono IVA, 5 per mille e rendiconto per cassa.
+- **Da {piano_contabile} a {piano_fiscale}**: si aggiungono IVA, 5 per mille e rendiconto per competenza e per cassa.
 - **Non si reinstalla nulla** (se hai già il Pro): cambia la chiave di licenza e compaiono le funzioni in più. Se la licenza scade, il plugin torna alle funzioni di base e i dati restano intatti.
 
 Per i passi concreti leggi [Passare a Pro, provarlo e rinnovare](guida:passare-a-pro-e-rinnovare) e [Installare Associazione Semplice Pro](guida:installare-associazione-semplice-pro).

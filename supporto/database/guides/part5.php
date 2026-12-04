@@ -43,7 +43,7 @@ Con **Cassa per più persone** incassi in un'unica operazione quote e contributi
 
 ## Fondi
 
-I fondi accantonano somme già incassate. Per ogni anno fiscale vedi quanto è stato accantonato, rimborsato o liberato e quanto resta da rimborsare: la tabella dei **fondi da rimborsare per anno** è nella pagina Anni fiscali della versione Pro. **Un anno con fondi non rimborsati non si chiude.** Per aprire e chiudere gli anni vedi [Aprire e chiudere gli anni fiscali](guida:aprire-e-chiudere-gli-anni-solari).
+I fondi accantonano somme già incassate. Per ogni anno fiscale vedi quanto è stato accantonato, rimborsato o liberato e quanto resta da rimborsare: la tabella dei **fondi da rimborsare per anno** è nella pagina Anni fiscali della versione Pro. I fondi non rimborsati non fermano la chiusura: il saldo passa all'anno dopo (vedi [Fondi per anno fiscale](guida:fondi-per-anno-fiscale)). Per aprire e chiudere gli anni vedi [Aprire e chiudere gli anni fiscali](guida:aprire-e-chiudere-gli-anni-solari).
 
 ## Dettagli dei totali dei fondi
 

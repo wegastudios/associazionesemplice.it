@@ -82,7 +82,7 @@ Da settembre la **Bacheca** ti ricorda di aprire l'anno fiscale nuovo. L'avviso 
 Prima di chiudere:
 
 - gli anni fiscali si chiudono **in ordine, dal più vecchio**, e l'anno in corso non si chiude finché non è finito;
-- con Pro, non devono restare fondi non rimborsati.
+- i fondi per i rimborsi non fermano la chiusura: il saldo passa da solo all'anno dopo.
 
 Poi, nella stessa pagina, premi **Chiudi l'anno** accanto all'anno fiscale.
 
