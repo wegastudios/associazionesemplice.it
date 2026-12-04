@@ -206,6 +206,7 @@ const label = 'space-y-1 text-sm';
 
         <p v-if="activity" class="mt-4 flex flex-wrap gap-4 text-sm">
             <Link :href="`/gestionale/attivita/${activity.id}/presenze`" class="font-semibold text-accent hover:underline">Registro presenze</Link>
+            <Link :href="`/gestionale/attivita/${activity.id}/attestati`" class="font-semibold text-accent hover:underline">Attestati</Link>
             <Link href="/gestionale/calendario" class="font-semibold text-accent hover:underline">Calendario</Link>
         </p>
 

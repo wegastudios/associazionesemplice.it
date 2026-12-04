@@ -116,6 +116,17 @@ final readonly class AttestatoService
         return $out;
     }
 
+    /** «Cognome Nome» della persona, o null se non esiste. */
+    public function personName(string $personId): ?string
+    {
+        $r = $this->connection()->table('app.people')->where('id', $personId)->first(['first_name', 'last_name']);
+        if ($r === null) {
+            return null;
+        }
+
+        return trim(self::str($r->last_name).' '.self::str($r->first_name));
+    }
+
     /** Persona eliminata: i suoi attestati si cancellano e non può più firmare. */
     public function onPersonDeleted(PersonDeleted $event): void
     {
