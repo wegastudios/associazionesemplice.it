@@ -3,7 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ events: Array, member: Object, online: Boolean, justBooked: Boolean, group: { type: Object, default: () => ({ people: [], draft: null, forOthers: [] }) } });
+const props = defineProps({ events: Array, calendar: Boolean, member: Object, online: Boolean, justBooked: Boolean, group: { type: Object, default: () => ({ people: [], draft: null, forOthers: [] }) } });
 const post = (url) => router.post(url, {}, { preserveScroll: true });
 const cancel = (e) => confirm(`Annullare la prenotazione a ${e.activity} di ${e.label}?`) && post(`/area/prenotazioni/${e.booking_id}/annulla`);
 const decline = (e) => confirm('Togliersi da questa prenotazione? Per questa data nessun altro socio potrà prenotare per te.') && post(`/area/prenotazioni/${e.booking_id}/non-partecipo`);
@@ -37,7 +37,7 @@ const togglePerson = (p, on) => {
     <Head title="Eventi" />
     <MemberLayout>
         <h1 class="mb-1 text-2xl font-bold">Eventi</h1>
-        <p class="mb-4 text-sm text-muted">Le date dei prossimi due mesi. {{ online ? 'Il contributo si paga in segreteria o online da «Quote».' : 'Il contributo si paga in segreteria.' }} <Link href="/area/corsi" class="font-semibold text-accent hover:underline">Iscriviti ai corsi</Link></p>
+        <p class="mb-4 text-sm text-muted">Le date dei prossimi due mesi. {{ online ? 'Il contributo si paga in segreteria o online da «Quote».' : 'Il contributo si paga in segreteria.' }} <Link href="/area/corsi" class="font-semibold text-accent hover:underline">Iscriviti ai corsi</Link><template v-if="calendar"> · <a href="/area/calendario.ics" class="font-semibold text-accent hover:underline" download>Aggiungi al calendario</a> <span class="text-xs">(le date prenotate e i turni dei prossimi 60 giorni)</span></template></p>
         <p v-if="groupError" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ groupError }}</p>
         <p v-if="!events.length" class="card p-5 sm:p-6 text-center text-muted">Nessun evento in programma.</p>
         <ul class="space-y-3">

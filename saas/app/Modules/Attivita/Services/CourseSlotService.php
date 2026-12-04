@@ -338,6 +338,27 @@ final readonly class CourseSlotService
     }
 
     /**
+     * Le lezioni tra $from e $to in cui la persona ha un turno (fisso o prenotato), con l'orario del turno (PR 7, calendario).
+     *
+     * @return list<array{date: string, start: string, end: string}>
+     */
+    public function personLessons(Activity $a, string $personId, string $from, string $to): array
+    {
+        $out = [];
+        if (! self::on($a)) {
+            return $out;
+        }
+        foreach ($this->lessonDates($a, $from, $to) as $d) {
+            $s = $this->personSlot($a, $personId, $d);
+            if ($s !== null) {
+                $out[] = ['date' => $d, 'start' => $s['start'], 'end' => $s['end']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Chi ha prenotato i turni delle lezioni indicate (per la scheda del corso), in ordine di turno e di nome.
      *
      * @param  list<string>  $dates

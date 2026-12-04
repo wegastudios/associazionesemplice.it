@@ -26,6 +26,11 @@ interface MemberActivities
      */
     public function upcoming(string $personId): array;
 
+    /**
+     * Il calendario (.ics) della persona: le date prenotate e le lezioni dei corsi con il suo turno, nei prossimi 60 giorni.
+     */
+    public function calendar(string $personId): string;
+
     public function book(string $sessionId, string $personId): void;
 
     /**

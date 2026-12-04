@@ -3,7 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ courses: Array, byOthers: Array, forOthers: Array, member: Object });
+const props = defineProps({ courses: Array, calendar: Boolean, byOthers: Array, forOthers: Array, member: Object });
 const page = usePage();
 const courseError = computed(() => page.props.errors?.course ?? null);
 
@@ -38,7 +38,7 @@ const withdraw = (b) => confirm('Ritirarti dal corso? Dal mese prossimo non sei 
     <Head title="Corsi" />
     <MemberLayout>
         <h1 class="mb-1 text-2xl font-bold">Corsi</h1>
-        <p class="mb-4 text-sm text-muted">Chiedi l'iscrizione per te e per altre persone: la segreteria esamina le richieste in ordine di arrivo e ti scrive. <Link href="/area/eventi" class="font-semibold text-accent hover:underline">Vai agli eventi</Link></p>
+        <p class="mb-4 text-sm text-muted">Chiedi l'iscrizione per te e per altre persone: la segreteria esamina le richieste in ordine di arrivo e ti scrive. <Link href="/area/eventi" class="font-semibold text-accent hover:underline">Vai agli eventi</Link><template v-if="calendar"> · <a href="/area/calendario.ics" class="font-semibold text-accent hover:underline" download>Aggiungi al calendario</a> <span class="text-xs">(i tuoi turni e le date prenotate dei prossimi 60 giorni)</span></template></p>
         <p v-if="courseError" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ courseError }}</p>
 
         <section v-if="byOthers.length" class="mb-4 card p-4 sm:p-5 text-sm" aria-labelledby="by-others">

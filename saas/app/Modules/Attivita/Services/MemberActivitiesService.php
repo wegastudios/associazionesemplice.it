@@ -10,6 +10,7 @@ use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
+use App\Modules\Attivita\Rules\Ics;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
@@ -31,6 +32,7 @@ final readonly class MemberActivitiesService implements MemberActivities
         private ActivityVat $vat,
         private AuditLog $audit,
         private OrgContacts $contacts,
+        private CourseSlotService $slots,
     ) {}
 
     public function enrollments(array $personIds): array
@@ -214,6 +216,40 @@ final readonly class MemberActivitiesService implements MemberActivities
         $this->notifyPerson($b->person_id, 'Prenotazione annullata: '.$a->name, [
             "la prenotazione fatta per te per «{$a->name}» del ".$s->session_date->format('d/m/Y').' è stata annullata da chi l\'aveva fatta.',
         ]);
+    }
+
+    public function calendar(string $personId): string
+    {
+        $today = now('Europe/Rome')->toDateString();
+        $until = now('Europe/Rome')->addDays(self::DAYS_AHEAD)->toDateString();
+        $c = $this->db->connection($this->context->require()->connection);
+        $events = [];
+        foreach ($c->table('app.session_bookings as b')
+            ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')
+            ->join('app.activities as a', 'a.id', '=', 's.activity_id')
+            ->where('b.person_id', $personId)->where('b.status', 'booked')->whereNull('b.declined_at')->whereNull('s.cancelled_at')->whereNull('a.archived_at')
+            ->where('s.session_date', '<=', $until)->whereRaw('coalesce(s.end_date, s.session_date) >= ?', [$today])
+            ->get(['b.session_id', 'a.name', 'a.slot_minutes', 'a.location as a_location', 's.session_date', 's.end_date', 's.start_time', 's.end_time', 's.location']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) && $v[$k] !== '' ? $v[$k] : null;
+            $start = $s('start_time') === null ? null : substr($s('start_time'), 0, 5);
+            $end = $s('end_time') === null ? null : substr($s('end_time'), 0, 5);
+            $events[] = ['uid' => 'data-'.$s('session_id').'@associazionesemplice.it', 'summary' => (string) $s('name'), 'date' => substr((string) $s('session_date'), 0, 10),
+                'end_date' => $s('end_date') === null ? null : substr($s('end_date'), 0, 10), 'start' => $start, 'end' => $end, 'location' => $s('location') ?? $s('a_location'),
+                'description' => is_numeric($v['slot_minutes'] ?? null) && (int) $v['slot_minutes'] > 0 && $start !== null ? 'Il tuo turno: '.$start.($end !== null ? '–'.$end : '') : null];
+        }
+        // Lezioni dei corsi in cui la persona ha un turno (fisso o prenotato).
+        $courses = Enrollment::query()->where('person_id', $personId)->whereRaw('(end_month IS NULL OR end_month >= ?)', [substr($today, 0, 7)])->pluck('activity_id')->all();
+        foreach (Activity::query()->whereIn('id', $courses)->whereNull('archived_at')->get() as $a) {
+            foreach ($this->slots->personLessons($a, $personId, $today, $until) as $l) {
+                $events[] = ['uid' => 'lezione-'.$a->id.'-'.$l['date'].'@associazionesemplice.it', 'summary' => $a->name, 'date' => $l['date'], 'start' => $l['start'], 'end' => $l['end'],
+                    'location' => $a->location, 'description' => 'Il tuo turno: '.$l['start'].'–'.$l['end']];
+            }
+        }
+        usort($events, static fn (array $x, array $y): int => [$x['date'], $x['start'] ?? ''] <=> [$y['date'], $y['start'] ?? '']);
+        $org = $this->sessions->orgForMail()['name'];
+
+        return Ics::calendar(($org !== '' ? $org.' — ' : '').'Prenotazioni e turni', $events, 'Europe/Rome', gmdate('Ymd\THis\Z'));
     }
 
     /**

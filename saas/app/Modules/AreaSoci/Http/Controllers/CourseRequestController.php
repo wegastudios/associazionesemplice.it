@@ -8,6 +8,8 @@ use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\CourseRequests;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +27,7 @@ final readonly class CourseRequestController
         private CurrentMember $current,
         private MemberPage $memberPage,
         private CourseRequests $courses,
+        private Features $features,
     ) {}
 
     public function index(): Response
@@ -33,6 +36,7 @@ final readonly class CourseRequestController
 
         return Inertia::render('AreaSoci/Corsi', [
             'courses' => $this->courses->courses($me),
+            'calendar' => $this->features->enabled(Feature::Shifts),
             'byOthers' => $this->courses->enrolledByOthers($this->current->active()),
             'forOthers' => $this->courses->paidForOthers($me),
             'member' => $this->memberPage->props(),
