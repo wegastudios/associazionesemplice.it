@@ -60,6 +60,7 @@ final class Analytics {
 			$events[] = array( 'event' => 'purchase', 'transaction_id' => bin2hex( random_bytes( 8 ) ) ) + $_SESSION['ga_purchase'];
 			unset( $_SESSION['ga_purchase'] );
 		}
+		$events    = array_map( array( __CLASS__, 'shape' ), $events );
 		self::$now = array();
 		if ( ! $events ) {
 			return '';
