@@ -53,6 +53,11 @@ final readonly class FundsController
             ], $this->funds->all()),
             // Moneta dei fondi scaduta a fine anno sociale, da riattivare (anche di fondi già liquidati).
             'expired' => $this->funds->expiredCoins(),
+            // Regola dei fondi del plugin: i fondi sotto zero (da portare a zero) e quelli chiusi con un saldo rimasto
+            // (un rimborso annullato quando l'attività aveva già un fondo nuovo).
+            'unbalanced' => array_values(array_map(fn (array $f): array => ['id' => $f['id'], 'name' => $this->funds->label($f), 'amount' => Money::format($f['cents']),
+                'below_zero' => $f['cents'] < 0, 'closed' => $f['closed_at'] !== null],
+                array_filter($this->funds->all(true), static fn (array $f): bool => $f['cents'] < 0 || ($f['closed_at'] !== null && $f['cents'] > 0)))),
             'available' => ['balances' => Money::format($balances), 'funds' => Money::format($total), 'real' => Money::format($balances - $total)],
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
@@ -91,6 +96,15 @@ final readonly class FundsController
         [$cents, $date] = $this->amount($request, 'Indica l\'importo da liberare.');
 
         return $this->attempt(fn () => $this->funds->release($fund, $cents, $date), 'Somma liberata: è tornata nella disponibilità reale.');
+    }
+
+    /** «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): accantonamento pari al negativo, alla data scelta. */
+    public function bringToZero(Request $request, string $fund): RedirectResponse
+    {
+        $this->enabled();
+        $data = Input::of($request->validate(['date' => ['required', 'date_format:Y-m-d']]));
+
+        return $this->attempt(fn () => $this->funds->bringToZero($fund, Input::string($data, 'date')), 'Fondo portato a zero.');
     }
 
     public function settle(Request $request, string $fund): RedirectResponse

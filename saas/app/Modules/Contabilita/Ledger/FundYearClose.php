@@ -30,9 +30,10 @@ final readonly class FundYearClose implements YearCloseNote
     ) {}
 
     /**
-     * Accantonato e liberato nel periodo, in euro, senza le quote degli incassi stornati.
+     * Accantonato e liberato nel periodo, in euro, senza le quote degli incassi stornati; più i rimborsi pagati oltre
+     * l'accantonato (regola dei fondi del plugin, 2B), che sono un'uscita dell'anno del pagamento.
      *
-     * @return array{accrued: int, released: int}
+     * @return array{accrued: int, released: int, excess: int}
      */
     public function inPeriod(string $from, string $to): array
     {
@@ -41,7 +42,8 @@ final readonly class FundYearClose implements YearCloseNote
             ->selectRaw("coalesce(sum(e.cents) FILTER (WHERE e.kind = 'share'), 0) AS accrued, coalesce(sum(e.cents) FILTER (WHERE e.kind = 'release'), 0) AS released")->first();
         $v = $r === null ? [] : get_object_vars($r);
 
-        return ['accrued' => is_numeric($v['accrued'] ?? null) ? (int) $v['accrued'] : 0, 'released' => is_numeric($v['released'] ?? null) ? (int) $v['released'] : 0];
+        return ['accrued' => is_numeric($v['accrued'] ?? null) ? (int) $v['accrued'] : 0, 'released' => is_numeric($v['released'] ?? null) ? (int) $v['released'] : 0,
+            'excess' => $this->funds->payoutExcessIn($from, $to)];
     }
 
     /** Prima di chiudere l'anno: il blocco dei fondi da rimborsare e l'avviso sulla moneta rimasta (passo E4/E6). */

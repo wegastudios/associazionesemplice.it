@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Advanced;
 
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\VatRules;
@@ -322,6 +323,7 @@ final readonly class DoubleEntry
             }
         }
         $assetTx = $this->assets->txAccounts();
+        $payoutExcess = app(FundService::class)->payoutExcess();
         $open = $this->opening($fy);
         $entries = $open['lines'] === [] ? [] : [$open];
         $transfers = [];
@@ -372,7 +374,14 @@ final readonly class DoubleEntry
                 }
             } else {
                 if ((bool) ($r->payout ?? false)) {
-                    $lines[] = ['code' => ChartRules::FUNDS, 'debit' => $gross, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
+                    // Regola dei fondi del plugin (2B): la parte pagata oltre l'accantonato è costo, il resto chiude il fondo.
+                    $excess = min($gross, $payoutExcess[$s('id')]['cents'] ?? 0);
+                    if ($gross - $excess > 0) {
+                        $lines[] = ['code' => ChartRules::FUNDS, 'debit' => $gross - $excess, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
+                    }
+                    if ($excess > 0) {
+                        $lines[] = ['code' => $code, 'debit' => $excess, 'credit' => 0, 'detail' => 'Rimborso pagato oltre l\'accantonato'];
+                    }
                 } else {
                     // IVA detraibile in parte (spesa promiscua, pro-rata dell'anno): la parte che non si detrae è costo.
                     $credit = $reversal ? $vat : VatRules::deductible($vat, $n('vat_deductible_bp'), $n('prorata_bp'));

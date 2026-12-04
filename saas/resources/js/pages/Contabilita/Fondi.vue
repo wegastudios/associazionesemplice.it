@@ -7,8 +7,14 @@ import PersonPicker from '../../components/PersonPicker.vue';
 const props = defineProps({
     funds: Array, available: Object, accounts: Array, methods: Array, today: String,
     canEdit: Boolean, canSettle: Boolean, canSettings: Boolean, selfSettle: Boolean, coinName: { type: String, default: 'unità di moneta interna' },
-    fundWatch: Boolean, expired: { type: Array, default: () => [] },
+    fundWatch: Boolean, expired: { type: Array, default: () => [] }, unbalanced: { type: Array, default: () => [] },
 });
+// «Porta a zero» un fondo sotto zero (regola dei fondi del plugin): data scelta, conferma prima di registrare.
+const zeroForms = reactive({});
+const zf = (u) => (zeroForms[u.id] ??= { date: props.today, errors: {} });
+const toZero = (u) => window.confirm(`Portare a zero il fondo «${u.name}» con un accantonamento di ${u.amount.replace('-', '').replace('−', '')}?`)
+    && router.post(`/gestionale/fondi/${u.id}/porta-a-zero`, { date: zf(u).date },
+        { preserveScroll: true, onSuccess: () => { delete zeroForms[u.id]; }, onError: (err) => { zf(u).errors = err; } });
 // «Riattiva» la moneta scaduta a fine anno sociale: quantità (di partenza tutta) e motivo obbligatorio.
 const reviveForms = reactive({});
 const rf = (e) => (reviveForms[e.id] ??= { coins: e.coins, reason: '', errors: {} });
@@ -102,6 +108,22 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
                 <button type="submit" class="btn btn-secondary btn-sm" :disabled="fund.cents > 0 && !f(fund).confirm">Chiudi il fondo e paga il rimborso</button>
             </form>
             <p v-if="f(fund).errors.ledger" class="font-semibold text-danger" role="alert">{{ f(fund).errors.ledger }}</p>
+        </section>
+
+        <section v-if="unbalanced.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="unbalanced-title">
+            <h2 id="unbalanced-title" class="mb-1 text-lg font-bold">Fondi da sistemare</h2>
+            <p class="mb-3 text-sm text-muted">Un fondo sotto zero ha pagato o liberato più di quanto aveva accantonato: «Porta a zero» registra un accantonamento pari alla differenza, alla data che scegli, e il fondo torna in pari. Un fondo chiuso con un saldo è un rimborso annullato quando l'attività aveva già un fondo nuovo: libera il saldo o spostalo a mano nel fondo aperto.</p>
+            <ul class="divide-y divide-line text-sm">
+                <li v-for="u in unbalanced" :key="u.id" class="space-y-2 py-2">
+                    <p>{{ u.name }}: <span class="tabular-nums" :class="u.below_zero ? 'text-danger' : ''">{{ u.amount }}</span>
+                        <span v-if="u.closed" class="text-muted"> (chiuso)</span></p>
+                    <form v-if="canEdit && u.below_zero" class="flex flex-wrap items-end gap-2" @submit.prevent="toZero(u)">
+                        <label class="space-y-1"><span class="block">Data</span><input v-model="zf(u).date" type="date" required :class="field" /></label>
+                        <button type="submit" class="btn btn-secondary btn-sm">Porta a zero</button>
+                    </form>
+                    <p v-if="zf(u).errors.ledger || zf(u).errors.date" class="font-semibold text-danger" role="alert">{{ zf(u).errors.ledger || zf(u).errors.date }}</p>
+                </li>
+            </ul>
         </section>
 
         <section v-if="expired.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="expired-title">

@@ -62,7 +62,7 @@ final class DemoLimits
         // Fondi per i rimborsi (passi E1-E6): fondi e loro voci.
         'funds' => ['tables' => ['app.funds', 'app.fund_entries'], 'paths' => [
             'gestionale/fondi', 'gestionale/fondi/*/accantona', 'gestionale/fondi/*/libera', 'gestionale/fondi/*/converti', 'gestionale/fondi/*/accredita',
-            'gestionale/fondi/scaduti/*/riattiva',
+            'gestionale/fondi/scaduti/*/riattiva', 'gestionale/fondi/*/porta-a-zero',
         ]],
         // Rimborsi ai volontari (E8b): richieste dalla segreteria e dall'area soci.
         'refunds' => ['tables' => ['app.volunteer_refunds'], 'paths' => ['gestionale/rimborsi', 'area/rimborsi']],
