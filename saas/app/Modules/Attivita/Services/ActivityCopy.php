@@ -54,7 +54,7 @@ final class ActivityCopy
             'date' => $old === null ? null : self::suggestDate($old, $today),
             'start' => $last?->start_time,
             'end' => $last?->end_time,
-            'location' => $last?->location ?? $a->location,
+            'location' => $last->location ?? $a->location,
             'capacity' => $last?->capacity,
         ];
     }

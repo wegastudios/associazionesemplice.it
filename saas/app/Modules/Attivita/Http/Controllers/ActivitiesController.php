@@ -392,13 +392,13 @@ final readonly class ActivitiesController
     public function repropose(Request $request, string $activity): RedirectResponse
     {
         abort_unless($this->features->enabled(Feature::Shifts), 404);
-        $data = $request->validate([
+        $data = Input::of($request->validate([
             'name' => ['nullable', 'string', 'max:160'],
             'social_year' => ['nullable', 'regex:/^\d{4}(\/\d{4})?$/'],
             'starts_on' => ['nullable', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'date_format:Y-m-d'],
             'date' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        ]));
 
         return $this->attempt(function () use ($activity, $data): RedirectResponse {
             $new = $this->copies->duplicate($activity, $data);
