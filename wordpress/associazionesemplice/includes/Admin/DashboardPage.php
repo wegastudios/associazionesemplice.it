@@ -517,7 +517,8 @@ final class DashboardPage {
 				$months = implode( ', ', array_map( function ( $mm ) {
 					return Ui::month( $mm['month'] );
 				}, $s['summary']['unpaid_months'] ) );
-				$add( $p, $a['name'] . ' · ' . $months, max( 0, -$s['summary']['balance'] ) );
+				// mese scoperto ma versato di più su altri mesi del corso: la riga resta, senza importo (decisione del titolare, 4/12/2026)
+				$add( $p, $a['name'] . ' · ' . $months . ( $s['summary']['balance'] >= 0 ? ' (coperto dal credito)' : '' ), max( 0, -$s['summary']['balance'] ) );
 			}
 		}
 		if ( ! $by ) {
@@ -531,8 +532,10 @@ final class DashboardPage {
 		}, $shown ) );
 		foreach ( $shown as $r ) {
 			$p = $full[ (int) $r['person']['id'] ] ?? $r['person']; // i contatti e il nome vengono dalla scheda intera
-			echo wp_kses( '<li><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $p['id'] ) ) ) . '">' . esc_html( $p['first_name'] . ' ' . $p['last_name'] ) . '</a> <span class="description">' . esc_html( implode( ' + ', $r['what'] ) ) . '</span> <strong>' . esc_html( Money::format( (int) $r['cents'] ) ) . '</strong> '
-				. '<a class="button button-small asem-tap" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => $p['id'], 'due' => 1 ) ) ) . '">Incassa</a> ' . Ui::contact_links( $p ) . '</li>', Html::allowed() );
+			$collect = (int) $r['cents'] > 0 // tutto coperto dal credito: niente importo né «Incassa» a 0,00 €
+				? '<strong>' . esc_html( Money::format( (int) $r['cents'] ) ) . '</strong> <a class="button button-small asem-tap" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => $p['id'], 'due' => 1 ) ) ) . '">Incassa</a> '
+				: '';
+			echo wp_kses( '<li><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $p['id'] ) ) ) . '">' . esc_html( $p['first_name'] . ' ' . $p['last_name'] ) . '</a> <span class="description">' . esc_html( implode( ' + ', $r['what'] ) ) . '</span> ' . $collect . Ui::contact_links( $p ) . '</li>', Html::allowed() );
 		}
 		echo wp_kses( '</ul>' . ( count( $rows ) > 12 ? '<p class="description">… e altri ' . ( count( $rows ) - 12 ) . '.</p>' : '' ) . '</div>', Html::allowed() );
 	}
