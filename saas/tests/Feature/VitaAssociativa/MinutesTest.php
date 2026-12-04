@@ -56,7 +56,7 @@ it('numera i verbali per tipo e anno senza mai riusare un numero', function (): 
     $this->actingAs($this->anna)->post('/gestionale/vita-associativa/verbali', minuteForm(['meeting_date' => '2098-01-05', 'title' => 'Altro anno']))->assertRedirect();
 
     $numbers = fn (): array => $this->orgContext()->run($this->alfa->id, fn (): array => array_column(app(MinuteService::class)->all(), 'number', 'title'));
-    expect($numbers())->toBe(['Approvazione del rendiconto' => '1/2099', 'Secondo' => '2/2099', 'Consiglio' => '1/2099', 'Altro anno' => '1/2098']);
+    expect($numbers())->toEqual(['Approvazione del rendiconto' => '1/2099', 'Secondo' => '2/2099', 'Consiglio' => '1/2099', 'Altro anno' => '1/2098']);
 
     $second = $this->orgContext()->run($this->alfa->id, fn (): string => Minute::query()->where('title', 'Secondo')->sole()->id);
     $this->actingAs($this->anna)->post("/gestionale/vita-associativa/verbali/{$second}/togli")->assertRedirect();
