@@ -46,6 +46,7 @@ final readonly class EInvoiceAddOnData implements AddOnData
         $connection = $this->db->connection($org->connection);
 
         // Fatture emesse: bozze sempre; il resto solo se non c'è l'Archivio o se più vecchio di 10 anni.
+        /** @var list<string> $ids */
         $ids = EInvoice::query()
             ->where(static function ($q) use ($cutoff): void {
                 $q->whereNull('seq');
@@ -54,18 +55,19 @@ final readonly class EInvoiceAddOnData implements AddOnData
                 } else {
                     $q->orWhere('issue_date', '<', $cutoff);
                 }
-            })->pluck('id')->all();
+            })->get()->map(static fn (EInvoice $i): string => $i->id)->all();
         $total = 0;
         // Una nota di credito si toglie prima della fattura a cui rimanda; una fattura ancora richiamata da una che resta, resta.
         for ($pass = 0; $pass < 20 && $ids !== []; $pass++) {
-            $blocked = EInvoice::query()->whereIn('related_id', $ids)->pluck('related_id')->all();
+            /** @var list<string> $blocked */
+            $blocked = EInvoice::query()->whereIn('related_id', $ids)->get()->map(static fn (EInvoice $i): string => (string) $i->related_id)->all();
             $free = array_values(array_diff($ids, $blocked));
             if ($free === []) {
                 break;
             }
             $connection->table('app.einvoice_events')->whereIn('einvoice_id', $free)->delete();
             $connection->table('app.einvoice_entries')->whereIn('einvoice_id', $free)->delete();
-            $total += EInvoice::query()->whereIn('id', $free)->delete();
+            $total += (int) EInvoice::query()->whereIn('id', $free)->delete();
             $ids = array_values(array_intersect($ids, $blocked));
         }
 
@@ -74,6 +76,6 @@ final readonly class EInvoiceAddOnData implements AddOnData
             $inbox->whereRaw('COALESCE(issue_date, created_at::date) < ?', [$cutoff]);
         }
 
-        return $total + $inbox->delete();
+        return $total + (int) $inbox->delete();
     }
 }
