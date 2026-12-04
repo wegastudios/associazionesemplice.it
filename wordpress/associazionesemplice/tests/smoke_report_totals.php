@@ -45,6 +45,10 @@ function asem_ref_period( string $from, string $to ): array {
 		);
 	}
 	$payouts = Plugin::funds()->payout_transactions();
+	$adj     = method_exists( Plugin::reports(), 'competence_adjust' ) ? Plugin::reports()->competence_adjust( $from, $to ) : array( 'skip_tx' => array(), 'lines' => array(), 'rettifiche' => array(), 'carried' => 0 ); // rimborsi spese approvati per competenza (Pro, 4/12/2026)
+	foreach ( $adj['skip_tx'] as $x ) {
+		$payouts[ (int) $x ] = 0;
+	}
 	$group   = function ( string $type ) use ( $rows, $payouts ) {
 		$by = array();
 		foreach ( $rows as $r ) {
@@ -71,6 +75,14 @@ function asem_ref_period( string $from, string $to ): array {
 	};
 	$income   = $decorate( $group( 'income' ) );
 	$expenses = $decorate( $group( 'expense' ) );
+	foreach ( $adj['lines'] as $l ) {
+		$at = array_search( $l['name'], array_column( $expenses, 'name' ), true );
+		if ( false === $at ) {
+			$expenses[] = array( 'name' => $l['name'], 'cents' => (int) $l['cents'], 'fiscal_group' => $fiscal[ $l['name'] ] ?? null );
+		} else {
+			$expenses[ $at ]['cents'] += (int) $l['cents'];
+		}
+	}
 	$fund_accrued  = Plugin::funds()->accrued_in( $from, $to );
 	$fund_released = Plugin::funds()->released_in( $from, $to );
 	// gestione per competenza (4/12/2026): i movimenti di fondo per conto di un anno chiuso stanno in una riga a parte, con l'anno
@@ -85,6 +97,9 @@ function asem_ref_period( string $from, string $to ): array {
 	}
 	foreach ( $excess['rettifiche'] as $y => $c ) {
 		$rettifiche[ $y ] = ( $rettifiche[ $y ] ?? 0 ) + $c;
+	}
+	foreach ( $adj['rettifiche'] as $y => $c ) {
+		$rettifiche[ (int) $y ] = ( $rettifiche[ (int) $y ] ?? 0 ) + (int) $c;
 	}
 	ksort( $rettifiche );
 	foreach ( $rettifiche as $y => $c ) {
@@ -255,7 +270,7 @@ if ( class_exists( '\AssociazioneSemplice\YearEndCheck' ) ) {
 	}
 	$rt_q0 = $wpdb->num_queries;
 	\AssociazioneSemplice\YearEndCheck::year_result( 2003 );
-	asem_ok( $wpdb->num_queries - $rt_q0 <= 6, 'controllo di fine anno: il risultato di un anno costa poche query (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
+	asem_ok( $wpdb->num_queries - $rt_q0 <= 7, 'controllo di fine anno: il risultato di un anno costa poche query (con i rimborsi spese approvati del Pro, 4/12/2026) (' . ( $wpdb->num_queries - $rt_q0 ) . ')' );
 }
 
 // pulizia

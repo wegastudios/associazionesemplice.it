@@ -33,7 +33,7 @@ foreach ( $cc_funds->payout_transactions() as $cc_tx => $cc_c ) {
 		$cc_paid += (int) Db::db()->get_var( Db::db()->prepare( 'SELECT amount_cents FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $cc_tx ) );
 	}
 }
-$cc_var = $cc_funds->accrued_in( $cc_from, $cc_to ) - $cc_funds->released_in( $cc_from, $cc_to ) + $cc_funds->payout_excess_in( $cc_from, $cc_to ) - $cc_paid;
+$cc_var = $cc_funds->accrued_in( $cc_from, $cc_to ) - $cc_funds->released_in( $cc_from, $cc_to ) + $cc_funds->payout_excess_in( $cc_from, $cc_to ) - $cc_paid + $cc_rep->adjust_cents( $cc_from, $cc_to, $cc_rep->competence_adjust( $cc_from, $cc_to ) ); // più i rimborsi spese approvati per competenza (Pro)
 asem_ok( $cc_comp['cash_result'] === $cc_pure['result'] && $cc_comp['difference'] === $cc_pure['result'] - $cc_comp['result'] && $cc_comp['difference'] === $cc_var, 'quadratura: la differenza tra cassa e competenza è la variazione dei fondi (' . $cc_comp['difference'] . ' = ' . $cc_var . ')' );
 asem_ok( $cc_rep->period_result( $cc_from, $cc_to, true ) === $cc_pure['result'] && $cc_rep->period_result( $cc_from, $cc_to ) === $cc_comp['result'], 'risultato veloce: uguale al rendiconto nelle due viste' );
 $cc_rc = $cc_rep->reconciliation( $cc_from, $cc_to );
