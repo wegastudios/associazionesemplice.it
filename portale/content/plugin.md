@@ -7,7 +7,7 @@ Il plugin segue le regole del terzo settore (APS, ETS, registri, regole fiscali)
 La demo ha il plugin gratuito e il Pro già installati, con dati inventati. Accessi di prova, collegamenti e ruoli sono nella pagina [Prova la demo](/prova).
 
 ## Il plugin gratuito
-Si scarica da WordPress.org e funziona da solo, senza chiave e senza contattare servizi esterni.
+Si scarica da [WordPress.org](https://wordpress.org/plugins/associazionesemplice/) e funziona da solo, senza chiave e senza contattare servizi esterni.
 - **Libro soci:** schede dei soci, quota associativa unica (con socio fondatore), tessere con QR, ospiti, importazione da CSV o Excel, esportazione del libro.
 - **Corsi ed eventi:** iscrizioni, posti limitati con lista d'attesa, tolleranza sul pagamento per bonifico e contanti, elenchi dei partecipanti, calendario.
 - **Cassa:** entrate e uscite in una cassa unica, coordinate bancarie per i soci, anni fiscali, esportazione della prima nota.
