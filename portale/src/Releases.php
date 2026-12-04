@@ -342,12 +342,11 @@ final class Releases {
 
 	/**
 	 * Righe del CHANGELOG.md che il portale mostra: «## x.y.z» (con eventuale « – AAAA-MM-GG»), le voci «- …», la riga esatta
-	 * «Da fare dopo l'aggiornamento:» e, una sola volta in fondo, il «Changelog di tutte le versioni: https://associazionesemplice.it/…».
+	 * «Da fare dopo l'aggiornamento:». Il «Changelog di tutte le versioni» sta solo nel readme di WordPress.org: qui non si mostra.
 	 * Con $available (elenco delle versioni ancora scaricabili) restano solo quelle: il changelog non cresce con le versioni tolte.
 	 */
 	public static function filterChangelog( string $md, string $installed = '', ?array $available = null ): string {
 		$out  = array();
-		$link = '';
 		$keep = false;
 		$n    = 0;
 		foreach ( preg_split( '/\r?\n/', $md ) as $line ) {
@@ -364,17 +363,12 @@ final class Releases {
 				}
 			} elseif ( $keep && ( 0 === strpos( $line, '- ' ) || "Da fare dopo l'aggiornamento:" === $line ) ) {
 				$out[] = $line;
-			} elseif ( $keep && '' === $link && 0 === strpos( $line, 'Changelog di tutte le versioni: https://associazionesemplice.it/' ) ) {
-				$link = $line;
 			}
-		}
-		if ( $out && '' !== $link ) {
-			$out[] = $link;
 		}
 		return substr( implode( "\n", $out ), 0, 20000 );
 	}
 
-	/** Il testo filtrato di filterChangelog() in HTML: titoli di versione, etichette in grassetto, «Da fare dopo l'aggiornamento» e link finale (solo associazionesemplice.it). */
+	/** Il testo filtrato di filterChangelog() in HTML: titoli di versione, etichette in grassetto, «Da fare dopo l'aggiornamento» . */
 	public static function changelogHtml( string $md ): string {
 		$out  = '';
 		$open = false;
@@ -392,8 +386,6 @@ final class Releases {
 				$out .= '<h3>' . htmlspecialchars( substr( $line, 3 ), ENT_QUOTES, 'UTF-8' ) . '</h3>';
 			} elseif ( "Da fare dopo l'aggiornamento:" === $line ) {
 				$out .= '<p><strong>' . htmlspecialchars( $line, ENT_QUOTES, 'UTF-8' ) . '</strong></p>';
-			} elseif ( preg_match( '#^Changelog di tutte le versioni: (https://associazionesemplice\.it/[^\s"\'<>]*)$#', $line, $m ) ) {
-				$out .= '<p><a href="' . htmlspecialchars( $m[1], ENT_QUOTES, 'UTF-8' ) . '">Changelog di tutte le versioni</a></p>';
 			}
 		}
 		return $out . ( $open ? '</ul>' : '' );
@@ -420,7 +412,7 @@ final class Releases {
 	}
 
 	/**
-	 * Prodotti che il cliente può scaricare: il gratuito con qualunque licenza in regola, il Pro con un piano a pagamento
+	 * Prodotti che il cliente può scaricare: solo il Pro, con un piano a pagamento
 	 * (o in prova) in regola. Una licenza scaduta o con pagamento non riuscito non dà accesso.
 	 * @param array $subs licenze del cliente
 	 * @return string[]
@@ -431,7 +423,6 @@ final class Releases {
 			if ( 'Attiva' !== sub_status( $s )[0] ) {
 				continue;
 			}
-			$out['free'] = 'free';
 			if ( 'free' !== $s['plan_code'] ) {
 				$out['pro'] = 'pro';
 			}
@@ -452,6 +443,9 @@ final class Releases {
 			throw new UserError( 'Questa versione non è disponibile.' );
 		}
 		if ( ! $isAdmin ) {
+			if ( 'free' === $product ) {
+				throw new UserError( 'Il plugin gratuito si scarica da WordPress.org: https://wordpress.org/plugins/associazionesemplice/' );
+			}
 			if ( ! self::isPublic( (string) $rel['version'] ) ) {
 				throw new UserError( 'Questa versione non è disponibile.' ); // nascosta: si scarica solo la 1.4.0 e le successive
 			}

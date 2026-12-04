@@ -16,9 +16,9 @@ final class DownloadLink {
 	const PATH = '/wordpress/scarica';
 	const TTL  = 300;
 
-	/** Prodotti che una licenza dà diritto di scaricare (il Pro solo con un piano diverso dal gratuito). */
+	/** Prodotti che una licenza dà diritto di scaricare (solo il Pro, con un piano diverso dal gratuito: il gratuito si scarica da WordPress.org). */
 	public static function products( array $sub ): array {
-		return 'free' === $sub['plan_code'] ? array( 'free' ) : array( 'free', 'pro' );
+		return 'free' === $sub['plan_code'] ? array() : array( 'pro' );
 	}
 
 	/** Riga della versione se è scaricabile con questa licenza adesso, altrimenti null. */

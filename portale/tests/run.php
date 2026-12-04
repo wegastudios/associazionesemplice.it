@@ -748,8 +748,8 @@ if ( class_exists( 'ZipArchive' ) ) {
 	$active = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 86400 ), 'plan_code' => 'free' );
 	$pro    = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 86400 ), 'plan_code' => 'full' );
 	$lapsed = array( 'status' => 'active', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 86400 ), 'plan_code' => 'full' );
-	check( 'accesso: licenza gratuita → solo il gratuito', array( 'free' ) === Portale\Releases::entitled( array( $active ) ) );
-	check( 'accesso: Pro attivo → gratuito e Pro', array( 'free', 'pro' ) === Portale\Releases::entitled( array( $active, $pro ) ) );
+	check( 'accesso: licenza gratuita → nessun pacchetto dal portale (il gratuito è su WordPress.org)', array() === Portale\Releases::entitled( array( $active ) ) );
+	check( 'accesso: Pro attivo → solo il Pro', array( 'pro' ) === Portale\Releases::entitled( array( $active, $pro ) ) );
 	check( 'accesso: Pro scaduto → niente', array() === Portale\Releases::entitled( array( $lapsed ) ) );
 	check( 'accesso: senza licenze → niente', array() === Portale\Releases::entitled( array() ) );
 	check( 'scarico: senza licenza Pro rifiutato', null !== throwsUser( function () use ( $rdb, $active ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $active ), 'pro', '1.1.4' ); } ) );
@@ -761,6 +761,7 @@ if ( class_exists( 'ZipArchive' ) ) {
 	check( 'scarico: 11° scarico in 24 ore rifiutato', null !== throwsUser( function () use ( $rdb, $pro, $now ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'pro', '1.1.4', $now ); } ) );
 	check( 'scarico: il giorno dopo si riparte', is_file( Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'pro', '1.1.4', $now + 90000 ) ) );
 	check( 'scarico: amministratore senza limiti né licenza', is_file( Portale\Releases::authorize( $rdb, 'c9', true, array(), 'pro', '1.1.4', $now ) ) );
+	check( 'scarico: il gratuito non si scarica dal portale, rimando a WordPress.org', false !== strpos( (string) throwsUser( function () use ( $rdb, $pro ) { Portale\Releases::authorize( $rdb, 'c1', false, array( $pro ), 'free', '1.0.12' ); } ), 'WordPress.org' ) );
 	check( 'pacchetti: versione letta dall\'intestazione', '1.2.3' === Portale\Releases::headerVersion( "<?php\n/**\n * Version:           1.2.3\n */" ) );
 	check( 'pacchetti: Stable tag non scambiato per Version', '' === Portale\Releases::headerVersion( "Stable tag: 1.2.3\nRequires at least: 6.0" ) );
 }
@@ -1664,14 +1665,14 @@ check( 'novità: senza versione installata solo l\'ultima, senza righe estranee'
 check( 'novità: nulla se è già aggiornato', '' === Releases::filterChangelog( $cl, '1.2.20' ) );
 $cl2 = "# Novità\n\n## 1.3.26 – 2026-11-17\n- Nuovo: una cosa\n- Altro: un'altra\nDa fare dopo l'aggiornamento:\n- Stripe: aggiungi gli eventi\nChangelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog\nriga estranea\n\n## 1.3.25\n- Voce vecchia\nChangelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog\n\n## 1.3.10\n- Voce tolta dal portale\n";
 $f2  = Releases::filterChangelog( $cl2, '1.3.20', array( '1.3.26', '1.3.25' ) );
-check( 'novità nuovo formato: titolo con data, etichette, «Da fare», link una sola volta', "## 1.3.26 – 2026-11-17\n- Nuovo: una cosa\n- Altro: un'altra\nDa fare dopo l'aggiornamento:\n- Stripe: aggiungi gli eventi\n## 1.3.25\n- Voce vecchia\nChangelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog" === $f2 );
+check( 'novità nuovo formato: titolo con data, etichette, «Da fare», niente link finale', "## 1.3.26 – 2026-11-17\n- Nuovo: una cosa\n- Altro: un'altra\nDa fare dopo l'aggiornamento:\n- Stripe: aggiungi gli eventi\n## 1.3.25\n- Voce vecchia" === $f2 );
 check( 'novità: le versioni non più scaricabili spariscono', false === strpos( Releases::filterChangelog( $cl2, '0', array( '1.3.26', '1.3.25' ) ), '1.3.10' ) && false !== strpos( Releases::filterChangelog( $cl2, '0' ), '1.3.10' ) );
 check( 'novità: un link fuori dal sito non passa', false === strpos( Releases::filterChangelog( "## 1.0\n- a\nChangelog di tutte le versioni: https://altro.example/x", '' ), 'altro.example' ) );
 $u2 = Portale\PluginUpdates::undatedTitles( $f2 );
-check( 'aggiornamento: titoli del changelog senza data (per i plugin fino alla 1.3.26), voci e link invariati', "## 1.3.26\n- Nuovo: una cosa\n- Altro: un'altra\nDa fare dopo l'aggiornamento:\n- Stripe: aggiungi gli eventi\n## 1.3.25\n- Voce vecchia\nChangelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog" === $u2 );
+check( 'aggiornamento: titoli del changelog senza data (per i plugin fino alla 1.3.26), voci invariate', "## 1.3.26\n- Nuovo: una cosa\n- Altro: un'altra\nDa fare dopo l'aggiornamento:\n- Stripe: aggiungi gli eventi\n## 1.3.25\n- Voce vecchia" === $u2 );
 check( 'aggiornamento: un titolo già senza data o una voce con data nel testo non cambiano', "## 1.0\n- Dal 2026-11-17 – tutto\n" === Portale\PluginUpdates::undatedTitles( "## 1.0 – 2026-11-17\n- Dal 2026-11-17 – tutto\n" ) && "## 1.0\n- a" === Portale\PluginUpdates::undatedTitles( "## 1.0\n- a" ) );
 $h2 = Releases::changelogHtml( $f2 );
-check( 'novità html: etichetta in grassetto, titolo, «Da fare», link del sito', false !== strpos( $h2, '<strong>Nuovo:</strong> una cosa' ) && false !== strpos( $h2, '<h3>1.3.26 – 2026-11-17</h3>' ) && false !== strpos( $h2, '<p><strong>Da fare dopo l&#039;aggiornamento:</strong></p>' ) && false !== strpos( $h2, '<a href="https://associazionesemplice.it/wordpress/changelog">' ) );
+check( 'novità html: etichetta in grassetto, titolo, «Da fare», nessun link finale', false !== strpos( $h2, '<strong>Nuovo:</strong> una cosa' ) && false !== strpos( $h2, '<h3>1.3.26 – 2026-11-17</h3>' ) && false !== strpos( $h2, '<p><strong>Da fare dopo l&#039;aggiornamento:</strong></p>' ) && false === strpos( $h2, '<a href' ) );
 check( 'novità html: niente HTML dal testo', false === strpos( Releases::changelogHtml( "## 1.0\n- Nuovo: <script>x</script>" ), '<script>' ) );
 check( 'novità: tetto di 20000 caratteri', strlen( Releases::filterChangelog( "## 9.0\n" . str_repeat( "- voce lunga lunga lunga\n", 2000 ), '1.0' ) ) <= 20000 );
 
@@ -1997,7 +1998,7 @@ $oldSub = $mk( 'old', 'cA', 'full', 'active', '2026-04-01 00:00:00' ); // scadut
 $frSub  = $mk( 'fr', 'cA', 'free', 'active', '2027-01-01 00:00:00' );
 check( 'download: licenza in regola scarica qualunque versione', null !== Portale\Plugin\DownloadLink::allowed( $adb, $okSub, 'pro', '1.0.0', $now ) );
 check( 'download: licenza scaduta solo l\'ultima versione precedente alla scadenza', null !== Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.1.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.2.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $oldSub, 'pro', '1.0.0', $now ) );
-check( 'download: licenza gratuita non scarica il Pro', null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'pro', '1.0.0', $now ) && null !== Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'free', '1.0.0', $now ) );
+check( 'download: licenza gratuita non scarica nulla dal portale', null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'pro', '1.0.0', $now ) && null === Portale\Plugin\DownloadLink::allowed( $adb, $frSub, 'free', '1.0.0', $now ) );
 $link = Portale\Plugin\DownloadLink::create( $adb, $okSub, 'pro', '1.2.0', $now );
 check( 'download: il collegamento punta a /wordpress/scarica con token', 0 === strpos( $link, 'https://portale.test/wordpress/scarica?t=' ) );
 $tok = (string) substr( $link, strpos( $link, 't=' ) + 2 );
