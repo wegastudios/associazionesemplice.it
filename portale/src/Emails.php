@@ -115,7 +115,7 @@ final class Emails {
 			'payment_failed' => array(
 				'label' => 'Pagamento non riuscito', 'when' => 'Il pagamento di un rinnovo non è andato a buon fine.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
 				'subject' => 'Azione richiesta: il rinnovo di {dominio} non è andato a buon fine',
-				'body' => "Ciao,\nnon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa, e si risolve in un minuto.\n\nCosa fare: controlla il metodo di pagamento dall'area riservata.\n{account_url}\n\nCosa succede nel frattempo:\n- La licenza resta valida fino al {scadenza}.\n- Dopo quella data restano le funzioni del piano gratuito.\n- I tuoi dati non vengono cancellati.",
+				'body' => "Ciao,\nnon siamo riusciti a incassare il rinnovo del piano {piano} per {dominio}. Di solito succede per una carta scaduta o un limite di spesa, e si risolve in un minuto.\n\nCosa fare: controlla il metodo di pagamento dall'area riservata.\n{account_url}\n\nCosa succede nel frattempo:\n\n- La licenza resta valida fino al {scadenza}.\n- Dopo quella data restano le funzioni del piano gratuito.\n- I tuoi dati non vengono cancellati.",
 			),
 			'canceled' => array(
 				'label' => 'Disdetta registrata', 'when' => 'Il cliente disdice il rinnovo, o il provider annulla l\'abbonamento.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
@@ -129,38 +129,38 @@ final class Emails {
 			),
 			'plan_upgraded' => array(
 				'label' => 'Piano cambiato (upgrade)', 'when' => 'Il cliente passa a un piano superiore e paga la differenza.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Piano aggiornato per {dominio}',
-				'body' => "Ciao,\nIl pagamento della differenza è andato a buon fine: la licenza per {dominio} ora è {piano}.\nLa chiave e la scadenza ({scadenza}) non cambiano: le nuove funzioni compaiono nel plugin entro un giorno, o subito da Impostazioni → Licenza → «Controlla adesso».\n\n{account_url}",
+				'subject' => 'Fatto: {dominio} ora ha il piano {piano}',
+				'body' => "Ciao,\nil pagamento della differenza è andato a buon fine: {dominio} ora ha il piano {piano}. La chiave e la scadenza ({scadenza}) restano le stesse.\n\nLe nuove funzioni compaiono nel plugin entro un giorno, oppure subito da Impostazioni → Licenza → «Controlla adesso».\n\nPuoi gestire la licenza da qui:\n{account_url}",
 			),
 			'plan_downgrade_scheduled' => array(
 				'label' => 'Cambio piano programmato (downgrade)', 'when' => 'Il cliente sceglie un piano più economico dal prossimo rinnovo.', 'vars' => array( 'dominio', 'piano', 'nuovo_piano', 'scadenza', 'account_url', 'email' ),
 				'subject' => 'Cambio piano programmato per {dominio}',
-				'body' => "Ciao,\nAbbiamo registrato il passaggio a {nuovo_piano} per {dominio}.\nFino al {scadenza} la licenza resta {piano}; dal rinnovo successivo cambia piano e prezzo. Puoi annullare il cambio dall'area riservata prima della scadenza.\n\n{account_url}",
+				'body' => "Ciao,\nabbiamo registrato il passaggio al piano {nuovo_piano} per {dominio}. Fino al {scadenza} la licenza resta {piano}; dal rinnovo successivo cambiano piano e prezzo.\n\nPuoi annullare il cambio prima della scadenza, dall'area riservata:\n{account_url}",
 			),
 			'plan_downgraded' => array(
 				'label' => 'Piano cambiato (downgrade)', 'when' => 'Dopo il rinnovo, la licenza passa al piano più economico scelto.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'Ora il piano di {dominio} è {piano}',
-				'body' => "Ciao,\nCon il rinnovo la licenza per {dominio} è passata a {piano}, come avevi chiesto.\nLa chiave non cambia; le funzioni dei piani superiori si disattivano, i dati restano. Prossima scadenza: {scadenza}.\n\n{account_url}",
+				'subject' => 'Da oggi {dominio} è sul piano {piano}',
+				'body' => "Ciao,\ncon il rinnovo la licenza per {dominio} è passata al piano {piano}, come avevi chiesto. La chiave non cambia; le funzioni dei piani superiori si disattivano, i dati restano. Prossima scadenza: {scadenza}.\n\nPer vedere i piani:\n{account_url}",
 			),
 			'expiring' => array(
 				'label' => 'Licenza in scadenza', 'when' => 'Qualche giorno prima della scadenza di una licenza senza rinnovo automatico.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
 				'subject' => 'La licenza di {dominio} scade il {scadenza}',
-				'body' => "Ciao,\nLa licenza {piano} per {dominio} scade il {scadenza} e non si rinnova da sola.\nPer continuare a usare le funzioni Pro puoi rinnovarla da qui:\n\n{account_url}",
+				'body' => "Ciao,\nla licenza {piano} per {dominio} non si rinnova da sola e scade il {scadenza}. Per continuare a usare le funzioni del piano puoi rinnovarla da qui:\n{account_url}\n\nSe non la rinnovi, restano le funzioni del piano gratuito e i tuoi dati non vengono cancellati.",
 			),
 			'trial_started' => array(
 				'label' => 'Prova Pro attivata', 'when' => 'Il cliente attiva la prova gratuita del piano Pro.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
-				'subject' => 'La tua prova di {piano} è attiva',
-				'body' => "Ciao,\nLa prova gratuita di {piano} per {dominio} è attiva fino al {scadenza}.\n\nLa chiave di prova è nell'area riservata: incollala nel plugin al posto di quella gratuita. Alla fine della prova rimetti la chiave gratuita oppure passa al Pro.\n\n{account_url}",
+				'subject' => 'La tua prova di {piano} è attiva fino al {scadenza}',
+				'body' => "Ciao,\nla prova gratuita di {piano} per {dominio} è attiva fino al {scadenza}. Per cominciare:\n\n1. apri l'area riservata e copia la chiave di prova:\n{account_url}\n\n2. incollala nel plugin, in Impostazioni → Licenza, al posto di quella gratuita;\n3. prova tutto con calma.\n\nAlla fine della prova rimetti la chiave gratuita oppure scegli un piano.",
 			),
 			'trial_ending' => array(
 				'label' => 'Prova in scadenza', 'when' => 'Qualche giorno prima della fine della prova gratuita.', 'vars' => array( 'dominio', 'piano', 'scadenza', 'account_url', 'email' ),
 				'subject' => 'La prova di {piano} finisce il {scadenza}',
-				'body' => "Ciao,\nLa prova gratuita di {piano} per {dominio} finisce il {scadenza}.\nPer tenere le funzioni Pro scegli un piano; altrimenti rimetti la chiave gratuita e tutto continua con le funzioni di base.\n\n{account_url}",
+				'body' => "Ciao,\nla prova gratuita di {piano} per {dominio} finisce il {scadenza}. Per tenere le funzioni Pro scegli un piano; altrimenti rimetti la chiave gratuita e tutto continua con le funzioni di base. In entrambi i casi non perdi nulla.\n\nScegli da qui:\n{account_url}",
 			),
 			'domain_changed' => array(
 				'label' => 'Dominio cambiato', 'when' => 'Il dominio di una licenza viene cambiato.', 'vars' => array( 'dominio', 'vecchio_dominio', 'piano', 'account_url', 'email' ),
-				'subject' => 'Dominio aggiornato: {dominio}',
-				'body' => "Ciao,\nIl dominio della licenza {piano} è passato da {vecchio_dominio} a {dominio}.\nIl vecchio dominio smette di funzionare al prossimo controllo.\n\nSe non hai fatto tu questa richiesta, scrivici subito.\n{account_url}",
+				'subject' => 'Dominio aggiornato: la licenza ora è per {dominio}',
+				'body' => "Ciao,\nil dominio della licenza {piano} è passato da {vecchio_dominio} a {dominio}. Il vecchio dominio smette di funzionare al prossimo controllo.\n\nControlla la licenza da qui:\n{account_url}\n\nNon hai fatto tu questa richiesta? Rispondi subito a questa email.",
 			),
 			// Gestionale SaaS (acquisto dal portale). Testi dell'audit del 13/11/2026. Regole della titolare (13/11/2026): nuovi tentativi per 7 giorni (3 al giorno
 			// nei primi 2, poi 1), dati conservati per i giorni che dice il gestionale (catalogo). Gli avvisi su dati e accesso li manda il gestionale.
@@ -177,17 +177,17 @@ final class Emails {
 			'saas_renewed' => array(
 				'label' => 'Gestionale: rinnovo avvenuto', 'when' => 'A ogni rinnovo del gestionale andato a buon fine.', 'vars' => array( 'nome', 'associazione', 'piano', 'importo', 'scadenza', 'account_url', 'supporto_url', 'email' ),
 				'subject' => 'Rinnovo riuscito: {piano} valido fino al {scadenza}',
-				'body' => "Ciao {nome},\nabbiamo rinnovato il piano {piano} di {associazione}.\n\nImporto: {importo}\nValido fino al: {scadenza}\n\nLa fattura è in {account_url}. Non devi fare nulla.",
+				'body' => "Ciao {nome},\nil piano {piano} di {associazione} è rinnovato. Non devi fare nulla.\n\nImporto: {importo}\nValido fino al: {scadenza}\n\nLa fattura è già nella tua area clienti:\n{account_url}",
 			),
 			'saas_payment_failed' => array(
 				'label' => 'Gestionale: pagamento non riuscito', 'when' => 'Il pagamento di un rinnovo del gestionale non è andato a buon fine.', 'vars' => array( 'nome', 'associazione', 'piano', 'importo', 'scadenza', 'account_url', 'supporto_url', 'email' ),
-				'subject' => 'Pagamento non riuscito per {associazione}: cosa fare',
-				'body' => "Ciao {nome},\nnon siamo riusciti ad addebitare {importo} per il piano {piano}. Di solito succede per una carta scaduta o un limite di spesa.\n\nCosa fare: apri {account_url} e controlla il metodo di pagamento. Se paghi con carta, premi «Fatture e metodo di pagamento»; se paghi con PayPal, controlla il conto PayPal.\n\nIl pagamento viene riprovato in automatico nei giorni successivi: se nel frattempo sistemi il metodo di pagamento, non devi fare altro.\n\nIl gestionale funziona fino al {scadenza}. Se entro quel giorno il pagamento non va a buon fine, dal giorno dopo viene sospeso finché non è sistemato. I dati restano al loro posto.",
+				'subject' => 'Serve un tuo intervento: il pagamento di {associazione} non è andato a buon fine',
+				'body' => "Ciao {nome},\nnon siamo riusciti ad addebitare {importo} per il piano {piano}. Di solito succede per una carta scaduta o un limite di spesa.\n\nSistema il pagamento da qui:\n{account_url}\nSe paghi con carta, premi «Fatture e metodo di pagamento»; se paghi con PayPal, controlla il conto PayPal.\n\nCosa succede adesso:\n\n- riproviamo in automatico nei prossimi giorni: se sistemi il metodo di pagamento non devi fare altro;\n- il gestionale funziona normalmente fino al {scadenza};\n- se entro quel giorno il pagamento non riesce, dal giorno dopo il gestionale è sospeso finché non lo sistemi; i dati restano al loro posto.",
 			),
 			'saas_expiring' => array(
 				'label' => 'Gestionale: piano in scadenza', 'when' => 'Nei giorni di preavviso prima della scadenza di un gestionale disdetto (non si rinnova da solo).', 'vars' => array( 'nome', 'associazione', 'piano', 'scadenza', 'account_url', 'supporto_url', 'email' ),
 				'subject' => 'Il piano di {associazione} scade il {scadenza}',
-				'body' => "Ciao {nome},\nil piano {piano} di {associazione} scade il {scadenza} e non si rinnova da solo.\n\nPer continuare a usare il gestionale rinnovalo da {account_url}. Se non lo rinnovi, dal giorno dopo il gestionale viene sospeso: i dati restano conservati, ma tu e i soci non potrete entrare.\n\nScarica i tuoi dati prima del {scadenza}, da «Gestione → Copie di sicurezza»: da sospeso non si può più scaricare.",
+				'body' => "Ciao {nome},\nil piano {piano} di {associazione} non si rinnova da solo e scade il {scadenza}. Per continuare a usare il gestionale rinnovalo da qui:\n{account_url}\n\nSe non lo rinnovi, dal giorno dopo il gestionale viene sospeso: i dati restano conservati, ma tu e i soci non potrete entrare.\n\nScarica i tuoi dati prima del {scadenza}, da «Gestione → Copie di sicurezza»: da sospeso non si può più scaricare.",
 			),
 			'saas_trial_started' => array(
 				'label' => 'Prova gestionale: benvenuto', 'when' => 'Subito dopo l\'avvio della prova gratuita del gestionale (testo scritto dal portale, da rivedere con l\'audit).', 'vars' => array( 'nome', 'associazione', 'giorni', 'fine_prova', 'dopo_prova', 'gestionale_url', 'link_password', 'piani_url', 'account_url', 'supporto_url', 'email' ),
@@ -197,12 +197,12 @@ final class Emails {
 			// Offerta di fine prova (soldi: la manda il portale). Parte solo se lo sconto del catalogo è > 0 e c'è il codice `saas_trial_promo`; parla solo dell'offerta.
 			'saas_trial_offer' => array(
 				'label' => 'Prova gestionale: offerta di fine prova', 'when' => 'Il giorno in cui finisce la prova, senza un piano, solo se lo sconto di fine prova è impostato.', 'vars' => array( 'nome', 'associazione', 'sconto', 'codice_sconto', 'scadenza_sconto', 'piani_url', 'account_url', 'supporto_url', 'email' ),
-				'subject' => '{associazione} · Sconto del {sconto} sul gestionale',
-				'body' => "Ciao {nome},\nse scegli un piano entro il {scadenza_sconto} hai uno sconto del {sconto} sul primo pagamento.\n\nUsa il codice {codice_sconto} al momento dell'acquisto. Scegli il piano da {piani_url}.\n\nSe non ti serve, non devi fare nulla.",
+				'subject' => 'Il {sconto} di sconto per {associazione} vale fino al {scadenza_sconto}',
+				'body' => "Ciao {nome},\nla prova di {associazione} è finita. Se scegli un piano entro il {scadenza_sconto} hai il {sconto} di sconto sul primo pagamento.\n\nUsa il codice {codice_sconto} al momento dell'acquisto. Scegli il piano da qui:\n{piani_url}\n\nSe non ti serve, non devi fare nulla.",
 			),
 			'saas_cancelled' => array(
 				'label' => 'Gestionale: disdetta registrata', 'when' => 'Il cliente disdice il rinnovo del gestionale dall\'area clienti.', 'vars' => array( 'nome', 'associazione', 'piano', 'scadenza', 'conservazione', 'account_url', 'supporto_url', 'email' ),
-				'subject' => 'Disdetta registrata: il gestionale resta attivo fino al {scadenza}',
+				'subject' => 'Disdetta registrata: {associazione} resta attivo fino al {scadenza}',
 				'body' => "Ciao {nome},\nabbiamo registrato la disdetta del piano {piano} di {associazione}. Non ci saranno altri addebiti.\n\nIl gestionale resta attivo fino al {scadenza}.\n\nScarica i tuoi dati prima di quella data, da «Gestione → Copie di sicurezza»: dopo la scadenza il gestionale è sospeso e non si può più scaricare.\n\nHai cambiato idea? Scrivici da {supporto_url}.{conservazione}",
 			),
 		);
