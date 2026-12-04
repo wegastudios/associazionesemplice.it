@@ -189,7 +189,7 @@ it('P3: il rimborso oltre l\'accantonato è un costo dell\'anno degli accantonam
             ->and(array_key_exists('Rimborsi pagati oltre l\'accantonato (fondi)', $lines($y2027)))->toBeFalse();
 
         // Anno 2026 chiuso: la parte in più va al primo giorno del 2027, come rettifica con l'anno di competenza.
-        DB::table('app.fiscal_years')->where('year', $y2026)->update(['status' => 'closed']);
+        DB::table('app.fiscal_years')->where('year', $y2026)->update(['status' => 'closed', 'closed_at' => now()]);
         expect($funds->payoutExcess()[$tx])->toBe(['cents' => 500, 'paid' => '2027-01-15', 'date' => '2027-01-01', 'competence' => 2026, 'rettifica' => true])
             ->and($funds->payoutExcessAdjustmentsIn('2027-01-01', '2027-12-31'))->toBe([2026 => 500])
             ->and($lines($y2027))->toHaveKey('Rettifica di competenza dell\'anno 2026: rimborsi oltre l\'accantonato (fondi)')
