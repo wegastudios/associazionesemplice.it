@@ -44,8 +44,8 @@ final class ProBoot {
 		'payments'   => array( 'asem-payments' ),
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
-		'reports'    => array( 'asem-reports', 'asem-acct' ), // Opzioni contabili (cassa o competenza): contabilità avanzata, Pro Contabile (QA-5, 4/12/2026)
-		'fiscal'     => array( 'asem-accounting', 'asem-statement' ),
+		'reports'    => array( 'asem-reports' ),
+		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),

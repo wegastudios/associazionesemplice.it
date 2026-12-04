@@ -49,8 +49,8 @@ if ( class_exists( '\AssociazioneSemplice\Statement' ) ) {
 	asem_ok( $cc_st['total_expense']['cur'] === $cc_pure2['total_expense'] && $cc_st['result']['cur'] === $cc_pure2['result'], 'Mod. D: è il rendiconto per cassa pura' );
 }
 
-if ( class_exists( '\AssociazioneSemplice\ProBoot' ) ) { // QA-5 (4/12/2026): la scelta cassa/competenza è della contabilità avanzata, Pro Contabile
-	asem_ok( in_array( 'asem-acct', \AssociazioneSemplice\ProBoot::PAGES['reports'], true ) && ! in_array( 'asem-acct', \AssociazioneSemplice\ProBoot::PAGES['fiscal'], true ), 'Opzioni contabili: nel Pro Contabile, non solo nel Pro Fiscale' );
+if ( class_exists( '\AssociazioneSemplice\ProBoot' ) ) { // 4/12/2026: la scelta cassa/competenza è fiscale, Pro Fiscale
+	asem_ok( in_array( 'asem-acct', \AssociazioneSemplice\ProBoot::PAGES['fiscal'], true ) && ! in_array( 'asem-acct', \AssociazioneSemplice\ProBoot::PAGES['reports'], true ), 'Opzioni contabili: nel Pro Fiscale' );
 }
 if ( class_exists( '\AssociazioneSemplice\Statement' ) && class_exists( '\AssociazioneSemplice\Admin\ProRegisters' ) && 0 !== $cc_pure2['funds_total'] ) { // QA-4: Mod. D con «di cui vincolato nei fondi»
 	asem_ok( (int) \AssociazioneSemplice\Statement::live( \AssociazioneSemplice\FiscalYears::current() )['funds_total'] === $cc_pure2['funds_total'], 'Mod. D: a fine anno la parte vincolata nei fondi' );
@@ -58,8 +58,8 @@ if ( class_exists( '\AssociazioneSemplice\Statement' ) && class_exists( '\Associ
 
 // opzione «gestione per cassa pura»: la vista per competenza coincide con quella per cassa
 Settings::update( array( 'cash_basis' => 1 ) );
-if ( ! \AssociazioneSemplice\Edition::has( 'reports' ) ) { // base: i fondi sono sempre per competenza, l'opzione è della contabilità avanzata
-	asem_ok( ! \AssociazioneSemplice\ReportService::cash_only() && 'competenza' === $cc_rep->period( $cc_from, $cc_to )['basis'], 'base: senza la contabilità avanzata i fondi restano per competenza anche con l\'opzione' );
+if ( ! \AssociazioneSemplice\Edition::has( 'fiscal' ) ) { // base e Pro Contabile: i fondi sono sempre per competenza, l'opzione è del Pro Fiscale
+	asem_ok( ! \AssociazioneSemplice\ReportService::cash_only() && 'competenza' === $cc_rep->period( $cc_from, $cc_to )['basis'], 'senza il Pro Fiscale i fondi restano per competenza anche con l\'opzione' );
 	Settings::update( array( 'cash_basis' => 0 ) );
 	return;
 }

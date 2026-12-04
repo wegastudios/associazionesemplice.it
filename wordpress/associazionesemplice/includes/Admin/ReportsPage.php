@@ -203,7 +203,9 @@ final class ReportsPage {
 	private static function solar(): void {
 		$year = Ui::get_int( 'year', FiscalYears::current() );
 		list( $from, $to ) = FiscalYears::range( $year );
-		$two  = method_exists( \AssociazioneSemplice\ReportService::class, 'cash_only' ); // il Pro nuovo su un gratuito più vecchio: una vista sola
+		// Due viste e raccordo: scelta fiscale, solo nel Pro Fiscale (risposta del titolare del 4/12/2026). Nel Pro Contabile una vista sola, il
+		// mondo reale: entrate e uscite, con i fondi come per tutti. Il Pro nuovo su un gratuito più vecchio: una vista sola.
+		$two  = method_exists( \AssociazioneSemplice\ReportService::class, 'cash_only' ) && \AssociazioneSemplice\Edition::has( 'fiscal' );
 		$pure = $two && \AssociazioneSemplice\ReportService::cash_only();
 		$cash = $two && ( $pure || 'cassa' === Ui::get_str( 'basis' ) );
 		$r    = $two ? Plugin::reports()->period( $from, $to, $cash ) : Plugin::reports()->period( $from, $to );
