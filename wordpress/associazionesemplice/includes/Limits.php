@@ -404,7 +404,7 @@ final class Limits {
 				'portal_updates', 'comunicazioni', 'Aggiornamenti diretti di Associazione Semplice e del Pro (Bacheca → Aggiornamenti)', 'flag', 1, 0, 1,
 				'Il plugin chiede al portale di Associazione Semplice se esiste una versione più nuova (al massimo ogni 12 ore, anche senza chiave di licenza, mai su un sito locale) e la offre in Bacheca → Aggiornamenti, dove si installa con un clic. La versione gratuita invia solo prodotto e versione: nessun dominio né dato dei soci. Il portale vede comunque l\'indirizzo IP del server e l\'indirizzo del sito, che WordPress aggiunge a ogni richiesta. Il Pro invia anche la chiave di licenza e il dominio.',
 				'Nessun rischio rilevante: una richiesta al portale ogni tanto.',
-				'Se lo spegni non parte nessuna richiesta, ma gli aggiornamenti vanno scaricati dall\'area riservata del portale e caricati a mano.'
+				'Se lo spegni non parte nessuna richiesta, ma gli aggiornamenti vanno scaricati e caricati a mano: il gratuito da WordPress.org, il Pro dall\'area riservata del portale.'
 			);
 		}
 		$d = function_exists( 'apply_filters' ) ? apply_filters( 'asem_limits_defs', $d ) : $d; // un'estensione può aggiungere i suoi limiti
