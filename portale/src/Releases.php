@@ -256,6 +256,16 @@ final class Releases {
 		return $rows;
 	}
 
+	/** Prima versione mostrata sul portale (decisione del titolare 4/12/2026): le precedenti restano sul server e negli aggiornamenti, ma non si vedono. */
+	const PUBLIC_FROM = '1.4.0';
+
+	/** Solo le versioni da mostrare ai clienti e al pubblico (elenchi, novità, area riservata); non tocca file, firme né aggiornamenti. */
+	public static function visible( array $rows ): array {
+		return array_values( array_filter( $rows, function ( $r ) {
+			return version_compare( (string) $r['version'], self::PUBLIC_FROM, '>=' );
+		} ) );
+	}
+
 	/**
 	 * Novità dal CHANGELOG.md dentro il pacchetto pubblicato: solo le voci «## x.y.z» più recenti della versione installata
 	 * (senza versione installata, la più recente) e solo le righe «## versione» e «- voce». Massimo 20000 caratteri.
