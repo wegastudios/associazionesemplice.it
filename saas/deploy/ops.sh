@@ -1242,6 +1242,19 @@ case "$ACTION" in
       }
     '
     ;;
+  fondi-riapri-annullati)
+    # Una volta dopo il rilascio della PR 1601 (regola dei fondi del plugin, decisione del titolare del 3/12/2026): riapre i
+    # fondi chiusi da un rimborso poi annullato; dove è già fatto si salta da solo. Dettaglio per associazione solo su
+    # file 600; nel log pubblico solo i totali.
+    cd "$BASE/current"
+    F="$(newfile fondi-riapri-annullati)"
+    rc=0
+    "$PHP" artisan saas:funds:reopen-voided > "$F" 2>&1 || rc=$?
+    prune_files fondi-riapri-annullati
+    echo "associazioni con fondi riaperti: $(grep -c 'fondi riaperti' "$F" || true); fondi riaperti in tutto: $(grep -o '[0-9]* fondi riaperti' "$F" | awk '{s+=$1} END {print s+0}'); errori: $(grep -ciE 'errore|exception' "$F" || true)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
   versione-openssl)
     # Sola lettura (revisione Wallet del 3/12/2026, W10/D6): versione di OpenSSL usata da PHP e prova di lettura di un .p12
     # cifrato con gli algoritmi vecchi (RC2/3DES, come li esporta spesso il portachiavi di macOS), creato qui e cancellato.
