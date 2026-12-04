@@ -466,6 +466,13 @@ return [
         'low_priority' => (bool) env('SAAS_BACKUP_LOW_PRIORITY', true),
         // Sotto questo numero di righe stimato dalle statistiche la tabella si conta davvero; sopra si usa la stima.
         'exact_rows_below' => (int) env('SAAS_BACKUP_EXACT_ROWS_BELOW', 50000),
+        // Copia esterna dei dump su SFTP (4/12/2026): destinazione e «attiva» dal pannello (Impostazioni → Copia
+        // esterna). L'invio parte solo con questo interruttore acceso, spento di partenza: si accende in produzione solo
+        // con il sì scritto del titolare.
+        'external' => [
+            'enabled' => (bool) env('SAAS_BACKUP_EXTERNAL', false),
+            'active' => false, // dal pannello, vedi PlatformConfig
+        ],
     ],
 
 ];

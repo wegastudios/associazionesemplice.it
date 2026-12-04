@@ -23,6 +23,7 @@
         ]],
         'impostazioni' => ['Impostazioni', [
             'generali' => [route('platform.settings'), 'Generali'],
+            'copia-esterna' => [route('platform.settings.external'), 'Copia esterna'],
             'registro' => [route('platform.audit'), 'Registro'],
         ]],
     ];
@@ -36,6 +37,7 @@
         str_starts_with($route, 'platform.orgs') => 'associazioni',
         str_starts_with($route, 'platform.owner-exports') => 'copie',
         str_starts_with($route, 'platform.sites') => 'siti',
+        str_starts_with($route, 'platform.settings.external') => 'copia-esterna',
         str_starts_with($route, 'platform.settings') => 'generali',
         $route === 'platform.audit' => 'registro',
         default => 'cruscotto',

@@ -10,6 +10,8 @@ use App\Modules\Backup\Console\BackupDumpCommand;
 use App\Modules\Backup\Console\BackupPruneCommand;
 use App\Modules\Backup\Console\BackupRestoreTestCommand;
 use App\Modules\Backup\Contracts\BackupCompression;
+use App\Modules\Backup\Contracts\ExternalCopy;
+use App\Modules\Backup\ExternalCopyService;
 use App\Modules\Backup\PgDumpCompression;
 use App\Modules\Core\Contracts\DatabaseNames;
 use Illuminate\Console\Scheduling\Schedule;
@@ -30,6 +32,7 @@ final class BackupServiceProvider extends ServiceProvider
             $app->make(PgDumpCompression::class),
         ));
         $this->app->bind(BackupCompression::class, PgDumpCompression::class);
+        $this->app->bind(ExternalCopy::class, ExternalCopyService::class);
     }
 
     public function boot(): void

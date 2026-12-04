@@ -43,6 +43,18 @@ final readonly class PlatformSettings implements PlatformSettingsStore
         'backup.sftp_password' => ['Password (se non si usa la chiave)', true, 'text'],
         'backup.sftp_fingerprint' => ['Impronta del server SFTP', false, 'text'],
         'backup.sftp_root' => ['Cartella', false, 'path'],
+        // Copia esterna dei dump (decisione del titolare del 4/12/2026): una seconda destinazione SFTP, in aggiunta allo
+        // spazio dei backup, che resta com'è (da lì la copia oraria sul PC). Solo i database, mai le chiavi.
+        'external.host' => ['Server SFTP', false, 'host'],
+        'external.port' => ['Porta', false, 'port'],
+        'external.username' => ['Utente', false, 'text'],
+        'external.private_key' => ['Chiave privata (testo della chiave)', true, 'key'],
+        'external.passphrase' => ['Frase della chiave (se c\'è)', true, 'text'],
+        'external.password' => ['Password (se non si usa la chiave)', true, 'text'],
+        'external.fingerprint' => ['Impronta del server SFTP', false, 'text'],
+        'external.root' => ['Cartella', false, 'path'],
+        'external.in_eu' => ['La destinazione è nell\'Unione europea', false, 'flag'],
+        'external.active' => ['Copia esterna attiva', false, 'flag'],
         'keys.service_url' => ['Indirizzo del servizio chiavi', false, 'https'],
         'keys.signing_key' => ['Chiave di firma verso il servizio', true, 'base64'],
         'cache.store' => ['Cache (auto, redis, database o file)', false, 'store'],
@@ -224,6 +236,7 @@ final readonly class PlatformSettings implements PlatformSettingsStore
             'hours' => ctype_digit($v) && (int) $v >= 1 && (int) $v <= 720 ? null : 'scrivi un numero di ore da 1 a 720.',
             'store' => in_array($v, ['auto', 'redis', 'database', 'file'], true) ? null : 'scegli auto, redis, database o file.',
             'path' => str_starts_with($v, '/') && mb_strlen($v) <= 200 ? null : 'scrivi un percorso che inizia con /.',
+            'flag' => $v === '1' ? null : 'valore non valido.',
             'key' => str_contains($v, 'PRIVATE KEY') ? null : 'incolla il testo della chiave privata (-----BEGIN … PRIVATE KEY-----).',
             default => mb_strlen($v) <= 300 ? null : 'troppo lungo.',
         };
