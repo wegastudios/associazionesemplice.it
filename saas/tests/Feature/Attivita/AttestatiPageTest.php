@@ -36,9 +36,9 @@ it('mostra chi ha diritto all\'attestato in base alla soglia', function (): void
 });
 
 it('salva le impostazioni e rifiuta un firmatario che non esiste', function (): void {
-    $this->actingAs($this->anna)->put("/gestionale/attivita/{$this->activity}/attestati", ['enabled' => 1, 'signers' => 'both', 'signer_person_id' => $this->bravo, 'min_pct' => 50])->assertRedirect();
+    $this->actingAs($this->anna)->put("/gestionale/attivita/{$this->activity}/attestati", ['enabled' => 1, 'signers' => 'both', 'signer_person_id' => $this->bravo, 'min_pct' => 25])->assertRedirect();
     $this->actingAs($this->anna)->get("/gestionale/attivita/{$this->activity}/attestati")->assertInertia(fn (Assert $page) => $page
-        ->where('settings.enabled', 1)->where('settings.signers', 'both')->where('settings.min_pct', 50)->where('signerName', 'Fondatrice Franca')->where('people.1.reaches', true));
+        ->where('settings.enabled', 1)->where('settings.signers', 'both')->where('settings.min_pct', 25)->where('signerName', 'Fondatrice Franca')->where('people.1.reaches', true));
     $this->actingAs($this->anna)->put("/gestionale/attivita/{$this->activity}/attestati", ['signer_person_id' => (string) Str::uuid7()])->assertSessionHasErrors('form');
 });
 
