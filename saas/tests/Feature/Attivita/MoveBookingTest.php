@@ -83,7 +83,7 @@ it('non si sposta su una data piena, annullata, già della persona o dopo la pre
     });
 });
 
-it('il socio sposta la sua prenotazione fino al giorno prima, solo verso date prenotabili con posto', function (): void {
+it('il socio sposta la sua prenotazione gratuita fino all\'inizio, solo verso date prenotabili con posto', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(SessionService::class);
         $member = app(MemberActivities::class);
@@ -100,9 +100,9 @@ it('il socio sposta la sua prenotazione fino al giorno prima, solo verso date pr
             ->and($member->move($booking->id, $anna, $d['2030-03-25']))->toBe([])
             ->and(SessionBooking::query()->findOrFail($booking->id)->session_id)->toBe($d['2030-03-25']);
 
-        // Il giorno stesso i termini sono scaduti: resta la segreteria.
-        $this->travelTo(new DateTimeImmutable('2030-03-25 08:00:00'));
-        expect(fn () => $member->move($booking->id, $anna, $d['2030-03-04']))->toThrow(ActivityError::class, 'termini per cambiare');
+        // A evento iniziato non si sposta più: resta la segreteria.
+        $this->travelTo(new DateTimeImmutable('2030-03-25 10:30:00'));
+        expect(fn () => $member->move($booking->id, $anna, $d['2030-03-04']))->toThrow(ActivityError::class, 'già iniziato');
     });
 });
 
