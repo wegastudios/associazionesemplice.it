@@ -105,6 +105,8 @@ final readonly class MemberActivitiesService implements MemberActivities
                 'owed_by_another' => $b instanceof SessionBooking && $b->booked_by !== null && $b->booked_by !== $personId,
                 'cancellable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
                     && ! isset($paid[$b->id]) && $s->session_date->format('Y-m-d') > $today,
+                // Cambia data o turno (dal plugin 1.4.2): entro il giorno prima, verso le date prenotabili con posto.
+                'moves' => $b instanceof SessionBooking && ! $byOther && $s->session_date->format('Y-m-d') > $today ? $this->sessions->moveTargets($b->id, true) : [],
             ];
         }
 
@@ -331,6 +333,39 @@ final readonly class MemberActivitiesService implements MemberActivities
         if ($s->end_date !== null && $day <= $today) {
             throw new ActivityError('Le prenotazioni online si chiudono il giorno prima: per questa data rivolgiti alla segreteria.');
         }
+    }
+
+    /** Una data (non annullata, di un evento attivo) si prenota dall'area soci: le stesse finestre di assertBookable. */
+    public static function bookableOnline(string $day, ?string $endDate, string $today): bool
+    {
+        return ($endDate ?? $day) >= $today && $day <= now('Europe/Rome')->addDays(self::DAYS_AHEAD)->toDateString() && ($endDate === null || $day > $today);
+    }
+
+    /**
+     * Il socio sposta la sua prenotazione su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2): entro i termini
+     * per annullare (fino al giorno prima), solo verso date prenotabili dall'area soci con posto. Una prenotazione fatta da un altro
+     * socio si conferma prima di spostarla.
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa
+     */
+    public function move(string $bookingId, string $personId, string $toSessionId): array
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->person_id !== $personId || $b->status !== 'booked') {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        if ($b->confirmed_at === null && $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Questa prenotazione l\'ha fatta un altro socio: confermala prima di cambiare data.');
+        }
+        if ($this->sessions->session($b->session_id)->session_date->format('Y-m-d') <= now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('I termini per cambiare questa prenotazione sono scaduti: rivolgiti alla segreteria.');
+        }
+        if (! in_array($toSessionId, array_column($this->sessions->moveTargets($b->id, true), 'id'), true)) {
+            throw new ActivityError('Per questa data le prenotazioni online sono chiuse o i posti sono finiti: rivolgiti alla segreteria.');
+        }
+        $this->assertBookable($toSessionId);
+
+        return $this->sessions->moveBooking($b->id, $toSessionId, null, true);
     }
 
     /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */

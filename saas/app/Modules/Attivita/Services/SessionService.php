@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
+use App\Modules\Attivita\Jobs\SendBookingMovedEmail;
 use App\Modules\Attivita\Jobs\SendPromotionEmail;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
@@ -566,6 +567,132 @@ final readonly class SessionService
         $this->audit->record('booking.cancelled', 'app.activities', $s->activity_id, ['session' => $s->id, 'person_id' => $b->person_id]);
 
         return $this->promote($s->id);
+    }
+
+    /**
+     * Date dello stesso evento su cui spostare una prenotazione (dal plugin 1.4.2, move_targets): future, non annullate, diverse da
+     * quella di partenza e senza un'altra riga della persona (anche annullata: la data ha già la sua prenotazione). Con $member solo
+     * quelle prenotabili dall'area soci, con posto e, nei turni «uno alla volta», libere.
+     *
+     * @return list<array{id: string, date: string, end_date: string|null, start: string|null}>
+     */
+    public function moveTargets(string $bookingId, bool $member = false): array
+    {
+        $b = $this->booking($bookingId);
+        $s = $this->session($b->session_id);
+        $activity = $this->activities->find($s->activity_id);
+        $today = now('Europe/Rome')->toDateString();
+        $mine = $this->connection()->table('app.session_bookings')->where('person_id', $b->person_id)->pluck('session_id')->all();
+        $out = [];
+        foreach ($this->sessions($activity) as $t) {
+            if ($t['id'] === $s->id || $t['cancelled'] || $t['date'] < $today || in_array($t['id'], $mine, true)) {
+                continue;
+            }
+            if ($member && ($t['free'] === 0 || ! MemberActivitiesService::bookableOnline($t['date'], $t['end_date'], $today))) {
+                continue;
+            }
+            $out[] = ['id' => $t['id'], 'date' => $t['date'], 'end_date' => $t['end_date'], 'start' => $t['start']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sposta una prenotazione attiva su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2, move_booking: la
+     * segreteria e il socio). È la stessa prenotazione: contributo, listino, pacchetto, chi l'ha fatta e gli incassi (legati alla
+     * prenotazione) seguono la data; nessun movimento di prima nota cambia. Il posto lasciato passa alla lista d'attesa e la persona
+     * (o chi ne fa le veci) riceve un'email con la data nuova.
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa nella data lasciata
+     */
+    public function moveBooking(string $bookingId, string $toSessionId, ?string $userId = null, bool $member = false): array
+    {
+        $b = $this->booking($bookingId);
+        $from = $this->session($b->session_id);
+        $to = $this->session($toSessionId);
+        if ($from->id === $to->id || $from->activity_id !== $to->activity_id) {
+            throw new ActivityError('Scegli un\'altra data dello stesso evento.');
+        }
+        if ($to->cancelled_at !== null || $to->session_date->format('Y-m-d') < now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('Questa data non è più disponibile.');
+        }
+        if ($b->status !== 'booked') {
+            throw new ActivityError('La prenotazione da spostare non è attiva.');
+        }
+        // L'equivalente dell'ingresso registrato del plugin: la presenza segnata nella data di partenza.
+        if ($this->connection()->table('app.attendance')->where('activity_id', $from->activity_id)->where('lesson_date', $from->session_date->format('Y-m-d'))
+            ->where('person_id', $b->person_id)->where('present', true)->exists()) {
+            throw new ActivityError('La presenza è già registrata: la prenotazione non si sposta.');
+        }
+
+        $this->connection()->transaction(function () use ($b, $from, $to, $userId, $member): void {
+            // Le due date bloccate (in ordine fisso, niente stalli) finché la transazione non finisce: i posti non si superano.
+            $this->connection()->table('app.activity_sessions')->whereIn('id', [$from->id, $to->id])->orderBy('id')->lockForUpdate()->get(['id']);
+            $locked = SessionBooking::query()->whereKey($b->id)->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== 'booked' || $locked->session_id !== $from->id) {
+                throw new ActivityError('La prenotazione da spostare non è attiva.');
+            }
+            $activity = $this->activities->find($to->activity_id);
+            if ($activity->archived_at !== null) {
+                throw new ActivityError('L\'attività è archiviata.');
+            }
+            if (SessionBooking::query()->where('session_id', $to->id)->where('person_id', $locked->person_id)->exists()) {
+                throw new ActivityError('Questa persona ha già una prenotazione (anche annullata) per quella data: prenotala da lì.');
+            }
+            if ($activity->slot_mode === 'single' && $this->slotTakenByOthers($to->id, $locked->debtor())) {
+                throw new ActivityError('Questo turno è già prenotato: scegli un altro orario.');
+            }
+            if (SessionRules::free($to->capacity, $this->taken($to->id)) === 0) {
+                throw new ActivityError('Posti esauriti per questa data ('.$to->capacity.').');
+            }
+            if ($activity->occupy_on_booking) {
+                $this->assertFree($activity, $to->session_date->format('Y-m-d'), $to->start_time, $to->end_time, $to->id, $to->end_date?->format('Y-m-d'));
+            }
+            $locked->session_id = $to->id;
+            $locked->save();
+            $this->connection()->table('app.session_waitlist')->where('session_id', $to->id)->where('person_id', $locked->person_id)->where('status', 'waiting')
+                ->update(['status' => 'promoted', 'resolved_at' => now()]);
+            $this->audit->record('booking.moved', 'app.activities', $activity->id, ['from' => $from->id, 'to' => $to->id, 'person_id' => $locked->person_id, 'member' => $member, 'by' => $userId]);
+        });
+        try {
+            SendBookingMovedEmail::dispatch($this->context->require()->id, $b->id, $from->id);
+        } catch (Throwable $e) {
+            report($e); // un errore della posta non tocca lo spostamento
+        }
+
+        return $this->promote($from->id);
+    }
+
+    /**
+     * Manda la conferma dello spostamento (dal lavoro in coda) alla persona o a chi ne fa le veci. Se nel frattempo la
+     * prenotazione è stata annullata o spostata ancora, non manda niente.
+     */
+    public function sendMoved(string $bookingId, string $fromSessionId): void
+    {
+        $b = SessionBooking::query()->find($bookingId);
+        $from = ActivitySession::query()->find($fromSessionId);
+        if ($b === null || $from === null || $b->status !== 'booked' || $b->session_id === $from->id) {
+            return;
+        }
+        $to = $this->session($b->session_id);
+        $rcp = app(ActivityReminders::class)->recipient($b->person_id);
+        if ($rcp === null) {
+            return;
+        }
+        $activity = $this->activities->find($to->activity_id);
+        $when = static fn (ActivitySession $x): string => $x->session_date->format('d/m/Y').(is_string($x->start_time) && $x->start_time !== '' ? ' alle '.substr($x->start_time, 0, 5) : '');
+        $who = $rcp['about'] !== '' ? ' di '.$rcp['about'] : '';
+        ['name' => $org, 'area' => $area] = $this->orgForMail();
+        Notification::route('mail', $rcp['email'])->notifyNow(new GroupBookingNotification(
+            'Prenotazione spostata: '.$activity->name,
+            'Ciao '.$rcp['first_name'].',',
+            [
+                'la prenotazione'.$who.' per «'.$activity->name.'» è stata spostata dal '.$when($from).' al '.$when($to).'.',
+                'Il contributo e i pagamenti già fatti restano validi.',
+            ],
+            $area,
+            $org,
+        ));
     }
 
     public function booking(string $id): SessionBooking
