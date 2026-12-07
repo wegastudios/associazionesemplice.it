@@ -488,7 +488,12 @@ final readonly class SessionService
         foreach ($live as $s) {
             $perDay[$s->session_date->format('Y-m-d')][] = $s;
         }
-        $booked = array_flip($this->connection()->table('app.session_bookings')->whereIn('session_id', $live->pluck('id')->all())->where('status', 'booked')->distinct()->pluck('session_id')->all());
+        $booked = [];
+        foreach ($this->connection()->table('app.session_bookings')->whereIn('session_id', $live->pluck('id')->all())->where('status', 'booked')->distinct()->pluck('session_id') as $id) {
+            if (is_string($id)) {
+                $booked[$id] = true;
+            }
+        }
         $plan = [];
         $kept = 0;
         foreach ($perDay as $day => $list) {
@@ -510,6 +515,9 @@ final readonly class SessionService
         $this->connection()->transaction(function () use ($plan, $activity): void {
             foreach ($plan as [$s, $slots]) {
                 $first = array_shift($slots);
+                if ($first === null) {
+                    continue;
+                }
                 $s->start_time = $first['start'];
                 $s->end_time = $first['end'];
                 $s->save();

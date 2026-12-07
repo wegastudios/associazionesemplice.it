@@ -24,7 +24,7 @@ it('divide in turni le date future intere senza prenotazioni; oggi e le date pre
         expect(fn () => $svc->splitFutureIntoSlots($mostra->id))->toThrow(ActivityError::class, 'durata dei turni');
 
         // I turni accesi dopo: le date già fatte non si dividono da sole.
-        Activity::query()->whereKey($mostra->id)->update(['slot_minutes' => 30]);
+        Activity::query()->whereKey($mostra->id)->update(['slot_minutes' => 30, 'slot_mode' => 'seats']);
         $booked = ActivitySession::query()->where('activity_id', $mostra->id)->where('session_date', '2030-03-11')->sole();
         $svc->book($booked->id, Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id);
         $first = ActivitySession::query()->where('activity_id', $mostra->id)->where('session_date', '2030-03-18')->sole();
