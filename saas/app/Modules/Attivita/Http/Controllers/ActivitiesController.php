@@ -317,6 +317,9 @@ final readonly class ActivitiesController
             // Giorni senza lezioni dell'associazione (patrono e chiusure in vigore oggi).
             'red' => $this->redSettings(),
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            // Termine predefinito per annullare o cambiare data negli eventi annullabili senza un termine proprio.
+            'cancelDefault' => CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING)),
+            'cancelLabels' => CancelPolicy::labels(),
             // Importi a favore scaduti da chiudere (C6): solo con i corsi a lezioni accesi e per chi gestisce i corsi.
             'expired' => $this->features->enabled(Feature::LessonsBilling) && ($request->user()?->can('courses.manage') ?? false)
                 ? array_map(static fn (array $r): string => $r['label'], app(LessonCreditService::class)->expiredOpen()) : [],
@@ -345,6 +348,18 @@ final readonly class ActivitiesController
             $this->settings->set(LessonCalendar::RED_HISTORY, (string) json_encode(RedDays::historyAfter($history, $patron, $text, now('Europe/Rome')->toDateString()), JSON_UNESCAPED_UNICODE));
 
             return back()->with('status', 'Giorni senza lezioni salvati: valgono da oggi.');
+        });
+    }
+
+    /** Termine predefinito degli eventi annullabili senza un termine proprio: vale da subito anche per le prenotazioni aperte. */
+    public function saveCancelDefault(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['policy' => ['required', Rule::in(array_keys(CancelPolicy::labels()))]]));
+
+        return $this->attempt(function () use ($data): RedirectResponse {
+            $this->settings->set(CancelPolicy::SETTING, Input::string($data, 'policy'));
+
+            return back()->with('status', 'Termine predefinito salvato.');
         });
     }
 
@@ -718,6 +733,8 @@ final readonly class ActivitiesController
             'funds' => $this->funds->enabled(),
             // Orario settimanale dei corsi (piano turni, PR 1).
             'shifts' => $this->features->enabled(Feature::Shifts),
+            // Termine predefinito dell'associazione per gli eventi annullabili senza un termine proprio.
+            'cancelDefaultLabel' => CancelPolicy::labels()[CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING))],
             // «Riproponi» (piano turni, PR 2): i valori proposti per la nuova edizione.
             'copy' => $activity !== null && $this->features->enabled(Feature::Shifts) ? $this->copies->proposal($activity) : null,
             // Corsi a turno fisso (PR 5): i turni da scegliere da oggi, con i posti liberi, e il turno di ogni iscritto.

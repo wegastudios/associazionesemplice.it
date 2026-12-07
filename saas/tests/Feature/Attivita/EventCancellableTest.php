@@ -9,6 +9,7 @@ use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -71,5 +72,24 @@ it('in un evento annullabile il socio annulla o sposta da solo entro il termine,
         // Oltre il termine resta la segreteria.
         $this->travelTo(new DateTimeImmutable('2030-03-16 12:00:00'));
         expect(fn () => $member->cancel($l->id, $luigi))->toThrow(ActivityError::class, 'Il termine per annullare o cambiare data è scaduto (16/03/2030 08:00)');
+    });
+});
+
+it('senza un termine proprio vale il predefinito dell\'associazione, di partenza 48 ore', function (): void {
+    expect(CancelPolicy::orgDefault(null))->toBe('48h')->and(CancelPolicy::orgDefault('3d'))->toBe('48h')->and(CancelPolicy::orgDefault('7d'))->toBe('7d');
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(SessionService::class);
+        $member = app(MemberActivities::class);
+        $gita = app(ActivityService::class)->save(null, ['name' => 'Gita in montagna', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 1500, 'cancellable' => true]);
+        $svc->addDates($gita->id, '2030-03-06', '2030-03-06', true, '08:00', '19:00', null, 10);
+        $d = ActivitySession::query()->where('activity_id', $gita->id)->value('id');
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id;
+        $a = $svc->book($d, $anna);
+
+        // Mancano 46 ore: con le 48 ore di partenza il termine è scaduto, con le 24 ore dell'associazione no.
+        expect(collect($member->upcoming($anna))->firstWhere('booking_id', $a->id)['cancellable'])->toBeFalse();
+        app(OrgSettings::class)->set(CancelPolicy::SETTING, '24h');
+        expect(collect($member->upcoming($anna))->firstWhere('booking_id', $a->id)['cancel_note'])->toBe('Puoi annullare o cambiare data fino al 05/03/2030 08:00.');
     });
 });

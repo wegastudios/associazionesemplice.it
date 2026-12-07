@@ -17,6 +17,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use DateTimeImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -38,6 +39,7 @@ final readonly class MemberActivitiesService implements MemberActivities
         private AuditLog $audit,
         private OrgContacts $contacts,
         private CourseSlotService $slots,
+        private OrgSettings $settings,
     ) {}
 
     public function enrollments(array $personIds): array
@@ -161,7 +163,7 @@ final readonly class MemberActivitiesService implements MemberActivities
      */
     private function policy(SessionBooking $b, ActivitySession $s, Activity $a): array
     {
-        return CancelPolicy::evaluate($b->fee_due_cents, $a->cancellable, $a->cancel_policy, $s->session_date->format('Y-m-d'), $s->start_time, now('Europe/Rome')->toDateTimeImmutable());
+        return CancelPolicy::evaluate($b->fee_due_cents, $a->cancellable, $a->cancel_policy ?? CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING)), $s->session_date->format('Y-m-d'), $s->start_time, now('Europe/Rome')->toDateTimeImmutable());
     }
 
     private function notifyOffice(string $subject, string $line): void

@@ -3,11 +3,13 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ year: String, years: Array, rows: Array, totals: Array, canEdit: Boolean,
-    red: { type: Object, default: () => ({ patron: '', closures: '' }) }, canSettings: Boolean, expired: { type: Array, default: () => [] } });
+    red: { type: Object, default: () => ({ patron: '', closures: '' }) }, canSettings: Boolean, cancelDefault: { type: String, default: '48h' }, cancelLabels: { type: Object, default: () => ({}) }, expired: { type: Array, default: () => [] } });
 const expiredForm = useForm({ confirm: false });
 const closeExpired = () => expiredForm.post('/gestionale/attivita/a-favore/scaduti/chiudi', { preserveScroll: true, onSuccess: () => expiredForm.reset() });
 const redForm = useForm({ patron: props.red.patron, closures: props.red.closures });
 const saveRed = () => redForm.put('/gestionale/attivita/giorni-senza-lezioni', { preserveScroll: true });
+const cancelForm = useForm({ policy: props.cancelDefault });
+const saveCancel = () => cancelForm.put('/gestionale/attivita/termine-annullamento', { preserveScroll: true });
 const field = 'field';
 </script>
 
@@ -96,6 +98,17 @@ const field = 'field';
                     <p class="text-muted">Una chiusura per riga. Con le festività nazionali valgono solo per i corsi che scelgono «Nessuna lezione nei giorni festivi e di chiusura». Un cambiamento vale da oggi: le lezioni già passate non cambiano.</p>
                     <p v-if="redForm.errors.ledger" class="font-semibold text-danger" role="alert">{{ redForm.errors.ledger }}</p>
                     <button type="submit" class="btn btn-secondary" :disabled="redForm.processing">Salva</button>
+                </form>
+            </details>
+        </section>
+        <section v-if="canSettings" class="mt-6 card p-4 sm:p-5" aria-labelledby="cancel-title">
+            <details><summary id="cancel-title" class="cursor-pointer text-lg font-bold">Termine per annullare o cambiare data</summary>
+                <form class="mt-3 space-y-3 text-sm" @submit.prevent="saveCancel">
+                    <label class="block space-y-1"><span class="block font-semibold">Negli eventi annullabili il socio può annullare o cambiare data fino a</span>
+                        <select v-model="cancelForm.policy" class="field sm:w-64"><option v-for="(label, key) in cancelLabels" :key="key" :value="key">{{ label }}</option></select></label>
+                    <p class="text-muted">Vale per gli eventi annullabili che non hanno un termine proprio, da subito anche per le prenotazioni già fatte. Le prenotazioni gratuite si annullano sempre fino all'inizio.</p>
+                    <p v-if="cancelForm.errors.policy" class="font-semibold text-danger" role="alert">{{ cancelForm.errors.policy }}</p>
+                    <button type="submit" class="btn btn-secondary" :disabled="cancelForm.processing">Salva</button>
                 </form>
             </details>
         </section>

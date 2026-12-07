@@ -11,7 +11,7 @@ use DateTimeZone;
  * Quando il socio può annullare (o spostare) da solo una prenotazione a un evento (dal CancelPolicy del plugin):
  *  - prenotazione GRATUITA per quella persona: sempre, fino all'inizio dell'evento;
  *  - prenotazione A PAGAMENTO: mai, a meno che l'evento sia «annullabile»: allora fino al termine scelto (24 ore, 48 ore,
- *    una settimana prima dell'inizio; senza scelta 48 ore).
+ *    una settimana prima dell'inizio; senza scelta il predefinito dell'associazione, di partenza 48 ore).
  * L'inizio è la data con l'orario; senza orario la mezzanotte di quel giorno. La segreteria può sempre annullare.
  */
 final class CancelPolicy
@@ -21,6 +21,9 @@ final class CancelPolicy
     public const H48 = '48h';
 
     public const D7 = '7d';
+
+    /** Termine predefinito dell'associazione per gli eventi annullabili senza un termine proprio (di partenza 48 ore). */
+    public const SETTING = 'attivita.cancel_policy_default';
 
     public const FREE = 'free';
 
@@ -41,6 +44,12 @@ final class CancelPolicy
     public static function isValid(?string $policy): bool
     {
         return $policy !== null && isset(self::labels()[$policy]);
+    }
+
+    /** Il termine predefinito dell'associazione dal valore salvato: 48 ore se manca o non è valido. */
+    public static function orgDefault(mixed $saved): string
+    {
+        return is_string($saved) && self::isValid($saved) ? $saved : self::H48;
     }
 
     public static function hours(string $policy): int
