@@ -750,6 +750,82 @@ class ActivityService {
 	}
 
 	/**
+	 * «Dividi in turni le date future» (scelta del titolare, 7/12/2026): un evento ricorrente con i turni accesi dopo aver creato le date
+	 * ha date intere; niente si divide da solo, la segreteria lo chiede con un pulsante. Ogni data futura intera senza prenotazioni né
+	 * incassi si annulla e al suo posto nascono i turni dello stesso orario, con luogo e posti della data; le date con prenotazioni restano intere.
+	 *
+	 * @return array{split:int,slots:int,kept:array[]} kept: session_date, start_time, names delle date rimaste intere per le prenotazioni
+	 */
+	public function split_future_dates( int $activity_id ): array {
+		$a       = $this->assert_uses_sessions( $this->get( $activity_id ) );
+		$minutes = (int) ( $a['slot_minutes'] ?? 0 );
+		if ( ActivityKind::RECURRING !== $a['kind'] || $minutes < 5 ) {
+			throw new \InvalidArgumentException( 'Si dividono in turni solo le date di un evento ricorrente con i turni accesi.' );
+		}
+		$today = current_time( 'Y-m-d' );
+		$now   = current_time( 'H:i' );
+		$whole = array();
+		foreach ( $this->sessions( $activity_id ) as $s ) {
+			if ( ! empty( $s['cancelled_at'] ) || (string) $s['session_date'] < $today || ! empty( $s['end_date'] ) || empty( $s['start_time'] ) || empty( $s['end_time'] ) ) {
+				continue;
+			}
+			if ( (string) $s['session_date'] === $today && substr( (string) $s['start_time'], 0, 5 ) <= $now ) {
+				continue; // già iniziata
+			}
+			$len = ( strtotime( '2000-01-01 ' . $s['end_time'] ) - strtotime( '2000-01-01 ' . $s['start_time'] ) ) / 60;
+			if ( $len > $minutes ) {
+				$whole[ (int) $s['id'] ] = $s;
+			}
+		}
+		if ( ! $whole ) {
+			throw new \InvalidArgumentException( 'Non ci sono date future da dividere in turni.' );
+		}
+		$in   = implode( ',', array_keys( $whole ) );
+		$busy = array_map( 'intval', (array) $this->db()->get_col( 'SELECT DISTINCT session_id FROM ' . Db::t( 'bookings' ) . " WHERE session_id IN ($in) AND status <> 'cancelled'" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id interi
+		$busy = array_merge( $busy, array_map( 'intval', (array) $this->db()->get_col( 'SELECT DISTINCT session_id FROM ' . Db::t( 'transactions' ) . " WHERE session_id IN ($in) AND voided_at IS NULL" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id interi
+		$by   = $this->bookings_for_sessions( $busy );
+		$kept = array();
+		$plan = array();
+		foreach ( $whole as $sid => $s ) {
+			if ( in_array( $sid, $busy, true ) ) {
+				$kept[] = array( 'session_date' => (string) $s['session_date'], 'start_time' => substr( (string) $s['start_time'], 0, 5 ), 'names' => self::active_names( $by[ $sid ] ?? array() ) );
+				continue;
+			}
+			$plan[ $sid ] = Schedule::split( array( array( 'date' => (string) $s['session_date'], 'start' => substr( (string) $s['start_time'], 0, 5 ), 'end' => substr( (string) $s['end_time'], 0, 5 ) ) ), $minutes );
+		}
+		$slots = 0;
+		if ( $plan ) {
+			$this->assert_dates_free( $activity_id, array_merge( ...array_values( $plan ) ) );
+			foreach ( $plan as $sid => $list ) {
+				$this->db()->update( Db::t( 'sessions' ), array( 'cancelled_at' => Db::now() ), array( 'id' => $sid ) ); // senza prenotazioni né incassi: si annulla, la storia resta
+				foreach ( $list as $t ) {
+					$n = $this->normalize_session( array( 'session_date' => $t['date'], 'start_time' => $t['start'], 'end_date' => null, 'end_time' => $t['end'], 'location' => $whole[ $sid ]['location'] ?? null, 'capacity' => isset( $whole[ $sid ]['capacity'] ) ? (int) $whole[ $sid ]['capacity'] : null ) );
+					$this->validate_session( $n );
+					$this->insert_session( $activity_id, $n );
+					$slots++;
+				}
+			}
+			Audit::log( 'session.split', 'activity', $activity_id, array( 'dates' => count( $plan ), 'slots' => $slots, 'kept' => count( $kept ) ) );
+		}
+		return array( 'split' => count( $plan ), 'slots' => $slots, 'kept' => $kept );
+	}
+
+	/** Date future intere (più lunghe di un turno) di un evento ricorrente a turni: servono al pulsante «Dividi in turni le date future». */
+	public function has_whole_future_dates( array $a ): bool {
+		$minutes = (int) ( $a['slot_minutes'] ?? 0 );
+		if ( ActivityKind::RECURRING !== ( $a['kind'] ?? '' ) || $minutes < 5 ) {
+			return false;
+		}
+		$today = current_time( 'Y-m-d' );
+		foreach ( $this->sessions( (int) $a['id'] ) as $s ) {
+			if ( empty( $s['cancelled_at'] ) && (string) $s['session_date'] >= $today && empty( $s['end_date'] ) && ! empty( $s['start_time'] ) && ! empty( $s['end_time'] )
+				&& ( strtotime( '2000-01-01 ' . $s['end_time'] ) - strtotime( '2000-01-01 ' . $s['start_time'] ) ) / 60 > $minutes ) {
+				return true;
+			}
+		}
+		return false;
+	}
+	/**
 	 * Cambia l'orario delle date di un evento ricorrente da un giorno in poi (richiesta del titolare, 4/12/2026: «da gennaio dalle 12:30 alle 18»).
 	 * Si cambiano le date non annullate dal giorno $from compreso, del giorno della settimana scelto (0 = tutti) e, se indicato, solo quelle che
 	 * oggi iniziano all'ora $only_start. Le prenotazioni seguono la data (la data resta): si restituisce l'elenco dei prenotati da avvisare.

@@ -225,6 +225,11 @@ return [
         'enabled' => filter_var(env('SAAS_ACCOUNTING_VIEWS', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Entrate per competenza nella partita doppia (Contabilità avanzata, 4/12/2026): quote, prenotazioni, fatture. Spente.
+    'income_accrual' => [
+        'enabled' => filter_var(env('SAAS_INCOME_ACCRUAL', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Rimborsi spese per competenza nella partita doppia (Contabilità avanzata, 4/12/2026). Spenti.
     'refund_accrual' => [
         'enabled' => filter_var(env('SAAS_REFUND_ACCRUAL', false), FILTER_VALIDATE_BOOLEAN),

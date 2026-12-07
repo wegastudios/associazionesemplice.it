@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Jobs\SendAttestatoMail;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Rules\AttestatoRules;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\AttendanceService;
 use App\Modules\Attivita\Services\AttestatoPdf;
 use App\Modules\Attivita\Services\AttestatoService;
+use App\Modules\Core\Contracts\MailQueue;
+use App\Modules\Core\Contracts\OrgContacts;
+use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -27,6 +31,8 @@ final readonly class AttestatiController
         private AttendanceService $attendance,
         private AttestatoService $attestati,
         private AttestatoPdf $pdf,
+        private OrgContacts $contacts,
+        private OrgContext $context,
     ) {}
 
     /** @return array{0: string, 1: string} */
@@ -124,6 +130,29 @@ final readonly class AttestatiController
         $built = $this->pdf->build($attestato);
 
         return response($built['pdf'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$built['filename'].'"']);
+    }
+
+    /** Manda l'attestato per email a chi l'ha ricevuto (subito se la posta lo permette, altrimenti in coda). */
+    public function send(string $activity, string $attestato): RedirectResponse
+    {
+        $a = $this->find($activity);
+        if (array_filter($this->attestati->issuedFor($a->id), static fn (array $r): bool => $r['id'] === $attestato) === []) {
+            abort(404);
+        }
+        $to = SendAttestatoMail::recipient($attestato);
+        if ($to === null) {
+            throw ValidationException::withMessages(['form' => 'La persona non ha un\'email in anagrafica: scarica l\'attestato e consegnalo a mano.']);
+        }
+        $contacts = $this->contacts->all();
+        if ($contacts === null) {
+            throw ValidationException::withMessages(['form' => 'Per inviare l\'attestato per email servono email e telefono della segreteria (Dati dell\'ente). Intanto scaricalo e consegnalo a mano.']);
+        }
+        $org = $this->context->require();
+        if (MailQueue::sendNowOrQueue(new SendAttestatoMail($org->id, $attestato), static fn () => SendAttestatoMail::send($attestato, $to['email'], $to['name'], $contacts, SendAttestatoMail::orgName($org)))) {
+            return back()->with('status', 'Attestato mandato a '.$to['email'].'.');
+        }
+
+        return back()->with('status', 'L\'attestato partirà per '.$to['email'].' appena possibile: la posta in uscita è in pausa o ha raggiunto il limite dell\'ora.');
     }
 
     private function find(string $id): Activity

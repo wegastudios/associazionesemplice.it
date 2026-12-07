@@ -13,6 +13,11 @@ const save = () => form.put(`/gestionale/attivita/${props.activity.id}/attestati
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
 const range = useForm({ dal: props.period.from, al: props.period.to });
 const issue = (p) => router.post(`/gestionale/attivita/${props.activity.id}/attestati/rilascia`, { person_id: p.id, from: props.period.from, to: props.period.to }, { preserveScroll: true });
+const send = (p) => {
+    if (window.confirm(`Mandare l’attestato a ${p.name} per email?`)) {
+        router.post(`/gestionale/attivita/${props.activity.id}/attestati/${p.issued.id}/invia`, {}, { preserveScroll: true });
+    }
+};
 const apply = () => router.get(`/gestionale/attivita/${props.activity.id}/attestati`, { dal: range.dal, al: range.al }, { preserveScroll: true });
 </script>
 
@@ -66,7 +71,7 @@ const apply = () => router.get(`/gestionale/attivita/${props.activity.id}/attest
                         <td class="px-4 py-3 tabular-nums">{{ p.presenze }} / {{ p.totale }}</td>
                         <td class="px-4 py-3 tabular-nums">{{ p.pct }}%</td>
                         <td class="px-4 py-3">
-                            <span v-if="p.issued">Rilasciato n. {{ p.issued.numero }}/{{ p.issued.year }} · <a :href="`/gestionale/attivita/${activity.id}/attestati/${p.issued.id}.pdf`" class="text-accent hover:underline">PDF</a></span>
+                            <span v-if="p.issued">Rilasciato n. {{ p.issued.numero }}/{{ p.issued.year }} · <a :href="`/gestionale/attivita/${activity.id}/attestati/${p.issued.id}.pdf`" class="text-accent hover:underline">PDF</a><button v-if="canEdit" type="button" class="ml-3 text-accent hover:underline" @click="send(p)">Invia per email</button></span>
                             <span v-else-if="p.eligible" class="font-semibold text-ok">Ne ha diritto<button v-if="canEdit && settings.enabled" type="button" class="btn ml-3" @click="issue(p)">Rilascia</button></span>
                             <span v-else-if="p.reaches">Dal {{ date(p.available_from) }}</span>
                             <span v-else class="text-muted">Mancano {{ p.needed - p.presenze }} presenze</span>

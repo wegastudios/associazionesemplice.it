@@ -520,6 +520,73 @@ final readonly class SessionService
     }
 
     /** Annulla la data (con $future anche le successive). Le prenotazioni restano ma non contano; i rimborsi a parte. */
+    /**
+     * «Dividi in turni le date future» (decisione del titolare, 7/12/2026: vale nel plugin e qui). Accendere i turni su un evento
+     * con date già fatte non le divide da sole: con questo pulsante le date future intere (da domani, di un giorno, con orario,
+     * da sole nel loro giorno) si dividono in turni da slot_minutes. La data resta il primo turno (stesso id, niente cancellazioni);
+     * gli altri turni si aggiungono con gli stessi posti e luogo. Le date con prenotazioni attive restano com'erano.
+     *
+     * @return array{split: int, kept: int} date divise e date lasciate intere perché prenotate
+     */
+    public function splitFutureIntoSlots(string $activityId): array
+    {
+        $activity = $this->bookable($activityId);
+        if ($activity->slot_minutes <= 0) {
+            throw new ActivityError('Prima scegli la durata dei turni nella scheda dell\'evento.');
+        }
+        $minutes = $activity->slot_minutes;
+        $tomorrow = now('Europe/Rome')->addDay()->toDateString();
+        $live = ActivitySession::query()->where('activity_id', $activity->id)->whereNull('cancelled_at')->where('session_date', '>=', $tomorrow)->get();
+        $perDay = [];
+        foreach ($live as $s) {
+            $perDay[$s->session_date->format('Y-m-d')][] = $s;
+        }
+        $booked = [];
+        foreach ($this->connection()->table('app.session_bookings')->whereIn('session_id', $live->pluck('id')->all())->where('status', 'booked')->distinct()->pluck('session_id') as $id) {
+            if (is_string($id)) {
+                $booked[$id] = true;
+            }
+        }
+        $plan = [];
+        $kept = 0;
+        foreach ($perDay as $day => $list) {
+            $s = $list[0];
+            if (count($list) !== 1 || $s->end_date !== null || ! is_string($s->start_time) || ! is_string($s->end_time)) {
+                continue;
+            }
+            $span = self::clock($s->end_time) - self::clock($s->start_time);
+            if ($span < 2 * $minutes) {
+                continue; // già un turno (o più corta di due turni): non c'è niente da dividere
+            }
+            if (isset($booked[$s->id])) {
+                $kept++;
+
+                continue;
+            }
+            $plan[] = [$s, SessionRules::split([$day], $s->start_time, $s->end_time, null, $minutes)];
+        }
+        $this->connection()->transaction(function () use ($plan, $activity): void {
+            foreach ($plan as [$s, $slots]) {
+                $first = array_shift($slots);
+                if ($first === null) {
+                    continue;
+                }
+                $s->start_time = $first['start'];
+                $s->end_time = $first['end'];
+                $s->save();
+                foreach ($slots as $it) {
+                    (new ActivitySession(['activity_id' => $activity->id, 'session_date' => $it['date'], 'start_time' => $it['start'], 'end_time' => $it['end'],
+                        'location' => $s->location, 'capacity' => $s->capacity]))->save();
+                }
+            }
+        });
+        if ($plan !== []) {
+            $this->audit->record('session.split', 'app.activities', $activity->id, ['count' => count($plan), 'kept' => $kept, 'minutes' => $minutes]);
+        }
+
+        return ['split' => count($plan), 'kept' => $kept];
+    }
+
     public function cancelSession(string $sessionId, bool $future = false): int
     {
         $s = $this->session($sessionId);
@@ -1220,6 +1287,12 @@ final readonly class SessionService
         }
 
         return $out;
+    }
+
+    /** «10:30» (o «10:30:00») in minuti dalla mezzanotte. */
+    private static function clock(string $time): int
+    {
+        return (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
     }
 
     /**

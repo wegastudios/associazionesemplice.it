@@ -36,6 +36,9 @@
     @endif
     @yield('content')
 </main>
-<footer class="site">{{ config('app.name') }} · <a href="{{ config('support.sso.portal') }}/privacy">Privacy</a> · <a href="{{ config('support.sso.portal') }}/cookie">Cookie</a> · <a href="{{ config('support.sso.portal') }}/account">Il mio account</a></footer>
+<footer class="site">{{ config('app.name') }} · <a href="{{ config('support.sso.portal') }}/privacy">Privacy</a> · <a href="{{ config('support.sso.portal') }}/cookie">Cookie</a>@if (\App\Support\Analytics::enabled()) · <a href="#" data-cc-open>Preferenze cookie</a>@endif · <a href="{{ config('support.sso.portal') }}/account">Il mio account</a></footer>
+@if (\App\Support\Analytics::enabled())
+@include('partials.analytics')
+@endif
 </body>
 </html>

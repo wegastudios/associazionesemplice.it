@@ -7,6 +7,8 @@ namespace App\Modules\Fatturazione\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Fatturazione\Contracts\SdiBridgeError;
 use App\Modules\Fatturazione\Models\EInvoiceInbox;
@@ -30,6 +32,7 @@ final readonly class InboxController
         private InboxService $inbox,
         private InboxLedger $inboxLedger,
         private Ledger $ledger,
+        private AddOns $addOns,
     ) {}
 
     public function index(Request $request): Response
@@ -44,6 +47,7 @@ final readonly class InboxController
             'active' => $code !== null,
             'destinationCode' => $code,
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'hasArchive' => $this->addOns->enabled(Feature::EInvoiceArchive),
         ]);
     }
 

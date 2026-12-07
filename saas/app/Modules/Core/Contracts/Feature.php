@@ -43,6 +43,8 @@ enum Feature: string
     case DoubleEntry = 'double_entry';
     // Rimborsi spese ai volontari per competenza nella partita doppia (titolare 4/12/2026): costo dell'anno della spesa, debito a fine anno.
     case RefundAccrual = 'refund_accrual';
+    // Competenza delle entrate nella partita doppia (4/12/2026): quote al primo mese dell'anno della tessera, prenotazioni al mese prenotato, fatture alla data della fattura.
+    case IncomeAccrual = 'income_accrual';
     // Orari e turni di corsi ed eventi (piano del 4/12/2026, come il plugin 1.4.0): orario settimanale dei corsi, cambio orario da
     // una data, eventi e corsi a turni. Nella base, spento finché non è completo; prima solo all'associazione di prova.
     case Shifts = 'shifts';
@@ -86,6 +88,7 @@ enum Feature: string
             self::AccountingViews => 'Cassa e competenza: doppia vista, raccordo e gestione per cassa pura',
             self::DoubleEntry => 'Partita doppia e competenza',
             self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
+            self::IncomeAccrual => 'Entrate per competenza: quote, prenotazioni e fatture',
             self::Shifts => 'Orari e turni di corsi ed eventi',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
@@ -110,6 +113,7 @@ enum Feature: string
             self::FundWatch, self::FundRule => [self::Funds],
             self::AiQuestions => [self::AiByok],
             self::RefundAccrual => [self::DoubleEntry, self::VolunteerRefunds],
+            self::IncomeAccrual => [self::DoubleEntry],
             self::EInvoiceArchive => [self::EInvoice],
             default => [],
         };
@@ -132,7 +136,7 @@ enum Feature: string
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::AccountingViews => Package::Fiscal,
-            self::DoubleEntry, self::RefundAccrual => Package::AdvancedAccounting,
+            self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual => Package::AdvancedAccounting,
             default => null,
         };
     }

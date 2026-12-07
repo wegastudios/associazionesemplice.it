@@ -1265,6 +1265,12 @@ final class ActivitiesPage {
 					. '<p>Nuovo orario: dalle <input type="time" name="start_time" required> alle <input type="time" name="end_time"> <button class="button">Cambia orario</button></p>', Html::allowed() );
 				Ui::form_close();
 			}
+			if ( Plugin::activities()->has_whole_future_dates( $activity ) ) {
+				echo '<h3>Dividi in turni le date future</h3><p class="description">Queste date sono state create prima di accendere i turni e sono ancora intere. Il pulsante divide in turni da ' . (int) $activity['slot_minutes'] . ' minuti le date future senza prenotazioni né pagamenti; quelle con prenotazioni restano intere e alla fine vedi quali sono.</p>';
+				Ui::form_open( 'asem_split_future_dates', $back, false, 'asem-confirm' );
+				echo wp_kses( Ui::hidden( 'activity_id', $id ) . '<p><button class="button" data-confirm="Dividere in turni le date future senza prenotazioni?">Dividi in turni le date future</button></p>', Html::allowed() );
+				Ui::form_close();
+			}
 			echo '</div>';
 		}
 	}
