@@ -69,14 +69,22 @@ ricevute e i file che non si leggono si registrano a mano. Per i tipi di documen
 debito, parcella e acconto la pagina avvisa (mai blocca). Da far controllare ai consulenti: testo sul Cassetto
 fiscale, trattamento dei tipi di documento particolari.
 
-## Conservazione
+## Conservazione e Archivio di legge
 
-Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno
-nell'esportazione completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`,
-`elenco-emesse.csv`, `elenco-ricevute.csv`, `ricevute-sdi.csv`, più `indice-conservazione.csv` con l impronta SHA-256 di ogni XML, quella registrata e il controllo), anche con la funzione spenta se ci sono dati, e nelle
-copie di sicurezza di tutto il database. La cancellazione a 12 mesi dal ritiro dell'add-on (`AddOnData`) **non è
-registrata** per questo modulo: fatture emesse e ricevute sono documenti da conservare (10 anni, da far confermare ai
-consulenti); proposta all'Audit: cancellare solo le bozze.
+Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno nell'esportazione
+completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`, `elenco-emesse.csv`,
+`elenco-ricevute.csv`, `ricevute-sdi.csv`, `indice-conservazione.csv` con l'impronta SHA-256 di ogni XML, quella registrata e il
+controllo). **L'esportazione non dipende da nessun add-on** (Luca, 3/12/2026): c'è sempre, anche con la fattura elettronica spenta.
+
+Add-on **Archivio di legge** (`einvoice_archive`, nascosto, spento, prezzo da decidere; strada A): la conservazione a norma la fa il
+servizio gratuito dell'Agenzia delle Entrate, a cui aderisce l'associazione; noi teniamo il registro delle impronte, il pacchetto con
+l'indice e la pagina in sola lettura `/gestionale/fatture-archivio` (emesse e ricevute con scarico degli XML, anche con la Fattura spenta).
+
+**Dati a pacchetto tolto** (`Services\EInvoiceAddOnData`, decisione di Luca 4/12/2026: gli adempimenti legali sono dell'associazione):
+dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI; con l'Archivio le bozze sempre e il resto
+solo se ha più di 10 anni (data della fattura); una fattura richiamata da una nota di credito che resta non si cancella. Nessun pulsante
+di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
+parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
 
 ## Registro delle impronte (Archivio di legge, strada A)
 
