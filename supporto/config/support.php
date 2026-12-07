@@ -39,6 +39,13 @@ return [
         'version' => env('SUPPORT_PRIVACY_VERSION', '1'),
     ],
 
+    // Statistiche del sito pubblico (GA4, senza GTM): partono solo dopo il consenso «analytics» del banner. Vuoto = spente.
+    // Il cookie del consenso è lo stesso del portale (asem_cc); «rev» invalida le scelte vecchie.
+    'analytics' => [
+        'id' => env('SUPPORT_GA_ID', 'G-H43TTSSJ8V'),
+        'rev' => (int) env('SUPPORT_CC_REV', 1),
+    ],
+
     // Accesso unico dal portale (stesso segreto in config.php del portale, almeno 32 caratteri): senza segreto l'accesso unico e spento
     'sso' => [
         'secret' => env('SUPPORT_SSO_SECRET'),
