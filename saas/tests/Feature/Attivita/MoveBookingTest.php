@@ -108,7 +108,6 @@ it('il socio sposta la sua prenotazione fino al giorno prima, solo verso date pr
     });
 });
 
-
 it('con un contributo il socio non sposta né annulla da solo: scrive alla segreteria', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(SessionService::class);
