@@ -63,6 +63,9 @@ interface Ledger
      */
     public function activityTotalsByFiscalYear(array $activityIds): array;
 
+    /** Anno fiscale che contiene la data (Y-m-d), senza creare niente: quello registrato o, se non c'è ancora, quello del mese di inizio scelto. */
+    public function fiscalYearOf(string $date): int;
+
     /**
      * Movimenti di un'attività, dal più recente. reversal: storno dell'entrata (uscita sulla voce d'entrata dell'incasso).
      *

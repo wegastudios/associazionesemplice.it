@@ -12,7 +12,9 @@ use App\Modules\Attivita\Services\AttendanceService;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
@@ -106,24 +108,6 @@ it('il socio sposta la sua prenotazione gratuita fino all\'inizio, solo verso da
     });
 });
 
-it('una prenotazione pagata si sposta solo nello stesso mese di competenza (i movimenti non si modificano)', function (): void {
-    $this->orgContext()->run($this->org->id, function (): void {
-        $svc = app(SessionService::class);
-        $a = app(ActivityService::class)->save(null, ['name' => 'Concerto', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 1000]);
-        $svc->addDates($a->id, '2030-03-18', '2030-04-01', true, '21:00', '23:00', null, 10);
-        $d = ActivitySession::query()->where('activity_id', $a->id)->get()->mapWithKeys(fn (ActivitySession $s): array => [$s->session_date->format('Y-m-d') => $s->id])->all();
-        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id;
-        $booking = $svc->book($d['2030-03-18'], $anna);
-
-        expect(array_column($svc->moveTargets($booking->id, true), 'id'))->toBe([$d['2030-03-25'], $d['2030-04-01']]);
-        $svc->collect($booking->id, Account::query()->sole()->id, '2030-03-04', null, null);
-
-        expect(fn () => $svc->moveBooking($booking->id, $d['2030-04-01']))->toThrow(ActivityError::class, 'registrati per marzo 2030')
-            ->and(array_column($svc->moveTargets($booking->id, true), 'id'))->toBe([$d['2030-03-25']])
-            ->and($svc->moveBooking($booking->id, $d['2030-03-25']))->toBe([])
-            ->and($svc->paid([$booking->id])[$booking->id] ?? 0)->toBeGreaterThan(0);
-    });
-});
 
 it('con un contributo il socio non sposta né annulla da solo: scrive alla segreteria', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
@@ -141,5 +125,27 @@ it('con un contributo il socio non sposta né annulla da solo: scrive alla segre
             ->and(fn () => $member->move($booking->id, $anna, $d[1]))->toThrow(ActivityError::class, 'scrivi alla segreteria')
             ->and(fn () => $member->cancel($booking->id, $anna))->toThrow(ActivityError::class, 'scrivi alla segreteria')
             ->and($svc->moveBooking($booking->id, $d[1]))->toBe([]);
+    });
+});
+
+it('una prenotazione pagata si sposta libera nello stesso anno fiscale, non in un altro (i movimenti non si modificano)', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        // Anno delle attività da settembre: lo stesso evento ha date in due anni fiscali (solari).
+        app(OrgSettings::class)->set(MembershipService::START_MONTH, 9);
+        $this->travelTo(new DateTimeImmutable('2030-12-01 10:00:00'));
+        $svc = app(SessionService::class);
+        $a = app(ActivityService::class)->save(null, ['name' => 'Concerto', 'kind' => 'recurring', 'social_year' => '2030/2031', 'fee_cents' => 1000]);
+        $svc->addDates($a->id, '2030-12-09', '2031-01-06', true, '21:00', '23:00', null, 10);
+        $d = ActivitySession::query()->where('activity_id', $a->id)->get()->mapWithKeys(fn (ActivitySession $s): array => [$s->session_date->format('Y-m-d') => $s->id])->all();
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id;
+        $booking = $svc->book($d['2030-12-09'], $anna);
+
+        expect(array_column($svc->moveTargets($booking->id, true), 'id'))->toBe([$d['2030-12-16'], $d['2030-12-23'], $d['2030-12-30'], $d['2031-01-06']]);
+        $svc->collect($booking->id, Account::query()->sole()->id, '2030-12-01', null, null);
+
+        expect(fn () => $svc->moveBooking($booking->id, $d['2031-01-06']))->toThrow(ActivityError::class, 'competenza dell\'anno fiscale 2030')
+            ->and(array_column($svc->moveTargets($booking->id, true), 'id'))->toBe([$d['2030-12-16'], $d['2030-12-23'], $d['2030-12-30']])
+            ->and($svc->moveBooking($booking->id, $d['2030-12-30']))->toBe([])
+            ->and($svc->paid([$booking->id])[$booking->id] ?? 0)->toBeGreaterThan(0);
     });
 });
