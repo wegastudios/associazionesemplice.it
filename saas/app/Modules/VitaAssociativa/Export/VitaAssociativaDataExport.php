@@ -9,6 +9,7 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\VitaAssociativa\Services\AssemblyService;
+use App\Modules\VitaAssociativa\Services\ConventionService;
 use App\Modules\VitaAssociativa\Services\InventoryService;
 use App\Modules\VitaAssociativa\Services\MinuteService;
 use App\Modules\VitaAssociativa\Services\PollService;
@@ -20,7 +21,7 @@ use App\Modules\VitaAssociativa\Services\PollService;
  */
 final readonly class VitaAssociativaDataExport implements DataExport
 {
-    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls, private InventoryService $inventory) {}
+    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls, private InventoryService $inventory, private ConventionService $conventions) {}
 
     public function files(Operator $operator): array
     {
@@ -98,6 +99,14 @@ final readonly class VitaAssociativaDataExport implements DataExport
         }
         if ($loans !== []) {
             $files['vita-associativa/prestiti.csv'] = Csv::build(['Bene', 'Codice', 'Persona', 'Pezzi', 'Uscita', 'Rientro previsto', 'Rientrato il', 'Situazione', 'Note all\'uscita', 'Note al rientro'], $loans);
+        }
+
+        $conv = [];
+        foreach ($this->conventions->all() as $c) {
+            $conv[] = [$c['name'], $c['category'], $c['benefit'], $c['terms'], $c['valid_from'], $c['valid_to'], $c['status_label'], $c['address'], $c['phone'], $c['email'], $c['website'], $c['code']];
+        }
+        if ($conv !== []) {
+            $files['vita-associativa/convenzioni.csv'] = Csv::build(['Nome', 'Categoria', 'Vantaggio', 'Condizioni', 'Dal', 'Al', 'Situazione', 'Indirizzo', 'Telefono', 'Email', 'Sito', 'Codice'], $conv);
         }
 
         return $files;
