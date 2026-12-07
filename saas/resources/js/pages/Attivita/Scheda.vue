@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, copy: { type: Object, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
 });
 
 const a = props.activity ?? {};
@@ -273,7 +273,7 @@ const label = 'space-y-1 text-sm';
                     <label class="flex items-center gap-2"><input v-model="form.cancellable" type="checkbox" /> <span class="font-semibold">Il socio può annullare o cambiare data da solo anche se è a pagamento</span></label>
                     <span class="block text-muted">Le prenotazioni gratuite si annullano sempre fino all'inizio. Senza questa scelta, per quelle a pagamento il socio scrive alla segreteria.</span>
                     <label v-if="form.cancellable" class="mt-2 flex flex-col gap-1 sm:w-64"><span class="font-semibold">Fino a</span>
-                        <select v-model="form.cancel_policy" :class="field"><option value="">48 ore prima (predefinito)</option><option value="24h">24 ore prima</option><option value="48h">48 ore prima</option><option value="7d">Una settimana prima</option></select></label>
+                        <select v-model="form.cancel_policy" :class="field"><option value="">Predefinito dell'associazione ({{ cancelDefaultLabel.toLowerCase() }})</option><option value="24h">24 ore prima</option><option value="48h">48 ore prima</option><option value="7d">Una settimana prima</option></select></label>
                 </div>
                 <label :class="[label, 'sm:col-span-3']"><span class="font-semibold">Note</span><textarea v-model="form.notes" rows="2" :class="field" maxlength="2000" /></label>
             </fieldset>
