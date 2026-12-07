@@ -20,7 +20,7 @@ Il riquadro non c'è se l'ingresso è già registrato o se non ci sono altre dat
 
 ## Dall'area soci
 
-Il socio, nella sua prenotazione, trova **«Cambia data o turno»**: sceglie la **«Nuova data»** e preme **«Sposta la prenotazione»**. Lo può fare solo entro i termini per annullare: gli stessi della disdetta. Se sono scaduti, il riquadro non compare e il socio può cedere il posto a un'altra persona. Un evento gratuito si sposta fino all'inizio; un evento a pagamento che non si può annullare non si sposta.
+Il socio, nella sua prenotazione, trova **«Cambia data o turno»**: sceglie la **«Nuova data»** e preme **«Sposta la prenotazione»**. Lo può fare solo entro i termini per annullare: gli stessi della disdetta. Se sono scaduti, il riquadro non compare e il socio può cedere il posto a un'altra persona. Un evento gratuito si sposta fino all'inizio; in un evento a pagamento «non annullabile» il socio non sposta la prenotazione: lo fa solo la segreteria.
 
 Il socio vede solo le date future e prenotabili online, con posti liberi e, negli eventi a turni «un turno = una prenotazione», solo i turni liberi. Vale per sé o per chi segue. Se la prenotazione è stata fatta da un altro socio, va prima confermata. Gli eventi su richiesta non si spostano da qui.
 
