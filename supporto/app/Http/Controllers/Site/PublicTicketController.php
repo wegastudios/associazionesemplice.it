@@ -12,6 +12,7 @@ use App\Services\Site\CustomerLink;
 use App\Services\Site\HubClient;
 use App\Services\Site\HumanCheck;
 use App\Services\Site\TicketService;
+use App\Support\Analytics;
 use App\Support\ProductPlans;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -105,6 +106,9 @@ class PublicTicketController extends Controller
             'portal_context' => ['user_agent' => mb_substr((string) $request->userAgent(), 0, 200)],
         ]);
 
+        // Statistiche: solo l'argomento, mai il testo né l'id del ticket
+        Analytics::flash($request, 'ticket_open', ['topic' => (string) (Topic::query()->whereKey($data['topic_id'] ?? 0)->value('name') ?? 'nessuno')]);
+
         // Con l'id assegnato il cliente va alla pagina del ticket; senza (hub non raggiungibile) vede la conferma di ricezione
         return $ticket->isRegistered()
             ? redirect(CustomerLink::show($ticket))->with('ok', "Richiesta ricevuta: la tua richiesta è la numero {$ticket->hub_id}. Ti abbiamo scritto una conferma per email.")
@@ -150,6 +154,8 @@ class PublicTicketController extends Controller
         } catch (HubUnavailableException) {
             return back()->withInput()->withErrors(['body' => 'Il servizio è momentaneamente non raggiungibile: riprova tra qualche minuto.']);
         }
+
+        Analytics::flash($request, 'ticket_reply');
 
         return redirect(CustomerLink::show($ticket))->with('ok', 'Risposta inviata.');
     }
