@@ -9,6 +9,7 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\VitaAssociativa\Services\AssemblyService;
+use App\Modules\VitaAssociativa\Services\InventoryService;
 use App\Modules\VitaAssociativa\Services\MinuteService;
 use App\Modules\VitaAssociativa\Services\PollService;
 
