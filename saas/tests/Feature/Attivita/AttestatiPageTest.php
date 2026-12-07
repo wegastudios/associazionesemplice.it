@@ -46,3 +46,20 @@ it('un periodo scelto restringe il conteggio', function (): void {
     $this->actingAs($this->anna)->get("/gestionale/attivita/{$this->activity}/attestati?dal=2025-01-01&al=2025-01-10")->assertInertia(fn (Assert $page) => $page
         ->where('people.1.totale', 1)->where('people.1.reaches', true));
 });
+
+it('rilascia l\'attestato a chi ne ha diritto e lo scarica in PDF', function (): void {
+    $url = "/gestionale/attivita/{$this->activity}/attestati";
+    $form = ['person_id' => $this->bravo, 'from' => '2025-01-01', 'to' => '2025-12-31'];
+    // Spento: non si rilascia.
+    $this->actingAs($this->anna)->post("{$url}/rilascia", $form)->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->put($url, ['enabled' => 1, 'min_pct' => 75])->assertRedirect();
+    // Chi non raggiunge la soglia non lo riceve.
+    $this->actingAs($this->anna)->post("{$url}/rilascia", ['person_id' => $this->saltuario] + $form)->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post("{$url}/rilascia", $form)->assertRedirect()->assertSessionHas('status', 'Attestato rilasciato: n. '.'1/'.now('Europe/Rome')->format('Y').'.');
+    $this->actingAs($this->anna)->post("{$url}/rilascia", $form)->assertSessionHas('status');
+
+    $id = $this->actingAs($this->anna)->get($url)->viewData('page')['props']['people'][0]['issued']['id'];
+    $res = $this->actingAs($this->anna)->get("{$url}/{$id}.pdf")->assertOk();
+    expect($res->headers->get('Content-Type'))->toBe('application/pdf')->and(substr((string) $res->getContent(), 0, 4))->toBe('%PDF');
+    $this->actingAs($this->anna)->get("{$url}/".(string) Str::uuid7().'.pdf')->assertNotFound();
+});
