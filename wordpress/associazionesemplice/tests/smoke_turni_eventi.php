@@ -111,7 +111,7 @@ asem_ok( count( $tu_ss3b ) === count( $tu_ss3 ) && $tu_res3['changed'] === count
 asem_ok( (int) $tu_ss3b[0]['id'] === (int) $tu_ss3[0]['id'] && 1 === count( $tu_res3['booked'] ) && in_array( 'Tina Turno', $tu_res3['booked'][0]['names'], true ), 'turni: la prenotazione segue la data e la persona è nell\'elenco da avvisare' );
 
 // «Dividi in turni le date future» (scelta del titolare, 7/12/2026): le date intere senza prenotazioni si dividono, quelle con prenotazioni restano
-$tu_h3 = asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Dividi in turni le date future', array( 'id' => $tu_ev3 ) );
+$tu_h3 = asem_render( array( \AssociazioneSemplice\Admin\ActivitiesPage::class, 'render_detail' ), 'Dividi in turni le date future', array( 'id' => $tu_ev3 ) );
 asem_ok( false !== strpos( $tu_h3, 'asem_split_future_dates' ), 'turni: nella scheda dell\'evento c\'è il pulsante «Dividi in turni le date future»' );
 $tu_sp = $tu_acts->split_future_dates( $tu_ev3 );
 $tu_ss4 = array_values( array_filter( $tu_acts->sessions( $tu_ev3 ), function ( $s ) {
