@@ -77,7 +77,8 @@ const togglePerson = (p, on) => {
                                 <span v-if="e.owed_by_another" class="text-xs text-muted">a carico di chi ha prenotato</span>
                                 <span v-else-if="e.due > 0" class="text-xs text-muted">{{ online ? 'da pagare in segreteria o da «Quote»' : 'da pagare in segreteria' }}</span>
                                 <button v-if="e.cancellable" type="button" class="text-danger hover:underline" @click="cancel(e)">Annulla prenotazione</button>
-                                <span v-else class="text-xs text-muted">per annullare o cambiare data scrivi alla segreteria</span>
+                                <span v-if="e.cancel_note" class="max-w-64 text-right text-xs text-muted">{{ e.cancel_note }}</span>
+                                <span v-else-if="!e.cancellable" class="text-xs text-muted">per annullare o cambiare data scrivi alla segreteria</span>
                                 <button v-if="e.moves.length && moving !== e.booking_id" type="button" class="text-accent hover:underline" @click="moving = e.booking_id; moveTo = ''">Cambia data o turno</button>
                                 <form v-if="moving === e.booking_id" class="flex flex-col items-end gap-2" @submit.prevent="submitMove(e)">
                                     <label class="text-right text-xs"><span class="sr-only">Nuova data o turno</span>

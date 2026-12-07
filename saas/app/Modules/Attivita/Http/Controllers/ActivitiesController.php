@@ -10,6 +10,7 @@ use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\PaymentCalc;
@@ -640,6 +641,8 @@ final readonly class ActivitiesController
                 'price_lists' => SessionRules::priceListsText($activity->price_lists),
                 'resource' => $activity->no_resource ? 'none' : ($activity->resource_id ?? ''),
                 'occupy_on_booking' => $activity->occupy_on_booking,
+                'cancellable' => $activity->cancellable,
+                'cancel_policy' => $activity->cancel_policy ?? '',
                 'block_on' => $activity->resource_block !== null,
                 'block_with' => $activity->resource_block ?? '',
                 'block_name' => $activity->resource_block_label ?? '',
@@ -753,6 +756,8 @@ final readonly class ActivitiesController
             'price_lists' => ['nullable', 'string', 'max:200000'],
             'resource' => ['required', 'string', 'max:40'],
             'occupy_on_booking' => ['boolean'],
+            'cancellable' => ['boolean'],
+            'cancel_policy' => ['nullable', Rule::in(array_keys(CancelPolicy::labels()))],
             'block_on' => ['boolean'],
             'block_with' => ['nullable', 'string', 'max:40'],
             'block_name' => ['nullable', 'string', 'max:120'],
@@ -826,6 +831,8 @@ final readonly class ActivitiesController
             'resource_id' => $resource === 'none' ? null : $resource,
             'no_resource' => $resource === 'none',
             'occupy_on_booking' => (bool) ($data['occupy_on_booking'] ?? false),
+            'cancellable' => Input::bool($data, 'cancellable', false),
+            'cancel_policy' => Input::optionalString($data, 'cancel_policy'),
             'block_on' => Input::bool($data, 'block_on', false),
             'block_with' => Input::optionalString($data, 'block_with'),
             'block_name' => Input::optionalString($data, 'block_name'),
