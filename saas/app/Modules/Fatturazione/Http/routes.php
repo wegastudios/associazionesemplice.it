@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Fatturazione\Http\Controllers\ArchiveController;
 use App\Modules\Fatturazione\Http\Controllers\EInvoicesController;
 use App\Modules\Fatturazione\Http\Controllers\InboxController;
 use Illuminate\Support\Facades\Route;
@@ -32,4 +33,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->
         Route::post('/fatture/{invoice}/prima-nota/togli', [EInvoicesController::class, 'removeLedger'])->whereUuid('invoice')->name('fatture.ledger.remove');
         Route::delete('/fatture/{invoice}', [EInvoicesController::class, 'destroy'])->whereUuid('invoice')->name('fatture.destroy');
     });
+});
+
+// Add-on «einvoice_archive» (Archivio di legge): le fatture in sola lettura anche con la fattura elettronica spenta.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice_archive', 'can:accounting.view'])->prefix('gestionale')->group(static function (): void {
+    Route::get('/fatture-archivio', [ArchiveController::class, 'index'])->name('fatture.archivio');
+    Route::get('/fatture-archivio/emesse/{invoice}/xml', [ArchiveController::class, 'issuedXml'])->whereUuid('invoice')->name('fatture.archivio.emessa');
+    Route::get('/fatture-archivio/ricevute/{item}/xml', [ArchiveController::class, 'receivedXml'])->whereUuid('item')->name('fatture.archivio.ricevuta');
 });
