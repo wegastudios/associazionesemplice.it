@@ -635,10 +635,14 @@ final readonly class SessionService
         $activity = $this->activities->find($s->activity_id);
         $today = now('Europe/Rome')->toDateString();
         $mine = $this->connection()->table('app.session_bookings')->where('person_id', $b->person_id)->pluck('session_id')->all();
+        $month = $member && ($this->paid([$b->id])[$b->id] ?? 0) > 0 ? $s->session_date->format('Y-m') : null;
         $out = [];
         foreach ($this->sessions($activity) as $t) {
             if ($t['id'] === $s->id || $t['cancelled'] || $t['date'] < $today || in_array($t['id'], $mine, true)) {
                 continue;
+            }
+            if ($month !== null && substr($t['date'], 0, 7) !== $month) {
+                continue; // già pagata: al socio solo le date dello stesso mese di competenza
             }
             if ($member && ($t['free'] === 0 || ! MemberActivitiesService::bookableOnline($t['date'], $t['end_date'], $today))) {
                 continue;
@@ -652,7 +656,8 @@ final readonly class SessionService
     /**
      * Sposta una prenotazione attiva su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2, move_booking: la
      * segreteria e il socio). È la stessa prenotazione: contributo, listino, pacchetto, chi l'ha fatta e gli incassi (legati alla
-     * prenotazione) seguono la data; nessun movimento di prima nota cambia. Il posto lasciato passa alla lista d'attesa e la persona
+     * prenotazione) seguono la data; nessun movimento di prima nota cambia, quindi una prenotazione pagata si sposta solo nello stesso
+     * mese di competenza (sameCompetence). Il posto lasciato passa alla lista d'attesa e la persona
      * (o chi ne fa le veci) riceve un'email con la data nuova.
      *
      * @return list<string> chi è entrato dalla lista d'attesa nella data lasciata
@@ -675,6 +680,9 @@ final readonly class SessionService
         if ($this->connection()->table('app.attendance')->where('activity_id', $from->activity_id)->where('lesson_date', $from->session_date->format('Y-m-d'))
             ->where('person_id', $b->person_id)->where('present', true)->exists()) {
             throw new ActivityError('La presenza è già registrata: la prenotazione non si sposta.');
+        }
+        if (! self::sameCompetence($from, $to) && ($this->paid([$b->id])[$b->id] ?? 0) > 0) {
+            throw new ActivityError(self::otherMonthMessage($from));
         }
 
         $this->connection()->transaction(function () use ($b, $from, $to, $userId, $member): void {
@@ -1212,6 +1220,22 @@ final readonly class SessionService
         }
 
         return $out;
+    }
+
+    /**
+     * Competenza degli incassi di una prenotazione: il mese della data (IncomeLine di collect()). I movimenti non si modificano
+     * (transaction_guard), quindi una prenotazione pagata si sposta solo dentro lo stesso mese; per cambiare mese si annulla e si
+     * prenota di nuovo. Quando la competenza potrà seguire la data (permesso sul database, sì del titolare) questo blocco si toglie.
+     */
+    private static function sameCompetence(ActivitySession $from, ActivitySession $to): bool
+    {
+        return $from->session_date->format('Y-m') === $to->session_date->format('Y-m');
+    }
+
+    private static function otherMonthMessage(ActivitySession $from): string
+    {
+        return 'Gli incassi di questa prenotazione sono registrati per '.ActivityService::monthLabel($from->session_date->format('Y-m'))
+            .': si sposta solo su una data dello stesso mese. Per un altro mese annullala e prenotala di nuovo.';
     }
 
     private static function name(mixed $last, mixed $first): string
