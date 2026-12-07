@@ -23,7 +23,7 @@ function demoExemptions(): array
     $off = [
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
-        'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia',
+        'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',

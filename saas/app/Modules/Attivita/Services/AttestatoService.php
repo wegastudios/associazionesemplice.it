@@ -116,6 +116,14 @@ final readonly class AttestatoService
         return $out;
     }
 
+    /** La persona a cui è stato rilasciato l'attestato. */
+    public function personOf(string $attestatoId): ?string
+    {
+        $id = $this->connection()->table('app.attestati')->where('id', $attestatoId)->value('person_id');
+
+        return is_string($id) ? $id : null;
+    }
+
     /** «Cognome Nome» della persona, o null se non esiste. */
     public function personName(string $personId): ?string
     {

@@ -29,7 +29,7 @@ final readonly class AttestatoPdf
     ) {}
 
     /**
-     * @return array{pdf: string, filename: string}
+     * @return array{pdf: string, activity: string, filename: string}
      *
      * @throws InvalidArgumentException
      */
@@ -111,7 +111,7 @@ final readonly class AttestatoPdf
         }
         $who = (string) preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($last)));
 
-        return ['pdf' => $pdf->output(), 'filename' => 'attestato-'.$numero.'-'.$year.'-'.($who !== '' ? $who : 'persona').'.pdf'];
+        return ['pdf' => $pdf->output(), 'activity' => self::str($activity), 'filename' => 'attestato-'.$numero.'-'.$year.'-'.($who !== '' ? $who : 'persona').'.pdf'];
     }
 
     /**
