@@ -64,6 +64,19 @@ final readonly class SessionsController
         });
     }
 
+    /** «Dividi in turni le date future»: le date intere future senza prenotazioni si dividono in turni; le prenotate restano. */
+    public function splitIntoSlots(string $activity): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+
+        return self::attempt(function () use ($activity): RedirectResponse {
+            $r = $this->sessions->splitFutureIntoSlots($activity);
+            $msg = $r['split'] === 0 ? 'Nessuna data da dividere.' : ($r['split'] === 1 ? '1 data divisa in turni.' : $r['split'].' date divise in turni.');
+
+            return back()->with('status', $msg.($r['kept'] === 0 ? '' : ' '.($r['kept'] === 1 ? '1 data con prenotazioni resta intera.' : $r['kept'].' date con prenotazioni restano intere.')));
+        });
+    }
+
     public function addDates(Request $request, string $activity): RedirectResponse
     {
         $data = Input::of($request->validate([
