@@ -89,3 +89,17 @@ it('manda l\'attestato per email, solo con i contatti della segreteria e l\'emai
     Mail::assertSent(AttestatoMail::class, fn (AttestatoMail $m): bool => $m->hasTo('franca@example.com') && count($m->attachments()) === 1 && $m->hasReplyTo('segreteria@alfa.example'));
     $this->actingAs($this->anna)->post("{$url}/".(string) Str::uuid7().'/invia')->assertNotFound();
 });
+
+it('il modello generale cambia testo e riga in fondo dei PDF, e si toglie la riga con un campo vuoto', function (): void {
+    $url = "/gestionale/attivita/{$this->activity}/attestati";
+    $this->actingAs($this->anna)->get($url)->assertInertia(fn (Assert $page) => $page->where('canTemplate', true)->where('template.footer', 'Attestato di partecipazione rilasciato dall\'associazione. Non costituisce titolo formativo riconosciuto.'));
+    $this->actingAs($this->anna)->put($url, ['enabled' => 1, 'min_pct' => 75])->assertRedirect();
+    $this->actingAs($this->anna)->post("{$url}/rilascia", ['person_id' => $this->bravo, 'from' => '2025-01-01', 'to' => '2025-12-31'])->assertRedirect();
+    $this->actingAs($this->anna)->put('/gestionale/attivita/attestati/modello', ['text' => 'Complimenti {nome} per «{attivita}».', 'footer' => 'Riga mia'])->assertRedirect();
+    $id = $this->actingAs($this->anna)->get($url)->viewData('page')['props']['people'][0]['issued']['id'];
+    $pdf = (string) $this->actingAs($this->anna)->get("{$url}/{$id}.pdf")->assertOk()->getContent();
+    expect($pdf)->toContain('Complimenti Franca')->toContain('Riga mia');
+
+    $this->actingAs($this->anna)->put('/gestionale/attivita/attestati/modello', ['text' => '', 'footer' => ''])->assertRedirect();
+    $this->actingAs($this->anna)->get($url)->assertInertia(fn (Assert $page) => $page->where('template.footer', '')->where('template.text', fn ($t) => str_starts_with((string) $t, 'Si attesta')));
+});

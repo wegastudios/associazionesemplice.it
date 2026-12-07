@@ -22,6 +22,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
 
     // Giorni senza lezioni dell'associazione (patrono e chiusure): impostazione dell'associazione.
     Route::put('/attivita/giorni-senza-lezioni', [ActivitiesController::class, 'saveRedDays'])->middleware('can:org.settings')->name('activities.red-days');
+    Route::put('/attivita/attestati/modello', [AttestatiController::class, 'saveTemplate'])->middleware('can:org.settings')->name('activities.attestati.template');
 
     Route::middleware(['can:people.edit', 'can:courses.manage'])->group(function (): void {
         Route::get('/attivita/nuova', [ActivitiesController::class, 'create'])->name('activities.create');
