@@ -46,6 +46,9 @@ const times = useForm({ from: today, weekday: 0, only_start: '', start: '', end:
 const submitTimes = () => times.transform((d) => ({ ...d, only_start: d.only_start || null, end: d.end || null }))
     .post(`/gestionale/attivita/${props.activity.id}/date/orario`, { preserveScroll: true, onSuccess: () => times.reset('only_start', 'start', 'end') });
 const isBookable = computed(() => form.kind === 'recurring');
+// «Dividi in turni le date future» (decisione del 7/12/2026): accendere i turni non divide da sole le date già fatte.
+const splitSlots = () => confirm(`Dividere in turni da ${props.activity.slot_minutes} minuti le date future senza prenotazioni?`)
+    && router.post(`/gestionale/attivita/${props.activity.id}/date/dividi-in-turni`, {}, { preserveScroll: true });
 
 const dates = useForm({ from: today, to: '', weekly: false, start: '', end: '', end_date: '', confirm_long: false, location: a.location ?? '', capacity: '' });
 const submitDates = () => dates.transform((d) => ({ ...d, to: d.weekly ? d.to || null : null, capacity: d.capacity || null, start: d.start || null, end: d.end || null, end_date: d.end_date || null }))
@@ -367,6 +370,11 @@ const label = 'space-y-1 text-sm';
                     <button type="submit" class="btn btn-secondary" :disabled="times.processing">Cambia l'orario</button>
                 </div>
             </form>
+            <div v-if="shifts && canEdit && !activity.archived && isBookable && activity.slot_minutes && activity.sessions.length" class="mt-4 rounded-lg border border-line p-3 text-sm">
+                <p class="font-semibold">Dividi in turni le date future</p>
+                <p class="mb-2 text-xs text-muted">Le date già create non si dividono da sole. Le date future senza prenotazioni si dividono in turni da {{ activity.slot_minutes }} minuti; quelle con prenotazioni restano come sono.</p>
+                <button type="button" class="btn btn-secondary" @click="splitSlots">Dividi in turni</button>
+            </div>
         </section>
 
         <template v-if="activity">
