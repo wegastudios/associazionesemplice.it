@@ -21,7 +21,7 @@ final readonly class EntityStep implements SetupStep
     /** Come EntityRules::FORM_KEYS del plugin 1.4.2: «Associazione culturale», la più diffusa, per prima. */
     public const KINDS = [
         'culturale' => 'Associazione culturale',
-        'asd' =>'ASD – associazione sportiva dilettantistica',
+        'asd' => 'ASD – associazione sportiva dilettantistica',
         'aps' => 'APS – associazione di promozione sociale',
         'odv' => 'ODV – organizzazione di volontariato',
         'ets' => 'ETS – altro ente del Terzo settore',
