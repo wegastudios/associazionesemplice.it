@@ -241,7 +241,7 @@ Non ricevi l'email? Chiedi alla segreteria di spegnere la verifica.
 ## Cosa trovi
 
 - **Tessera**: mostra il codice all'ingresso.
-- **Eventi**: prenoti un posto. Se l'evento è pieno ti metti in lista d'attesa: quando si libera un posto sei prenotato e ricevi un'email. Puoi annullare fino al giorno prima, se non hai già pagato; altrimenti scrivi alla segreteria.
+- **Eventi**: prenoti un posto. Se l'evento è pieno ti metti in lista d'attesa: quando si libera un posto sei prenotato e ricevi un'email. Se la prenotazione è gratuita puoi annullarla o cambiare data fino all'inizio; se è a pagamento solo quando l'evento lo permette e prima del termine indicato, altrimenti scrivi alla segreteria. Vedi [Spostare o annullare una prenotazione a un evento](guida:gestionale-spostare-e-annullare-una-prenotazione-a-un-evento).
 - **Prenota**: se la tua associazione lo offre, prenoti campi o sale.
 - **Quote**: quanto devi e quanto hai versato, **«Paga online»** (se l'associazione lo ha attivato) e le ricevute da scaricare.
 - **Profilo**: puoi correggere telefono e indirizzo. Per nome, email o codice fiscale scrivi alla segreteria.
