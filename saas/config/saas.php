@@ -220,6 +220,11 @@ return [
         'enabled' => filter_var(env('SAAS_MEMBER_SUSPENSION', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Cassa e competenza (add-on Fiscale, 4/12/2026): doppia vista, raccordo, gestione per cassa pura. Spenta.
+    'accounting_views' => [
+        'enabled' => filter_var(env('SAAS_ACCOUNTING_VIEWS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Rimborsi spese per competenza nella partita doppia (Contabilità avanzata, 4/12/2026). Spenti.
     'refund_accrual' => [
         'enabled' => filter_var(env('SAAS_REFUND_ACCRUAL', false), FILTER_VALIDATE_BOOLEAN),

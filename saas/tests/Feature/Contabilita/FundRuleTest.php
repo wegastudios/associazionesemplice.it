@@ -194,6 +194,7 @@ it('P3: il rimborso oltre l\'accantonato è un costo dell\'anno degli accantonam
         expect($funds->payoutExcess()[$tx])->toBe(['cents' => 500, 'paid' => '2027-01-15', 'date' => '2027-01-01', 'competence' => 2026, 'rettifica' => true])
             ->and($funds->payoutExcessAdjustmentsIn('2027-01-01', '2027-12-31'))->toBe([2026 => 500])
             ->and($lines($y2027))->toHaveKey('Rettifica di competenza dell\'anno 2026: rimborsi oltre l\'accantonato (fondi)')
+            ->and(app(StatementService::class)->forYear($y2027)['year'])->toBe($y2027)
             ->and(array_key_exists('Rimborsi pagati oltre l\'accantonato (fondi)', $lines($y2027)))->toBeFalse();
 
         // «Porta a zero»: nell'anno di competenza del fondo, qui come rettifica nel 2027.
