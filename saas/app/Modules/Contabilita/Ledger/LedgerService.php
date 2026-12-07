@@ -562,6 +562,11 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function fiscalYearOf(string $date): int
+    {
+        return $this->years->peek($date);
+    }
+
     public function activityTotalsByFiscalYear(array $activityIds): array
     {
         if ($activityIds === []) {
