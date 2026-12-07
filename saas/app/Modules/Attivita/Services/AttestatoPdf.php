@@ -63,8 +63,9 @@ final readonly class AttestatoPdf
             }
         }
         $minutes = $this->minutes($activityId, $byDate);
-        $template = $settings['custom_text'] !== '' ? $settings['custom_text'] : (is_string($t = $this->settings->get('attestati.text')) && trim($t) !== '' ? $t : AttestatoRules::DEFAULT_TEXT);
-        $footer = is_string($f = $this->settings->get('attestati.footer')) ? $f : AttestatoRules::DEFAULT_FOOTER;
+        $general = $this->attestati->template();
+        $template = $settings['custom_text'] !== '' ? $settings['custom_text'] : $general['text'];
+        $footer = $general['footer'];
         $first = self::str($person->first_name ?? '');
         $last = self::str($person->last_name ?? '');
         $body = AttestatoRules::render($template, [

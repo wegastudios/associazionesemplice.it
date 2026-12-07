@@ -24,6 +24,7 @@ use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Services\EInvoiceService;
 use App\Modules\Fatturazione\Services\InvoiceInvalid;
 use App\Modules\Fatturazione\Services\InvoiceLedger;
+use App\Modules\Fatturazione\Services\InvoicePdf;
 use App\Modules\Fatturazione\Services\QuotaExceeded;
 use App\Modules\Fatturazione\Services\QuotaService;
 use App\Modules\Fatturazione\Services\SellerProfile;
@@ -268,6 +269,17 @@ final readonly class EInvoicesController
         }
 
         return back()->with('status', 'Stato aggiornato.');
+    }
+
+    /** Copia di cortesia in PDF di una fattura emessa: non è il documento fiscale (vale l'XML). */
+    public function pdf(string $invoice): HttpResponse
+    {
+        $row = EInvoice::query()->whereNotNull('seq')->findOrFail($invoice);
+
+        return response((new InvoicePdf)->render(InvoiceCodec::fromArray($row->invoice)), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row->number ?? 'fattura')).'-copia-di-cortesia.pdf"',
+        ]);
     }
 
     public function xml(string $invoice): HttpResponse

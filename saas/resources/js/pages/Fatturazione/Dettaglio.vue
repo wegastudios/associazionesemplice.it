@@ -95,6 +95,7 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
             </template>
             <button v-if="waiting" type="button" class="btn btn-secondary" @click="post('stato')">Aggiorna lo stato</button>
             <a v-if="invoice.has_xml" :href="`/gestionale/fatture/${invoice.id}/xml`" class="btn btn-secondary">Scarica il file XML</a>
+            <a v-if="invoice.has_xml" :href="`/gestionale/fatture/${invoice.id}/pdf`" class="btn btn-secondary" title="Copia di cortesia: il documento valido è il file XML">Copia di cortesia (PDF)</a>
         </div>
 
         <section v-if="invoice.status !== 'draft'" class="card mb-6 p-4">

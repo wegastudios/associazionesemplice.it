@@ -70,6 +70,9 @@ final readonly class AttestatiController
             'settings' => $settings,
             'signerName' => $settings['signer_person_id'] !== '' ? $this->signerName($settings['signer_person_id']) : null,
             'signers' => AttestatoRules::signerChoices(),
+            'template' => $this->attestati->template(),
+            'defaults' => ['text' => AttestatoRules::DEFAULT_TEXT, 'footer' => AttestatoRules::DEFAULT_FOOTER],
+            'canTemplate' => $request->user()?->can('org.settings') ?? false,
             'period' => ['from' => $from, 'to' => $to],
             'people' => $people,
             'canEdit' => $request->user()?->can('people.edit') === true && $request->user()->can('courses.manage'),
@@ -89,6 +92,14 @@ final readonly class AttestatiController
         }
 
         return back()->with('status', 'Impostazioni degli attestati salvate.');
+    }
+
+    /** Modello generale dell'associazione (testo di partenza e riga in fondo): impostazione dell'associazione. */
+    public function saveTemplate(Request $request): RedirectResponse
+    {
+        $this->attestati->saveTemplate($request->string('text')->toString(), $request->string('footer')->toString());
+
+        return back()->with('status', 'Modello degli attestati salvato.');
     }
 
     /** Rilascia l'attestato a chi ne ha diritto: attestati accesi, soglia raggiunta e periodo finito. */

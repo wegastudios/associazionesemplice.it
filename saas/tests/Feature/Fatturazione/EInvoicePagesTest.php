@@ -89,6 +89,9 @@ it('salva la bozza, la emette, la invia e segue lo stato fino all\'esito', funct
     $issued = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
     expect($issued->status)->toBe('issued')->and($issued->number)->toBe('1/'.$issued->year);
     $this->actingAs($this->anna)->get("/gestionale/fatture/{$row->id}/xml")->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+    $pdf = $this->actingAs($this->anna)->get("/gestionale/fatture/{$row->id}/pdf");
+    $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF');
 
     $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/invia")->assertSessionHasNoErrors();
     $sent = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
