@@ -19,7 +19,7 @@ use App\Modules\VitaAssociativa\Services\PollService;
  */
 final readonly class VitaAssociativaDataExport implements DataExport
 {
-    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls) {}
+    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls, private InventoryService $inventory) {}
 
     public function files(Operator $operator): array
     {
@@ -82,6 +82,21 @@ final readonly class VitaAssociativaDataExport implements DataExport
         }
         if ($open !== []) {
             $files['vita-associativa/votazioni-voti-palesi.csv'] = Csv::build(['Votazione', 'Risposta', 'Persona'], $open);
+        }
+
+        $items = [];
+        foreach ($this->inventory->items() as $i) {
+            $items[] = [$i['code'], $i['name'], $i['category'], $i['quantity'], $i['out'], $i['state_label'], $i['location'], $i['value'], $i['purchased_on'], $i['notes']];
+        }
+        if ($items !== []) {
+            $files['vita-associativa/inventario.csv'] = Csv::build(['Codice', 'Nome', 'Categoria', 'Quantità', 'In prestito', 'Stato', 'Ubicazione', 'Valore', 'Acquistato il', 'Note'], $items);
+        }
+        $loans = [];
+        foreach ($this->inventory->loans() as $l) {
+            $loans[] = [$l['item_name'], $l['item_code'], $l['person_name'], $l['quantity'], $l['lent_on'], $l['due_on'], $l['returned_on'], $l['status_label'], $l['notes_out'], $l['notes_in']];
+        }
+        if ($loans !== []) {
+            $files['vita-associativa/prestiti.csv'] = Csv::build(['Bene', 'Codice', 'Persona', 'Pezzi', 'Uscita', 'Rientro previsto', 'Rientrato il', 'Situazione', 'Note all\'uscita', 'Note al rientro'], $loans);
         }
 
         return $files;
