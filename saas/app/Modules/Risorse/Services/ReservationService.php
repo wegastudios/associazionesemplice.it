@@ -14,6 +14,8 @@ use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Contracts\Credits;
@@ -297,7 +299,9 @@ final readonly class ReservationService
             if (! $anyway && $cents > $left) {
                 throw new ResourceError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
             }
-            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, null, $vatRate)], $method, $r->person_id, $r->person_id !== null));
+            // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato.
+            $month = app(AddOns::class)->enabled(Feature::IncomeAccrual) ? date('Y-m', (int) strtotime($r->starts_at)) : null;
+            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $month, $vatRate)], $method, $r->person_id, $r->person_id !== null));
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);
             }

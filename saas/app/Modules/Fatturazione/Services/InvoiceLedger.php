@@ -11,6 +11,8 @@ use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Fatturazione\Data\InvoiceCodec;
 use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
@@ -53,10 +55,12 @@ final class InvoiceLedger
                     throw new RuntimeException('Scegli la voce d\'entrata.');
                 }
                 $lines = [];
+                // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese della fattura, cioè dell'operazione.
+                $month = app(AddOns::class)->enabled(Feature::IncomeAccrual) ? substr($row->issue_date, 0, 7) : null;
                 foreach (InvoiceTotals::summary(InvoiceCodec::fromArray($row->invoice)) as $group) {
                     $gross = $group['taxable'] + $group['tax'];
                     if ($gross > 0) {
-                        $lines[] = new IncomeLine($categoryId, $gross, 'Fattura '.$row->number, null, $group['rate'] > 0 ? $group['rate'] : null);
+                        $lines[] = new IncomeLine($categoryId, $gross, 'Fattura '.$row->number, $month, $group['rate'] > 0 ? $group['rate'] : null);
                     }
                 }
                 if ($lines === []) {
