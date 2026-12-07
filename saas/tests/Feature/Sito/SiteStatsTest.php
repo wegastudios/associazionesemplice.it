@@ -65,3 +65,12 @@ it('si accendono e spengono dall\'editor e non salvano nessun dato personale', f
 
     expect(array_map(static fn ($c): string => $c->column_name, $columns))->toBe(['day', 'hits', 'org_id', 'path', 'site_id']);
 });
+
+it('la pagina privacy nomina le statistiche solo quando sono accese', function (): void {
+    expect($this->get($this->host.'/privacy/')->assertOk()->getContent())->not->toContain('in forma anonima');
+
+    ($this->turn)(true);
+    Cache::flush();
+
+    expect($this->get($this->host.'/privacy/')->assertOk()->getContent())->toContain('in forma anonima')->toContain('senza cookie');
+});

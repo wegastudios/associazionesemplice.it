@@ -25,8 +25,9 @@ final class SiteGenerator
      * @param  (Closure(string): string)|null  $imageUrl  indirizzo di un'immagine caricata, dato il suo identificativo
      * @param  string|null  $baseUrl  indirizzo pubblico del sito (https://nome.dominio): se c'è, si aggiungono sitemap, canonical e anteprime social
      * @param  string|null  $reportUrl  pagina pubblica di segnalazione: se c'è, il piè di pagina ha il link «Segnala questo sito»
+     * @param  bool  $stats  statistiche anonime accese: la pagina privacy lo dice
      */
-    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null) {}
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -137,6 +138,7 @@ final class SiteGenerator
         $body = '<article class="section"><div class="wrap"><h1>Privacy e note legali</h1>'
             .'<h2>Chi gestisce il sito</h2><p>'.$owner.'.</p>'
             .'<h2>Cosa raccoglie questo sito</h2><p>Questo sito non usa cookie, non ti profila e non carica script o servizi di altri. Non ha moduli che raccolgono i tuoi dati: se vuoi metterti in contatto usi i recapiti indicati, e i dati che ci invii (per esempio il tuo indirizzo email) li usiamo solo per risponderti.</p>'
+            .($this->stats ? '<p>Per sapere quante persone visitano le pagine contiamo le visite in forma anonima: per ogni pagina e giorno conserviamo solo un numero, senza cookie e senza dati che identificano chi visita.</p>' : '')
             .'<p>Il server che ospita il sito registra per brevi periodi i dati tecnici di ogni visita (indirizzo di rete, pagina richiesta, data e ora), necessari alla sicurezza e al funzionamento del servizio.</p>'
             .'<h2>I tuoi diritti</h2><p>Puoi chiedere di accedere ai dati che ti riguardano, correggerli, cancellarli o limitarne l\'uso, e opporti al trattamento (artt. 15-22 del Regolamento UE 2016/679)'
             .($contact !== [] ? ': scrivi o chiama a '.self::e(implode(', ', $contact)) : '').'. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>'

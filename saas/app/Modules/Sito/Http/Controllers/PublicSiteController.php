@@ -157,15 +157,16 @@ final readonly class PublicSiteController
             return null;
         }
         $versionId = $site->published_version_id;
+        $stats = $site->stats_enabled;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub): array {
+        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl).($stats ? ':s' : ''), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub, $stats): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
-            return (new SiteGenerator(null, $baseUrl, $report))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl, $report, $stats))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
     }
 }
