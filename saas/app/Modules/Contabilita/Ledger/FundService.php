@@ -185,6 +185,21 @@ final readonly class FundService implements Funds
         return $this->entry($fundId, 'share', $cents, 0, $date, $txId, $note);
     }
 
+    /**
+     * Accantonamento nel mese di competenza (regola dei fondi, decisione del titolare 4/12/2026: nel base i fondi seguono
+     * la competenza). Un incasso di dicembre per una prenotazione o un mese di corso di gennaio si accantona il 1° gennaio:
+     * a fine dicembre non è ancora vincolato. Il mese si guarda per primo: l'interruttore si legge solo per gli anticipi.
+     * DA FAR CONTROLLARE AI CONSULENTI.
+     */
+    public function shareDate(string $date, ?string $month): string
+    {
+        if ($month === null || preg_match('/^\d{4}-\d{2}$/', $month) !== 1 || $month <= substr($date, 0, 7) || ! $this->rule()) {
+            return $date;
+        }
+
+        return $month.'-01';
+    }
+
     public function takeBack(string $fundId, int $cents, string $date, string $note): int
     {
         if ($cents <= 0 || $this->connection()->table('app.funds')->where('id', $fundId)->whereNull('closed_at')->doesntExist()) {
