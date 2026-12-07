@@ -124,3 +124,22 @@ it('una prenotazione pagata si sposta solo nello stesso mese di competenza (i mo
             ->and($svc->paid([$booking->id])[$booking->id] ?? 0)->toBeGreaterThan(0);
     });
 });
+
+it('con un contributo il socio non sposta né annulla da solo: scrive alla segreteria', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(SessionService::class);
+        $member = app(MemberActivities::class);
+        $a = app(ActivityService::class)->save(null, ['name' => 'Cena sociale', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 2500]);
+        $svc->addDates($a->id, '2030-03-11', '2030-03-18', true, '20:00', '23:00', null, 10);
+        $d = ActivitySession::query()->where('activity_id', $a->id)->orderBy('session_date')->pluck('id')->all();
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id;
+        $booking = $svc->book($d[0], $anna);
+        $event = collect($member->upcoming($anna))->firstWhere('booking_id', $booking->id);
+
+        expect($event['moves'])->toBe([])
+            ->and($event['cancellable'])->toBeFalse()
+            ->and(fn () => $member->move($booking->id, $anna, $d[1]))->toThrow(ActivityError::class, 'scrivi alla segreteria')
+            ->and(fn () => $member->cancel($booking->id, $anna))->toThrow(ActivityError::class, 'scrivi alla segreteria')
+            ->and($svc->moveBooking($booking->id, $d[1]))->toBe([]);
+    });
+});
