@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\BookingTickets;
+use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Services\EntryService;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Soci\Models\Person;
