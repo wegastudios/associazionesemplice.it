@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\DatabaseNames;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Org\OrgFeatures;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
@@ -118,6 +119,8 @@ function addPaidPeople(string $orgId, int $count, int $offset = 0): void
             app(MembershipService::class)->renewWithPayment($person->id, $account, 3000);
         }
     });
+    // Come tra due richieste: gli interruttori letti creando i dati non restano in memoria per la richiesta misurata.
+    app(OrgFeatures::class)->flush();
 }
 
 /** @param  array<string, string>  $pages */
