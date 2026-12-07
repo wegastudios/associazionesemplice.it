@@ -100,6 +100,8 @@ Chi è già prenotato resta prenotato. Alla fine leggi l'elenco delle persone da
 
 **Evento a turni.** Serve anche l'ora di fine. I turni dentro il nuovo orario restano con le loro prenotazioni, quelli fuori si annullano e quelli mancanti si creano. Se un turno fuori orario ha prenotazioni il cambio si ferma e il messaggio dice chi spostare: sposta o annulla quelle prenotazioni, poi riprova.
 
+**Date intere in un evento a turni.** Se il giorno ha una sola data che non è un turno (per esempio una data dalle 10 alle 18:30 creata prima di dividere in turni), cambia solo l'orario di quella data, come in un evento senza turni: la data e le sue prenotazioni restano, e alla fine leggi l'elenco delle persone da avvisare. Non viene divisa in turni.
+
 ## Un corso
 
 Nella parte **Date delle lezioni**, nel riquadro **«Cambia orario da un giorno in poi»**, scegli la lezione settimanale, il giorno e il nuovo orario. Fino al giorno prima resta l'orario di adesso, dal giorno scelto vale il nuovo. Le lezioni spostate o annullate a mano restano com'erano; iscrizioni e contributi non cambiano. Il corso non mostra un elenco di persone da avvisare: lo fai tu.
