@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Http\Controllers\SitesController;
@@ -36,7 +35,7 @@ it('il lavoro riscrive la bozza e rimette il sito a riposo', function (): void {
     $site->regen_status = 'running';
     $site->save();
 
-    (new RegenerateSite($this->alfa->id, $site->id, 'Circolo Alfa', null))->handle(app(OrgContext::class), app(SiteComposer::class));
+    (new RegenerateSite($this->alfa->id, $site->id, 'Circolo Alfa', null))->handle(app(SiteComposer::class));
     $this->orgContext()->enter($this->alfa->id);
 
     $after = Site::query()->findOrFail($this->site->id);
@@ -48,7 +47,7 @@ it('se non si può riscrivere il sito, il lavoro segna l\'errore per il cliente'
     $site->regen_status = 'running';
     $site->save();
 
-    (new RegenerateSite($this->alfa->id, $site->id, 'Circolo Alfa', str_repeat('a', 1001)))->handle(app(OrgContext::class), app(SiteComposer::class));
+    (new RegenerateSite($this->alfa->id, $site->id, 'Circolo Alfa', str_repeat('a', 1001)))->handle(app(SiteComposer::class));
     $this->orgContext()->enter($this->alfa->id);
 
     $after = Site::query()->findOrFail($this->site->id);
@@ -67,4 +66,14 @@ it('una seconda richiesta mentre la prima è in corso non parte', function (): v
 
     expect(fn () => $controller->regenerate($request, $site->id))->toThrow(ValidationException::class);
     Queue::assertNothingPushed();
+});
+
+it('«Scrivi il sito» mette in coda il lavoro lungo e segna la riscrittura in corso', function (): void {
+    Queue::fake();
+    $site = Site::query()->findOrFail($this->site->id);
+
+    app(SitesController::class)->regenerate(Request::create('/x', 'POST', ['instruction' => 'più giovane']), $site->id);
+
+    Queue::assertPushedOn('long', RegenerateSite::class, fn (RegenerateSite $job): bool => $job->instruction === 'più giovane' && $job->siteId === $site->id);
+    expect(Site::query()->findOrFail($site->id)->regen_status)->toBe('running');
 });
