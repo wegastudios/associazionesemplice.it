@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object });
@@ -28,21 +28,37 @@ const loadPreview = async () => {
 watch(previewUrl, loadPreview, { immediate: true });
 const answers = ref({ ...(props.brief ?? {}) });
 const instruction = ref('');
-const busy = ref(false);
-const genError = ref('');
+const sending = ref(false);
+const genError = ref(props.site.regen?.status === 'failed' ? props.site.regen.message : '');
+const running = computed(() => sending.value || props.site.regen?.status === 'running');
+const busy = running;
+let poll = null;
+const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
+// La riscrittura gira in coda: finché è in corso si rilegge lo stato ogni pochi secondi.
+watch(() => props.site.regen?.status, (now, before) => {
+    if (now === 'running') {
+        if (!poll) poll = setInterval(() => router.reload({ only: ['site', 'pages', 'remaining', 'slots', 'versions'], preserveScroll: true }), 4000);
+        return;
+    }
+    stopPoll();
+    if (before === 'running') {
+        if (now === 'failed') genError.value = props.site.regen.message ?? 'Non è stato possibile riscrivere il sito.';
+        else { previewKey.value += 1; instruction.value = ''; }
+    }
+}, { immediate: true });
+onBeforeUnmount(stopPoll);
 const saveBrief = () => router.put(`/gestionale/sito/${props.site.id}/questionario`, { brief: answers.value }, { preserveScroll: true });
 const regenerate = () => {
     genError.value = '';
-    busy.value = true;
+    sending.value = true;
     router.put(`/gestionale/sito/${props.site.id}/questionario`, { brief: answers.value }, {
         preserveScroll: true,
         onSuccess: () => router.post(`/gestionale/sito/${props.site.id}/rigenera`, { instruction: instruction.value }, {
             preserveScroll: true,
-            onSuccess: () => { previewKey.value += 1; instruction.value = ''; },
             onError: (e) => { genError.value = e.regenerate ?? 'Non è stato possibile riscrivere il sito.'; },
-            onFinish: () => { busy.value = false; },
+            onFinish: () => { sending.value = false; },
         }),
-        onError: () => { busy.value = false; },
+        onError: () => { sending.value = false; },
     });
 };
 const note = ref('');
@@ -200,7 +216,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                 </div>
             </div>
             <p v-if="genError" class="mt-3 text-sm font-semibold text-danger" role="alert">{{ genError }}</p>
-            <button type="button" class="btn btn-primary mt-3" :disabled="busy" @click="regenerate">{{ busy ? 'Sto scrivendo…' : 'Scrivi o riscrivi il sito' }}</button>
+            <button type="button" class="btn btn-primary mt-3" :disabled="busy" @click="regenerate">{{ busy ? 'Sto scrivendo… (ci vuole qualche minuto, puoi continuare a lavorare)' : 'Scrivi o riscrivi il sito' }}</button>
         </details>
 
         <p v-if="error" class="mb-3 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
