@@ -40,6 +40,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/date/{session}/attesa', [SessionsController::class, 'waitlistJoin'])->whereUuid('session')->name('sessions.waitlist');
         Route::post('/attivita/date/{session}/attesa/{person}/esci', [SessionsController::class, 'waitlistLeave'])->whereUuid(['session', 'person'])->name('sessions.waitlist.leave');
         Route::post('/attivita/prenotazioni/{booking}/annulla', [SessionsController::class, 'cancelBooking'])->whereUuid('booking')->name('bookings.cancel');
+        Route::post('/attivita/prenotazioni/{booking}/sposta', [SessionsController::class, 'moveBooking'])->whereUuid('booking')->name('bookings.move');
         Route::post('/attivita/{activity}/presenze', [SessionsController::class, 'saveAttendance'])->whereUuid('activity')->name('activities.attendance.save');
         Route::put('/attivita/{activity}/attestati', [AttestatiController::class, 'save'])->whereUuid('activity')->name('activities.attestati.save');
         Route::post('/attivita/{activity}/attestati/rilascia', [AttestatiController::class, 'issue'])->whereUuid('activity')->name('activities.attestati.issue');

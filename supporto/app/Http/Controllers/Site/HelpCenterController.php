@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Models\Topic;
+use App\Support\Analytics;
 use App\Support\SaasGuides;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,13 +36,15 @@ class HelpCenterController extends Controller
         return view('site.topic', ['topic' => $topic]);
     }
 
-    public function article(Article $article): View|RedirectResponse
+    public function article(Request $request, Article $article): View|RedirectResponse
     {
         abort_unless($article->is_published && $article->section->topic->is_public, 404);
 
         if (in_array($article->section->topic->product, ['saas', 'plugin'], true) && ! SaasGuides::visible($article->section->topic->product)) {
             return redirect()->route('help.index');
         }
+
+        Analytics::push($request, 'view_item', ['item_name' => $article->title, 'item_category' => $article->section->topic->name]);
 
         return view('site.article', ['article' => $article->load('section.topic')]);
     }
@@ -66,6 +69,11 @@ class HelpCenterController extends Controller
             })
             ->sort(fn ($a, $b) => [$b->search_score, $a->title] <=> [$a->search_score, $b->title])
             ->take(30)->values();
+
+        $term = Analytics::searchTerm($q);
+        if ($term !== null) {
+            Analytics::push($request, 'search', ['search_term' => $term]);
+        }
 
         return view('site.search', ['q' => $q, 'results' => $results]);
     }

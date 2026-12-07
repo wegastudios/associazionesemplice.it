@@ -293,7 +293,8 @@ it('mostra profilo, quote, ricevute ed eventi, e la scheda dei figli', function 
     $me->get($this->base.'/eventi')->assertInertia(fn (Assert $page) => $page->component('AreaSoci/Eventi')
         ->where('events.0.booking_id', fn ($v) => is_string($v))->where('events.1.waiting', true));
     $booking = (string) $this->orgContext()->run($this->org->id, fn () => DB::table('app.session_bookings')->where('person_id', $this->mario->id)->value('id'));
-    $me->post($this->base."/prenotazioni/{$booking}/annulla")->assertSessionHas('status', 'Prenotazione annullata.');
+    // Con un contributo il socio non annulla da solo (decisione del 7/12/2026): scrive alla segreteria.
+    $me->post($this->base."/prenotazioni/{$booking}/annulla")->assertSessionHasErrors(['ledger' => App\Modules\Attivita\Services\MemberActivitiesService::NOT_SELF_SERVICE]);
 
     // La scheda del figlio: si apre, quella di un estraneo no.
     $me->post($this->base.'/scheda/'.$this->luca->id)->assertRedirect('/area');

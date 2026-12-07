@@ -10,13 +10,13 @@ use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Sito\Jobs\RegenerateSite;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteAsset;
 use App\Modules\Sito\Services\AiQuota;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteAssets;
-use App\Modules\Sito\Services\SiteComposer;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
@@ -36,7 +36,6 @@ final readonly class SitesController
     public function __construct(
         private SiteService $sites,
         private SiteEditor $editor,
-        private SiteComposer $composer,
         private AiQuota $quota,
         private PublishService $publisher,
         private SiteAssets $assets,
@@ -86,7 +85,7 @@ final readonly class SitesController
         $spec = $this->editor->draft($model, $this->orgName());
 
         return Inertia::render('Sito/Editor', [
-            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled],
+            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled, 'regen' => self::regenState($model)],
             'pages' => $this->editor->editable($spec),
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
@@ -111,20 +110,39 @@ final readonly class SitesController
         return back();
     }
 
-    /** Fa riscrivere la bozza all'AI con le risposte del questionario e, se c'è, un'indicazione in parole. */
+    /** Mette in coda la riscrittura della bozza con l'AI (le risposte del questionario si leggono dal sito) e subito risponde. */
     public function regenerate(Request $request, string $site): RedirectResponse
     {
         $request->validate(['instruction' => ['nullable', 'string', 'max:1000']]);
         $model = Site::query()->findOrFail($site);
+        if (self::regenRunning($model)) {
+            throw ValidationException::withMessages(['regenerate' => 'La riscrittura è già in corso: ci vuole qualche minuto.']);
+        }
         $given = $request->input('instruction');
         $instruction = is_string($given) ? trim($given) : '';
-        try {
-            $this->composer->regenerate($model, $this->orgName(), $model->brief, $instruction !== '' ? $instruction : null);
-        } catch (SiteError $e) {
-            throw ValidationException::withMessages(['regenerate' => $e->getMessage()]);
-        }
+        $model->regen_status = 'running';
+        $model->regen_message = null;
+        $model->regen_started_at = now()->toImmutable();
+        $model->save();
+        RegenerateSite::dispatch($this->context->require()->id, $model->id, $this->orgName(), $instruction !== '' ? $instruction : null);
 
         return back();
+    }
+
+    /** In corso da meno di dieci minuti (oltre, il lavoro si considera perso). */
+    private static function regenRunning(Site $site): bool
+    {
+        return $site->regen_status === 'running' && $site->regen_started_at !== null && $site->regen_started_at->isAfter(now()->subMinutes(10));
+    }
+
+    /** @return array{status: string, message: string|null} */
+    private static function regenState(Site $site): array
+    {
+        if ($site->regen_status === 'running' && ! self::regenRunning($site)) {
+            return ['status' => 'failed', 'message' => 'La riscrittura non è andata a buon fine: riprova.'];
+        }
+
+        return ['status' => $site->regen_status, 'message' => $site->regen_message];
     }
 
     public function setText(Request $request, string $site): RedirectResponse

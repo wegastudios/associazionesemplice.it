@@ -94,6 +94,7 @@ final class Actions {
 			'asem_add_session'        => 'add_session',
 			'asem_update_session'     => 'update_session',
 			'asem_change_sessions_time' => 'change_sessions_time',
+			'asem_split_future_dates'   => 'split_future_dates',
 			'asem_change_course_time' => 'change_course_time',
 			'asem_generate_sessions'  => 'generate_sessions',
 			'asem_add_dates'          => 'add_dates',
@@ -905,6 +906,21 @@ final class Actions {
 	private static function update_session( array $p ): array {
 		Plugin::activities()->update_session( (int) $p['session_id'], self::session_fields( $p ) );
 		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Data aggiornata.' );
+	}
+
+	/** Evento ricorrente a turni: le date future intere senza prenotazioni si dividono in turni; quelle con prenotazioni restano e si elencano. */
+	private static function split_future_dates( array $p ): array {
+		$aid = (int) $p['activity_id'];
+		$res = Plugin::activities()->split_future_dates( $aid );
+		$msg = $res['split'] . ( 1 === $res['split'] ? ' data divisa' : ' date divise' ) . ' in ' . $res['slots'] . ' turni.';
+		if ( $res['kept'] ) {
+			$list = array();
+			foreach ( $res['kept'] as $k ) {
+				$list[] = gmdate( 'd/m', strtotime( $k['session_date'] ) ) . ' ' . $k['start_time'] . ( $k['names'] ? ' (' . implode( ', ', $k['names'] ) . ')' : '' );
+			}
+			$msg .= ' ' . \AssociazioneSemplice\Texts::t( 'Restano intere le date con prenotazioni o pagamenti' ) . ': ' . implode( '; ', $list ) . '.';
+		}
+		return array( Ui::url( 'asem-activity', array( 'id' => $aid ) ), $msg );
 	}
 
 	/** Evento ricorrente: nuovo orario delle date da un giorno in poi; i prenotati restano e si elencano, da avvisare. */

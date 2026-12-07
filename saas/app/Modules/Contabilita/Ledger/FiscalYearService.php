@@ -93,6 +93,16 @@ final readonly class FiscalYearService
         return $start->greaterThan($day) ? $start->subYear() : $start;
     }
 
+    /** Anno fiscale che contiene la data, senza crearlo: quello registrato o, se manca, quello che yearFor() creerebbe. */
+    public function peek(string $date): int
+    {
+        $day = self::date($date);
+        $year = $this->connection()->table('app.fiscal_years')
+            ->where('starts_on', '<=', $day->toDateString())->where('ends_on', '>=', $day->toDateString())->value('year');
+
+        return is_numeric($year) ? (int) $year : self::startFor($day, $this->startMonth())->year;
+    }
+
     /** Anno fiscale che contiene la data; se non c'è e la data non si sovrappone ad altri, si crea quello del mese di inizio scelto (di norma l'anno solare). */
     public function yearFor(string $date): int
     {

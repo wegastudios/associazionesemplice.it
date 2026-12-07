@@ -61,6 +61,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Corsi con rinnovo mensile, trimestrale o pagamento unico | ✓ | ✓ | ✓ |
 | Eventi e corsi a turni :: Ogni data divisa in turni da prenotare, con turno fisso o da prenotare ogni settimana nei corsi | ✓ | ✓ | ✓ |
 | Cambio orario da un giorno in poi :: Per eventi ricorrenti e corsi | ✓ | ✓ | ✓ |
+| Spostare una prenotazione su un'altra data o un altro turno :: Dalla segreteria e dall'area soci, entro i termini per annullare | ✓ | ✓ | ✓ |
 | Lezioni di un corso annullate o spostate, con avviso agli iscritti | ✓ | ✓ | ✓ |
 | Varianti del contributo dei corsi (per esempio «Famiglia», «Secondo corso»), assegnate a mano a ogni iscritto | ✓ | ✓ | ✓ |
 | Sport (elenco basato sull'elenco CONI) e disciplina dell'ente su corsi ed eventi | ✓ | ✓ | ✓ |

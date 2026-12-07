@@ -125,5 +125,7 @@ it('senza rigenerazioni rimaste mostra l\'errore sul pulsante', function (): voi
     $this->actingAs($this->anna)->post('/gestionale/sito', ['label' => 'Q', 'profile' => 'aps', 'subdomain' => 'alfa-senza-crediti']);
     $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
 
-    $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera")->assertSessionHasErrors('regenerate');
+    $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera")->assertSessionHasNoErrors();
+    $after = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($id));
+    expect($after->regen_status)->toBe('failed')->and($after->regen_message)->toContain('rigenerazioni');
 });

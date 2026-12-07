@@ -29,9 +29,14 @@
 		if (!m) { return null; }
 		try { return JSON.parse(decodeURIComponent(m[1])); } catch (e) { return null; }
 	}
+	// La scelta vale su tutto associazionesemplice.it (portale, supporto, gestionale): cookie sul dominio padre.
+	var shared = /(^|\.)associazionesemplice\.it$/.test(location.hostname) ? '; domain=.associazionesemplice.it' : '';
+	var secure = location.protocol === 'https:' ? '; Secure' : '';
 	function write(prefs) {
 		var d = new Date(); d.setMonth(d.getMonth() + 6);
-		document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+		// Toglie la vecchia copia valida solo su questo host, così non resta una scelta doppia.
+		if (shared) { document.cookie = NAME + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax' + secure; }
+		document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + shared + secure;
 	}
 	function activate(prefs) {
 		templates.forEach(function (t) {

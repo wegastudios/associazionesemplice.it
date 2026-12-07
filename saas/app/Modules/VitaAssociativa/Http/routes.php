@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\VitaAssociativa\Http\Controllers\AssembliesController;
+use App\Modules\VitaAssociativa\Http\Controllers\ConventionsController;
+use App\Modules\VitaAssociativa\Http\Controllers\InventoryController;
 use App\Modules\VitaAssociativa\Http\Controllers\MinutesController;
 use App\Modules\VitaAssociativa\Http\Controllers\PollsController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +18,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::get('/vita-associativa/assemblee/{assembly}/foglio-presenze.csv', [AssembliesController::class, 'sheet'])->whereUuid('assembly')->name('life.assemblies.sheet');
         Route::get('/vita-associativa/votazioni', [PollsController::class, 'index'])->name('life.polls');
         Route::get('/vita-associativa/votazioni/{poll}', [PollsController::class, 'show'])->whereUuid('poll')->name('life.polls.show');
+        Route::get('/vita-associativa/inventario', [InventoryController::class, 'index'])->name('life.inventory');
+        Route::get('/vita-associativa/inventario/beni.csv', [InventoryController::class, 'itemsCsv'])->name('life.inventory.items.csv');
+        Route::get('/vita-associativa/inventario/prestiti.csv', [InventoryController::class, 'loansCsv'])->name('life.inventory.loans.csv');
+        Route::get('/vita-associativa/convenzioni', [ConventionsController::class, 'index'])->name('life.conventions');
+        Route::get('/vita-associativa/convenzioni.csv', [ConventionsController::class, 'csv'])->name('life.conventions.csv');
     });
 
     Route::middleware('can:people.edit')->group(static function (): void {
@@ -37,5 +44,18 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::post('/vita-associativa/votazioni', [PollsController::class, 'store'])->name('life.polls.store');
         Route::put('/vita-associativa/votazioni/{poll}', [PollsController::class, 'update'])->whereUuid('poll')->name('life.polls.update');
         Route::post('/vita-associativa/votazioni/{poll}/togli', [PollsController::class, 'destroy'])->whereUuid('poll')->name('life.polls.delete');
+
+        Route::post('/vita-associativa/inventario', [InventoryController::class, 'storeItem'])->name('life.inventory.store');
+        Route::put('/vita-associativa/inventario/{item}', [InventoryController::class, 'updateItem'])->whereUuid('item')->name('life.inventory.update');
+        Route::post('/vita-associativa/inventario/{item}/togli', [InventoryController::class, 'destroyItem'])->whereUuid('item')->name('life.inventory.delete');
+        Route::post('/vita-associativa/inventario/{item}/prestito', [InventoryController::class, 'lend'])->whereUuid('item')->name('life.inventory.lend');
+        Route::post('/vita-associativa/prestiti/{loan}/rientro', [InventoryController::class, 'returnLoan'])->whereUuid('loan')->name('life.inventory.return');
+
+        Route::post('/vita-associativa/convenzioni', [ConventionsController::class, 'store'])->name('life.conventions.store');
+        Route::post('/vita-associativa/convenzioni/categorie', [ConventionsController::class, 'categories'])->name('life.conventions.categories');
+        Route::put('/vita-associativa/convenzioni/{convention}', [ConventionsController::class, 'update'])->whereUuid('convention')->name('life.conventions.update');
+        Route::post('/vita-associativa/convenzioni/{convention}/archivia', [ConventionsController::class, 'archive'])->whereUuid('convention')->name('life.conventions.archive');
+        Route::post('/vita-associativa/convenzioni/{convention}/ripristina', [ConventionsController::class, 'restore'])->whereUuid('convention')->name('life.conventions.restore');
+        Route::post('/vita-associativa/convenzioni/{convention}/togli', [ConventionsController::class, 'destroy'])->whereUuid('convention')->name('life.conventions.delete');
     });
 });
