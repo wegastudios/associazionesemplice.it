@@ -125,13 +125,15 @@ final readonly class AttestatoPdf
         if ($dates === []) {
             return null;
         }
+        /** @var array<string, int|null> $byDay */
         $byDay = [];
         $rows = $this->connection()->table('app.activity_sessions')->where('activity_id', $activityId)->whereNull('cancelled_at')
             ->whereIn('session_date', $dates)->get(['session_date', 'start_time', 'end_time']);
         foreach ($rows as $s) {
             $m = AttestatoRules::minutesBetween(is_string($s->start_time) ? $s->start_time : null, is_string($s->end_time) ? $s->end_time : null);
             $d = substr(self::str($s->session_date), 0, 10);
-            $byDay[$d] = $m === null || ($byDay[$d] ?? 0) === null ? null : ($byDay[$d] ?? 0) + $m;
+            $known = ! array_key_exists($d, $byDay) || $byDay[$d] !== null;
+            $byDay[$d] = $m === null || ! $known ? null : ($byDay[$d] ?? 0) + $m;
         }
         $dateMinutes = [];
         foreach ($dates as $d) {
