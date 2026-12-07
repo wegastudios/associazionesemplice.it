@@ -3,7 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ activity: Object, settings: Object, signerName: String, signers: Array, period: Object, people: Array, canEdit: Boolean });
+const props = defineProps({ activity: Object, settings: Object, signerName: String, signers: Array, period: Object, people: Array, canEdit: Boolean, template: Object, defaults: Object, canTemplate: Boolean });
 
 const labels = { president: 'Il presidente', staff: 'Il responsabile dell’attività', both: 'Presidente e responsabile' };
 const form = useForm({
@@ -18,6 +18,8 @@ const send = (p) => {
         router.post(`/gestionale/attivita/${props.activity.id}/attestati/${p.issued.id}/invia`, {}, { preserveScroll: true });
     }
 };
+const tpl = useForm({ text: props.template.text, footer: props.template.footer });
+const saveTpl = () => tpl.put('/gestionale/attivita/attestati/modello', { preserveScroll: true });
 const apply = () => router.get(`/gestionale/attivita/${props.activity.id}/attestati`, { dal: range.dal, al: range.al }, { preserveScroll: true });
 </script>
 
@@ -52,6 +54,23 @@ const apply = () => router.get(`/gestionale/attivita/${props.activity.id}/attest
             <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2" role="alert">{{ form.errors.form }}</p>
             <div v-if="canEdit" class="sm:col-span-2"><button type="submit" class="btn btn-primary" :disabled="form.processing">Salva</button></div>
         </form>
+
+        <details v-if="canTemplate" class="card mb-6 p-4">
+            <summary class="cursor-pointer text-sm font-semibold">Modello generale degli attestati (vale per tutte le attività)</summary>
+            <form class="mt-3 grid gap-3" @submit.prevent="saveTpl">
+                <div>
+                    <label for="tpl-text" class="mb-1 block text-sm font-semibold">Testo di partenza</label>
+                    <textarea id="tpl-text" v-model="tpl.text" rows="3" maxlength="1500" class="field w-full"></textarea>
+                    <span class="block text-xs text-muted">Segnaposto: {nome}, {cognome}, {attivita}, {dal}, {al}, {presenze}, {totale}, {ore}, {associazione}. Vuoto = testo di partenza.</span>
+                </div>
+                <div>
+                    <label for="tpl-footer" class="mb-1 block text-sm font-semibold">Riga in fondo</label>
+                    <input id="tpl-footer" v-model="tpl.footer" maxlength="300" class="field w-full" />
+                    <span class="block text-xs text-muted">Vuota = nessuna riga in fondo.</span>
+                </div>
+                <div><button type="submit" class="btn btn-primary" :disabled="tpl.processing">Salva il modello</button> <button type="button" class="ml-3 text-sm text-accent hover:underline" @click="tpl.text = defaults.text; tpl.footer = defaults.footer">Rimetti quelli di partenza</button></div>
+            </form>
+        </details>
 
         <form class="mb-3 flex flex-wrap items-end gap-3 text-sm" @submit.prevent="apply">
             <div><label for="att-from" class="mb-1 block font-semibold">Dal</label><input id="att-from" v-model="range.dal" type="date" class="field" /></div>
