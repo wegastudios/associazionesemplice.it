@@ -43,7 +43,11 @@
     }
     function write(prefs) {
         var d = new Date(); d.setMonth(d.getMonth() + 6);
-        document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+        var secure = location.protocol === 'https:' ? '; Secure' : '';
+        var shared = /(^|\.)associazionesemplice\.it$/.test(location.hostname);
+        // Prima si cancella la copia per host (senza domain), poi si scrive quella condivisa: due cookie renderebbero la lettura ambigua.
+        document.cookie = NAME + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax' + secure;
+        document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + secure + (shared ? '; domain=.associazionesemplice.it' : '');
     }
     function start() {
         if (started) { return; }
@@ -65,7 +69,10 @@
     }
     function choose(analytics) {
         var before = read();
-        write({ rev: REV, analytics: !!analytics });
+        var prefs = (before && before.rev === REV) ? before : {};
+        prefs.rev = REV;
+        prefs.analytics = !!analytics;
+        write(prefs); // le altre categorie scelte sul portale (es. marketing) restano
         cc.hidden = true;
         if (before && before.analytics && !analytics) { location.reload(); } else if (analytics) { start(); }
     }
