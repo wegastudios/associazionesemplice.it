@@ -37,7 +37,7 @@ it('valuta come il plugin: gratuita fino all\'inizio, a pagamento solo se annull
         ->and(CancelPolicy::message(CancelPolicy::evaluate(1500, true, '24h', '2030-03-05', '18:00', $now)))->toBe('Puoi annullare o cambiare data fino al 04/03/2030 18:00.');
 });
 
-it('l\'opzione si salva con il suo termine; senza opzione il termine non resta',function (): void {
+it('l\'opzione si salva con il suo termine; senza opzione il termine non resta', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $acts = app(ActivityService::class);
         $gita = $acts->save(null, ['name' => 'Gita', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 1500, 'cancellable' => true, 'cancel_policy' => '7d']);

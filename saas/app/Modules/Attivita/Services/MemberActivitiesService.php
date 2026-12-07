@@ -18,6 +18,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use DateTimeImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
 
@@ -158,7 +159,7 @@ final readonly class MemberActivitiesService implements MemberActivities
      * Si può annullare o spostare da soli (come il plugin, CancelPolicy): gratuita fino all'inizio; a pagamento solo se l'evento è
      * «annullabile», entro il termine.
      *
-     * @return array{allowed: bool, reason: string, deadline: \DateTimeImmutable|null}
+     * @return array{allowed: bool, reason: string, deadline: DateTimeImmutable|null}
      */
     private function policy(SessionBooking $b, ActivitySession $s, Activity $a): array
     {
