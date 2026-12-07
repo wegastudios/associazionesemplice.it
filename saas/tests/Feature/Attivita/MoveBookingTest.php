@@ -108,7 +108,6 @@ it('il socio sposta la sua prenotazione gratuita fino all\'inizio, solo verso da
     });
 });
 
-
 it('con un contributo il socio non sposta né annulla da solo: scrive alla segreteria', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(SessionService::class);
