@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps({ invoices: Array, quota: Object, canEdit: Boolean });
+defineProps({ invoices: Array, quota: Object, canEdit: Boolean, hasArchive: Boolean });
 
 const statusLabel = {
     draft: 'Bozza',
@@ -43,6 +43,12 @@ const euro = (v) => `${String(v).replace('.', ',')} €`;
             Fatture ancora inviabili: <strong>{{ quota.remaining }}</strong>
             <span class="text-muted">({{ quota.included_left }} comprese quest’anno, {{ quota.topup_left }} da ricariche valide 12 mesi)</span>.
             <span v-if="quota.remaining < 1" class="font-semibold text-danger"> Per inviarne altre acquista una ricarica.</span>
+        </p>
+
+        <p v-if="!hasArchive" class="card mb-4 p-3 text-sm">
+            <strong>Conservazione delle fatture:</strong> la legge chiede di conservarle per anni ed è a carico dell’associazione. Se togli la fattura elettronica i dati
+            si cancellano dopo 12 mesi: scarica prima <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>
+            (file XML, elenchi, ricevute dello SDI). Con l’add-on «Archivio di legge» le fatture restano per 10 anni.
         </p>
 
         <div class="card overflow-x-auto">

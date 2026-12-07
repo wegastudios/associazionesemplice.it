@@ -71,7 +71,7 @@ it('senza pacchetto le pagine non esistono', function (): void {
 
 it('mostra l\'elenco con la quota', function (): void {
     $this->actingAs($this->anna)->get('/gestionale/fatture')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Fatturazione/Elenco')->where('quota.remaining', 2)->where('quota.active', true)->where('canEdit', true)->has('invoices', 0));
+        ->component('Fatturazione/Elenco')->where('quota.remaining', 2)->where('quota.active', true)->where('canEdit', true)->where('hasArchive', false)->has('invoices', 0));
     $this->actingAs($this->anna)->get('/gestionale/fatture/nuova')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Fatturazione/Nuova')->where('type', 'TD01')->where('seller.name', 'Polisportiva Alfa'));
 });

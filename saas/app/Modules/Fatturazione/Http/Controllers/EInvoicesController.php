@@ -7,6 +7,8 @@ namespace App\Modules\Fatturazione\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Fatturazione\Contracts\SdiBridgeError;
 use App\Modules\Fatturazione\Data\Invoice;
@@ -38,6 +40,7 @@ final readonly class EInvoicesController
     public function __construct(
         private EInvoiceService $service,
         private QuotaService $quota,
+        private AddOns $addOns,
         private SellerProfile $seller,
         private Ledger $ledger,
         private InvoiceLedger $invoiceLedger,
@@ -51,6 +54,7 @@ final readonly class EInvoicesController
             'invoices' => EInvoice::query()->orderByDesc('created_at')->limit(200)->get()->map(fn (EInvoice $i): array => $this->row($i))->values()->all(),
             'quota' => $this->quota->snapshot($year),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'hasArchive' => $this->addOns->enabled(Feature::EInvoiceArchive),
         ]);
     }
 
