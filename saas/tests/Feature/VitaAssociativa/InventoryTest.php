@@ -6,7 +6,6 @@ use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\MemberType;
-use App\Modules\Soci\Contracts\PersonDeletionCheck;
 use App\Modules\Soci\Models\Person;
 use App\Modules\VitaAssociativa\Models\InventoryItem;
 use App\Modules\VitaAssociativa\Services\InventoryDeletionBlocks;
@@ -59,11 +58,11 @@ it('registra un bene, rifiuta codici doppi e dati non validi', function (): void
 it('presta solo pezzi disponibili a soci e volontari e registra il rientro', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com', 'type' => MemberType::Ordinary]);
-        $ospite = Person::create(['first_name' => 'Ugo', 'last_name' => 'Esterno', 'email' => 'ugo@example.com', 'type' => MemberType::Guest]);
+        $esterno = Person::create(['first_name' => 'Ugo', 'last_name' => 'Esterno', 'email' => 'ugo@example.com', 'type' => MemberType::Guardian]);
         $item = inventory()->saveItem(null, itemForm());
         $today = now('Europe/Rome')->toDateString();
 
-        expect(fn () => inventory()->lend($item->id, $ospite->id, 1, $today, $today))->toThrow(InvalidArgumentException::class, 'socio o volontario')
+        expect(fn () => inventory()->lend($item->id, $esterno->id, 1, $today, $today))->toThrow(InvalidArgumentException::class, 'socio o volontario')
             ->and(fn () => inventory()->lend($item->id, $anna->id, 4, $today, $today))->toThrow(InvalidArgumentException::class, 'solo 3')
             ->and(fn () => inventory()->lend($item->id, $anna->id, 1, $today, now()->subDay()->toDateString()))->toThrow(InvalidArgumentException::class, 'prima dell\'uscita');
 

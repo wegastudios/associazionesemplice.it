@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\VitaAssociativa\Http\Controllers\AssembliesController;
+use App\Modules\VitaAssociativa\Http\Controllers\InventoryController;
 use App\Modules\VitaAssociativa\Http\Controllers\MinutesController;
 use App\Modules\VitaAssociativa\Http\Controllers\PollsController;
 use Illuminate\Support\Facades\Route;
