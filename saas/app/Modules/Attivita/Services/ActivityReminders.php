@@ -190,7 +190,7 @@ final readonly class ActivityReminders
      *
      * @return array{email: string, first_name: string, about: string}|null
      */
-    private function recipient(string $personId): ?array
+    public function recipient(string $personId): ?array
     {
         $p = $this->connection()->table('app.people')->where('id', $personId)->whereNull('deleted_at')->whereNull('anonymized_at')->whereNull('left_on')
             ->first(['first_name', 'email', 'host_person_id']);

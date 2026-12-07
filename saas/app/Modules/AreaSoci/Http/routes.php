@@ -58,6 +58,7 @@ $memberArea = function (): void {
         Route::post('/eventi/{session}/prenota', [MemberAreaController::class, 'book'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.book');
         Route::post('/eventi/{session}/attesa', [MemberAreaController::class, 'waitlist'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.waitlist');
         Route::post('/prenotazioni/{booking}/annulla', [MemberAreaController::class, 'cancel'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.events.cancel');
+        Route::post('/prenotazioni/{booking}/sposta', [MemberAreaController::class, 'move'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.events.move');
         // Prenotazione per più persone (riepilogo, poi conferma) e prenotazioni fatte da altri soci o per altri soci.
         Route::post('/eventi/{session}/gruppo', [GroupBookingController::class, 'preview'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.preview');
         Route::post('/eventi/{session}/gruppo/conferma', [GroupBookingController::class, 'confirm'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.confirm');

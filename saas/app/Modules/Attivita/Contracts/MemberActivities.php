@@ -9,7 +9,7 @@ namespace App\Modules\Attivita\Contracts;
  * prenotazioni, la prenotazione e l'annullamento da parte del socio (al contributo normale, da pagare in segreteria
  * o online quando ci sarà). Errori per il socio come ActivityError.
  *
- * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, slotted: bool, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, by_other: bool, owed_by_another: bool, cancellable: bool}
+ * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, slotted: bool, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, by_other: bool, owed_by_another: bool, cancellable: bool, moves: list<array{id: string, date: string, end_date: string|null, start: string|null}>}
  */
 interface MemberActivities
 {
@@ -39,6 +39,13 @@ interface MemberActivities
      * @return list<string> chi è entrato dalla lista d'attesa
      */
     public function cancel(string $bookingId, string $personId): array;
+
+    /**
+     * Il socio sposta la sua prenotazione su un'altra data o un altro turno dello stesso evento (fino al giorno prima).
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa
+     */
+    public function move(string $bookingId, string $personId, string $toSessionId): array;
 
     public function joinWaitlist(string $sessionId, string $personId): void;
 
