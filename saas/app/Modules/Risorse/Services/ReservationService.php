@@ -306,7 +306,7 @@ final readonly class ReservationService
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);
             }
-            $this->shareToFund($res, $out['transactions'], $cents, $date);
+            $this->shareToFund($res, $out['transactions'], $cents, $date, date('Y-m', (int) strtotime($r->starts_at)));
             $this->audit->record('reservation.paid', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'cents' => $cents]);
 
             return $out['receipt'];
@@ -316,18 +316,19 @@ final readonly class ReservationService
     /**
      * La parte dell'incasso che va nel fondo della risorsa (passo E7, dal plugin), nella stessa operazione: sparisce se
      * l'incasso si storna. Con i fondi spenti, senza fondo o con il fondo già chiuso non si accantona nulla, come nel
-     * plugin; i pagamenti in moneta non accantonano (decisione 10 del passo E).
+     * plugin; i pagamenti in moneta non accantonano (decisione 10 del passo E). Con la regola dei fondi l'accantonamento
+     * va nel mese prenotato ($month), se viene dopo quello dell'incasso.
      *
      * @param  list<string>  $txIds
      */
-    private function shareToFund(Resource $res, array $txIds, int $cents, string $date): void
+    private function shareToFund(Resource $res, array $txIds, int $cents, string $date, string $month): void
     {
         if (! $this->funds->enabled() || $res->fund_id === null || $txIds === [] || ! $this->funds->isOpen($res->fund_id)) {
             return;
         }
         $share = FundShare::cents($res->fund_mode, $res->fund_value, $cents);
         if ($share > 0) {
-            $this->funds->shareToFund($res->fund_id, $share, $date, $txIds[0], 'Accantonamento di «'.$res->name.'»');
+            $this->funds->shareToFund($res->fund_id, $share, $this->funds->shareDate($date, $month), $txIds[0], 'Accantonamento di «'.$res->name.'»');
         }
     }
 

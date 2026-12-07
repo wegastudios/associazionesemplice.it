@@ -16,6 +16,7 @@ use App\Modules\Contabilita\Ledger\StatementService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Org\OrgFeatures;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -230,4 +231,17 @@ it('C2/QA-4: con la regola il saldo del fondo passa all\'anno dopo, la chiusura 
     });
     $this->actingAs($op)->get('/gestionale/rendiconto/'.$year)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('fundsBound.closing', '12,00 €')->where('fundsBound.opening', '0,00 €'));
+});
+
+it('accantona nel mese di competenza solo con la regola accesa e per un mese dopo quello dell\'incasso', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2027-01-01')
+            ->and($funds->shareDate('2026-12-20', '2026-12'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-20', '2026-11'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-20', null))->toBe('2026-12-20');
+        config(['saas.fund_rule.enabled' => false]);
+        app(OrgFeatures::class)->flush();
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2026-12-20');
+    });
 });

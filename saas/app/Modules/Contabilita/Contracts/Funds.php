@@ -24,6 +24,12 @@ interface Funds
     /** Accantona $cents nel fondo alla data (anno fiscale aperto). Con $txId la quota sparisce se l'incasso si storna. */
     public function shareToFund(string $fundId, int $cents, string $date, ?string $txId, string $note): ?string;
 
+    /**
+     * La data dell'accantonamento di un incasso del $date con competenza nel mese $month («AAAA-MM»): con la regola dei
+     * fondi accesa e un mese che viene dopo quello dell'incasso, il primo giorno di quel mese; altrimenti $date.
+     */
+    public function shareDate(string $date, ?string $month): string;
+
     /** Accantona moneta interna nel fondo (mesi di corso pagati in moneta, passo E6): non entra nei saldi in euro. */
     public function shareCoins(string $fundId, int $coins, string $date, string $note): ?string;
 
