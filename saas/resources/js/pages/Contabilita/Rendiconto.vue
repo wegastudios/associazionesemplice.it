@@ -5,7 +5,10 @@ import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ years: Array, statement: Object, source: String, version: Number, versions: Array, canClose: Boolean, closeNotes: { type: Array, default: () => [] }, closeBlocks: { type: Array, default: () => [] },
     closeConfirms: { type: Array, default: () => [] },
-    funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] }, fundsBound: { type: Object, default: null } });
+    funds: { type: String, default: null }, fundYears: { type: Array, default: () => [] }, fundsBound: { type: Object, default: null }, views: { type: Object, default: null } });
+
+// Cassa e competenza (Fiscalità): la scelta della gestione per cassa pura.
+const setCashOnly = (on) => router.put('/gestionale/rendiconto/gestione', { cash_only: on }, { preserveScroll: true });
 
 const reopen = useForm({ reason: '', confirm_year: '' });
 // Le cose da confermare (rimborsi non documentati): la chiusura parte solo con la spunta.
@@ -57,6 +60,27 @@ const field = 'field';
 
         <p class="mt-6 card p-4 sm:p-5 text-lg font-bold">Avanzo (o disavanzo) dell’anno fiscale: <span class="tabular-nums">{{ statement.totals.result }}</span></p>
         <p v-if="funds" class="mt-3 text-sm text-muted">{{ funds }}</p>
+        <section v-if="views" class="mt-6 card space-y-3 p-4 sm:p-5">
+            <h2 class="text-lg font-bold">Cassa e competenza</h2>
+            <template v-if="views.cash_only">
+                <p class="text-sm">Gestione per cassa pura: il rendiconto conta entrate e uscite quando passano dalla cassa o dalla banca. I fondi dicono ancora quanto si deve ai volontari, ma non entrano nel rendiconto.</p>
+            </template>
+            <template v-else>
+                <p class="text-sm text-muted">Il rendiconto qui sopra è per competenza: i fondi per i rimborsi contano nell’anno in cui si accantonano. Per il commercialista, ecco la vista per cassa pura (fac simile del Mod. D, da far controllare e presentare al commercialista) e il raccordo tra le due.</p>
+                <p class="text-sm">Per cassa pura: entrate <span class="tabular-nums">{{ views.cash.income }}</span>, uscite <span class="tabular-nums">{{ views.cash.expense }}</span>, risultato <strong class="tabular-nums">{{ views.cash.result }}</strong>.</p>
+                <table class="w-full text-sm">
+                    <tbody>
+                        <tr class="border-t border-line"><td class="py-1">Risultato per cassa</td><td class="py-1 text-right tabular-nums">{{ views.reconciliation.cash }}</td></tr>
+                        <tr v-for="(l, i) in views.reconciliation.lines" :key="i" class="border-t border-line text-muted"><td class="py-1">{{ l.label }}</td><td class="py-1 text-right tabular-nums">{{ l.amount }}</td></tr>
+                        <tr class="border-t border-line font-semibold"><td class="py-1">Risultato per competenza</td><td class="py-1 text-right tabular-nums">{{ views.reconciliation.accrual }}</td></tr>
+                    </tbody>
+                </table>
+            </template>
+            <div v-if="views.can_change" class="print:hidden">
+                <button v-if="views.cash_only" type="button" class="btn btn-secondary btn-sm" @click="setCashOnly(false)">Torna alla gestione per competenza</button>
+                <button v-else type="button" class="btn btn-secondary btn-sm" @click="setCashOnly(true)">Passa alla gestione per cassa pura</button>
+            </div>
+        </section>
         <section v-if="fundYears.length" class="mt-6 card p-4 sm:p-5">
             <h2 class="mb-3 text-lg font-bold">Fondi per anno fiscale</h2>
             <table class="w-full text-sm">

@@ -9,8 +9,10 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\YearCloseConfirm;
 use App\Modules\Contabilita\Contracts\YearCloseNote;
 use App\Modules\Contabilita\Export\StatementPdf;
+use App\Modules\Contabilita\Fiscal\AccountingViews;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
+use App\Modules\Contabilita\Ledger\StatementService;
 use App\Modules\Contabilita\Ledger\StatementSnapshots;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\Input;
@@ -79,12 +81,48 @@ final readonly class YearsController
                 'opening' => Money::format($this->funds->boundAt(date('Y-m-d', (int) strtotime($s['starts_on'].' -1 day')))),
                 'closing' => Money::format($s['funds']['bound']),
             ],
+            // Cassa e competenza (Fiscalità): la scelta dell'ente, la vista per cassa pura e il raccordo.
+            'views' => self::views($s['year'], $request->user()?->can('org.settings') ?? false),
             // Avvisi informativi dei moduli prima di chiudere (non bloccano).
             'closeNotes' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeNotes($s['year'], $s['starts_on'], $s['ends_on']),
             'closeBlocks' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeBlocks($s['year']),
             // Cose da confermare con una spunta per chiudere comunque (E9c: rimborsi non documentati).
             'closeConfirms' => $s['status'] === 'closed' || ! ($request->user()?->can('accounting.close') ?? false) ? [] : self::closeConfirms($s['year']),
         ]);
+    }
+
+    /**
+     * Cassa e competenza (Fiscalità, 4/12/2026): null con la funzione spenta.
+     *
+     * @return array{cash_only: bool, can_change: bool, cash: array{income: string, expense: string, result: string}|null, reconciliation: array{cash: string, lines: list<array{label: string, amount: string}>, accrual: string}|null}|null
+     */
+    private static function views(int $year, bool $canChange): ?array
+    {
+        $views = app(AccountingViews::class);
+        if (! $views->enabled()) {
+            return null;
+        }
+        if ($views->cashOnly()) {
+            return ['cash_only' => true, 'can_change' => $canChange, 'cash' => null, 'reconciliation' => null];
+        }
+        $cash = app(StatementService::class)->forYear($year, true);
+        $r = $views->reconciliation($year);
+
+        return ['cash_only' => false, 'can_change' => $canChange,
+            'cash' => ['income' => Money::format($cash['totals']['income']), 'expense' => Money::format($cash['totals']['expense']), 'result' => Money::format($cash['totals']['result'])],
+            'reconciliation' => ['cash' => Money::format($r['cash']), 'accrual' => Money::format($r['accrual']),
+                'lines' => array_map(static fn (array $l): array => ['label' => $l['label'], 'amount' => Money::format($l['cents'])], $r['lines'])]];
+    }
+
+    /** «Gestione per cassa pura» (Fiscalità): scelta dell'ente. */
+    public function cashBasis(Request $request): RedirectResponse
+    {
+        $views = app(AccountingViews::class);
+        abort_unless($views->enabled(), 404);
+        $data = Input::of($request->validate(['cash_only' => ['required', 'boolean']]));
+        $views->setCashOnly(Input::bool($data, 'cash_only', false));
+
+        return back()->with('success', 'Scelta salvata.');
     }
 
     /** @param  array{accrued: int, released: int}|null  $f */
