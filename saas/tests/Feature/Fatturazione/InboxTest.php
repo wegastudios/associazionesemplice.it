@@ -142,6 +142,8 @@ it('un\'altra associazione non vede le fatture ricevute e senza pacchetto le pag
 // Conservazione: le fatture nell'esportazione completa.
 it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le ricevute dello SDI, anche a funzione spenta', function (): void {
     $this->bridge->receive($this->alfa->id, new IncomingInvoice('p-600', 'IT01234567897_IIIII.xml', passiveXml()));
+    // Funzione davvero spenta: né interruttore né pacchetto, e l'esportazione c'è lo stesso.
+    expect(app(Features::class)->enabled(App\Modules\Core\Contracts\Feature::EInvoice, $this->alfa->id))->toBeFalse();
     $files = $this->orgContext()->run($this->alfa->id, function () {
         $note = App\Modules\Fatturazione\Models\EInvoice::create([
             'year' => 2027, 'type' => 'TD01', 'seq' => 1, 'number' => '1/2027', 'issue_date' => '2027-03-15', 'status' => 'accepted', 'total_cents' => 12200,
