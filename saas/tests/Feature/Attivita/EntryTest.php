@@ -68,3 +68,19 @@ it('la pagina mostra un codice sbagliato come errore e uno giusto con i dati', f
     $this->actingAs($this->anna)->get('/gestionale/attivita/ingresso?codice='.$this->code)->assertOk()->assertInertia(fn (Assert $page) => $page->where('ticket.person', 'Fondatrice Franca')->where('ticket.activity', 'Cena sociale'));
     $this->actingAs($this->anna)->post('/gestionale/attivita/ingresso', ['codice' => 'AS1-sbagliato'])->assertSessionHasErrors('form');
 });
+
+it('il socio vede il biglietto solo se l\'evento lo prevede, ed è il suo', function (): void {
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        $svc = app(MemberActivities::class);
+        $person = (string) DB::table('app.session_bookings')->where('id', $this->booking)->value('person_id');
+        DB::table('app.activity_sessions')->where('id', $this->session)->update(['session_date' => now('Europe/Rome')->addDays(5)->toDateString()]);
+
+        expect(fn () => $svc->ticket($this->booking, $person))->toThrow(ActivityError::class);
+
+        DB::table('app.activities')->where('id', $this->activity)->update(['ticket_qr' => true]);
+        $t = $svc->ticket($this->booking, $person);
+        expect($t['code'])->toBe($this->code)->and($t['activity'])->toBe('Cena sociale')->and($t['svg'])->toContain('<svg');
+
+        expect(fn () => $svc->ticket($this->booking, (string) Str::uuid7()))->toThrow(ActivityError::class);
+    });
+});
