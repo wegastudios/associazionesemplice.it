@@ -68,7 +68,7 @@ final readonly class InventoryService
                 $old = $this->need($id);
                 $out = $this->outQuantity($id);
                 if ($qty < $out) {
-                    throw new InvalidArgumentException($out === 1 ? 'C\'è 1 pezzo in prestito: la quantità non può essere più bassa.' : 'Ci sono '.$out.' pezzi in prestito: la quantità non può essere più bassa.');
+                    throw new InvalidArgumentException('Ci sono '.$out.' pezzi in prestito: la quantità non può essere più bassa.');
                 }
             }
             if ($code !== '') {

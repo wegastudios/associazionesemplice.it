@@ -112,6 +112,7 @@ it('le pagine: senza pacchetto non esistono, con il pacchetto elenco, prestito e
     $this->actingAs($this->anna)->get('/gestionale/vita-associativa/inventario/prestiti.csv')->assertOk()->assertSee('Bruno Neri');
     $this->actingAs($this->anna)->post("/gestionale/vita-associativa/inventario/{$id}/prestito", ['person_id' => $this->anna2->id, 'quantity' => 9, 'lent_on' => $today, 'due_on' => $today])->assertSessionHasErrors('form');
 
+    app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements
