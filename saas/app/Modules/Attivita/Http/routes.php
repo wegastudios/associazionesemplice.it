@@ -42,6 +42,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/{activity}/presenze', [SessionsController::class, 'saveAttendance'])->whereUuid('activity')->name('activities.attendance.save');
         Route::put('/attivita/{activity}/attestati', [AttestatiController::class, 'save'])->whereUuid('activity')->name('activities.attestati.save');
         Route::post('/attivita/{activity}/attestati/rilascia', [AttestatiController::class, 'issue'])->whereUuid('activity')->name('activities.attestati.issue');
+        Route::post('/attivita/{activity}/attestati/{attestato}/invia', [AttestatiController::class, 'send'])->whereUuid(['activity', 'attestato'])->middleware('throttle:20,1')->name('activities.attestati.send');
         // Cancellare un'iscrizione o una prenotazione con la sorte degli incassi (R2): se tocca i soldi serve anche il permesso dei rimborsi.
         Route::get('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'show'])->whereUuid(['activity', 'person'])->name('activities.registration.cancel');
         Route::post('/attivita/{activity}/iscrizioni/{person}/cancella', [CancellationsController::class, 'cancel'])->whereUuid(['activity', 'person']);

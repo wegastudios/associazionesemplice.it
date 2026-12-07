@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Modules\Attivita\Services\AttestatoMail;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -62,4 +65,27 @@ it('rilascia l\'attestato a chi ne ha diritto e lo scarica in PDF', function ():
     $res = $this->actingAs($this->anna)->get("{$url}/{$id}.pdf")->assertOk();
     expect($res->headers->get('Content-Type'))->toBe('application/pdf')->and(substr((string) $res->getContent(), 0, 4))->toBe('%PDF');
     $this->actingAs($this->anna)->get("{$url}/".(string) Str::uuid7().'.pdf')->assertNotFound();
+});
+
+it('manda l\'attestato per email, solo con i contatti della segreteria e l\'email della persona', function (): void {
+    $url = "/gestionale/attivita/{$this->activity}/attestati";
+    $this->actingAs($this->anna)->put($url, ['enabled' => 1, 'min_pct' => 75])->assertRedirect();
+    $this->actingAs($this->anna)->post("{$url}/rilascia", ['person_id' => $this->bravo, 'from' => '2025-01-01', 'to' => '2025-12-31'])->assertRedirect();
+    $id = $this->actingAs($this->anna)->get($url)->viewData('page')['props']['people'][0]['issued']['id'];
+
+    Mail::fake();
+    // Senza email in anagrafica non parte.
+    $this->actingAs($this->anna)->post("{$url}/{$id}/invia")->assertSessionHasErrors('form');
+    $this->orgContext()->run($this->alfa->id, fn () => Person::query()->whereKey($this->bravo)->update(['email' => 'franca@example.com']));
+    // Senza i contatti della segreteria non parte.
+    $this->actingAs($this->anna)->post("{$url}/{$id}/invia")->assertSessionHasErrors('form');
+    Mail::assertNothingSent();
+
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        app(OrgSettings::class)->set('ente.email', 'segreteria@alfa.example');
+        app(OrgSettings::class)->set('ente.phone', '06 1234567');
+    });
+    $this->actingAs($this->anna)->post("{$url}/{$id}/invia")->assertSessionHas('status', 'Attestato mandato a franca@example.com.');
+    Mail::assertSent(AttestatoMail::class, fn (AttestatoMail $m): bool => $m->hasTo('franca@example.com') && count($m->attachments()) === 1 && $m->hasReplyTo('segreteria@alfa.example'));
+    $this->actingAs($this->anna)->post("{$url}/".(string) Str::uuid7().'/invia')->assertNotFound();
 });
