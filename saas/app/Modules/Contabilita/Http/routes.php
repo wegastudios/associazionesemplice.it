@@ -48,6 +48,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_s
     Route::put('/rendiconto-provvisorio/impostazioni', [ProvisionalController::class, 'settings'])->middleware('can:org.settings')->name('provisional.settings');
 });
 
+// Cassa e competenza (add-on Fiscale, 4/12/2026): la scelta della gestione per cassa pura.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:accounting_views'])->prefix('gestionale')->group(function (): void {
+    Route::put('/rendiconto/gestione', [YearsController::class, 'cashBasis'])->middleware('can:org.settings')->name('statement.basis');
+});
+
 // Registri e liquidazione IVA (add-on Fiscale): solo lettura dalla prima nota, liquidazioni chiuse e versamenti.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {

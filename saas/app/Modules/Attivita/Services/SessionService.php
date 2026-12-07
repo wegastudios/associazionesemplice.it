@@ -400,7 +400,14 @@ final readonly class SessionService
         $drop = [];
         $add = [];
         $revive = [];
+        $whole = []; // date intere, non divise in turni (create prima di accendere i turni): cambia solo l'orario
         foreach ($live as $d => $list) {
+            $open = array_values(array_filter($list, static fn (ActivitySession $s): bool => $s->cancelled_at === null));
+            if (count($open) === 1 && ! self::isSlot($open[0], $activity->slot_minutes)) {
+                $whole[] = $open[0];
+
+                continue;
+            }
             $wanted = [];
             foreach (SessionRules::split([$d], $start, $end, null, $activity->slot_minutes) as $slot) {
                 $wanted[(string) $slot['start']] = $slot;
@@ -449,7 +456,41 @@ final readonly class SessionService
         if ($windows !== []) {
             $this->activities->assertBlockFits($activity, $windows);
         }
-        $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $from, $weekday, $start, $end): void {
+        // Date intere: come negli eventi senza turni, la data resta con le sue prenotazioni e i prenotati si elencano da avvisare.
+        $booked = [];
+        if ($whole !== []) {
+            if ($end <= $start) {
+                throw new ActivityError('L\'ora di fine deve venire dopo quella di inizio.');
+            }
+            $wholeIds = array_map(static fn (ActivitySession $s): string => $s->id, $whole);
+            foreach ($whole as $s) {
+                $d = $s->session_date->format('Y-m-d');
+                if (ActivitySession::query()->where('activity_id', $activity->id)->whereNull('cancelled_at')->where('session_date', $d)->where('start_time', $start)->whereNotIn('id', $wholeIds)->exists()) {
+                    throw new ActivityError('Il '.date('d/m/Y', (int) strtotime($d)).' c\'è già una data dell\'evento alle '.$start.'.');
+                }
+                if (! $activity->occupy_on_booking && $activity->resource_block === null) {
+                    $this->assertFree($activity, $d, $start, $end, $s->id, null);
+                }
+                $this->activities->assertBlockFits($activity, [SessionRules::slot($d, $start, $end, null)], $s->id);
+            }
+            $rows = SessionBooking::query()->whereIn('session_id', $wholeIds)->where('status', 'booked')->get(['session_id', 'person_id']);
+            $people = $this->people(array_values(array_unique(array_map(static fn (SessionBooking $b): string => $b->person_id, $rows->all()))));
+            foreach ($whole as $s) {
+                $names = [];
+                foreach ($rows as $b) {
+                    if ($b->session_id === $s->id && isset($people[$b->person_id])) {
+                        $names[] = $people[$b->person_id]['name'];
+                    }
+                }
+                if ($names !== []) {
+                    $booked[] = ['date' => $s->session_date->format('Y-m-d'), 'start' => $s->start_time, 'names' => $names];
+                }
+            }
+        }
+        $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $whole, $from, $weekday, $start, $end): void {
+            foreach ($whole as $s) {
+                $s->fill(['start_time' => $start, 'end_time' => $end])->save(); // la data resta, con le sue prenotazioni
+            }
             foreach ($drop as $s) {
                 $s->forceFill(['cancelled_at' => now()])->save(); // annullato, non cancellato: se torna nell'orario si riattiva
             }
@@ -461,10 +502,21 @@ final readonly class SessionService
                     'location' => $a['like']?->location, 'capacity' => $a['like']?->capacity]))->save();
             }
             $this->audit->record('session.time_changed', 'app.activities', $activity->id, ['from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end,
-                'count' => count($drop) + count($add) + count($revive), 'slots' => true]);
+                'count' => count($drop) + count($add) + count($revive) + count($whole), 'slots' => true]);
         });
 
-        return ['changed' => count($drop) + count($add) + count($revive), 'booked' => []];
+        return ['changed' => count($drop) + count($add) + count($revive) + count($whole), 'booked' => $booked];
+    }
+
+    /** Una data è un turno se dura quanto un turno, nello stesso giorno (le date intere create prima dei turni non lo sono; is_slot del plugin). */
+    private static function isSlot(ActivitySession $s, int $minutes): bool
+    {
+        if ($s->end_date !== null || $s->start_time === null || $s->end_time === null) {
+            return false;
+        }
+        $m = static fn (string $t): int => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+
+        return $m($s->end_time) - $m($s->start_time) === $minutes;
     }
 
     /** Annulla la data (con $future anche le successive). Le prenotazioni restano ma non contano; i rimborsi a parte. */

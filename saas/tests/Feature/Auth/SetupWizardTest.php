@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
+use App\Modules\Contabilita\Setup\EntityStep;
 use App\Modules\Core\Contracts\OrgProfile;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
@@ -125,6 +126,14 @@ it('mostra il promemoria dei contatti finché mancano', function (): void {
 
     $this->orgContext()->run($this->org->id, fn () => app(OrgSettings::class)->set('ente.phone', null));
     $this->get('/gestionale/configurazione')->assertInertia(fn (Assert $page) => $page->where('org.contacts_missing', true)->where('org.data_missing', ['telefono della segreteria']));
+});
+
+it('propone per prima la forma «Associazione culturale» e la salva (come il plugin 1.4.2)', function (): void {
+    expect(array_key_first(EntityStep::KINDS))->toBe('culturale')
+        ->and(EntityStep::KINDS['culturale'])->toBe('Associazione culturale');
+
+    $this->actingAs($this->owner)->post('/gestionale/configurazione', setupInput(['steps' => ['ente' => ['kind' => 'culturale']]]))->assertRedirect('/gestionale');
+    $this->orgContext()->run($this->org->id, fn () => expect(app(OrgSettings::class)->get('ente.kind'))->toBe('culturale'));
 });
 
 it('chiede tutti i dati fiscali, con la casella «non ce l\'ha» per partita IVA, RUNTS e PEC', function (): void {

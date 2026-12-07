@@ -127,3 +127,22 @@ it('il cambio orario di un evento a turni tiene, toglie e aggiunge i turni', fun
         ])->and(fn () => $svc->changeTimes($museo->id, '2030-03-01', 0, null, '10:00', null))->toThrow(ActivityError::class, 'ora di fine');
     });
 });
+
+it('le date intere create prima dei turni cambiano solo l\'orario e i prenotati si elencano da avvisare (plugin 1.4.2)', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $svc = app(SessionService::class);
+        $mostra = app(ActivityService::class)->save(null, ['name' => 'Mostra', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 0]);
+        // Due giovedì 10:00–18:30 creati senza turni; poi l'evento si divide in turni da 30 minuti.
+        $svc->addDates($mostra->id, '2030-03-07', '2030-03-14', true, '10:00', '18:30', 'Sala', 10);
+        $first = ActivitySession::query()->where('activity_id', $mostra->id)->where('session_date', '2030-03-07')->sole();
+        $svc->book($first->id, Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi'])->id);
+        Activity::query()->whereKey($mostra->id)->update(['slot_minutes' => 30, 'slot_mode' => 'seats']);
+
+        $r = $svc->changeTimes($mostra->id, '2030-03-01', 4, null, '10:00', '12:00');
+
+        expect($r['changed'])->toBe(2)
+            ->and($r['booked'])->toBe([['date' => '2030-03-07', 'start' => '10:00', 'names' => ['Rossi Anna']]])
+            ->and(slotTimes($mostra->id))->toBe(['2030-03-07 10:00-12:00', '2030-03-14 10:00-12:00'])
+            ->and(ActivitySession::query()->whereKey($first->id)->value('id'))->toBe($first->id);
+    });
+});

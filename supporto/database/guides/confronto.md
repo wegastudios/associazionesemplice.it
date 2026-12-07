@@ -62,6 +62,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Elenco «Dettagli: da chi» sotto «Ancora da incassare» nel riepilogo di corsi ed eventi: chi deve ancora pagare, con mesi o date non saldati e importo | ✓ | ✓ | ✓ |
 | Eventi e corsi a turni: ogni data divisa in turni da prenotare, con turno fisso o da prenotare ogni settimana nei corsi | ✓ | ✓ | ✓ |
 | Cambio orario da un giorno in poi per eventi ricorrenti e corsi | ✓ | ✓ | ✓ |
+| Spostare una prenotazione su un'altra data o un altro turno, dalla segreteria e dall'area soci entro i termini per annullare | ✓ | ✓ | ✓ |
 | Lezioni di un corso annullate o spostate, con avviso agli iscritti | ✓ | ✓ | ✓ |
 | Varianti del contributo dei corsi (per esempio «Famiglia», «Secondo corso»), assegnate a mano a ogni iscritto | ✓ | ✓ | ✓ |
 | Sport (elenco basato sull'elenco CONI) e disciplina dell'ente su corsi ed eventi | ✓ | ✓ | ✓ |
