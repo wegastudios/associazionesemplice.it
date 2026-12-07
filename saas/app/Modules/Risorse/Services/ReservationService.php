@@ -299,8 +299,9 @@ final readonly class ReservationService
             if (! $anyway && $cents > $left) {
                 throw new ResourceError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
             }
-            // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato.
-            $month = app(AddOns::class)->enabled(Feature::IncomeAccrual) ? date('Y-m', (int) strtotime($r->starts_at)) : null;
+            // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato, se viene dopo il mese del pagamento.
+            $month = date('Y-m', (int) strtotime($r->starts_at));
+            $month = $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
             $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $month, $vatRate)], $method, $r->person_id, $r->person_id !== null));
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);

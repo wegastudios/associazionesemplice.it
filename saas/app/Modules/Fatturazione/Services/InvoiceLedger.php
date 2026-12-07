@@ -55,8 +55,10 @@ final class InvoiceLedger
                     throw new RuntimeException('Scegli la voce d\'entrata.');
                 }
                 $lines = [];
-                // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese della fattura, cioè dell'operazione.
-                $month = app(AddOns::class)->enabled(Feature::IncomeAccrual) ? substr($row->issue_date, 0, 7) : null;
+                // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese della fattura, cioè dell'operazione,
+                // se viene dopo il mese dell'incasso (incasso anticipato: risconto a fine anno).
+                $month = substr($row->issue_date, 0, 7);
+                $month = $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
                 foreach (InvoiceTotals::summary(InvoiceCodec::fromArray($row->invoice)) as $group) {
                     $gross = $group['taxable'] + $group['tax'];
                     if ($gross > 0) {

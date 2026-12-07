@@ -181,7 +181,7 @@ final readonly class MembershipService implements Members
         if ($anyway && $this->holds($person->id, $year->label())) {
             // Pagamento online già incassato per una tessera che il socio ha già: il movimento si registra, la tessera resta quella.
             $income = $this->ledger->recordIncome(new Income($date ?? now()->toDateString(), $accountId,
-                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year), $this->fiscal->membershipRate())], $method, $person->id));
+                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year, $date), $this->fiscal->membershipRate())], $method, $person->id));
 
             return ['membership_id' => '', 'receipt' => $income['receipt'], 'social_year' => $year->label()];
         }
@@ -192,7 +192,7 @@ final readonly class MembershipService implements Members
             $income = $this->ledger->recordIncome(new Income(
                 $date ?? now()->toDateString(),
                 $accountId,
-                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year), $this->fiscal->membershipRate())],
+                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year, $date), $this->fiscal->membershipRate())],
                 $method,
                 $person->id,
             ));
@@ -365,10 +365,13 @@ final readonly class MembershipService implements Members
     /**
      * Entrate per competenza (Contabilità avanzata, 4/12/2026): la quota è dell'anno della tessera, quindi il mese di
      * competenza è il suo primo mese; la tessera dell'anno dopo pagata in anticipo diventa un risconto a fine anno.
+     * Solo per una tessera che comincia dopo il mese del pagamento: negli altri casi il mese del pagamento basta.
      */
-    private static function competence(SocialYear $year): ?string
+    private static function competence(SocialYear $year, ?string $date): ?string
     {
-        return app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $year->start()->format('Y-m') : null;
+        $month = $year->start()->format('Y-m');
+
+        return $month > substr($date ?? now()->toDateString(), 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
     }
 
     private function member(string $personId): Person
