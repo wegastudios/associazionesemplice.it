@@ -181,3 +181,12 @@ it('mostra l\'indirizzo dell\'area soci solo con il pacchetto, e quello con il d
         return count($urls) === 2 && str_contains($urls[1]['url'], '://soci.alfa-sport.it/area');
     }));
 });
+
+it('con i conteggi d\'uso accesi conta i passi e la configurazione terminata, senza dire di chi', function (): void {
+    config(['saas.product_counters.enabled' => true]);
+    $this->actingAs($this->owner)->post('/gestionale/configurazione', setupInput())->assertRedirect('/gestionale');
+
+    $counts = DB::table('core.product_counters')->pluck('count', 'detail')->all();
+    expect($counts['1. anno_sociale'] ?? null)->toBe(1)->and($counts['6. soci'] ?? null)->toBe(1)
+        ->and(DB::table('core.product_counters')->where('event', 'onboarding_completed')->value('count'))->toBe(1);
+});

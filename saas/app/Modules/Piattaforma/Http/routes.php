@@ -12,6 +12,7 @@ use App\Modules\Piattaforma\Http\Controllers\AdminOwnerExportsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSettingsController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSiteModerationController;
 use App\Modules\Piattaforma\Http\Controllers\AdminSubscriptionsController;
+use App\Modules\Piattaforma\Http\Controllers\AdminUsageController;
 use App\Modules\Piattaforma\Http\Controllers\StaffSsoController;
 use App\Modules\Piattaforma\Http\Middleware\UsePlatformSession;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -96,6 +97,9 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
         Route::post('impostazioni/copia-esterna/attiva', [AdminExternalBackupController::class, 'activate'])
             ->middleware('platform.staff:write')->name('platform.settings.external.activate');
         Route::get('registro', [AdminConsoleController::class, 'audit'])->name('platform.audit');
+        // Conteggi d'uso del gestionale (7/12/2026): solo numeri aggregati, in sola lettura.
+        Route::get('conteggi', [AdminUsageController::class, 'index'])->name('platform.usage');
+        Route::get('conteggi.csv', [AdminUsageController::class, 'csv'])->name('platform.usage.csv');
         Route::post('esci', [AdminLoginController::class, 'logout'])->name('platform.logout');
     });
 });

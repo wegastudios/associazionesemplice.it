@@ -14,6 +14,7 @@ use App\Modules\Core\Auth\SamePasswordResetLinkResponse;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\DemoScale;
+use App\Modules\Core\Contracts\ProductCounters;
 use App\Modules\Core\Demo\DemoEnvironment;
 use App\Modules\Core\Http\Middleware\EnforceSessionLimits;
 use App\Modules\Core\Models\User;
@@ -106,6 +107,8 @@ final class AuthServiceProvider extends ServiceProvider
         Event::listen(Login::class, static function (Login $event): void {
             if ($event->guard === 'web') {
                 session()->put(EnforceSessionLimits::STARTED_AT, now()->getTimestamp());
+                // Conteggi d'uso: solo il numero di accessi del giorno, senza chi (spento finché non si accende).
+                resolve(ProductCounters::class)->count(ProductCounters::LOGIN);
             }
         });
 

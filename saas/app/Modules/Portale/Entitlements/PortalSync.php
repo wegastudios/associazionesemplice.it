@@ -7,6 +7,7 @@ namespace App\Modules\Portale\Entitlements;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
+use App\Modules\Core\Contracts\ProductCounters;
 use App\Modules\Piattaforma\Contracts\AddonNotAllowed;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
 use App\Modules\Piattaforma\Contracts\UnknownAddon;
@@ -30,6 +31,7 @@ final readonly class PortalSync
         private AuditLog $audit,
         private PlanLimits $limits,
         private EntitlementReader $reader,
+        private ProductCounters $counters,
     ) {}
 
     /**
@@ -241,8 +243,12 @@ final readonly class PortalSync
     private function store(array $claims, array $raw, string $token, array $auditExtra, ?array $snapshot = null): void
     {
         $connection = $this->db->connection('pgsql');
-        $connection->transaction(function () use ($connection, $claims, $raw, $token, $auditExtra, $snapshot): void {
-            $existing = $connection->table('core.org_entitlements')->where('org_id', $claims['sub'])->lockForUpdate()->first(['rev', 'until']);
+        $added = [];
+        $connection->transaction(function () use ($connection, $claims, $raw, $token, $auditExtra, $snapshot, &$added): void {
+            $existing = $connection->table('core.org_entitlements')->where('org_id', $claims['sub'])->lockForUpdate()->first(['rev', 'until', 'claims']);
+            // Add-on nuovi rispetto all'abbonamento di prima: per i conteggi d'uso (module_enabled), dopo il salvataggio.
+            $before = $existing !== null && is_string($existing->claims ?? null) ? json_decode($existing->claims, true) : null;
+            $added = array_values(array_diff(array_keys($claims['packages']), is_array($before) && is_array($before['packages'] ?? null) ? array_map('strval', array_keys($before['packages'])) : []));
             $current = $existing !== null && is_numeric($existing->rev ?? null) ? (int) $existing->rev : 0;
             if ($claims['rev'] <= $current) {
                 throw new StaleEntitlements($current);
@@ -291,6 +297,9 @@ final readonly class PortalSync
                 'packages' => $packages,
             ] + $auditExtra));
         });
+        foreach ($added as $code) {
+            $this->counters->count(ProductCounters::MODULE_ENABLED, (string) $code);
+        }
     }
 
     /**
