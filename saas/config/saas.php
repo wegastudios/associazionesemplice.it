@@ -421,6 +421,12 @@ return [
     // Registro delle azioni: cancellare le partizioni più vecchie dell'anno precedente (saas:audit:prune). Spento finché non si accende.
     'audit_prune_enabled' => filter_var(env('SAAS_AUDIT_PRUNE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
 
+    // Conteggi d'uso del gestionale (core.product_counters, Core\Contracts\ProductCounters): solo contatori giornalieri, senza
+    // persone né enti. Spento finché il titolare non approva la riga dell'informativa; in demo non conta mai.
+    'product_counters' => [
+        'enabled' => filter_var(env('SAAS_PRODUCT_COUNTERS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // Add-on tolti (decisione del titolare del 2/12/2026, saas:addons:retire): i giorni si segnano sempre; avvisi al titolare
     // a 30 e 7 giorni e cancellazione dei dati dopo 12 mesi solo con l'interruttore acceso. Cancella per sempre: si accende
     // solo con il sì del titolare.
