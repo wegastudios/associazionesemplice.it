@@ -17,6 +17,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->
         Route::get('/fatture/nuova', [EInvoicesController::class, 'create'])->name('fatture.create');
         Route::get('/fatture/{invoice}', [EInvoicesController::class, 'show'])->whereUuid('invoice')->name('fatture.show');
         Route::get('/fatture/{invoice}/xml', [EInvoicesController::class, 'xml'])->whereUuid('invoice')->name('fatture.xml');
+        Route::get('/fatture/{invoice}/pdf', [EInvoicesController::class, 'pdf'])->whereUuid('invoice')->name('fatture.pdf');
     });
 
     Route::middleware('can:accounting.edit')->group(static function (): void {
