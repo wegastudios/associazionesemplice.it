@@ -7,11 +7,13 @@ namespace App\Modules\VitaAssociativa\Providers;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeletionCheck;
+use App\Modules\VitaAssociativa\Console\SendLifeNoticesCommand;
 use App\Modules\VitaAssociativa\Contracts\MemberLife;
 use App\Modules\VitaAssociativa\Export\VitaAssociativaDataExport;
 use App\Modules\VitaAssociativa\Menu\VitaAssociativaMenu;
 use App\Modules\VitaAssociativa\Services\InventoryDeletionBlocks;
 use App\Modules\VitaAssociativa\Services\MemberLifeService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -31,5 +33,12 @@ final class VitaAssociativaServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendLifeNoticesCommand::class]);
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                // Votazioni aperte o in chiusura e prestiti scaduti: una volta al giorno, in tarda mattinata.
+                $schedule->command('saas:life-notices:send')->dailyAt('11:23')->withoutOverlapping(30);
+            });
+        }
     }
 }

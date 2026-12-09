@@ -63,6 +63,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::put('/vita-associativa/convenzioni/{convention}', [ConventionsController::class, 'update'])->whereUuid('convention')->name('life.conventions.update');
         Route::post('/vita-associativa/convenzioni/{convention}/archivia', [ConventionsController::class, 'archive'])->whereUuid('convention')->name('life.conventions.archive');
         Route::post('/vita-associativa/convenzioni/{convention}/ripristina', [ConventionsController::class, 'restore'])->whereUuid('convention')->name('life.conventions.restore');
+        Route::post('/vita-associativa/convenzioni/{convention}/avvisa', [ConventionsController::class, 'announce'])->whereUuid('convention')->name('life.conventions.announce');
         Route::post('/vita-associativa/convenzioni/{convention}/togli', [ConventionsController::class, 'destroy'])->whereUuid('convention')->name('life.conventions.delete');
 
         Route::post('/vita-associativa/documenti', [DocumentsController::class, 'store'])->name('life.documents.store');

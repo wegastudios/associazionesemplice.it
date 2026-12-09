@@ -142,6 +142,8 @@ const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories
                             <button type="button" class="text-accent hover:underline" @click="edit(c)">Modifica</button>
                             <button v-if="c.status !== 'archived'" type="button" class="ml-3 text-accent hover:underline" @click="act(c, 'archivia', `Archiviare «${c.name}»?`)">Archivia</button>
                             <button v-else type="button" class="ml-3 text-accent hover:underline" @click="act(c, 'ripristina')">Riporta in elenco</button>
+                            <button v-if="c.status === 'active' && !c.announced" type="button" class="ml-3 text-accent hover:underline" @click="act(c, 'avvisa', `Mandare l'avviso email ai soci a cui spetta «${c.name}»? Si manda una volta sola.`)">Avvisa i soci</button>
+                            <span v-else-if="c.announced" class="ml-3 text-xs text-muted">Soci avvisati</span>
                             <button type="button" class="ml-3 text-accent hover:underline" @click="act(c, 'togli', `Togliere «${c.name}»?`)">Togli</button>
                         </td>
                     </tr>
