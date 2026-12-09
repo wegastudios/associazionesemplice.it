@@ -112,7 +112,7 @@ final class Promos {
 			$plans = (array) json_decode( (string) $p['plans'], true );
 			if ( $plans && ! in_array( $plan, $plans, true ) ) {
 				$out['reason'] = 'plan_not_covered';
-			} elseif ( empty( $p['stackable'] ) && null !== \Portale\Settings::listCents( $plan, $period, $now ) ) {
+			} elseif ( empty( $p['stackable'] ) && null !== \Portale\Settings::listCents( \Portale\Site::code( $plan ), $period, $now ) ) {
 				// Codice non cumulabile e promozione in vetrina in corso per questo piano: non vale finché dura la promozione.
 				$out['reason'] = 'not_combinable';
 			} else {
