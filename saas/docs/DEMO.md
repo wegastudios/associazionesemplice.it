@@ -105,7 +105,7 @@ Con `SAAS_DEMO=true` (ambiente non di produzione) i lavori pianificati sono un *
 | lavoratori delle code (`queue:work`), `queue:prune-failed` | solo lavori interni; la posta è scartata |
 | `saas:tmp:purge`, `saas:files:usage`, `saas:crypt:upgrade-format:prune` | file di lavoro e contatori del suo disco |
 | `saas:demo:reset` (03:30) | azzeramento notturno |
-| `saas:audit:partitions`, `saas:audit:prune-security`, `saas:receipts:fix`, `saas:applications:prune`, `saas:member-access:prune`, `saas:people:purge` | lavorano solo sul suo database |
+| `saas:audit:partitions`, `saas:audit:prune-security`, `saas:receipts:fix`, `saas:applications:prune`, `saas:member-access:prune`, `saas:people:purge`, `saas:members:auto-suspend` | lavorano solo sul suo database |
 
 | **Non** gira | Perché |
 |---|---|
