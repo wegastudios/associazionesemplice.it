@@ -43,7 +43,9 @@ set_error_handler(
 
 function asem_ok( $cond, string $msg ): void {
 	if ( ! $cond ) {
-		WP_CLI::error( 'FAIL: ' . $msg );
+		WP_CLI::warning( 'FAIL: ' . $msg ); // DIAGNOSI 7.2 TEMPORANEA
+		$GLOBALS['asem_diag_fails'] = ( $GLOBALS['asem_diag_fails'] ?? 0 ) + 1;
+		return;
 	}
 	WP_CLI::log( 'ok - ' . $msg );
 }
@@ -14828,4 +14830,5 @@ require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: p
 
 asem_ok( ! $GLOBALS['asem_warnings'], 'nessun warning/notice/deprecation PHP dal plugin' .( $GLOBALS['asem_warnings'] ? ': ' . implode( ' | ', array_slice( $GLOBALS['asem_warnings'], 0, 5 ) ) : '' ) );
 
+if ( ! empty( ['asem_diag_fails'] ) ) { WP_CLI::error( 'DIAGNOSI: ' . ['asem_diag_fails'] . ' controlli falliti' ); }
 WP_CLI::success( 'Tutti i controlli sono passati.' );
