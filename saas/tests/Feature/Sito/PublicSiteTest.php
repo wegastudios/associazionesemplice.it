@@ -2,17 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\PublishService;
+use App\Modules\Sito\Services\ReservedPaths;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 
 // Il sito pubblicato sul sottodominio: servizio, sospensione, rotte esistenti intatte.
 beforeEach(function (): void {
@@ -126,4 +129,19 @@ it('con l\'interruttore del sito spento anche un sito già pubblicato risponde 4
     config(['saas.site.enabled' => false]);
 
     $this->get($this->host.'/')->assertNotFound();
+});
+
+// Guasto del 9/12: l'host dell'applicazione (app.<dominio>) veniva preso come il sito «app» e /associazioni dava 404.
+it('l\'host dell\'applicazione e del portale non è mai di un sito: la scelta dell\'associazione resta del gestionale', function (): void {
+    config(['app.url' => 'https://app.associazionesemplice.it', 'saas.public_url' => 'https://portale.associazionesemplice.it']);
+    $user = $this->createUser('commercialista@example.com', twoFactor: true);
+    $beta = $this->createOrg('Circolo Beta');
+    $this->addOperator($this->alfa, $user, OrgRole::Accountant);
+    $this->addOperator($beta, $user, OrgRole::Accountant);
+
+    $this->actingAs($user)->get('https://app.associazionesemplice.it/associazioni')
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Orgs/Choose')->has('orgs', 2));
+    expect(ReservedPaths::isReservedLabel('app'))->toBeTrue()->and(ReservedPaths::isReservedLabel('portale'))->toBeTrue()
+        ->and(ReservedPaths::isReservedLabel('alfa-pubblico'))->toBeFalse()
+        ->and(ReservedPaths::isReserved('associazioni'))->toBeTrue();
 });
