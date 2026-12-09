@@ -27,7 +27,7 @@ use InvalidArgumentException;
  *  - Comunicazione del rapporto al RASD (Registro nazionale delle attività sportive dilettantistiche) / UNILAV-Sport entro il
  *    30° giorno del mese successivo all'inizio (FAQ del Dipartimento per lo Sport, 19 marzo 2024).
  *
- * Le soglie e le aliquote sono di legge: non sono configurabili dall'associazione. Le aliquote contributive (che cambiano
+ * Le soglie e la ritenuta qui sotto sono i valori di partenza: l'ente li può cambiare (SportFiscalRules, regole fiscali). Le aliquote contributive (che cambiano
  * di anno in anno con le circolari INPS) NON stanno qui: il modulo calcola solo la base su cui si applicano.
  * Tutti gli importi sono in centesimi interi.
  */
@@ -78,13 +78,13 @@ final class SportWorkRules
     /**
      * La fascia in cui si trova chi ha già percepito $cumulativeCents nell'anno (da tutti gli incarichi sportivi).
      */
-    public static function band(int $cumulativeCents): string
+    public static function band(int $cumulativeCents, int $contributionFree = self::CONTRIBUTION_FREE_CENTS, int $taxFree = self::TAX_FREE_CENTS): string
     {
-        if ($cumulativeCents > self::TAX_FREE_CENTS) {
+        if ($cumulativeCents > $taxFree) {
             return self::BAND_TAXABLE;
         }
 
-        return $cumulativeCents > self::CONTRIBUTION_FREE_CENTS ? self::BAND_CONTRIBUTIONS : self::BAND_FREE;
+        return $cumulativeCents > $contributionFree ? self::BAND_CONTRIBUTIONS : self::BAND_FREE;
     }
 
     /**
@@ -101,15 +101,16 @@ final class SportWorkRules
      *
      * @throws InvalidArgumentException
      */
-    public static function split(int $priorCents, int $grossCents): array
+    public static function split(int $priorCents, int $grossCents, int $contributionFree = self::CONTRIBUTION_FREE_CENTS, int $taxFree = self::TAX_FREE_CENTS, int $withholdingBp = self::WITHHOLDING_PERCENT * 100): array
     {
         if ($priorCents < 0 || $grossCents <= 0) {
             throw new InvalidArgumentException('Gli importi devono essere positivi.');
         }
         $after = $priorCents + $grossCents;
-        $taxable = max(0, $after - self::TAX_FREE_CENTS) - max(0, $priorCents - self::TAX_FREE_CENTS);
-        $contribution = max(0, $after - self::CONTRIBUTION_FREE_CENTS) - max(0, $priorCents - self::CONTRIBUTION_FREE_CENTS);
-        $withholding = intdiv($taxable * self::WITHHOLDING_PERCENT * 2 + 100, 200);
+        $taxable = max(0, $after - $taxFree) - max(0, $priorCents - $taxFree);
+        $contribution = max(0, $after - $contributionFree) - max(0, $priorCents - $contributionFree);
+        // Percentuale in centesimi di punto (2000 = 20%), arrotondata al centesimo.
+        $withholding = intdiv($taxable * $withholdingBp * 2 + 10_000, 20_000);
 
         return [
             'taxable' => $taxable, 'exemptTax' => $grossCents - $taxable, 'contributionBase' => $contribution,
@@ -122,9 +123,9 @@ final class SportWorkRules
      *
      * @return array{limit: int, left: int}|null
      */
-    public static function nextThreshold(int $cumulativeCents): ?array
+    public static function nextThreshold(int $cumulativeCents, int $contributionFree = self::CONTRIBUTION_FREE_CENTS, int $taxFree = self::TAX_FREE_CENTS): ?array
     {
-        foreach ([self::CONTRIBUTION_FREE_CENTS, self::TAX_FREE_CENTS] as $limit) {
+        foreach ([$contributionFree, $taxFree] as $limit) {
             if ($cumulativeCents <= $limit) {
                 return ['limit' => $limit, 'left' => $limit - $cumulativeCents];
             }
@@ -139,13 +140,13 @@ final class SportWorkRules
      *
      * @throws InvalidArgumentException
      */
-    public static function communicationDue(string $startYmd): string
+    public static function communicationDue(string $startYmd, int $dueDay = 30): string
     {
         if (! Expiry::isDate($startYmd)) {
             throw new InvalidArgumentException('La data di inizio non è valida.');
         }
         $first = (new DateTimeImmutable($startYmd))->modify('first day of next month');
-        $day = min(30, (int) $first->format('t'));
+        $day = min($dueDay, (int) $first->format('t'));
 
         return $first->format('Y-m-').str_pad((string) $day, 2, '0', STR_PAD_LEFT);
     }

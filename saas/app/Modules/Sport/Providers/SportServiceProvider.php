@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sport\Providers;
 
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\FiscalRuleSet;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeleted;
@@ -12,6 +13,7 @@ use App\Modules\Sport\Console\SportRemindersCommand;
 use App\Modules\Sport\Export\SportDataExport;
 use App\Modules\Sport\Home\SportHome;
 use App\Modules\Sport\Menu\SportMenu;
+use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
 use App\Modules\Sport\Services\WorkService;
@@ -30,6 +32,8 @@ final class SportServiceProvider extends ServiceProvider
         $this->app->tag([SportMenu::class], MenuSection::TAG);
         $this->app->tag([SportHome::class], HomeWidget::TAG);
         $this->app->tag([SportDataExport::class], DataExport::TAG);
+        // Soglie, ritenuta e termini del lavoro sportivo: l'ente li può cambiare (regole fiscali).
+        $this->app->tag([SportFiscalRules::class], FiscalRuleSet::TAG);
     }
 
     public function boot(): void
