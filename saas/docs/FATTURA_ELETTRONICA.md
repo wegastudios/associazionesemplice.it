@@ -92,5 +92,10 @@ parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'
 
 ## Da fare ancora
 
-PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
-piattaforma per le passive).
+Contratto v3 con il portale (e il codice destinatario della piattaforma per le
+passive).
+
+Fatto: il PDF di cortesia (dal dettaglio della fattura emessa; il documento
+valido ai fini fiscali resta l'XML). Il regime fiscale è scelto dall'ente: l'ultimo
+usato su una fattura (`fatturazione.regime`) è quello di partenza della successiva,
+sempre modificabile sulla singola fattura.
