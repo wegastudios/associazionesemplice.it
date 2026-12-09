@@ -2,7 +2,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
 import FlashMessages from '../components/ui/FlashMessages.vue';
-import { CalendarDays, IdCard, MapPin, Receipt, UserRound, Wallet } from '../components/ui/icons.js';
+import { CalendarDays, IdCard, MapPin, Receipt, UserRound, Vote, Wallet } from '../components/ui/icons.js';
 
 const page = usePage();
 const member = computed(() => page.props.member);
@@ -14,6 +14,8 @@ const sections = computed(() => [
     { href: '/area/quote', label: 'Quote', icon: Receipt, match: ['/area/quote', '/area/paga', '/area/pagamenti'] },
     // Rimborsi spese: solo per la scheda di un volontario (e con la funzione accesa).
     ...(member.value?.refunds ? [{ href: '/area/rimborsi', label: 'Rimborsi', icon: Wallet, match: ['/area/rimborsi'] }] : []),
+    // Vita associativa: assemblee, votazioni, convenzioni, documenti (solo con l'add-on acceso).
+    ...(member.value?.life ? [{ href: '/area/vita', label: 'Vita', icon: Vote, match: ['/area/vita'] }] : []),
     { href: '/area/profilo', label: 'Profilo', icon: UserRound, match: ['/area/profilo'] },
 ]);
 const path = computed(() => page.url.split('?')[0]);
