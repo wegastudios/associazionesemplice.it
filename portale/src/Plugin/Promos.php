@@ -81,6 +81,32 @@ final class Promos {
 		return true;
 	}
 
+	/** Frase per il cliente quando `check()` dice di no: dice il motivo, senza svelare altro del codice. */
+	public static function reasonMessage( Db $db, array $ck ): string {
+		$code = (string) $ck['code'];
+		$p    = self::get( $db, $code );
+		$d    = function ( string $ymd ): string {
+			return date( 'd/m/Y', (int) strtotime( $ymd ) );
+		};
+		switch ( (string) $ck['reason'] ) {
+			case 'unknown_code':
+				return 'Il codice «' . $code . '» non esiste: controlla di averlo scritto bene.';
+			case 'inactive':
+				return 'Il codice «' . $code . '» non è attivo al momento.';
+			case 'exhausted':
+				return 'Il codice «' . $code . '» è già stato usato il numero massimo di volte.';
+			case 'out_of_dates':
+				if ( $p && '' !== (string) $p['starts_on'] && $d( (string) $p['starts_on'] ) && strtotime( (string) $p['starts_on'] ) > time() ) {
+					return 'Il codice «' . $code . '» vale dal ' . $d( (string) $p['starts_on'] ) . '.';
+				}
+				return 'Il codice «' . $code . '» è scaduto' . ( $p ? ' il ' . $d( (string) $p['ends_on'] ) : '' ) . '.';
+			case 'promo_better':
+				return 'La promozione in corso è già più conveniente del codice «' . $code . '»: il codice vale quando la promozione finisce.';
+			default:
+				return 'Il codice «' . $code . '» non vale per questo piano.';
+		}
+	}
+
 	public static function get( Db $db, string $code ): ?array {
 		return $db->one( 'SELECT * FROM plugin_promos WHERE code = ?', array( strtoupper( trim( $code ) ) ) );
 	}
