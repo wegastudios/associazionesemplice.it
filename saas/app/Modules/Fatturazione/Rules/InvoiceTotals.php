@@ -68,8 +68,8 @@ final class InvoiceTotals
     }
 
     /** Il bollo è dovuto quando le righe senza IVA superano 77,47 €. */
-    public static function stampRequired(Invoice $invoice): bool
+    public static function stampRequired(Invoice $invoice, ?InvoiceLimits $limits = null): bool
     {
-        return self::stampBase($invoice) > self::STAMP_THRESHOLD_CENTS;
+        return self::stampBase($invoice) > ($limits->stampThreshold ?? self::STAMP_THRESHOLD_CENTS);
     }
 }

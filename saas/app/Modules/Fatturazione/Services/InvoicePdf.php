@@ -7,6 +7,7 @@ namespace App\Modules\Fatturazione\Services;
 use App\Modules\Documenti\Contracts\Pdf;
 use App\Modules\Fatturazione\Data\Invoice;
 use App\Modules\Fatturazione\Data\Party;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 
 /**
@@ -15,7 +16,7 @@ use App\Modules\Fatturazione\Rules\InvoiceTotals;
  */
 final class InvoicePdf
 {
-    public function render(Invoice $invoice): string
+    public function render(Invoice $invoice, ?InvoiceLimits $limits = null): string
     {
         $pdf = new Pdf;
         $w = $pdf->width;
@@ -88,7 +89,7 @@ final class InvoicePdf
         }
         if ($invoice->stampDuty) {
             $pdf->text(335, $y, 'Bollo assolto in modo virtuale', 9, false, 'R');
-            $pdf->text($w - 54, $y, self::euro(InvoiceTotals::STAMP_CENTS), 9, false, 'R');
+            $pdf->text($w - 54, $y, self::euro($limits->stampAmount ?? InvoiceTotals::STAMP_CENTS), 9, false, 'R');
             $y += 12;
         }
         $y += 6;

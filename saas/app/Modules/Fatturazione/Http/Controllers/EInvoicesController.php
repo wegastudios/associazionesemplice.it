@@ -19,6 +19,7 @@ use App\Modules\Fatturazione\Data\Payment;
 use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Models\EInvoiceEvent;
 use App\Modules\Fatturazione\Rules\Amounts;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
 use App\Modules\Fatturazione\Rules\InvoiceRules;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Services\EInvoiceService;
@@ -66,8 +67,8 @@ final readonly class EInvoicesController
         return Inertia::render('Fatturazione/Nuova', [
             'today' => now('Europe/Rome')->toDateString(),
             'regimes' => InvoiceRules::REGIMES,
-            'defaultRegime' => $this->seller->regime(),
-            'natures' => InvoiceRules::NATURES,
+            'defaultRegime' => $this->seller->regime(now('Europe/Rome')->toDateString()),
+            'natures' => InvoiceLimits::forDate(now('Europe/Rome')->toDateString())->natures,
             'paymentModes' => ['MP05' => 'Bonifico', 'MP08' => 'Carta di pagamento', 'MP01' => 'Contanti', 'MP02' => 'Assegno', 'MP12' => 'RIBA', 'MP19' => 'Addebito diretto SEPA'],
             'issued' => $related->map(fn (EInvoice $i): array => ['id' => $i->id, 'label' => ($i->number ?? '').' · '.$i->issue_date])->values()->all(),
             'seller' => ['name' => $this->seller->party()->name, 'vat' => $this->seller->party()->vatId],
@@ -161,10 +162,9 @@ final readonly class EInvoicesController
         // Il bollo da 2 € scatta da solo quando le righe senza IVA superano 77,47 €.
         $invoice = new Invoice(
             $draft->type, $draft->number, $draft->date, $draft->seller, $draft->sellerRegime, $draft->buyer, $draft->recipientCode,
-            $draft->recipientPec, $draft->lines, InvoiceTotals::stampRequired($draft), $draft->payment, $draft->notes, $draft->relatedNumber, $draft->relatedDate,
+            $draft->recipientPec, $draft->lines, InvoiceTotals::stampRequired($draft, InvoiceLimits::forDate($draft->date)), $draft->payment, $draft->notes, $draft->relatedNumber, $draft->relatedDate,
         );
 
-        $this->seller->rememberRegime($invoice->sellerRegime);
         $userId = $request->user()?->getAuthIdentifier();
         $row = $this->service->createDraft($invoice, $relatedId, is_string($userId) ? $userId : null);
 
@@ -175,7 +175,8 @@ final readonly class EInvoicesController
     {
         $row = EInvoice::query()->findOrFail($invoice);
         // La bozza non ha ancora il numero: si controlla con uno provvisorio, il vero si assegna all'emissione.
-        $problems = $row->status === 'draft' ? InvoiceRules::validate(InvoiceCodec::fromArray(array_merge($row->invoice, ['number' => '0/'.$row->year]))) : [];
+        $shown = InvoiceCodec::fromArray(array_merge($row->invoice, ['number' => '0/'.$row->year]));
+        $problems = $row->status === 'draft' ? InvoiceRules::validate($shown, InvoiceLimits::forDate($shown->date)) : [];
 
         return Inertia::render('Fatturazione/Dettaglio', [
             'invoice' => $this->row($row) + [
@@ -278,7 +279,9 @@ final readonly class EInvoicesController
     {
         $row = EInvoice::query()->whereNotNull('seq')->findOrFail($invoice);
 
-        return response((new InvoicePdf)->render(InvoiceCodec::fromArray($row->invoice)), 200, [
+        $pdfInvoice = InvoiceCodec::fromArray($row->invoice);
+
+        return response((new InvoicePdf)->render($pdfInvoice, InvoiceLimits::forDate($pdfInvoice->date)), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row->number ?? 'fattura')).'-copia-di-cortesia.pdf"',
         ]);
