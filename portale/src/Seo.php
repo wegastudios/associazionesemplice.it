@@ -41,6 +41,22 @@ final class Seo {
 		return self::base() . ( '/' === $path ? '/' : $path );
 	}
 
+	/**
+	 * Vero se la pagina richiesta non va nell'indice: sito chiuso ai motori, oppure pagina fuori dall'elenco pubblico
+	 * (accesso, account, demo, gestionale spento...). robots.txt, sitemap e llms.txt restano leggibili dai motori.
+	 */
+	public static function noindexNow(): bool {
+		if ( ! Config::get( 'indexable', false ) ) {
+			return true;
+		}
+		$path = (string) parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '/' ), PHP_URL_PATH );
+		$path = '/' === $path ? '/' : rtrim( $path, '/' );
+		if ( in_array( $path, array( '/robots.txt', '/sitemap.xml', '/llms.txt' ), true ) ) {
+			return false;
+		}
+		return ! self::indexablePath( '' === $path ? '/' : $path );
+	}
+
 	public static function sitemap(): string {
 		$xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
 		foreach ( self::pages() as $p ) {
