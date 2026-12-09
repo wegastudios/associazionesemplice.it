@@ -48,6 +48,9 @@ enum Feature: string
     // Orari e turni di corsi ed eventi (piano del 4/12/2026, come il plugin 1.4.0): orario settimanale dei corsi, cambio orario da
     // una data, eventi e corsi a turni. Nella base, spento finché non è completo; prima solo all'associazione di prova.
     case Shifts = 'shifts';
+    // Regole fiscali impostabili dall'ente (titolare 9/12/2026, «le leggi cambiano»): soglie, percentuali, termini e regimi con
+    // il valore di legge di partenza e «valido dal»; le cambiano titolare, amministratore e commercialista. Nella base.
+    case FiscalRules = 'fiscal_rules';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -90,6 +93,7 @@ enum Feature: string
             self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
             self::IncomeAccrual => 'Entrate per competenza: quote, prenotazioni e fatture',
             self::Shifts => 'Orari e turni di corsi ed eventi',
+            self::FiscalRules => 'Regole fiscali impostabili dall\'associazione',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',

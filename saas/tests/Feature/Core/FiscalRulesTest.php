@@ -6,6 +6,7 @@ use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\FiscalRuleSet;
 use App\Modules\Core\Org\DefaultFiscalRules;
+use App\Modules\Core\Org\OrgFiscalRules;
 
 // Regole fiscali impostabili (principio del titolare 9/12/2026): per ora i valori di legge dei moduli.
 
@@ -57,6 +58,6 @@ it('rifiuta valori di partenza fuori tipo o fuori limiti', function (): void {
 });
 
 it('il servizio è registrato e nessun modulo dichiara una chiave due volte', function (): void {
-    expect(app(FiscalRules::class))->toBeInstanceOf(DefaultFiscalRules::class)
+    expect(app(FiscalRules::class))->toBeInstanceOf(OrgFiscalRules::class)
         ->and(app(FiscalRules::class)->all())->toBeArray();
 });

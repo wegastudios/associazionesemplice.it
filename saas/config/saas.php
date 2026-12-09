@@ -236,6 +236,11 @@ return [
     ],
 
     // Orari e turni di corsi ed eventi (piano del 4/12/2026): spento, prima solo all'associazione di prova.
+    // Regole fiscali impostabili dall'ente (titolare 9/12/2026): spente, valgono i valori di legge di partenza.
+    'fiscal_rules' => [
+        'enabled' => filter_var(env('SAAS_FISCAL_RULES', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'shifts' => [
         'enabled' => filter_var(env('SAAS_SHIFTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
