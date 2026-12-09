@@ -53,6 +53,7 @@ final readonly class AssemblyService
         private MinuteService $minutes,
         private People $people,
         private OrgContacts $contacts,
+        private AreaLink $area,
     ) {}
 
     // ---------- Registro ----------
@@ -502,7 +503,10 @@ final readonly class AssemblyService
         }
         $lines[] = "Ordine del giorno:\n\n".MailText::plain((string) $a->agenda);
         $secretary = $this->contacts->email();
-        if ($secretary !== null) {
+        $area = $this->area->url('vita');
+        if ($area !== null) {
+            $lines[] = 'Se non puoi partecipare puoi delegare un altro socio direttamente dall\'area soci: '.$area.($secretary !== null ? ' (oppure scrivi alla segreteria, '.$secretary.')' : '');
+        } elseif ($secretary !== null) {
             $lines[] = 'Se non puoi partecipare puoi delegare un altro socio: scrivi alla segreteria, '.$secretary;
         }
 
