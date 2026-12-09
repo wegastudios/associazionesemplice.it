@@ -17,7 +17,7 @@ final readonly class FatturazioneMenu implements MenuSection
         return [
             new MenuLink('Fatture', '/gestionale/fatture', 'Fatture elettroniche', 'Receipt', Ability::ViewAccounting, Feature::EInvoice),
             new MenuLink('Fatture', '/gestionale/fatture-ricevute', 'Fatture ricevute', 'Receipt', Ability::ViewAccounting, Feature::EInvoice),
-            new MenuLink('Fatture', '/gestionale/fatture-archivio', 'Archivio di legge', 'Receipt', Ability::ViewAccounting, Feature::EInvoiceArchive),
+            new MenuLink('Fatture', '/gestionale/fatture-archivio', 'Archivio documenti', 'Receipt', Ability::ViewAccounting, Feature::EInvoiceArchive),
         ];
     }
 }

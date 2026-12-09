@@ -9,7 +9,7 @@ use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Archivio di legge: le fatture in sola lettura anche con la fattura elettronica spenta (senza il pacchetto einvoice). Dati inventati.
+// Archivio documenti: le fatture in sola lettura anche con la fattura elettronica spenta (senza il pacchetto einvoice). Dati inventati.
 beforeEach(function (): void {
     config(['saas.einvoice.enabled' => true, 'saas.einvoice_archive.enabled' => true]);
     $this->alfa = $this->createOrg('Polisportiva Alfa');
