@@ -18,7 +18,7 @@ final class ReservedPaths
     /** Il vincolo dell'etichetta del sito: mai quella dell'applicazione o del portale. */
     public static function sitePattern(): string
     {
-        return '(?!(?:'.implode('|', array_map(static fn (string $l): string => preg_quote($l, '/'), self::reservedLabels())).')$)[a-z0-9-]{3,63}';
+        return '(?!(?:'.implode('|', array_map(static fn (string $l): string => preg_quote($l, '/'), self::reservedLabels())).')(?![a-z0-9-]))[a-z0-9-]{3,63}';
     }
 
     /**
