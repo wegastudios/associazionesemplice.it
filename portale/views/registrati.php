@@ -20,7 +20,7 @@ parse_str( (string) parse_url( $next, PHP_URL_QUERY ), $nq );
 			<p class="hint">Almeno <?php echo (int) Portale\Settings::limit( 'password_min' ); ?> caratteri.</p>
 			<h2 style="margin-top:24px">Dati per la fattura</h2>
 			<?php include __DIR__ . '/_billing_fields.php'; ?>
-			<label class="check"><input type="checkbox" name="accept" value="1" required<?php echo ! empty( $old['accept'] ) ? ' checked' : ''; ?>> Ho letto l'<a href="/privacy" target="_blank" rel="noopener">informativa sulla privacy</a> e i <a href="/termini" target="_blank" rel="noopener">termini di utilizzo</a>.</label>
+			<label class="check"><input type="checkbox" name="accept" value="1" required<?php echo ! empty( $old['accept'] ) ? ' checked' : ''; ?>><span>Ho letto l'<a href="/privacy" target="_blank" rel="noopener">informativa sulla privacy</a> e i <a href="/termini" target="_blank" rel="noopener">termini di utilizzo</a>.</span></label>
 			<button class="btn big block" type="submit"><?php echo '' !== $next ? 'Continua al pagamento' : 'Crea l\'account'; ?></button>
 		</form>
 		<p class="hint" style="margin-top:16px">Hai già un account? <a href="/accedi">Accedi</a>.</p>
