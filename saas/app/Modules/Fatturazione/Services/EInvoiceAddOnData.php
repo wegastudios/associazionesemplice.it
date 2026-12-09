@@ -18,7 +18,9 @@ use Illuminate\Database\DatabaseManager;
  * I dati della fattura elettronica per quando il pacchetto viene tolto (decisione di Luca, 4/12/2026: gli adempimenti legali
  * sono dell'associazione; l'esportazione completa resta sempre disponibile e gli avvisi la indicano).
  * Dopo 12 mesi: le bozze si cancellano sempre; fatture emesse, ricevute, passaggi e ricevute dello SDI si cancellano, tranne
- * con l'Archivio di legge: lì si cancella solo ciò che ha più di 10 anni (data della fattura). La prima nota non si tocca mai.
+ * se l'ente ha ANCORA l'Archivio di legge (rinnovato): lì si cancella solo ciò che ha più di 10 anni (data della fattura).
+ * Archivio non rinnovato = si cancella tutto dopo 12 mesi come gli altri add-on (decisione di Luca del 9/12/2026: la
+ * conservazione di legge è dell'ente). La prima nota non si tocca mai.
  * Le impronte del registro restano (solo codici, nessun contenuto).
  */
 final readonly class EInvoiceAddOnData implements AddOnData

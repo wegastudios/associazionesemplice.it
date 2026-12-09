@@ -1200,6 +1200,30 @@ case "$ACTION" in
     echo "$v: $(onoff "$(get "$v")")"
     echo "$ACTION: eseguita."
     ;;
+  ritiro-dati-stato|demo-ritiro-dati-stato)
+    # Sola lettura, prima di accendere SAAS_ADDON_PURGE: add-on tolti, avvisati, cancellati e da cancellare (tolti da più di
+    # 12 mesi e non ancora cancellati). Solo conteggi, mai associazioni.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    echo "SAAS_ADDON_PURGE: $(onoff "$(get SAAS_ADDON_PURGE)")"
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='$t = DB::connection("pgsql")->table("core.addon_retirements"); echo "add-on tolti: ", (clone $t)->count(), "; avvisati a 30 giorni: ", (clone $t)->whereNotNull("notified_30")->count(), "; avvisati a 7 giorni: ", (clone $t)->whereNotNull("notified_7")->count(), "; cancellati: ", (clone $t)->whereNotNull("purged_at")->count(), "; da cancellare ora (tolti da più di 12 mesi): ", (clone $t)->whereNull("purged_at")->where("stopped_on", "<=", now()->subMonths(12)->toDateString())->count(), "; avviso nei prossimi 30 giorni: ", (clone $t)->whereNull("purged_at")->where("stopped_on", "<=", now()->subMonths(12)->addDays(30)->toDateString())->count(), PHP_EOL;' 2>&1 | tail -3) || true
+    ;;
+  accendi-ritiro-dati|spegni-ritiro-dati|demo-accendi-ritiro-dati|demo-spegni-ritiro-dati)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit: «accendi tutto ora e comunque e anche archivio, se non
+    # rinnovato, si cancella dopo 12 mesi»): saas:addons:retire avvisa a 30 e 7 giorni e cancella i dati degli add-on tolti
+    # da più di 12 mesi. La prima nota non si tocca mai.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var SAAS_ADDON_PURGE true ;; *) set_var SAAS_ADDON_PURGE false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    echo "SAAS_ADDON_PURGE: $(onoff "$(get SAAS_ADDON_PURGE)")"
+    echo "$ACTION: eseguita."
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
