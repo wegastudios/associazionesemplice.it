@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ReverseChargeYearClose;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
 use App\Modules\Contabilita\Fiscal\VatRegisters;
 use App\Modules\Contabilita\Models\Account;
@@ -15,6 +16,7 @@ use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Org\OrgFeatures;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Registri e liquidazione IVA (add-on Fiscale). Dati inventati.
@@ -201,5 +203,20 @@ it('le pagine: spente 404; accese mostrano liquidazioni e registri, chiudono e s
 it('senza partita IVA la pagina lo dice e la Bacheca tace', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         expect(app(VatRegisters::class)->hasVat())->toBeFalse()->and(app(VatRegisters::class)->alerts())->toBe([]);
+    });
+});
+
+it('alla chiusura dell\'anno ricorda di registrare a mano l\'IVA del reverse charge, senza bloccare (D3)', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $close = app(ReverseChargeYearClose::class);
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toBe([]);
+        vatLedger();
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toHaveCount(1)
+            ->and($close->notes(2027, '2027-01-01', '2027-12-31')[0])->toContain('c\'è 1 spesa in reverse charge')
+            ->and($close->notes(2026, '2026-01-01', '2026-12-31'))->toBe([])
+            ->and($close->blockers(2027))->toBe([]);
+        config(['saas.vat_registers.enabled' => false]);
+        app(OrgFeatures::class)->flush();
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toBe([]);
     });
 });
