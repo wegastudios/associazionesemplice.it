@@ -26,7 +26,7 @@ final class InvoiceRules
     public const PAYMENT_MODES = ['MP01', 'MP02', 'MP03', 'MP04', 'MP05', 'MP06', 'MP07', 'MP08', 'MP09', 'MP10', 'MP11', 'MP12', 'MP13', 'MP14', 'MP15', 'MP16', 'MP17', 'MP18', 'MP19', 'MP20', 'MP21', 'MP22', 'MP23'];
 
     /** @return list<string> */
-    public static function validate(Invoice $inv): array
+    public static function validate(Invoice $inv, ?InvoiceLimits $limits = null): array
     {
         $e = [];
         if (! isset(self::TYPES[$inv->type])) {
@@ -48,8 +48,8 @@ final class InvoiceRules
             self::seller($inv),
             self::buyer($inv->buyer),
             self::recipient($inv),
-            self::lines($inv),
-            self::stampAndPayment($inv),
+            self::lines($inv, $limits),
+            self::stampAndPayment($inv, $limits),
         );
     }
 
@@ -161,7 +161,7 @@ final class InvoiceRules
     }
 
     /** @return list<string> */
-    private static function lines(Invoice $inv): array
+    private static function lines(Invoice $inv, ?InvoiceLimits $limits): array
     {
         if ($inv->lines === []) {
             return ['La fattura deve avere almeno una riga.'];
@@ -186,7 +186,7 @@ final class InvoiceRules
             } elseif ($l->vatRate > 0 && $l->nature !== null) {
                 $e[] = $n.'con aliquota maggiore di zero la natura non va indicata.';
             }
-            if ($l->nature !== null && ! in_array($l->nature, self::NATURES, true)) {
+            if ($l->nature !== null && ! in_array($l->nature, $limits->natures ?? self::NATURES, true)) {
                 $e[] = $n.'la natura «'.$l->nature.'» non è valida (le generiche N2, N3 e N6 non si usano più).';
             }
             if ($l->legalReference !== null && strlen(Italian::latin($l->legalReference)) > 100) {
@@ -214,15 +214,16 @@ final class InvoiceRules
     }
 
     /** @return list<string> */
-    private static function stampAndPayment(Invoice $inv): array
+    private static function stampAndPayment(Invoice $inv, ?InvoiceLimits $limits): array
     {
         $e = [];
-        $required = InvoiceTotals::stampRequired($inv);
+        $required = InvoiceTotals::stampRequired($inv, $limits);
+        $threshold = InvoiceLimits::euro($limits->stampThreshold ?? InvoiceTotals::STAMP_THRESHOLD_CENTS);
         if ($required && ! $inv->stampDuty) {
-            $e[] = 'Le righe senza IVA superano 77,47 €: la marca da bollo da 2 € è dovuta.';
+            $e[] = 'Le righe senza IVA superano '.$threshold.' €: la marca da bollo da '.InvoiceLimits::euro($limits->stampAmount ?? InvoiceTotals::STAMP_CENTS).' € è dovuta.';
         }
         if (! $required && $inv->stampDuty) {
-            $e[] = 'Il bollo è indicato ma le righe senza IVA non superano 77,47 €.';
+            $e[] = 'Il bollo è indicato ma le righe senza IVA non superano '.$threshold.' €.';
         }
         $p = $inv->payment;
         if ($p !== null) {

@@ -6,6 +6,7 @@ namespace App\Modules\Fatturazione\Providers;
 
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\FiscalRuleSet;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Fatturazione\Console\DigestCommand;
 use App\Modules\Fatturazione\Console\FetchInboxCommand;
@@ -14,6 +15,7 @@ use App\Modules\Fatturazione\Contracts\EInvoiceUsage;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
 use App\Modules\Fatturazione\Export\EInvoiceDataExport;
 use App\Modules\Fatturazione\Menu\FatturazioneMenu;
+use App\Modules\Fatturazione\Rules\InvoiceFiscalRules;
 use App\Modules\Fatturazione\Sdi\FakeSdiBridge;
 use App\Modules\Fatturazione\Sdi\PortalSdiBridge;
 use App\Modules\Fatturazione\Services\EInvoiceAddOnData;
@@ -40,6 +42,7 @@ final class FatturazioneServiceProvider extends ServiceProvider
         $this->app->tag([FatturazioneMenu::class], MenuSection::TAG);
         $this->app->tag([EInvoiceDataExport::class], DataExport::TAG);
         $this->app->tag([EInvoiceAddOnData::class], AddOnData::TAG);
+        $this->app->tag([InvoiceFiscalRules::class], FiscalRuleSet::TAG);
     }
 
     public function boot(): void
