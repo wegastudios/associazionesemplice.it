@@ -158,11 +158,11 @@ it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le r
     expect(array_keys($files))->toEqualCanonicalizing([
         'fatture-elettroniche/elenco-emesse.csv', 'fatture-elettroniche/ricevute-sdi.csv', 'fatture-elettroniche/emesse/IT12345678903_00001.xml',
         'fatture-elettroniche/elenco-ricevute.csv', 'fatture-elettroniche/ricevute/IT01234567897_IIIII.xml',
-        'fatture-elettroniche/indice-conservazione.csv',
+        'fatture-elettroniche/indice-impronte.csv',
     ])->and($files['fatture-elettroniche/emesse/IT12345678903_00001.xml'])->toBe('<x/>')
         ->and($files['fatture-elettroniche/elenco-emesse.csv'])->toContain('1/2027')->toContain('Ditta Rossi S.r.l.')
         ->and($files['fatture-elettroniche/ricevute-sdi.csv'])->toContain('accepted')
-        ->and($files['fatture-elettroniche/indice-conservazione.csv'])->toContain(hash('sha256', '<x/>'))->toContain('Non ancora registrata');
+        ->and($files['fatture-elettroniche/indice-impronte.csv'])->toContain(hash('sha256', '<x/>'))->toContain('Non ancora registrata');
 
     // Chi non vede la contabilità non riceve nulla; un'associazione senza fatture non ha file.
     expect($this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Custom, null, 'Solo anagrafica', []))))->toBe([]);

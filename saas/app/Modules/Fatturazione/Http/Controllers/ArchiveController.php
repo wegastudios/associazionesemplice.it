@@ -12,7 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Archivio di legge: le fatture emesse e ricevute in sola lettura, con il file XML di ciascuna, anche con la fattura elettronica
+ * Archivio documenti: le fatture emesse e ricevute in sola lettura, con il file XML di ciascuna, anche con la fattura elettronica
  * spenta. Non si crea, non si invia e non si cambia niente da qui; l'esportazione completa è la pagina di sempre.
  */
 final readonly class ArchiveController
