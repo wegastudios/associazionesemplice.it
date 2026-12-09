@@ -3,7 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ invoice: Object, problems: Array, events: Array, quota: Object, canEdit: Boolean, ledger: Object });
+const props = defineProps({ invoice: Object, problems: Array, events: Array, quota: Object, canEdit: Boolean, ledger: Object, simulated: Boolean });
 
 const errors = computed(() => usePage().props.errors ?? {});
 const statusLabel = {
@@ -47,6 +47,9 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
         <h1 class="mb-1 mt-2 text-2xl font-bold">{{ typeLabel[invoice.type] }} {{ invoice.number ?? '(bozza)' }}</h1>
         <p class="mb-4 text-sm text-muted">Del {{ invoice.issue_date }} · {{ statusLabel[invoice.status] }}</p>
 
+        <p v-if="simulated" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+            Simulazione: per ora le fatture non vengono inviate davvero allo SDI né all’Agenzia delle Entrate. Il file XML che scarichi è quello vero, ma non è stato trasmesso a nessuno.
+        </p>
         <p v-if="errors.invoice" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.invoice }}</p>
         <p v-if="invoice.last_error" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm text-warn-ink">Ultimo messaggio: {{ invoice.last_error }}</p>
         <div v-if="problems.length" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm text-warn-ink">

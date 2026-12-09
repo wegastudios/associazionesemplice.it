@@ -57,6 +57,7 @@ final readonly class EInvoicesController
             'quota' => $this->quota->snapshot($year),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
             'hasArchive' => $this->addOns->enabled(Feature::EInvoiceArchive),
+            'simulated' => config('saas.einvoice_bridge', 'fake') !== 'portal',
         ]);
     }
 
@@ -186,6 +187,7 @@ final readonly class EInvoicesController
                 'file_name' => $row->file_name,
             ],
             'problems' => $problems,
+            'simulated' => config('saas.einvoice_bridge', 'fake') !== 'portal',
             'events' => EInvoiceEvent::query()->where('einvoice_id', $row->id)->orderBy('created_at')->get()
                 ->map(fn (EInvoiceEvent $e): array => ['kind' => $e->kind, 'detail' => $e->detail, 'at' => $e->created_at->toIso8601String()])->values()->all(),
             'quota' => $this->quota->snapshot((int) now('Europe/Rome')->format('Y')),

@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps({ invoices: Array, quota: Object, canEdit: Boolean, hasArchive: Boolean });
+defineProps({ invoices: Array, quota: Object, canEdit: Boolean, hasArchive: Boolean, simulated: Boolean });
 
 const statusLabel = {
     draft: 'Bozza',
@@ -43,6 +43,10 @@ const euro = (v) => `${String(v).replace('.', ',')} €`;
             Fatture ancora inviabili: <strong>{{ quota.remaining }}</strong>
             <span class="text-muted">({{ quota.included_left }} comprese quest’anno, {{ quota.topup_left }} da ricariche valide 12 mesi)</span>.
             <span v-if="quota.remaining < 1" class="font-semibold text-danger"> Per inviarne altre acquista una ricarica.</span>
+        </p>
+
+        <p v-if="simulated" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+            Simulazione: per ora le fatture non vengono inviate davvero allo SDI né all’Agenzia delle Entrate.
         </p>
 
         <p v-if="!hasArchive" class="card mb-4 p-3 text-sm">
