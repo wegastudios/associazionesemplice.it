@@ -1152,6 +1152,38 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  accendi-cancellazione-documenti|demo-accendi-cancellazione-documenti|spegni-cancellazione-documenti|demo-spegni-cancellazione-documenti)
+    # Sì scritto del titolare in chat del 9/12/2026 («Sì, accendila»), dopo le prove a vuoto mandate ad Audit: accende
+    # SAAS_ADDON_PURGE, cioè avvisi e cancellazione dei documenti a fine conservazione (saas:documents:expire) e dei dati
+    # degli add-on tolti da 12 mesi (saas:addons:retire). Prima la demo, poi la produzione. spegni-* la rimette spenta.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var SAAS_ADDON_PURGE true ;; *) set_var SAAS_ADDON_PURGE false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: eseguita."
+    ;;
+  documenti-prova|demo-documenti-prova)
+    # Sola lettura (piano «conservazione documenti», decisioni del titolare del 9/12/2026): prova a vuoto della scadenza
+    # dei file dei documenti, anche a interruttore spento. Una riga per ente (id e numeri) solo nel file 600; nel log
+    # pubblico solo le righe RIEPILOGO con i totali.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile documenti-prova)"
+    rc=0
+    "$PHP" artisan saas:documents:expire --dry-run > "$F" 2>&1 || rc=$?
+    prune_files documenti-prova
+    grep -E '^RIEPILOGO' "$F" | cut -c1-240 || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
   accendi-regole-fiscali|demo-accendi-regole-fiscali|spegni-regole-fiscali|demo-spegni-regole-fiscali|accendi-relazione-missione|demo-accendi-relazione-missione|spegni-relazione-missione|demo-spegni-relazione-missione)
     # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit): prima le Regole fiscali (senza scelte salvate valgono
     # i valori di legge), poi la Relazione di missione (Mod. C, visibile solo con la partita doppia). Regole DA FAR
@@ -1329,6 +1361,30 @@ case "$ACTION" in
     (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione five_per_mille $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
     echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
     echo "$ACTION: eseguita."
+    ;;
+  sito-prova-stato)
+    # Solo produzione, sola lettura (richiesta della sessione Sito, 9/12/2026): perché il sito pilota «prova-pilota»
+    # risponde 404. Nome fisso. Nel log pubblico solo sì/no; nessun id, nessun nome; le righe del log degli errori su file.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    "$PHP" artisan tinker --execute='
+      $yn = fn (bool $b): string => $b ? "sì" : "no";
+      $c = DB::connection("pgsql");
+      $p = $c->table("core.published_sites")->where("subdomain", "prova-pilota")->first(["site_id", "org_id", "published_at"]);
+      echo "1 riga in core.published_sites: ".$yn($p !== null).($p !== null && $p->published_at !== null ? " (pubblicato il ".substr((string) $p->published_at, 0, 16).")" : ""), PHP_EOL;
+      if ($p === null) { return; }
+      $o = $c->table("core.orgs")->where("id", $p->org_id)->first(["status", "deleted_at"]);
+      echo "2 ente attivo e non cancellato: ".$yn($o !== null && $o->status === "active" && $o->deleted_at === null), PHP_EOL;
+      $on = app(App\Modules\Core\Contracts\AddOns::class)->enabled(App\Modules\Core\Contracts\Feature::Site, $p->org_id);
+      $pk = app(App\Modules\Portale\Contracts\Entitlements::class)->for($p->org_id)->has(App\Modules\Portale\Contracts\Package::Site);
+      echo "3a interruttore Sito per l ente: ".$yn($on), PHP_EOL, "3b pacchetto Sito nei diritti: ".$yn($pk), PHP_EOL;
+      $s = app(App\Modules\Core\Contracts\OrgContext::class)->run($p->org_id, fn () => DB::connection(app(App\Modules\Core\Contracts\OrgContext::class)->require()->connection)->table("app.sites")->where("id", $p->site_id)->first(["status", "published_version_id"]));
+      echo "4 sito pubblicato con versione: ".$yn($s !== null && $s->status === "published" && $s->published_version_id !== null).($s !== null ? " (stato ".$s->status.")" : " (sito non trovato)"), PHP_EOL;
+    ' 2>&1 | grep -E "^[1-4]|Error|Exception" | cut -c1-200 || true
+    F="$(newfile sito-prova-stato)"
+    grep -hE "ERROR|CRITICAL" "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -iE "sit[oe]" | tail -20 | cut -c1-400 > "$F" || true
+    echo "errori del log che parlano di siti: $(wc -l < "$F") righe, salvate in $F"
+    prune_files sito-prova-stato
     ;;
   accendi-sito-prova|spegni-sito-prova)
     # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso

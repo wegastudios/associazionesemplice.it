@@ -42,6 +42,7 @@ final readonly class AssembliesController
             'people' => $this->service->eligiblePeople(),
             'presentIds' => $this->service->presentIds($assembly),
             'proxies' => $this->service->proxies($assembly),
+            'pendingProxies' => $this->service->pendingProxies($assembly),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
     }

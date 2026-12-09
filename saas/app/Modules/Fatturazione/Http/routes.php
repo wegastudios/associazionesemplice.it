@@ -36,7 +36,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice'])->
     });
 });
 
-// Add-on «einvoice_archive» (Archivio di legge): le fatture in sola lettura anche con la fattura elettronica spenta.
+// Add-on «einvoice_archive» (Archivio documenti): le fatture in sola lettura anche con la fattura elettronica spenta.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:einvoice_archive', 'can:accounting.view'])->prefix('gestionale')->group(static function (): void {
     Route::get('/fatture-archivio', [ArchiveController::class, 'index'])->name('fatture.archivio');
     Route::get('/fatture-archivio/emesse/{invoice}/xml', [ArchiveController::class, 'issuedXml'])->whereUuid('invoice')->name('fatture.archivio.emessa');

@@ -179,7 +179,7 @@ $catalog = [
         array_replace($package('member_app', 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet', 0), ['visible' => false]),
         array_replace($package('einvoice', "Fattura elettronica (50 fatture all'anno)", 700, ['yearly' => 50]), ['plans' => ['gestionale', 'piccola']]),
         // Archivio di legge (3/12/2026): richiede la Fattura elettronica; nascosto, prezzo e bundle da decidere (0 = da decidere).
-        array_replace($package('einvoice_archive', 'Archivio di legge: conservazione delle fatture per 10 anni', 0), ['visible' => false]),
+        array_replace($package('einvoice_archive', 'Archivio di legge: le fatture restano finché lo rinnovi', 0), ['visible' => false]),
         array_replace($package('communications', 'Email e SMS ai soci', 900), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         array_replace($package('advanced_accounting', 'Contabilità avanzata', 1900), ['visible' => false]),
         array_replace($package('association_life', 'Assemblee, verbali e votazioni', 700), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),

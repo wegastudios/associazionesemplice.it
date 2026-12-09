@@ -34,7 +34,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
 // restano delle loro rotte. I prefissi riservati non sono mai di un sito.
 $domain = config('saas.members_domain');
 Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it'))->middleware('throttle:240,1')
-    ->where(['site' => '[a-z0-9-]{3,63}', 'path' => ReservedPaths::routePattern()])
+    ->where(['site' => ReservedPaths::sitePattern(), 'path' => ReservedPaths::routePattern()])
     ->get('/{path?}', [PublicSiteController::class, 'show'])->name('site.public');
 
 // Segnalazione pubblica di un sito: sull'indirizzo dell'applicazione (i siti non hanno moduli), poche per indirizzo.

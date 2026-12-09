@@ -73,6 +73,11 @@ use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
+use App\Modules\Contabilita\Retention\FiscalYearDates;
+use App\Modules\Contabilita\Retention\LedgerAttachmentsRetention;
+use App\Modules\Contabilita\Retention\ReceiptFilesRetention;
+use App\Modules\Contabilita\Retention\VolunteerRefundsRetention;
+use App\Modules\Contabilita\Retention\YearArchivesRetention;
 use App\Modules\Contabilita\Setup\AccountsStep;
 use App\Modules\Contabilita\Setup\EntityStep;
 use App\Modules\Contabilita\Setup\FiscalYearStep;
@@ -82,8 +87,10 @@ use App\Modules\Contabilita\Watch\FundWatchYearClose;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
+use App\Modules\Core\Contracts\DocumentRetention;
 use App\Modules\Core\Contracts\FeatureData;
 use App\Modules\Core\Contracts\FiscalRuleSet;
+use App\Modules\Core\Contracts\FiscalYearCalendar;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgCreated;
@@ -122,6 +129,9 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->scoped(ArchivedReceipts::class);
         $this->app->scoped(OverdraftNotices::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);
+        // Documenti a fine conservazione (9/12/2026): gli anni fiscali per le scadenze e i file che scadono.
+        $this->app->bind(FiscalYearCalendar::class, FiscalYearDates::class);
+        $this->app->tag([LedgerAttachmentsRetention::class, VolunteerRefundsRetention::class, ReceiptFilesRetention::class, YearArchivesRetention::class], DocumentRetention::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }

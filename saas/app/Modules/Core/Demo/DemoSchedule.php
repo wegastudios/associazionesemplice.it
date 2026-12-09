@@ -43,6 +43,7 @@ final class DemoSchedule
         'saas:reminders:send' => 'promemoria ai soci: nessuna posta',
         'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
         'saas:activity-reminders:send' => 'promemoria «domani» di eventi e lezioni: nessuna posta',
+        'saas:life-notices:send' => 'avvisi della vita associativa (votazioni, prestiti scaduti): nessuna posta',
         'saas:credits:year-end' => 'moneta a fine anno sociale: avviso per email e scadenza; nessuna posta, e i dati si azzerano ogni notte',
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
         'saas:sport:reminders' => 'promemoria di scadenza di affiliazioni e tessere: nessuna posta',
@@ -62,6 +63,7 @@ final class DemoSchedule
         'saas:portal:verify-domains' => 'domini personalizzati: verifica verso l\'esterno',
         'saas:portal:refresh-lines' => 'abbonamenti v3 dal portale: nella demo non ce ne sono',
         'saas:addons:retire' => 'add-on tolti: la demo ha tutti i pacchetti e si azzera ogni notte',
+        'saas:documents:expire' => 'documenti a fine conservazione: la demo ha l\'Archivio documenti e si azzera ogni notte',
     ];
 
     public static function allowed(?string $command): bool

@@ -7,6 +7,7 @@ namespace App\Modules\VitaAssociativa\Http\Controllers;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\VitaAssociativa\Rules\ConventionRules;
 use App\Modules\VitaAssociativa\Services\ConventionService;
+use App\Modules\VitaAssociativa\Services\LifeNotices;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use InvalidArgumentException;
 /** Convenzioni per i soci: elenco, scadenze, categorie. */
 final readonly class ConventionsController
 {
-    public function __construct(private ConventionService $service) {}
+    public function __construct(private ConventionService $service, private LifeNotices $notices) {}
 
     public function index(Request $request): Response
     {
@@ -78,6 +79,16 @@ final readonly class ConventionsController
             $this->service->delete($convention);
 
             return back()->with('status', 'Convenzione tolta.');
+        });
+    }
+
+    /** Avvisa per email i soci a cui spetta, una volta sola. */
+    public function announce(string $convention): RedirectResponse
+    {
+        return self::attempt(function () use ($convention): RedirectResponse {
+            $n = $this->notices->announceConvention($convention);
+
+            return back()->with('status', $n > 0 ? "Avviso mandato a {$n} soci." : 'Nessun avviso partito: nessun socio con un indirizzo email valido, o già avvisati.');
         });
     }
 

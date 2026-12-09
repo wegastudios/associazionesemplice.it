@@ -16,6 +16,7 @@ use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\VitaAssociativa\Models\Assembly;
 use App\Modules\VitaAssociativa\Models\AssemblyAttendee;
 use App\Modules\VitaAssociativa\Models\AssemblyProxy;
+use App\Modules\VitaAssociativa\Models\AssemblyProxyRequest;
 use App\Modules\VitaAssociativa\Models\Minute;
 use App\Modules\VitaAssociativa\Rules\AssemblyRules;
 use App\Modules\VitaAssociativa\Rules\PollRules;
@@ -53,6 +54,7 @@ final readonly class AssemblyService
         private MinuteService $minutes,
         private People $people,
         private OrgContacts $contacts,
+        private AreaLink $area,
     ) {}
 
     // ---------- Registro ----------
@@ -308,7 +310,64 @@ final readonly class AssemblyService
                 throw new InvalidArgumentException($reason);
             }
             AssemblyProxy::query()->create(['assembly_id' => $id, 'delegator_id' => $delegator, 'delegate_id' => $delegate, 'created_by' => $userId]);
+            AssemblyProxyRequest::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->delete(); // la delega vera sostituisce quella da verificare
             $this->audit->record('assembly.proxy_added', 'app.assemblies', $id, ['delegator' => $delegator, 'delegate' => $delegate]);
+        });
+    }
+
+    /**
+     * Deleghe scritte dal socio con un nome non riconosciuto, da verificare dalla segreteria.
+     *
+     * @return list<array{delegator_id: string, delegate_id: string, delegator: string, delegate: string}> delegate_id è vuoto; delegate è il testo digitato
+     */
+    public function pendingProxies(string $id): array
+    {
+        $rows = AssemblyProxyRequest::query()->where('assembly_id', $id)->get();
+        $names = $this->names($this->strings($rows->pluck('delegator_id')->unique()->values()->all()));
+        $out = [];
+        foreach ($rows as $x) {
+            $out[] = ['delegator_id' => $x->delegator_id, 'delegate_id' => '', 'delegator' => $names[$x->delegator_id] ?? 'Persona anonimizzata', 'delegate' => $x->delegate_text];
+        }
+
+        return $out;
+    }
+
+    /** Il testo digitato dal socio, se la segreteria deve ancora verificarlo. */
+    public function pendingText(string $id, string $delegator): ?string
+    {
+        $t = AssemblyProxyRequest::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->value('delegate_text');
+
+        return is_string($t) ? $t : null;
+    }
+
+    /**
+     * Registra una delega scritta da verificare (nome digitato non riconosciuto). Solo su un'assemblea convocata e per un
+     * socio con diritto di voto; una sola per socio e assemblea.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function requestProxy(string $id, string $delegator, string $text): void
+    {
+        $this->connection()->transaction(function () use ($id, $delegator, $text): void {
+            $this->connection()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['assembly:'.$id]);
+            $a = $this->need($id);
+            $this->assertOpen($a);
+            if ($a->status !== AssemblyRules::CONVENED) {
+                throw new InvalidArgumentException('Le deleghe si danno prima dell\'assemblea, quando è stata convocata.');
+            }
+            if (! $this->isEligible($delegator)) {
+                throw new InvalidArgumentException('Solo i soci con diritto di voto possono delegare.');
+            }
+            $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 120);
+            if ($text === '') {
+                throw new InvalidArgumentException('Scrivi il nome di chi vuoi delegare.');
+            }
+            if (AssemblyProxy::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->exists()) {
+                throw new InvalidArgumentException('Hai già dato una delega per questa assemblea: revocala prima.');
+            }
+            AssemblyProxyRequest::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->delete();
+            AssemblyProxyRequest::query()->create(['assembly_id' => $id, 'delegator_id' => $delegator, 'delegate_text' => $text]);
+            $this->audit->record('assembly.proxy_requested', 'app.assemblies', $id, ['delegator' => $delegator]);
         });
     }
 
@@ -321,6 +380,7 @@ final readonly class AssemblyService
             throw new InvalidArgumentException('Le deleghe si revocano prima dell\'assemblea.');
         }
         AssemblyProxy::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->delete();
+        AssemblyProxyRequest::query()->where('assembly_id', $id)->where('delegator_id', $delegator)->delete();
         $this->audit->record('assembly.proxy_revoked', 'app.assemblies', $id, ['delegator' => $delegator]);
     }
 
@@ -502,7 +562,10 @@ final readonly class AssemblyService
         }
         $lines[] = "Ordine del giorno:\n\n".MailText::plain((string) $a->agenda);
         $secretary = $this->contacts->email();
-        if ($secretary !== null) {
+        $area = $this->area->url('vita');
+        if ($area !== null) {
+            $lines[] = 'Se non puoi partecipare puoi delegare un altro socio direttamente dall\'area soci: '.$area.($secretary !== null ? ' (oppure scrivi alla segreteria, '.$secretary.')' : '');
+        } elseif ($secretary !== null) {
             $lines[] = 'Se non puoi partecipare puoi delegare un altro socio: scrivi alla segreteria, '.$secretary;
         }
 

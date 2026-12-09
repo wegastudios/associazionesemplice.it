@@ -609,6 +609,10 @@ final class SaasCheckout {
 				$quote = (array) $o['quote'] + array( 'plan' => (string) $o['plan'], 'plan_version' => (int) $o['plan_version'] );
 				$lines = OrderLines::fromQuote( $quote, (string) $o['period'], gmdate( 'Y-m-d', $now ?? time() ), $until );
 				OrderLines::save( $db, (string) $o['id'], $lines );
+			} elseif ( 'active' === $status && '' !== $until ) {
+				// Pagamento riuscito (primo dopo la prova, rinnovo, riattivazione): la fine del periodo pagato di ogni pacchetto si sposta in avanti.
+				$lines = OrderLines::renew( $lines, $until );
+				OrderLines::save( $db, (string) $o['id'], $lines );
 			}
 			$claims = array(
 				'ref' => (string) $org['ref'], 'rev' => $rev, 'status' => $status, 'trial_ends' => ( 'active' !== $status && ! empty( $o['trial_ends'] ) ) ? (string) $o['trial_ends'] : null,

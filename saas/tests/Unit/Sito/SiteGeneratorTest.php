@@ -83,9 +83,9 @@ it('genera HTML statico, con i testi protetti e lo stesso risultato a ogni giro'
         ->toContain('href="https://example.org/x?a=1&amp;b=2" rel="noopener noreferrer"')
         ->toContain('src="/m/0b6c8a2e-0000-4000-8000-000000000001.webp" alt="La sede"')
         ->toContain('<p>Scrivici.</p><p>Ti rispondiamo.</p>')
-        ->toContain('href="/contatti/"')
+        ->toContain('href="/contatti"')
         ->toContain('Codice fiscale: 12345678901')
-        ->toContain('<a class="btn fixed-action" href="/contatti/">Unisciti a noi</a>');
+        ->toContain('<a class="btn fixed-action" href="/contatti">Unisciti a noi</a>');
     expect($files['contatti/index.html'])->toContain('href="../assets/site.css"')
         ->and($generator->generate(sitoSpec(), $identity))->toBe($files);
 });
@@ -118,7 +118,7 @@ it('mette eventi e corsi del gestionale nelle sezioni e genera una pagina per ci
     $files = (new SiteGenerator)->generate($spec, new SiteIdentity('Circolo'), $content);
 
     expect($files['index.html'])->toContain('Concerto &lt;di Natale&gt;')->toContain('20 dicembre 2026, ore 21:00')
-        ->toContain('Gratuito')->toContain('href="/eventi/concerto-di-natale-11111111/"')
+        ->toContain('Gratuito')->toContain('href="/eventi/concerto-di-natale-11111111"')
         ->toContain('Lunedì 18:00–19:00')->toContain('25,00 €')->not->toContain('<di Natale>');
     expect($files['eventi/concerto-di-natale-11111111/index.html'])->toContain('12 posti disponibili')
         ->toContain('application/ld+json')->toContain('"startDate":"2026-12-20T21:00"')->toContain('href="../../assets/site.css"');
@@ -160,17 +160,17 @@ it('aggiunge la pagina privacy con i dati dell\'ente e il link nel piè di pagin
     $files = (new SiteGenerator)->generate(sitoSpec(), $identity);
 
     expect($files['privacy/index.html'])->toContain('Privacy e note legali')->toContain('Circolo &lt;Prova&gt;')->toContain('12345678901')->toContain('info@example.org')
-        ->and($files['index.html'])->toContain('<a href="/privacy/">Privacy e note legali</a>');
+        ->and($files['index.html'])->toContain('<a href="/privacy">Privacy e note legali</a>');
 });
 
 it('con l\'indirizzo pubblico genera sitemap, canonical, anteprime social e dati strutturati', function (): void {
     $identity = new SiteIdentity('Circolo Prova', null, null, null, 'info@example.org');
     $files = (new SiteGenerator(null, 'https://prova.associazionesemplice.it'))->generate(sitoSpec(), $identity);
 
-    expect($files['sitemap.xml'])->toContain('<loc>https://prova.associazionesemplice.it/</loc>')->toContain('<loc>https://prova.associazionesemplice.it/contatti/</loc>')
-        ->toContain('<loc>https://prova.associazionesemplice.it/privacy/</loc>')
+    expect($files['sitemap.xml'])->toContain('<loc>https://prova.associazionesemplice.it/</loc>')->toContain('<loc>https://prova.associazionesemplice.it/contatti</loc>')
+        ->toContain('<loc>https://prova.associazionesemplice.it/privacy</loc>')
         ->and($files['index.html'])->toContain('<link rel="canonical" href="https://prova.associazionesemplice.it/">')->toContain('og:title')->toContain('"@type":"Organization"')
-        ->and($files['contatti/index.html'])->toContain('href="https://prova.associazionesemplice.it/contatti/"')->not->toContain('"@type":"Organization"');
+        ->and($files['contatti/index.html'])->toContain('href="https://prova.associazionesemplice.it/contatti"')->not->toContain('"@type":"Organization"');
 
     $senza = (new SiteGenerator)->generate(sitoSpec(), $identity);
     expect($senza)->not->toHaveKey('sitemap.xml')->and($senza['index.html'])->not->toContain('canonical');
@@ -190,4 +190,21 @@ it('genera la sezione di trasparenza sui contributi, con i testi protetti', func
 
     $spec['pages'][0]['sections'][0]['props']['items'][0]['amount'] = '';
     expect(SpecValidator::validate($spec))->not->toBe([]);
+});
+
+// Il server rimanda /x/ a /x con 301: né la sitemap né i link interni devono nominare URL che reindirizzano.
+it('la sitemap e i link interni non hanno URL con la barra finale (il server li reindirizza)', function (): void {
+    $files = (new SiteGenerator(null, 'https://prova.associazionesemplice.it'))->generate(sitoSpec(), new SiteIdentity('Circolo Prova', null, null, null, 'info@example.org'));
+
+    preg_match_all('#<loc>([^<]+)</loc>#', $files['sitemap.xml'], $locs);
+    expect($locs[1])->not->toBeEmpty();
+    foreach ($locs[1] as $loc) {
+        expect($loc === 'https://prova.associazionesemplice.it/' || ! str_ends_with($loc, '/'))->toBeTrue("sitemap: $loc");
+    }
+    foreach (array_filter($files, static fn (string $name): bool => str_ends_with($name, '.html'), ARRAY_FILTER_USE_KEY) as $name => $html) {
+        preg_match_all('#href="(/[^"]+|https://prova\.associazionesemplice\.it/[^"]+)"#', $html, $hrefs);
+        foreach ($hrefs[1] as $href) {
+            expect(str_ends_with($href, '/'))->toBeFalse("$name: $href");
+        }
+    }
 });

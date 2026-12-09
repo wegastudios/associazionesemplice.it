@@ -42,6 +42,9 @@ final readonly class ReceiptFiles
 
     public const ARCHIVED = 'archived';
 
+    /** PDF cancellato per fine conservazione (9/12/2026): la ricevuta resta, il file non si rifà più. */
+    public const EXPIRED = 'expired';
+
     /** Ricevute verificate per associazione a ogni giro notturno. */
     public const VERIFY_BATCH = 500;
 
@@ -58,7 +61,7 @@ final readonly class ReceiptFiles
     /** Fissa il PDF se non lo è già. Ritorna true se l'ha creato adesso. */
     public function fix(string $receiptId, string $source): bool
     {
-        if ($this->row($receiptId) !== null) {
+        if ($this->row($receiptId) !== null || $this->expiredOn($receiptId) !== null) {
             return false;
         }
         $snapshot = $this->pdf->snapshot($receiptId);
@@ -93,6 +96,10 @@ final readonly class ReceiptFiles
      */
     public function document(string $receiptId): array
     {
+        $expired = $this->expiredOn($receiptId);
+        if ($expired !== null) {
+            throw new ReceiptFileProblem('Il PDF di questa ricevuta è stato cancellato il '.$expired.' per fine conservazione. La ricevuta resta nel gestionale con i suoi dati.', ReceiptFileProblem::MISSING);
+        }
         $row = $this->row($receiptId);
         $saved = $row === null ? null : $this->decodeSnapshot($row);
         if ($row !== null && $saved !== null) {
@@ -322,7 +329,7 @@ final readonly class ReceiptFiles
     public function fixNext(int $limit = 100): array
     {
         $ids = $this->connection()->table('app.receipts as r')->leftJoin('app.receipt_files as f', 'f.receipt_id', '=', 'r.id')
-            ->whereNull('f.receipt_id')->whereNull('r.voided_at')->orderBy('r.year')->orderBy('r.number')->limit($limit)->pluck('r.id')->all();
+            ->whereNull('f.receipt_id')->whereNull('r.voided_at')->whereNotIn('r.id', $this->connection()->table('app.receipt_files_expired')->select('receipt_id'))->orderBy('r.year')->orderBy('r.number')->limit($limit)->pluck('r.id')->all();
         $fixed = 0;
         foreach ($ids as $id) {
             if (is_string($id)) {
@@ -343,7 +350,7 @@ final readonly class ReceiptFiles
     public function unfixedCount(): int
     {
         return (int) $this->connection()->table('app.receipts as r')->leftJoin('app.receipt_files as f', 'f.receipt_id', '=', 'r.id')
-            ->whereNull('f.receipt_id')->whereNull('r.voided_at')->count();
+            ->whereNull('f.receipt_id')->whereNull('r.voided_at')->whereNotIn('r.id', $this->connection()->table('app.receipt_files_expired')->select('receipt_id'))->count();
     }
 
     /**
@@ -357,15 +364,16 @@ final readonly class ReceiptFiles
         // Una sola query per le ricevute dell'anno e i loro file (niente query per ogni ricevuta). Per ogni file solo il
         // controllo leggero (c'è, dimensione giusta) e l'esito dell'ultima verifica completa: nessun file letto e decifrato.
         $rows = $this->connection()->table('app.receipts as r')->leftJoin('app.receipt_files as f', 'f.receipt_id', '=', 'r.id')
+            ->leftJoin('app.receipt_files_expired as x', 'x.receipt_id', '=', 'r.id')
             ->where('r.year', $year)->orderBy('r.number')
-            ->get(['r.id', 'r.number', 'r.issued_on', 'r.voided_at', 'f.receipt_id', 'f.path', 'f.original_name', 'f.size_bytes', 'f.sha256', 'f.archived_year', 'f.checked_path', 'f.checked_status']);
+            ->get(['r.id', 'r.number', 'r.issued_on', 'r.voided_at', 'x.expired_at', 'f.receipt_id', 'f.path', 'f.original_name', 'f.size_bytes', 'f.sha256', 'f.archived_year', 'f.checked_path', 'f.checked_status']);
         foreach ($rows as $r) {
             $id = is_string($r->id ?? null) ? $r->id : '';
             $out[] = [
                 'id' => $id,
                 'number' => (is_scalar($r->number ?? null) ? (string) $r->number : '').'/'.$year,
                 'issued_on' => is_scalar($r->issued_on ?? null) ? (string) $r->issued_on : '',
-                'status' => ($r->voided_at ?? null) !== null ? 'voided' : $this->quickStatusOf($r->receipt_id === null ? null : $r),
+                'status' => ($r->voided_at ?? null) !== null ? 'voided' : (($r->expired_at ?? null) !== null ? self::EXPIRED : $this->quickStatusOf($r->receipt_id === null ? null : $r)),
             ];
         }
 
@@ -434,6 +442,14 @@ final readonly class ReceiptFiles
         $out = is_array($data) ? $data : null;
 
         return $out;
+    }
+
+    /** Il giorno (gg/mm/aaaa) in cui il PDF è stato cancellato per fine conservazione (9/12/2026), o null. */
+    private function expiredOn(string $receiptId): ?string
+    {
+        $at = Str::isUuid($receiptId) ? $this->connection()->table('app.receipt_files_expired')->where('receipt_id', $receiptId)->value('expired_at') : null;
+
+        return is_string($at) ? date('d/m/Y', (int) strtotime($at)) : null;
     }
 
     private function row(string $receiptId): ?object

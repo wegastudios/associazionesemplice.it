@@ -2,17 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\FeatureSetting;
+use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\PublishService;
+use App\Modules\Sito\Services\ReservedPaths;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 
 // Il sito pubblicato sul sottodominio: servizio, sospensione, rotte esistenti intatte.
 beforeEach(function (): void {
@@ -88,6 +94,22 @@ it('senza il pacchetto del sito non risponde', function (): void {
     $this->get($this->host.'/')->assertNotFound();
 });
 
+// Guasto del 9/12: l'ente di prova con il Sito «acceso anche fuori piano» (senza pacchetto) non serviva il sito pubblicato.
+it('un ente con il Sito acceso fuori piano serve il sito anche senza il pacchetto', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, [], null, null, 'media');
+        }
+    });
+    app(Features::class)->set($this->alfa->id, Feature::Site, FeatureSetting::OnAnyPlan, null);
+
+    $this->get($this->host.'/')->assertOk();
+});
+
 it('le rotte esistenti sullo stesso sottodominio non sono catturate dal sito', function (): void {
     $routes = Route::getRoutes();
     foreach ([['GET', '/area'], ['GET', '/area/accesso'], ['POST', '/area/webhook/stripe'], ['GET', '/dona/qualcosa'], ['POST', '/dona/qualcosa']] as [$method, $uri]) {
@@ -103,7 +125,7 @@ it('serve privacy e sitemap con l\'indirizzo del sito', function (): void {
     $this->get($this->host.'/privacy/')->assertOk();
     $this->get($this->host.'/privacy')->assertOk();
     $map = $this->get($this->host.'/sitemap.xml')->assertOk();
-    expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy/');
+    expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy');
 });
 
 it('le risposte del sito portano le intestazioni di sicurezza strette, anche dopo il middleware di Core', function (): void {
@@ -126,4 +148,24 @@ it('con l\'interruttore del sito spento anche un sito già pubblicato risponde 4
     config(['saas.site.enabled' => false]);
 
     $this->get($this->host.'/')->assertNotFound();
+});
+
+// Guasto del 9/12: l'host dell'applicazione (app.<dominio>) veniva preso come il sito «app» e /associazioni dava 404.
+it('l\'host dell\'applicazione e del portale non è mai di un sito: la scelta dell\'associazione resta del gestionale', function (): void {
+    config(['app.url' => 'https://app.associazionesemplice.it', 'saas.public_url' => 'https://portale.associazionesemplice.it']);
+    $user = $this->createUser('commercialista@example.com', twoFactor: true);
+    $beta = $this->createOrg('Circolo Beta');
+    $this->addOperator($this->alfa, $user, OrgRole::Accountant);
+    $this->addOperator($beta, $user, OrgRole::Accountant);
+
+    $this->actingAs($user)->get('https://app.associazionesemplice.it/associazioni')
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Orgs/Choose')->has('orgs', 2));
+    // La radice dell'applicazione resta del gestionale (non diventa il sito «app»), e i nomi veri passano il vincolo.
+    $this->get('https://app.associazionesemplice.it/')->assertRedirect('/gestionale');
+    expect(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'app'))->toBe(0)
+        ->and(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'app-sport'))->toBe(1)
+        ->and(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'prova-pilota'))->toBe(1);
+    expect(ReservedPaths::isReservedLabel('app'))->toBeTrue()->and(ReservedPaths::isReservedLabel('portale'))->toBeTrue()
+        ->and(ReservedPaths::isReservedLabel('alfa-pubblico'))->toBeFalse()
+        ->and(ReservedPaths::isReserved('associazioni'))->toBeTrue();
 });
