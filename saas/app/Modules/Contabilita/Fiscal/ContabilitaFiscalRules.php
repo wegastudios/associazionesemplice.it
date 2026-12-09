@@ -37,11 +37,16 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
 
     public const FUND_SHARE_ACCRUAL = 'competenza';
 
+    public const ASSET_DISPOSAL_QUOTA = 'cespiti.quota_dismissione';
+
     public function rules(): array
     {
         $fpm = 'D.P.C.M. 23/7/2020 art. 16';
 
         return [
+            // Titolare 9/12/2026: nell'anno della dismissione si ammortizza fino alla data.
+            new FiscalRule(self::ASSET_DISPOSAL_QUOTA, 'Beni e ammortamenti', 'Quota di ammortamento dell\'anno della dismissione fino alla data', 'bool', true,
+                'OIC 16 (immobilizzazioni materiali), da verificare per gli ETS'),
             // D32 (titolare 9/12/2026): quando si accantona nel fondo la parte di un incasso anticipato.
             new FiscalRule(self::FUND_SHARE_DATE, 'Fondi', 'Accantonamento di un incasso anticipato', 'choice', self::FUND_SHARE_ACCRUAL,
                 'Principio di competenza (D.M. 5/3/2020, modelli di bilancio ETS; decisione del titolare 4/12/2026)', choices: [
