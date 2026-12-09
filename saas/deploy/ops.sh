@@ -1131,6 +1131,27 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  fiscale-controllo|demo-fiscale-controllo)
+    # Sola lettura (richiesta del Fiscale dopo l'accensione del 9/12/2026): saas:fiscal:check su tutte le associazioni.
+    # Importi e id solo nel file 600; nel log pubblico solo le righe «RIEPILOGO:» (conteggi, mai importi) e il numero
+    # di errori nel log di Laravel dal 9/12/2026 sulle classi della contabilità avanzata.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile fiscale-controllo)"
+    rc=0
+    "$PHP" artisan saas:fiscal:check > "$F" 2>&1 || rc=$?
+    prune_files fiscale-controllo
+    grep -E '^RIEPILOGO:' "$F" | grep -vE '[0-9]+[.,][0-9]{2}' | cut -c1-200 || true
+    for c in FundService AccountingViews RefundAccruals IncomeAccrual SuspensionService ReverseChargeYearClose; do
+      n="$(grep -hE '^\[(2026-12-(09|[12][0-9]|3[01])|202[7-9]-)' "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -E 'ERROR|CRITICAL' | grep -c "$c" || true)"
+      echo "errori nel log dal 9/12 con $c: ${n:-0}"
+    done
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
