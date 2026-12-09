@@ -51,6 +51,8 @@ enum Feature: string
     // Regole fiscali impostabili dall'ente (titolare 9/12/2026, «le leggi cambiano»): soglie, percentuali, termini e regimi con
     // il valore di legge di partenza e «valido dal»; le cambiano titolare, amministratore e commercialista. Nella base.
     case FiscalRules = 'fiscal_rules';
+    // Relazione di missione (Mod. C, titolare 9/12/2026): modello da compilare per anno, con la partita doppia (add-on Contabilità avanzata).
+    case MissionReport = 'mission_report';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -94,6 +96,7 @@ enum Feature: string
             self::IncomeAccrual => 'Entrate per competenza: quote, prenotazioni e fatture',
             self::Shifts => 'Orari e turni di corsi ed eventi',
             self::FiscalRules => 'Regole fiscali impostabili dall\'associazione',
+            self::MissionReport => 'Relazione di missione (Mod. C)',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
@@ -117,7 +120,7 @@ enum Feature: string
             self::FundWatch, self::FundRule => [self::Funds],
             self::AiQuestions => [self::AiByok],
             self::RefundAccrual => [self::DoubleEntry, self::VolunteerRefunds],
-            self::IncomeAccrual => [self::DoubleEntry],
+            self::IncomeAccrual, self::MissionReport => [self::DoubleEntry],
             self::EInvoiceArchive => [self::EInvoice],
             default => [],
         };
@@ -140,7 +143,7 @@ enum Feature: string
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
             self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::AccountingViews => Package::Fiscal,
-            self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual => Package::AdvancedAccounting,
+            self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual, self::MissionReport => Package::AdvancedAccounting,
             default => null,
         };
     }

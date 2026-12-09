@@ -13,6 +13,7 @@ use App\Modules\Contabilita\Http\Controllers\L398Controller;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
+use App\Modules\Contabilita\Http\Controllers\MissionReportController;
 use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
@@ -197,4 +198,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
         Route::put('/partita-doppia/cespiti/{asset}/dismissione', [DoubleEntryController::class, 'disposeAsset'])->whereUuid('asset')->name('double-entry.assets.dispose');
         Route::delete('/partita-doppia/cespiti/{asset}', [DoubleEntryController::class, 'removeAsset'])->whereUuid('asset')->name('double-entry.assets.remove');
     });
+});
+
+// Relazione di missione (Mod. C, titolare 9/12/2026): modello da compilare per anno, con la Contabilità avanzata.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:mission_report'])->prefix('gestionale')->group(function (): void {
+    Route::get('/relazione-di-missione', [MissionReportController::class, 'index'])->middleware('can:accounting.view')->name('mission-report');
+    Route::put('/relazione-di-missione/{year}', [MissionReportController::class, 'save'])->whereNumber('year')->middleware(['can:accounting.edit', 'throttle:30,1'])->name('mission-report.save');
 });
