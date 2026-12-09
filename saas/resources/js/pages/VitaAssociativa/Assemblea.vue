@@ -3,7 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ assembly: Object, kinds: Array, tally: Object, people: Array, presentIds: Array, proxies: Array, canEdit: Boolean });
+const props = defineProps({ assembly: Object, kinds: Array, tally: Object, people: Array, presentIds: Array, proxies: Array, pendingProxies: Array, canEdit: Boolean });
 
 const base = computed(() => `/gestionale/vita-associativa/assemblee/${props.assembly.id}`);
 const locked = computed(() => ['held', 'cancelled'].includes(props.assembly.status));
@@ -127,7 +127,12 @@ const remove = () => {
                 </div>
                 <div class="flex items-end"><button type="submit" class="btn btn-primary" :disabled="proxy.processing">Registra la delega</button></div>
             </form>
-            <p v-if="!proxies.length" class="text-sm text-muted">Nessuna delega.</p>
+            <p v-if="!proxies.length && !pendingProxies.length" class="text-sm text-muted">Nessuna delega.</p>
+            <div v-if="pendingProxies.length" class="mb-3 text-sm">
+                <p class="font-semibold">Deleghe scritte dai soci da verificare</p>
+                <p class="text-muted">Il nome digitato non corrisponde a un socio con diritto di voto (o non era valido): controlla e, se serve, registra la delega qui sopra e questa sparisce.</p>
+                <ul><li v-for="p in pendingProxies" :key="p.delegator_id" class="flex items-center gap-3 border-t border-line py-2"><span>{{ p.delegator }} → «{{ p.delegate }}»</span><button v-if="canEdit && !locked" type="button" class="text-accent hover:underline" @click="removeProxy(p)">Scarta</button></li></ul>
+            </div>
             <ul class="text-sm">
                 <li v-for="p in proxies" :key="p.delegator_id" class="flex items-center gap-3 border-t border-line py-2">
                     <span>{{ p.delegator }} → <strong>{{ p.delegate }}</strong></span>

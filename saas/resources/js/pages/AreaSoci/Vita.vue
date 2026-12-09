@@ -3,14 +3,14 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ member: Object, assemblies: Array, delegates: Array, polls: Array, conventions: Array, documents: Array });
+const props = defineProps({ member: Object, assemblies: Array, polls: Array, conventions: Array, documents: Array });
 const page = usePage();
 const error = computed(() => page.props.errors?.life ?? null);
 
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
 const when = (l) => (l ? l.replace('T', ' alle ') : '');
 
-// Delega: un socio per assemblea.
+// Delega scritta libera: il socio digita il nome, mai un elenco di soci.
 const chosen = reactive({});
 const delegate = (a) => chosen[a.id] && router.post(`/area/vita/assemblee/${a.id}/delega`, { delegate: chosen[a.id] }, { preserveScroll: true });
 const revoke = (a) => window.confirm('Revocare la delega?') && router.post(`/area/vita/assemblee/${a.id}/delega/revoca`, {}, { preserveScroll: true });
@@ -49,10 +49,14 @@ const empty = computed(() => !props.assemblies.length && !props.polls.length && 
                         <span>Hai delegato <strong>{{ a.delegated_to_name }}</strong>.</span>
                         <button v-if="a.status === 'convened'" type="button" class="text-accent hover:underline" @click="revoke(a)">Revoca la delega</button>
                     </div>
+                    <div v-else-if="a.pending_delegate" class="mt-2 flex flex-wrap items-center gap-3">
+                        <span>Delega scritta a <strong>{{ a.pending_delegate }}</strong>: la segreteria la controlla.</span>
+                        <button v-if="a.status === 'convened'" type="button" class="text-accent hover:underline" @click="revoke(a)">Revoca la delega</button>
+                    </div>
                     <form v-else-if="a.can_delegate" class="mt-3 flex flex-wrap items-end gap-2" @submit.prevent="delegate(a)">
                         <div>
-                            <label :for="`d-${a.id}`" class="mb-1 block font-semibold">Non puoi esserci? Delega un socio</label>
-                            <select :id="`d-${a.id}`" v-model="chosen[a.id]" class="field" required><option value="">Scegli…</option><option v-for="d in delegates" :key="d.id" :value="d.id">{{ d.name }}</option></select>
+                            <label :for="`d-${a.id}`" class="mb-1 block font-semibold">Non puoi esserci? Scrivi il nome di chi vuoi delegare</label>
+                            <input :id="`d-${a.id}`" v-model="chosen[a.id]" type="text" maxlength="120" autocomplete="off" placeholder="Nome e cognome" class="field" required />
                         </div>
                         <button type="submit" class="btn btn-secondary">Delega</button>
                     </form>

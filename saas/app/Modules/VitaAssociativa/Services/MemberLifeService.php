@@ -66,32 +66,67 @@ final readonly class MemberLifeService implements MemberLife
                     $received[] = $p['delegator'];
                 }
             }
+            $pending = $mine === null ? $this->assemblies->pendingText($a->id, $personId) : null;
             $convened = $a->status === AssemblyRules::CONVENED;
             $out[] = [
                 'id' => $a->id, 'title' => $row['title'], 'kind_label' => $row['kind_label'], 'first_call_at' => $row['first_call_at'], 'second_call_at' => $row['second_call_at'],
                 'place' => $row['place'], 'agenda' => $row['agenda'], 'status' => $row['status'], 'status_label' => $row['status_label'],
-                'eligible' => $eligible, 'delegated_to' => $mine['delegate_id'] ?? null, 'delegated_to_name' => $mine['delegate'] ?? null, 'received_from' => $received,
-                'can_delegate' => $convened && $eligible && $mine === null && $received === [],
+                'eligible' => $eligible, 'delegated_to' => $mine['delegate_id'] ?? null, 'delegated_to_name' => $mine['delegate'] ?? null, 'pending_delegate' => $pending, 'received_from' => $received,
+                'can_delegate' => $convened && $eligible && $mine === null && $pending === null && $received === [],
             ];
         }
 
         return $out;
     }
 
-    public function possibleDelegates(string $personId): array
+    public function delegate(string $assemblyId, string $personId, string $delegateName): bool
     {
         $this->need();
-        if (! $this->assemblies->isEligible($personId)) {
-            return [];
+        $typed = self::normalize($delegateName);
+        if ($typed === '') {
+            throw new InvalidArgumentException('Scrivi il nome e il cognome di chi vuoi delegare.');
         }
+        $match = $this->matchVoter($typed, $personId);
+        if ($match !== null) {
+            try {
+                $this->assemblies->addProxy($assemblyId, $personId, $match, false, null);
 
-        return array_values(array_filter($this->assemblies->eligiblePeople(), static fn (array $p): bool => $p['id'] !== $personId));
+                return true;
+            } catch (InvalidArgumentException) {
+                // Il motivo del rifiuto non si dice: rivelerebbe che il nome è di un socio. Si controlla comunque il resto (assemblea, diritto di voto).
+                $this->assemblies->requestProxy($assemblyId, $personId, $delegateName);
+
+                return false;
+            }
+        }
+        $this->assemblies->requestProxy($assemblyId, $personId, $delegateName);
+
+        return false;
     }
 
-    public function delegate(string $assemblyId, string $personId, string $delegateId): void
+    /** L'unico socio con diritto di voto (non chi chiede) il cui nome coincide esattamente, senza badare a maiuscole e spazi. */
+    private function matchVoter(string $typed, string $personId): ?string
     {
-        $this->need();
-        $this->assemblies->addProxy($assemblyId, $personId, $delegateId, false, null);
+        $ids = array_values(array_filter($this->assemblies->eligibleIds(), static fn (string $id): bool => $id !== $personId));
+        if ($ids === []) {
+            return null;
+        }
+        $found = [];
+        foreach ($this->db->connection($this->context->require()->connection)->table('app.people')->whereIn('id', $ids)->whereNull('deleted_at')->whereNull('anonymized_at')->get(['id', 'first_name', 'last_name']) as $r) {
+            $v = get_object_vars($r);
+            $first = is_string($v['first_name'] ?? null) ? $v['first_name'] : '';
+            $last = is_string($v['last_name'] ?? null) ? $v['last_name'] : '';
+            if (is_string($v['id'] ?? null) && in_array($typed, [self::normalize($first.' '.$last), self::normalize($last.' '.$first)], true)) {
+                $found[] = $v['id'];
+            }
+        }
+
+        return count($found) === 1 ? $found[0] : null; // due omonimi: non si indovina, decide la segreteria
+    }
+
+    private static function normalize(string $name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
     }
 
     public function revokeDelegation(string $assemblyId, string $personId): void

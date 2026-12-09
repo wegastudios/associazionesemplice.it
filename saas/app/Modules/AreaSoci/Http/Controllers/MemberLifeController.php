@@ -34,7 +34,6 @@ final readonly class MemberLifeController
         return Inertia::render('AreaSoci/Vita', [
             'member' => $this->memberPage->props(),
             'assemblies' => $this->life->assemblies($person),
-            'delegates' => $this->life->possibleDelegates($person),
             'polls' => $this->life->polls($person),
             'conventions' => $this->life->conventions($person),
             'documents' => $this->life->documents($person),
@@ -44,12 +43,12 @@ final readonly class MemberLifeController
     public function delegate(Request $request, string $assembly): RedirectResponse
     {
         $this->enabled();
-        $to = Input::string(Input::of($request->validate(['delegate' => ['required', 'uuid']])), 'delegate');
+        $to = Input::string(Input::of($request->validate(['delegate' => ['required', 'string', 'max:120']])), 'delegate');
 
         return $this->attempt(function () use ($assembly, $to): RedirectResponse {
-            $this->life->delegate($assembly, $this->current->active(), $to);
+            $done = $this->life->delegate($assembly, $this->current->active(), $to);
 
-            return back()->with('status', 'Delega registrata.');
+            return back()->with('status', $done ? 'Delega registrata.' : 'Nome non trovato: la segreteria controlla la tua delega e la registra se è tutto in regola.');
         });
     }
 
