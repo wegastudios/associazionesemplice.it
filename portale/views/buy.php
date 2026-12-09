@@ -25,6 +25,9 @@ $names = array(
 			<label for="domain">Indirizzo del sito WordPress</label>
 			<input id="domain" type="text" name="domain" placeholder="miaassociazione.it" autocapitalize="none" spellcheck="false" required>
 			<p class="hint">La licenza sarà legata a questo dominio; potrai cambiarlo in seguito.</p>
+			<label for="promo">Codice promozionale <span class="muted">(facoltativo)</span></label>
+			<input id="promo" type="text" name="promo" maxlength="40" autocapitalize="characters" spellcheck="false" autocomplete="off">
+			<p class="hint">Lo sconto vale sul primo periodo; poi si rinnova al prezzo pieno. L'importo scontato lo vedi nella pagina di pagamento, prima di confermare.</p>
 			<label>Come vuoi pagare</label>
 			<p class="hint" style="margin-top:0">Il rinnovo è automatico: puoi disdire quando vuoi dall'area riservata, e la licenza resta valida fino alla scadenza già pagata.</p>
 			<div class="choice">
