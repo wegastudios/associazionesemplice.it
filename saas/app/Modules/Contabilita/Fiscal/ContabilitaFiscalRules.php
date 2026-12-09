@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Fiscal;
 
+use App\Modules\Contabilita\Rules\FivePerMilleRules;
 use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRuleSet;
 
@@ -17,9 +18,27 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
 
     public const VAT_REMINDER_DAYS = 'iva.promemoria_giorni';
 
+    public const FPM_REPORT_MONTHS = 'cinque_per_mille.rendiconto_mesi';
+
+    public const FPM_SEND_THRESHOLD = 'cinque_per_mille.soglia_trasmissione';
+
+    public const FPM_SEND_DAYS = 'cinque_per_mille.trasmissione_giorni';
+
+    public const FPM_PUBLISH = 'cinque_per_mille.pubblicazione';
+
+    public const FPM_PUBLISH_DAYS = 'cinque_per_mille.pubblicazione_giorni';
+
     public function rules(): array
     {
+        $fpm = 'D.P.C.M. 23/7/2020 art. 16';
+
         return [
+            // 5 per mille (titolare 9/12/2026): la pubblicazione la decide il commercialista dell'ente, di partenza sì.
+            new FiscalRule(self::FPM_REPORT_MONTHS, '5 per mille', 'Mesi dall\'accredito per redigere il rendiconto', 'months', FivePerMilleRules::REPORT_MONTHS, $fpm.' c. 1', 1, 36),
+            new FiscalRule(self::FPM_SEND_THRESHOLD, '5 per mille', 'Contributo da cui il rendiconto si trasmette al Ministero', 'cents', FivePerMilleRules::SEND_THRESHOLD_CENTS, $fpm.' c. 3', 0, 100_000_000),
+            new FiscalRule(self::FPM_SEND_DAYS, '5 per mille', 'Giorni dopo la scadenza del rendiconto per trasmetterlo', 'days', FivePerMilleRules::SEND_DAYS, $fpm.' c. 2', 0, 365),
+            new FiscalRule(self::FPM_PUBLISH, '5 per mille', 'Pubblicare il rendiconto sul sito dell\'associazione (lo decide il commercialista)', 'bool', true, $fpm.' c. 5'),
+            new FiscalRule(self::FPM_PUBLISH_DAYS, '5 per mille', 'Giorni dopo la scadenza della trasmissione per pubblicarlo', 'days', FivePerMilleRules::PUBLISH_DAYS, $fpm.' c. 5', 0, 365),
             // Titolare 9/12/2026: le scadenze IVA restano come promemoria, impostabili e senza rosso; la liquidazione la fa il commercialista.
             new FiscalRule(self::VAT_REMINDERS, 'IVA', 'Promemoria in Bacheca dei periodi IVA da chiudere e passare al commercialista', 'bool', true,
                 'Scadenze dei versamenti periodici: DPR 100/1998 art. 1 (mensili), DPR 542/1999 art. 7 (trimestrali); il promemoria è del gestionale'),

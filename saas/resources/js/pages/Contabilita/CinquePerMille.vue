@@ -53,7 +53,7 @@ const field = 'field';
 
         <section class="mt-8">
             <h2 class="mb-1 text-lg font-bold">Contributi ricevuti</h2>
-            <p class="mb-3 text-sm text-muted">Entro un anno dall’accredito si redige il rendiconto sull’utilizzo con la relazione illustrativa. Da 20.000 € si trasmette entro i 30 giorni successivi; tutti lo pubblicano sul proprio sito entro altri 30 giorni e lo comunicano. Il rendiconto si conserva 10 anni.</p>
+            <p class="mb-3 text-sm text-muted">Per ogni contributo: il rendiconto sull’utilizzo con la relazione illustrativa, la trasmissione dalla piattaforma servizi.lavoro.gov.it quando è dovuta e la pubblicazione sul sito, se il commercialista dell’associazione la ritiene necessaria. Scadenze, soglia e pubblicazione si cambiano dalle Regole fiscali. Un contributo rendicontato non si elimina: il rendiconto va conservato.</p>
             <p v-if="!rows.length" class="text-sm text-muted">Nessun contributo registrato.</p>
             <ul class="space-y-3">
                 <li v-for="r in rows" :key="r.id" class="card space-y-2 p-4">
@@ -61,16 +61,16 @@ const field = 'field';
                         <p class="font-semibold">Anno di imposta {{ r.tax_year }} · {{ r.amount }}<span v-if="r.choices" class="font-normal text-muted"> · {{ r.choices }} scelte</span></p>
                         <p class="text-sm" :class="tone(r.status)">{{ r.status_label }}</p>
                     </div>
-                    <p class="text-sm text-muted">Accreditato il {{ r.received_on }} · rendiconto entro il {{ r.due }}<span v-if="r.must_send"> · trasmissione entro il {{ r.send_by }}</span> · pubblicazione entro il {{ r.publish_by }}</p>
+                    <p class="text-sm text-muted">Accreditato il {{ r.received_on }} · rendiconto entro il {{ r.due }}<span v-if="r.must_send"> · trasmissione entro il {{ r.send_by }}</span><span v-if="r.must_publish"> · pubblicazione entro il {{ r.publish_by }}</span></p>
                     <template v-if="r.reported_on">
                         <details class="text-sm"><summary class="cursor-pointer">Rendiconto del {{ r.reported_on }}</summary><p class="mt-2 whitespace-pre-line">{{ r.report_notes }}</p></details>
                         <p v-if="r.must_send" class="text-sm">Trasmesso: {{ r.sent_on ?? 'non ancora' }}</p>
-                        <p class="text-sm">Pubblicato sul sito: {{ r.published_on ?? 'non ancora' }}<a v-if="r.published_url" :href="r.published_url" target="_blank" rel="noopener" class="ml-2 text-accent hover:underline">apri</a></p>
+                        <p v-if="r.must_publish || r.published_on" class="text-sm">Pubblicato sul sito: {{ r.published_on ?? 'non ancora' }}<a v-if="r.published_url" :href="r.published_url" target="_blank" rel="noopener" class="ml-2 text-accent hover:underline">apri</a></p>
                         <form v-if="canEdit && r.must_send && !r.sent_on" class="flex flex-wrap items-end gap-2" @submit.prevent="submitMark(r, 'trasmesso')">
                             <label class="space-y-1 text-sm"><span class="font-semibold">Trasmesso il</span><input v-model="markForm(r, 'trasmesso').date" type="date" required :class="field" /></label>
                             <button type="submit" class="btn btn-secondary btn-sm">Segna come trasmesso</button>
                         </form>
-                        <form v-if="canEdit && !r.published_on" class="flex flex-wrap items-end gap-2" @submit.prevent="submitMark(r, 'pubblicato')">
+                        <form v-if="canEdit && r.must_publish && !r.published_on" class="flex flex-wrap items-end gap-2" @submit.prevent="submitMark(r, 'pubblicato')">
                             <label class="space-y-1 text-sm"><span class="font-semibold">Pubblicato il</span><input v-model="markForm(r, 'pubblicato').date" type="date" required :class="field" /></label>
                             <label class="min-w-56 flex-1 space-y-1 text-sm"><span class="font-semibold">Indirizzo della pagina</span><input v-model="markForm(r, 'pubblicato').url" type="url" maxlength="500" placeholder="https://" :class="field" /></label>
                             <button type="submit" class="btn btn-secondary btn-sm">Segna come pubblicato</button>
