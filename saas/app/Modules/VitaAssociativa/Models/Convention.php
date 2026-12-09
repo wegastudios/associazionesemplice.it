@@ -28,20 +28,25 @@ use Carbon\CarbonImmutable;
  * @property CarbonImmutable|null $announced_at
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable|null $deleted_at
+ * @property string|null $image_path
+ * @property string|null $image_name
+ * @property string|null $image_mime
+ * @property int|null $image_size
+ * @property string|null $image_sha256
  */
 final class Convention extends OrgModel
 {
     protected $table = 'app.conventions';
 
     /** @var list<string> */
-    protected $fillable = ['name', 'category', 'benefit', 'terms', 'valid_from', 'valid_to', 'address', 'phone', 'email', 'website', 'audience', 'types', 'is_public', 'code', 'announced_at', 'archived_at', 'deleted_at'];
+    protected $fillable = ['name', 'category', 'benefit', 'terms', 'valid_from', 'valid_to', 'address', 'phone', 'email', 'website', 'audience', 'types', 'is_public', 'code', 'announced_at', 'archived_at', 'deleted_at', 'image_path', 'image_name', 'image_mime', 'image_size', 'image_sha256'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'valid_from' => 'immutable_date', 'valid_to' => 'immutable_date', 'is_public' => 'boolean',
-            'announced_at' => 'immutable_datetime', 'archived_at' => 'immutable_datetime', 'deleted_at' => 'immutable_datetime',
+            'announced_at' => 'immutable_datetime', 'archived_at' => 'immutable_datetime', 'deleted_at' => 'immutable_datetime', 'image_size' => 'integer',
         ];
     }
 }

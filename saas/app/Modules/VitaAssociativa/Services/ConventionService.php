@@ -18,13 +18,13 @@ use InvalidArgumentException;
  * Convenzioni per i soci (dal plugin, Conventions): sconti e vantaggi di esercenti ed enti partner. La segreteria le
  * gestisce; i soci in regola vedranno quelle valide oggi nell'area soci. Le regole pure stanno in Rules\ConventionRules.
  *
- * @phpstan-type ConventionRow array{id: string, name: string, category: string, benefit: string, terms: string, valid_from: string, valid_to: string, address: string, phone: string, email: string, website: string, audience: string, types: list<string>, is_public: bool, code: string, announced: bool, status: string, status_label: string, expiring: bool}
+ * @phpstan-type ConventionRow array{id: string, name: string, category: string, benefit: string, terms: string, valid_from: string, valid_to: string, address: string, phone: string, email: string, website: string, audience: string, types: list<string>, is_public: bool, code: string, announced: bool, has_image: bool, status: string, status_label: string, expiring: bool}
  */
 final readonly class ConventionService
 {
     public const SETTING_CATEGORIES = 'vita.convention_categories';
 
-    public function __construct(private OrgContext $context, private DatabaseManager $db, private AuditLog $audit, private OrgSettings $settings, private Members $members) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private AuditLog $audit, private OrgSettings $settings, private Members $members, private ImageStore $images) {}
 
     // ---------- Registro ----------
 
@@ -102,6 +102,7 @@ final readonly class ConventionService
         $c = $this->need($id);
         $c->update(['deleted_at' => now()]);
         $this->audit->record('convention.deleted', 'app.conventions', $c->id);
+        $this->images->remove($c); // il logo non resta sul disco
     }
 
     public function find(string $id): ?Convention
@@ -159,7 +160,7 @@ final readonly class ConventionService
         return [
             'id' => $c->id, 'name' => $c->name, 'category' => $c->category, 'benefit' => $c->benefit, 'terms' => $c->terms, 'valid_from' => $from, 'valid_to' => $to,
             'address' => $c->address, 'phone' => $c->phone, 'email' => $c->email, 'website' => $c->website, 'audience' => $c->audience,
-            'types' => ConventionRules::typesFromString($c->types), 'is_public' => $c->is_public, 'code' => $c->code, 'announced' => $c->announced_at !== null,
+            'types' => ConventionRules::typesFromString($c->types), 'is_public' => $c->is_public, 'code' => $c->code, 'announced' => $c->announced_at !== null, 'has_image' => $c->image_path !== null,
             'status' => $status, 'status_label' => ConventionRules::statusLabels()[$status] ?? $status,
             'expiring' => ConventionRules::isExpiring($from, $to, $archived, $this->today()),
         ];

@@ -25,6 +25,13 @@ const act = (c, what, ask) => {
 const filter = (value) => router.get(`${base}/convenzioni`, { categoria: value }, { preserveState: true, replace: true });
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
 
+// Logo della convenzione (solo in modifica): un'immagine JPG, PNG o WebP, fino a 5 MB.
+const logo = useForm({ image: null });
+const logoInput = ref(null);
+const editingConv = () => props.conventions.find((i) => i.id === editing.value) || null;
+const sendLogo = () => logo.post(`${base}/convenzioni/${editing.value}/logo`, { forceFormData: true, preserveScroll: true, onSuccess: () => { logo.reset(); if (logoInput.value) logoInput.value.value = ''; } });
+const dropLogo = () => router.post(`${base}/convenzioni/${editing.value}/logo/togli`, {}, { preserveScroll: true });
+
 const catsText = ref(props.categories.join('\n'));
 const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories: catsText.value }, { preserveScroll: true });
 </script>
@@ -99,6 +106,17 @@ const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>
         </form>
+
+        <div v-if="canEdit && editing" class="card mb-6 flex flex-wrap items-end gap-3 p-4">
+            <img v-if="editingConv()?.has_image" :src="`${base}/convenzioni/${editing}/logo`" alt="Logo" class="h-20 w-20 rounded object-cover" />
+            <div>
+                <label for="cv-logo" class="mb-1 block text-sm font-semibold">Logo</label>
+                <input id="cv-logo" ref="logoInput" type="file" accept=".jpg,.jpeg,.png,.webp" class="field" @input="logo.image = $event.target.files[0]" />
+            </div>
+            <button type="button" class="btn btn-secondary" :disabled="!logo.image || logo.processing" @click="sendLogo">Carica il logo</button>
+            <button v-if="editingConv()?.has_image" type="button" class="text-accent hover:underline" @click="dropLogo">Togli il logo</button>
+            <p v-if="logo.errors.form" class="w-full text-sm text-danger" role="alert">{{ logo.errors.form }}</p>
+        </div>
 
         <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <select class="field" aria-label="Categoria" :value="filters.category" @change="filter($event.target.value)">
