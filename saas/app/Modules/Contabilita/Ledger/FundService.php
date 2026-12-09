@@ -13,9 +13,11 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Rules\FundYears;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Crediti\Contracts\CreditError;
@@ -50,6 +52,7 @@ final readonly class FundService implements Funds
         private Ledger $ledger,
         private OrgSettings $settings,
         private AddOns $features,
+        private FiscalRules $rules,
     ) {}
 
     public function enabled(): bool
@@ -193,7 +196,9 @@ final readonly class FundService implements Funds
      */
     public function shareDate(string $date, ?string $month): string
     {
-        if ($month === null || preg_match('/^\d{4}-\d{2}$/', $month) !== 1 || $month <= substr($date, 0, 7) || ! $this->rule()) {
+        // D32 (titolare 9/12/2026): impostabile dall'ente, competenza (mese dell'attività) o cassa (giorno dell'incasso).
+        if ($month === null || preg_match('/^\d{4}-\d{2}$/', $month) !== 1 || $month <= substr($date, 0, 7) || ! $this->rule()
+            || $this->rules->choice(ContabilitaFiscalRules::FUND_SHARE_DATE, $date) !== ContabilitaFiscalRules::FUND_SHARE_ACCRUAL) {
             return $date;
         }
 
