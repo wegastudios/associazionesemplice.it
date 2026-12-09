@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -9,6 +10,7 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Sport\Models\Payment;
+use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\WorkService;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -141,4 +143,38 @@ it('quando una persona è eliminata i suoi compensi si cancellano', function ():
         Event::dispatch(new PersonDeleted($this->coach, 'Carlo Coach'));
         expect(app(WorkService::class)->contracts('2026-06-01'))->toBe([])->and(app(WorkService::class)->allPayments())->toBe([]);
     });
+});
+
+it('i tipi di rapporto e le figure spenti dall\'ente non si possono più scegliere', function (): void {
+    $default = app(FiscalRules::class);
+    app()->instance(FiscalRules::class, new class($default) implements FiscalRules
+    {
+        public function __construct(private FiscalRules $inner) {}
+
+        public function all(): array
+        {
+            return $this->inner->all();
+        }
+
+        public function int(string $key, ?string $date = null): int
+        {
+            return $this->inner->int($key, $date);
+        }
+
+        public function bool(string $key, ?string $date = null): bool
+        {
+            return ! in_array($key, [SportFiscalRules::kindKey('employee'), SportFiscalRules::roleKey('athlete')], true) && $this->inner->bool($key, $date);
+        }
+
+        public function choice(string $key, ?string $date = null): string
+        {
+            return $this->inner->choice($key, $date);
+        }
+    });
+
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['kind' => 'employee']))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['role' => 'athlete']))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach))->assertSessionDoesntHaveErrors();
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->missing('kinds.employee')->has('kinds.cococo')->missing('roles.athlete')->has('roles.coach'));
 });

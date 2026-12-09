@@ -36,8 +36,40 @@ final readonly class WorkService
     public function addContract(string $personId, array $input): Contract
     {
         $this->requirePerson($personId);
+        $clean = SportWorkRules::cleanContract($input);
+        $on = AffiliationService::today();
+        if (! $this->rules->bool(SportFiscalRules::kindKey($clean['kind']), $on)) {
+            throw new InvalidArgumentException('Questo tipo di rapporto non è attivo per la vostra associazione.');
+        }
+        if (! $this->rules->bool(SportFiscalRules::roleKey($clean['role']), $on)) {
+            throw new InvalidArgumentException('Questa figura non è attiva per la vostra associazione.');
+        }
 
-        return Contract::query()->create(['person_id' => $personId] + SportWorkRules::cleanContract($input));
+        return Contract::query()->create(['person_id' => $personId] + $clean);
+    }
+
+    /**
+     * I tipi di rapporto che l'ente ha attivi oggi.
+     *
+     * @return array<string, string>
+     */
+    public function activeKinds(): array
+    {
+        $on = AffiliationService::today();
+
+        return array_filter(SportWorkRules::kinds(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::kindKey($k), $on), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * Le figure che l'ente ha attive oggi.
+     *
+     * @return array<string, string>
+     */
+    public function activeRoles(): array
+    {
+        $on = AffiliationService::today();
+
+        return array_filter(SportWorkRules::roles(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::roleKey($k), $on), ARRAY_FILTER_USE_KEY);
     }
 
     /** @throws InvalidArgumentException */
