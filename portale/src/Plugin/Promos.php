@@ -55,15 +55,15 @@ final class Promos {
 		if ( null !== $max && $max < 1 ) {
 			throw new UserError( 'Il limite d\'uso deve essere almeno 1 (o vuoto = illimitato).' );
 		}
-		return array( 'code' => $code, 'kind' => $kind, 'value' => $value, 'plans' => $plans, 'starts_on' => $start, 'ends_on' => $end, 'max_uses' => $max );
+		return array( 'code' => $code, 'kind' => $kind, 'value' => $value, 'plans' => $plans, 'starts_on' => $start, 'ends_on' => $end, 'max_uses' => $max, 'stackable' => ! empty( $in['stackable'] ) ? 1 : 0 );
 	}
 
 	public static function save( Db $db, array $row ): void {
 		$plans = (string) json_encode( $row['plans'] );
 		if ( self::get( $db, $row['code'] ) ) {
-			$db->run( 'UPDATE plugin_promos SET kind = ?, value = ?, plans = ?, starts_on = ?, ends_on = ?, max_uses = ?, updated_at = ? WHERE code = ?', array( $row['kind'], $row['value'], $plans, $row['starts_on'], $row['ends_on'], $row['max_uses'], Db::now(), $row['code'] ) );
+			$db->run( 'UPDATE plugin_promos SET kind = ?, value = ?, plans = ?, starts_on = ?, ends_on = ?, max_uses = ?, stackable = ?, updated_at = ? WHERE code = ?', array( $row['kind'], $row['value'], $plans, $row['starts_on'], $row['ends_on'], $row['max_uses'], (int) ( $row['stackable'] ?? 1 ), Db::now(), $row['code'] ) );
 		} else {
-			$db->run( 'INSERT INTO plugin_promos (code, kind, value, plans, starts_on, ends_on, max_uses, used, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,0,1,?,?)', array( $row['code'], $row['kind'], $row['value'], $plans, $row['starts_on'], $row['ends_on'], $row['max_uses'], Db::now(), Db::now() ) );
+			$db->run( 'INSERT INTO plugin_promos (code, kind, value, plans, starts_on, ends_on, max_uses, stackable, used, active, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,1,?,?)', array( $row['code'], $row['kind'], $row['value'], $plans, $row['starts_on'], $row['ends_on'], $row['max_uses'], (int) ( $row['stackable'] ?? 1 ), Db::now(), Db::now() ) );
 		}
 	}
 
@@ -112,6 +112,9 @@ final class Promos {
 			$plans = (array) json_decode( (string) $p['plans'], true );
 			if ( $plans && ! in_array( $plan, $plans, true ) ) {
 				$out['reason'] = 'plan_not_covered';
+			} elseif ( empty( $p['stackable'] ) && null !== \Portale\Settings::listCents( \Portale\Site::code( $plan ), $period, $now ) ) {
+				// Codice non cumulabile e promozione in vetrina in corso per questo piano: non vale finché dura la promozione.
+				$out['reason'] = 'not_combinable';
 			} else {
 				$cents                 = (int) $pr['cents'];
 				$disc                  = 'percent' === $p['kind'] ? (int) round( $cents * (int) $p['value'] / 100 ) : (int) $p['value'];

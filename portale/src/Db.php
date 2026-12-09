@@ -212,6 +212,8 @@ final class Db {
 			'CREATE TABLE IF NOT EXISTS plugin_promo_uses (code VARCHAR(30) NOT NULL, order_ref VARCHAR(80) NOT NULL, at VARCHAR(19) NOT NULL, PRIMARY KEY (code, order_ref))',
 			// Codice promo scritto all'acquisto del plugin: ordine (abbonamento) → codice e sconto applicato; l'uso si conferma a pagamento riuscito.
 			'CREATE TABLE IF NOT EXISTS plugin_promo_orders (sub_id VARCHAR(64) PRIMARY KEY, code VARCHAR(30) NOT NULL, discount_cents INTEGER NOT NULL, created_at VARCHAR(19) NOT NULL)',
+			// Il codice si somma alla promozione in vetrina? I codici già esistenti si sommavano: restano così.
+			'ALTER TABLE plugin_promos ADD COLUMN stackable INTEGER NOT NULL DEFAULT 1',
 			// Catalogo del plugin: bozza unica e revisioni pubblicate immutabili.
 			'CREATE TABLE IF NOT EXISTS plugin_catalog_draft (id INTEGER PRIMARY KEY, doc TEXT NOT NULL, updated_at VARCHAR(19) NOT NULL, updated_by VARCHAR(190) NOT NULL)',
 			'CREATE TABLE IF NOT EXISTS plugin_catalog_revs (rev INTEGER PRIMARY KEY, doc TEXT NOT NULL, at VARCHAR(19) NOT NULL, actor VARCHAR(190) NOT NULL)',
