@@ -618,6 +618,9 @@ final class SaasCheckout {
 				'ref' => (string) $org['ref'], 'rev' => $rev, 'status' => $status, 'trial_ends' => ( 'active' !== $status && ! empty( $o['trial_ends'] ) ) ? (string) $o['trial_ends'] : null,
 				'members' => (int) $o['members'],
 			) + OrderLines::claims( $lines, null );
+			if ( self::packageEnds() ) {
+				$claims['package_ends'] = OrderLines::packageEnds( $lines );
+			}
 			Outbox::enqueue( $db, (string) $org['org_id'], $claims, $now );
 			return;
 		}
@@ -633,7 +636,16 @@ final class SaasCheckout {
 		if ( ! empty( $o['quote']['promo'] ) ) {
 			$claims['promo'] = (string) $o['quote']['promo'];
 		}
+		if ( self::packageEnds() ) {
+			$claims['package_ends'] = array_fill_keys( array_merge( array( (string) $o['plan'] ), array_column( $addons, 'code' ) ), $until );
+		}
 		Outbox::enqueue( $db, (string) $org['org_id'], $claims, $now );
+	}
+
+	/** Campo facoltativo `package_ends` (codice → ultimo giorno pagato): spento di default, si accende (`saas.package_ends` = true) solo quando il gestionale lo accetta in produzione. */
+	public static function packageEnds(): bool {
+		$saas = (array) Config::get( 'saas', array() );
+		return ! empty( $saas['package_ends'] );
 	}
 
 	/** Contratto v3 acceso (`saas.contract` = 3 nella configurazione): spento di default, il portale parla ancora v2. */

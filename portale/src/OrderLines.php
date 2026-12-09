@@ -87,6 +87,21 @@ final class OrderLines {
 		return $lines;
 	}
 
+	/** `package_ends`: codice pacchetto → ultimo giorno pagato (riga non ritirata, ricariche escluse; se un codice ha più righe vale la fine più lontana). */
+	public static function packageEnds( array $lines ): array {
+		$out = array();
+		foreach ( $lines as $l ) {
+			if ( null !== ( $l['retired_on'] ?? null ) || 'recharge' === ( $l['kind'] ?? '' ) ) {
+				continue;
+			}
+			$c = (string) $l['code'];
+			if ( ! isset( $out[ $c ] ) || (string) $l['ends_on'] > $out[ $c ] ) {
+				$out[ $c ] = (string) $l['ends_on'];
+			}
+		}
+		return $out;
+	}
+
 	/** Pretese della `subscription_v3` (oltre a `ref`, `rev`, `status`, `until`, `members`…). */
 	public static function claims( array $lines, ?array $bundle ): array {
 		$until = '';
