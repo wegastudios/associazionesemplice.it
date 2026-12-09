@@ -165,6 +165,18 @@ final readonly class MemberAreaController
         ]);
     }
 
+    /** Il biglietto QR di una prenotazione dell'evento (se l'evento lo prevede): lo mostra il socio all'ingresso. */
+    public function ticket(string $booking): Response
+    {
+        try {
+            $t = $this->activities->ticket($booking, $this->current->active());
+        } catch (ActivityError $e) {
+            abort(404, $e->getMessage());
+        }
+
+        return $this->page('AreaSoci/Biglietto', ['ticket' => ['label' => $this->rangeLabel($t['date'], $t['end_date'])] + $t]);
+    }
+
     public function events(): Response
     {
         return $this->page('AreaSoci/Eventi', [
