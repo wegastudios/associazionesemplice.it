@@ -7,7 +7,6 @@ namespace App\Modules\Sport\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Documenti\Contracts\Csv;
-use App\Modules\Sport\Rules\SportWorkRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\WorkService;
 use Closure;
@@ -34,8 +33,8 @@ final readonly class WorkController
             'contracts' => $this->service->contracts($today),
             'payments' => $this->service->payments($year),
             'summary' => $this->service->summary($year),
-            'kinds' => SportWorkRules::kinds(),
-            'roles' => SportWorkRules::roles(),
+            'kinds' => $this->service->activeKinds(),
+            'roles' => $this->service->activeRoles(),
             'today' => $today,
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);

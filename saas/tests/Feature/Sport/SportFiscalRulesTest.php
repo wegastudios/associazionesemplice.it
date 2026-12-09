@@ -17,3 +17,11 @@ it('dichiara le regole del lavoro sportivo con i valori di partenza di legge', f
         ->and($rules->int(R::RASD_DAY))->toBe(30)
         ->and(array_keys($rules->all()))->toContain(R::CONTRIBUTION_THRESHOLD, R::RASD_DAY);
 });
+
+it('tipi di rapporto e figure sono accesi di partenza', function (): void {
+    $rules = app(FiscalRules::class);
+
+    expect($rules->bool(R::kindKey('cococo')))->toBeTrue()
+        ->and($rules->bool(R::roleKey('referee')))->toBeTrue()
+        ->and(array_keys($rules->all()))->toContain('sport.kind.self_employed', 'sport.role.other');
+});
