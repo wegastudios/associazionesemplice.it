@@ -8,19 +8,19 @@ const euro = (v) => (v === null || v === undefined ? '—' : `${String(v).replac
 </script>
 
 <template>
-    <Head title="Archivio di legge" />
+    <Head title="Archivio documenti" />
     <AppLayout>
         <div class="mb-6">
-            <h1 class="text-2xl font-bold">Archivio di legge</h1>
-            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché l’add-on «Archivio di legge» è attivo e pagato, anche se non usi più la fattura elettronica. Se lo disdici, le fatture già più vecchie di 12 mesi si cancellano al primo controllo programmato; le altre 12 mesi dopo la chiusura dell’anno fiscale. La conservazione è a carico dell’associazione: scarica prima l’esportazione completa.</p>
+            <h1 class="text-2xl font-bold">Archivio documenti</h1>
+            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché l’add-on «Archivio documenti» è attivo e pagato, anche se non usi più la fattura elettronica. Se lo disdici, le fatture già più vecchie di 12 mesi si cancellano al primo controllo programmato; le altre 12 mesi dopo la chiusura dell’anno fiscale. La conservazione è a carico dell’associazione: scarica prima l’esportazione completa.</p>
         </div>
 
         <div class="card mb-6 p-4 text-sm">
             <p>
                 Per avere tutto in una volta (file XML, elenchi, ricevute dello SDI e indice con le impronte) usa
                 <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>.
-                La conservazione a norma delle fatture si fa con il servizio gratuito dell’Agenzia delle Entrate, a cui aderisce l’associazione:
-                l’indice dell’esportazione serve per versare i file.
+                La conservazione di legge delle fatture resta a carico dell’associazione (per esempio con il servizio gratuito dell’Agenzia delle Entrate):
+                l’indice con le impronte serve a provare che i file non sono cambiati. Qui hai lo spazio per tenere i documenti, non una conservazione a norma.
             </p>
         </div>
 

@@ -69,14 +69,14 @@ ricevute e i file che non si leggono si registrano a mano. Per i tipi di documen
 debito, parcella e acconto la pagina avvisa (mai blocca). Da far controllare ai consulenti: testo sul Cassetto
 fiscale, trattamento dei tipi di documento particolari.
 
-## Conservazione e Archivio di legge
+## Conservazione e Archivio documenti
 
 Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno nell'esportazione
 completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`, `elenco-emesse.csv`,
-`elenco-ricevute.csv`, `ricevute-sdi.csv`, `indice-conservazione.csv` con l'impronta SHA-256 di ogni XML, quella registrata e il
+`elenco-ricevute.csv`, `ricevute-sdi.csv`, `indice-impronte.csv` con l'impronta SHA-256 di ogni XML, quella registrata e il
 controllo). **L'esportazione non dipende da nessun add-on** (Luca, 3/12/2026): c'è sempre, anche con la fattura elettronica spenta.
 
-Add-on **Archivio di legge** (`einvoice_archive`, nascosto, spento, prezzo da decidere; strada A): la conservazione a norma la fa il
+Add-on **Archivio documenti** (`einvoice_archive`, nascosto, spento, prezzo da decidere; strada A): la conservazione di legge dell’associazione la fa il
 servizio gratuito dell'Agenzia delle Entrate, a cui aderisce l'associazione; noi teniamo il registro delle impronte, il pacchetto con
 l'indice e la pagina in sola lettura `/gestionale/fatture-archivio` (emesse e ricevute con scarico degli XML, anche con la Fattura spenta).
 
@@ -92,9 +92,9 @@ di credito che resta non si cancella. La conservazione degli obblighi di legge �
 di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
 parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
 
-## Registro delle impronte (Archivio di legge, strada A)
+## Registro delle impronte (Archivio documenti, strada A)
 
-`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione a norma resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
+`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione di legge dell’associazione resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
 
 ## Da fare ancora
 
