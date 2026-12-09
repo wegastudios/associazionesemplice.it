@@ -1,5 +1,5 @@
 <?php /** @var string $content */
-$robots = ! \Portale\Config::get( 'indexable', false );
+$robots = \Portale\Seo::noindexNow();
 $logged = ! empty( $_SESSION['customer'] );
 $support_href = \Portale\SupportSso::enabled() && $logged ? '/supporto/accedi' : \Portale\SupportSso::supportUrl();
 $path   = \Portale\Site::path();
