@@ -2024,6 +2024,9 @@ check( 'promo: finita la promozione in vetrina il codice non cumulabile vale sul
 Portale\Config::set( 'promo', $sOldPromo );
 Portale\Config::set( 'plans.full.prices.year.list_cents', $sOldList );
 check( 'promo: sconto in euro, mai oltre il prezzo', $rbase > 0 ? ( $reuro['valid'] && 500 === $reuro['discount_cents'] ) : true );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'ELIMINAMI', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31' ), array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' ) ) );
+check( 'promo: un codice si può eliminare del tutto', true === Portale\Plugin\Promos::delete( $rdb2, ' eliminami ' ) && null === Portale\Plugin\Promos::get( $rdb2, 'ELIMINAMI' ) && 'unknown_code' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'ELIMINAMI', $rplan, 'year', $rnow )['reason'] );
+check( 'promo: eliminare un codice che non c\'è non fa danni', false === Portale\Plugin\Promos::delete( $rdb2, 'ELIMINAMI' ) );
 Portale\Plugin\Promos::setActive( $rdb2, 'EURO5', false );
 check( 'promo: sospesa = non vale e non compare nel catalogo pubblico', 'inactive' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'EURO5', $rplan, 'year', $rnow )['reason'] && array() === array_values( array_filter( Portale\Plugin\Promos::publicList( $rdb2, $rnow ), function ( $p ) { return 'EURO5' === $p['code']; } ) ) );
 $rpub = Portale\Plugin\Promos::publicList( $rdb2, $rnow );
