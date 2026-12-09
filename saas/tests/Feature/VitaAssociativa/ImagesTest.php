@@ -72,7 +72,7 @@ it('foto del bene e logo della convenzione: caricamento, sostituzione, apertura,
 
     // Togliere la convenzione toglie anche il logo dal disco.
     $logo = $this->orgContext()->run($this->org->id, fn (): string => (string) Convention::query()->sole()->image_path);
-    $this->orgContext()->run($this->org->id, function () use ($conv, $item): void {
+    $this->orgContext()->run($this->org->id, function () use ($conv): void {
         app(ConventionService::class)->delete($conv);
         expect(app(ConventionService::class)->all())->toBe([])->and(app(InventoryService::class)->items()[0]['has_image'])->toBeFalse();
     });
