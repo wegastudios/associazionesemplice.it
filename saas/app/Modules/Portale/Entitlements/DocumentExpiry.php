@@ -152,8 +152,8 @@ final readonly class DocumentExpiry
         }
         $stopped = ! $archive && is_string($v['archive_seen_on'] ?? null);
 
-        /** @var list<Item> $items */
         $ends = $archive ? $this->archiveEnds($orgId) : null;
+        /** @var list<Item> $items */
         $items = $this->context->run($orgId, fn (): array => $this->collect($sources, $archive, $stopped, $ends));
         $expired = array_filter($items, static fn (array $i): bool => $i['expires']->lte($today));
         $soon = array_filter($items, static fn (array $i): bool => $i['expires']->gt($today) && $i['expires']->lte($today->addDays(self::FIRST_NOTICE_DAYS)));
