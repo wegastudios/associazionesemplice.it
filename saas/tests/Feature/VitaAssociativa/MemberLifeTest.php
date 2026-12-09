@@ -103,10 +103,17 @@ it('delega un socio a un\'assemblea convocata e la revoca', function (): void {
     $cookie = lifeLogin($this);
     $as = fn () => $this->withUnencryptedCookie('as_socio', $cookie);
 
-    $as()->get($this->base.'/vita')->assertOk()->assertInertia(fn (Assert $p) => $p->component('AreaSoci/Vita')->where('member.life', true)->has('assemblies', 1)->where('assemblies.0.can_delegate', true)->has('delegates', 1));
-    $as()->post($this->base."/vita/assemblee/{$assembly}/delega", ['delegate' => $this->mario->id])->assertSessionHasErrors('life'); // non a se stesso
-    $as()->post($this->base."/vita/assemblee/{$assembly}/delega", ['delegate' => $this->anna->id])->assertSessionHasNoErrors();
-    $as()->get($this->base.'/vita')->assertInertia(fn (Assert $p) => $p->where('assemblies.0.delegated_to', $this->anna->id)->where('assemblies.0.can_delegate', false));
+    $as()->get($this->base.'/vita')->assertOk()->assertInertia(fn (Assert $p) => $p->component('AreaSoci/Vita')->where('member.life', true)->has('assemblies', 1)->where('assemblies.0.can_delegate', true)->missing('delegates'));
+    // Nome non riconosciuto (e quello di se stesso): resta da verificare, stessa risposta, nessun nome rivelato.
+    $as()->post($this->base."/vita/assemblee/{$assembly}/delega", ['delegate' => 'Luca Sconosciuto'])->assertSessionHasNoErrors()->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'la segreteria controlla'));
+    $as()->get($this->base.'/vita')->assertInertia(fn (Assert $p) => $p->where('assemblies.0.pending_delegate', 'Luca Sconosciuto')->where('assemblies.0.delegated_to', null)->where('assemblies.0.can_delegate', false));
+    $as()->post($this->base."/vita/assemblee/{$assembly}/delega/revoca")->assertSessionHasNoErrors();
+    $as()->get($this->base.'/vita')->assertInertia(fn (Assert $p) => $p->where('assemblies.0.pending_delegate', null)->where('assemblies.0.can_delegate', true));
+    $as()->post($this->base."/vita/assemblee/{$assembly}/delega", ['delegate' => 'mario rossi'])->assertSessionHas('status', fn (string $s): bool => str_contains($s, 'la segreteria controlla')); // a se stesso: mai
+    $as()->post($this->base."/vita/assemblee/{$assembly}/delega/revoca");
+    // Nome esatto (anche «Cognome Nome», maiuscole e spazi a parte): delega registrata.
+    $as()->post($this->base."/vita/assemblee/{$assembly}/delega", ['delegate' => '  VERDI   anna '])->assertSessionHas('status', 'Delega registrata.');
+    $as()->get($this->base.'/vita')->assertInertia(fn (Assert $p) => $p->where('assemblies.0.delegated_to', $this->anna->id)->where('assemblies.0.pending_delegate', null)->where('assemblies.0.can_delegate', false));
     $as()->post($this->base."/vita/assemblee/{$assembly}/delega/revoca")->assertSessionHasNoErrors();
     $as()->get($this->base.'/vita')->assertInertia(fn (Assert $p) => $p->where('assemblies.0.delegated_to', null));
 });
