@@ -89,4 +89,44 @@ Ogni cambio resta nel registro delle azioni, con la regola, la data da cui vale 
 Nell'area IVA trovi due regole sui [Registri IVA](guida:gestionale-registri-iva): il promemoria in Bacheca dei periodi da chiudere (Sì o No) e i giorni di anticipo con cui compare. Cambiale se il tuo commercialista preferisce un altro anticipo.
 MD,
     ],
+    [
+        'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-cinque-per-mille',
+        'title' => 'Il 5 per mille: contributi, rendiconto, trasmissione e pubblicazione',
+        'body' => <<<'MD'
+> Vale per il gestionale online. Disponibile con il pacchetto **Fiscale**.
+
+La pagina **5 per mille** tiene insieme il messaggio per chiedere la firma ai soci, i contributi ricevuti e le scadenze del rendiconto sull'utilizzo. Si apre da **Cassa e conti → 5 per mille**.
+
+## Chiedere il 5 per mille ai soci
+In alto trovi il testo da dare ai soci, con la denominazione e il codice fiscale dell'associazione: **Copia il testo** e incollalo dove ti serve. Chi può cambiare le impostazioni dell'ente può scrivere un **proprio messaggio** (vuoto vuol dire quello standard; si possono usare {associazione} e {codice_fiscale}).
+
+Se nei dati dell'ente manca il codice fiscale, la pagina lo segnala: senza, non si può chiedere il 5 per mille.
+
+## Registrare un contributo
+In **Registra un contributo** indica l'anno di imposta, l'importo, le scelte (se le conosci) e la data di accredito. L'incasso va registrato anche in prima nota, come entrata.
+
+## Rendiconto, trasmissione, pubblicazione
+Ogni contributo ha la sua scheda con le date da rispettare:
+1. **Rendiconto**: la scheda indica entro quando redigerlo. Con **Registra il rendiconto** scrivi la data e come è stato usato il contributo.
+2. **Trasmissione**, quando è dovuta: si fa dalla piattaforma **servizi.lavoro.gov.it**, non dal gestionale. Qui la segni con **Segna come trasmesso**, indicando il giorno.
+3. **Pubblicazione** sul sito dell'associazione: con **Segna come pubblicato** scrivi la data e, se vuoi, l'indirizzo della pagina.
+
+La scheda mostra lo stato e le date limite di ogni passo.
+
+## I promemoria in Bacheca
+La Bacheca ricorda il rendiconto da fare, la trasmissione (e dove farla) e la pubblicazione. I promemoria sono accesi di partenza; chi può cambiare le impostazioni dell'ente li spegne con **Promemoria delle scadenze in Bacheca**, per esempio se l'associazione non aderisce al 5 per mille.
+
+## Cosa puoi impostare dalle Regole fiscali
+Nella pagina [Regole fiscali](guida:gestionale-regole-fiscali), area **5 per mille**, l'associazione può adeguare, da una data:
+- i mesi dall'accredito per redigere il rendiconto;
+- il contributo da cui il rendiconto si trasmette;
+- i giorni dopo la scadenza del rendiconto per trasmetterlo;
+- se pubblicare il rendiconto sul sito (lo decide il commercialista);
+- i giorni dopo la trasmissione per pubblicarlo.
+
+Se spegni la pubblicazione, spariscono i promemoria di pubblicazione e il modulo **Pubblicato il**: dal momento in cui la regola è spenta, quel passo non compare più.
+
+Prima di cambiare una regola chiedi al commercialista.
+MD,
+    ],
 ];
