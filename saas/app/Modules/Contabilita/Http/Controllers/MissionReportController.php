@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Contabilita\Advanced\MissionReport;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -42,9 +43,10 @@ final readonly class MissionReportController
 
     public function save(Request $request, int $year): RedirectResponse
     {
-        $data = $request->validate(['texts' => ['required', 'array'], 'texts.*' => ['nullable', 'string', 'max:'.MissionReport::MAX_LENGTH]]);
+        $data = Input::of($request->validate(['texts' => ['required', 'array'], 'texts.*' => ['nullable', 'string', 'max:'.MissionReport::MAX_LENGTH]]));
         $texts = [];
-        foreach ((array) $data['texts'] as $key => $body) {
+        $raw = Input::raw($data, 'texts');
+        foreach (is_array($raw) ? $raw : [] as $key => $body) {
             if (is_string($key)) {
                 $texts[$key] = is_string($body) ? $body : '';
             }
