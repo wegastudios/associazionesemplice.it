@@ -93,6 +93,7 @@ prune_files() { # prefisso: tiene i 5 file più recenti
   ls -1t "$BASE"/shared/"$1"-*.txt 2>/dev/null | tail -n +6 | while read -r old; do rm -f "$old"; done
 }
 FEATURES_ON="SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_PERSON_DELETE"
+ACCOUNTING_ON="SAAS_DOUBLE_ENTRY SAAS_INCOME_ACCRUAL SAAS_REFUND_ACCRUAL SAAS_FUND_RULE SAAS_ACCOUNTING_VIEWS SAAS_MEMBER_SUSPENSION"
 onoff() { case "$1" in 1|true|on|yes) echo acceso ;; "") echo "non impostato" ;; *) echo spento ;; esac; }
 
 # --- stato delle variabili: inizio (testata in saas/tests/shell/ops-variabili.sh) ---
@@ -1087,6 +1088,48 @@ case "$ACTION" in
     (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
     for v in $FEATURES_ON SAAS_FUND_WATCH; do echo "$v: $(onoff "$(get "$v")")"; done
     echo "spegni-funzioni: eseguita."
+    ;;
+  accendi-contabilita|demo-accendi-contabilita)
+    # Ordine del titolare in chat il 9/12/2026 («Sì, accendi tutto»): accende come valore di partenza partita doppia,
+    # entrate e rimborsi per competenza, regola dei fondi, cassa e competenza, sospensione dei soci. Regole DA FAR
+    # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in $ACCOUNTING_ON; do set_var "$v" true; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $ACCOUNTING_ON SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS; do echo "$v: $(onoff "$(get "$v")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  spegni-contabilita|demo-spegni-contabilita)
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in $ACCOUNTING_ON; do set_var "$v" false; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $ACCOUNTING_ON; do echo "$v: $(onoff "$(get "$v")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  fondi-riapri-annullati|demo-fondi-riapri-annullati)
+    # Una volta dopo l'accensione della regola dei fondi (sì del titolare del 9/12/2026): riapre i fondi chiusi da un
+    # rimborso poi annullato; dove è già fatto, o con la regola spenta, si salta da solo. Dettaglio per associazione solo
+    # su file 600; nel log pubblico solo i totali.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile fondi-riapri-annullati)"
+    rc=0
+    "$PHP" artisan saas:funds:reopen-voided > "$F" 2>&1 || rc=$?
+    prune_files fondi-riapri-annullati
+    echo "associazioni con fondi riaperti: $(grep -c 'fondi riaperti' "$F" || true); fondi riaperti in tutto: $(grep -o '[0-9]* fondi riaperti' "$F" | awk '{s+=$1} END {print s+0}'); righe con errore: $(grep -cv "fondi riaperti" "$F" || true)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
     ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
