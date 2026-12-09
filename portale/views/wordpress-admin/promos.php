@@ -1,6 +1,6 @@
 <?php /** @var array $rows @var array $plans @var ?array $edit */ include __DIR__ . '/_nav.php';
 $csrf = Portale\App::csrf();
-$e0   = $edit ?: array( 'code' => '', 'kind' => 'percent', 'value' => 10, 'plans' => '[]', 'starts_on' => '', 'ends_on' => '', 'max_uses' => null );
+$e0   = $edit ?: array( 'code' => '', 'kind' => 'percent', 'value' => 10, 'plans' => '[]', 'starts_on' => '', 'ends_on' => '', 'max_uses' => null, 'stackable' => 0 );
 $sel  = (array) json_decode( (string) $e0['plans'], true );
 $val  = 'amount' === $e0['kind'] ? number_format( $e0['value'] / 100, 2, ',', '' ) : (string) $e0['value'];
 ?>
@@ -22,12 +22,14 @@ $val  = 'amount' === $e0['kind'] ? number_format( $e0['value'] / 100, 2, ',', ''
 		<fieldset style="margin-top:8px"><legend>Piani validi (nessuno spuntato = tutti)</legend>
 		<?php foreach ( $plans as $p ) : ?><label class="check"><input type="checkbox" name="plans[]" value="<?php echo e( $p['code'] ); ?>"<?php echo in_array( $p['code'], $sel, true ) ? ' checked' : ''; ?>> <?php echo e( $p['name'] ); ?></label> <?php endforeach; ?>
 		</fieldset>
+		<label class="check" style="display:block;margin-top:10px"><input type="checkbox" name="stackable" value="1"<?php echo ! empty( $e0['stackable'] ) ? ' checked' : ''; ?>> Si somma alla promozione in vetrina</label>
+		<p class="muted small" style="margin:2px 0 0">Spuntata: durante una promozione in vetrina (prezzo di listino barrato) lo sconto del codice si applica sul prezzo già scontato. Non spuntata: finché dura la promozione il codice non vale e il cliente lo vede scritto; torna valido a promozione finita.</p>
 		<div class="row-actions"><button class="btn" type="submit">Salva codice</button></div>
 	</form>
 	<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Codice</th><th>Sconto</th><th>Piani</th><th>Periodo</th><th>Usi</th><th>Stato</th><th></th></tr></thead><tbody>
 	<?php foreach ( $rows as $r ) : $live = Portale\Plugin\Promos::isLive( $r ); $pl = (array) json_decode( (string) $r['plans'], true ); ?>
 		<tr><td><a href="/wordpress/admin/codici-promo?codice=<?php echo e( rawurlencode( $r['code'] ) ); ?>"><?php echo e( $r['code'] ); ?></a></td>
-		<td><?php echo 'percent' === $r['kind'] ? (int) $r['value'] . '%' : e( number_format( $r['value'] / 100, 2, ',', '.' ) ) . ' €'; ?></td>
+		<td><?php echo 'percent' === $r['kind'] ? (int) $r['value'] . '%' : e( number_format( $r['value'] / 100, 2, ',', '.' ) ) . ' €'; ?><?php echo ! empty( $r['stackable'] ) ? ' <span class="muted small">(si somma alla promo)</span>' : ''; ?></td>
 		<td><?php echo $pl ? e( implode( ', ', $pl ) ) : 'tutti'; ?></td>
 		<td><?php echo e( ( $r['starts_on'] ? date_it( $r['starts_on'] ) . ' → ' : 'fino al ' ) . date_it( $r['ends_on'] ) ); ?></td>
 		<td><?php echo (int) $r['used']; ?><?php echo null !== $r['max_uses'] ? ' / ' . (int) $r['max_uses'] : ''; ?></td>

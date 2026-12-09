@@ -179,7 +179,7 @@ final class Billing {
 			}
 			$ck = \Portale\Plugin\Promos::check( $this->db, new \Portale\Plugin\ConfigCatalog(), $promo, Site::slug( $plan ), $period );
 			if ( ! $ck['valid'] ) {
-				throw new UserError( 'Il codice promo non è valido per questo piano o è scaduto.' );
+				throw new UserError( 'not_combinable' === $ck['reason'] ? 'Questo codice non si somma alla promozione in corso: vale quando la promozione finisce.' : 'Il codice promo non è valido per questo piano o è scaduto.' );
 			}
 			if ( $ck['final_cents'] < 50 ) {
 				throw new UserError( 'Con questo codice l\'importo da pagare è troppo basso per il pagamento online: scrivici per attivare la licenza.' );
