@@ -52,7 +52,7 @@ final readonly class YearArchivesRetention implements DocumentRetention
             }
             $year = (int) $id;
             $file = $this->connection()->transaction(function () use ($year, $orgId): ?StoredFile {
-                $arc = $this->connection()->table('app.year_archives')->where('fiscal_year', $year)->lockForUpdate()->first(['path', 'size_bytes', 'sha256']);
+                $arc = $this->connection()->table('app.year_archives')->where('fiscal_year', $year)->first(['path', 'size_bytes', 'sha256']);
                 if ($arc === null) {
                     return null;
                 }
