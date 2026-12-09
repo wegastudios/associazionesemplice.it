@@ -6,6 +6,7 @@ namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberPage;
+use App\Modules\Core\Contracts\Input;
 use App\Modules\VitaAssociativa\Contracts\MemberLife;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -43,10 +44,10 @@ final readonly class MemberLifeController
     public function delegate(Request $request, string $assembly): RedirectResponse
     {
         $this->enabled();
-        $to = $request->validate(['delegate' => ['required', 'uuid']])['delegate'];
+        $to = Input::string(Input::of($request->validate(['delegate' => ['required', 'uuid']])), 'delegate');
 
         return $this->attempt(function () use ($assembly, $to): RedirectResponse {
-            $this->life->delegate($assembly, $this->current->active(), (string) $to);
+            $this->life->delegate($assembly, $this->current->active(), $to);
 
             return back()->with('status', 'Delega registrata.');
         });
@@ -66,8 +67,12 @@ final readonly class MemberLifeController
     public function vote(Request $request, string $poll): RedirectResponse
     {
         $this->enabled();
-        $data = $request->validate(['choices' => ['required', 'array', 'min:1', 'max:50'], 'choices.*' => ['required', 'uuid']]);
-        $choices = array_values(array_map(strval(...), (array) $data['choices']));
+        $data = Input::of($request->validate(['choices' => ['required', 'array', 'min:1', 'max:50'], 'choices.*' => ['required', 'uuid']]));
+        $raw = Input::raw($data, 'choices');
+        $choices = [];
+        foreach (is_array($raw) ? $raw : [] as $c) {
+            $choices[] = is_string($c) ? $c : '';
+        }
 
         return $this->attempt(function () use ($poll, $choices): RedirectResponse {
             $this->life->vote($poll, $this->current->active(), $choices);
