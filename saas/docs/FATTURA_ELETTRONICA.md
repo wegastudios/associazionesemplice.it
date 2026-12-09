@@ -81,8 +81,10 @@ servizio gratuito dell'Agenzia delle Entrate, a cui aderisce l'associazione; noi
 l'indice e la pagina in sola lettura `/gestionale/fatture-archivio` (emesse e ricevute con scarico degli XML, anche con la Fattura spenta).
 
 **Dati a pacchetto tolto** (`Services\EInvoiceAddOnData`, decisione di Luca 4/12/2026: gli adempimenti legali sono dell'associazione):
-dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI; con l'Archivio le bozze sempre e il resto
-solo se ha più di 10 anni (data della fattura); una fattura richiamata da una nota di credito che resta non si cancella. Nessun pulsante
+dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI. Dal 9/12/2026 (Luca: «se non rinnovato, si
+cancella dopo 12 mesi») vale lo stesso per l'Archivio: finché è rinnovato le fatture restano, se non è rinnovato si cancellano dopo 12
+mesi dal ritiro, senza più il limite dei 10 anni (lo applica il Gestionale in `EInvoiceAddOnData`); una fattura richiamata da una nota
+di credito che resta non si cancella. La conservazione degli obblighi di legge è dell'associazione: lo diciamo chiaro. Nessun pulsante
 di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
 parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
 

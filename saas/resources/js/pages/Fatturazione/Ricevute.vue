@@ -25,7 +25,7 @@ const fetchNow = () => router.post('/gestionale/fatture-ricevute/scarica', {}, {
         <p v-if="!hasArchive" class="card mb-4 p-3 text-sm">
             <strong>Conservazione delle fatture:</strong> la legge chiede di conservarle per anni ed è a carico dell’associazione. Se togli la fattura elettronica i dati
             si cancellano dopo 12 mesi: scarica prima <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>
-            (file XML, elenchi, ricevute dello SDI). Con l’add-on «Archivio di legge» le fatture restano per 10 anni.
+            (file XML, elenchi, ricevute dello SDI). Con l’add-on «Archivio di legge» restano finché lo rinnovi; se non lo rinnovi si cancellano dopo 12 mesi, come gli altri dati.
         </p>
 
         <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
