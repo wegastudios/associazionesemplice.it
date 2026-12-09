@@ -8,6 +8,7 @@ use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
+use App\Modules\AreaSoci\Http\Controllers\MemberLifeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
@@ -95,6 +96,13 @@ $memberArea = function (): void {
         Route::post('/rimborsi', [MemberRefundsController::class, 'store'])->middleware('throttle:member-book')->name('member.refunds.store');
         Route::post('/rimborsi/{refund}/ritira', [MemberRefundsController::class, 'withdraw'])->whereUuid('refund')->middleware('throttle:member-cancel')->name('member.refunds.withdraw');
         Route::get('/rimborsi/{refund}/file', [MemberRefundsController::class, 'file'])->whereUuid('refund')->middleware('throttle:member-receipt')->name('member.refunds.file');
+        // Vita associativa (add-on association_life): assemblee e deleghe, votazioni, convenzioni, documenti. 404 se l'add-on è spento.
+        Route::get('/vita', [MemberLifeController::class, 'index'])->name('member.life');
+        Route::post('/vita/assemblee/{assembly}/delega', [MemberLifeController::class, 'delegate'])->whereUuid('assembly')->middleware('throttle:member-book')->name('member.life.delegate');
+        Route::post('/vita/assemblee/{assembly}/delega/revoca', [MemberLifeController::class, 'revoke'])->whereUuid('assembly')->middleware('throttle:member-cancel')->name('member.life.revoke');
+        Route::post('/vita/votazioni/{poll}/voto', [MemberLifeController::class, 'vote'])->whereUuid('poll')->middleware('throttle:member-book')->name('member.life.vote');
+        Route::get('/vita/convenzioni/{convention}/logo', [MemberLifeController::class, 'logo'])->whereUuid('convention')->middleware('throttle:member-receipt')->name('member.life.logo');
+        Route::get('/vita/documenti/{document}', [MemberLifeController::class, 'document'])->whereUuid('document')->middleware('throttle:member-receipt')->name('member.life.document');
         Route::get('/crediti/qr/{code}', [MemberChargeController::class, 'show'])->where('code', '[a-f0-9]{24}')->name('member.charge');
         Route::post('/crediti/qr/{code}', [MemberChargeController::class, 'pay'])->where('code', '[a-f0-9]{24}')->middleware('throttle:member-book')->name('member.charge.pay');
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
