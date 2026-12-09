@@ -21,6 +21,7 @@ final class DefaultFiscalRules implements FiscalRules
 
     public function __construct(private readonly Container $app) {}
 
+    /** @return array<string, FiscalRule> */
     public function all(): array
     {
         if ($this->rules !== null) {

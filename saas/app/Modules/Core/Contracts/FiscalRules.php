@@ -12,7 +12,11 @@ namespace App\Modules\Core\Contracts;
  */
 interface FiscalRules
 {
-    /** Le regole dichiarate dai moduli, per chiave. @return array<string, FiscalRule> */
+    /**
+     * Le regole dichiarate dai moduli, per chiave.
+     *
+     * @return array<string, FiscalRule>
+     */
     public function all(): array;
 
     /** Una regola di tipo cents, bp, days o months. */
