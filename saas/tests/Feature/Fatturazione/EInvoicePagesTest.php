@@ -76,6 +76,12 @@ it('mostra l\'elenco con la quota', function (): void {
         ->component('Fatturazione/Nuova')->where('type', 'TD01')->where('seller.name', 'Polisportiva Alfa'));
 });
 
+it('il regime scelto dall\'ente su una fattura diventa quello di partenza delle prossime', function (): void {
+    $this->actingAs($this->anna)->get('/gestionale/fatture/nuova')->assertInertia(fn (Assert $page) => $page->where('defaultRegime', 'RF01'));
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date, ['regime' => 'RF19']))->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->get('/gestionale/fatture/nuova')->assertInertia(fn (Assert $page) => $page->where('defaultRegime', 'RF19'));
+});
+
 it('salva la bozza, la emette, la invia e segue lo stato fino all\'esito', function (): void {
     $res = $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date))->assertSessionHasNoErrors();
     $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());

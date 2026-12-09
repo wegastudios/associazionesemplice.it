@@ -3,14 +3,14 @@ import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ today: String, regimes: Array, natures: Array, paymentModes: Object, issued: Array, seller: Object, type: String });
+const props = defineProps({ today: String, regimes: Array, defaultRegime: String, natures: Array, paymentModes: Object, issued: Array, seller: Object, type: String });
 
 const emptyLine = () => ({ description: '', quantity: '1', price: '', vat_rate: 22, nature: '', reference: '' });
 const form = useForm({
     type: props.type,
     date: props.today,
     related_id: '',
-    regime: 'RF01',
+    regime: props.defaultRegime || 'RF01',
     buyer_kind: 'company',
     buyer_name: '',
     buyer_first_name: '',

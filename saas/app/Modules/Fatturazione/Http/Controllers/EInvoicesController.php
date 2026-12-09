@@ -66,6 +66,7 @@ final readonly class EInvoicesController
         return Inertia::render('Fatturazione/Nuova', [
             'today' => now('Europe/Rome')->toDateString(),
             'regimes' => InvoiceRules::REGIMES,
+            'defaultRegime' => $this->seller->regime(),
             'natures' => InvoiceRules::NATURES,
             'paymentModes' => ['MP05' => 'Bonifico', 'MP08' => 'Carta di pagamento', 'MP01' => 'Contanti', 'MP02' => 'Assegno', 'MP12' => 'RIBA', 'MP19' => 'Addebito diretto SEPA'],
             'issued' => $related->map(fn (EInvoice $i): array => ['id' => $i->id, 'label' => ($i->number ?? '').' · '.$i->issue_date])->values()->all(),
@@ -163,6 +164,7 @@ final readonly class EInvoicesController
             $draft->recipientPec, $draft->lines, InvoiceTotals::stampRequired($draft), $draft->payment, $draft->notes, $draft->relatedNumber, $draft->relatedDate,
         );
 
+        $this->seller->rememberRegime($invoice->sellerRegime);
         $userId = $request->user()?->getAuthIdentifier();
         $row = $this->service->createDraft($invoice, $relatedId, is_string($userId) ? $userId : null);
 

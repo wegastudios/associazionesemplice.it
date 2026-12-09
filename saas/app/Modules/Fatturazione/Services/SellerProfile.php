@@ -9,6 +9,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Fatturazione\Data\Party;
+use App\Modules\Fatturazione\Rules\InvoiceRules;
 
 /** Il cedente (l'associazione) dai Dati dell'ente: denominazione, partita IVA, codice fiscale e sede legale. */
 final readonly class SellerProfile
@@ -51,10 +52,20 @@ final readonly class SellerProfile
         );
     }
 
-    /** Regime fiscale di partenza dell'ente (ordinario); l'operatore può cambiarlo sulla fattura. */
+    /** Regime fiscale di partenza dell'ente: l'ultimo scelto su una fattura, altrimenti l'ordinario. L'operatore può cambiarlo sulla fattura. */
     public function regime(): string
     {
-        return 'RF01';
+        $saved = $this->settings->get('fatturazione.regime');
+
+        return is_string($saved) && in_array($saved, InvoiceRules::REGIMES, true) ? $saved : 'RF01';
+    }
+
+    /** Ricorda il regime scelto dall'ente (lo sceglie l'ente, non noi): sarà quello di partenza delle prossime fatture. */
+    public function rememberRegime(string $regime): void
+    {
+        if (in_array($regime, InvoiceRules::REGIMES, true) && $regime !== $this->regime()) {
+            $this->settings->set('fatturazione.regime', $regime);
+        }
     }
 
     private function text(string $key): ?string
