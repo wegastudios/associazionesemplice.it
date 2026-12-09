@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
 use DateTimeImmutable;
@@ -53,7 +54,7 @@ final readonly class VatRegisters
 
     public const FUTURE = 'future';
 
-    /** Giorni prima della scadenza in cui la Bacheca avvisa. */
+    /** Giorni di anticipo del promemoria L.398 (quello IVA è una regola fiscale, ContabilitaFiscalRules). */
     public const WARN_DAYS = 10;
 
     public function __construct(
@@ -63,6 +64,7 @@ final readonly class VatRegisters
         private Auth $auth,
         private AddOns $features,
         private OrgFiscal $fiscal,
+        private FiscalRules $rules,
     ) {}
 
     public function enabled(): bool
@@ -371,26 +373,6 @@ final readonly class VatRegisters
         $this->audit->record('vat.reopened', 'app.vat_settlements', $id, ['period' => $period]);
     }
 
-    /** Segna (o toglie) il versamento con l'F24. @throws LedgerError */
-    public function paid(int $year, string $period, ?string $date): void
-    {
-        $c = $this->connection();
-        $row = $c->table('app.vat_settlements')->where('year', $year)->where('period', $period)->first();
-        if (! is_object($row)) {
-            throw new LedgerError('Chiudi prima la liquidazione.');
-        }
-        $d = null;
-        if ($date !== null && $date !== '') {
-            $d = self::date($date) ?? throw new LedgerError('Indica la data del versamento.');
-            if ($d > $this->today()) {
-                throw new LedgerError('La data del versamento non può essere futura.');
-            }
-        }
-        $id = is_string($row->id ?? null) ? $row->id : '';
-        $c->table('app.vat_settlements')->where('id', $id)->update(['paid_on' => $d]);
-        $this->audit->record($d === null ? 'vat.unpaid' : 'vat.paid', 'app.vat_settlements', $id, ['period' => $period]);
-    }
-
     /**
      * Gli anni da mostrare: quelli con liquidazioni o impostazioni, quelli con movimenti IVA, e l'anno di oggi.
      *
@@ -413,18 +395,19 @@ final readonly class VatRegisters
     }
 
     /**
-     * Promemoria delle scadenze: periodi finiti ancora da chiudere (con o senza saldo a debito: il conto definitivo è del
-     * commercialista), o chiusi con un saldo a debito non segnato come versato; scaduti o vicini.
+     * Promemoria delle scadenze (titolare 9/12/2026): periodi finiti ancora da chiudere e passare al commercialista, vicini o
+     * passati. Il versamento lo segue il commercialista: il gestionale non lo registra. Si spengono e si anticipano dalle
+     * regole fiscali (iva.promemoria, iva.promemoria_giorni).
      *
-     * @return list<array{label: string, due: string, payable: int|null, overdue: bool, closed: bool}>
+     * @return list<array{label: string, due: string, past: bool}>
      */
     public function alerts(?string $today = null): array
     {
         $today ??= $this->today();
-        if (! $this->enabled() || ! $this->hasVat()) {
+        if (! $this->enabled() || ! $this->rules->bool(ContabilitaFiscalRules::VAT_REMINDERS, $today) || ! $this->hasVat()) {
             return [];
         }
-        $warn = (new DateTimeImmutable($today))->modify('+'.self::WARN_DAYS.' days')->format('Y-m-d');
+        $warn = (new DateTimeImmutable($today))->modify('+'.$this->rules->int(ContabilitaFiscalRules::VAT_REMINDER_DAYS, $today).' days')->format('Y-m-d');
         $out = [];
         $year = (int) substr($today, 0, 4);
         foreach ([$year - 1, $year] as $y) {
@@ -434,10 +417,8 @@ final readonly class VatRegisters
             }
             foreach ($this->settlements($y, $today) as $r) {
                 $due = $r['period']['due'];
-                $open = $r['status'] === self::TO_CLOSE;
-                $unpaid = $r['status'] === self::CLOSED && $r['paid_on'] === null && ($r['settlement']['payable'] ?? 0) > 0;
-                if (($open || $unpaid) && $due <= $warn) {
-                    $out[] = ['label' => $r['period']['label'], 'due' => $due, 'payable' => $r['settlement']['payable'] ?? null, 'overdue' => $due < $today, 'closed' => $unpaid];
+                if ($r['status'] === self::TO_CLOSE && $due <= $warn) {
+                    $out[] = ['label' => $r['period']['label'], 'due' => $due, 'past' => $due < $today];
                 }
             }
         }
@@ -479,14 +460,6 @@ final readonly class VatRegisters
         }
 
         return $out;
-    }
-
-    private static function date(string $v): ?string
-    {
-        $v = trim($v);
-        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $v);
-
-        return $dt !== false && $dt->format('Y-m-d') === $v ? $v : null;
     }
 
     private function today(): string
