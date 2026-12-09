@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\RetainedDocument;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
+use LogicException;
 
 /**
  * Giustificativi dei rimborsi ai volontari a fine conservazione (9/12/2026): l'anno è quello della spesa. Si cancella il
@@ -71,7 +72,9 @@ final readonly class VolunteerRefundsRetention implements DocumentRetention
     private function connection(): Connection
     {
         $c = $this->db->connection($this->context->require()->connection);
-        assert($c instanceof Connection);
+        if (! $c instanceof Connection) {
+            throw new LogicException('Connessione al database non valida.');
+        }
 
         return $c;
     }

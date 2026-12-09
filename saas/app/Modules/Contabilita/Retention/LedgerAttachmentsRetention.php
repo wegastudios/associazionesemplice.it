@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\JoinClause;
+use LogicException;
 
 /**
  * Allegati della prima nota a fine conservazione (9/12/2026): l'anno è quello del movimento. Si cancella il file cifrato;
@@ -75,7 +76,9 @@ final readonly class LedgerAttachmentsRetention implements DocumentRetention
     private function connection(): Connection
     {
         $c = $this->db->connection($this->context->require()->connection);
-        assert($c instanceof Connection);
+        if (! $c instanceof Connection) {
+            throw new LogicException('Connessione al database non valida.');
+        }
 
         return $c;
     }
