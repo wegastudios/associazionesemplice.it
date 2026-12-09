@@ -129,4 +129,36 @@ Se spegni la pubblicazione, spariscono i promemoria di pubblicazione e il modulo
 Prima di cambiare una regola chiedi al commercialista.
 MD,
     ],
+    [
+        'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-cespiti-e-ammortamenti',
+        'title' => 'Cespiti e ammortamenti: beni, dono e dismissione',
+        'body' => <<<'MD'
+> Vale per il gestionale online. Disponibile con il pacchetto **Contabilità avanzata**, nella partita doppia.
+
+I cespiti sono i beni che durano più anni: un computer, un'attrezzatura, un arredo. La spesa va sul conto del bene e il costo entra un po' per anno, con la quota di ammortamento che il gestionale scrive da sola all'ultimo giorno dell'anno. Le aliquote proposte vengono dai coefficienti ministeriali: fai controllare le scelte al commercialista.
+
+Si apre da **Cassa e conti → Partita doppia**, scheda **Cespiti**.
+
+## Aggiungere un bene
+Con **Aggiungi un bene** indichi nome, tipo (l'aliquota si propone da sola e si può cambiare), se la metà quota vale per il primo anno, il piano di ammortamento (quote costanti o decrescenti) e il conto degli ammortamenti. Poi scegli come è arrivato il bene:
+- **Comprato da quando usi il gestionale**: scegli la spesa della prima nota con cui l'hai comprato. Il costo è quello della spesa.
+- **Comprato prima di usare il gestionale**: scrivi data d'acquisto, costo e l'ammortamento già fatto.
+- **Ricevuto in dono**: spunta «Ricevuto in dono». Non c'è una spesa: il bene entra al **valore normale**, nel giorno in cui l'hai ricevuto, e il provento corrispondente va tra le erogazioni liberali. Scrivi il valore normale al posto del costo. Un bene ricevuto in dono prima di usare il gestionale si scrive come bene di prima, con l'ammortamento già fatto.
+
+Nel registro il bene ricevuto in dono è indicato con «ricevuto in dono».
+
+## Quando un bene viene dismesso
+Sulla riga del bene scrivi la data e premi **Dismetti**. Nell'anno della dismissione la quota di ammortamento arriva fino alla data indicata; poi il valore residuo esce dal registro tra gli oneri. **togli la dismissione** annulla l'operazione.
+
+Se il bene è venduto, registra l'incasso in prima nota. La plusvalenza o la minusvalenza le indica il commercialista e si scrivono a mano con una scrittura libera.
+
+Se l'associazione, d'accordo con il commercialista, preferisce non fare la quota nell'anno della dismissione, lo imposta nella pagina [Regole fiscali](guida:gestionale-regole-fiscali), area **Beni e ammortamenti**. Quando la regola è spenta, la riga del bene lo ricorda: «Anno della dismissione: niente quota di ammortamento».
+
+## Quando non serve il registro
+I beni di piccolo valore vanno tutti a costo dell'anno e non entrano nel registro: la soglia si legge e si cambia nella parte **Beni di piccolo valore** della stessa scheda, solo se te lo indica il commercialista.
+
+## Anni chiusi
+Le scelte si fanno nell'anno aperto: in un anno fiscale chiuso il registro non si modifica.
+MD,
+    ],
 ];
