@@ -7,8 +7,6 @@ namespace App\Modules\Sito\Http\Controllers;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
-use App\Modules\Portale\Contracts\Entitlements;
-use App\Modules\Portale\Contracts\Package;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
@@ -42,7 +40,6 @@ final readonly class PublicSiteController
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
-        private Entitlements $entitlements,
         private SiteEditor $editor,
         private SiteModeration $moderation,
         private AddOns $addOns,
@@ -84,7 +81,7 @@ final readonly class PublicSiteController
                 'Content-Type' => self::TYPES['html'], 'Cache-Control' => 'no-store', 'Retry-After' => '3600', ...self::SECURITY,
             ]);
         }
-        if (! $this->addOns->enabled(Feature::Site, $orgId) || ! $this->entitlements->for($orgId)->has(Package::Site)) {
+        if (! $this->addOns->enabled(Feature::Site, $orgId)) {
             abort(404);
         }
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
