@@ -27,10 +27,10 @@ class IndexingTest extends SiteTestCase
     {
         [$plugin] = $this->guides();
 
-        $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('<link rel="canonical" href="http://localhost/">', false);
-        $this->get('/argomenti/soci')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('rel="canonical" href="http://localhost/argomenti/soci"', false);
+        $this->get('/')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('<link rel="canonical" href="http://localhost:8000/">', false);
+        $this->get('/argomenti/soci')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertSee('rel="canonical" href="http://localhost:8000/argomenti/soci"', false);
         $this->get('/articoli/'.$plugin->id.'?utm=1')->assertOk()->assertHeaderMissing('X-Robots-Tag')
-            ->assertSee('rel="canonical" href="http://localhost/articoli/'.$plugin->id.'"', false);
+            ->assertSee('rel="canonical" href="http://localhost:8000/articoli/'.$plugin->id.'"', false);
     }
 
     public function test_search_tickets_login_and_errors_are_noindex(): void
@@ -49,7 +49,7 @@ class IndexingTest extends SiteTestCase
 
         $r = $this->get('/sitemap.xml')->assertOk()->assertHeaderMissing('X-Robots-Tag');
         $xml = $r->getContent();
-        $this->assertStringContainsString('http://localhost/articoli/'.$plugin->id.'</loc>', $xml);
+        $this->assertStringContainsString('http://localhost:8000/articoli/'.$plugin->id.'</loc>', $xml);
         $this->assertStringContainsString('/argomenti/soci</loc>', $xml);
         $this->assertStringNotContainsString('/articoli/'.$saas->id.'<', $xml);
         $this->assertStringNotContainsString('/argomenti/gestionale', $xml);
