@@ -41,6 +41,13 @@ final readonly class CoreDataExport implements DataExport
             $rows[] = [is_string($s->key ?? null) ? $s->key : '', is_string($s->value ?? null) ? $s->value : ''];
         }
         $files['impostazioni.csv'] = Csv::build(['Impostazione', 'Valore'], $rows);
+        $rules = [];
+        foreach ($this->db->connection($this->context->require()->connection)->table('app.fiscal_rules')->orderBy('key')->orderBy('valid_from')->get(['key', 'valid_from', 'value']) as $r) {
+            $rules[] = [is_string($r->key ?? null) ? $r->key : '', is_string($r->valid_from ?? null) ? $r->valid_from : '', is_string($r->value ?? null) ? $r->value : ''];
+        }
+        if ($rules !== []) {
+            $files['regole-fiscali.csv'] = Csv::build(['Regola', 'Valido dal', 'Valore'], $rules);
+        }
 
         return $files;
     }

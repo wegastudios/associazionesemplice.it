@@ -27,6 +27,8 @@ enum Ability: string
     case EditAccounting = 'accounting.edit';
     case CloseFiscalYear = 'accounting.close';
     case ViewAudit = 'audit.view';
+    /** Regole fiscali dell'associazione (titolare 9/12/2026): titolare, amministratore e commercialista. */
+    case ManageFiscalRules = 'fiscal.rules';
 
     /* Permessi fini, che si possono togliere a un dipendente. Per i ruoli personalizzati derivano da quelli larghi (parent). */
     case ManageCourses = 'courses.manage';
@@ -56,6 +58,7 @@ enum Ability: string
             self::EditAccounting => 'Registrare in prima nota',
             self::CloseFiscalYear => 'Chiudere e riaprire gli anni fiscali',
             self::ViewAudit => 'Vedere il registro delle azioni',
+            self::ManageFiscalRules => 'Cambiare le regole fiscali',
             self::ManageCourses => 'Gestire i corsi',
             self::ManageEvents => 'Gestire gli eventi',
             self::RecordIncome => 'Registrare gli incassi',
@@ -73,7 +76,7 @@ enum Ability: string
      */
     public static function assignable(): array
     {
-        return array_values(array_filter(self::cases(), static fn (self $a): bool => $a->parent() === null && ! in_array($a, [self::ManageSubscription, self::ManageSettings, self::ManageOperators], true)));
+        return array_values(array_filter(self::cases(), static fn (self $a): bool => $a->parent() === null && ! in_array($a, [self::ManageSubscription, self::ManageSettings, self::ManageOperators, self::ManageFiscalRules], true)));
     }
 
     /**
@@ -140,6 +143,7 @@ enum Ability: string
 
         return match ($this) {
             self::ManageSubscription => $role === OrgRole::Owner,
+            self::ManageFiscalRules => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Accountant], true),
             self::ManageSettings, self::ManageOperators, self::CloseFiscalYear, self::ViewAudit => in_array($role, [OrgRole::Owner, OrgRole::Admin], true),
             self::EditPeople, self::ExportPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
             self::ViewPeople, self::ViewAccounting, self::ViewFunds => true,

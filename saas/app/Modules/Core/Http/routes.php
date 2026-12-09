@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Core\Http\Controllers\ArchiveController;
 use App\Modules\Core\Http\Controllers\DashboardController;
 use App\Modules\Core\Http\Controllers\ExportController;
+use App\Modules\Core\Http\Controllers\FiscalRulesController;
 use App\Modules\Core\Http\Controllers\OperatorsController;
 use App\Modules\Core\Http\Controllers\OrgSwitchController;
 use App\Modules\Core\Http\Controllers\ProfileController;
@@ -83,6 +84,16 @@ Route::middleware('web')->group(function (): void {
                     Route::post('/ruoli', [OperatorsController::class, 'saveRole'])->name('roles.store');
                     Route::put('/ruoli/{role}', [OperatorsController::class, 'saveRole'])->whereUuid('role')->name('roles.update');
                     Route::delete('/ruoli/{role}', [OperatorsController::class, 'deleteRole'])->whereUuid('role')->name('roles.delete');
+                });
+            });
+
+            // Regole fiscali dell'associazione (titolare 9/12/2026): le vede chi vede la contabilità, le cambiano
+            // titolare, amministratore e commercialista.
+            Route::middleware('addon:fiscal_rules')->group(function (): void {
+                Route::get('/regole-fiscali', [FiscalRulesController::class, 'index'])->middleware('can:accounting.view')->name('fiscal-rules');
+                Route::middleware(['can:fiscal.rules', 'throttle:30,1'])->group(function (): void {
+                    Route::post('/regole-fiscali', [FiscalRulesController::class, 'store'])->name('fiscal-rules.store');
+                    Route::delete('/regole-fiscali/{choice}', [FiscalRulesController::class, 'destroy'])->whereUuid('choice')->name('fiscal-rules.destroy');
                 });
             });
         });
