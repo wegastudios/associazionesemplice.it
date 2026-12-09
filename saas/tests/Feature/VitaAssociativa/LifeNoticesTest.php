@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Services\MembershipService;
 use App\Modules\VitaAssociativa\Services\AssemblyCallMail;
 use App\Modules\VitaAssociativa\Services\ConventionService;
 use App\Modules\VitaAssociativa\Services\InventoryService;
@@ -73,6 +75,7 @@ it('ricorda il prestito scaduto e avvisa della nuova convenzione una volta sola'
     $this->orgContext()->run($this->org->id, function (): void {
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Verdi', 'email' => 'anna@example.com', 'type' => MemberType::Ordinary]);
         app()->instance(VotingMembers::class, new NoticeVoters([$anna->id]));
+        app(MembershipService::class)->renewWithPayment($anna->id, Account::query()->sole()->id, 3000);
         app(OrgSettings::class)->set(LifeNotices::ENABLED, true);
         $inv = app(InventoryService::class);
         $item = $inv->saveItem(null, ['name' => 'Gazebo', 'code' => 'G-1', 'category' => 'Eventi', 'quantity' => 1, 'value' => '10', 'state' => 'good', 'location' => '', 'notes' => '']);
