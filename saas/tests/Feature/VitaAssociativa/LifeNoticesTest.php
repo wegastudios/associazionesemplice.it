@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
-use AppModulesSociContractsMemberType;
+use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\VotingMembers;
 use App\Modules\Soci\Models\Person;
 use App\Modules\VitaAssociativa\Services\AssemblyCallMail;
