@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Contracts\BookingTickets;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
@@ -115,6 +116,8 @@ final readonly class MemberActivitiesService implements MemberActivities
                 'cancellable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
                     && $this->policy($b, $s, $a)['allowed'],
                 'cancel_note' => $b instanceof SessionBooking && ! $byOther ? CancelPolicy::message($this->policy($b, $s, $a)) : null,
+                // Biglietto QR: se l'evento lo prevede e la prenotazione è confermata.
+                'ticket' => $a->ticket_qr && $b instanceof SessionBooking && ! $byOther,
                 // Cambia data o turno (dal plugin 1.4.2): con le stesse regole, verso le date prenotabili con posto.
                 'moves' => $b instanceof SessionBooking && ! $byOther && $this->policy($b, $s, $a)['allowed'] ? $this->sessions->moveTargets($b->id, true) : [],
             ];
@@ -288,6 +291,31 @@ final readonly class MemberActivitiesService implements MemberActivities
         $org = $this->sessions->orgForMail()['name'];
 
         return Ics::calendar(($org !== '' ? $org.' — ' : '').'Prenotazioni e turni', $events, 'Europe/Rome', gmdate('Ymd\THis\Z'));
+    }
+
+    public function ticket(string $bookingId, string $personId): array
+    {
+        $b = SessionBooking::query()->find($bookingId);
+        if (! $b instanceof SessionBooking || $b->person_id !== $personId || $b->status !== 'booked' || $b->declined_at !== null) {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        $s = ActivitySession::query()->find($b->session_id);
+        $a = $s instanceof ActivitySession ? Activity::query()->find($s->activity_id) : null;
+        if (! $s instanceof ActivitySession || ! $a instanceof Activity || ! $a->ticket_qr || $s->cancelled_at !== null) {
+            throw new ActivityError('Per questa prenotazione non c\'è il biglietto QR.');
+        }
+        if ($b->confirmed_at === null && $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Prima conferma la prenotazione fatta per te: poi comparirà il biglietto.');
+        }
+        $last = ($s->end_date ?? $s->session_date)->format('Y-m-d');
+        if ($last < now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('La data è passata.');
+        }
+
+        return [
+            'activity' => $a->name, 'date' => $s->session_date->format('Y-m-d'), 'end_date' => $s->end_date?->format('Y-m-d'), 'start' => $s->start_time, 'end' => $s->end_time,
+            'location' => $s->location ?? $a->location, 'code' => BookingTickets::code($b->id), 'svg' => BookingTickets::svg($b->id),
+        ];
     }
 
     /**
