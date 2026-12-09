@@ -5,8 +5,8 @@ return [
     [
         'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-spese-documentate-e-fondi',
         'title' => 'Spese documentate e fondi: attribuzione e quadratura',
+        'body' => <<<'MD'
 > Vale per il gestionale online. Disponibile con il pacchetto **Fiscale** («Spese ai fondi e quadratura»).
-> Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
 
 Un fondo mette da parte una quota dei pagamenti di un corso per rimborsare il volontario. Le spese che il volontario sostiene, quando sono documentate, dimostrano a cosa servono quelle somme. Questa pagina tiene il conto.
 
