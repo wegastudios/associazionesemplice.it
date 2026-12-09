@@ -27,12 +27,12 @@ I file di un documento si cancellano:
 Si cancellano solo i **file**. Le righe restano sempre: il movimento, la ricevuta, il rimborso, il libro soci, il testo dei verbali, le fotografie degli anni chiusi. Al posto del file resta una traccia: per esempio lo scarico di una ricevuta dice «PDF cancellato per fine conservazione».
 
 ## Gli avvisi
-Il titolare riceve un avviso per email **prima della cancellazione**: il primo almeno 7 giorni prima, poi a **30** e a **7 giorni**, con quanti file stanno per essere cancellati.
+Il titolare riceve un avviso per email **prima della cancellazione**: il primo circa **60 giorni** prima (mai meno di 7), poi a **30** e a **7 giorni**, con quanti file stanno per essere cancellati.
 
 Per non perdere niente: da **Gestionale → Esportazione completa** scarica l'esportazione, che comprende anche i file.
 
 ## Se disdici l'Archivio documenti
-Per i documenti senza chiusura d'anno i 12 mesi si contano **dal caricamento**, non dalla disdetta: i file più vecchi di 12 mesi si cancellano quindi poco dopo la fine del periodo già pagato. Prima di quella data arrivano gli avvisi a 60, 30 e 7 giorni. Scarica l'esportazione completa **prima**.
+I documenti degli anni già chiusi seguono la regola normale: 12 mesi dalla chiusura dell'anno. Per i documenti senza chiusura d'anno (anno aperto o senza anno) i 12 mesi si contano **dal caricamento**, non dalla disdetta: i file più vecchi di 12 mesi si cancellano quindi poco dopo la fine del periodo già pagato. Prima di quella data arrivano gli avvisi a 60, 30 e 7 giorni. Scarica l'esportazione completa **prima**.
 
 ## Lo spazio
 L'Archivio documenti decide quanto a lungo restano i documenti, non quanto spazio hai. Lo spazio dell'associazione è unico e condiviso; se i documenti conservati lo superano, puoi aggiungere spazio.
