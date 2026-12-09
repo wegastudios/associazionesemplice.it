@@ -93,7 +93,7 @@ prune_files() { # prefisso: tiene i 5 file più recenti
   ls -1t "$BASE"/shared/"$1"-*.txt 2>/dev/null | tail -n +6 | while read -r old; do rm -f "$old"; done
 }
 FEATURES_ON="SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_PERSON_DELETE"
-ACCOUNTING_ON="SAAS_DOUBLE_ENTRY SAAS_INCOME_ACCRUAL SAAS_REFUND_ACCRUAL SAAS_FUND_RULE SAAS_ACCOUNTING_VIEWS SAAS_MEMBER_SUSPENSION"
+ACCOUNTING_ON="SAAS_DOUBLE_ENTRY SAAS_INCOME_ACCRUAL SAAS_REFUND_ACCRUAL SAAS_FUND_RULE SAAS_ACCOUNTING_VIEWS SAAS_MEMBER_SUSPENSION SAAS_FUND_WATCH"
 onoff() { case "$1" in 1|true|on|yes) echo acceso ;; "") echo "non impostato" ;; *) echo spento ;; esac; }
 
 # --- stato delle variabili: inizio (testata in saas/tests/shell/ops-variabili.sh) ---
@@ -1091,7 +1091,7 @@ case "$ACTION" in
     ;;
   accendi-contabilita|demo-accendi-contabilita)
     # Ordine del titolare in chat il 9/12/2026 («Sì, accendi tutto»): accende come valore di partenza partita doppia,
-    # entrate e rimborsi per competenza, regola dei fondi, cassa e competenza, sospensione dei soci. Regole DA FAR
+    # entrate e rimborsi per competenza, regola dei fondi, cassa e competenza, sospensione dei soci; dal 9/12 anche spese ai fondi e quadratura (FUND_WATCH). Regole DA FAR
     # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
     case "$ACTION" in
       demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
