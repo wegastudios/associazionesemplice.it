@@ -27,7 +27,7 @@ I file di un documento si cancellano:
 Si cancellano solo i **file**. Le righe restano sempre: il movimento, la ricevuta, il rimborso, il libro soci, il testo dei verbali, le fotografie degli anni chiusi. Al posto del file resta una traccia: per esempio lo scarico di una ricevuta dice «PDF cancellato per fine conservazione».
 
 ## Gli avvisi
-Il titolare riceve un avviso per email **prima della cancellazione**: il primo almeno 7 giorni prima, poi a **30** e a **7 giorni**, con quanti file stanno per essere cancellati.
+Il titolare riceve un avviso per email **prima della cancellazione**: il primo circa **60 giorni** prima (mai meno di 7), poi a **30** e a **7 giorni**, con quanti file stanno per essere cancellati.
 
 Per non perdere niente: da **Gestionale → Esportazione completa** scarica l'esportazione, che comprende anche i file.
 
