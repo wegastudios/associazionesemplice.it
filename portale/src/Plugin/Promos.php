@@ -71,6 +71,16 @@ final class Promos {
 		$db->run( 'UPDATE plugin_promos SET active = ?, updated_at = ? WHERE code = ?', array( $active ? 1 : 0, Db::now(), strtoupper( trim( $code ) ) ) );
 	}
 
+	/** Elimina il codice. Gli ordini e gli usi già registrati restano nello storico; un ordine ancora in attesa con questo codice non consuma più nulla. */
+	public static function delete( Db $db, string $code ): bool {
+		$code = strtoupper( trim( $code ) );
+		if ( ! self::get( $db, $code ) ) {
+			return false;
+		}
+		$db->run( 'DELETE FROM plugin_promos WHERE code = ?', array( $code ) );
+		return true;
+	}
+
 	public static function get( Db $db, string $code ): ?array {
 		return $db->one( 'SELECT * FROM plugin_promos WHERE code = ?', array( strtoupper( trim( $code ) ) ) );
 	}
