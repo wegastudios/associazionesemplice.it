@@ -68,7 +68,7 @@ enum Feature: string
     // App dei soci: area soci installabile sul telefono (PWA), notifiche push e tessera nel Wallet (decisioni del titolare del 3/12/2026: add-on a sé,
     // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
     case MemberApp = 'member_app';
-    // Archivio di legge (3/12/2026): conservazione delle fatture elettroniche per 10 anni, add-on a sé che richiede la Fattura elettronica.
+    // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): spazio cloud dove i documenti restano fino a 10 anni, non conservazione a norma; oggi richiede ancora la Fattura elettronica.
     // Strada A: conservazione a norma col servizio gratuito dell'Agenzia delle Entrate; qui registro delle impronte e pacchetto con indice (modulo Fatturazione).
     case EInvoiceArchive = 'einvoice_archive';
 
@@ -105,7 +105,7 @@ enum Feature: string
             self::AiByok => 'AI con la propria chiave',
             self::AiQuestions => 'Domande sui dati con l\'AI',
             self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
-            self::EInvoiceArchive => 'Archivio di legge: conservazione delle fatture per 10 anni',
+            self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
         };
     }
 

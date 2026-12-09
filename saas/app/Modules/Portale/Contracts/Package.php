@@ -27,6 +27,6 @@ enum Package: string
     case AiByok = 'ai_byok';
     // App dei soci (3/12/2026): PWA, notifiche push e tessera nel Wallet dell'area soci, add-on a sé; pacchetti e prezzo si decidono dopo.
     case MemberApp = 'member_app';
-    // Archivio di legge (3/12/2026): conservazione delle fatture per 10 anni; richiede il pacchetto einvoice, nessun limite.
+    // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): spazio dove i documenti restano fino a 10 anni, non conservazione a norma; oggi richiede il pacchetto einvoice, nessun limite.
     case EInvoiceArchive = 'einvoice_archive';
 }
