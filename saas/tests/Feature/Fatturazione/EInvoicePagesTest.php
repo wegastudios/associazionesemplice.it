@@ -79,6 +79,16 @@ it('mostra l\'elenco con la quota', function (): void {
         ->component('Fatturazione/Nuova')->where('type', 'TD01')->where('seller.name', 'Polisportiva Alfa'));
 });
 
+it('con il ponte finto l\'elenco e il dettaglio dicono che è una simulazione; con quello del portale no', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date))->assertSessionHasNoErrors();
+    $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    foreach (['/gestionale/fatture', "/gestionale/fatture/{$row->id}"] as $url) {
+        $this->actingAs($this->anna)->get($url)->assertInertia(fn (Assert $page) => $page->where('simulated', true));
+    }
+    config(['saas.einvoice_bridge' => 'portal']);
+    $this->actingAs($this->anna)->get('/gestionale/fatture')->assertInertia(fn (Assert $page) => $page->where('simulated', false));
+});
+
 it('regime, nature e bollo vengono dalle regole fiscali, con i valori di legge di partenza', function (): void {
     $rules = app(FiscalRules::class);
     expect(array_keys($rules->all()))->toContain('fatturazione.regime', 'fatturazione.bollo_soglia', 'fatturazione.bollo_importo', 'fatturazione.natura_n2_1', 'fatturazione.natura_n7')
