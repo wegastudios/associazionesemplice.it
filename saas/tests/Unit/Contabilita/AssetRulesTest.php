@@ -13,8 +13,11 @@ it('quote: metà il primo anno, mai oltre il costo', function (): void {
         ->and(AssetRules::schedule(100000, 0, 2000, false, 2027, null, 2027, 2028))->toBe([2027 => 20000, 2028 => 20000]);
 });
 
-it('dismissione: niente quota dall\'anno della dismissione', function (): void {
-    expect(AssetRules::schedule(100000, 0, 2000, true, 2027, 2029, 2027, 2031))->toBe([2027 => 10000, 2028 => 20000]);
+it('dismissione: senza parte dell\'anno niente quota; con la parte, quota fino alla data e poi niente', function (): void {
+    expect(AssetRules::schedule(100000, 0, 2000, true, 2027, 2029, 2027, 2031))->toBe([2027 => 10000, 2028 => 20000])
+        ->and(AssetRules::schedule(100000, 0, 2000, true, 2027, 2029, 2027, 2031, AssetRules::STRAIGHT, 5000))->toBe([2027 => 10000, 2028 => 20000, 2029 => 10000])
+        // Comprato e dismesso nello stesso anno: metà del primo anno, poi la parte.
+        ->and(AssetRules::schedule(100000, 0, 2000, true, 2027, 2027, 2027, 2028, AssetRules::STRAIGHT, 5000))->toBe([2027 => 5000]);
 });
 
 it('bene di prima del gestionale: si parte dal primo anno con l\'ammortamento già fatto', function (): void {

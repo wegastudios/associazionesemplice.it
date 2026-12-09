@@ -286,7 +286,7 @@ const print = () => window.print();
                             </tbody>
                         </table>
                     </div>
-                    <p v-if="assets.length" class="mt-2 text-xs text-muted">Alla dismissione il valore residuo del bene esce dal registro tra gli oneri. Se il bene è venduto, registra l’incasso nella prima nota: plusvalenza o minusvalenza le indica il commercialista e si scrivono a mano con una scrittura libera.</p>
+                    <p v-if="assets.length" class="mt-2 text-xs text-muted">Nell’anno della dismissione la quota di ammortamento arriva fino alla data (si cambia dalle Regole fiscali); poi il valore residuo del bene esce dal registro tra gli oneri. Se il bene è venduto, registra l’incasso nella prima nota: plusvalenza o minusvalenza le indica il commercialista e si scrivono a mano con una scrittura libera.</p>
                 </div>
 
                 <form v-if="canEdit && yearOpen" class="card space-y-3 p-4 sm:p-5 print:hidden" @submit.prevent="addAsset">

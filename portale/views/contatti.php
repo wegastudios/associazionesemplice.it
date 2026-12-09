@@ -31,7 +31,7 @@ $val = static function ( string $k ) use ( $old ) {
 				<label for="sito">Non compilare questo campo</label>
 				<input id="sito" type="text" name="sito" value="" tabindex="-1" autocomplete="off">
 			</div>
-			<label class="check"><input type="checkbox" name="privacy" value="1" required<?php echo ! empty( $old['privacy'] ) ? ' checked' : ''; ?>> Ho letto l'<a href="/privacy">informativa sulla privacy</a> e accetto che il messaggio sia trattato per rispondermi.</label>
+			<label class="check"><input type="checkbox" name="privacy" value="1" required<?php echo ! empty( $old['privacy'] ) ? ' checked' : ''; ?>><span>Ho letto l'<a href="/privacy">informativa sulla privacy</a> e accetto che il messaggio sia trattato per rispondermi.</span></label>
 			<button class="btn big block" type="submit">Invia il messaggio</button>
 		</form>
 	</div>

@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
@@ -17,6 +18,7 @@ use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Org\OrgFeatures;
+use App\Modules\Core\Org\OrgFiscalRules;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -240,6 +242,12 @@ it('accantona nel mese di competenza solo con la regola accesa e per un mese dop
             ->and($funds->shareDate('2026-12-20', '2026-12'))->toBe('2026-12-20')
             ->and($funds->shareDate('2026-12-20', '2026-11'))->toBe('2026-12-20')
             ->and($funds->shareDate('2026-12-20', null))->toBe('2026-12-20');
+        // D32 (9/12/2026): l'ente sceglie la cassa da un giorno; prima resta la competenza.
+        config(['saas.fiscal_rules.enabled' => true]);
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::FUND_SHARE_DATE, 'cassa', '2026-12-15');
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-10', '2027-01'))->toBe('2027-01-01');
+        config(['saas.fiscal_rules.enabled' => false]);
         config(['saas.fund_rule.enabled' => false]);
         app(OrgFeatures::class)->flush();
         expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2026-12-20');

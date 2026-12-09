@@ -10,7 +10,8 @@ use DateTimeImmutable;
  * Regole (pure) dei rimborsi ai volontari, dal plugin (RefundRules): stati, tipi di rimborso, limiti
  * dell'autocertificazione e chi può approvare. L'art. 17 c. 3 del Codice del Terzo settore ammette il rimborso delle spese
  * effettivamente sostenute e documentate; l'autocertificazione vale fino a 10 euro al giorno e 150 euro al mese, solo se
- * l'assemblea ha deliberato i tipi di spesa e le attività. I limiti sono di legge: non si configurano.
+ * l'assemblea ha deliberato i tipi di spesa e le attività. Dal 9/12/2026 i limiti sono regole fiscali dell'ente
+ * (ContabilitaFiscalRules: le leggi cambiano), con quelli di legge come valori di partenza. DA FAR CONTROLLARE AI CONSULENTI.
  */
 final class RefundRules
 {
@@ -109,7 +110,7 @@ final class RefundRules
      * @param  int  $dayTotal  autocertificazioni già chieste dalla stessa persona nello stesso giorno (da approvare, approvate, pagate)
      * @param  int  $monthTotal  idem nello stesso mese solare
      */
-    public static function amountRefusal(string $kind, int $cents, int $dayTotal = 0, int $monthTotal = 0): ?string
+    public static function amountRefusal(string $kind, int $cents, int $dayTotal = 0, int $monthTotal = 0, int $dayLimit = self::DAY_LIMIT_CENTS, int $monthLimit = self::MONTH_LIMIT_CENTS): ?string
     {
         if ($cents <= 0) {
             return 'Indica l\'importo.';
@@ -118,11 +119,12 @@ final class RefundRules
             return 'Importo troppo alto.';
         }
         if ($kind === self::SELFCERT) {
-            if ($dayTotal + $cents > self::DAY_LIMIT_CENTS) {
-                return 'L\'autocertificazione vale fino a 10 € al giorno per volontario: con questa richiesta si supera il limite.';
+            // Limiti dalle regole fiscali dell'ente (titolare 9/12/2026); di partenza quelli di legge.
+            if ($dayTotal + $cents > $dayLimit) {
+                return 'L\'autocertificazione vale fino a '.self::euro($dayLimit).' al giorno per volontario: con questa richiesta si supera il limite.';
             }
-            if ($monthTotal + $cents > self::MONTH_LIMIT_CENTS) {
-                return 'L\'autocertificazione vale fino a 150 € al mese per volontario: con questa richiesta si supera il limite.';
+            if ($monthTotal + $cents > $monthLimit) {
+                return 'L\'autocertificazione vale fino a '.self::euro($monthLimit).' al mese per volontario: con questa richiesta si supera il limite.';
             }
         }
 
@@ -169,5 +171,11 @@ final class RefundRules
         $first = substr($date, 0, 7).'-01';
 
         return [$first, (new DateTimeImmutable($first))->modify('last day of this month')->format('Y-m-d')];
+    }
+
+    /** «10 €», «12,50 €». */
+    private static function euro(int $cents): string
+    {
+        return $cents % 100 === 0 ? number_format(intdiv($cents, 100), 0, ',', '.').' €' : number_format($cents / 100, 2, ',', '.').' €';
     }
 }

@@ -361,7 +361,6 @@ check( 'rinnovo singolo: un solo rinnovo anche se arriva due volte', 1 === $rene
 // Codice promo all'acquisto: sconto sul pagamento singolo, uso confermato solo a pagamento riuscito.
 $pcodes = array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' );
 Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'CHECKOUT20', 'kind' => 'percent', 'value' => 20, 'ends_on' => '2099-12-31', 'max_uses' => 5 ), $pcodes ) );
-check( 'codice all\'acquisto: col rinnovo automatico è rifiutato', null !== throwsUser( function () use ( $billing ) { $billing->startPaid( 'pia@esempio.it', 'pia.it', 'full', 'year', 'stripe', 'recurring', null, 'CHECKOUT20' ); } ) );
 check( 'codice all\'acquisto: codice sconosciuto rifiutato', null !== throwsUser( function () use ( $billing ) { $billing->startPaid( 'pia@esempio.it', 'pia.it', 'full', 'year', 'stripe', 'once', null, 'NOPE' ); } ) );
 $n = count( $calls );
 $billing->startPaid( 'pia@esempio.it', 'Pia.it', 'full', 'year', 'stripe', 'once', null, ' checkout20 ' );
@@ -1728,6 +1727,9 @@ Http::$transport = function ( $method, $url, $headers, $body ) use ( &$acalls ) 
 	if ( false !== strpos( $url, '/oauth2/token' ) ) {
 		return array( 200, '{"access_token":"tok"}' );
 	}
+	if ( false !== strpos( $url, "/coupons" ) ) {
+		return array( 200, "{\"id\":\"cpn_test\"}" );
+	}
 	if ( false !== strpos( $url, '/checkout/sessions' ) ) {
 		return array( 200, '{"url":"https://stripe.test/pay"}' );
 	}
@@ -1760,6 +1762,32 @@ $subs = array_values( array_filter( $acalls, function ( $c ) { return false !== 
 $pj   = json_decode( (string) array_values( $made )[0][2], true );
 check( 'automatico PayPal: prodotto e piano creati una volta sola e riusati', 1 === count( $made ) && 1 === count( $prod ) && 2 === count( $subs ) && json_decode( (string) $subs[0][2], true )['plan_id'] === json_decode( (string) $subs[1][2], true )['plan_id'] );
 check( 'automatico PayPal: piano annuale da 120,00 EUR', 'YEAR' === $pj['billing_cycles'][0]['frequency']['interval_unit'] && '120.00' === $pj['billing_cycles'][0]['pricing_scheme']['fixed_price']['value'] );
+
+// Codice promo con rinnovo automatico: sconto sul primo periodo.
+Portale\Plugin\Promos::save( $pdb, Portale\Plugin\Promos::validate( array( 'code' => 'PRIMO20', 'kind' => 'percent', 'value' => 20, 'ends_on' => '2099-12-31', 'max_uses' => 5 ), array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' ) ) );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod1@esempio.it', 'cod-uno.it', 'full', 'year', 'stripe', 'recurring', null, ' primo20 ' );
+$cp = null; $co2 = null;
+foreach ( array_slice( $acalls, $n0 ) as $c ) {
+	if ( false !== strpos( $c[1], '/coupons' ) ) { parse_str( (string) $c[2], $cp ); }
+	if ( false !== strpos( $c[1], '/checkout/sessions' ) ) { parse_str( (string) $c[2], $co2 ); }
+}
+check( 'codice con rinnovo, Stripe: coupon usa e getta da 24,00 € sul primo addebito', $cp && '2400' === (string) $cp['amount_off'] && 'once' === $cp['duration'] && 'eur' === $cp['currency'] );
+check( 'codice con rinnovo, Stripe: il prezzo ricorrente resta pieno e il coupon è applicato', $co2 && '12000' === (string) $co2['line_items'][0]['price_data']['unit_amount'] && 'cpn_test' === ( $co2['discounts'][0]['coupon'] ?? '' ) );
+$po2 = $pdb->one( "SELECT * FROM plugin_promo_orders WHERE code = 'PRIMO20' ORDER BY created_at DESC" );
+check( 'codice con rinnovo: ordine registrato, uso non ancora consumato', $po2 && 2400 === (int) $po2['discount_cents'] && 0 === (int) Portale\Plugin\Promos::get( $pdb, 'PRIMO20' )['used'] );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod2@esempio.it', 'cod-due.it', 'full', 'year', 'paypal', 'recurring', null, 'PRIMO20' );
+$pp = null;
+foreach ( array_slice( $acalls, $n0 ) as $c ) {
+	if ( false !== strpos( $c[1], '/v1/billing/plans' ) ) { $pp = json_decode( (string) $c[2], true ); }
+}
+check( 'codice con rinnovo, PayPal: piano con primo anno a 96,00 € e poi 120,00 €', $pp && 2 === count( $pp['billing_cycles'] ) && 'TRIAL' === $pp['billing_cycles'][0]['tenure_type'] && '96.00' === $pp['billing_cycles'][0]['pricing_scheme']['fixed_price']['value'] && 1 === $pp['billing_cycles'][0]['total_cycles'] && 'REGULAR' === $pp['billing_cycles'][1]['tenure_type'] && 2 === $pp['billing_cycles'][1]['sequence'] && 0 === $pp['billing_cycles'][1]['total_cycles'] && '120.00' === $pp['billing_cycles'][1]['pricing_scheme']['fixed_price']['value'] );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod3@esempio.it', 'cod-tre.it', 'full', 'year', 'paypal', 'recurring', null, 'PRIMO20' );
+$again = array_filter( array_slice( $acalls, $n0 ), function ( $c ) { return false !== strpos( $c[1], '/v1/billing/plans' ); } );
+check( 'codice con rinnovo, PayPal: il piano scontato si riusa per lo stesso importo', 0 === count( $again ) );
+check( 'codice con rinnovo: codice sconosciuto rifiutato', null !== throwsUser( function () use ( $abil ) { $abil->startPaid( 'cod4@esempio.it', 'cod-quattro.it', 'full', 'year', 'stripe', 'recurring', null, 'NOPE' ); } ) );
 
 // --- Sicurezza: dati scelti da chi si iscrive non devono finire in uno script del pannello ---------------------------
 check( 'email: indirizzo normale accettato', Billing::validEmail( 'mario.rossi+asem@esempio.it' ) );

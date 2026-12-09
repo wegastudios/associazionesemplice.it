@@ -128,3 +128,12 @@
 	if (!bar || !band || !('IntersectionObserver' in window)) { return; }
 	new IntersectionObserver(function (en) { bar.hidden = en[0].isIntersecting; }, { threshold: 0.35 }).observe(band);
 })();
+
+// Errore di un modulo: porta la pagina sul messaggio, così non si perde.
+(function () {
+	var err = document.querySelector('main .notice.err[role="alert"]');
+	if (!err) { return; }
+	err.setAttribute('tabindex', '-1');
+	err.scrollIntoView({ block: 'center' });
+	err.focus({ preventScroll: true });
+})();

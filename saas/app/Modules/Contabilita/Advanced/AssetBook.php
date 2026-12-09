@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Advanced;
 
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Rules\AssetRules;
 use App\Modules\Contabilita\Rules\ChartRules;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
+use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
@@ -23,7 +26,7 @@ use Illuminate\Database\DatabaseManager;
  * @phpstan-import-type Entry from DoubleEntry
  * @phpstan-import-type Line from DoubleEntry
  *
- * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, method: string, donated: bool, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null}
+ * @phpstan-type Asset array{id: string, name: string, kind: string, account: string, cost_code: string, cost: int, prior: int, acquired_on: string, rate_bp: int, half_first: bool, method: string, donated: bool, tx_id: string|null, disposed_on: string|null, acquired_year: int, disposed_year: int|null, disposed_part_bp: int}
  */
 final readonly class AssetBook
 {
@@ -33,7 +36,7 @@ final readonly class AssetBook
 
     public const DONATION = 'dono';
 
-    public function __construct(private DatabaseManager $db, private OrgContext $context) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private FiscalRules $rules) {}
 
     /**
      * I beni del registro, con l'anno fiscale d'acquisto e di dismissione.
@@ -64,6 +67,7 @@ final readonly class AssetBook
                 'donated' => (bool) ($r->donated ?? false),
                 'tx_id' => is_string($r->tx_id ?? null) ? $r->tx_id : null, 'disposed_on' => $disposed,
                 'acquired_year' => self::yearOf($acquired, $years), 'disposed_year' => $disposed === null ? null : self::yearOf($disposed, $years),
+                'disposed_part_bp' => $disposed === null ? 0 : $this->disposedPart($disposed, $years),
             ];
         }
 
@@ -92,7 +96,7 @@ final readonly class AssetBook
     public function position(array $a, int $year): array
     {
         // Prima del primo anno fiscale vale l'ammortamento già fatto (prior).
-        $schedule = AssetRules::schedule($a['cost'], $a['prior'], $a['rate_bp'], $a['half_first'], $a['acquired_year'], $a['disposed_year'], $this->firstYear(), $year, $a['method']);
+        $schedule = AssetRules::schedule($a['cost'], $a['prior'], $a['rate_bp'], $a['half_first'], $a['acquired_year'], $a['disposed_year'], $this->firstYear(), $year, $a['method'], $a['disposed_part_bp']);
         $fund = $a['prior'];
         foreach ($schedule as $q) {
             $fund += $q;
@@ -119,13 +123,20 @@ final readonly class AssetBook
                     'lines' => [['code' => $a['account'], 'debit' => $a['cost'], 'credit' => 0, 'detail' => $a['name']],
                         ['code' => AssetRules::DONATION_REVENUE, 'debit' => 0, 'credit' => $a['cost'], 'detail' => 'Valore normale del bene']]];
             }
-            if ($p['quota'] > 0) {
+            $disposing = $a['disposed_year'] === $fy['year'] && $a['disposed_on'] !== null;
+            if ($p['quota'] > 0 && ! $disposing) {
                 $lines[] = ['code' => $a['cost_code'], 'debit' => $p['quota'], 'credit' => 0, 'detail' => $a['name']];
                 $lines[] = ['code' => AssetRules::fundFor($a['account']), 'debit' => 0, 'credit' => $p['quota'], 'detail' => $a['name']];
             }
-            if ($a['disposed_year'] === $fy['year'] && $a['disposed_on'] !== null) {
-                $fund = $this->position($a, $fy['year'] - 1)['fund'];
+            if ($disposing) {
+                // La quota fino alla data (titolare 9/12/2026) sta nella scrittura della dismissione, alla sua data: il fondo
+                // che si chiude la comprende.
+                $fund = $p['fund'];
                 $out = [];
+                if ($p['quota'] > 0) {
+                    $out[] = ['code' => $a['cost_code'], 'debit' => $p['quota'], 'credit' => 0, 'detail' => 'Quota fino alla dismissione'];
+                    $out[] = ['code' => AssetRules::fundFor($a['account']), 'debit' => 0, 'credit' => $p['quota'], 'detail' => 'Quota fino alla dismissione'];
+                }
                 if ($fund > 0) {
                     $out[] = ['code' => AssetRules::fundFor($a['account']), 'debit' => $fund, 'credit' => 0, 'detail' => ''];
                 }
@@ -202,6 +213,29 @@ final readonly class AssetBook
         }
 
         return (int) substr($date, 0, 4);
+    }
+
+    /**
+     * La parte dell'anno fiscale fino alla dismissione compresa, in centesimi di punto; 0 se la regola dell'ente dice di
+     * non fare la quota (titolare 9/12/2026, cespiti.quota_dismissione, di partenza sì).
+     *
+     * @param  list<array{0: int, 1: string, 2: string}>  $years
+     */
+    private function disposedPart(string $disposed, array $years): int
+    {
+        if (! $this->rules->bool(ContabilitaFiscalRules::ASSET_DISPOSAL_QUOTA, $disposed)) {
+            return 0;
+        }
+        $start = substr($disposed, 0, 4).'-01-01';
+        $end = substr($disposed, 0, 4).'-12-31';
+        foreach ($years as [, $s, $e]) {
+            if ($disposed >= $s && $disposed <= $e) {
+                [$start, $end] = [$s, $e];
+            }
+        }
+        $days = static fn (string $from, string $to): int => (int) (new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days + 1;
+
+        return intdiv($days($start, $disposed) * 10000, $days($start, $end));
     }
 
     /** @return list<array{0: int, 1: string, 2: string}> */

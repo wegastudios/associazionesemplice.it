@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
-    status: String, statuses: Array, rows: Array, kinds: Array, kmRate: { type: String, default: null }, settings: Object,
+    status: String, statuses: Array, rows: Array, kinds: Array, kmRate: { type: String, default: null }, settings: Object, selfcertLimits: Object,
     detail: { type: Object, default: null }, accounts: { type: Array, default: () => [] }, today: String, canManage: Boolean, canPay: Boolean,
 });
 const page = usePage();
@@ -82,7 +82,7 @@ const saveSettings = () => conf.post('/gestionale/rimborsi/impostazioni', { pres
 
         <template v-else>
             <h1 class="mb-1 text-2xl font-bold">Rimborsi ai volontari</h1>
-            <p class="mb-6 text-sm text-muted">I volontari chiedono il rimborso dall'area soci, oppure lo registri tu per loro. Qui approvi e paghi: il pagamento registra la spesa in prima nota e la collega alla richiesta. Per le spese documentate serve lo scontrino o la fattura; l'autocertificazione vale fino a 10 € al giorno e 150 € al mese per volontario, solo se l'assemblea ha deliberato i tipi di spesa.</p>
+            <p class="mb-6 text-sm text-muted">I volontari chiedono il rimborso dall'area soci, oppure lo registri tu per loro. Qui approvi e paghi: il pagamento registra la spesa in prima nota e la collega alla richiesta. Per le spese documentate serve lo scontrino o la fattura; l'autocertificazione vale fino a {{ selfcertLimits.dayLimit }} al giorno e {{ selfcertLimits.monthLimit }} al mese per volontario, solo se l'assemblea ha deliberato i tipi di spesa.</p>
 
             <div class="mb-4 flex flex-wrap gap-2 text-sm font-semibold">
                 <button v-for="s in statuses" :key="s.value" type="button" class="rounded-lg border border-line px-3 py-1.5"

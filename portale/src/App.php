@@ -328,7 +328,7 @@ final class App {
 			$gaPrice = Config::price( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ) );
 			$gaItem  = Analytics::item( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ), $gaPrice ? (int) $gaPrice['cents'] : null );
 			Analytics::pendingPurchase( $gaItem );
-			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, '' ); // il codice sconto valeva solo col pagamento singolo: non si chiede più
+			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, (string) $this->in( 'promo' ) ); // codice promo facoltativo: sconto sul primo periodo
 			header( 'Location: ' . $url, true, 303 );
 		} elseif ( $get && '/paypal/ritorno' === $path ) {
 			$this->paypalReturn( (string) ( $_GET['token'] ?? '' ) );

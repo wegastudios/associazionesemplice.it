@@ -19,6 +19,7 @@ use DateTimeImmutable;
  *    comunicano all'amministrazione entro i sette giorni successivi;
  *  - comma 6: senza pubblicazione, diffida di 30 giorni e poi sanzione del 25% del contributo;
  *  - comma 4: le somme non pagano la pubblicità delle campagne per il 5 per mille.
+ * Valori di partenza: l'ente li cambia dalle Regole fiscali (ContabilitaFiscalRules, titolare 9/12/2026); qui si passano.
  * L'anno di imposta (quello delle dichiarazioni che hanno scelto l'ente) è diverso dall'anno dell'accredito.
  *
  * @phpstan-type Row array{received_on: string, reported_on: string|null, amount_cents: int}
@@ -35,6 +36,9 @@ final class FivePerMilleRules
 
     /** Giorni prima della scadenza in cui il rendiconto risulta «in scadenza». */
     public const SOON_DAYS = 60;
+
+    /** Mesi dall'accredito per redigere il rendiconto (art. 16, c. 1). */
+    public const REPORT_MONTHS = 12;
 
     /** Da questa soglia il rendiconto va anche trasmesso all'amministrazione (art. 16, c. 3). */
     public const SEND_THRESHOLD_CENTS = 2_000_000;
@@ -61,36 +65,36 @@ final class FivePerMilleRules
     }
 
     /** Entro quando va redatto il rendiconto: un anno dall'accredito. */
-    public static function dueDate(string $receivedOn): string
+    public static function dueDate(string $receivedOn, int $months = self::REPORT_MONTHS): string
     {
-        return (new DateTimeImmutable($receivedOn))->modify('+12 months')->format('Y-m-d');
+        return (new DateTimeImmutable($receivedOn))->modify('+'.$months.' months')->format('Y-m-d');
     }
 
     /** Entro quando va trasmesso (se dovuto): 30 giorni dopo la scadenza della redazione. */
-    public static function sendDate(string $receivedOn): string
+    public static function sendDate(string $receivedOn, int $months = self::REPORT_MONTHS, int $sendDays = self::SEND_DAYS): string
     {
-        return (new DateTimeImmutable(self::dueDate($receivedOn)))->modify('+'.self::SEND_DAYS.' days')->format('Y-m-d');
+        return (new DateTimeImmutable(self::dueDate($receivedOn, $months)))->modify('+'.$sendDays.' days')->format('Y-m-d');
     }
 
     /** Entro quando va pubblicato sul sito (per tutti): 30 giorni dopo la scadenza della trasmissione. */
-    public static function publishDate(string $receivedOn): string
+    public static function publishDate(string $receivedOn, int $months = self::REPORT_MONTHS, int $sendDays = self::SEND_DAYS, int $publishDays = self::PUBLISH_DAYS): string
     {
-        return (new DateTimeImmutable(self::sendDate($receivedOn)))->modify('+'.self::PUBLISH_DAYS.' days')->format('Y-m-d');
+        return (new DateTimeImmutable(self::sendDate($receivedOn, $months, $sendDays)))->modify('+'.$publishDays.' days')->format('Y-m-d');
     }
 
     /** Il rendiconto va trasmesso all'amministrazione (contributo di almeno 20.000 euro). */
-    public static function mustSend(int $amountCents): bool
+    public static function mustSend(int $amountCents, int $thresholdCents = self::SEND_THRESHOLD_CENTS): bool
     {
-        return $amountCents >= self::SEND_THRESHOLD_CENTS;
+        return $amountCents >= $thresholdCents;
     }
 
     /** @param Row $row */
-    public static function status(array $row, string $today): string
+    public static function status(array $row, string $today, int $months = self::REPORT_MONTHS): string
     {
         if ($row['reported_on'] !== null && $row['reported_on'] !== '') {
             return self::REPORTED;
         }
-        $due = self::dueDate($row['received_on']);
+        $due = self::dueDate($row['received_on'], $months);
         if ($due < $today) {
             return self::OVERDUE;
         }

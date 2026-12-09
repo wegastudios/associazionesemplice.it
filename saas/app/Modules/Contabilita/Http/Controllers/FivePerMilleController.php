@@ -31,16 +31,17 @@ final readonly class FivePerMilleController
             'customText' => $this->fpm->customText(),
             'reminders' => $this->fpm->remindersOn(),
             'taxCodeMissing' => $this->fpm->taxCode() === '',
-            'rows' => array_map(static function (array $r) use ($today, $labels, $fmt): array {
-                $status = FivePerMilleRules::status($r, $today);
+            'rows' => array_map(function (array $r) use ($today, $labels, $fmt): array {
+                $t = $this->fpm->terms($r);
+                $status = FivePerMilleRules::status($r, $today, $t['status_months']);
 
                 return [
                     'id' => $r['id'], 'tax_year' => $r['tax_year'], 'amount' => Money::format($r['amount_cents']), 'choices' => $r['choices'],
-                    'received_on' => $fmt($r['received_on']), 'due' => $fmt(FivePerMilleRules::dueDate($r['received_on'])),
+                    'received_on' => $fmt($r['received_on']), 'due' => $fmt($t['due']),
                     'status' => $status, 'status_label' => $labels[$status] ?? '',
                     'reported_on' => $fmt($r['reported_on']), 'report_notes' => $r['report_notes'],
-                    'must_send' => FivePerMilleRules::mustSend($r['amount_cents']), 'send_by' => $fmt(FivePerMilleRules::sendDate($r['received_on'])), 'sent_on' => $fmt($r['sent_on']),
-                    'publish_by' => $fmt(FivePerMilleRules::publishDate($r['received_on'])), 'published_on' => $fmt($r['published_on']), 'published_url' => $r['published_url'],
+                    'must_send' => $t['must_send'], 'send_by' => $fmt($t['send_by']), 'sent_on' => $fmt($r['sent_on']),
+                    'must_publish' => $t['must_publish'], 'publish_by' => $fmt($t['publish_by']), 'published_on' => $fmt($r['published_on']), 'published_url' => $r['published_url'],
                 ];
             }, $this->fpm->all()),
             'today' => $today,

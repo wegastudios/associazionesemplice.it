@@ -173,10 +173,6 @@ final class Billing {
 		$promo = strtoupper( trim( $promo ) );
 		$disc  = 0;
 		if ( '' !== $promo ) {
-			// Lo sconto vale sul pagamento singolo: sul rinnovo automatico il prezzo ricorrente è fisso su Stripe e PayPal.
-			if ( 'once' !== $mode ) {
-				throw new UserError( 'Il codice promo vale con il pagamento singolo: scegli quel metodo, oppure lascia vuoto il campo del codice.' );
-			}
 			$ck = \Portale\Plugin\Promos::check( $this->db, new \Portale\Plugin\ConfigCatalog(), $promo, Site::slug( $plan ), $period );
 			if ( ! $ck['valid'] ) {
 				throw new UserError( 'promo_better' === $ck['reason'] ? 'La promozione in corso è già più conveniente di questo codice: il codice vale quando la promozione finisce.' : 'Il codice promo non è valido per questo piano o è scaduto.' );
@@ -184,14 +180,17 @@ final class Billing {
 			if ( $ck['final_cents'] < 50 ) {
 				throw new UserError( 'Con questo codice l\'importo da pagare è troppo basso per il pagamento online: scrivici per attivare la licenza.' );
 			}
-			$disc            = (int) $ck['discount_cents'];
-			$price['cents']  = (int) $ck['final_cents'];
+			$disc = (int) $ck['discount_cents'];
+			// Pagamento singolo: si paga l'importo scontato. Rinnovo automatico: lo sconto vale solo sul primo addebito, il prezzo del piano resta quello pieno.
+			if ( 'once' === $mode ) {
+				$price['cents'] = (int) $ck['final_cents'];
+			}
 		}
 		$r = $this->create( $email, $domain, $plan, $period, $provider, $mode, $name );
 		if ( $disc > 0 ) {
 			$this->db->run( 'INSERT INTO plugin_promo_orders (sub_id, code, discount_cents, created_at) VALUES (?,?,?,?)', array( $r['sub']['id'], $promo, $disc, Db::now() ) );
 		}
-		return $this->checkoutUrl( $r['sub'], $r['customer']['email'], $price, $provider, $mode );
+		return $this->checkoutUrl( $r['sub'], $r['customer']['email'], $price, $provider, $mode, 'recurring' === $mode ? $disc : 0, $promo );
 	}
 
 	/** A pagamento riuscito conferma l'uso del codice promo dell'ordine (una volta sola). Se nel frattempo è esaurito il cliente ha già pagato: non si blocca nulla. */
@@ -224,11 +223,13 @@ final class Billing {
 	}
 
 	/** Piano PayPal da usare: quello scritto nel pannello, altrimenti uno creato da solo (e ricordato) con l'importo del piano. */
-	public function paypalPlan( array $price, string $period, string $label ): string {
-		if ( ! empty( $price['paypal_plan'] ) ) {
+	public function paypalPlan( array $price, string $period, string $label, int $discountCents = 0 ): string {
+		// Con un codice promo il primo periodo costa meno: serve un piano a parte (primo periodo scontato, poi prezzo pieno), creato da solo e ricordato.
+		$first = $discountCents > 0 ? max( 1, (int) $price['cents'] - $discountCents ) : 0;
+		if ( ! $first && ! empty( $price['paypal_plan'] ) ) {
 			return (string) $price['paypal_plan'];
 		}
-		$key  = (int) $price['cents'] . '-' . $period;
+		$key  = ( $first ? 'p' . $first . '-' : '' ) . (int) $price['cents'] . '-' . $period;
 		$have = Settings::paypalAuto( $this->db, $key );
 		if ( $have ) {
 			return $have;
@@ -238,17 +239,17 @@ final class Billing {
 			$product = PayPal::createProduct( 'Associazione Semplice' );
 			Settings::savePaypalAuto( $this->db, 'product', $product );
 		}
-		$plan = PayPal::createPlan( $product, (int) $price['cents'], $period, 'Associazione Semplice · ' . $label );
+		$plan = PayPal::createPlan( $product, (int) $price['cents'], $period, 'Associazione Semplice · ' . $label . ( $first ? ' · primo periodo ' . number_format( $first / 100, 2, ',', '' ) . ' €' : '' ), $first );
 		Settings::savePaypalAuto( $this->db, $key, $plan );
 		return $plan;
 	}
 
-	private function checkoutUrl( array $sub, string $email, array $price, string $provider, string $mode ): string {
+	private function checkoutUrl( array $sub, string $email, array $price, string $provider, string $mode, int $discountCents = 0, string $promo = '' ): string {
 		$label = (string) Config::get( 'plans.' . $sub['plan_code'] . '.label', $sub['plan_code'] ) . ( 'year' === $sub['period'] ? ' · 1 anno' : ' · 1 mese' );
 		if ( 'recurring' === $mode ) {
 			return 'stripe' === $provider
-				? Stripe::checkoutUrl( $sub['id'], $email, (string) ( $price['stripe_price'] ?? '' ), (int) $price['cents'], $sub['period'], $label )
-				: PayPal::approvalUrl( $sub['id'], $email, $this->paypalPlan( $price, $sub['period'], $label ) );
+				? Stripe::checkoutUrl( $sub['id'], $email, (string) ( $price['stripe_price'] ?? '' ), (int) $price['cents'], $sub['period'], $label, $discountCents, $promo )
+				: PayPal::approvalUrl( $sub['id'], $email, $this->paypalPlan( $price, $sub['period'], $label, $discountCents ) );
 		}
 		if ( 'stripe' === $provider ) {
 			return Stripe::oneTimeUrl( $sub['id'], $email, (int) $price['cents'], $label );
