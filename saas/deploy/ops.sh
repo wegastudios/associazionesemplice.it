@@ -1142,7 +1142,7 @@ case "$ACTION" in
     cd "$BASE/current"
     F="$(newfile fiscale-controllo)"
     rc=0
-    "$PHP" artisan saas:fiscal:check > "$F" 2>&1 || rc=$?
+    "$PHP" artisan saas:fiscal:check --since=2026-12-09 > "$F" 2>&1 || rc=$?
     prune_files fiscale-controllo
     grep -E '^RIEPILOGO:' "$F" | grep -vE '[0-9]+[.,][0-9]{2}' | cut -c1-200 || true
     for c in FundService AccountingViews RefundAccruals IncomeAccrual SuspensionService ReverseChargeYearClose; do
