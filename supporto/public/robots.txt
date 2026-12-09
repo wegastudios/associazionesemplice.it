@@ -1,2 +1,8 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /ticket
+Disallow: /i-miei-ticket
+Disallow: /cerca
+Disallow: /sso
+Disallow: /staff
+Disallow: /accedi
