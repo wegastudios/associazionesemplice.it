@@ -1348,6 +1348,30 @@ case "$ACTION" in
     echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
     echo "$ACTION: eseguita."
     ;;
+  sito-prova-stato)
+    # Solo produzione, sola lettura (richiesta della sessione Sito, 9/12/2026): perché il sito pilota «prova-pilota»
+    # risponde 404. Nome fisso. Nel log pubblico solo sì/no; nessun id, nessun nome; le righe del log degli errori su file.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    "$PHP" artisan tinker --execute='
+      $yn = fn (bool $b): string => $b ? "sì" : "no";
+      $c = DB::connection("pgsql");
+      $p = $c->table("core.published_sites")->where("subdomain", "prova-pilota")->first(["site_id", "org_id", "published_at"]);
+      echo "1 riga in core.published_sites: ".$yn($p !== null).($p !== null && $p->published_at !== null ? " (pubblicato il ".substr((string) $p->published_at, 0, 16).")" : ""), PHP_EOL;
+      if ($p === null) { return; }
+      $o = $c->table("core.orgs")->where("id", $p->org_id)->first(["status", "deleted_at"]);
+      echo "2 ente attivo e non cancellato: ".$yn($o !== null && $o->status === "active" && $o->deleted_at === null), PHP_EOL;
+      $on = app(App\Modules\Core\Contracts\AddOns::class)->enabled(App\Modules\Core\Contracts\Feature::Site, $p->org_id);
+      $pk = app(App\Modules\Portale\Contracts\Entitlements::class)->for($p->org_id)->has(App\Modules\Portale\Contracts\Package::Site);
+      echo "3a interruttore Sito per l ente: ".$yn($on), PHP_EOL, "3b pacchetto Sito nei diritti: ".$yn($pk), PHP_EOL;
+      $s = app(App\Modules\Core\Contracts\OrgContext::class)->run($p->org_id, fn () => DB::connection(app(App\Modules\Core\Contracts\OrgContext::class)->require()->connection)->table("app.sites")->where("id", $p->site_id)->first(["status", "published_version_id"]));
+      echo "4 sito pubblicato con versione: ".$yn($s !== null && $s->status === "published" && $s->published_version_id !== null).($s !== null ? " (stato ".$s->status.")" : " (sito non trovato)"), PHP_EOL;
+    ' 2>&1 | grep -E "^[1-4]|Error|Exception" | cut -c1-200 || true
+    F="$(newfile sito-prova-stato)"
+    grep -hE "ERROR|CRITICAL" "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -iE "sit[oe]" | tail -20 | cut -c1-400 > "$F" || true
+    echo "errori del log che parlano di siti: $(wc -l < "$F") righe, salvate in $F"
+    prune_files sito-prova-stato
+    ;;
   accendi-sito-prova|spegni-sito-prova)
     # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso
     # SOLO per l'associazione di prova «PROVA – non cliente» (sito pilota); SAAS_SITE globale resta spento e non si tocca.
