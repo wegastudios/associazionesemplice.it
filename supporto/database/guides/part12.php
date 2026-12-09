@@ -638,7 +638,7 @@ MD,
 
 ## Il rendiconto
 
-Il **Rendiconto** mostra entrate e uscite dell'anno per voce, nello schema del **Mod. D** degli enti del Terzo settore: è il documento da portare in assemblea e al commercialista. In fondo vedi l'avanzo (o disavanzo) dell'anno fiscale. Con **«Stampa o salva in PDF»** lo ottieni in un file.
+Il **Rendiconto** mostra entrate e uscite dell'anno per voce, nello schema del **Mod. D** degli enti del Terzo settore: è il documento da portare in assemblea e al commercialista. In fondo vedi l'avanzo (o disavanzo) dell'anno fiscale. Con **«Stampa o salva in PDF»** lo ottieni in un file. Il titolo dice «Rendiconto per competenza» con l'anno quando la vista è per competenza, «per cassa» negli altri casi.
 
 Prima della chiusura il rendiconto è una bozza: i numeri sono quelli di oggi e possono cambiare. Alla chiusura dell'anno fiscale diventa definitivo: emesso e bloccato, non cambia più.
 
@@ -660,6 +660,7 @@ La sezione «Rendiconti emessi alla chiusura» elenca i rendiconti definitivi: u
 Sotto il pulsante **Emetti il rendiconto definitivo** possono comparire alcuni avvisi.
 
 - **Fondi da rimborsare.** Con la regola dei fondi i fondi non rimborsati non fermano la chiusura: il saldo passa all'anno dopo. Solo con la regola spenta (in rosso) un anno non si chiude finché ci sono fondi accantonati fino a quell'anno non ancora rimborsati né liberati: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Vedi [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari).
+- **Reverse charge** (solo con i registri IVA accesi). Se ci sono fatture in reverse charge compare un avviso che comincia con «Reverse charge: …» e finisce con «Prima di chiudere il bilancio registra a mano in prima nota la loro IVA (la trovi nell'elenco «Reverse charge» dei registri IVA).»
 - **AssoCrediti nei fondi.** «Nei fondi restano … AssoCrediti: non entrano nel rendiconto e non fermano la chiusura.» Convertili in euro o accreditali al volontario dalla pagina dei fondi quando puoi.
 - **Importi a favore aperti.** Se nell'anno ci sono lezioni annullate di corsi a lezioni con un importo ancora a favore di chi aveva pagato, il gestionale lo segnala: non blocca la chiusura. Quelli dei soci valgono fino alla fine del primo mese del nuovo anno fiscale, quelli di chi non è socio scadono con l'ultimo giorno di questo anno. La chiusura non li tocca. Vedi [Lezioni annullate, giorni senza lezioni e corsi a lezioni](guida:gestionale-lezioni-annullate-e-corsi-a-lezioni).
 

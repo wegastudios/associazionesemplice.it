@@ -426,7 +426,7 @@ Se in prima nota annulli il pagamento di un rimborso, il fondo si riapre.
 
 ## Fondi da sistemare
 
-Se un fondo ha avuto rimborsi o somme liberate oltre quanto era stato accantonato, compare in **Fondi da sistemare**. Accanto al pulsante **«Porta a zero»** leggi: «Va nell'anno dei suoi accantonamenti; se è chiuso, come rettifica nel primo anno aperto.» Prima di eseguire il gestionale chiede conferma: «Portare a zero il fondo «…» con un accantonamento di …?». Il movimento porta la nota «Portato a zero: rimborsi o liberazioni oltre l'accantonato (rettifica di competenza dell'anno …)».
+Se un fondo ha avuto rimborsi o somme liberate oltre quanto era stato accantonato, compare in **Fondi da sistemare**. Accanto al pulsante **«Porta a zero»** leggi che registra un accantonamento pari alla differenza nell'anno dei suoi accantonamenti (se è chiuso, come rettifica nel primo anno aperto). Prima di eseguire il gestionale chiede conferma: «Portare a zero il fondo «…» con un accantonamento di …?». Il movimento porta la nota «Portato a zero: rimborsi o liberazioni oltre l'accantonato (rettifica di competenza dell'anno …)».
 
 Nel rendiconto queste rettifiche stanno fra le uscite, nel gruppo **Accantonamenti**: «Rimborsi pagati oltre l'accantonato (fondi)» e, una riga per anno, «Rettifica di competenza dell'anno …: rimborsi oltre l'accantonato (fondi)», registrata al primo giorno del primo anno aperto.
 
