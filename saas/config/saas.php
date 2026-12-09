@@ -241,6 +241,11 @@ return [
         'enabled' => filter_var(env('SAAS_FISCAL_RULES', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Relazione di missione (Mod. C, Contabilità avanzata, titolare 9/12/2026): spenta.
+    'mission_report' => [
+        'enabled' => filter_var(env('SAAS_MISSION_REPORT', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'shifts' => [
         'enabled' => filter_var(env('SAAS_SHIFTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
