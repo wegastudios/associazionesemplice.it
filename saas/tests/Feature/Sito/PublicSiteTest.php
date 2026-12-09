@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\FeatureSetting;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
@@ -89,6 +92,22 @@ it('senza il pacchetto del sito non risponde', function (): void {
     });
 
     $this->get($this->host.'/')->assertNotFound();
+});
+
+// Guasto del 9/12: l'ente di prova con il Sito «acceso anche fuori piano» (senza pacchetto) non serviva il sito pubblicato.
+it('un ente con il Sito acceso fuori piano serve il sito anche senza il pacchetto', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, [], null, null, 'media');
+        }
+    });
+    app(Features::class)->set($this->alfa->id, Feature::Site, FeatureSetting::OnAnyPlan, null);
+
+    $this->get($this->host.'/')->assertOk();
 });
 
 it('le rotte esistenti sullo stesso sottodominio non sono catturate dal sito', function (): void {
