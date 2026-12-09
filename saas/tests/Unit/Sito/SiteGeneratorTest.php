@@ -191,3 +191,20 @@ it('genera la sezione di trasparenza sui contributi, con i testi protetti', func
     $spec['pages'][0]['sections'][0]['props']['items'][0]['amount'] = '';
     expect(SpecValidator::validate($spec))->not->toBe([]);
 });
+
+// Il server rimanda /x/ a /x con 301: né la sitemap né i link interni devono nominare URL che reindirizzano.
+it('la sitemap e i link interni non hanno URL con la barra finale (il server li reindirizza)', function (): void {
+    $files = (new SiteGenerator(null, 'https://prova.associazionesemplice.it'))->generate(sitoSpec(), new SiteIdentity('Circolo Prova', null, null, null, 'info@example.org'));
+
+    preg_match_all('#<loc>([^<]+)</loc>#', $files['sitemap.xml'], $locs);
+    expect($locs[1])->not->toBeEmpty();
+    foreach ($locs[1] as $loc) {
+        expect($loc === 'https://prova.associazionesemplice.it/' || ! str_ends_with($loc, '/'))->toBeTrue("sitemap: $loc");
+    }
+    foreach (array_filter($files, static fn (string $name): bool => str_ends_with($name, '.html'), ARRAY_FILTER_USE_KEY) as $name => $html) {
+        preg_match_all('#href="(/[^"]+|https://prova\.associazionesemplice\.it/[^"]+)"#', $html, $hrefs);
+        foreach ($hrefs[1] as $href) {
+            expect(str_ends_with($href, '/'))->toBeFalse("$name: $href");
+        }
+    }
+});
