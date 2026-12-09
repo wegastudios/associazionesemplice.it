@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\Operator;
 use App\Modules\Documenti\Contracts\Csv;
 use App\Modules\VitaAssociativa\Services\AssemblyService;
 use App\Modules\VitaAssociativa\Services\ConventionService;
+use App\Modules\VitaAssociativa\Services\DocumentService;
 use App\Modules\VitaAssociativa\Services\InventoryService;
 use App\Modules\VitaAssociativa\Services\MinuteService;
 use App\Modules\VitaAssociativa\Services\PollService;
@@ -21,7 +22,7 @@ use App\Modules\VitaAssociativa\Services\PollService;
  */
 final readonly class VitaAssociativaDataExport implements DataExport
 {
-    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls, private InventoryService $inventory, private ConventionService $conventions) {}
+    public function __construct(private MinuteService $minutes, private AssemblyService $assemblies, private PollService $polls, private InventoryService $inventory, private ConventionService $conventions, private DocumentService $documents) {}
 
     public function files(Operator $operator): array
     {
@@ -107,6 +108,15 @@ final readonly class VitaAssociativaDataExport implements DataExport
         }
         if ($conv !== []) {
             $files['vita-associativa/convenzioni.csv'] = Csv::build(['Nome', 'Categoria', 'Vantaggio', 'Condizioni', 'Dal', 'Al', 'Situazione', 'Indirizzo', 'Telefono', 'Email', 'Sito', 'Codice'], $conv);
+        }
+
+        $docs = [];
+        foreach ($this->documents->all() as $d) {
+            $docs[] = [$d['title'], $d['category'], $d['doc_date'], $d['visibility_label'], $d['description'], $d['file_name'], $d['size']];
+        }
+        if ($docs !== []) {
+            // L'elenco, non i file: quelli sono cifrati e si scaricano uno per uno dall'archivio.
+            $files['vita-associativa/documenti.csv'] = Csv::build(['Titolo', 'Categoria', 'Data', 'Chi lo vede', 'Descrizione', 'File', 'Dimensione'], $docs);
         }
 
         return $files;
