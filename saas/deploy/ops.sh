@@ -1152,6 +1152,21 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  accendi-regole-fiscali|demo-accendi-regole-fiscali|spegni-regole-fiscali|demo-spegni-regole-fiscali|accendi-relazione-missione|demo-accendi-relazione-missione|spegni-relazione-missione|demo-spegni-relazione-missione)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit): prima le Regole fiscali (senza scelte salvate valgono
+    # i valori di legge), poi la Relazione di missione (Mod. C, visibile solo con la partita doppia). Regole DA FAR
+    # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *regole-fiscali) v=SAAS_FISCAL_RULES ;; *) v=SAAS_MISSION_REPORT ;; esac
+    case "$ACTION" in *accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for x in SAAS_FISCAL_RULES SAAS_MISSION_REPORT SAAS_DOUBLE_ENTRY; do echo "$x: $(onoff "$(get "$x")")"; done
+    echo "$ACTION: eseguita."
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
