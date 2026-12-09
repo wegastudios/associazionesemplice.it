@@ -27,6 +27,7 @@ use App\Modules\Core\Contracts\DatabaseNames;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\JobQueues;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
@@ -46,6 +47,7 @@ use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
 use App\Modules\Core\Org\DatabaseOrgDirectory;
 use App\Modules\Core\Org\DatabaseOrgPurger;
+use App\Modules\Core\Org\DefaultFiscalRules;
 use App\Modules\Core\Org\OrgFeatures;
 use App\Modules\Core\Platform\PlatformConfig;
 use App\Modules\Core\Platform\PlatformSettings;
@@ -84,6 +86,8 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(OrgDirectory::class, DatabaseOrgDirectory::class);
         $this->app->singleton(OrgPurger::class, DatabaseOrgPurger::class);
         $this->app->singleton(PlatformSettingsStore::class, PlatformSettings::class);
+        // Regole fiscali (principio del titolare 9/12/2026): per ora i valori di legge di partenza dei moduli.
+        $this->app->singleton(FiscalRules::class, DefaultFiscalRules::class);
         // Comandi e code (cron, lavoratore delle code) hanno per tutto il processo i tempi massimi delle operazioni lunghe.
         $this->app->singleton(OrgContext::class, fn (): DatabaseOrgContext => new DatabaseOrgContext(
             $this->app->make(DatabaseManager::class), $this->app->make(DatabaseRegistry::class),
