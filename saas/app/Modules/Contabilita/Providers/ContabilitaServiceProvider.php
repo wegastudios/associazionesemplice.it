@@ -12,6 +12,7 @@ use App\Modules\Contabilita\Advanced\MemberReceivables;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
+use App\Modules\Contabilita\Console\FiscalCheckCommand;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
 use App\Modules\Contabilita\Console\FundsReopenVoidedCommand;
 use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
@@ -150,7 +151,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Persona eliminata: il suo nome esce dal nome dei fondi a lei intestati.
         Event::listen(PersonDeleted::class, [FundService::class, 'onPersonDeleted']);
         if ($this->app->runningInConsole()) {
-            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class, FundsReopenVoidedCommand::class]);
+            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class, FundsReopenVoidedCommand::class, FiscalCheckCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:receipts:fix')->hourlyAt(23)->withoutOverlapping(50);
