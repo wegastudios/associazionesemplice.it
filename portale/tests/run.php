@@ -3593,6 +3593,8 @@ $v3c = Portale\OrderLines::claims( $v3r, array( 'code' => 'b', 'version' => 1 ) 
 check( 'v3 righe: until = la fine più lontana tra le righe non ritirate; la ricarica resta nel contratto con «for»', '2027-12-03' === $v3c['until'] && 4 === count( $v3c['lines'] ) && 'einvoice' === $v3c['lines'][3]['for'] && array( 'code' => 'b', 'version' => 1 ) === $v3c['bundle'] );
 $v3n = Portale\OrderLines::renew( $v3r, '2028-12-03' );
 check( 'v3 righe: dopo un pagamento la fine di ogni pacchetto avanza (non i ritirati né le ricariche, mai indietro)', '2028-12-03' === $v3n[0]['ends_on'] && '2028-12-03' === $v3n[1]['ends_on'] && '2027-12-03' === $v3n[2]['ends_on'] && $v3r[3]['ends_on'] === $v3n[3]['ends_on'] && '2027-12-03' === Portale\OrderLines::renew( $v3l, '2026-01-01' )[0]['ends_on'] );
+$v3pe = Portale\OrderLines::packageEnds( $v3r );
+check( 'v3 package_ends: codice → fine pagata, senza ritirati né ricariche', 2 === count( $v3pe ) && '2027-12-03' === $v3pe['medio'] && ! isset( $v3pe['einvoice'] ) );
 Config::set( 'saas_sign_key', base64_encode( str_repeat( 's', 32 ) ) );
 $v3Sent = array();
 Http::$transport = function ( $m, $u, $h, $b ) use ( &$v3Sent ) {
