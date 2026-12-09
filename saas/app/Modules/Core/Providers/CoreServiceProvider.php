@@ -110,7 +110,10 @@ final class CoreServiceProvider extends ServiceProvider
     {
         $flush = function (): void {
             $this->app->make(OrgFeatures::class)->flush();
-            $this->app->make(OrgFiscalRules::class)->flush();
+            // Solo se già creato: crearlo qui chiederebbe il registro delle azioni (e le sue chiavi) a ogni comando.
+            if ($this->app->resolved(OrgFiscalRules::class)) {
+                $this->app->make(OrgFiscalRules::class)->flush();
+            }
         };
         Event::listen(RequestHandled::class, $flush);
         Event::listen(JobProcessing::class, $flush);
