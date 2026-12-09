@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Receipts\ReceiptFiles;
 use App\Modules\Contabilita\Receipts\ReceiptPdf;
+use App\Modules\Contabilita\Retention\ReceiptFilesRetention;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
@@ -164,4 +165,26 @@ it('il documento di una ricevuta fissata non rifà il PDF: numero e intestatario
         ->and($doc['number'])->toMatch('/^\d+\/\d{4}$/')
         ->and($doc['filename'])->toBe($row->original_name)
         ->and($queries)->toBeLessThan(8);
+});
+
+it('a fine conservazione cancella il PDF, lascia la ricevuta e non lo rifà più', function (): void {
+    $row = receiptRow($this->org->id, $this->receipt);
+    $source = $this->orgContext()->run($this->org->id, fn () => app(ReceiptFilesRetention::class));
+    $docs = $this->orgContext()->run($this->org->id, fn () => iterator_to_array($source->documents(), false));
+    expect($docs)->toHaveCount(1)->and($docs[0]->id)->toBe($this->receipt);
+
+    expect($this->orgContext()->run($this->org->id, fn () => $source->forget([$this->receipt])))->toBe(1);
+    expect(Storage::disk('org_files')->exists($row->path))->toBeFalse();
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(DB::table('app.receipts')->where('id', $this->receipt)->exists())->toBeTrue()
+            ->and(DB::table('app.receipt_files')->where('receipt_id', $this->receipt)->exists())->toBeFalse()
+            ->and(DB::table('app.receipt_files_expired')->where('receipt_id', $this->receipt)->exists())->toBeTrue()
+            ->and(app(ReceiptFiles::class)->fixNext())->toBe(['fixed' => 0, 'left' => 0])
+            ->and(app(ReceiptFiles::class)->overview((int) DB::table('app.receipts')->where('id', $this->receipt)->value('year'))[0]['status'])->toBe('expired')
+            ->and(DB::table('audit.log')->where('action', 'receipts.files_expired')->exists())->toBeTrue();
+    });
+
+    $res = $this->actingAs($this->owner)->get("/gestionale/ricevute/{$this->receipt}.pdf")->assertStatus(409);
+    expect($res->getContent())->toContain('per fine conservazione');
+    expect($this->orgContext()->run($this->org->id, fn () => DB::table('app.receipt_files')->where('receipt_id', $this->receipt)->exists()))->toBeFalse();
 });

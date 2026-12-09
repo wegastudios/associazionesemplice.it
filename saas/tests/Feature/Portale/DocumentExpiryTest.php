@@ -209,3 +209,33 @@ it('gli allegati della prima nota perdono il file e tengono la riga, anche nell\
     });
     Storage::disk('org_files')->deleteDirectory('/');
 });
+
+it('con l\'Archivio disdetto ma ancora pagato avvisa prima della fine del periodo, non dopo', function (): void {
+    $doc = oldDoc('d1', CarbonImmutable::parse('2026-01-10'));
+    $years = [];
+    // Si rinnova: 10 anni. Disdetto con fine il 31/3/2027: il giorno dopo, perché il caricamento + 12 mesi è già passato.
+    expect(DocumentExpiry::expiry($doc, $years, true, false)[0]->toDateString())->toBe('2036-01-10')
+        ->and(DocumentExpiry::expiry($doc, $years, true, false, CarbonImmutable::parse('2027-03-31'))[0]->toDateString())->toBe('2027-04-01')
+        // Fine dell'Archivio prima dei 12 mesi dal caricamento: vale la regola della disdetta.
+        ->and(DocumentExpiry::expiry($doc, $years, true, false, CarbonImmutable::parse('2026-06-30'))[0]->toDateString())->toBe('2027-01-10');
+});
+
+it('legge la fine dell\'Archivio dai diritti: disdetta, pagamento in ritardo, righe v3 tolte; il rinnovo non dà una fine', function (): void {
+    $engine = app(DocumentExpiry::class);
+    $put = function (array $claims): void {
+        DB::table('core.org_entitlements')->where('org_id', $this->org->id)->update(['claims' => json_encode($claims, JSON_THROW_ON_ERROR)]);
+    };
+    $line = fn (string $code, ?string $retired): array => ['id' => 'l'.$code, 'kind' => 'addon', 'code' => $code, 'version' => 1, 'qty' => 1, 'period' => 'year',
+        'net_cents' => null, 'starts_on' => '2026-01-01', 'ends_on' => '2027-01-01', 'retired_on' => $retired, 'for' => null];
+
+    $put(['status' => 'active', 'until' => '2027-01-01']);
+    expect($engine->archiveEnds($this->org->id))->toBeNull();
+    $put(['status' => 'cancelled', 'until' => '2027-02-15']);
+    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-02-15');
+    $put(['status' => 'active', 'until' => '2027-12-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', null)]]]);
+    expect($engine->archiveEnds($this->org->id))->toBeNull();
+    $put(['status' => 'active', 'until' => '2027-12-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', '2027-03-31'), $line('einvoice_archive', '2027-02-28')]]]);
+    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-03-31');
+    $put(['status' => 'cancelled', 'until' => '2027-01-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', '2027-03-31')]]]);
+    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-01-31');
+});
