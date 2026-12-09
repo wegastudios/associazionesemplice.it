@@ -6,3 +6,4 @@ Disallow: /cerca
 Disallow: /sso
 Disallow: /staff
 Disallow: /accedi
+Sitemap: https://supporto.associazionesemplice.it/sitemap.xml
