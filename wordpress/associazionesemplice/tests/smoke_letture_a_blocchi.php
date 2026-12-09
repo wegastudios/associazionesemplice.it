@@ -363,6 +363,12 @@ foreach ( array( null, 12 ) as $lb_sel ) {
 	$lb_out  = (string) ob_get_clean();
 	// dalla 7.2 wp_kses riscrive l'HTML (ordine degli attributi): si confronta lo stampato ripassato dal filtro, che non deve cambiare nulla di sostanza
 	$lb_same = $lb_same && ( $lb_out === $lb_ref || wp_kses( $lb_out, \AssociazioneSemplice\Html::allowed() ) === $lb_ref ) && false !== strpos( $lb_out, "D&#039;Angelo" ) && false === strpos( $lb_out, '<Figli>' );
+	if ( ! $lb_same ) { // diagnosi: cosa è diverso
+		WP_CLI::log( 'DIAG-OUT ' . $lb_out );
+		WP_CLI::log( 'DIAG-REF ' . $lb_ref );
+		WP_CLI::log( 'DIAG-KSE ' . wp_kses( $lb_out, \AssociazioneSemplice\Html::allowed() ) );
+		break;
+	}
 }
 asem_ok( $lb_same, 'scelta di una persona: il campo stampato a pezzi è identico a quello passato intero dal filtro (nomi con apici, e commerciale e segni minore)' );
 
