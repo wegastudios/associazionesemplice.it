@@ -55,6 +55,17 @@ final class FakeSiteModeration implements SiteModeration
         $this->suspended = false;
     }
 
+    /** @var list<string> */
+    public array $handled = [];
+
+    public function markHandled(string $reportId): void
+    {
+        if (in_array($reportId, $this->handled, true)) {
+            throw new ModerationError('Già gestita.');
+        }
+        $this->handled[] = $reportId;
+    }
+
     public function isSuspended(string $orgId, ?string $siteId = null): bool
     {
         return $this->suspended;
@@ -104,4 +115,25 @@ it('sospende e riattiva con il motivo obbligatorio, nel registro e con l\'email 
     $this->post($base.'/riattiva', ['reason' => 'Foto tolta'])->assertRedirect('/saas/admin/moderazione-siti');
     expect($this->fake->calls[1])->toBe(['resume', $this->org->id, $this->site])
         ->and(DB::table('core.platform_audit')->where('action', 'site.resumed')->exists())->toBeTrue();
+});
+
+it('segna gestita una segnalazione con il motivo, nel registro; la sola lettura non può', function (): void {
+    $report = '0190e5d4-0000-7000-8000-0000000000b1';
+    loginStaff($this, makeStaff('lettura@example.test', 'readonly'));
+    $this->get('/saas/admin/moderazione-siti')->assertDontSee('Segna gestita');
+    $this->post('/saas/admin/moderazione-siti/segnalazioni/'.$report.'/gestita', ['reason' => 'Fatto'])->assertForbidden();
+    expect($this->fake->handled)->toBe([]);
+
+    $staff = makeStaff();
+    loginStaff($this, $staff);
+    $this->get('/saas/admin/moderazione-siti')->assertSee('Segna gestita');
+    $this->post('/saas/admin/moderazione-siti/segnalazioni/'.$report.'/gestita', ['reason' => ' '])->assertSessionHasErrors('reason');
+    $this->post('/saas/admin/moderazione-siti/segnalazioni/0190e5d4-0000-7000-8000-0000000000ff/gestita', ['reason' => 'Fatto'])->assertNotFound();
+    expect($this->fake->handled)->toBe([]);
+
+    $this->post('/saas/admin/moderazione-siti/segnalazioni/'.$report.'/gestita', ['reason' => 'Foto tolta dal fotografo'])
+        ->assertRedirect('/saas/admin/moderazione-siti')->assertSessionHas('status', 'Segnalazione segnata come gestita.');
+    expect($this->fake->handled)->toBe([$report])
+        ->and(DB::table('core.platform_audit')->where('action', 'site.report.handled')->where('staff_id', $staff->id)->where('subject', $this->org->id)
+            ->where('details->reason', 'Foto tolta dal fotografo')->where('details->report', $report)->exists())->toBeTrue();
 });

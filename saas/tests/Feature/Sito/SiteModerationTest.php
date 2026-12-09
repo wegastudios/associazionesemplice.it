@@ -90,3 +90,18 @@ it('le segnalazioni aperte arrivano dalla più recente e contano per sito', func
         ->and(collect($this->mod->sites())->keyBy('subdomain')['alfa-uno']['reports'])->toBe(2)
         ->and(collect($this->mod->sites())->keyBy('subdomain')['beta']['reports'])->toBe(0);
 });
+
+it('segna gestita una segnalazione: sparisce dalle aperte e dal conto; una volta sola', function (): void {
+    $id = Str::uuid7()->toString();
+    DB::connection('pgsql')->table('core.site_reports')->insert(['id' => $id, 'org_id' => $this->alfa->id, 'site_id' => $this->s1, 'url' => 'https://alfa-uno.associazionesemplice.it/', 'title' => 'Home', 'note' => 'Spam', 'reported_at' => now(), 'handled_at' => null]);
+    expect($this->mod->reports())->toHaveCount(1);
+
+    $this->mod->markHandled($id);
+
+    expect($this->mod->reports())->toBe([])
+        ->and(collect($this->mod->sites())->keyBy('subdomain')['alfa-uno']['reports'])->toBe(0)
+        ->and(DB::connection('pgsql')->table('core.site_reports')->where('id', $id)->value('handled_at'))->not->toBeNull();
+    expect(fn () => $this->mod->markHandled($id))->toThrow(ModerationError::class)
+        ->and(fn () => $this->mod->markHandled('non-un-uuid'))->toThrow(ModerationError::class)
+        ->and(fn () => $this->mod->markHandled(Str::uuid7()->toString()))->toThrow(ModerationError::class);
+});
