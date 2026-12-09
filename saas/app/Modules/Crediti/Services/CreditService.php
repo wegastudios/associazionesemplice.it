@@ -243,6 +243,8 @@ final readonly class CreditService implements Credits
 
         return $this->connection()->transaction(function () use ($personId, $credits, $cents, $accountId, $date, $method, $userId, $refType, $category, $name, $online, $vatRate): ?string {
             try {
+                // Ricavo all'acquisto (Q-C, decisione del titolare 4/12/2026): competenza = mese dell'incasso, nessun mese
+                // dopo e quindi nessun risconto della moneta non usata a fine anno. DA FAR CONTROLLARE AI CONSULENTI.
                 $result = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, 'Acquisto '.$name->plural.': '.$credits, null, $vatRate)],
                     $method !== null && $method !== '' ? PaymentMethod::from($method) : null, $personId));
             } catch (LedgerError $e) {
