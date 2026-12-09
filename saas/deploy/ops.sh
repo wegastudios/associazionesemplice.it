@@ -1167,6 +1167,17 @@ case "$ACTION" in
     for x in SAAS_FISCAL_RULES SAAS_MISSION_REPORT SAAS_DOUBLE_ENTRY; do echo "$x: $(onoff "$(get "$x")")"; done
     echo "$ACTION: eseguita."
     ;;
+  funzioni-stato|demo-funzioni-stato)
+    # Sola lettura: acceso/spento di ogni interruttore di funzione (mai valori: var_state stampa solo i booleani).
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in SAAS_ACCOUNTING_VIEWS SAAS_AI_BYOK SAAS_AI_QUESTIONS SAAS_ASSOCIATION_LIFE SAAS_BACKUP_EXTERNAL SAAS_BUDGET SAAS_COMMUNICATIONS SAAS_CREDITS SAAS_DOUBLE_ENTRY SAAS_EINVOICE SAAS_FISCAL_RULES SAAS_FIVE_PER_MILLE SAAS_FUNDS SAAS_FUND_RULE SAAS_FUND_WATCH SAAS_INCOME_ACCRUAL SAAS_LEDGER_ATTACHMENTS SAAS_LESSONS_BILLING SAAS_MEMBER_APP SAAS_MEMBER_SUSPENSION SAAS_MISSION_REPORT SAAS_PERSON_DELETE SAAS_PRODUCT_COUNTERS SAAS_PROVISIONAL_STATEMENT SAAS_REFUNDS SAAS_REFUND_ACCRUAL SAAS_REQUIRE_TWO_FACTOR SAAS_SHIFTS SAAS_SITE SAAS_SPORT SAAS_VAT_REGISTERS SAAS_VOLUNTEER_REFUNDS SAAS_L398; do
+      var_state bool "$v" "$(get "$v")"
+    done
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='foreach (DB::connection("pgsql")->table("core.org_features")->selectRaw("feature, value, count(*) as n")->groupBy("feature", "value")->orderBy("feature")->get() as $r) { echo "impostazione di singola associazione: ", $r->feature, " = ", $r->value, " (", $r->n, ")", PHP_EOL; }' 2>/dev/null) || true
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
