@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -9,6 +10,7 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Sport\Models\Payment;
+use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\WorkService;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
