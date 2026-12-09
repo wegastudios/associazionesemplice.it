@@ -294,7 +294,7 @@ Annullare non sempre si può. La scelta si spegne se l'anno fiscale dell'incasso
 
 Se la persona aveva **importi a favore** di lezioni annullate in un corso a lezioni, si restituiscono sempre, insieme, anche quando annulli gli incassi o un'intera attività. Annullando un'attività compare «Importi a favore delle lezioni annullate: …. Si restituiscono insieme, in ogni caso.» (vedi [Lezioni annullate, giorni senza lezioni e corsi a lezioni](guida:gestionale-lezioni-annullate-e-corsi-a-lezioni)).
 
-Se la cancellazione tocca mesi pagati in AssoCrediti o la quota già accantonata per il rimborso al volontario, il gestionale li sistema da solo (vedi [AssoCrediti, la moneta interna](guida:gestionale-assocrediti-la-moneta-interna) e [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari)).
+Se la cancellazione tocca mesi pagati in AssoCrediti o la quota già accantonata per il rimborso al volontario, il gestionale li sistema da solo (vedi [AssoCrediti, la moneta interna](guida:gestionale-assocrediti-la-moneta-interna) e [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari)). Annullando un'attività, la parte del fondo non ancora usata si libera («Liberato: attività annullata (…)») e il fondo che arriva a zero si chiude.
 
 ## Che cosa succede all'iscrizione
 
@@ -333,7 +333,7 @@ MD,
         'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-fondi-per-i-rimborsi-ai-volontari',
         'title' => 'Fondi per i rimborsi ai volontari',
         'body' => <<<'MD'
-> Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
+> Vale per il gestionale online. Disponibile con il pacchetto **Tesoreria**.
 
 Un corso o un evento può destinare una parte di ogni pagamento al rimborso del volontario che lo tiene. Il pagamento resta nel conto in cui è entrato. La parte per il rimborso sta in un **fondo**: una somma messa da parte, che non è più disponibile finché il fondo non si chiude o si libera.
 
@@ -405,8 +405,8 @@ Per pagare servono i permessi dei rimborsi e delle spese.
 
 ## I fondi e l'anno fiscale
 
-- La quota accantonata è un costo dell'anno in cui la metti da parte (competenza), anche se il rimborso lo paghi l'anno dopo.
-- **Un anno non si chiude finché ci sono fondi da rimborsare.** Il gestionale ti dice: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Sono i fondi accantonati fino a quell'anno.
+- La quota accantonata è un costo dell'anno in cui la metti da parte (competenza), anche se il rimborso lo paghi l'anno dopo. Se l'incasso arriva prima del mese dell'attività (una prenotazione o un mese di corso), l'accantonamento è datato al 1° di quel mese.
+- **I fondi non rimborsati non fermano la chiusura dell'anno.** Il saldo del fondo passa da solo all'anno dopo: lo vedi nella colonna **«Inizio anno fiscale»** della riga **«di cui vincolato nei fondi (rimborsi da pagare ai volontari)»**, nella tabella **Conti** del rendiconto. La riga ha anche la colonna «Fine anno fiscale», compare anche nel PDF e un fondo sotto zero conta zero. Se la regola dei fondi è spenta, l'anno non si chiude finché ci sono fondi da rimborsare: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.»
 - In un anno fiscale chiuso non si scrive nei fondi: «L'anno fiscale … è chiuso: per modificarlo va riaperto.»
 - Nel **Rendiconto** la quota accantonata conta come uscita nell'anno in cui la accantoni (accantonato meno liberato). Il rimborso pagato non si conta una seconda volta. Sotto l'avanzo leggi la frase «Le uscite comprendono i fondi accantonati nell'anno (…)» con la **nota per il commercialista**: nel rendiconto per cassa (Mod. D) le somme accantonate vanno considerate uscite solo quando il rimborso viene pagato.
 - Il Rendiconto ha la tabella **Fondi per anno fiscale**, con **Anno fiscale**, **Accantonato**, **Già rimborsato o liberato** e **Ancora da rimborsare**.
@@ -418,9 +418,17 @@ Vedi anche [Chiudere l'anno fiscale e leggere il rendiconto](guida:gestionale-ch
 
 Se una lezione si annulla e a chi aveva pagato resta un importo a favore, dal fondo si riprende la quota di quella lezione. Lo stesso succede quando restituisci un incasso con una cancellazione o con l'annullamento di un'attività. Nei movimenti la nota comincia sempre con **«Annullo dell'accantonamento: …»**, seguita dal motivo: «lezione annullata», «recupero tolto», «iscrizione cancellata», «attività annullata».
 
-Se la lezione torna, si recupera o si scala dal rinnovo, la quota ripresa si rimette nel fondo aperto. Se invece il fondo è già stato liquidato la quota non si può riprendere: nella parte **Lezioni annullate** della scheda del corso leggi «quota istruttore già liquidata: … non ripresi» e tieni conto della differenza a mano. Quando invece annulli un'attività, la quota del già svolto resta nel fondo.
+Se la lezione torna, si recupera o si scala dal rinnovo, la quota ripresa si rimette nel fondo aperto. Se invece il fondo è già stato liquidato la quota non si può riprendere: nella parte **Lezioni annullate** della scheda del corso leggi «quota istruttore già liquidata: … non ripresi» e tieni conto della differenza a mano. Quando invece annulli un'attività, la parte del fondo non ancora usata si libera, con la nota «Liberato: attività annullata (…)», e un fondo che arriva a zero si chiude.
 
 Quando si annulla un incasso, la quota esce da sola. Per un incasso restituito, la parte restituita cade dal fondo.
+
+Se in prima nota annulli il pagamento di un rimborso, il fondo si riapre.
+
+## Fondi da sistemare
+
+Se un fondo ha avuto rimborsi o somme liberate oltre quanto era stato accantonato, compare in **Fondi da sistemare**. Accanto al pulsante **«Porta a zero»** leggi che registra un accantonamento pari alla differenza nell'anno dei suoi accantonamenti (se è chiuso, come rettifica nel primo anno aperto). Prima di eseguire il gestionale chiede conferma: «Portare a zero il fondo «…» con un accantonamento di …?». Il movimento porta la nota «Portato a zero: rimborsi o liberazioni oltre l'accantonato (rettifica di competenza dell'anno …)».
+
+Nel rendiconto queste rettifiche stanno fra le uscite, nel gruppo **Accantonamenti**: «Rimborsi pagati oltre l'accantonato (fondi)» e, una riga per anno, «Rettifica di competenza dell'anno …: rimborsi oltre l'accantonato (fondi)», registrata al primo giorno del primo anno aperto.
 
 ## Quando i mesi sono pagati in AssoCrediti
 
@@ -441,7 +449,7 @@ MD,
         'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-rimborsi-spese-dei-volontari',
         'title' => 'Rimborsi spese dei volontari',
         'body' => <<<'MD'
-> Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
+> Vale per il gestionale online. Disponibile con il pacchetto **Tesoreria**.
 
 Un volontario che anticipa una spesa per l'associazione può chiederne il rimborso. La segreteria la approva o la rifiuta e poi la paga. Il pagamento si registra da solo in prima nota.
 
@@ -459,10 +467,14 @@ Un volontario che anticipa una spesa per l'associazione può chiederne il rimbor
 Una richiesta può anche finire «Rifiutato» (il motivo è obbligatorio) o «Annullato». Si annulla solo finché è da approvare; il volontario può ritirare soltanto le sue richieste.
 
 ## Approvare, rifiutare, pagare
-1. Apri **Contabilità → Rimborsi ai volontari**. I filtri in alto mostrano quante richieste ci sono in ogni stato.
+1. Apri **Cassa e conti → Rimborsi ai volontari**. I filtri in alto mostrano quante richieste ci sono in ogni stato.
 2. Apri la richiesta. Da qui puoi scaricare lo scontrino; ogni apertura del file resta scritta nel registro delle azioni.
 3. **Approva** o **Rifiuta** (con il motivo). Per l'autocertificazione i limiti si ricontrollano anche al momento dell'approvazione.
 4. Per pagare scegli il conto e la data, poi **Segna come pagato e registra in prima nota**. In prima nota nasce un'uscita «Rimborso spese socio/volontario», con descrizione «Rimborso n. N: …» e riferimento «RIMB-N». Non si emette nessuna ricevuta.
+
+## Rimborsi a fine anno con la Contabilità avanzata
+
+Con il pacchetto **Contabilità avanzata** e la partita doppia, a fine anno il rimborso dovuto al volontario risulta come debito verso di lui, nella voce «Altri debiti». La prima nota e il rendiconto per cassa non cambiano.
 
 ## Nessuno si rimborsa da solo
 Chi è collegato al gestionale con la stessa email del volontario non può approvare, rifiutare né pagare il suo rimborso: deve farlo un'altra persona della segreteria o del direttivo. Il confronto tra le email non tiene conto di maiuscole e minuscole. L'associazione può permetterlo con l'opzione nelle impostazioni dei rimborsi, che di partenza è spenta.
@@ -497,7 +509,7 @@ Ognuna parte una volta sola. Se il volontario è minorenne, l'email va al genito
 ## Bacheca ed esportazioni
 - In **Bacheca**, per chi gestisce i rimborsi: «Rimborsi ai volontari: N da approvare e M da pagare.», con il collegamento «Apri i rimborsi».
 - Il pulsante **Esporta (CSV)** scarica le colonne N., Volontario, Data spesa, Tipo, Descrizione, Km, Importo, Stato, Pagato il, Movimento di prima nota.
-- Nelle **Copie dei dati** c'è anche il file dei rimborsi ai volontari.
+- Nelle **Copie di sicurezza** c'è anche il file dei rimborsi ai volontari.
 
 ## Se la persona viene eliminata
 Lo scontrino si cancella e la descrizione diventa «Dato cancellato». Importi e stati restano.
@@ -525,8 +537,8 @@ Si accettano PDF e foto (JPG, PNG, WebP, HEIC), fino a 10 MB per file e 10 file 
 ## Togliere un file
 Premi «Togli». Il file si cancella davvero. Restano solo la traccia (nome, data, chi l'ha tolto) e la riga nel registro delle azioni. Ogni apertura di un file finisce nel registro delle azioni.
 
-## Copie dei dati
-- Nelle **Copie dei dati** c'è l'elenco degli allegati, compresi quelli tolti.
+## Copie di sicurezza
+- Nelle **Copie di sicurezza** c'è l'elenco degli allegati, compresi quelli tolti.
 - Nella **copia leggibile** ci sono anche i file veri, nella cartella «Allegati della prima nota» dell'anno fiscale.
 MD,
     ],
