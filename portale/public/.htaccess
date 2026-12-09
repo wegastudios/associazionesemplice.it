@@ -19,3 +19,10 @@ RewriteRule ^ index.php [L]
 	ExpiresByType image/svg+xml "access plus 1 month"
 	ExpiresByType image/png "access plus 1 month"
 </IfModule>
+
+# Presentazione in PDF da far girare su WhatsApp e simili: file con nome non indovinabile in public_html (non nel repository), mai indicizzato.
+<IfModule mod_headers.c>
+	<FilesMatch "^presentazione-[0-9a-f]+\.pdf$">
+		Header set X-Robots-Tag "noindex, nofollow, noarchive"
+	</FilesMatch>
+</IfModule>
