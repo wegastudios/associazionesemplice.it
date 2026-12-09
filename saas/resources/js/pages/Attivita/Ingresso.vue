@@ -2,12 +2,15 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { onBeforeUnmount, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ code: String, ticket: Object, error: String, canEdit: Boolean });
+const props = defineProps({ code: String, ticket: Object, error: String, canEdit: Boolean, canCollect: Boolean, walkIn: Object });
 
 const form = useForm({ codice: props.code ?? '' });
 const look = () => router.get('/gestionale/attivita/ingresso', { codice: form.codice }, { preserveScroll: true });
 const register = (togli) => router.post('/gestionale/attivita/ingresso', { codice: props.code, togli: togli ? 1 : 0 }, { preserveScroll: true });
+const sul = useForm({ session_id: '', person_id: '', account_id: '' });
+const submitSul = () => sul.post('/gestionale/attivita/ingresso/sul-posto', { preserveScroll: true, onSuccess: () => sul.reset('person_id') });
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
 
 // Lettura con la fotocamera, dove il browser sa leggere i QR; altrimenti si incolla il codice o si usa un lettore.
@@ -82,5 +85,25 @@ onBeforeUnmount(stop);
                 <button v-if="ticket.entered" type="button" class="btn" @click="register(true)">Togli l’ingresso</button>
             </div>
         </div>
+
+        <section v-if="canCollect && walkIn" class="card mt-6 p-5">
+            <h2 class="text-lg font-bold">Ingresso sul posto</h2>
+            <p class="mb-3 text-sm text-muted">Per chi si presenta senza aver prenotato: viene prenotato solo se c’è posto, paga quanto dovuto sul conto scelto e il suo ingresso è registrato subito. Se qualcosa non va non resta scritto nulla. Solo per le date di oggi.</p>
+            <p v-if="!walkIn.sessions.length" class="text-sm text-muted">Oggi non ci sono date di eventi con prenotazioni.</p>
+            <form v-else class="flex flex-wrap items-end gap-3" @submit.prevent="submitSul">
+                <div class="space-y-1 text-sm"><label for="sul-session" class="font-semibold">Data</label>
+                    <select id="sul-session" v-model="sul.session_id" class="field">
+                        <option value="" disabled>Scegli la data</option>
+                        <option v-for="s in walkIn.sessions" :key="s.id" :value="s.id">{{ s.label }}<template v-if="s.free !== null"> ({{ s.free === 0 ? 'posti esauriti' : `${s.free} liberi` }})</template></option>
+                    </select></div>
+                <div class="min-w-64 flex-1 space-y-1 text-sm"><label for="sul-person" class="font-semibold">Persona</label><PersonPicker id="sul-person" v-model="sul.person_id" /></div>
+                <div class="space-y-1 text-sm"><label for="sul-account" class="font-semibold">Incassa sul conto</label>
+                    <select id="sul-account" v-model="sul.account_id" class="field">
+                        <option value="" disabled>Scegli il conto</option>
+                        <option v-for="a in walkIn.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                    </select></div>
+                <button type="submit" class="btn btn-primary" :disabled="!sul.session_id || !sul.person_id || !sul.account_id || sul.processing">Registra ingresso</button>
+            </form>
+        </section>
     </AppLayout>
 </template>

@@ -8,7 +8,6 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\BookingTickets;
 use App\Modules\Core\Contracts\OrgContext;
 use DateTimeImmutable;
-use DateTimeZone;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
@@ -24,7 +23,7 @@ final readonly class EntryService
     /** Minuti prima dell'inizio da cui l'ingresso è aperto. */
     public const OPENS_BEFORE = 30;
 
-    public function __construct(private DatabaseManager $db, private OrgContext $context, private AttendanceService $attendance) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private AttendanceService $attendance, private SessionService $sessions, private ActivityService $activities) {}
 
     /**
      * @return Ticket
@@ -41,7 +40,7 @@ final readonly class EntryService
         if ($r === null) {
             throw new ActivityError('Codice non valido.');
         }
-        $now ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Rome'));
+        $now ??= now('Europe/Rome')->toDateTimeImmutable();
         $first = substr(self::str($r->session_date), 0, 10);
         $last = is_string($r->end_date ?? null) ? substr($r->end_date, 0, 10) : $first;
         $start = is_string($r->start_time ?? null) ? $r->start_time : null;
@@ -70,13 +69,69 @@ final readonly class EntryService
         if (! $t['valid']) {
             throw new ActivityError((string) $t['reason']);
         }
-        $today = ($now ?? new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->format('Y-m-d');
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
         if ($undo === false && $t['entered']) {
             throw new ActivityError('L\'ingresso è già stato registrato.');
         }
         $this->attendance->markOne($t['activity_id'], $today, $t['person_id'], ! $undo, $userId);
 
         return $this->lookup($code, $now);
+    }
+
+    /**
+     * Le date di oggi a cui si può entrare sul posto (eventi con prenotazioni, non annullati né archiviati).
+     *
+     * @return list<array{id: string, label: string, free: int|null}>
+     */
+    public function todaySessions(?DateTimeImmutable $now = null): array
+    {
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
+        $rows = $this->connection()->table('app.activity_sessions as s')->join('app.activities as a', 'a.id', '=', 's.activity_id')
+            ->where('a.kind', 'recurring')->whereNull('a.archived_at')->whereNull('s.cancelled_at')
+            ->where('s.session_date', '<=', $today)->whereRaw('coalesce(s.end_date, s.session_date) >= ?', [$today])
+            ->orderBy('s.start_time')->orderBy('a.name')->limit(50)->get(['s.id', 's.start_time', 's.capacity', 'a.name']);
+        $out = [];
+        foreach ($rows as $r) {
+            $id = self::str($r->id);
+            $taken = (int) $this->connection()->table('app.session_bookings')->where('session_id', $id)->where('status', 'booked')->whereNull('declined_at')->count();
+            $cap = is_numeric($r->capacity ?? null) ? (int) $r->capacity : null;
+            $out[] = ['id' => $id, 'label' => self::str($r->name).(is_string($r->start_time ?? null) ? ' · '.$r->start_time : ''), 'free' => $cap === null ? null : max(0, $cap - $taken)];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ingresso sul posto: chi si presenta senza prenotare viene prenotato (solo se c'è posto), paga quanto dovuto sul conto
+     * scelto e il suo ingresso è registrato. Tutto in un colpo solo: se i posti sono finiti o l'incasso non riesce non resta
+     * scritto nulla. Solo nel giorno della data.
+     *
+     * @return array{person: string, activity: string, paid: int, receipt: string|null}
+     *
+     * @throws ActivityError
+     */
+    public function walkIn(string $sessionId, string $personId, string $accountId, ?string $userId, ?DateTimeImmutable $now = null): array
+    {
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
+        $s = $this->sessions->session($sessionId);
+        $first = $s->session_date->format('Y-m-d');
+        $last = ($s->end_date ?? $s->session_date)->format('Y-m-d');
+        if ($s->cancelled_at !== null) {
+            throw new ActivityError('Questa data è annullata.');
+        }
+        if ($today < $first || $today > $last) {
+            throw new ActivityError('L\'ingresso sul posto si fa solo nel giorno della data.');
+        }
+
+        return $this->connection()->transaction(function () use ($s, $personId, $accountId, $userId, $today): array {
+            $b = $this->sessions->book($s->id, $personId, null, false, $userId);
+            $due = max(0, $b->fee_due_cents - ($this->sessions->paid([$b->id])[$b->id] ?? 0));
+            $receipt = $due > 0 ? $this->sessions->collect($b->id, $accountId, $today, null, null) : null;
+            $this->attendance->markOne($s->activity_id, $today, $personId, true, $userId);
+            $name = $this->sessions->participantLabel($b);
+
+            return ['person' => $name, 'activity' => $this->activities->find($s->activity_id)->name, 'paid' => $due, 'receipt' => $receipt];
+        });
     }
 
     private function reason(bool $booked, bool $sessionOpen, string $first, string $last, ?string $start, ?string $end, DateTimeImmutable $now): ?string

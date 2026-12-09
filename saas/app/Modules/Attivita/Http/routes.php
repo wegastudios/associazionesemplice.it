@@ -81,6 +81,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         ->group(function (): void {
             Route::post('/attivita/{activity}/incassi', [ActivitiesController::class, 'collect'])->whereUuid('activity')->name('activities.collect');
             Route::post('/attivita/prenotazioni/{booking}/incassa', [SessionsController::class, 'collect'])->whereUuid('booking')->name('bookings.collect');
+            Route::post('/attivita/ingresso/sul-posto', [EntryController::class, 'walkIn'])->name('activities.entry.walk-in');
             Route::post('/attivita/{activity}/a-favore/{credit}/restituisci', [ActivitiesController::class, 'refundCredit'])->whereUuid(['activity', 'credit'])->name('activities.credits.refund');
         });
     Route::middleware(['can:accounting.edit', 'can:accounting.expense'])
