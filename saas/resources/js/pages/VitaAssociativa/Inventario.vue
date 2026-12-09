@@ -32,6 +32,13 @@ const giveBack = (l) => {
     if (window.confirm(`Registrare il rientro di «${l.item_name}» da ${l.person_name}, oggi?`)) router.post(`${base}/prestiti/${l.id}/rientro`, { returned_on: props.today }, { preserveScroll: true });
 };
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
+
+// Foto del bene (solo in modifica): un'immagine JPG, PNG o WebP, fino a 5 MB.
+const photo = useForm({ image: null });
+const photoInput = ref(null);
+const editingItem = () => props.items.find((i) => i.id === editing.value) || null;
+const sendPhoto = () => photo.post(`${base}/inventario/${editing.value}/foto`, { forceFormData: true, preserveScroll: true, onSuccess: () => { photo.reset(); if (photoInput.value) photoInput.value.value = ''; } });
+const dropPhoto = () => router.post(`${base}/inventario/${editing.value}/foto/togli`, {}, { preserveScroll: true });
 </script>
 
 <template>
@@ -87,6 +94,17 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>
         </form>
+
+        <div v-if="canEdit && editing" class="card mb-6 flex flex-wrap items-end gap-3 p-4">
+            <img v-if="editingItem()?.has_image" :src="`${base}/inventario/${editing}/foto`" alt="Foto del bene" class="h-20 w-20 rounded object-cover" />
+            <div>
+                <label for="it-photo" class="mb-1 block text-sm font-semibold">Foto del bene</label>
+                <input id="it-photo" ref="photoInput" type="file" accept=".jpg,.jpeg,.png,.webp" class="field" @input="photo.image = $event.target.files[0]" />
+            </div>
+            <button type="button" class="btn btn-secondary" :disabled="!photo.image || photo.processing" @click="sendPhoto">Carica la foto</button>
+            <button v-if="editingItem()?.has_image" type="button" class="text-accent hover:underline" @click="dropPhoto">Togli la foto</button>
+            <p v-if="photo.errors.form" class="w-full text-sm text-danger" role="alert">{{ photo.errors.form }}</p>
+        </div>
 
         <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <input class="field" type="search" placeholder="Cerca per nome, codice, ubicazione" :value="filters.q" aria-label="Cerca" @change="filter('q', $event.target.value)" />

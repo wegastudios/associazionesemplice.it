@@ -19,12 +19,12 @@ use InvalidArgumentException;
  * Registro dei beni dell'associazione e dei prestiti a soci e volontari (dal plugin, Inventory). Non c'entra con le
  * risorse prenotabili (sale e attrezzature da prenotare). Le regole pure stanno in Rules\LoanRules.
  *
- * @phpstan-type ItemRow array{id: string, name: string, category: string, code: string, quantity: int, state: string, state_label: string, location: string, value: string, purchased_on: string, notes: string, out: int, available: int}
+ * @phpstan-type ItemRow array{id: string, name: string, category: string, code: string, quantity: int, state: string, state_label: string, location: string, value: string, purchased_on: string, notes: string, has_image: bool, out: int, available: int}
  * @phpstan-type LoanRow array{id: string, item_id: string, item_name: string, item_code: string, person_id: string, person_name: string, quantity: int, lent_on: string, due_on: string, returned_on: string, notes_out: string, notes_in: string, status: string, status_label: string, days_late: int}
  */
 final readonly class InventoryService
 {
-    public function __construct(private OrgContext $context, private DatabaseManager $db, private AuditLog $audit) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private AuditLog $audit, private ImageStore $images) {}
 
     // ---------- Beni ----------
 
@@ -101,7 +101,7 @@ final readonly class InventoryService
     /** @throws InvalidArgumentException */
     public function deleteItem(string $id): void
     {
-        $this->connection()->transaction(function () use ($id): void {
+        $item = $this->connection()->transaction(function () use ($id): InventoryItem {
             $this->lockItem($id);
             $item = $this->need($id);
             if ($this->outQuantity($id) > 0) {
@@ -109,7 +109,10 @@ final readonly class InventoryService
             }
             $item->update(['deleted_at' => now()]);
             $this->audit->record('item.deleted', 'app.inventory_items', $id);
+
+            return $item;
         });
+        $this->images->remove($item); // la foto non resta sul disco
     }
 
     public function find(string $id): ?InventoryItem
@@ -146,7 +149,7 @@ final readonly class InventoryService
         return array_values($items->map(static fn (InventoryItem $i): array => [
             'id' => $i->id, 'name' => $i->name, 'category' => $i->category, 'code' => (string) $i->code, 'quantity' => $i->quantity, 'state' => $i->state,
             'state_label' => LoanRules::itemStates()[$i->state] ?? $i->state, 'location' => $i->location,
-            'value' => $i->value_cents === null ? '' : Money::plain($i->value_cents), 'purchased_on' => $i->purchased_on?->format('Y-m-d') ?? '', 'notes' => $i->notes,
+            'value' => $i->value_cents === null ? '' : Money::plain($i->value_cents), 'purchased_on' => $i->purchased_on?->format('Y-m-d') ?? '', 'notes' => $i->notes, 'has_image' => $i->image_path !== null,
             'out' => $out[$i->id] ?? 0, 'available' => LoanRules::available($i->quantity, $out[$i->id] ?? 0),
         ])->all());
     }

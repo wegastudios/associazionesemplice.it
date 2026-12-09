@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\VitaAssociativa\Http\Controllers\AssembliesController;
 use App\Modules\VitaAssociativa\Http\Controllers\ConventionsController;
 use App\Modules\VitaAssociativa\Http\Controllers\DocumentsController;
+use App\Modules\VitaAssociativa\Http\Controllers\ImagesController;
 use App\Modules\VitaAssociativa\Http\Controllers\InventoryController;
 use App\Modules\VitaAssociativa\Http\Controllers\MinutesController;
 use App\Modules\VitaAssociativa\Http\Controllers\PollsController;
@@ -27,6 +28,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::get('/vita-associativa/documenti', [DocumentsController::class, 'index'])->name('life.documents');
         Route::get('/vita-associativa/documenti.csv', [DocumentsController::class, 'csv'])->name('life.documents.csv');
         Route::get('/vita-associativa/documenti/{document}/apri', [DocumentsController::class, 'open'])->whereUuid('document')->name('life.documents.open');
+        Route::get('/vita-associativa/inventario/{item}/foto', [ImagesController::class, 'openItem'])->whereUuid('item')->name('life.inventory.photo');
+        Route::get('/vita-associativa/convenzioni/{convention}/logo', [ImagesController::class, 'openConvention'])->whereUuid('convention')->name('life.conventions.logo');
     });
 
     Route::middleware('can:people.edit')->group(static function (): void {
@@ -65,5 +68,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::post('/vita-associativa/documenti', [DocumentsController::class, 'store'])->name('life.documents.store');
         Route::post('/vita-associativa/documenti/{document}', [DocumentsController::class, 'update'])->whereUuid('document')->name('life.documents.update');
         Route::post('/vita-associativa/documenti/{document}/togli', [DocumentsController::class, 'destroy'])->whereUuid('document')->name('life.documents.delete');
+
+        Route::post('/vita-associativa/inventario/{item}/foto', [ImagesController::class, 'setItem'])->whereUuid('item')->name('life.inventory.photo.set');
+        Route::post('/vita-associativa/inventario/{item}/foto/togli', [ImagesController::class, 'removeItem'])->whereUuid('item')->name('life.inventory.photo.remove');
+        Route::post('/vita-associativa/convenzioni/{convention}/logo', [ImagesController::class, 'setConvention'])->whereUuid('convention')->name('life.conventions.logo.set');
+        Route::post('/vita-associativa/convenzioni/{convention}/logo/togli', [ImagesController::class, 'removeConvention'])->whereUuid('convention')->name('life.conventions.logo.remove');
     });
 });
