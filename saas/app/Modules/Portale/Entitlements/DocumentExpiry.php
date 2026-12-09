@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\RetainedDocument;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Portale\Notifications\DocumentExpiryNotice;
+use App\Modules\Portale\PortalConfig;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
@@ -102,8 +103,17 @@ final readonly class DocumentExpiry
      * @param  list<array{starts: CarbonImmutable, ends: CarbonImmutable, closed: ?CarbonImmutable}>  $years
      * @return array{0: CarbonImmutable, 1: bool} scadenza e «l'anno non è chiuso»
      */
-    public static function expiry(RetainedDocument $doc, array $years, bool $archive, bool $archiveStopped): array
+    public static function expiry(RetainedDocument $doc, array $years, bool $archive, bool $archiveStopped, ?CarbonImmutable $archiveEnds = null): array
     {
+        if ($archive && $archiveEnds !== null) {
+            // Archivio pagato ma già disdetto: fino al giorno dopo la fine del periodo pagato vale l'Archivio, poi la regola
+            // della disdetta (caricamento + 12 mesi). Così gli avvisi 60/30/7 partono prima della fine, non dopo.
+            [$kept] = self::expiry($doc, $years, true, false);
+            [$after] = self::expiry($doc, $years, false, true);
+            $from = $archiveEnds->startOfDay()->addDay();
+
+            return [$kept->lt($from) ? $kept : ($after->gt($from) ? $after : $from), false];
+        }
         $year = null;
         $day = $doc->date->startOfDay();
         foreach ($years as $y) {
@@ -143,7 +153,8 @@ final readonly class DocumentExpiry
         $stopped = ! $archive && is_string($v['archive_seen_on'] ?? null);
 
         /** @var list<Item> $items */
-        $items = $this->context->run($orgId, fn (): array => $this->collect($sources, $archive, $stopped));
+        $ends = $archive ? $this->archiveEnds($orgId) : null;
+        $items = $this->context->run($orgId, fn (): array => $this->collect($sources, $archive, $stopped, $ends));
         $expired = array_filter($items, static fn (array $i): bool => $i['expires']->lte($today));
         $soon = array_filter($items, static fn (array $i): bool => $i['expires']->gt($today) && $i['expires']->lte($today->addDays(self::FIRST_NOTICE_DAYS)));
         $out['orgs']++;
@@ -248,18 +259,72 @@ final readonly class DocumentExpiry
      * @param  list<DocumentRetention>  $sources
      * @return list<Item>
      */
-    private function collect(array $sources, bool $archive, bool $stopped): array
+    private function collect(array $sources, bool $archive, bool $stopped, ?CarbonImmutable $ends): array
     {
         $years = $this->app->bound(FiscalYearCalendar::class) ? $this->app->make(FiscalYearCalendar::class)->years() : [];
         $items = [];
         foreach ($sources as $index => $source) {
             foreach ($source->documents() as $doc) {
-                [$expires, $unclosed] = self::expiry($doc, $years, $archive, $stopped);
+                [$expires, $unclosed] = self::expiry($doc, $years, $archive, $stopped, $ends);
                 $items[] = ['source' => $index, 'doc' => $doc, 'expires' => $expires, 'unclosed' => $unclosed];
             }
         }
 
         return $items;
+    }
+
+    /**
+     * Ultimo giorno coperto dall'Archivio quando è già disdetto, o null se si rinnova. Dai diritti firmati dal portale:
+     *  - abbonamento disdetto (cancelled) → `until`; pagamento in ritardo (past_due) → `until` più la tolleranza;
+     *  - contratto v3 con tutte le righe dell'Archivio tolte dal cliente → l'ultimo `retired_on`.
+     * Il più vicino dei due. Una riga che si rinnova (senza `retired_on`) non dà una fine: i suoi `ends_on` si spostano
+     * a ogni rinnovo e non devono far partire avvisi.
+     */
+    public function archiveEnds(string $orgId): ?CarbonImmutable
+    {
+        $raw = $this->central()->table('core.org_entitlements')->where('org_id', $orgId)->value('claims');
+        $claims = is_string($raw) ? json_decode($raw, true) : null;
+        if (! is_array($claims)) {
+            return null;
+        }
+        $grace = $this->app->make(PortalConfig::class)->graceDays();
+        $ends = [];
+        $status = $claims['status'] ?? null;
+        $until = is_string($claims['until'] ?? null) ? CarbonImmutable::parse($claims['until'])->startOfDay() : null;
+        if ($until !== null && $status === 'cancelled') {
+            $ends[] = $until;
+        } elseif ($until !== null && $status === 'past_due') {
+            $ends[] = $until->addDays(max(0, $grace));
+        }
+        $subscription = is_array($claims['subscription'] ?? null) ? $claims['subscription'] : [];
+        if (($subscription['v'] ?? null) === 3 && is_array($subscription['lines'] ?? null)) {
+            $codes = [Package::DocumentsArchive->value, Package::EInvoiceArchive->value];
+            $retired = [];
+            $open = false;
+            foreach ($subscription['lines'] as $line) {
+                if (! is_array($line) || ($line['kind'] ?? null) !== 'addon' || ! in_array($line['code'] ?? null, $codes, true)) {
+                    continue;
+                }
+                if (is_string($line['retired_on'] ?? null)) {
+                    $retired[] = CarbonImmutable::parse($line['retired_on'])->startOfDay();
+                } else {
+                    $open = true;
+                }
+            }
+            if (! $open && $retired !== []) {
+                $last = $retired[0];
+                foreach ($retired as $day) {
+                    $last = $day->gt($last) ? $day : $last;
+                }
+                $ends[] = $last;
+            }
+        }
+        $first = null;
+        foreach ($ends as $day) {
+            $first = $first === null || $day->lt($first) ? $day : $first;
+        }
+
+        return $first;
     }
 
     /** @param  list<Item>  $batch */
