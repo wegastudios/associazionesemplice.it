@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\VitaAssociativa\Providers;
 
 use App\Modules\Core\Contracts\DataExport;
+use App\Modules\Core\Contracts\DocumentRetention;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeletionCheck;
 use App\Modules\VitaAssociativa\Console\SendLifeNoticesCommand;
 use App\Modules\VitaAssociativa\Contracts\MemberLife;
 use App\Modules\VitaAssociativa\Export\VitaAssociativaDataExport;
 use App\Modules\VitaAssociativa\Menu\VitaAssociativaMenu;
+use App\Modules\VitaAssociativa\Retention\DocumentsRetention;
 use App\Modules\VitaAssociativa\Services\InventoryDeletionBlocks;
 use App\Modules\VitaAssociativa\Services\MemberLifeService;
 use Illuminate\Console\Scheduling\Schedule;
@@ -28,6 +30,7 @@ final class VitaAssociativaServiceProvider extends ServiceProvider
         $this->app->tag([VitaAssociativaDataExport::class], DataExport::TAG);
         $this->app->tag([InventoryDeletionBlocks::class], PersonDeletionCheck::TAG);
         $this->app->bind(MemberLife::class, MemberLifeService::class);
+        $this->app->tag([DocumentsRetention::class], DocumentRetention::TAG);
     }
 
     public function boot(): void
