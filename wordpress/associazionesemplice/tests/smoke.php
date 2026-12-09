@@ -1585,6 +1585,10 @@ asem_ok( 'odv' === \AssociazioneSemplice\EntityRules::suggested_form( Settings::
 ob_start();
 Admin\EntityPage::render();
 $de_page2 = (string) ob_get_clean();
+if ( 1 !== preg_match( '/<option value="odv" selected/', $de_page2 ) || false === strpos( $de_page2, 'Proposta in base alla sezione del RUNTS' ) ) { // diagnosi in CI: cosa esce davvero
+	$de_at = strpos( $de_page2, 'asem-entity-form' );
+	echo 'DIAG entity_form=' . esc_html( (string) Settings::get( 'entity_form' ) ) . ' len=' . strlen( $de_page2 ) . ' at=' . var_export( $de_at, true ) . ' :: ' . esc_html( substr( $de_page2, false === $de_at ? 0 : $de_at, 1500 ) ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- uscita delle prove
+}
 asem_ok( 1 === preg_match( '/<option value="odv" selected/', $de_page2 ) && false !== strpos( $de_page2, 'Proposta in base alla sezione del RUNTS già indicata' ) && '' === Settings::get( 'entity_form' ), 'sito esistente: la forma proposta è preselezionata nel modulo ma non salvata' );
 // banda unica con l'elenco (ordine e nomi), senza il presidente
 $people->set_board_role( $ct_pres, null );
