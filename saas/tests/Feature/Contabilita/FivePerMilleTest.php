@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Fiscal\FivePerMilleAddOnData;
 use App\Modules\Contabilita\Fiscal\FivePerMilleService;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Org\OrgFiscalRules;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -98,4 +100,24 @@ it('le pagine: spente rispondono 404; accese mostrano il registro e salvano', fu
         ->where('rows.0.amount', '1.200,00 €')->where('rows.0.status', 'reported')->where('rows.0.must_send', false)
         ->where('rows.0.published_on', '11/06/2026')->where('text', 'Firma per Circolo Cinque'));
     $this->actingAs($op)->delete("/gestionale/cinque-per-mille/{$id}")->assertRedirect()->assertSessionHas('error');
+});
+
+it('regole fiscali: la pubblicazione la decide il commercialista, soglia e scadenze dal giorno dell\'accredito', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $s = app(FivePerMilleService::class);
+        $small = $s->add(2024, '1.500,00', 40, '2026-05-02');
+        $s->report($small, '2026-06-10', 'Spese della sede.');
+        expect(array_column($s->alerts(), 'todo'))->toBe(['pubblicazione'])
+            ->and($s->terms($s->get($small) ?? []))->toMatchArray(['due' => '2027-05-02', 'must_send' => false, 'must_publish' => true]);
+
+        config(['saas.fiscal_rules.enabled' => true]);
+        $rules = app(OrgFiscalRules::class);
+        $rules->set(ContabilitaFiscalRules::FPM_PUBLISH, false, '2026-01-01');
+        $rules->set(ContabilitaFiscalRules::FPM_SEND_THRESHOLD, 100_000, '2026-01-01');
+        $rules->set(ContabilitaFiscalRules::FPM_REPORT_MONTHS, 6, '2026-06-01');
+        $row = $s->get($small) ?? [];
+        // Accreditato il 2/5: i 6 mesi valgono dal 1/6, quindi per questo contributo restano 12.
+        expect($s->terms($row))->toMatchArray(['due' => '2027-05-02', 'send_by' => '2027-06-01', 'must_send' => true, 'must_publish' => false])
+            ->and(array_column($s->alerts(), 'todo'))->toBe(['trasmissione']);
+    });
 });

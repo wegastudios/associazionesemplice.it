@@ -10,6 +10,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Rules\FivePerMilleRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use DateTimeImmutable;
@@ -44,7 +45,30 @@ final readonly class FivePerMilleService
         private Auth $auth,
         private OrgSettings $settings,
         private AddOns $features,
+        private FiscalRules $rules,
     ) {}
+
+    /**
+     * Le scadenze e gli obblighi di un contributo, con le regole fiscali in vigore il giorno dell'accredito.
+     *
+     * @param  Contribution  $r
+     * @return array{due: string, send_by: string, publish_by: string, must_send: bool, must_publish: bool, status_months: int}
+     */
+    public function terms(array $r): array
+    {
+        $on = $r['received_on'];
+        $months = $this->rules->int(ContabilitaFiscalRules::FPM_REPORT_MONTHS, $on);
+        $send = $this->rules->int(ContabilitaFiscalRules::FPM_SEND_DAYS, $on);
+
+        return [
+            'due' => FivePerMilleRules::dueDate($on, $months),
+            'send_by' => FivePerMilleRules::sendDate($on, $months, $send),
+            'publish_by' => FivePerMilleRules::publishDate($on, $months, $send, $this->rules->int(ContabilitaFiscalRules::FPM_PUBLISH_DAYS, $on)),
+            'must_send' => FivePerMilleRules::mustSend($r['amount_cents'], $this->rules->int(ContabilitaFiscalRules::FPM_SEND_THRESHOLD, $on)),
+            'must_publish' => $this->rules->bool(ContabilitaFiscalRules::FPM_PUBLISH, $on),
+            'status_months' => $months,
+        ];
+    }
 
     public function enabled(): bool
     {
@@ -156,15 +180,16 @@ final readonly class FivePerMilleService
         $today ??= $this->today();
         $out = [];
         foreach ($this->all() as $r) {
-            $status = FivePerMilleRules::status($r, $today);
+            $t = $this->terms($r);
+            $status = FivePerMilleRules::status($r, $today, $t['status_months']);
             if ($status === FivePerMilleRules::OVERDUE || $status === FivePerMilleRules::DUE_SOON) {
-                $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => FivePerMilleRules::dueDate($r['received_on']), 'todo' => 'rendiconto'];
+                $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => $t['due'], 'todo' => 'rendiconto'];
             } elseif ($status === FivePerMilleRules::REPORTED) {
-                if (FivePerMilleRules::mustSend($r['amount_cents']) && $r['sent_on'] === null) {
-                    $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => FivePerMilleRules::sendDate($r['received_on']), 'todo' => 'trasmissione'];
+                if ($t['must_send'] && $r['sent_on'] === null) {
+                    $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => $t['send_by'], 'todo' => 'trasmissione'];
                 }
-                if ($r['published_on'] === null) {
-                    $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => FivePerMilleRules::publishDate($r['received_on']), 'todo' => 'pubblicazione'];
+                if ($t['must_publish'] && $r['published_on'] === null) {
+                    $out[] = ['tax_year' => $r['tax_year'], 'status' => $status, 'due' => $t['publish_by'], 'todo' => 'pubblicazione'];
                 }
             }
         }

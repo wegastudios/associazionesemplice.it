@@ -24,7 +24,8 @@ final readonly class FivePerMilleHome implements HomeWidget
         foreach ($this->fpm->alerts() as $a) {
             $due = date('d/m/Y', (int) strtotime($a['due']));
             $title = match ($a['todo']) {
-                'trasmissione' => '5 per mille '.$a['tax_year'].': trasmetti il rendiconto entro il '.$due.'.',
+                // Titolare 9/12/2026: nell'avviso il dove, la piattaforma del Ministero.
+                'trasmissione' => '5 per mille '.$a['tax_year'].': trasmetti il rendiconto dalla piattaforma servizi.lavoro.gov.it entro il '.$due.'.',
                 'pubblicazione' => '5 per mille '.$a['tax_year'].': pubblica il rendiconto sul sito entro il '.$due.'.',
                 default => '5 per mille '.$a['tax_year'].': '.($a['status'] === FivePerMilleRules::OVERDUE ? 'rendiconto scaduto il ' : 'rendiconto da fare entro il ').$due.'.',
             };
