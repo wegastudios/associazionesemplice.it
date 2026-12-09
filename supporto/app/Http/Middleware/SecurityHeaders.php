@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Seo;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,6 +30,10 @@ class SecurityHeaders
         $response->headers->set('Content-Security-Policy', $csp);
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+        // Si indicizzano solo home, argomenti e guide pubbliche; ticket, accesso, ricerca, amministrazione ed errori mai.
+        if (! $request->is('sitemap.xml') && ($response->getStatusCode() !== 200 || Seo::canonical($request) === null)) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
         $response->headers->remove('X-Powered-By');
         header_remove('X-Powered-By');
