@@ -8,7 +8,6 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\BookingTickets;
 use App\Modules\Core\Contracts\OrgContext;
 use DateTimeImmutable;
-use DateTimeZone;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 
@@ -41,7 +40,7 @@ final readonly class EntryService
         if ($r === null) {
             throw new ActivityError('Codice non valido.');
         }
-        $now ??= new DateTimeImmutable('now', new DateTimeZone('Europe/Rome'));
+        $now ??= now('Europe/Rome')->toDateTimeImmutable();
         $first = substr(self::str($r->session_date), 0, 10);
         $last = is_string($r->end_date ?? null) ? substr($r->end_date, 0, 10) : $first;
         $start = is_string($r->start_time ?? null) ? $r->start_time : null;
@@ -70,7 +69,7 @@ final readonly class EntryService
         if (! $t['valid']) {
             throw new ActivityError((string) $t['reason']);
         }
-        $today = ($now ?? new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->format('Y-m-d');
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
         if ($undo === false && $t['entered']) {
             throw new ActivityError('L\'ingresso è già stato registrato.');
         }
@@ -86,7 +85,7 @@ final readonly class EntryService
      */
     public function todaySessions(?DateTimeImmutable $now = null): array
     {
-        $today = ($now ?? new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->format('Y-m-d');
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
         $rows = $this->connection()->table('app.activity_sessions as s')->join('app.activities as a', 'a.id', '=', 's.activity_id')
             ->where('a.kind', 'recurring')->whereNull('a.archived_at')->whereNull('s.cancelled_at')
             ->where('s.session_date', '<=', $today)->whereRaw('coalesce(s.end_date, s.session_date) >= ?', [$today])
@@ -113,7 +112,7 @@ final readonly class EntryService
      */
     public function walkIn(string $sessionId, string $personId, string $accountId, ?string $userId, ?DateTimeImmutable $now = null): array
     {
-        $today = ($now ?? new DateTimeImmutable('now', new DateTimeZone('Europe/Rome')))->format('Y-m-d');
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
         $s = $this->sessions->session($sessionId);
         $first = $s->session_date->format('Y-m-d');
         $last = ($s->end_date ?? $s->session_date)->format('Y-m-d');
