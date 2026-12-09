@@ -86,6 +86,8 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
             ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.suspend');
         Route::post('moderazione-siti/{org}/{site}/riattiva', [AdminSiteModerationController::class, 'resume'])->whereUuid(['org', 'site'])
             ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.resume');
+        Route::post('moderazione-siti/segnalazioni/{report}/gestita', [AdminSiteModerationController::class, 'handleReport'])->whereUuid('report')
+            ->middleware(['platform.staff:write', 'throttle:20,1'])->name('platform.sites.report.handled');
         Route::get('impostazioni', [AdminSettingsController::class, 'show'])->name('platform.settings');
         Route::post('impostazioni', [AdminSettingsController::class, 'save'])->middleware('platform.staff:write')->name('platform.settings.save');
         // Copia esterna dei dump su SFTP (4/12/2026): destinazione, prova di collegamento, attivazione.

@@ -13,7 +13,7 @@
     <div class="card scroll">
         <h2>Contenuti segnalati</h2>
         <table>
-            <thead><tr><th>Segnalato il</th><th>Associazione</th><th>Contenuto</th><th>Nota</th></tr></thead>
+            <thead><tr><th>Segnalato il</th><th>Associazione</th><th>Contenuto</th><th>Nota</th>@if ($canWrite)<th>Azione</th>@endif</tr></thead>
             <tbody>
             @php $names = array_column($sites, 'org_name', 'org_id'); @endphp
             @forelse ($reports as $r)
@@ -22,9 +22,19 @@
                     <td>{{ $names[$r['org_id']] ?? '—' }}</td>
                     <td><a href="{{ $r['url'] }}" rel="noopener noreferrer" target="_blank">{{ $r['title'] !== '' ? $r['title'] : $r['url'] }}</a></td>
                     <td>{{ $r['note'] }}</td>
+                    @if ($canWrite)
+                        <td>
+                            <form method="post" action="{{ route('platform.sites.report.handled', ['report' => $r['id']]) }}">
+                                @csrf
+                                <label for="handled-{{ $r['id'] }}">Come l'hai gestita</label>
+                                <input id="handled-{{ $r['id'] }}" name="reason" maxlength="500" required>
+                                <button type="submit">Segna gestita</button>
+                            </form>
+                        </td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="4" class="muted">Nessun contenuto segnalato.</td></tr>
+                <tr><td colspan="{{ $canWrite ? 5 : 4 }}" class="muted">Nessun contenuto segnalato.</td></tr>
             @endforelse
             </tbody>
         </table>

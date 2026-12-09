@@ -39,6 +39,13 @@ interface SiteModeration
      */
     public function resume(string $orgId, ?string $siteId): void;
 
+    /**
+     * Segna una segnalazione come gestita: sparisce dall'elenco delle aperte. Il motivo e chi l'ha gestita stanno nel registro dello staff.
+     *
+     * @throws ModerationError
+     */
+    public function markHandled(string $reportId): void;
+
     /** Il sito è sospeso (anche perché lo sono tutti i siti dell'associazione); senza $siteId: almeno uno lo è. */
     public function isSuspended(string $orgId, ?string $siteId = null): bool;
 }

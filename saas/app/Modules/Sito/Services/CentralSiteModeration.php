@@ -92,6 +92,16 @@ final readonly class CentralSiteModeration implements SiteModeration
         }
     }
 
+    public function markHandled(string $reportId): void
+    {
+        if (! Str::isUuid($reportId)) {
+            throw new ModerationError('Segnalazione non trovata.');
+        }
+        if ($this->db()->table('core.site_reports')->where('id', $reportId)->whereNull('handled_at')->update(['handled_at' => now()]) === 0) {
+            throw new ModerationError('Questa segnalazione non esiste o è già gestita.');
+        }
+    }
+
     public function isSuspended(string $orgId, ?string $siteId = null): bool
     {
         $q = $this->db()->table('core.site_suspensions')->where('org_id', $orgId)->whereNull('resumed_at');
