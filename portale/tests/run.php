@@ -377,7 +377,7 @@ $billing->completePayment( $pd['id'], 'pi_promo' );
 check( 'codice all\'acquisto: a pagamento riuscito l\'uso si conta una volta sola', 1 === (int) Portale\Plugin\Promos::get( $db, 'CHECKOUT20' )['used'] );
 
 // Messaggi chiari quando un codice non vale (si mostrano sul modulo d'acquisto).
-$mm = function ( $code ) use ( $db, $pcodes ) { return Portale\Plugin\Promos::reasonMessage( $db, Portale\Plugin\Promos::check( $db, new Portale\Plugin\ConfigCatalog(), $code, 'full', 'year' ) ); };
+$mm = function ( $code ) use ( $db, $pcodes ) { return Portale\Plugin\Promos::reasonMessage( $db, Portale\Plugin\Promos::check( $db, new Portale\Plugin\ConfigCatalog(), $code, PortaleSite::slug( 'full' ), 'year' ) ); };
 Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'SCADUTO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2020-01-01', 'ends_on' => '2020-02-03' ), $pcodes ) );
 Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'FUTURO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2099-05-01', 'ends_on' => '2099-06-30' ), $pcodes ) );
 Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'UNAVOLTA', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31', 'max_uses' => 1 ), $pcodes ) );
