@@ -81,3 +81,12 @@ it('controlla i dati di un contratto', function (): void {
         ->and(refusedWork(fn () => W::cleanContract(['starts_on' => ''] + $ok)))->toContain('data di inizio')
         ->and(refusedWork(fn () => W::cleanContract(['ends_on' => '2026-08-01'] + $ok)))->toContain('data di fine');
 });
+
+it('le soglie e la ritenuta si possono cambiare, e i valori di partenza restano quelli di legge', function (): void {
+    // Soglie 2.000 e 4.000 euro, ritenuta 10%: 3.000 già percepiti + 2.000 nuovi → 1.000 oltre i 4.000.
+    expect(W::split(300_000, 200_000, 200_000, 400_000, 1000))->toBe(['taxable' => 100_000, 'exemptTax' => 100_000, 'contributionBase' => 200_000, 'withholding' => 10_000, 'net' => 190_000])
+        ->and(W::band(300_000, 200_000, 400_000))->toBe(W::BAND_CONTRIBUTIONS)->and(W::band(450_000, 200_000, 400_000))->toBe(W::BAND_TAXABLE)
+        ->and(W::nextThreshold(300_000, 200_000, 400_000))->toBe(['limit' => 400_000, 'left' => 100_000])
+        ->and(W::communicationDue('2026-01-15', 10))->toBe('2026-02-10')->and(W::communicationDue('2026-01-15'))->toBe('2026-02-28')
+        ->and(W::split(1_400_000, 300_000, W::CONTRIBUTION_FREE_CENTS, W::TAX_FREE_CENTS, 2000))->toBe(W::split(1_400_000, 300_000));
+});
