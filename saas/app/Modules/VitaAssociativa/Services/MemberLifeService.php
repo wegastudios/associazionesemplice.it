@@ -10,7 +10,6 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\VitaAssociativa\Contracts\MemberLife;
 use App\Modules\VitaAssociativa\Models\Assembly;
-use App\Modules\VitaAssociativa\Models\Convention;
 use App\Modules\VitaAssociativa\Models\Poll;
 use App\Modules\VitaAssociativa\Rules\AssemblyRules;
 use App\Modules\VitaAssociativa\Rules\ConventionRules;
