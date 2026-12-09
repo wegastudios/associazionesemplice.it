@@ -81,9 +81,13 @@ servizio gratuito dell'Agenzia delle Entrate, a cui aderisce l'associazione; noi
 l'indice e la pagina in sola lettura `/gestionale/fatture-archivio` (emesse e ricevute con scarico degli XML, anche con la Fattura spenta).
 
 **Dati a pacchetto tolto** (`Services\EInvoiceAddOnData`, decisione di Luca 4/12/2026: gli adempimenti legali sono dell'associazione):
-dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI. Dal 9/12/2026 (Luca: «se non rinnovato, si
-cancella dopo 12 mesi») vale lo stesso per l'Archivio: finché è rinnovato le fatture restano, se non è rinnovato si cancellano dopo 12
-mesi dal ritiro, senza più il limite dei 10 anni (lo applica il Gestionale in `EInvoiceAddOnData`); una fattura richiamata da una nota
+oggi, nel codice, dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI (con l'Archivio rinnovato
+restano le fatture). **Regola più larga di Luca, 9/12/2026** (vale per tutti i documenti del gestionale, non solo le fatture): senza
+l'Archivio attivo e pagato i documenti si scaricano per 12 mesi dalla chiusura dell'anno fiscale a cui appartengono, poi si cancellano;
+alla disdetta dell'Archivio, per i documenti senza data di chiusura, i 12 mesi partono dall'emissione/caricamento, quindi i più vecchi di
+12 mesi si cancellano al primo controllo programmato (non 12 mesi dopo la disdetta), e va spiegato molto chiaramente. L'orologio per
+documento (anno fiscale chiuso o emissione) lo adegua il piano generale del Gestionale, che per ora tiene spento `SAAS_ADDON_PURGE`: qui
+è scritta la regola, non ancora applicata dal motore (oggi per pacchetto e dal ritiro). Una fattura richiamata da una nota
 di credito che resta non si cancella. La conservazione degli obblighi di legge è dell'associazione: lo diciamo chiaro. Nessun pulsante
 di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
 parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.

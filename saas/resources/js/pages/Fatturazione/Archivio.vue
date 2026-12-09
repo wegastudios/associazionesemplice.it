@@ -12,7 +12,7 @@ const euro = (v) => (v === null || v === undefined ? '—' : `${String(v).replac
     <AppLayout>
         <div class="mb-6">
             <h1 class="text-2xl font-bold">Archivio di legge</h1>
-            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché rinnovi l’add-on «Archivio di legge», anche se non usi più la fattura elettronica. Se non lo rinnovi si cancellano dopo 12 mesi (ti avvisiamo più volte): la conservazione è a carico dell’associazione, quindi scarica prima l’esportazione completa.</p>
+            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché l’add-on «Archivio di legge» è attivo e pagato, anche se non usi più la fattura elettronica. Se lo disdici, le fatture già più vecchie di 12 mesi si cancellano al primo controllo programmato; le altre 12 mesi dopo la chiusura dell’anno fiscale. La conservazione è a carico dell’associazione: scarica prima l’esportazione completa.</p>
         </div>
 
         <div class="card mb-6 p-4 text-sm">

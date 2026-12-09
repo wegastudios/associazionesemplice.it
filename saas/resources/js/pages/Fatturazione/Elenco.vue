@@ -46,9 +46,9 @@ const euro = (v) => `${String(v).replace('.', ',')} €`;
         </p>
 
         <p v-if="!hasArchive" class="card mb-4 p-3 text-sm">
-            <strong>Conservazione delle fatture:</strong> la legge chiede di conservarle per anni ed è a carico dell’associazione. Se togli la fattura elettronica i dati
-            si cancellano dopo 12 mesi: scarica prima <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>
-            (file XML, elenchi, ricevute dello SDI). Con l’add-on «Archivio di legge» restano finché lo rinnovi; se non lo rinnovi si cancellano dopo 12 mesi, come gli altri dati.
+            <strong>Conservazione delle fatture:</strong> la legge chiede di conservarle per anni ed è a carico dell’associazione. Senza l’add-on «Archivio di legge» attivo e pagato
+            le fatture si possono scaricare per 12 mesi dalla chiusura dell’anno fiscale a cui appartengono, poi si cancellano. Scarica per tempo <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>
+            (file XML, elenchi, ricevute dello SDI). Se disdici l’Archivio, quelle già più vecchie di 12 mesi si cancellano al primo controllo programmato, non dopo un anno dalla disdetta.
         </p>
 
         <div class="card overflow-x-auto">
