@@ -57,7 +57,7 @@ final class FiscalCheckCommand extends Command
 
         $this->line("RIEPILOGO: enti controllati {$sum['orgs']}; anni aperti {$sum['years']}; raccordo che non torna {$sum['mismatch']}; errori {$sum['errors']}");
         $this->line("RIEPILOGO: fondi sotto zero {$sum['below']}; fondi chiusi con saldo diverso da zero {$sum['closed']}");
-        $this->line("RIEPILOGO: registro".($since === null ? '' : " dal {$since}").": fund.reopen {$sum['reopen']}, person.suspended_auto {$sum['suspended']}");
+        $this->line('RIEPILOGO: registro'.($since === null ? '' : " dal {$since}").": fund.reopen {$sum['reopen']}, person.suspended_auto {$sum['suspended']}");
 
         return $sum['errors'] === 0 && $sum['mismatch'] === 0 ? self::SUCCESS : self::FAILURE;
     }
@@ -80,7 +80,7 @@ final class FiscalCheckCommand extends Command
             if ($views->enabled()) {
                 $r = $views->reconciliation($year);
                 $lines = array_sum(array_column($r['lines'], 'cents'));
-                $ok = $r['cash'] + $lines === $r['accrual'] && $r['accrual'] === $shown;
+                $ok = $r['accrual'] === $r['cash'] + $lines && $r['accrual'] === $shown;
                 $line .= "; cassa {$r['cash']}; raccordo {$lines}; competenza {$r['accrual']}".($ok ? '' : ' NON TORNA');
                 $out['mismatch'] += $ok ? 0 : 1;
             }
