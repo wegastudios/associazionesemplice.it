@@ -112,13 +112,24 @@ final class Promos {
 			$plans = (array) json_decode( (string) $p['plans'], true );
 			if ( $plans && ! in_array( $plan, $plans, true ) ) {
 				$out['reason'] = 'plan_not_covered';
-			} elseif ( empty( $p['stackable'] ) && null !== \Portale\Settings::listCents( \Portale\Site::code( $plan ), $period, $now ) ) {
-				// Codice non cumulabile e promozione in vetrina in corso per questo piano: non vale finché dura la promozione.
-				$out['reason'] = 'not_combinable';
 			} else {
-				$cents                 = (int) $pr['cents'];
-				$disc                  = 'percent' === $p['kind'] ? (int) round( $cents * (int) $p['value'] / 100 ) : (int) $p['value'];
-				$disc                  = max( 0, min( $cents, $disc ) );
+				$cents = (int) $pr['cents'];
+				$list  = empty( $p['stackable'] ) ? \Portale\Settings::listCents( \Portale\Site::code( $plan ), $period, $now ) : null;
+				$calc  = function ( int $base ) use ( $p ): int {
+					$d = 'percent' === $p['kind'] ? (int) round( $base * (int) $p['value'] / 100 ) : (int) $p['value'];
+					return max( 0, min( $base, $d ) );
+				};
+				$disc = $calc( $cents );
+				if ( null !== $list ) {
+					// Codice non cumulabile con una promozione in vetrina in corso: vince lo sconto maggiore. Lo sconto del codice si calcola
+					// sul prezzo di listino; se non batte quello della promozione (listino - prezzo in vigore) il codice non si usa e non si consuma.
+					$codeFinal = $list - $calc( $list );
+					if ( $codeFinal >= $cents ) {
+						$out['reason'] = 'promo_better';
+						return $out;
+					}
+					$disc = $cents - $codeFinal;
+				}
 				$out['valid']          = true;
 				$out['discount_cents'] = $disc;
 				$out['final_cents']    = $cents - $disc;

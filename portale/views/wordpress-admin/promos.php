@@ -23,7 +23,7 @@ $val  = 'amount' === $e0['kind'] ? number_format( $e0['value'] / 100, 2, ',', ''
 		<?php foreach ( $plans as $p ) : ?><label class="check"><input type="checkbox" name="plans[]" value="<?php echo e( $p['code'] ); ?>"<?php echo in_array( $p['code'], $sel, true ) ? ' checked' : ''; ?>> <?php echo e( $p['name'] ); ?></label> <?php endforeach; ?>
 		</fieldset>
 		<label class="check" style="display:block;margin-top:10px"><input type="checkbox" name="stackable" value="1"<?php echo ! empty( $e0['stackable'] ) ? ' checked' : ''; ?>> Si somma alla promozione in vetrina</label>
-		<p class="muted small" style="margin:2px 0 0">Spuntata: durante una promozione in vetrina (prezzo di listino barrato) lo sconto del codice si applica sul prezzo già scontato. Non spuntata: finché dura la promozione il codice non vale e il cliente lo vede scritto; torna valido a promozione finita.</p>
+		<p class="muted small" style="margin:2px 0 0">Spuntata: durante una promozione in vetrina (prezzo di listino barrato) lo sconto del codice si applica sul prezzo già scontato. Non spuntata: durante la promozione vale lo sconto maggiore tra codice (calcolato sul prezzo di listino) e promozione, mai la somma; se la promozione è più conveniente il codice viene rifiutato con un avviso e non si consuma.</p>
 		<div class="row-actions"><button class="btn" type="submit">Salva codice</button></div>
 	</form>
 	<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Codice</th><th>Sconto</th><th>Piani</th><th>Periodo</th><th>Usi</th><th>Stato</th><th></th></tr></thead><tbody>

@@ -1976,17 +1976,23 @@ Portale\Plugin\Promos::redeem( $rdb2, 'BLACK-FRIDAY', 'ord-2', $rnow );
 check( 'promo: limite d\'uso raggiunto = esaurita, il terzo ordine rifiutato e non registrato', 'exhausted' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'BLACK-FRIDAY', $rplan, 'year', $rnow )['reason'] && null !== throwsUser( function () use ( $rdb2, $rnow ) { Portale\Plugin\Promos::redeem( $rdb2, 'BLACK-FRIDAY', 'ord-3', $rnow ); } ) && 2 === (int) Portale\Plugin\Promos::get( $rdb2, 'BLACK-FRIDAY' )['used'] && null === $rdb2->one( "SELECT 1 AS x FROM plugin_promo_uses WHERE order_ref = 'ord-3'" ) );
 Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'EURO5', 'kind' => 'amount', 'value' => 500, 'ends_on' => '2026-12-31' ), $rcodes ) );
 $reuro = Portale\Plugin\Promos::check( $rdb2, $rcat, 'EURO5', $rplan, 'year', $rnow );
-// Codici non cumulabili: durante la promozione in vetrina non valgono; finita la promozione sì. Quelli cumulabili si sommano sempre.
+// Promozione in vetrina e codici: la casella «si somma» decide se il codice vale sopra la promozione.
 $sOldPromo = Portale\Config::get( 'promo', array() );
 $sOldList  = Portale\Config::get( 'plans.full.prices.year.list_cents', 0 );
 Portale\Config::set( 'promo', array( 'label' => 'Prova', 'start' => '2026-11-01', 'end' => '2026-11-30' ) );
 Portale\Config::set( 'plans.full.prices.year.list_cents', $rbase + 5000 );
-Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'NOSOMMA', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31' ), $rcodes ) );
-Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'SOMMA', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31', 'stackable' => '1' ), $rcodes ) );
-check( 'promo: un codice nuovo è non cumulabile di partenza, con la casella è cumulabile', 0 === (int) Portale\Plugin\Promos::get( $rdb2, 'NOSOMMA' )['stackable'] && 1 === (int) Portale\Plugin\Promos::get( $rdb2, 'SOMMA' )['stackable'] );
-check( 'promo: codice non cumulabile rifiutato durante la promozione in vetrina', $rbase > 0 ? 'not_combinable' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'NOSOMMA', $rplan, 'year', $rnow )['reason'] : true );
-check( 'promo: codice cumulabile valido anche durante la promozione in vetrina', $rbase > 0 ? Portale\Plugin\Promos::check( $rdb2, $rcat, 'SOMMA', $rplan, 'year', $rnow )['valid'] : true );
-check( 'promo: finita la promozione in vetrina il codice non cumulabile vale', $rbase > 0 ? Portale\Plugin\Promos::check( $rdb2, $rcat, 'NOSOMMA', $rplan, 'year', strtotime( '2026-12-15 12:00:00 UTC' ) )['valid'] : true );
+// Codice non cumulabile durante la promozione in vetrina: vince lo sconto maggiore (listino = prezzo + 5000 centesimi, quindi la promozione sconta 50 €).
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'PICCOLO', 'kind' => 'amount', 'value' => 1000, 'ends_on' => '2099-12-31' ), $rcodes ) );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'GRANDE', 'kind' => 'amount', 'value' => 9000, 'ends_on' => '2099-12-31' ), $rcodes ) );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'SOMMA', 'kind' => 'amount', 'value' => 1000, 'ends_on' => '2099-12-31', 'stackable' => '1' ), $rcodes ) );
+check( 'promo: un codice nuovo è non cumulabile di partenza, con la casella è cumulabile', 0 === (int) Portale\Plugin\Promos::get( $rdb2, 'PICCOLO' )['stackable'] && 1 === (int) Portale\Plugin\Promos::get( $rdb2, 'SOMMA' )['stackable'] );
+$sSmall = Portale\Plugin\Promos::check( $rdb2, $rcat, 'PICCOLO', $rplan, 'year', $rnow );
+$sBig   = Portale\Plugin\Promos::check( $rdb2, $rcat, 'GRANDE', $rplan, 'year', $rnow );
+$sSum   = Portale\Plugin\Promos::check( $rdb2, $rcat, 'SOMMA', $rplan, 'year', $rnow );
+check( 'promo: codice non cumulabile meno conveniente della promozione in vetrina rifiutato (vince la promozione)', $rbase > 0 ? ( ! $sSmall['valid'] && 'promo_better' === $sSmall['reason'] ) : true );
+check( 'promo: codice non cumulabile più conveniente della promozione vince: prezzo = listino - sconto del codice', $rbase > 4000 ? ( $sBig['valid'] && $rbase - 4000 === $sBig['final_cents'] && 4000 === $sBig['discount_cents'] ) : true );
+check( 'promo: codice cumulabile si somma alla promozione in vetrina', $rbase > 1000 ? ( $sSum['valid'] && $rbase - 1000 === $sSum['final_cents'] ) : true );
+check( 'promo: finita la promozione in vetrina il codice non cumulabile vale sul prezzo normale', $rbase > 1000 ? ( ( $sEnd = Portale\Plugin\Promos::check( $rdb2, $rcat, 'PICCOLO', $rplan, 'year', strtotime( '2026-12-15 12:00:00 UTC' ) ) )['valid'] && $rbase - 1000 === $sEnd['final_cents'] ) : true );
 Portale\Config::set( 'promo', $sOldPromo );
 Portale\Config::set( 'plans.full.prices.year.list_cents', $sOldList );
 check( 'promo: sconto in euro, mai oltre il prezzo', $rbase > 0 ? ( $reuro['valid'] && 500 === $reuro['discount_cents'] ) : true );
