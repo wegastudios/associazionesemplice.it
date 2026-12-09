@@ -25,7 +25,8 @@ use Throwable;
  * Documenti scaduti (decisioni del titolare del 9/12/2026, piano «conservazione documenti»). Ogni notte, per le
  * associazioni con abbonamento non chiuse, si calcola la scadenza di ogni file ({@see DocumentRetention}):
  *  - Archivio documenti attivo e pagato → fine dell'anno fiscale + 10 anni;
- *  - Archivio disdetto (c'era e il periodo pagato è finito, quindi il pacchetto non c'è più) → caricamento + 12 mesi;
+ *  - Archivio disdetto (c'era e il periodo pagato è finito, quindi il pacchetto non c'è più) → anno chiuso come
+ *    sotto; documenti senza chiusura d'anno → caricamento + 12 mesi;
  *  - anno fiscale chiuso → la più tarda tra fine anno e chiusura, + 12 mesi;
  *  - anno mai chiuso → fine anno + 24 mesi (l'avviso dice di chiuderlo);
  *  - senza anno fiscale → caricamento + 12 mesi.
@@ -126,7 +127,9 @@ final readonly class DocumentExpiry
         if ($archive) {
             return [($year['ends'] ?? $stored)->startOfDay()->addYearsNoOverflow(self::ARCHIVE_YEARS), false];
         }
-        if ($archiveStopped || $year === null) {
+        // Archivio disdetto (risposta di Luca del 9/12/2026, «dalla chiusura»): gli anni chiusi contano dalla chiusura come
+        // sempre; solo i documenti senza chiusura d'anno (anno aperto o senza anno) contano 12 mesi dal caricamento.
+        if ($year === null || ($archiveStopped && $year['closed'] === null)) {
             return [$stored->addMonthsNoOverflow(self::KEEP_MONTHS), false];
         }
         $ends = $year['ends']->startOfDay();
