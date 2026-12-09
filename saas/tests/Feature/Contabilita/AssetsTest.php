@@ -11,11 +11,13 @@ use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Ledger\AccountService;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Org\OrgFiscalRules;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Partita doppia, fase F3: registro dei cespiti e ammortamenti. Dati inventati.
@@ -82,13 +84,21 @@ it('acquisto sul conto del bene, quote di fine anno, apertura dei beni di prima,
         expect(fn () => $reg->dispose($desk, '2027-07-01'))->toThrow(LedgerError::class, 'futura');
         $reg->dispose($desk, '2027-06-01');
         $t = asTotals($de->trialBalance(2027));
-        expect($t[ChartRules::DISPOSAL_LOSS])->toBe([20000, 0])
+        // Quota fino alla data (titolare 9/12/2026): 152 giorni su 365 di 60 € = 24,98 €, nella scrittura della dismissione.
+        expect($t[ChartRules::DISPOSAL_LOSS])->toBe([17502, 0])
             ->and($t['SP.B.II'])->toBe([170000, 50000])
-            ->and($t['SP.B.II.F'])->toBe([30000, 42000])
-            ->and($t[ChartRules::DEPRECIATION])->toBe([12000, 0]);
-        // Niente quota nell'anno della dismissione (regola di partenza); il residuo esce tra gli oneri, la vendita si scrive a mano.
+            ->and($t['SP.B.II.F'])->toBe([32498, 44498])
+            ->and($t[ChartRules::DEPRECIATION])->toBe([14498, 0]);
+        // Il residuo esce tra gli oneri, la vendita si scrive a mano.
         $disposal = array_values(array_filter($de->journal(2027), static fn (array $e): bool => str_starts_with($e['id'], 'dismissione-')))[0];
-        expect(array_column($disposal['lines'], 'detail', 'code')[ChartRules::DISPOSAL_LOSS])->toBe('Valore residuo eliminato (vendita e plusvalenza a mano)');
+        expect(array_column($disposal['lines'], 'detail', 'code')[ChartRules::DISPOSAL_LOSS])->toBe('Valore residuo eliminato (vendita e plusvalenza a mano)')
+            ->and($disposal['lines'][0])->toBe(['code' => ChartRules::DEPRECIATION, 'debit' => 2498, 'credit' => 0, 'detail' => 'Quota fino alla dismissione']);
+
+        // Regola dell'ente spenta: niente quota nell'anno della dismissione, come prima.
+        config(['saas.fiscal_rules.enabled' => true]);
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::ASSET_DISPOSAL_QUOTA, false, '2027-01-01');
+        expect(asTotals($de->trialBalance(2027))[ChartRules::DISPOSAL_LOSS])->toBe([20000, 0]);
+        config(['saas.fiscal_rules.enabled' => false]);
 
         app(FiscalYearService::class)->yearFor('2028-01-10');
         $open = $de->journal(2028)[0]['lines'];
