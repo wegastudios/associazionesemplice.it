@@ -141,6 +141,11 @@ it('l\'host dell\'applicazione e del portale non è mai di un sito: la scelta de
 
     $this->actingAs($user)->get('https://app.associazionesemplice.it/associazioni')
         ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Orgs/Choose')->has('orgs', 2));
+    // La radice dell'applicazione resta del gestionale (non diventa il sito «app»), e i nomi veri passano il vincolo.
+    $this->get('https://app.associazionesemplice.it/')->assertRedirect('/gestionale');
+    expect(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'app'))->toBe(0)
+        ->and(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'app-sport'))->toBe(1)
+        ->and(preg_match('/^'.ReservedPaths::sitePattern().'$/', 'prova-pilota'))->toBe(1);
     expect(ReservedPaths::isReservedLabel('app'))->toBeTrue()->and(ReservedPaths::isReservedLabel('portale'))->toBeTrue()
         ->and(ReservedPaths::isReservedLabel('alfa-pubblico'))->toBeFalse()
         ->and(ReservedPaths::isReserved('associazioni'))->toBeTrue();
