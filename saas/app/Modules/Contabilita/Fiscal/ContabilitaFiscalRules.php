@@ -33,11 +33,21 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
 
     public const REFUND_MONTH_LIMIT = 'rimborsi.autocertificazione_mese';
 
+    public const FUND_SHARE_DATE = 'fondi.accantonamento';
+
+    public const FUND_SHARE_ACCRUAL = 'competenza';
+
     public function rules(): array
     {
         $fpm = 'D.P.C.M. 23/7/2020 art. 16';
 
         return [
+            // D32 (titolare 9/12/2026): quando si accantona nel fondo la parte di un incasso anticipato.
+            new FiscalRule(self::FUND_SHARE_DATE, 'Fondi', 'Accantonamento di un incasso anticipato', 'choice', self::FUND_SHARE_ACCRUAL,
+                'Principio di competenza (D.M. 5/3/2020, modelli di bilancio ETS; decisione del titolare 4/12/2026)', choices: [
+                    self::FUND_SHARE_ACCRUAL => 'Nel mese dell\'attività (competenza)',
+                    'cassa' => 'Nel giorno dell\'incasso (cassa)',
+                ]),
             // Rimborsi ai volontari: anche i limiti di legge sono impostabili (titolare 9/12/2026, supera la regola del 5/11).
             new FiscalRule(self::REFUND_DAY_LIMIT, 'Rimborsi ai volontari', 'Autocertificazione: massimo al giorno per volontario', 'cents', RefundRules::DAY_LIMIT_CENTS, 'D.Lgs. 117/2017 (Codice del Terzo settore) art. 17 c. 4', 0, 100_000),
             new FiscalRule(self::REFUND_MONTH_LIMIT, 'Rimborsi ai volontari', 'Autocertificazione: massimo al mese per volontario', 'cents', RefundRules::MONTH_LIMIT_CENTS, 'D.Lgs. 117/2017 (Codice del Terzo settore) art. 17 c. 4', 0, 1_000_000),
