@@ -59,6 +59,6 @@ final readonly class PublishedSiteHosts implements SiteHosts
             return null;
         }
 
-        return $m[1];
+        return ReservedPaths::isReservedLabel($m[1]) ? null : $m[1];
     }
 }

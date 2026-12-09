@@ -127,3 +127,18 @@ it('con l\'interruttore del sito spento anche un sito già pubblicato risponde 4
 
     $this->get($this->host.'/')->assertNotFound();
 });
+
+// Guasto del 9/12: l'host dell'applicazione (app.<dominio>) veniva preso come il sito «app» e /associazioni dava 404.
+it('l\'host dell\'applicazione e del portale non è mai di un sito: la scelta dell\'associazione resta del gestionale', function (): void {
+    config(['app.url' => 'https://app.associazionesemplice.it', 'saas.public_url' => 'https://portale.associazionesemplice.it']);
+    $user = $this->createUser('commercialista@example.com', twoFactor: true);
+    $beta = $this->createOrg('Circolo Beta');
+    $this->addOperator($this->alfa, $user, OrgRole::Accountant);
+    $this->addOperator($beta, $user, OrgRole::Accountant);
+
+    $this->actingAs($user)->get('https://app.associazionesemplice.it/associazioni')
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Orgs/Choose')->has('orgs', 2));
+    expect(ReservedPaths::isReservedLabel('app'))->toBeTrue()->and(ReservedPaths::isReservedLabel('portale'))->toBeTrue()
+        ->and(ReservedPaths::isReservedLabel('alfa-pubblico'))->toBeFalse()
+        ->and(ReservedPaths::isReserved('associazioni'))->toBeTrue();
+});
