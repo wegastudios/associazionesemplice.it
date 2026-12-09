@@ -29,4 +29,8 @@ enum Package: string
     case MemberApp = 'member_app';
     // Archivio di legge (3/12/2026): conservazione delle fatture per 10 anni; richiede il pacchetto einvoice, nessun limite.
     case EInvoiceArchive = 'einvoice_archive';
+    // Archivio documenti per tutti i documenti (9/12/2026, piano approvato da Luca): decide solo per quanto restano i file
+    // (10 anni invece di 12 mesi dopo la chiusura dell'anno); lo spazio in più si compra a parte. einvoice_archive vale
+    // come suo sinonimo (OrgEntitlements::has()).
+    case DocumentsArchive = 'documents_archive';
 }
