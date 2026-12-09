@@ -32,7 +32,7 @@ Il titolare riceve un avviso per email **prima della cancellazione**: il primo c
 Per non perdere niente: da **Gestionale → Esportazione completa** scarica l'esportazione, che comprende anche i file.
 
 ## Se disdici l'Archivio documenti
-Per i documenti senza chiusura d'anno i 12 mesi si contano **dal caricamento**, non dalla disdetta: i file più vecchi di 12 mesi si cancellano quindi poco dopo la fine del periodo già pagato. Prima di quella data arrivano gli avvisi a 60, 30 e 7 giorni. Scarica l'esportazione completa **prima**.
+I documenti degli anni già chiusi seguono la regola normale: 12 mesi dalla chiusura dell'anno. Per i documenti senza chiusura d'anno (anno aperto o senza anno) i 12 mesi si contano **dal caricamento**, non dalla disdetta: i file più vecchi di 12 mesi si cancellano quindi poco dopo la fine del periodo già pagato. Prima di quella data arrivano gli avvisi a 60, 30 e 7 giorni. Scarica l'esportazione completa **prima**.
 
 ## Lo spazio
 L'Archivio documenti decide quanto a lungo restano i documenti, non quanto spazio hai. Lo spazio dell'associazione è unico e condiviso; se i documenti conservati lo superano, puoi aggiungere spazio.
