@@ -22,11 +22,11 @@ use Illuminate\Support\Str;
  * prima di accenderla: le fonti di legge stanno in {@see VatRules}.
  *
  * I tre registri si leggono dalla prima nota, per data del movimento, senza tabelle proprie:
- * - vendite (DPR 633/72 art. 23): gli incassi delle fatture registrate dalla Fatturazione (riferimento «FE n. …») e le
+ * - vendite (DPR 633/72 art. 23; dal 1/1/2027 TU IVA art. 86, DA FAR CONTROLLARE come i seguenti): gli incassi delle fatture registrate dalla Fatturazione (riferimento «FE n. …») e le
  *   loro note di credito (storni con lo stesso riferimento);
- * - corrispettivi (art. 24): gli altri incassi con l'aliquota, sommati per giorno e aliquota, meno i loro storni;
- * - acquisti (art. 25): le spese con l'aliquota. Le spese dell'attività istituzionale si registrano senza aliquota
- *   (art. 19-ter); quelle in uso promiscuo hanno la percentuale detraibile, e l'anno può avere il pro-rata (vedi
+ * - corrispettivi (art. 24; TU art. 87):gli altri incassi con l'aliquota, sommati per giorno e aliquota, meno i loro storni;
+ * - acquisti (art. 25; TU art. 88): le spese con l'aliquota. Le spese dell'attività istituzionale si registrano senza
+ *   aliquota (art. 19-ter; TU art. 60); quelle in uso promiscuo hanno la percentuale detraibile, e l'anno può avere il pro-rata (vedi
  *   {@see VatRules::deductible}): in liquidazione conta l'IVA detraibile. Il reverse charge si elenca a parte: la prima
  *   nota non ha la sua IVA.
  * Uno storno senza aliquota prende quella dell'incasso che restituisce.

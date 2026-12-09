@@ -10,9 +10,12 @@ use DateTimeImmutable;
  * Regole pure dei registri IVA e della liquidazione periodica (add-on Fiscale). Scritte dalle norme, non dal plugin.
  *
  * DA FAR CONTROLLARE AI CONSULENTI prima di accendere la funzione. Fonti (fino al 31/12/2026; dal 1/1/2027 gli stessi
- * istituti stanno nel Testo unico IVA, D.Lgs. 19/1/2026 n. 10, che abroga gli articoli del DPR 633/72 qui citati:
- * la corrispondenza degli articoli va presa dalle tabelle ufficiali):
- * - registri: DPR 633/72 art. 23 (fatture emesse), art. 24 (corrispettivi), art. 25 (acquisti);
+ * istituti stanno nel Testo unico IVA, D.Lgs. 19/1/2026 n. 10, GU n. 24 del 30/1/2026 S.O. n. 4, che dal 1/1/2027
+ * abroga gli articoli del DPR 633/72 qui citati (art. 170 c. 1 lett. a; art. 171). Corrispondenze lette nelle note di
+ * provenienza del testo in GU, DA FAR CONTROLLARE: art. 23 → art. 86 TU, art. 24 → art. 87, art. 25 → art. 88,
+ * art. 19-ter → art. 60, art. 74 c. 6 → art. 139 c. 6):
+ * - registri: DPR 633/72 art. 23 (fatture emesse; TU art. 86), art. 24 (corrispettivi; TU art. 87), art. 25 (acquisti;
+ *   TU art. 88);
  * - liquidazione mensile: DPR 100/98 art. 1 c. 1, versamento entro il 16 del mese dopo;
  * - liquidazione trimestrale su opzione: DPR 542/99 art. 7, versamento entro il 16 del secondo mese dopo il trimestre; il
  *   quarto trimestre entro il 16 marzo dell'anno dopo;
@@ -154,7 +157,7 @@ final class VatRules
 
     /**
      * L'IVA detraibile di un acquisto (decisione del titolare, 3/12/2026). DA FAR CONTROLLARE AI CONSULENTI. Fonti:
-     * - spesa in uso promiscuo (DPR 633/72 art. 19 c. 4; per gli enti non commerciali art. 19-ter): si detrae solo la quota
+     * - spesa in uso promiscuo (DPR 633/72 art. 19 c. 4; per gli enti non commerciali art. 19-ter, TU IVA art. 60, DA FAR CONTROLLARE): si detrae solo la quota
      *   imputabile all'attività commerciale, con la percentuale scritta sulla spesa ($expenseBp; vuota = tutta);
      * - pro-rata (art. 19 c. 5 e art. 19-bis): con operazioni esenti la detrazione si riduce alla percentuale dell'anno
      *   ($prorataBp; vuota = nessun pro-rata). La percentuale la calcola il commercialista; qui si scrive.
