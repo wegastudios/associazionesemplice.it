@@ -35,9 +35,6 @@ const reopen = (r) => {
         router.post(`/gestionale/registri-iva/${props.year}/${r.key}/riapri`, {}, { preserveScroll: true });
     }
 };
-const paidDate = ref({});
-const pay = (r) => router.put(`/gestionale/registri-iva/${props.year}/${r.key}/versamento`, { paid_on: paidDate.value[r.key] ?? '' }, { preserveScroll: true });
-const unpay = (r) => router.put(`/gestionale/registri-iva/${props.year}/${r.key}/versamento`, { paid_on: '' }, { preserveScroll: true });
 const lastClosed = computed(() => [...props.rows].reverse().find((r) => r.status === 'closed')?.key);
 const firstOpen = computed(() => props.rows.find((r) => r.status !== 'closed')?.key);
 const print = () => window.print();
@@ -76,15 +73,15 @@ const print = () => window.print();
 
             <section class="mt-6">
                 <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                    <h2 class="text-lg font-bold">Liquidazioni {{ year }}</h2>
+                    <h2 class="text-lg font-bold">Prospetto per il commercialista {{ year }}</h2>
                     <a :href="`/gestionale/registri-iva/${year}/esporta/liquidazioni`" class="btn btn-secondary btn-sm print:hidden">Scarica CSV</a>
                 </div>
                 <div class="card overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="text-left text-muted"><tr>
                             <th class="px-3 py-3">Periodo</th><th class="px-3 py-3 text-right">IVA vendite e corrispettivi</th><th class="px-3 py-3 text-right">IVA acquisti</th>
-                            <th class="px-3 py-3 text-right">Dal periodo prima</th><th class="px-3 py-3 text-right">Saldo a debito (indicativo)</th>
-                            <th class="px-3 py-3">Scadenza</th><th class="px-3 py-3">Stato</th><th class="px-3 py-3 print:hidden"></th>
+                            <th class="px-3 py-3 text-right">Dal periodo prima</th><th class="px-3 py-3 text-right">Saldo del periodo</th>
+                            <th class="px-3 py-3">Scadenza (promemoria)</th><th class="px-3 py-3">Stato</th><th class="px-3 py-3 print:hidden"></th>
                         </tr></thead>
                         <tbody>
                             <tr v-for="r in rows" :key="r.key" class="border-t border-line" :class="r.key === period ? 'bg-info-soft' : ''">
@@ -100,17 +97,11 @@ const print = () => window.print();
                                 <td class="px-3 py-2">{{ r.due }}</td>
                                 <td class="px-3 py-2">
                                     <span :class="r.status === 'to_close' ? 'font-semibold text-warn-ink' : 'text-muted'">{{ r.status_label }}</span>
-                                    <span v-if="r.paid_on" class="block text-xs text-muted">versata il {{ r.paid_on }}</span>
                                     <span v-if="r.changed" class="block text-xs text-warn-ink">i movimenti sono cambiati dopo la chiusura</span>
                                 </td>
                                 <td class="px-3 py-2 text-right print:hidden">
                                     <template v-if="canEdit">
                                         <button v-if="r.status === 'to_close' && r.key === firstOpen" type="button" class="btn btn-primary btn-sm" @click="close(r)">Chiudi</button>
-                                        <template v-if="r.status === 'closed' && r.payable_cents > 0">
-                                            <span v-if="!r.paid_on" class="inline-flex items-center gap-1"><input v-model="paidDate[r.key]" type="date" :class="field" class="max-w-40" aria-label="Data del versamento" />
-                                                <button type="button" class="btn btn-secondary btn-sm" @click="pay(r)">Versata</button></span>
-                                            <button v-else type="button" class="text-xs text-muted hover:underline" @click="unpay(r)">togli il versamento</button>
-                                        </template>
                                         <button v-if="r.key === lastClosed" type="button" class="ml-2 text-xs text-muted hover:underline" @click="reopen(r)">riapri</button>
                                     </template>
                                 </td>
@@ -118,7 +109,7 @@ const print = () => window.print();
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-2 text-xs text-muted">Il saldo è un riepilogo: la liquidazione definitiva, con gli interessi della trimestrale, il rinvio dei versamenti piccoli e le soglie, la fa il commercialista. Le scadenze tengono conto della proroga di agosto, dei sabati e dei festivi. L’acconto di dicembre e la dichiarazione annuale li cura il commercialista.</p>
+                <p class="mt-2 text-xs text-muted">Il prospetto è un riepilogo da passare al commercialista, che cura la liquidazione e il versamento, con gli interessi della trimestrale, il rinvio dei versamenti piccoli e le soglie. Le scadenze sono un promemoria, che si spegne o si anticipa dalle Regole fiscali. Le scadenze tengono conto della proroga di agosto, dei sabati e dei festivi. L’acconto di dicembre e la dichiarazione annuale li cura il commercialista.</p>
             </section>
 
             <section class="mt-8">
