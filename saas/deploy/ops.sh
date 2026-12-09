@@ -1152,6 +1152,24 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  documenti-prova|demo-documenti-prova)
+    # Sola lettura (piano «conservazione documenti», decisioni del titolare del 9/12/2026): prova a vuoto della scadenza
+    # dei file dei documenti, anche a interruttore spento. Una riga per ente (id e numeri) solo nel file 600; nel log
+    # pubblico solo le righe RIEPILOGO con i totali.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile documenti-prova)"
+    rc=0
+    "$PHP" artisan saas:documents:expire --dry-run > "$F" 2>&1 || rc=$?
+    prune_files documenti-prova
+    grep -E '^RIEPILOGO' "$F" | cut -c1-240 || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
   accendi-regole-fiscali|demo-accendi-regole-fiscali|spegni-regole-fiscali|demo-spegni-regole-fiscali|accendi-relazione-missione|demo-accendi-relazione-missione|spegni-relazione-missione|demo-spegni-relazione-missione)
     # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit): prima le Regole fiscali (senza scelte salvate valgono
     # i valori di legge), poi la Relazione di missione (Mod. C, visibile solo con la partita doppia). Regole DA FAR

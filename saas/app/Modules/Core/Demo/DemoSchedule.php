@@ -62,6 +62,7 @@ final class DemoSchedule
         'saas:portal:verify-domains' => 'domini personalizzati: verifica verso l\'esterno',
         'saas:portal:refresh-lines' => 'abbonamenti v3 dal portale: nella demo non ce ne sono',
         'saas:addons:retire' => 'add-on tolti: la demo ha tutti i pacchetti e si azzera ogni notte',
+        'saas:documents:expire' => 'documenti a fine conservazione: la demo ha l\'Archivio documenti e si azzera ogni notte',
     ];
 
     public static function allowed(?string $command): bool
