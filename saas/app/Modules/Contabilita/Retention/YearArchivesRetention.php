@@ -53,7 +53,8 @@ final readonly class YearArchivesRetention implements DocumentRetention
             $year = (int) $id;
             $file = $this->connection()->transaction(function () use ($year, $orgId): ?StoredFile {
                 $arc = $this->connection()->table('app.year_archives')->where('fiscal_year', $year)->first(['path', 'size_bytes', 'sha256']);
-                if ($arc === null) {
+                // Prima la riga dell'archivio: il DELETE la blocca, e un altro giro che arriva insieme trova 0 righe e si ferma.
+                if ($arc === null || $this->connection()->table('app.year_archives')->where('fiscal_year', $year)->delete() === 0) {
                     return null;
                 }
                 $ids = $this->connection()->table('app.receipt_files')->where('archived_year', $year)->pluck('receipt_id')->all();
@@ -62,7 +63,6 @@ final readonly class YearArchivesRetention implements DocumentRetention
                     $this->connection()->table('app.receipt_files_expired')->insertOrIgnore(array_map(static fn (string $r): array => ['org_id' => $orgId, 'receipt_id' => $r, 'expired_at' => now()], $ids));
                     $this->connection()->table('app.receipt_files')->whereIn('receipt_id', $ids)->delete();
                 }
-                $this->connection()->table('app.year_archives')->where('fiscal_year', $year)->delete();
 
                 return new StoredFile(is_string($arc->path ?? null) ? $arc->path : '', 'archivio.zip', 'application/zip',
                     is_numeric($arc->size_bytes ?? null) ? (int) $arc->size_bytes : 0, is_string($arc->sha256 ?? null) ? $arc->sha256 : '');
