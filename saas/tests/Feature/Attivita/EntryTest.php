@@ -34,7 +34,8 @@ beforeEach(function (): void {
 
 it('il codice si legge solo se la firma è giusta', function (): void {
     expect(BookingTickets::bookingOf($this->code))->toBe($this->booking)->and(BookingTickets::bookingOf(" {$this->code}\n"))->toBe($this->booking)
-        ->and(BookingTickets::bookingOf(substr($this->code, 0, -1).'0'))->toBeNull()->and(BookingTickets::bookingOf('AS1-'.$this->booking))->toBeNull()
+        // Si cambia davvero l'ultimo carattere: se era già «0» si usa «1» (prima falliva a caso).
+        ->and(BookingTickets::bookingOf(substr($this->code, 0, -1).(str_ends_with($this->code, '0') ? '1' : '0')))->toBeNull()->and(BookingTickets::bookingOf('AS1-'.$this->booking))->toBeNull()
         ->and(BookingTickets::svg($this->booking))->toContain('<svg');
 });
 
