@@ -418,7 +418,7 @@ Per far provare al modulo Fatturazione del gestionale l'interfaccia del futuro p
 
 ## Solo rinnovo automatico (3/12/2026, decisione di Luca)
 
-I nuovi acquisti del plugin si fanno solo con rinnovo automatico (Stripe o PayPal): il pagamento singolo non è più offerto e `POST /acquista` lo rifiuta. Il rinnovo si disdice dopo, dall'area riservata (la licenza resta valida fino alla scadenza pagata). Il campo «codice sconto» non è più nel checkout, perché lo sconto valeva solo col pagamento singolo (i codici restano nel pannello). `Billing::methods($price, false)` dà i modi per i nuovi acquisti; il pagamento singolo resta solo per rinnovare le licenze comprate prima (`startRenewal`).
+I nuovi acquisti del plugin si fanno solo con rinnovo automatico (Stripe o PayPal): il pagamento singolo non è più offerto e `POST /acquista` lo rifiuta. Il rinnovo si disdice dopo, dall'area riservata (la licenza resta valida fino alla scadenza pagata). Il campo «Codice promozionale» è nel checkout (9/12/2026, decisione di Luca): con il rinnovo automatico lo sconto vale sul solo primo periodo, poi si rinnova al prezzo pieno. Stripe: coupon `amount_off` usa e getta (`duration: once`) agganciato al Checkout; PayPal: piano creato da solo con un ciclo `TRIAL` di un periodo al prezzo scontato e poi il `REGULAR` pieno (chiave in `paypal_auto`: `p<primo>-<pieno>-<periodo>`). Resta la regola «vince lo sconto maggiore tra codice e promozione» e il minimo di 0,50 €. `Billing::methods($price, false)` dà i modi per i nuovi acquisti; il pagamento singolo resta solo per rinnovare le licenze comprate prima (`startRenewal`).
 
 ## Registrazione prima del checkout (3/12/2026, decisione di Luca)
 

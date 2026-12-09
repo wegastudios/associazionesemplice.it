@@ -22,7 +22,7 @@ final class Stripe {
 	 * @param string $interval `month` o `year`
 	 * @return string indirizzo del pagamento ospitato da Stripe
 	 */
-	public static function checkoutUrl( string $subscriptionId, string $email, string $priceId, int $cents = 0, string $interval = 'month', string $name = '' ): string {
+	public static function checkoutUrl( string $subscriptionId, string $email, string $priceId, int $cents = 0, string $interval = 'month', string $name = '', int $discountCents = 0, string $promoCode = '' ): string {
 		$line = '' !== $priceId
 			? array( 'line_items[0][price]' => $priceId )
 			: array(
@@ -31,6 +31,14 @@ final class Stripe {
 				'line_items[0][price_data][recurring][interval]' => 'year' === $interval ? 'year' : 'month',
 				'line_items[0][price_data][product_data][name]'  => '' !== $name ? $name : 'Associazione Semplice',
 			);
+		// Codice promo: sconto sul solo primo addebito, con un coupon usa e getta; dal rinnovo dopo si paga il prezzo pieno.
+		if ( $discountCents > 0 ) {
+			$coupon = self::call( 'POST', '/coupons', array( 'amount_off' => $discountCents, 'currency' => 'eur', 'duration' => 'once', 'max_redemptions' => 1, 'name' => mb_substr( $promoCode, 0, 40 ) ) );
+			if ( empty( $coupon['id'] ) ) {
+				throw new \RuntimeException( 'Stripe non ha creato il coupon.' );
+			}
+			$line['discounts[0][coupon]'] = (string) $coupon['id'];
+		}
 		$r = self::call( 'POST', '/checkout/sessions', $line + array(
 			'mode'                                 => 'subscription',
 			'line_items[0][quantity]'              => 1,
