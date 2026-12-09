@@ -22,7 +22,7 @@ final readonly class ReminderService
     /** Voci già segnalate («tipo|riferimento», una per riga): restano solo quelle ancora attuali. */
     private const SENT = 'sport.reminders_sent';
 
-    public function __construct(private AffiliationService $affiliations, private OrgSettings $settings, private OrgContacts $contacts) {}
+    public function __construct(private AffiliationService $affiliations, private OrgSettings $settings, private OrgContacts $contacts, private CardReminders $members) {}
 
     public function enabled(): bool
     {
@@ -43,14 +43,12 @@ final readonly class ReminderService
             return 0;
         }
         $to = $this->contacts->email();
-        if ($to === null) {
-            return 0;
-        }
         $today ??= AffiliationService::today();
         $sent = $this->sent();
         $current = [];
         $lines = [];
         $fresh = [];
+        $members = 0;
         foreach ($this->affiliations->affiliations('', '', $today) as $a) {
             if ($a['expires_on'] === null) {
                 continue;
@@ -61,7 +59,7 @@ final readonly class ReminderService
             }
             $key = $kind.'|'.$a['id'].':'.$a['expires_on'];
             $current[$key] = true;
-            if (! isset($sent[$key])) {
+            if ($to !== null && ! isset($sent[$key])) {
                 $fresh[] = $key;
                 $lines[] = 'Affiliazione '.$a['body_name'].' '.$a['season'].($a['code'] !== '' ? ' (codice '.$a['code'].')' : '').': '.($a['status'] === Expiry::EXPIRING ? 'scade il ' : 'scaduta il ').Expiry::itDate($a['expires_on']);
             }
@@ -74,19 +72,26 @@ final readonly class ReminderService
             if ($kind === '') {
                 continue;
             }
+            // Al socio (o al suo tutore) per la sua tessera: una sola email per tessera e scadenza, anche senza email della segreteria.
+            if ($this->members->deliver($c['person_id'], $kind, $c['id'], $c['expires_on'])) {
+                $members++;
+            }
             $key = $kind.'|'.$c['id'].':'.$c['expires_on'];
             $current[$key] = true;
-            if (! isset($sent[$key])) {
+            if ($to !== null && ! isset($sent[$key])) {
                 $fresh[] = $key;
                 $lines[] = 'Tessera '.$c['body_name'].' di '.$c['person'].': '.($c['status'] === Expiry::EXPIRING ? 'scade il ' : 'scaduta il ').Expiry::itDate($c['expires_on']);
             }
+        }
+        if ($to === null) {
+            return $members; // senza email della segreteria niente elenco
         }
         // Resta memoria solo delle voci ancora attuali: le altre non servono più.
         $keep = implode("\n", array_keys($current));
         if ($fresh === []) {
             $this->settings->set(self::SENT, $keep);
 
-            return 0;
+            return $members;
         }
         $body = "Ciao,\n\nqueste affiliazioni e tessere richiedono attenzione:\n\n- ".implode("\n- ", $lines)."\n\nL'elenco completo è in Sport → Affiliazioni e Sport → Tessere degli enti: ".url('/gestionale/sport/affiliazioni');
         Mail::raw($body, static function (Message $m) use ($to): void {
@@ -94,7 +99,7 @@ final readonly class ReminderService
         });
         $this->settings->set(self::SENT, $keep); // solo a invio riuscito: se la posta fallisce, si riprova domani
 
-        return count($fresh);
+        return count($fresh) + $members;
     }
 
     /** @return array<string, true> */
