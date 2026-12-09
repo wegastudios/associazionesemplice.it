@@ -164,10 +164,11 @@ it('con l\'Archivio documenti, anche con il vecchio codice dell\'Archivio delle 
 
 it('non tocca le associazioni senza abbonamento dal portale', function (): void {
     config(['saas.addons.purge_enabled' => true]);
-    DB::table('core.org_entitlements')->where('org_id', $this->org->id)->delete();
-    FakeRetainedDocs::$docs = [oldDoc('a', CarbonImmutable::today()->subYears(3))];
+    // Una seconda associazione creata a mano, senza abbonamento: si conta solo la prima.
+    $this->createOrg('Pro loco senza abbonamento');
+    $r = app(DocumentExpiry::class)->run(dryRun: true);
 
-    expect(app(DocumentExpiry::class)->run()['orgs'])->toBe(0);
+    expect($r['orgs'])->toBe(1)->and($r['lines'])->toHaveCount(1)->and($r['lines'][0])->toContain($this->org->id);
 });
 
 it('l\'avviso dice quanti file, quando, dove scaricarli e di chiudere l\'anno', function (): void {
