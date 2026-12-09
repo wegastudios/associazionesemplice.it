@@ -1152,6 +1152,54 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  accendi-regole-fiscali|demo-accendi-regole-fiscali|spegni-regole-fiscali|demo-spegni-regole-fiscali|accendi-relazione-missione|demo-accendi-relazione-missione|spegni-relazione-missione|demo-spegni-relazione-missione)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit): prima le Regole fiscali (senza scelte salvate valgono
+    # i valori di legge), poi la Relazione di missione (Mod. C, visibile solo con la partita doppia). Regole DA FAR
+    # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *regole-fiscali) v=SAAS_FISCAL_RULES ;; *) v=SAAS_MISSION_REPORT ;; esac
+    case "$ACTION" in *accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for x in SAAS_FISCAL_RULES SAAS_MISSION_REPORT SAAS_DOUBLE_ENTRY; do echo "$x: $(onoff "$(get "$x")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  funzioni-stato|demo-funzioni-stato)
+    # Sola lettura: acceso/spento di ogni interruttore di funzione (mai valori: var_state stampa solo i booleani).
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in SAAS_ACCOUNTING_VIEWS SAAS_AI_BYOK SAAS_AI_QUESTIONS SAAS_ASSOCIATION_LIFE SAAS_BACKUP_EXTERNAL SAAS_BUDGET SAAS_COMMUNICATIONS SAAS_CREDITS SAAS_DOUBLE_ENTRY SAAS_EINVOICE SAAS_FISCAL_RULES SAAS_FIVE_PER_MILLE SAAS_FUNDS SAAS_FUND_RULE SAAS_FUND_WATCH SAAS_INCOME_ACCRUAL SAAS_LEDGER_ATTACHMENTS SAAS_LESSONS_BILLING SAAS_MEMBER_APP SAAS_MEMBER_SUSPENSION SAAS_MISSION_REPORT SAAS_PERSON_DELETE SAAS_PRODUCT_COUNTERS SAAS_PROVISIONAL_STATEMENT SAAS_REFUNDS SAAS_REFUND_ACCRUAL SAAS_REQUIRE_TWO_FACTOR SAAS_SHIFTS SAAS_SITE SAAS_SPORT SAAS_VAT_REGISTERS SAAS_VOLUNTEER_REFUNDS SAAS_L398; do
+      var_state bool "$v" "$(get "$v")"
+    done
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='foreach (DB::connection("pgsql")->table("core.org_features")->selectRaw("feature, value, count(*) as n")->groupBy("feature", "value")->orderBy("feature")->get() as $r) { echo "impostazione di singola associazione: ", $r->feature, " = ", $r->value, " (", $r->n, ")", PHP_EOL; }' 2>/dev/null) || true
+    ;;
+  accendi-iva|accendi-l398|accendi-cinque-per-mille-tutti|accendi-budget|accendi-rendiconto-provvisorio|accendi-sport|accendi-vita-associativa|accendi-fattura|accendi-archivio-fatture|accendi-sito|accendi-turni|spegni-iva|spegni-l398|spegni-cinque-per-mille-tutti|spegni-budget|spegni-rendiconto-provvisorio|spegni-sport|spegni-vita-associativa|spegni-fattura|spegni-archivio-fatture|spegni-sito|spegni-turni|demo-accendi-iva|demo-accendi-l398|demo-accendi-cinque-per-mille-tutti|demo-accendi-budget|demo-accendi-rendiconto-provvisorio|demo-accendi-sport|demo-accendi-vita-associativa|demo-accendi-fattura|demo-accendi-archivio-fatture|demo-accendi-sito|demo-accendi-turni|demo-spegni-iva|demo-spegni-l398|demo-spegni-cinque-per-mille-tutti|demo-spegni-budget|demo-spegni-rendiconto-provvisorio|demo-spegni-sport|demo-spegni-vita-associativa|demo-spegni-fattura|demo-spegni-archivio-fatture|demo-spegni-sito|demo-spegni-turni)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit: «attiviamo tutto quello che è pronto, tanto non siamo
+    # in vendita»): valore di partenza globale di una funzione alla volta. Le impostazioni della singola associazione
+    # (core.org_features) restano e vincono. NON qui: SMS, newsletter, app soci, conteggi d'uso, copia esterna, ritiro dati.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    slug="${ACTION#demo-}"; slug="${slug#accendi-}"; slug="${slug#spegni-}"
+    case "$slug" in
+      iva) v=SAAS_VAT_REGISTERS ;; l398) v=SAAS_L398 ;; cinque-per-mille-tutti) v=SAAS_FIVE_PER_MILLE ;;
+      budget) v=SAAS_BUDGET ;; rendiconto-provvisorio) v=SAAS_PROVISIONAL_STATEMENT ;; sport) v=SAAS_SPORT ;;
+      vita-associativa) v=SAAS_ASSOCIATION_LIFE ;; fattura) v=SAAS_EINVOICE ;; archivio-fatture) v=SAAS_EINVOICE_ARCHIVE ;;
+      sito) v=SAAS_SITE ;; turni) v=SAAS_SHIFTS ;;
+      *) echo "Funzione sconosciuta." >&2; exit 1 ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    echo "$v: $(onoff "$(get "$v")")"
+    echo "$ACTION: eseguita."
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
