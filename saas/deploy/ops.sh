@@ -1152,6 +1152,20 @@ case "$ACTION" in
     echo "$ACTION: salvato in $F"
     exit "$rc"
     ;;
+  accendi-cancellazione-documenti|demo-accendi-cancellazione-documenti|spegni-cancellazione-documenti|demo-spegni-cancellazione-documenti)
+    # Sì scritto del titolare in chat del 9/12/2026 («Sì, accendila»), dopo le prove a vuoto mandate ad Audit: accende
+    # SAAS_ADDON_PURGE, cioè avvisi e cancellazione dei documenti a fine conservazione (saas:documents:expire) e dei dati
+    # degli add-on tolti da 12 mesi (saas:addons:retire). Prima la demo, poi la produzione. spegni-* la rimette spenta.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var SAAS_ADDON_PURGE true ;; *) set_var SAAS_ADDON_PURGE false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: eseguita."
+    ;;
   documenti-prova|demo-documenti-prova)
     # Sola lettura (piano «conservazione documenti», decisioni del titolare del 9/12/2026): prova a vuoto della scadenza
     # dei file dei documenti, anche a interruttore spento. Una riga per ente (id e numeri) solo nel file 600; nel log
