@@ -376,6 +376,20 @@ $billing->completePayment( $pd['id'], 'pi_promo' );
 $billing->completePayment( $pd['id'], 'pi_promo' );
 check( 'codice all\'acquisto: a pagamento riuscito l\'uso si conta una volta sola', 1 === (int) Portale\Plugin\Promos::get( $db, 'CHECKOUT20' )['used'] );
 
+// Messaggi chiari quando un codice non vale (si mostrano sul modulo d'acquisto).
+$mm = function ( $code ) use ( $db, $pcodes ) { return Portale\Plugin\Promos::reasonMessage( $db, Portale\Plugin\Promos::check( $db, new Portale\Plugin\ConfigCatalog(), $code, 'full', 'year' ) ); };
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'SCADUTO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2020-01-01', 'ends_on' => '2020-02-03' ), $pcodes ) );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'FUTURO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2099-05-01', 'ends_on' => '2099-06-30' ), $pcodes ) );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'UNAVOLTA', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31', 'max_uses' => 1 ), $pcodes ) );
+$db->run( "UPDATE plugin_promos SET used = 1 WHERE code = 'UNAVOLTA'" );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'SOSPESO', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31' ), $pcodes ) );
+Portale\Plugin\Promos::setActive( $db, 'SOSPESO', false );
+check( 'messaggio codice: sconosciuto', 'Il codice «NOPE» non esiste: controlla di averlo scritto bene.' === $mm( 'nope' ) );
+check( 'messaggio codice: scaduto con la data', 'Il codice «SCADUTO» è scaduto il 03/02/2020.' === $mm( 'SCADUTO' ) );
+check( 'messaggio codice: non ancora iniziato con la data', 'Il codice «FUTURO» vale dal 01/05/2099.' === $mm( 'FUTURO' ) );
+check( 'messaggio codice: esaurito', 'Il codice «UNAVOLTA» è già stato usato il numero massimo di volte.' === $mm( 'UNAVOLTA' ) );
+check( 'messaggio codice: sospeso', 'Il codice «SOSPESO» non è attivo al momento.' === $mm( 'SOSPESO' ) );
+
 // Primo pagamento: se un altro processo sta già emettendo la licenza (segnaposto recente) non se ne crea una seconda.
 $billing->startPaid( 'dora@esempio.it', 'Claim.it', 'full', 'year', 'stripe', 'once' );
 $cl = $db->one( "SELECT * FROM subscriptions WHERE domain = 'claim.it'" );

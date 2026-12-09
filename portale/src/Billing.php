@@ -175,7 +175,7 @@ final class Billing {
 		if ( '' !== $promo ) {
 			$ck = \Portale\Plugin\Promos::check( $this->db, new \Portale\Plugin\ConfigCatalog(), $promo, Site::slug( $plan ), $period );
 			if ( ! $ck['valid'] ) {
-				throw new UserError( 'promo_better' === $ck['reason'] ? 'La promozione in corso è già più conveniente di questo codice: il codice vale quando la promozione finisce.' : 'Il codice promo non è valido per questo piano o è scaduto.' );
+				throw new UserError( \Portale\Plugin\Promos::reasonMessage( $this->db, $ck ) );
 			}
 			if ( $ck['final_cents'] < 50 ) {
 				throw new UserError( 'Con questo codice l\'importo da pagare è troppo basso per il pagamento online: scrivici per attivare la licenza.' );
