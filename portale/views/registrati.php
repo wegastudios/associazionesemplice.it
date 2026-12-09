@@ -8,7 +8,7 @@ parse_str( (string) parse_url( $next, PHP_URL_QUERY ), $nq );
 	<div class="panel">
 		<span class="eyebrow">Passo 1 di 2</span>
 		<h1>Crea il tuo account</h1>
-		<p class="muted">Poche righe: l'account serve a trovare la chiave, le fatture e a gestire l'abbonamento. Subito dopo vai a pagare.</p>
+		<p class="muted">Con l'account ritrovi la chiave e le fatture e gestisci l'abbonamento. Dopo la registrazione passi al pagamento.</p>
 		<?php if ( '' !== (string) ( $error ?? '' ) ) : ?><p class="notice err" role="alert"><?php echo e( $error ); ?></p><?php endif; ?>
 		<form method="post" action="/registrati">
 			<input type="hidden" name="csrf" value="<?php echo e( Portale\App::csrf() ); ?>">
