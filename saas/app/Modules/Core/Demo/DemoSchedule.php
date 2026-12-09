@@ -30,6 +30,7 @@ final class DemoSchedule
         'saas:member-access:prune',        // link e sessioni scaduti dell'area soci
         'saas:files:usage',                // contatore dello spazio sul suo disco
         'saas:crypt:upgrade-format:prune', // copie d'appoggio interne
+        'saas:members:auto-suspend',       // sospensione automatica dei soci (05:13, dopo l'azzeramento): solo il suo database
     ];
 
     /** Lavori che nella demo NON girano, con il motivo (per DEMO.md e per la prova). */
@@ -61,7 +62,6 @@ final class DemoSchedule
         'saas:portal:verify-domains' => 'domini personalizzati: verifica verso l\'esterno',
         'saas:portal:refresh-lines' => 'abbonamenti v3 dal portale: nella demo non ce ne sono',
         'saas:addons:retire' => 'add-on tolti: la demo ha tutti i pacchetti e si azzera ogni notte',
-        'saas:members:auto-suspend' => 'sospensione automatica dei soci: inutile su dati che si azzerano ogni notte',
     ];
 
     public static function allowed(?string $command): bool
