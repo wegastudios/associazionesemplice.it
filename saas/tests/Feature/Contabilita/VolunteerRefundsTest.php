@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Org\OrgFiscalRules;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Rimborsi spese dei volontari (passo E8a): limiti di legge, stati, auto-approvazione, prima nota. Dati inventati.
+// Rimborsi spese dei volontari (passo E8a): limiti (di legge, impostabili dal 9/12/2026), stati, auto-approvazione, prima nota. Dati inventati.
 
 beforeEach(function (): void {
     $this->travelTo(new DateTimeImmutable('2026-03-31 10:00:00'));
@@ -274,4 +276,19 @@ it('con l\'interruttore spento le pagine non ci sono', function (): void {
     $this->actingAs($op)->get('/gestionale/rimborsi')->assertNotFound();
     $this->actingAs($op)->get('/gestionale/rimborsi/esporta')->assertNotFound();
     $this->actingAs($op)->post('/gestionale/rimborsi', ['person_id' => '0190e5d4-0000-7000-8000-000000000000'])->assertNotFound();
+});
+
+it('regole fiscali: i limiti dell\'autocertificazione dell\'ente valgono dal giorno indicato, per data della spesa', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $s = app(VolunteerRefundService::class);
+        $p = refundVolunteer();
+        expect($s->selfcertLimits('2026-03-01'))->toBe(['dayLimit' => 1000, 'monthLimit' => 15000]);
+
+        config(['saas.fiscal_rules.enabled' => true]);
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::REFUND_DAY_LIMIT, 1250, '2026-03-15');
+        expect(fn () => $s->request($p->id, RefundRules::SELFCERT, '2026-03-14', 'Prima della regola', '12,00', null, null))->toThrow(LedgerError::class, 'fino a 10 € al giorno')
+            ->and(fn () => $s->request($p->id, RefundRules::SELFCERT, '2026-03-16', 'Troppo', '12,51', null, null))->toThrow(LedgerError::class, 'fino a 12,50 € al giorno');
+        $s->request($p->id, RefundRules::SELFCERT, '2026-03-16', 'Dopo la regola', '12,50', null, null);
+        expect(DB::table('app.volunteer_refunds')->count())->toBe(1);
+    });
 });
