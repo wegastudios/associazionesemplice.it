@@ -459,7 +459,7 @@ Un volontario che anticipa una spesa per l'associazione può chiederne il rimbor
 
 ## I tre tipi di rimborso
 - **Spesa documentata.** Lo scontrino o la fattura (PDF o foto) è obbligatorio.
-- **Autocertificazione.** È senza documenti e ha i limiti di legge, che non si possono cambiare: 10 € al giorno e 150 € al mese per volontario. Il giorno e il mese sono quelli della spesa, non della richiesta. Contano le richieste da approvare, approvate e pagate. Oltre il limite il gestionale rifiuta la richiesta con il messaggio «L'autocertificazione vale fino a 10 € al giorno per volontario: con questa richiesta si supera il limite.» (o il messaggio uguale per i 150 € al mese).
+- **Autocertificazione.** È senza documenti e ha due limiti per volontario, uno al giorno e uno al mese: di partenza sono quelli di legge, 10 € al giorno e 150 € al mese. L'associazione, d'accordo con il commercialista, può adeguarli dalla pagina [Regole fiscali](guida:gestionale-regole-fiscali), area **Rimborsi ai volontari**, da una data che indica. Il giorno e il mese sono quelli della spesa, non della richiesta. Contano le richieste da approvare, approvate e pagate. Oltre il limite il gestionale rifiuta la richiesta con il messaggio «L'autocertificazione vale fino a 10 € al giorno per volontario: con questa richiesta si supera il limite.» (o il messaggio uguale per i 150 € al mese).
 - **Rimborso chilometrico.** C'è solo se l'associazione ha impostato una tariffa al chilometro. L'importo è chilometri × tariffa.
 
 ## Gli stati
