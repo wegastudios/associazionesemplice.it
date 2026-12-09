@@ -43,13 +43,37 @@ set_error_handler(
 
 function asem_ok( $cond, string $msg ): void {
 	if ( ! $cond ) {
-		WP_CLI::warning( 'FAIL: ' . $msg ); // DIAGNOSI 7.2 TEMPORANEA
-		$GLOBALS['asem_diag_fails'] = ( $GLOBALS['asem_diag_fails'] ?? 0 ) + 1;
-		return;
+		WP_CLI::error( 'FAIL: ' . $msg );
 	}
 	WP_CLI::log( 'ok - ' . $msg );
 }
 
+
+/**
+ * C'è un tag con tutti questi attributi, in qualsiasi ordine e con apici doppi o singoli? WordPress 7.2 riscrive l'HTML che passa da wp_kses
+ * (attributi in ordine alfabetico, booleani come selected="selected"): le prove non devono dipendere dall'ordine. null = attributo senza valore.
+ */
+function asem_has_tag( string $html, array $attrs, string $tag = '[a-z][a-z0-9]*' ): bool {
+	$re = '<' . $tag;
+	foreach ( $attrs as $name => $value ) {
+		$n   = preg_quote( (string) $name, '/' );
+		$re .= null === $value
+			? '(?=[^>]*\s' . $n . '(?:[\s>\/=]))'
+			: '(?=[^>]*\s' . $n . '=(?:"' . preg_quote( (string) $value, '/' ) . '"|\'' . preg_quote( (string) $value, '/' ) . '\'))';
+	}
+	return 1 === preg_match( '/' . $re . '[^>]*>/i', $html );
+}
+
+/** Quanti tag hanno tutti questi attributi (vedi {@see asem_has_tag()}). */
+function asem_count_tags( string $html, array $attrs, string $tag = '[a-z][a-z0-9]*' ): int {
+	$n = 0;
+	if ( preg_match_all( '/<' . $tag . '\b[^>]*>/i', $html, $m ) ) {
+		foreach ( $m[0] as $t ) {
+			$n += asem_has_tag( $t, $attrs, $tag ) ? 1 : 0;
+		}
+	}
+	return $n;
+}
 /** Invia una domanda di adesione e, come farebbe chi la scrive, conferma dal link ricevuto (le domande nascono «da confermare»). */
 function asem_ap_confirm_all(): void {
 	global $wpdb;
@@ -1776,7 +1800,7 @@ asem_ok( false !== $wz_p_ente && false !== $wz_p_iva && $wz_p_ente < $wz_p_iva &
 asem_ok( false !== strpos( $wz_html3, 'privacy_page_id' ) && false === strpos( $wz_html3, 'privacy_retention_years' ) && false === strpos( $wz_html3, 'Conservazione dei dati' ) && false !== strpos( $wz_html3, 'altre funzioni facoltative' ), 'procedura: privacy tra le pagine esistenti, niente anonimizzazione, funzioni facoltative a scomparsa' );
 $wz_steps = preg_match_all( '/<section class="asem-wiz-step"(?! data-if)/', $wz_html3 ); // i passi condizionati (le chiavi del provider scelto) compaiono solo a chi li ha scelti
 asem_ok( $wz_steps <= 8, 'procedura: al massimo otto passi (' . $wz_steps . ')' );
-asem_ok( false !== strpos( $wz_html3, 'name="member_wp_users" value="0"' ) && false !== strpos( $wz_html3, 'name="wpusers_present"' ), 'procedura: la scelta su come entrano i soci è nel passo «Cosa ti serve», senza un passo in più' );
+asem_ok( asem_has_tag( $wz_html3, array( 'name' => 'member_wp_users', 'value' => '0' ) ) && false !== strpos( $wz_html3, 'name="wpusers_present"' ), 'procedura: la scelta su come entrano i soci è nel passo «Cosa ti serve», senza un passo in più' );
 asem_ok( false !== strpos( $wz_html3, 'Descrivi il tuo ente e scegli, in 4 brevi sezioni, che cosa vuoi gestire' ) && 4 === preg_match_all( '/<li data-group="/', $wz_html3 ) && false !== strpos( $wz_html3, '>Ente<' ) && false !== strpos( $wz_html3, '>Gestione<' ) && false !== strpos( $wz_html3, '>Pagamenti<' ) && false !== strpos( $wz_html3, '>Aspetto<' ), 'procedura: indicatore di sezione (Ente, Gestione, Pagamenti, Aspetto) al posto del conteggio delle pagine' );
 asem_ok( 2 === preg_match_all( '/<section class="asem-wiz-step"[^>]*data-group="ente"/', $wz_html3 ) && (int) preg_match_all( '/<section class="asem-wiz-step"[^>]*data-group="pagamenti"/', $wz_html3 ) >= 2 && 1 === preg_match_all( '/<section class="asem-wiz-step"[^>]*data-group="gestione"/', $wz_html3 ) && (int) preg_match_all( '/<section class="asem-wiz-step"[^>]*data-group="aspetto"/', $wz_html3 ) >= 1 && 1 === preg_match_all( '/<section class="asem-wiz-step"[^>]*data-group="optional"/', $wz_html3 ) && false === strpos( $wz_html3, 'Passo "' ), 'procedura: l\'ente occupa tre schermate di una sola sezione, l\'elenco dei soci è facoltativo e non si conta' );
 asem_ok( 5 === (int) Settings::get( 'privacy_retention_years' ), 'anonimizzazione: di default 5 anni di inattività' );
@@ -3011,7 +3035,7 @@ asem_ok( false === strpos( $as( $uq, '[associazionesemplice_pagamenti]' ), 'Paga
 Settings::update( array( 'payment_provider' => 'stripe_paypal' ) );
 asem_ok( array( 'stripe', 'paypal' ) === $ps->providers() && $ps->enabled(), 'pagamenti: Stripe e PayPal si possono usare insieme' );
 $both_html = $as( $uq, '[associazionesemplice_pagamenti]' );
-asem_ok( false !== strpos( $both_html, 'Paga con carta' ) && false !== strpos( $both_html, 'Paga con PayPal' ) && false !== strpos( $both_html, 'name="provider" value="stripe"' ) && false !== strpos( $both_html, 'name="provider" value="paypal"' ), 'area soci: due pulsanti, uno per metodo' );
+asem_ok( false !== strpos( $both_html, 'Paga con carta' ) && false !== strpos( $both_html, 'Paga con PayPal' ) && asem_has_tag( $both_html, array( 'name' => 'provider', 'value' => 'stripe' ) ) && asem_has_tag( $both_html, array( 'name' => 'provider', 'value' => 'paypal' ) ), 'area soci: due pulsanti, uno per metodo' );
 Settings::update( array( 'pay_label_paypal' => 'Paga a rate con PayPal', 'pay_note_paypal' => 'Puoi dividere il pagamento in tre rate senza interessi.' ) );
 $both_html = $as( $uq, '[associazionesemplice_pagamenti]' );
 asem_ok( false !== strpos( $both_html, 'Paga a rate con PayPal' ) && false !== strpos( $both_html, 'Puoi dividere il pagamento in tre rate' ) && false !== strpos( $both_html, 'Paga con carta' ) && false === strpos( $both_html, '>Paga con PayPal<' ), 'area soci: le diciture di PayPal sono quelle scelte, quelle di Stripe restano' );
@@ -4309,7 +4333,7 @@ unset( $_GET['asem_session'] );
 asem_ok( false !== strpos( $det, 'partecipazione come ospite' ) && false !== strpos( $det, 'risulta registrato anche come' ) && false !== strpos( $det, 'da invitare ad associarsi' ), 'lista prenotati all\'ingresso: chi gestisce vede quante volte è venuto e se risulta registrato anche con altri nomi' );
 asem_ok( false === strpos( $det, '333 5555552' ) && false === strpos( $det, 'wa.me' ), 'lista prenotati all\'ingresso: nessun cellulare mostrato a chi gestisce l\'evento' );
 $set_html = asem_render( array( Admin\SettingsPage::class, 'render' ), 'Ospiti: soglia di segnalazione' );
-asem_ok( 4 === substr_count( $set_html, 'class="asem-section asem-card"' ) && 1 === substr_count( $set_html, 'asem-card" open' ), 'impostazioni: quattro sezioni richiudibili, solo la prima aperta' );
+asem_ok( 4 === asem_count_tags( $set_html, array( 'class' => 'asem-section asem-card' ) ) && 1 === asem_count_tags( $set_html, array( 'class' => 'asem-section asem-card', 'open' => null ) ) + asem_count_tags( $set_html, array( 'class' => 'asem-section asem-card', 'open' => '' ) ) + asem_count_tags( $set_html, array( 'class' => 'asem-section asem-card', 'open' => 'open' ) ), 'impostazioni: quattro sezioni richiudibili, solo la prima aperta' );
 foreach ( array( 'membership_fee', 'cancel_policy_default', 'whatsapp_button', 'gate_message' ) as $set_field ) {
 	$set_pos = strpos( $set_html, 'name="' . $set_field . '"' );
 	asem_ok( false !== $set_pos && substr_count( substr( $set_html, 0, $set_pos ), '<form' ) > substr_count( substr( $set_html, 0, $set_pos ), '</form' ), 'impostazioni: il campo ' . $set_field . ' resta dentro il modulo' );
@@ -4894,7 +4918,7 @@ asem_ok( $first <= $today ? 3000 === $wd_row['summary']['total_due'] : ( 0 === $
 $dash = asem_render( array( Admin\DashboardPage::class, 'render' ), 'Pagamenti da incassare' );
 asem_ok( false !== strpos( $dash, 'Corso Rapido' ) && false !== strpos( $dash, 'asem-income' ), 'bacheca: le mensilità già dovute compaiono con il pulsante per incassare' );
 $inc_page = asem_render( array( Admin\IncomePage::class, 'render' ), 'asem-income-data', array( 'person_id' => (string) $fy_p ) );
-asem_ok( false !== strpos( $inc_page, 'value="' . $fy_p . '" selected' ) || false !== strpos( $inc_page, "value='" . $fy_p . "' selected" ) || false !== strpos( $inc_page, 'selected=\'selected\'' ), 'incasso: la persona arriva già scelta dalla bacheca' );
+asem_ok( asem_has_tag( $inc_page, array( 'value' => (string) $fy_p, 'selected' => null ), 'option' ) || asem_has_tag( $inc_page, array( 'value' => (string) $fy_p, 'selected' => 'selected' ), 'option' ), 'incasso: la persona arriva già scelta dalla bacheca' );
 asem_render( array( Admin\ActivitiesPage::class, 'render_detail' ), 'Disdici il rinnovo', array( 'id' => $wd_c ) );
 
 // ---------- Corsi a pagamento unico, date di fine, calendario ----------
@@ -5426,7 +5450,7 @@ $yl_set = asem_throws( function () { Settings::update( array( 'fiscal_start_mont
 asem_ok( 'Hai già chiuso un anno fiscale: il mese di inizio non si può più cambiare.' === $yl_set && 1 === \AssociazioneSemplice\FiscalYears::start_month(), 'esercizi: con un esercizio chiuso il mese di inizio non si cambia' );
 Settings::update( array( 'fiscal_start_month' => 1 ) ); // lo stesso valore si può risalvare
 $yl_html = asem_render( array( Admin\EntityPage::class, 'render' ), 'Hai già chiuso un anno fiscale' );
-asem_ok( 1 === preg_match( '/<select name="fiscal_start_month"[^>]*disabled/', $yl_html ), 'esercizi: nella scheda Dati e fiscalità il mese è bloccato e dice perché' );
+asem_ok( ( asem_has_tag( $yl_html, array( 'name' => 'fiscal_start_month', 'disabled' => null ), 'select' ) || asem_has_tag( $yl_html, array( 'name' => 'fiscal_start_month', 'disabled' => 'disabled' ), 'select' ) || asem_has_tag( $yl_html, array( 'name' => 'fiscal_start_month', 'disabled' => '' ), 'select' ) ), 'esercizi: nella scheda Dati e fiscalità il mese è bloccato e dice perché' );
 
 // riapertura: solo l'ultimo chiuso, con il motivo
 \AssociazioneSemplice\FiscalYears::close( $yl_y2 ); // ora si può: l'anno precedente è chiuso
@@ -10169,7 +10193,7 @@ $dn_save->setAccessible( true );
 asem_ok( null !== asem_throws( function () use ( $dn_save ) { $dn_save->invoke( null, array( 'donate_enabled' => '1', 'donate_paypal' => 'xx' ) ); } ), 'donazioni: non si accendono senza un conto valido' );
 $dn_save->invoke( null, array( 'donate_enabled' => '1', 'donate_paypal' => 'donazioni@example.org', 'donate_amounts' => '5;15', 'donate_purpose' => 'Per il tetto' ) );
 $dn_html = do_shortcode( '[associazionesemplice_donazioni]' );
-asem_ok( false !== strpos( $dn_html, 'https://www.paypal.com/donate' ) && false !== strpos( $dn_html, 'value="donazioni@example.org"' ) && false !== strpos( $dn_html, 'value="15.00"' ) && false !== strpos( $dn_html, 'Per il tetto' ) && false !== strpos( $dn_html, 'name="currency_code" value="EUR"' ), 'donazioni: il modulo porta a PayPal con conto, causale e importi' );
+asem_ok( false !== strpos( $dn_html, 'https://www.paypal.com/donate' ) && false !== strpos( $dn_html, 'value="donazioni@example.org"' ) && false !== strpos( $dn_html, 'value="15.00"' ) && false !== strpos( $dn_html, 'Per il tetto' ) && asem_has_tag( $dn_html, array( 'name' => 'currency_code', 'value' => 'EUR' ) ), 'donazioni: il modulo porta a PayPal con conto, causale e importi' );
 asem_render( array( Admin\DonatePage::class, 'render' ), 'Conto PayPal' );
 $dn_save->invoke( null, array( 'donate_paypal' => 'donazioni@example.org' ) );
 asem_ok( false === strpos( do_shortcode( '[associazionesemplice_donazioni]' ), '<form' ), 'donazioni: spente il modulo sparisce' );
@@ -14830,5 +14854,4 @@ require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: p
 
 asem_ok( ! $GLOBALS['asem_warnings'], 'nessun warning/notice/deprecation PHP dal plugin' .( $GLOBALS['asem_warnings'] ? ': ' . implode( ' | ', array_slice( $GLOBALS['asem_warnings'], 0, 5 ) ) : '' ) );
 
-if ( ! empty( $GLOBALS['asem_diag_fails'] ) ) { WP_CLI::error( 'DIAGNOSI: ' . $GLOBALS['asem_diag_fails'] . ' controlli falliti' ); }
 WP_CLI::success( 'Tutti i controlli sono passati.' );
