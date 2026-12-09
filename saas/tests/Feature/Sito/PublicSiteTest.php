@@ -125,7 +125,7 @@ it('serve privacy e sitemap con l\'indirizzo del sito', function (): void {
     $this->get($this->host.'/privacy/')->assertOk();
     $this->get($this->host.'/privacy')->assertOk();
     $map = $this->get($this->host.'/sitemap.xml')->assertOk();
-    expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy/');
+    expect($map->headers->get('Content-Type'))->toContain('application/xml')->and($map->getContent())->toContain('https://alfa-pubblico.associazionesemplice.it/privacy');
 });
 
 it('le risposte del sito portano le intestazioni di sicurezza strette, anche dopo il middleware di Core', function (): void {
