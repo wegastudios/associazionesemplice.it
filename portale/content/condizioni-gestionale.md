@@ -1,4 +1,4 @@
-Associazione Semplice · versione del 3 dicembre 2026
+Associazione Semplice · versione del 9 dicembre 2026
 
 ## 1. Chi siamo e a chi ci rivolgiamo
 Il gestionale è un servizio online per associazioni e altri enti del Terzo settore, offerto dal **Venditore** indicato qui sotto («noi»).
@@ -34,6 +34,9 @@ Se ritiriamo una funzione dalla vendita, chi la ha già e continua a rinnovare s
 8.1 Alla fine dell'abbonamento di una funzione o del servizio i tuoi dati restano conservati per **12 mesi**, poi si cancellano. In questo periodo non puoi usare né esportare i dati: **per esportarli devi rinnovare.**
 8.2 Puoi chiederci la cancellazione anticipata per iscritto (art. 18 per il ruolo che abbiamo sui dati degli iscritti).
 8.3 I dati sono tuoi: noi non li usiamo per scopi diversi dal servizio.
+8.4 **Documenti e file mentre il servizio è attivo.** I file che carichi (allegati, PDF delle ricevute, documenti) restano **12 mesi dalla chiusura dell'anno fiscale** a cui appartengono (24 mesi se l'anno non è stato chiuso), poi si cancellano. Restano le righe e i dati: sparisce solo il file. Prima di ogni cancellazione ti avvisiamo per email, così hai il tempo di scaricare quello che ti serve.
+8.5 Con l'**Archivio documenti** i file restano **10 anni** invece di 12 mesi. Se disdici l'Archivio, i file restano 12 mesi dal giorno in cui li hai caricati, poi si cancellano, sempre con l'avviso per email. L'Archivio è uno spazio a tua disposizione: non è conservazione sostitutiva né a norma.
+8.6 La conservazione dei documenti che la legge richiede (scritture contabili, ricevute, libri sociali e simili) resta **a carico dell'associazione**: scarica e tieni una copia dove la legge lo prevede.
 
 ## 9. Durata, rinnovo, disdetta
 9.1 I periodi (mensile o annuale) si rinnovano da soli alla scadenza, allo stesso prezzo, finché non disdici.
