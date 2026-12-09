@@ -98,8 +98,9 @@ it('calcola le scadenze con le regole del 9/12: chiusura, chiusura in ritardo, a
         ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), $open, false, false)))->toBe('2027-12-31 mai chiuso')
         ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), $closed, true, false)))->toBe('2035-12-31')
         ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), [], false, false)))->toBe('2026-06-10')
-        // Archivio disdetto: 12 mesi dal caricamento, anche con l'anno chiuso.
-        ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), $closed, false, true)))->toBe('2026-06-10');
+        // Archivio disdetto: l'anno chiuso conta dalla chiusura; l'anno aperto 12 mesi dal caricamento.
+        ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), $closed, false, true)))->toBe('2027-01-15')
+        ->and($at(DocumentExpiry::expiry($doc('2025-06-10'), $open, false, true)))->toBe('2026-06-10');
 });
 
 it('a interruttore spento non fa niente; la prova a vuoto conta e non scrive né avvisa', function (): void {
