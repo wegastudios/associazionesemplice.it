@@ -2407,10 +2407,11 @@ $uin( 'u-ria', 'o-ria' ); $uout( 'o-ria', 'cancelled', '2026-01-01', '2026-01-01
 $udel = Portale\Usage::purgeEnded( $cdb, $unow );
 $ureft = array_column( $cdb->all( 'SELECT ref FROM saas_usage' ), 'ref' );
 check( 'consumi: cancellati solo dopo 12 mesi dalla fine del servizio (attivo, recente e riattivato restano)', 3 === $udel && in_array( 'u-att', $ureft, true ) && in_array( 'u-rec', $ureft, true ) && in_array( 'u-ria', $ureft, true ) && ! in_array( 'u-old', $ureft, true ) && ! in_array( 'u-lim', $ureft, true ) && ! in_array( 'u-nou', $ureft, true ) );
-$cdb->run( 'DELETE FROM saas_usage WHERE ref = ?', array( $uref ) );
-$uout( 'org-1', 'suspended', '2025-01-01', '2025-01-01 10:00:00', 9 );
-list( $uc2, $uo2 ) = Portale\Usage::accept( $cdb, $ubody( $usign() ), 1000000 );
-check( 'consumi: l\'invio di un servizio finito da oltre 12 mesi non ricrea la riga e non è «sconosciuto»', 200 === $uc2 && 0 === $uo2['saved'] && 1 === $uo2['unknown'] && array( 'sconosciuto' ) === $uo2['unknown_refs'] && ! $cdb->one( 'SELECT 1 AS x FROM saas_usage WHERE ref = ?', array( $uref ) ) );
+$cdb->run( 'INSERT INTO saas_orgs (ref, customer_id, org_id, name, slug, rev, created_at) VALUES (?,?,?,?,?,?,?)', array( 'ref-fine', 'cu1', 'org-fine', 'Fine', 'fine', 1, Db::now() ) );
+$uout( 'org-fine', 'suspended', '2025-01-01', '2025-01-01 10:00:00', 9 );
+$uf = $usign( array( 'orgs' => array( array( 'org_id' => 'org-fine', 'ref' => 'ref-fine', 'members' => 4, 'operators' => 1, 'einvoices_year' => 0 ) ) ) );
+list( $uc2, $uo2 ) = Portale\Usage::accept( $cdb, $ubody( $uf ), 1000000 );
+check( 'consumi: l\'invio di un servizio finito da oltre 12 mesi non ricrea la riga e non è «sconosciuto»', 200 === $uc2 && 0 === $uo2['saved'] && 0 === $uo2['unknown'] && ! $cdb->one( 'SELECT 1 AS x FROM saas_usage WHERE ref = ?', array( 'ref-fine' ) ) );
 $uMany = array();
 for ( $i = 0; $i < 60; $i++ ) {
 	$uMany[] = array( 'org_id' => 'o' . $i, 'ref' => 'ignoto-' . $i, 'members' => 1, 'operators' => 1, 'einvoices_year' => 0 );
