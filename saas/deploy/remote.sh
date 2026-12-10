@@ -139,6 +139,13 @@ else
     echo "Attenzione: crontab non disponibile, configura lo scheduler a mano (vedi docs/RILASCIO.md)." >&2
 fi
 
+# Solo la produzione: ogni notte la pulizia dei log del server oltre 90 giorni (deploy/log-cleanup.sh). Lavora solo dopo
+# l'azione pulizia-log-esegui, che crea shared/.pulizia-log-accesa; l'esito dell'ultima notte in shared/pulizia-log-ultima.txt.
+if [ "$(basename "$BASE")" = "saas" ] && command -v crontab >/dev/null; then
+    CLEAN="17 4 * * * BASE=$BASE bash $BASE/current/deploy/log-cleanup.sh apply > $BASE/shared/pulizia-log-ultima.txt 2>&1"
+    ( crontab -l 2>/dev/null | grep -Fq "$BASE/current/deploy/log-cleanup.sh" ) || ( crontab -l 2>/dev/null; echo "$CLEAN" ) | crontab -
+fi
+
 # Si tengono le ultime versioni, mai quella in uso.
 CURRENT="$(readlink "$BASE/current")"
 ls -1dt "$BASE"/releases/*/ | sed 's#/$##' | tail -n +$((KEEP + 1)) | while read -r old; do

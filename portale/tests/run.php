@@ -2407,6 +2407,21 @@ $uin( 'u-ria', 'o-ria' ); $uout( 'o-ria', 'cancelled', '2026-01-01', '2026-01-01
 $udel = Portale\Usage::purgeEnded( $cdb, $unow );
 $ureft = array_column( $cdb->all( 'SELECT ref FROM saas_usage' ), 'ref' );
 check( 'consumi: cancellati solo dopo 12 mesi dalla fine del servizio (attivo, recente e riattivato restano)', 3 === $udel && in_array( 'u-att', $ureft, true ) && in_array( 'u-rec', $ureft, true ) && in_array( 'u-ria', $ureft, true ) && ! in_array( 'u-old', $ureft, true ) && ! in_array( 'u-lim', $ureft, true ) && ! in_array( 'u-nou', $ureft, true ) );
+
+// --- Registri: righe oltre 90 giorni ---------------------------------------------------------------------------------------
+$lnow = strtotime( '2027-02-01 UTC' );
+$ltxt = "Content-type: text/html\n[17-Oct-2026 12:16:53 Europe/Rome] PHP Fatal error: x\nStack trace:\n[20-Nov-2026 10:00:00 Europe/Rome] ok\n2026-10-30T10:00:00+01:00 lavoro vecchio\n2026-12-01T10:00:00+01:00 lavoro\n  seguito\n";
+list( $lkeep, $lcuts ) = Portale\LogPrune::filter( $ltxt, $lnow );
+check( 'registri: tolte le righe oltre 90 giorni (con quelle senza data), tenute le altre', 4 === $lcuts && "[20-Nov-2026 10:00:00 Europe/Rome] ok\n2026-12-01T10:00:00+01:00 lavoro\n  seguito\n" === $lkeep );
+list( $lk2, $lc2 ) = Portale\LogPrune::filter( "senza date\naltro\n", $lnow );
+check( 'registri: un file senza nessuna data non si tocca', 0 === $lc2 && "senza date\naltro\n" === $lk2 );
+$lf = sys_get_temp_dir() . '/portale-log-' . bin2hex( random_bytes( 4 ) ) . '.log';
+file_put_contents( $lf, $ltxt );
+$lprova = Portale\LogPrune::file( $lf, $lnow, false );
+$lintatto = $ltxt === file_get_contents( $lf );
+$lreale = Portale\LogPrune::file( $lf, $lnow, true );
+check( 'registri: in prova non scrive; con --apply riscrive il file', 4 === $lprova && $lintatto && 4 === $lreale && $lkeep === file_get_contents( $lf ) && 0 === Portale\LogPrune::file( $lf . '.manca', $lnow, true ) );
+@unlink( $lf );
 $cdb->run( 'INSERT INTO saas_orgs (ref, customer_id, org_id, name, slug, rev, created_at) VALUES (?,?,?,?,?,?,?)', array( 'ref-fine', 'cu1', 'org-fine', 'Fine', 'fine', 1, Db::now() ) );
 $uout( 'org-fine', 'suspended', '2025-01-01', '2025-01-01 10:00:00', 9 );
 $uf = $usign( array( 'orgs' => array( array( 'org_id' => 'org-fine', 'ref' => 'ref-fine', 'members' => 4, 'operators' => 1, 'einvoices_year' => 0 ) ) ) );

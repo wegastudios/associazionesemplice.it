@@ -115,6 +115,8 @@ function asem_ready_to_delete( int $id ): int {
 	global $wpdb;
 	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'enrollments' ) . ' SET end_month = %s WHERE person_id = %d AND end_month IS NULL', gmdate( 'Y-m' ), $id ) );
 	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'bookings' ) . ' b JOIN ' . \AssociazioneSemplice\Db::t( 'sessions' ) . " s ON s.id = b.session_id SET b.status = 'cancelled' WHERE b.person_id = %d AND b.status = 'booked' AND s.session_date >= %s", $id, current_time( 'Y-m-d' ) ) );
+	// decisione del 10/12/2026: chi è socio in un anno fiscale non chiuso non si anonimizza né si elimina; per le prove la tessera di quegli anni si toglie
+	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'memberships' ) . ' SET deleted_at = %s WHERE person_id = %d AND deleted_at IS NULL AND NOT (' . \AssociazioneSemplice\YearLock::in_closed_sql( 'valid_from' ) . ' AND ' . \AssociazioneSemplice\YearLock::in_closed_sql( 'valid_to' ) . ')', \AssociazioneSemplice\Db::now(), $id ) ); // phpcs:ignore
 	return $id;
 }
 
@@ -5750,7 +5752,7 @@ asem_ok( 'Fotografia di prova non riuscita.' === $mb_msg && \AssociazioneSemplic
 $mb_matE = $mb_mat( $mb_e );
 $wpdb->update( Db::t( 'people' ), array( 'last_name' => 'Rinominata' ), array( 'id' => $mb_a ) );
 $people->delete( asem_ready_to_delete( $mb_e ) );
-\AssociazioneSemplice\Privacy::anonymize( $mb_d );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $mb_d ) );
 $mb_after = \AssociazioneSemplice\MemberBook::rows( '', $mb_y );
 $mb_names = array_column( $mb_after, 'name' );
 asem_ok( array_column( $mb_pre, 'name' ) === $mb_names && in_array( 'Cancellata Elena', $mb_names, true ) && in_array( 'Cessato Dario', $mb_names, true ) && in_array( 'Cavallo Anna', $mb_names, true ), 'libro chiuso: un socio cancellato, uno anonimizzato e uno rinominato dopo la chiusura restano come erano nella fotografia' );
@@ -5913,7 +5915,7 @@ $rs_p  = $people->create( array( 'type' => 'ordinary', 'first_name' => 'Ottavia'
 $rs_nm = $people->full_name( $people->get( $rs_p ) );
 $wpdb->update( Db::t( 'transactions' ), array( 'person_id' => $rs_p, 'description' => 'Offerta di ' . $rs_nm ), array( 'id' => $rs_tx1 ) );
 $wpdb->update( Db::t( 'transactions' ), array( 'person_id' => $rs_p, 'description' => 'Offerta di ' . $rs_nm ), array( 'id' => $rs_tx4 ) );
-\AssociazioneSemplice\Privacy::anonymize( $rs_p );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $rs_p ) );
 $rs_d1 = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT description FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $rs_tx1 ) );
 $rs_d4 = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT description FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $rs_tx4 ) );
 asem_ok( false !== strpos( $rs_d1, $rs_nm ) && false === strpos( $rs_d4, $rs_nm ) && false !== strpos( $rs_d4, '[anonimizzato]' ), 'anonimizzazione: la descrizione di un movimento di un esercizio chiuso non si riscrive, quella di un movimento aperto sì' );
@@ -6837,10 +6839,10 @@ $ex = \AssociazioneSemplice\Privacy::export( $pv );
 asem_ok( \AssociazioneSemplice\Privacy::has_consent( $people->get( $pv ) ) && 'gianni.privacy@example.com' === $ex['anagrafica']['email'] && 1 === count( $ex['pagamenti'] ) && 'paper' === $people->get( $pv )['privacy_consent_source'], 'privacy: consenso registrato e dati esportati' );
 asem_ok( \AssociazioneSemplice\Privacy::can_export( $pv ) && ! \AssociazioneSemplice\Privacy::can_export( 0 ), 'privacy: l\'amministratore può scaricare i dati' );
 $pv_g = $people->create( array( 'type' => 'guest', 'first_name' => 'Ospite', 'last_name' => 'Dipv', 'phone' => '333 4440003', 'host_person_id' => $pv ) );
-asem_ok( false !== strpos( \AssociazioneSemplice\Privacy::blocker( $pv ), 'ospiti' ) && null !== asem_throws( function () use ( $pv ) { \AssociazioneSemplice\Privacy::anonymize( $pv ); } ), 'privacy: con ospiti collegati non si anonimizza' );
+asem_ok( false !== strpos( \AssociazioneSemplice\Privacy::blocker( $pv ), 'ospiti' ) && null !== asem_throws( function () use ( $pv ) { \AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pv ) ); } ), 'privacy: con ospiti collegati non si anonimizza' );
 $people->delete( asem_ready_to_delete( $pv_g ) );
 $tx_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . " WHERE person_id = $pv" );
-\AssociazioneSemplice\Privacy::anonymize( $pv );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pv ) );
 $pv_row = $wpdb->get_row( 'SELECT * FROM ' . Db::t( 'people' ) . " WHERE id = $pv", ARRAY_A );
 $pv_desc = (string) $wpdb->get_var( 'SELECT description FROM ' . Db::t( 'transactions' ) . " WHERE person_id = $pv LIMIT 1" );
 asem_ok( 'Persona' === $pv_row['first_name'] && null === $pv_row['email'] && null === $pv_row['phone'] && null === $pv_row['tax_code'] && ! empty( $pv_row['anonymized_at'] ) && false === get_user_by( 'id', $pv_uid ), 'privacy: anonimizzazione toglie dati personali e utente del sito' );
@@ -8637,7 +8639,7 @@ $wpdb->insert( Db::t( 'payments' ), array( 'public_id' => 'anon-test-' . $sx_p, 
 $sx_fund = \AssociazioneSemplice\Plugin::funds()->create( 'Rimborso Ada Daanonimizzare — gita', 0, $sx_p );
 $wpdb->insert( Db::t( 'notices' ), array( 'activity_id' => $at_c, 'author_user_id' => $sx_uid, 'author_name' => 'Ada Daanonimizzare', 'subject' => 'Prova', 'body' => 'Prova', 'created_at' => Db::now() ) );
 $wpdb->insert( Db::t( 'import_batches' ), array( 'created_at' => Db::now(), 'source' => 'prova-anonimizzazione', 'summary' => '{}', 'data' => wp_json_encode( array( 'people_updated' => array( $sx_p => array( 'first_name' => 'Ada', 'email' => 'ada.vecchia@example.com' ) ) ) ) ) );
-\AssociazioneSemplice\Privacy::anonymize( $sx_p );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $sx_p ) );
 asem_ok(
 	false === strpos( (string) $wpdb->get_var( 'SELECT items FROM ' . Db::t( 'payments' ) . " WHERE public_id = 'anon-test-$sx_p'" ), 'Daanonimizzare' )
 	&& false === strpos( (string) $wpdb->get_var( 'SELECT name FROM ' . Db::t( 'funds' ) . ' WHERE id = ' . (int) $sx_fund ), 'Daanonimizzare' )
@@ -12001,7 +12003,7 @@ asem_ok( 0 === \AssociazioneSemplice\Newsletter::sync()['added'] && ! array_filt
 \AssociazioneSemplice\Consents::set( $be_anna, 'newsletter', true, 'web' );
 asem_ok( 1 === \AssociazioneSemplice\Newsletter::sync()['added'], 'newsletter: se rinnova il consenso torna in lista' );
 $be_nl_log = array();
-\AssociazioneSemplice\Privacy::anonymize( $be_anna );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $be_anna ) );
 $be_patch = array_values( array_filter( $be_nl_log, function ( $c ) { return 'PATCH' === $c['method']; } ) );
 asem_ok( 1 === count( $be_patch ) && 'unsubscribed' === $be_patch[0]['body']['status'] && 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AssociazioneSemplice\Db::t( 'newsletter_sync' ) . ' WHERE person_id = ' . (int) $be_anna ) && null === \AssociazioneSemplice\Consents::get( $be_anna, 'newsletter' ), 'newsletter: la persona anonimizzata è tolta dalla lista e i suoi consensi cancellati' );
 $be_page = asem_render( array( \AssociazioneSemplice\Admin\BlockEPanels::class, 'integrations' ), 'Newsletter' );
@@ -12037,7 +12039,7 @@ Settings::update( array( 'newsletter_provider' => '', 'newsletter_list' => '', '
 Settings::clear_secret( 'newsletter_mailchimp_key' );
 Settings::clear_secret( 'sms_brevo_key' );
 // anonimizzazione: spariscono coda SMS e consensi
-\AssociazioneSemplice\Privacy::anonymize( $be_sara );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $be_sara ) );
 asem_ok( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AssociazioneSemplice\Db::t( 'sms_queue' ) . ' WHERE person_id = ' . (int) $be_sara ) && null === \AssociazioneSemplice\Consents::get( $be_sara, 'sms' ), 'privacy: l\'anonimizzazione cancella SMS in coda e consensi' );
 asem_ok( 'Persona' === $people->get( $be_sara )['first_name'] && ! isset( \AssociazioneSemplice\Consents::privacy_export( array(), $be_tino )['consensi_sms_newsletter'][0] ), 'privacy: l\'esportazione dei dati include i consensi (vuota se non ce ne sono)' );
 wp_set_current_user( 1 );
@@ -14849,6 +14851,7 @@ require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'ent
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
+require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

@@ -58,6 +58,21 @@ final class GoogleDrive extends OAuthDestination
         return 'https://oauth2.googleapis.com/token';
     }
 
+    protected function consentUrl(): string
+    {
+        return 'https://accounts.google.com/o/oauth2/v2/auth';
+    }
+
+    protected function fileScope(): string
+    {
+        return 'https://www.googleapis.com/auth/drive.file';
+    }
+
+    protected function consentOptions(): array
+    {
+        return ['access_type' => 'offline', 'prompt' => 'consent select_account'];
+    }
+
     protected function refusal(Response $response): CloudFailure
     {
         return match ($response->json('error.errors.0.reason')) {
