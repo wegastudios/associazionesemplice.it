@@ -123,7 +123,10 @@ final readonly class MemberAccess
         if ($row === null || ! is_string($row->id ?? null)) {
             return null;
         }
-        $this->table('app.member_login_tokens')->where('id', $row->id)->update(['used_at' => now()]);
+        // Una volta sola anche con due richieste insieme: vince chi segna per primo l'uso, l'altra non entra.
+        if ($this->table('app.member_login_tokens')->where('id', $row->id)->whereNull('used_at')->update(['used_at' => now()]) !== 1) {
+            return null;
+        }
         if ($row->kind === 'staff') {
             return is_string($row->person_id ?? null) && $this->profiles->canLogin($row->person_id) ? ['person_id' => $row->person_id, 'email' => null] : null;
         }
