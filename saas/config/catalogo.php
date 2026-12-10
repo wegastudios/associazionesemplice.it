@@ -151,13 +151,14 @@ $catalog = [
             'communications' => ['state' => 'excluded'],
             'association_life' => ['state' => 'excluded'],
         ], ['member_area' => [], 'einvoice' => ['yearly' => 50]]),
+        // Grande versione 1: già pubblicata, resta com'è. «1 sito incluso» sta nella Grande versione 2, creata dal modulo
+        // del catalogo (/saas/admin/catalogo, Piani → Grande) e non qui: il file è solo il contenuto di partenza.
         $tier('grande', 3, 'Grande', 'Per le associazioni grandi, fino a 1.000 soci', 1000, 5900, 50, '50 persone', [
             'member_area' => ['state' => 'included'],
             'einvoice' => ['state' => 'limit', 'text' => "50 fatture all'anno incluse"],
             'communications' => ['state' => 'included'],
             'association_life' => ['state' => 'included'],
-            'site' => ['state' => 'limit', 'text' => '1 sito incluso'],
-        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => [], 'site' => ['sites' => 1]]),
+        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => []]),
     ],
 
     'addons' => [
@@ -175,7 +176,7 @@ $catalog = [
         ],
         // Sito dell'associazione (10/12/2026, Luca): add-on a sé, 1 sito incluso, siti in più come quantità dell'add-on; nel
         // piano Grande è incluso (senza elenco dei piani: anche sulla Grande si comprano siti in più). Nascosto e non in vendita; prezzo 0 = da decidere.
-        array_replace($package('site', 'Sito', 0), ['visible' => false]),
+        array_replace($package('site', 'Sito', 0), ['visible' => false, 'addon_version' => 2]),
         // AI con la propria chiave (3/12/2026): voce a parte, a 0 €, nascosta finché la funzione non è completa.
         array_replace($package('ai_byok', 'AI con la propria chiave', 0), ['visible' => false]),
         // App dei soci (3/12/2026): add-on a sé, nascosto; prezzo e pacchetti in cui entra si decidono dopo (0 = da decidere).
