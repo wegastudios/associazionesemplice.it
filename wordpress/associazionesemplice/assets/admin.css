@@ -380,5 +380,9 @@
 /* Campi per caricare file: il pulsante «Scegli file» come i pulsanti secondari di WordPress, non quello grigio del browser */
 .asem input[type=file]::file-selector-button { min-height: 30px; margin-right: 8px; padding: 0 10px; border: 1px solid #2271b1; border-radius: 3px; background: #f6f7f7; color: #2271b1; font: inherit; font-size: 13px; cursor: pointer; }
 .asem input[type=file]::file-selector-button:hover { background: #f0f0f1; border-color: #0a4b78; color: #0a4b78; }
+/* Pulsanti «elimina», «Togli» e «×» scritti con la sola classe button-link-delete: come i link rossi di WordPress, non il riquadro grigio del browser */
+.asem button.button-link-delete:not(.button) { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; color: #b32d2e; font: inherit; text-decoration: underline; cursor: pointer; }
+.asem button.button-link-delete:not(.button):hover, .asem button.button-link-delete:not(.button):focus { color: #a00; }
+.asem .asem-chip button.button-link-delete:not(.button) { text-decoration: none; font-size: 1.1em; line-height: 1; padding: 0 2px; }
 .asem #asem-medical input[type=text] { max-width: 100%; box-sizing: border-box; }
 .asem form.asem-inline .button { max-width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 30px; }
