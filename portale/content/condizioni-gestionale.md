@@ -81,6 +81,8 @@ Se il servizio è sospeso, le pulizie automatiche dei dati si fermano: chi riatt
 
 Un dato cancellato può restare nelle copie di sicurezza **fino a 90 giorni**; poi sparisce anche da lì.
 
+I registri tecnici del server (accessi, errori e lavori pianificati) si conservano fino a 90 giorni; i registri dell'applicazione del gestionale 14 giorni. Poi si cancellano. I registri del server web e le protezioni dell'hosting sono gestiti da SupportHost.
+
 ## 15. Fatture
 Ogni pagamento ricevuto produce **la sua fattura o ricevuta** (con il bundle o i singoli pacchetti pagati in quel pagamento), che trovi nell'area riservata. Un eventuale storno o rimborso si registra con una **nota di credito** collegata alla fattura.
 
