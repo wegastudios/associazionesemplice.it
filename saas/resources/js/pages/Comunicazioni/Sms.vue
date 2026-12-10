@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ settings: Object, providers: Array, broadcasts: Array, audiences: Object, activities: Array, partsThisMonth: Number, contactsOk: Boolean, canEdit: Boolean });
+const props = defineProps({ settings: Object, providers: Array, broadcasts: Array, audiences: Object, activities: Array, partsThisMonth: Number, usage: Object, contactsOk: Boolean, canEdit: Boolean });
 
 const conf = useForm({ provider: props.settings.provider ?? props.providers[0]?.id ?? '', sender: props.settings.sender, keys: {} });
 const fields = computed(() => props.providers.find((p) => p.id === conf.provider)?.fields ?? {});
@@ -31,7 +31,13 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
                 Un SMS a un gruppo di persone. Partono solo a chi ha dato il consenso agli SMS e ha un cellulare valido. Gli SMS si pagano al tuo fornitore: qui vedi quanti pezzi hai usato.
                 Nel testo puoi scrivere {nome} e {associazione}.
             </p>
-            <p class="mt-1 text-sm">Pezzi di SMS partiti questo mese: <strong>{{ partsThisMonth }}</strong></p>
+            <p class="mt-1 text-sm">Pezzi di SMS partiti questo mese: <strong>{{ partsThisMonth }}</strong> su un tetto di <strong>{{ usage.cap }}</strong>.</p>
+            <p v-if="usage.full" role="alert" class="mt-2 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+                Hai raggiunto il tetto di SMS di questo mese: non se ne possono mandare altri fino al primo del mese. Per un tetto più alto scrivici.
+            </p>
+            <p v-else-if="usage.warn" role="status" class="mt-2 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+                Sei al {{ usage.percent }}% del tetto mensile di SMS ({{ usage.used + usage.queued }} pezzi su {{ usage.cap }}): ne restano pochi.
+            </p>
         </div>
 
         <p v-if="!contactsOk" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
