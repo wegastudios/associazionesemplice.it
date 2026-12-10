@@ -142,6 +142,8 @@ it('un\'altra associazione non vede le fatture ricevute e senza pacchetto le pag
 // Conservazione: le fatture nell'esportazione completa.
 it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le ricevute dello SDI, anche a funzione spenta', function (): void {
     $this->bridge->receive($this->alfa->id, new IncomingInvoice('p-600', 'IT01234567897_IIIII.xml', passiveXml()));
+    // Funzione davvero spenta: né interruttore né pacchetto, e l'esportazione c'è lo stesso.
+    expect(app(Features::class)->enabled(App\Modules\Core\Contracts\Feature::EInvoice, $this->alfa->id))->toBeFalse();
     $files = $this->orgContext()->run($this->alfa->id, function () {
         $note = App\Modules\Fatturazione\Models\EInvoice::create([
             'year' => 2027, 'type' => 'TD01', 'seq' => 1, 'number' => '1/2027', 'issue_date' => '2027-03-15', 'status' => 'accepted', 'total_cents' => 12200,
@@ -156,11 +158,11 @@ it('l\'esportazione completa porta gli XML emessi e ricevuti, gli elenchi e le r
     expect(array_keys($files))->toEqualCanonicalizing([
         'fatture-elettroniche/elenco-emesse.csv', 'fatture-elettroniche/ricevute-sdi.csv', 'fatture-elettroniche/emesse/IT12345678903_00001.xml',
         'fatture-elettroniche/elenco-ricevute.csv', 'fatture-elettroniche/ricevute/IT01234567897_IIIII.xml',
-        'fatture-elettroniche/indice-conservazione.csv',
+        'fatture-elettroniche/indice-impronte.csv',
     ])->and($files['fatture-elettroniche/emesse/IT12345678903_00001.xml'])->toBe('<x/>')
         ->and($files['fatture-elettroniche/elenco-emesse.csv'])->toContain('1/2027')->toContain('Ditta Rossi S.r.l.')
         ->and($files['fatture-elettroniche/ricevute-sdi.csv'])->toContain('accepted')
-        ->and($files['fatture-elettroniche/indice-conservazione.csv'])->toContain(hash('sha256', '<x/>'))->toContain('Non ancora registrata');
+        ->and($files['fatture-elettroniche/indice-impronte.csv'])->toContain(hash('sha256', '<x/>'))->toContain('Non ancora registrata');
 
     // Chi non vede la contabilità non riceve nulla; un'associazione senza fatture non ha file.
     expect($this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Fatturazione\Export\EInvoiceDataExport::class)->files(new App\Modules\Core\Contracts\Operator('u', $this->alfa->id, 'Polisportiva Alfa', OrgRole::Custom, null, 'Solo anagrafica', []))))->toBe([]);

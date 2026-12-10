@@ -43,19 +43,26 @@ final class PayPal {
 		return (string) $r['id'];
 	}
 
-	/** Crea un piano di fatturazione ricorrente (mensile o annuale, senza fine) e restituisce il suo id. */
-	public static function createPlan( string $productId, int $cents, string $interval, string $name ): string {
+	/**
+	 * Crea un piano di fatturazione ricorrente (mensile o annuale, senza fine) e restituisce il suo id.
+	 *
+	 * @param int $firstCents se maggiore di zero, il primo periodo costa questo importo (codice promo) e dal secondo si paga `$cents`
+	 */
+	public static function createPlan( string $productId, int $cents, string $interval, string $name, int $firstCents = 0 ): string {
+		$freq   = array( 'interval_unit' => 'year' === $interval ? 'YEAR' : 'MONTH', 'interval_count' => 1 );
+		$price  = function ( int $c ): array {
+			return array( 'fixed_price' => array( 'value' => number_format( $c / 100, 2, '.', '' ), 'currency_code' => 'EUR' ) );
+		};
+		$cycles = array();
+		if ( $firstCents > 0 ) {
+			$cycles[] = array( 'frequency' => $freq, 'tenure_type' => 'TRIAL', 'sequence' => 1, 'total_cycles' => 1, 'pricing_scheme' => $price( $firstCents ) );
+		}
+		$cycles[] = array( 'frequency' => $freq, 'tenure_type' => 'REGULAR', 'sequence' => count( $cycles ) + 1, 'total_cycles' => 0, 'pricing_scheme' => $price( $cents ) );
 		$r = self::call( 'POST', '/v1/billing/plans', array(
 			'product_id'          => $productId,
 			'name'                => mb_substr( $name, 0, 120 ),
 			'status'              => 'ACTIVE',
-			'billing_cycles'      => array( array(
-				'frequency'      => array( 'interval_unit' => 'year' === $interval ? 'YEAR' : 'MONTH', 'interval_count' => 1 ),
-				'tenure_type'    => 'REGULAR',
-				'sequence'       => 1,
-				'total_cycles'   => 0,
-				'pricing_scheme' => array( 'fixed_price' => array( 'value' => number_format( $cents / 100, 2, '.', '' ), 'currency_code' => 'EUR' ) ),
-			) ),
+			'billing_cycles'      => $cycles,
 			'payment_preferences' => array( 'auto_bill_outstanding' => true, 'setup_fee_failure_action' => 'CANCEL', 'payment_failure_threshold' => 3 ),
 		) );
 		if ( empty( $r['id'] ) ) {

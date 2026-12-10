@@ -3,7 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps({ items: Array, active: Boolean, destinationCode: String, canEdit: Boolean });
+defineProps({ items: Array, active: Boolean, destinationCode: String, canEdit: Boolean, hasArchive: Boolean });
 
 const errors = computed(() => usePage().props.errors ?? {});
 const statusLabel = { new: 'Da guardare', registered: 'In prima nota', ignored: 'Messa da parte' };
@@ -21,6 +21,12 @@ const fetchNow = () => router.post('/gestionale/fatture-ricevute/scarica', {}, {
             </div>
             <button v-if="canEdit && active" type="button" class="btn btn-secondary" @click="fetchNow">Controlla ora</button>
         </div>
+
+        <p v-if="!hasArchive" class="card mb-4 p-3 text-sm">
+            <strong>Conservazione delle fatture:</strong> la legge chiede di conservarle per anni ed è a carico dell’associazione. Senza l’add-on «Archivio documenti» attivo e pagato
+            le fatture si possono scaricare per 12 mesi dalla chiusura dell’anno fiscale a cui appartengono, poi si cancellano. Scarica per tempo <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>
+            (file XML, elenchi, ricevute dello SDI). Se disdici l’Archivio, quelle già più vecchie di 12 mesi si cancellano al primo controllo programmato, non dopo un anno dalla disdetta.
+        </p>
 
         <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
 

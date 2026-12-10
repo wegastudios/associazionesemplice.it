@@ -9,7 +9,7 @@ namespace App\Modules\Attivita\Contracts;
  * prenotazioni, la prenotazione e l'annullamento da parte del socio (al contributo normale, da pagare in segreteria
  * o online quando ci sarà). Errori per il socio come ActivityError.
  *
- * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, slotted: bool, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, by_other: bool, owed_by_another: bool, cancellable: bool}
+ * @phpstan-type MemberEvent array{session_id: string, activity_id: string, activity: string, date: string, end_date: string|null, ongoing: bool, closed: bool, start: string|null, end: string|null, location: string|null, capacity: int|null, slotted: bool, free: int|null, booking_id: string|null, waiting: bool, fee: int, paid: int, by_other: bool, owed_by_another: bool, cancellable: bool, cancel_note: string|null, ticket: bool, moves: list<array{id: string, date: string, end_date: string|null, start: string|null}>}
  */
 interface MemberActivities
 {
@@ -40,6 +40,13 @@ interface MemberActivities
      */
     public function cancel(string $bookingId, string $personId): array;
 
+    /**
+     * Il socio sposta la sua prenotazione su un'altra data o un altro turno dello stesso evento (fino al giorno prima).
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa
+     */
+    public function move(string $bookingId, string $personId, string $toSessionId): array;
+
     public function joinWaitlist(string $sessionId, string $personId): void;
 
     /** L'altro socio si toglie da una prenotazione fatta per lui (fino all'inizio). */
@@ -57,4 +64,13 @@ interface MemberActivities
      * @return list<array{booking_id: string, activity: string, date: string, start: string|null, who: string, fee: int}>
      */
     public function bookedForOthers(string $bookerId): array;
+
+    /**
+     * Il biglietto QR di una prenotazione del socio (solo se l'evento lo prevede, la prenotazione è sua e valida e la data non è passata).
+     *
+     * @return array{activity: string, date: string, end_date: string|null, start: string|null, end: string|null, location: string|null, code: string, svg: string}
+     *
+     * @throws ActivityError
+     */
+    public function ticket(string $bookingId, string $personId): array;
 }

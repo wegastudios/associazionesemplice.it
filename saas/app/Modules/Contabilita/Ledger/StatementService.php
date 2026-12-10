@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Ledger;
 
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\AccountingViews;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\DatabaseManager;
 
@@ -31,9 +32,14 @@ final readonly class StatementService
         private OrgContext $context,
     ) {}
 
-    /** @return Statement */
-    public function forYear(int $year): array
+    /**
+     * @param  bool|null  $cash  true = per cassa pura (fac simile del Mod. D), false = per competenza dei fondi; null = la
+     *                           scelta dell'ente (gestione per cassa pura, Fiscalità), di partenza per competenza
+     * @return Statement
+     */
+    public function forYear(int $year, ?bool $cash = null): array
     {
+        $cash ??= app(AccountingViews::class)->cashOnly();
         $c = $this->db->connection($this->context->require()->connection);
         $fy = $c->table('app.fiscal_years')->where('year', $year)->first(['starts_on', 'ends_on', 'status']);
         if ($fy === null || ! is_string($fy->starts_on) || ! is_string($fy->ends_on) || ! is_string($fy->status)) {
@@ -46,10 +52,11 @@ final readonly class StatementService
             FROM app.transactions t JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.type IN ('income', 'expense')
               -- Il rimborso pagato da un fondo non si conta: la quota è già un'uscita nell'anno in cui si è accantonata.
-              AND NOT EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout')
+              -- Per cassa pura sì: il rimborso è un'uscita quando si paga.
+              AND (?::boolean OR NOT EXISTS (SELECT 1 FROM app.fund_entries fe WHERE fe.org_id = t.org_id AND fe.tx_id = t.id AND fe.kind = 'payout'))
             GROUP BY side, grp, c.name
             ORDER BY grp, c.name
-        SQL, [$year]);
+        SQL, [$year, $cash ? 'true' : 'false']);
 
         $income = [];
         $expense = [];
@@ -68,20 +75,21 @@ final readonly class StatementService
                 $expense[] = $line;
             }
         }
+        // Per cassa pura (Fiscalità, 4/12/2026): i rimborsi si contano quando si pagano, i fondi non entrano nel rendiconto.
+        $funds = $cash ? ['accrued' => 0, 'released' => 0, 'excess' => 0] : app(FundYearClose::class)->inPeriod($fy->starts_on, $fy->ends_on);
         // Accantonamenti per i rimborsi ai volontari (fondi, passo E4): uscita dell'anno in cui si accantona, meno il liberato.
-        $funds = app(FundYearClose::class)->inPeriod($fy->starts_on, $fy->ends_on);
         if ($funds['accrued'] !== 0 || $funds['released'] !== 0) {
             $expense[] = ['group' => 'Accantonamenti', 'category' => 'Accantonamenti per rimborsi (fondi)', 'cents' => $funds['accrued'] - $funds['released']];
         }
         // Regola dei fondi del plugin (2B): la parte di un rimborso pagata oltre l'accantonato è un costo dell'anno di
         // competenza (P3, 4/12/2026); quella di un anno chiuso è una rettifica, su una riga per anno (Q-B).
-        $adjustments = app(FundService::class)->payoutExcessAdjustmentsIn($fy->starts_on, $fy->ends_on);
+        $adjustments = $cash ? [] : app(FundService::class)->payoutExcessAdjustmentsIn($fy->starts_on, $fy->ends_on);
         $current = $funds['excess'] - array_sum($adjustments);
         if ($current > 0) {
             $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rimborsi pagati oltre l\'accantonato (fondi)', 'cents' => $current];
         }
-        foreach ($adjustments as $year => $cents) {
-            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rettifica di competenza dell\'anno '.$year.': rimborsi oltre l\'accantonato (fondi)', 'cents' => $cents];
+        foreach ($adjustments as $competence => $cents) {
+            $expense[] = ['group' => 'Accantonamenti', 'category' => 'Rettifica di competenza dell\'anno '.$competence.': rimborsi oltre l\'accantonato (fondi)', 'cents' => $cents];
         }
         $totalIncome = array_sum(array_column($income, 'cents'));
         $totalExpense = array_sum(array_column($expense, 'cents'));

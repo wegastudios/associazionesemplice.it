@@ -9,9 +9,16 @@ use App\Modules\Contabilita\Advanced\DoubleEntryAddOnData;
 use App\Modules\Contabilita\Advanced\DoubleEntryDataExport;
 use App\Modules\Contabilita\Advanced\DoubleEntrySnapshots;
 use App\Modules\Contabilita\Advanced\MemberReceivables;
+use App\Modules\Contabilita\Advanced\MissionReportAddOnData;
+use App\Modules\Contabilita\Advanced\MissionReportDataExport;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
+use App\Modules\Contabilita\CloudCopy\LedgerAttachmentsCopy;
+use App\Modules\Contabilita\CloudCopy\ReceiptFilesCopy;
+use App\Modules\Contabilita\CloudCopy\VolunteerRefundsCopy;
+use App\Modules\Contabilita\CloudCopy\YearArchivesCopy;
+use App\Modules\Contabilita\Console\FiscalCheckCommand;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
 use App\Modules\Contabilita\Console\FundsReopenVoidedCommand;
 use App\Modules\Contabilita\Console\FundWatchYearEndMailCommand;
@@ -42,12 +49,14 @@ use App\Modules\Contabilita\Export\L398DataExport;
 use App\Modules\Contabilita\Export\ProvisionalDataExport;
 use App\Modules\Contabilita\Export\RefundsDataExport;
 use App\Modules\Contabilita\Export\VatDataExport;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Fiscal\FivePerMilleAddOnData;
 use App\Modules\Contabilita\Fiscal\FivePerMilleHome;
 use App\Modules\Contabilita\Fiscal\L398AddOnData;
 use App\Modules\Contabilita\Fiscal\L398Home;
 use App\Modules\Contabilita\Fiscal\ProvisionalAddOnData;
 use App\Modules\Contabilita\Fiscal\ProvisionalHome;
+use App\Modules\Contabilita\Fiscal\ReverseChargeYearClose;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
 use App\Modules\Contabilita\Fiscal\VatHome;
 use App\Modules\Contabilita\Home\AccountingHome;
@@ -68,6 +77,11 @@ use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
+use App\Modules\Contabilita\Retention\FiscalYearDates;
+use App\Modules\Contabilita\Retention\LedgerAttachmentsRetention;
+use App\Modules\Contabilita\Retention\ReceiptFilesRetention;
+use App\Modules\Contabilita\Retention\VolunteerRefundsRetention;
+use App\Modules\Contabilita\Retention\YearArchivesRetention;
 use App\Modules\Contabilita\Setup\AccountsStep;
 use App\Modules\Contabilita\Setup\EntityStep;
 use App\Modules\Contabilita\Setup\FiscalYearStep;
@@ -75,9 +89,13 @@ use App\Modules\Contabilita\Watch\ExpenseFundService;
 use App\Modules\Contabilita\Watch\FundWatchHome;
 use App\Modules\Contabilita\Watch\FundWatchYearClose;
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\CopyableDocuments;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
+use App\Modules\Core\Contracts\DocumentRetention;
 use App\Modules\Core\Contracts\FeatureData;
+use App\Modules\Core\Contracts\FiscalRuleSet;
+use App\Modules\Core\Contracts\FiscalYearCalendar;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgCreated;
@@ -98,12 +116,13 @@ final class ContabilitaServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class], HomeWidget::TAG);
-        $this->app->tag([FundYearClose::class, FundWatchYearClose::class], YearCloseNote::TAG);
+        $this->app->tag([FundYearClose::class, FundWatchYearClose::class, ReverseChargeYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
+        $this->app->tag([ContabilitaFiscalRules::class], FiscalRuleSet::TAG);
         $this->app->tag([AccountingMetricSource::class], MetricSource::TAG);
         $this->app->tag([AccountingFeatureData::class], FeatureData::TAG);
         $this->app->tag([ContabilitaReadableExport::class], ReadableExport::TAG);
@@ -115,6 +134,11 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->scoped(ArchivedReceipts::class);
         $this->app->scoped(OverdraftNotices::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);
+        // Documenti a fine conservazione (9/12/2026): gli anni fiscali per le scadenze e i file che scadono.
+        $this->app->bind(FiscalYearCalendar::class, FiscalYearDates::class);
+        $this->app->tag([LedgerAttachmentsRetention::class, VolunteerRefundsRetention::class, ReceiptFilesRetention::class, YearArchivesRetention::class], DocumentRetention::TAG);
+        // Copia nel cloud dell'associazione (docs/COPIA_CLOUD.md), spenta di partenza.
+        $this->app->tag([LedgerAttachmentsCopy::class, VolunteerRefundsCopy::class, ReceiptFilesCopy::class, YearArchivesCopy::class], CopyableDocuments::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }
@@ -149,7 +173,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Persona eliminata: il suo nome esce dal nome dei fondi a lei intestati.
         Event::listen(PersonDeleted::class, [FundService::class, 'onPersonDeleted']);
         if ($this->app->runningInConsole()) {
-            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class, FundsReopenVoidedCommand::class]);
+            $this->commands([FixReceiptsCommand::class, VerifyArchivesCommand::class, VerifyReceiptsCommand::class, VerifyBalancesCommand::class, FundWatchYearEndMailCommand::class, ProvisionalSnapshotsCommand::class, FundsReopenVoidedCommand::class, FiscalCheckCommand::class]);
             // Le ricevute emesse prima delle ricevute definitive si fissano a lotti, un lotto per associazione a ogni giro.
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 $schedule->command('saas:receipts:fix')->hourlyAt(23)->withoutOverlapping(50);

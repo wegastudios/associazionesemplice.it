@@ -12,8 +12,8 @@ use DateTimeImmutable;
  * DA FAR CONTROLLARE AI CONSULENTI prima di accendere la funzione. Fonti:
  * - L. 398/1991 art. 1 (testo vigente al 3/12/2026): proventi commerciali dell'anno prima non oltre 400.000 €; opzione
  *   per almeno 3 anni; superato il limite, il regime cessa dal mese dopo;
- * - L. 398/1991 art. 2 c. 3 e c. 5: detrazione forfettaria dell'IVA (art. 74 c. 6 DPR 633/72, dal 1/1/2027 il Testo unico
- *   IVA, D.Lgs. 19/1/2026 n. 10) e reddito forfettario;
+ * - L. 398/1991 art. 2 c. 3 e c. 5: detrazione forfettaria dell'IVA (art. 74 c. 6 DPR 633/72; dal 1/1/2027 art. 139 c. 6
+ *   del Testo unico IVA, D.Lgs. 19/1/2026 n. 10, DA FAR CONTROLLARE) e reddito forfettario;
  * - versamento trimestrale entro il 16 del secondo mese dopo il trimestre: dalle fonti secondarie, norma esatta DA
  *   VERIFICARE (DPR 544/1999). Il quarto trimestre, per la stessa regola, entro il 16 febbraio dell'anno dopo.
  *
@@ -34,7 +34,7 @@ final class L398Rules
 
     public const BROADCAST = 'broadcast';
 
-    /** I tipi di provento, che il commercialista tratta in modo diverso (art. 74 c. 6 DPR 633/72). */
+    /** I tipi di provento, che il commercialista tratta in modo diverso (art. 74 c. 6 DPR 633/72; TU IVA art. 139 c. 6). */
     public const KINDS = [self::GENERAL, self::SPONSORSHIP, self::BROADCAST];
 
     /** Limite dei proventi commerciali dell'anno (L. 398/1991 art. 1 c. 1). */

@@ -161,8 +161,8 @@ final class EmployeeRules {
 	public static function activity_actions(): array {
 		return array(
 			'asem_save_activity', 'asem_duplicate_activity', 'asem_lesson_exception', 'asem_lesson_restore', 'asem_enroll', 'asem_trial_add', 'asem_trial_remove', 'asem_course_month_recalc', 'asem_course_credit', 'asem_enroll_variant', 'asem_course_slot', 'asem_cancel_enrollment',
-			'asem_stop_renewal', 'asem_add_session', 'asem_update_session', 'asem_change_sessions_time', 'asem_change_course_time', 'asem_generate_sessions', 'asem_add_dates', 'asem_cancel_session', 'asem_book',
-			'asem_event_staff_add', 'asem_event_staff_remove', 'asem_event_staff_cash', 'asem_checkin', 'asem_send_notice', 'asem_transfer_booking',
+			'asem_stop_renewal', 'asem_add_session', 'asem_update_session', 'asem_change_sessions_time', 'asem_split_future_dates', 'asem_change_course_time', 'asem_generate_sessions', 'asem_add_dates', 'asem_cancel_session', 'asem_book',
+			'asem_event_staff_add', 'asem_event_staff_remove', 'asem_event_staff_cash', 'asem_checkin', 'asem_send_notice', 'asem_transfer_booking', 'asem_move_booking',
 			'asem_cancel_booking', 'asem_waitlist_remove', 'asem_quick_enroll', 'asem_delete_activity', 'asem_delete_activities', 'asem_delete_booking',
 			'asem_purge_enrollments', 'asem_event_request_approve', 'asem_event_request_approve_group', 'asem_event_request_reject', 'asem_attendance_save', 'asem_attendance_matrix_save',
 			'asem_attestato_pdf', 'asem_attestato_email', 'asem_attestati_send', // pannello degli attestati: come le presenze, l'area del tipo dell'attività

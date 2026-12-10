@@ -562,6 +562,11 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function fiscalYearOf(string $date): int
+    {
+        return $this->years->peek($date);
+    }
+
     public function activityTotalsByFiscalYear(array $activityIds): array
     {
         if ($activityIds === []) {
@@ -673,7 +678,7 @@ final readonly class LedgerService implements Ledger
         foreach ($lines as $i => $line) {
             $cents = FundShare::cents($rule['mode'], $rule['value'], $line->amountCents);
             if ($cents > 0 && isset($ids[$i])) {
-                $funds->shareToFund($funds->openFor($activityId, $rule['name'], $rule['person_id']), $cents, $date, $ids[$i], 'Parte del pagamento');
+                $funds->shareToFund($funds->openFor($activityId, $rule['name'], $rule['person_id']), $cents, $funds->shareDate($date, $line->competenceMonth), $ids[$i], 'Parte del pagamento');
             }
         }
     }

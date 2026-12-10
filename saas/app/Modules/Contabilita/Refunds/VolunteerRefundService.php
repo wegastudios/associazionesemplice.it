@@ -16,11 +16,13 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\VolunteerRefunds;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Models\VolunteerRefund;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Contabilita\Watch\ExpenseFundService;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Documenti\Contracts\Csv;
@@ -79,7 +81,21 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
         private StorageQuota $quota,
         private RefundNotices $notices,
         private AddOns $features,
+        private FiscalRules $rules,
     ) {}
+
+    /**
+     * I limiti dell'autocertificazione in vigore il giorno della spesa (regole fiscali dell'ente, di partenza quelli di legge).
+     *
+     * @return array{dayLimit: int, monthLimit: int}
+     */
+    public function selfcertLimits(string $expenseDate): array
+    {
+        return [
+            'dayLimit' => $this->rules->int(ContabilitaFiscalRules::REFUND_DAY_LIMIT, $expenseDate),
+            'monthLimit' => $this->rules->int(ContabilitaFiscalRules::REFUND_MONTH_LIMIT, $expenseDate),
+        ];
+    }
 
     public function enabled(): bool
     {
@@ -183,7 +199,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
                 $this->lockPerson($personId);
                 if ($kind === RefundRules::SELFCERT) {
                     [$day, $month] = $this->selfcertTotals($personId, $expenseDate, null);
-                    $error = RefundRules::amountRefusal($kind, $cents, $day, $month);
+                    $error = RefundRules::amountRefusal($kind, $cents, $day, $month, ...$this->selfcertLimits($expenseDate));
                     if ($error !== null) {
                         throw new LedgerError($error);
                     }
@@ -392,7 +408,7 @@ final readonly class VolunteerRefundService implements VolunteerRefunds
             if ($r['kind'] === RefundRules::SELFCERT) {
                 // Si ricontrolla senza la richiesta stessa: nel frattempo possono esserne arrivate altre.
                 [$day, $month] = $this->selfcertTotals($r['person_id'], $r['expense_date'], $r['id']);
-                $error = RefundRules::amountRefusal(RefundRules::SELFCERT, $r['amount_cents'], $day, $month);
+                $error = RefundRules::amountRefusal(RefundRules::SELFCERT, $r['amount_cents'], $day, $month, ...$this->selfcertLimits($r['expense_date']));
                 if ($error !== null) {
                     throw new LedgerError($error);
                 }

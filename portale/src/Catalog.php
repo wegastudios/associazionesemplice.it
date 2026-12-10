@@ -189,11 +189,22 @@ final class Catalog {
 		return true;
 	}
 
-	/** Piani visibili, in ordine. */
+	/**
+	 * Piani visibili, in ordine, una sola volta per codice: se il catalogo porta più versioni dello stesso piano (`plan_version`) e sono
+	 * tutte visibili, vale la più alta. Le versioni vecchie restano valide per chi le ha già comprate, ma non si propongono.
+	 */
 	public static function plans( array $doc ): array {
-		$plans = array_values( array_filter( (array) ( $doc['plans'] ?? array() ), function ( $p ) {
-			return is_array( $p ) && false !== ( $p['visible'] ?? true );
-		} ) );
+		$best = array();
+		foreach ( (array) ( $doc['plans'] ?? array() ) as $i => $p ) {
+			if ( ! is_array( $p ) || false === ( $p['visible'] ?? true ) ) {
+				continue;
+			}
+			$key = is_string( $p['code'] ?? null ) ? $p['code'] : '#' . $i; // senza codice non si può confrontare: resta com'è
+			if ( ! isset( $best[ $key ] ) || (int) ( $p['plan_version'] ?? 0 ) > (int) ( $best[ $key ]['plan_version'] ?? 0 ) ) {
+				$best[ $key ] = $p;
+			}
+		}
+		$plans = array_values( $best );
 		usort( $plans, function ( $a, $b ) {
 			return (int) ( $a['order'] ?? 0 ) <=> (int) ( $b['order'] ?? 0 );
 		} );

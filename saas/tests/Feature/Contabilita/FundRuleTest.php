@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 use App\Modules\Attivita\Services\ActivityCancellation;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Contabilita\Advanced\DoubleEntry;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Ledger\StatementService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
+use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Org\OrgFeatures;
+use App\Modules\Core\Org\OrgFiscalRules;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -194,6 +199,7 @@ it('P3: il rimborso oltre l\'accantonato è un costo dell\'anno degli accantonam
         expect($funds->payoutExcess()[$tx])->toBe(['cents' => 500, 'paid' => '2027-01-15', 'date' => '2027-01-01', 'competence' => 2026, 'rettifica' => true])
             ->and($funds->payoutExcessAdjustmentsIn('2027-01-01', '2027-12-31'))->toBe([2026 => 500])
             ->and($lines($y2027))->toHaveKey('Rettifica di competenza dell\'anno 2026: rimborsi oltre l\'accantonato (fondi)')
+            ->and(app(StatementService::class)->forYear($y2027)['year'])->toBe($y2027)
             ->and(array_key_exists('Rimborsi pagati oltre l\'accantonato (fondi)', $lines($y2027)))->toBeFalse();
 
         // «Porta a zero»: nell'anno di competenza del fondo, qui come rettifica nel 2027.
@@ -229,4 +235,71 @@ it('C2/QA-4: con la regola il saldo del fondo passa all\'anno dopo, la chiusura 
     });
     $this->actingAs($op)->get('/gestionale/rendiconto/'.$year)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('fundsBound.closing', '12,00 €')->where('fundsBound.opening', '0,00 €'));
+});
+
+it('accantona nel mese di competenza solo con la regola accesa e per un mese dopo quello dell\'incasso', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2027-01-01')
+            ->and($funds->shareDate('2026-12-20', '2026-12'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-20', '2026-11'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-20', null))->toBe('2026-12-20');
+        // D32 (9/12/2026): l'ente sceglie la cassa da un giorno; prima resta la competenza.
+        config(['saas.fiscal_rules.enabled' => true]);
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::FUND_SHARE_DATE, 'cassa', '2026-12-15');
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2026-12-20')
+            ->and($funds->shareDate('2026-12-10', '2027-01'))->toBe('2027-01-01');
+        config(['saas.fiscal_rules.enabled' => false]);
+        config(['saas.fund_rule.enabled' => false]);
+        app(OrgFeatures::class)->flush();
+        expect($funds->shareDate('2026-12-20', '2027-01'))->toBe('2026-12-20');
+    });
+});
+
+it('D23: il conto dei fondi lo sceglie l\'ente; il saldo si sposta a inizio anno, l\'anno chiuso resta com\'era', function (): void {
+    config(['saas.double_entry.enabled' => true, 'saas.fiscal_rules.enabled' => true]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
+        $tx = app(Ledger::class)->recordIncome(new Income('2026-03-10', $cash, [new IncomeLine($donation, 5000)], null, null, false))['transactions'][0];
+        $id = $funds->create('Rimborso — Corso', null, null, 0, null);
+        $funds->shareToFund($id, 1200, '2026-03-10', $tx, 'Parte del pagamento');
+        app(FiscalYearService::class)->yearFor('2027-01-15');
+        $de = app(DoubleEntry::class);
+        $rules = app(OrgFiscalRules::class);
+        // Avere meno dare di un conto a fine anno.
+        $net = static fn (int $year, string $code): int => -($de->closing($year)[$code] ?? 0);
+        $balanced = static fn (int $year): bool => $de->trialBalance($year)['balanced'];
+        $result = $de->trialBalance(2026)['result'];
+
+        // Senza scelta: B.3, e nessuna scrittura in più.
+        expect($net(2026, ChartRules::FUNDS))->toBe(1200)->and($net(2027, ChartRules::FUNDS))->toBe(1200)
+            ->and(array_column($de->journal(2027), 'id'))->not->toContain('fondi-conto-2027');
+
+        // Debito dal 2027: il 2026 resta in B.3, il saldo passa al conto nuovo il primo giorno.
+        $rules->set(ContabilitaFiscalRules::FUND_ACCOUNT, 'debito', '2027-01-01');
+        $moved = collect($de->journal(2027))->firstWhere('id', 'fondi-conto-2027');
+        expect($net(2026, ChartRules::FUNDS))->toBe(1200)
+            ->and($moved['date'] ?? null)->toBe('2027-01-01')
+            ->and($net(2027, ChartRules::FUNDS))->toBe(0)->and($net(2027, ChartRules::OTHER_DEBTS))->toBe(1200)
+            ->and($balanced(2027))->toBeTrue();
+
+        // Il rimborso pagato nel 2027 chiude il conto nuovo.
+        $this->travelTo(new DateTimeImmutable('2027-01-15 10:00:00'));
+        expect($funds->settle($id, $cash, null, '2027-01-15', true, null))->toBe(1200)
+            ->and($net(2027, ChartRules::OTHER_DEBTS))->toBe(0)->and($net(2027, ChartRules::FUNDS))->toBe(0)->and($balanced(2027))->toBeTrue();
+
+        // Risconto già per il 2026: cambia il conto, non il risultato.
+        $rules->set(ContabilitaFiscalRules::FUND_ACCOUNT, 'risconto', '2026-06-01');
+        expect($net(2026, ChartRules::DEFERRED_INCOME))->toBe(1200)->and($net(2026, ChartRules::FUNDS))->toBe(0)
+            ->and($de->trialBalance(2026)['result'])->toBe($result);
+
+        // Chiuso il 2026, una scelta all'indietro non lo cambia, e il 2027 sposta il saldo da dove è rimasto.
+        app(FiscalYearService::class)->close(2026, true);
+        $rules->set(ContabilitaFiscalRules::FUND_ACCOUNT, 'fondo', '2026-06-01');
+        expect($net(2026, ChartRules::DEFERRED_INCOME))->toBe(1200)
+            ->and(collect($de->journal(2027))->firstWhere('id', 'fondi-conto-2027')['lines'][0]['code'] ?? null)->toBe(ChartRules::DEFERRED_INCOME)
+            ->and($net(2027, ChartRules::DEFERRED_INCOME))->toBe(0)->and($net(2027, ChartRules::OTHER_DEBTS))->toBe(0)->and($balanced(2027))->toBeTrue();
+    });
 });

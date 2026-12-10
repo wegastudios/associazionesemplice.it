@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Fatturazione\Contracts\SdiBridge;
 use App\Modules\Fatturazione\Contracts\SdiState;
 use App\Modules\Fatturazione\Models\EInvoice;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
+use App\Modules\Fatturazione\Rules\InvoiceRules;
 use App\Modules\Fatturazione\Services\QuotaService;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
@@ -71,9 +74,33 @@ it('senza pacchetto le pagine non esistono', function (): void {
 
 it('mostra l\'elenco con la quota', function (): void {
     $this->actingAs($this->anna)->get('/gestionale/fatture')->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('Fatturazione/Elenco')->where('quota.remaining', 2)->where('quota.active', true)->where('canEdit', true)->has('invoices', 0));
+        ->component('Fatturazione/Elenco')->where('quota.remaining', 2)->where('quota.active', true)->where('canEdit', true)->where('hasArchive', false)->has('invoices', 0));
     $this->actingAs($this->anna)->get('/gestionale/fatture/nuova')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Fatturazione/Nuova')->where('type', 'TD01')->where('seller.name', 'Polisportiva Alfa'));
+});
+
+it('con il ponte finto l\'elenco e il dettaglio dicono che è una simulazione; con quello del portale no', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/fatture', einvForm($this->date))->assertSessionHasNoErrors();
+    $row = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
+    foreach (['/gestionale/fatture', "/gestionale/fatture/{$row->id}"] as $url) {
+        $this->actingAs($this->anna)->get($url)->assertInertia(fn (Assert $page) => $page->where('simulated', true));
+    }
+    config(['saas.einvoice_bridge' => 'portal']);
+    $this->actingAs($this->anna)->get('/gestionale/fatture')->assertInertia(fn (Assert $page) => $page->where('simulated', false));
+});
+
+it('regime, nature e bollo vengono dalle regole fiscali, con i valori di legge di partenza', function (): void {
+    $rules = app(FiscalRules::class);
+    expect(array_keys($rules->all()))->toContain('fatturazione.regime', 'fatturazione.bollo_soglia', 'fatturazione.bollo_importo', 'fatturazione.natura_n2_1', 'fatturazione.natura_n7')
+        ->and($rules->choice('fatturazione.regime', $this->date))->toBe('RF01')
+        ->and($rules->int('fatturazione.bollo_soglia', $this->date))->toBe(7747)
+        ->and($rules->int('fatturazione.bollo_importo', $this->date))->toBe(200)
+        ->and($rules->bool('fatturazione.natura_n2_1', $this->date))->toBeTrue();
+
+    $limits = InvoiceLimits::forDate($this->date);
+    expect($limits->natures)->toBe(InvoiceRules::NATURES)->and(InvoiceLimits::euro(7747))->toBe('77,47')->and(InvoiceLimits::euro(200))->toBe('2');
+    $this->actingAs($this->anna)->get('/gestionale/fatture/nuova')->assertInertia(fn (Assert $page) => $page
+        ->where('defaultRegime', 'RF01')->where('natures', InvoiceRules::NATURES));
 });
 
 it('salva la bozza, la emette, la invia e segue lo stato fino all\'esito', function (): void {
@@ -89,6 +116,9 @@ it('salva la bozza, la emette, la invia e segue lo stato fino all\'esito', funct
     $issued = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());
     expect($issued->status)->toBe('issued')->and($issued->number)->toBe('1/'.$issued->year);
     $this->actingAs($this->anna)->get("/gestionale/fatture/{$row->id}/xml")->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+    $pdf = $this->actingAs($this->anna)->get("/gestionale/fatture/{$row->id}/pdf");
+    $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF');
 
     $this->actingAs($this->anna)->post("/gestionale/fatture/{$row->id}/invia")->assertSessionHasNoErrors();
     $sent = $this->orgContext()->run($this->alfa->id, fn () => EInvoice::query()->sole());

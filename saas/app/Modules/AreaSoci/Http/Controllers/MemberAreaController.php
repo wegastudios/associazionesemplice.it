@@ -165,13 +165,25 @@ final readonly class MemberAreaController
         ]);
     }
 
+    /** Il biglietto QR di una prenotazione dell'evento (se l'evento lo prevede): lo mostra il socio all'ingresso. */
+    public function ticket(string $booking): Response
+    {
+        try {
+            $t = $this->activities->ticket($booking, $this->current->active());
+        } catch (ActivityError $e) {
+            abort(404, $e->getMessage());
+        }
+
+        return $this->page('AreaSoci/Biglietto', ['ticket' => ['label' => $this->rangeLabel($t['date'], $t['end_date'])] + $t]);
+    }
+
     public function events(): Response
     {
         return $this->page('AreaSoci/Eventi', [
             'calendar' => $this->features->enabled(Feature::Shifts),
             'online' => $this->payments->providers() !== [],
             'justBooked' => session()->pull('invite_after_booking') === true && $this->invites->enabled(DonationInvites::CONFIRM),
-            'events' => array_map(fn (array $e): array => $e + [
+            'events' => array_map(fn (array $e): array => ['moves' => $this->moveOptions($e['moves'])] + $e + [
                 'label' => $this->rangeLabel($e['date'], $e['end_date']), 'closed_label' => $e['closed'] ? 'Prenotazioni online chiuse: per questa data rivolgiti alla segreteria.' : null, 'fee_label' => Money::format($e['fee']), 'due' => max(0, $e['fee'] - $e['paid']),
             ], $this->activities->upcoming($this->current->active())),
             // Prenotare per più persone: chi è entrato, le sue schede (minori) e i suoi ospiti; gli ospiti nuovi e gli altri soci si scrivono nel modulo.
@@ -211,6 +223,25 @@ final readonly class MemberAreaController
     public function cancel(string $booking): RedirectResponse
     {
         return $this->attempt(fn () => $this->activities->cancel($booking, $this->current->active()), 'Prenotazione annullata.');
+    }
+
+    /** Cambia data o turno (dal plugin 1.4.2): la stessa prenotazione su un'altra data dello stesso evento. */
+    public function move(Request $request, string $booking): RedirectResponse
+    {
+        $data = Input::of($request->validate(['to_session_id' => ['required', 'uuid']]));
+
+        return $this->attempt(fn () => $this->activities->move($booking, $this->current->active(), Input::string($data, 'to_session_id')), 'Prenotazione spostata sulla data nuova.');
+    }
+
+    /**
+     * Le date su cui spostare una prenotazione, con l'etichetta da mostrare.
+     *
+     * @param  list<array{id: string, date: string, end_date: string|null, start: string|null}>  $targets
+     * @return list<array{id: string, label: string}>
+     */
+    private function moveOptions(array $targets): array
+    {
+        return array_map(fn (array $t): array => ['id' => $t['id'], 'label' => $this->rangeLabel($t['date'], $t['end_date']).(is_string($t['start']) && $t['start'] !== '' ? ', ore '.substr($t['start'], 0, 5) : '')], $targets);
     }
 
     public function waitlist(string $session): RedirectResponse

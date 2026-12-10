@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -93,6 +93,7 @@ prune_files() { # prefisso: tiene i 5 file più recenti
   ls -1t "$BASE"/shared/"$1"-*.txt 2>/dev/null | tail -n +6 | while read -r old; do rm -f "$old"; done
 }
 FEATURES_ON="SAAS_CREDITS SAAS_LESSONS_BILLING SAAS_REFUNDS SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS SAAS_LEDGER_ATTACHMENTS SAAS_PERSON_DELETE"
+ACCOUNTING_ON="SAAS_DOUBLE_ENTRY SAAS_INCOME_ACCRUAL SAAS_REFUND_ACCRUAL SAAS_FUND_RULE SAAS_ACCOUNTING_VIEWS SAAS_MEMBER_SUSPENSION SAAS_FUND_WATCH"
 onoff() { case "$1" in 1|true|on|yes) echo acceso ;; "") echo "non impostato" ;; *) echo spento ;; esac; }
 
 # --- stato delle variabili: inizio (testata in saas/tests/shell/ops-variabili.sh) ---
@@ -214,6 +215,28 @@ case "$ACTION" in
       $draft = DB::connection("pgsql")->table("core.catalog_draft")->first(["document", "updated_at"]);
       $show("Bozza (ultima modifica ".($draft->updated_at ?? "-").")", $draft === null ? null : json_decode($draft->document, true));
     '
+    ;;
+  catalogo-abbonati)
+    # Solo produzione, sola lettura (richiesta di Audit, 10/12/2026): quante associazioni per ogni versione di piano, con
+    # l associazione di prova contata a parte, e il pacchetto «Sito» nel catalogo pubblicato. Solo conteggi, nessun nome né id.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    "$PHP" artisan tinker --execute='
+      $c = DB::connection("pgsql");
+      $rev = $c->table("core.catalog_revisions")->orderByDesc("rev")->first(["rev", "document"]);
+      $doc = $rev === null ? [] : json_decode($rev->document, true);
+      echo "ABBONATI catalogo pubblicato: revisione ", $rev->rev ?? "nessuna", PHP_EOL;
+      foreach ($doc["addons"] ?? [] as $a) { if ($a["code"] === "site") { echo "ABBONATI pacchetto site: visibile=", $a["visible"] ? "si" : "no", " prezzi=", json_encode($a["prices"] ?? null), PHP_EOL; } }
+      $n = [];
+      foreach ($c->table("core.orgs as o")->leftJoin("core.org_entitlements as e", "e.org_id", "=", "o.id")->whereNull("o.deleted_at")->get(["o.slug", "e.status", "e.claims"]) as $r) {
+        $s = json_decode($r->claims ?? "[]", true)["subscription"] ?? [];
+        $plan = $r->claims === null ? "senza abbonamento" : ($s["plan"] ?? "piano non indicato")."@".($s["plan_version"] ?? "?")." (".$r->status.")";
+        $k = $plan.($r->slug === "prova-non-cliente" ? " [PROVA]" : "");
+        $n[$k] = ($n[$k] ?? 0) + 1;
+      }
+      ksort($n);
+      foreach ($n as $k => $v) { echo "ABBONATI ", $k, ": ", $v, PHP_EOL; }
+    ' 2>&1 | grep -E "^ABBONATI|Error|Exception" | cut -c1-300
     ;;
   bozza-listino)
     # Rifà la bozza del catalogo dal listino di partenza (piani non ancora pubblicati e condizioni mancanti). NON pubblica:
@@ -1088,6 +1111,173 @@ case "$ACTION" in
     for v in $FEATURES_ON SAAS_FUND_WATCH; do echo "$v: $(onoff "$(get "$v")")"; done
     echo "spegni-funzioni: eseguita."
     ;;
+  accendi-contabilita|demo-accendi-contabilita)
+    # Ordine del titolare in chat il 9/12/2026 («Sì, accendi tutto»): accende come valore di partenza partita doppia,
+    # entrate e rimborsi per competenza, regola dei fondi, cassa e competenza, sospensione dei soci; dal 9/12 anche spese ai fondi e quadratura (FUND_WATCH). Regole DA FAR
+    # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in $ACCOUNTING_ON; do set_var "$v" true; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $ACCOUNTING_ON SAAS_FUNDS SAAS_VOLUNTEER_REFUNDS; do echo "$v: $(onoff "$(get "$v")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  spegni-contabilita|demo-spegni-contabilita)
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in $ACCOUNTING_ON; do set_var "$v" false; done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in $ACCOUNTING_ON; do echo "$v: $(onoff "$(get "$v")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  fondi-riapri-annullati|demo-fondi-riapri-annullati)
+    # Una volta dopo l'accensione della regola dei fondi (sì del titolare del 9/12/2026): riapre i fondi chiusi da un
+    # rimborso poi annullato; dove è già fatto, o con la regola spenta, si salta da solo. Dettaglio per associazione solo
+    # su file 600; nel log pubblico solo i totali.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile fondi-riapri-annullati)"
+    rc=0
+    "$PHP" artisan saas:funds:reopen-voided > "$F" 2>&1 || rc=$?
+    prune_files fondi-riapri-annullati
+    echo "associazioni con fondi riaperti: $(grep -c 'fondi riaperti' "$F" || true); fondi riaperti in tutto: $(grep -o '[0-9]* fondi riaperti' "$F" | awk '{s+=$1} END {print s+0}'); righe con errore: $(grep -cv "fondi riaperti" "$F" || true)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
+  fiscale-controllo|demo-fiscale-controllo)
+    # Sola lettura (richiesta del Fiscale dopo l'accensione del 9/12/2026): saas:fiscal:check su tutte le associazioni.
+    # Importi e id solo nel file 600; nel log pubblico solo le righe «RIEPILOGO:» (conteggi, mai importi) e il numero
+    # di errori nel log di Laravel dal 9/12/2026 sulle classi della contabilità avanzata.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile fiscale-controllo)"
+    rc=0
+    "$PHP" artisan saas:fiscal:check --since=2026-12-09 > "$F" 2>&1 || rc=$?
+    prune_files fiscale-controllo
+    grep -E '^RIEPILOGO:' "$F" | grep -vE '[0-9]+[.,][0-9]{2}' | cut -c1-200 || true
+    for c in FundService AccountingViews RefundAccruals IncomeAccrual SuspensionService ReverseChargeYearClose; do
+      n="$(grep -hE '^\[(2026-12-(09|[12][0-9]|3[01])|202[7-9]-)' "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -E 'ERROR|CRITICAL' | grep -c "$c" || true)"
+      echo "errori nel log dal 9/12 con $c: ${n:-0}"
+    done
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
+  accendi-cancellazione-documenti|demo-accendi-cancellazione-documenti|spegni-cancellazione-documenti|demo-spegni-cancellazione-documenti)
+    # Sì scritto del titolare in chat del 9/12/2026 («Sì, accendila»), dopo le prove a vuoto mandate ad Audit: accende
+    # SAAS_ADDON_PURGE, cioè avvisi e cancellazione dei documenti a fine conservazione (saas:documents:expire) e dei dati
+    # degli add-on tolti da 12 mesi (saas:addons:retire). Prima la demo, poi la produzione. spegni-* la rimette spenta.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var SAAS_ADDON_PURGE true ;; *) set_var SAAS_ADDON_PURGE false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: eseguita."
+    ;;
+  documenti-esito)
+    # Solo produzione, sola lettura: cosa hanno fatto i giri notturni dei documenti a fine conservazione e degli add-on
+    # tolti (nella demo non girano: DemoSchedule). Nel log pubblico solo conteggi e righe RIEPILOGO, mai associazioni.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    "$PHP" artisan tinker --execute='
+      $d = DB::connection("pgsql")->table("core.document_expiry");
+      echo "ESITO documenti: enti avvisati in attesa ", (clone $d)->whereNotNull("noticed_at")->count(), "; enti con file cancellati ", (clone $d)->whereNotNull("purged_at")->count(), PHP_EOL;
+      $a = DB::connection("pgsql")->table("core.addon_retirements");
+      echo "ESITO add-on tolti: segnati ", (clone $a)->count(), "; avvisati ", (clone $a)->where(fn ($q) => $q->whereNotNull("notified_30")->orWhereNotNull("notified_7"))->count(), "; cancellati ", (clone $a)->whereNotNull("purged_at")->count(), PHP_EOL;
+      echo "ORA ", now()->format("Y-m-d H:i"), " ", config("app.timezone"), PHP_EOL;
+    ' 2>&1 | grep -E '^(ESITO|ORA)|Exception' | cut -c1-200 || true
+    D="$(TZ=Europe/Rome date +%F)"
+    L="$(grep -hE "^\[$D" "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -E 'ERROR|CRITICAL' || true)"
+    echo "errori nel log di oggi: $(printf '%s' "$L" | grep -c . || true); tra l'1 e le 2: $(printf '%s' "$L" | grep -cE "^\[$D[ T]01:" || true)"
+    G="$BASE/shared/storage/logs/documents-expire.log"
+    if [ -f "$G" ]; then
+      echo "ultimo giro scritto: $(date -r "$G" '+%Y-%m-%d %H:%M %Z')"
+      grep -E '^RIEPILOGO' "$G" | tail -2 | cut -c1-240 || true
+    else
+      echo "documents-expire.log: non c'è ancora (nasce al primo giro dopo il rilascio)."
+    fi
+    ;;
+  documenti-prova|demo-documenti-prova)
+    # Sola lettura (piano «conservazione documenti», decisioni del titolare del 9/12/2026): prova a vuoto della scadenza
+    # dei file dei documenti, anche a interruttore spento. Una riga per ente (id e numeri) solo nel file 600; nel log
+    # pubblico solo le righe RIEPILOGO con i totali.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    cd "$BASE/current"
+    F="$(newfile documenti-prova)"
+    rc=0
+    "$PHP" artisan saas:documents:expire --dry-run > "$F" 2>&1 || rc=$?
+    prune_files documenti-prova
+    grep -E '^RIEPILOGO' "$F" | cut -c1-240 || true
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    echo "$ACTION: salvato in $F"
+    exit "$rc"
+    ;;
+  accendi-regole-fiscali|demo-accendi-regole-fiscali|spegni-regole-fiscali|demo-spegni-regole-fiscali|accendi-relazione-missione|demo-accendi-relazione-missione|spegni-relazione-missione|demo-spegni-relazione-missione)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit): prima le Regole fiscali (senza scelte salvate valgono
+    # i valori di legge), poi la Relazione di missione (Mod. C, visibile solo con la partita doppia). Regole DA FAR
+    # CONTROLLARE AI CONSULENTI. Le impostazioni della singola associazione (core.org_features) restano e vincono.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    case "$ACTION" in *regole-fiscali) v=SAAS_FISCAL_RULES ;; *) v=SAAS_MISSION_REPORT ;; esac
+    case "$ACTION" in *accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for x in SAAS_FISCAL_RULES SAAS_MISSION_REPORT SAAS_DOUBLE_ENTRY; do echo "$x: $(onoff "$(get "$x")")"; done
+    echo "$ACTION: eseguita."
+    ;;
+  funzioni-stato|demo-funzioni-stato)
+    # Sola lettura: acceso/spento di ogni interruttore di funzione (mai valori: var_state stampa solo i booleani).
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    for v in SAAS_ACCOUNTING_VIEWS SAAS_AI_BYOK SAAS_AI_QUESTIONS SAAS_ASSOCIATION_LIFE SAAS_BACKUP_EXTERNAL SAAS_BUDGET SAAS_CLOUD_COPY SAAS_COMMUNICATIONS SAAS_CREDITS SAAS_DOUBLE_ENTRY SAAS_EINVOICE SAAS_FISCAL_RULES SAAS_FIVE_PER_MILLE SAAS_FUNDS SAAS_FUND_RULE SAAS_FUND_WATCH SAAS_INCOME_ACCRUAL SAAS_LEDGER_ATTACHMENTS SAAS_LESSONS_BILLING SAAS_MEMBER_APP SAAS_MEMBER_SUSPENSION SAAS_MISSION_REPORT SAAS_PERSON_DELETE SAAS_PRODUCT_COUNTERS SAAS_PROVISIONAL_STATEMENT SAAS_REFUNDS SAAS_REFUND_ACCRUAL SAAS_REQUIRE_TWO_FACTOR SAAS_SHIFTS SAAS_SITE SAAS_SPORT SAAS_VAT_REGISTERS SAAS_VOLUNTEER_REFUNDS SAAS_L398; do
+      var_state bool "$v" "$(get "$v")"
+    done
+    (cd "$BASE/current" && "$PHP" artisan tinker --execute='foreach (DB::connection("pgsql")->table("core.org_features")->selectRaw("feature, value, count(*) as n")->groupBy("feature", "value")->orderBy("feature")->get() as $r) { echo "impostazione di singola associazione: ", $r->feature, " = ", $r->value, " (", $r->n, ")", PHP_EOL; }' 2>/dev/null) || true
+    ;;
+  accendi-iva|accendi-l398|accendi-cinque-per-mille-tutti|accendi-budget|accendi-rendiconto-provvisorio|accendi-sport|accendi-vita-associativa|accendi-fattura|accendi-archivio-fatture|accendi-sito|accendi-turni|spegni-iva|spegni-l398|spegni-cinque-per-mille-tutti|spegni-budget|spegni-rendiconto-provvisorio|spegni-sport|spegni-vita-associativa|spegni-fattura|spegni-archivio-fatture|spegni-sito|spegni-turni|demo-accendi-iva|demo-accendi-l398|demo-accendi-cinque-per-mille-tutti|demo-accendi-budget|demo-accendi-rendiconto-provvisorio|demo-accendi-sport|demo-accendi-vita-associativa|demo-accendi-fattura|demo-accendi-archivio-fatture|demo-accendi-sito|demo-accendi-turni|demo-spegni-iva|demo-spegni-l398|demo-spegni-cinque-per-mille-tutti|demo-spegni-budget|demo-spegni-rendiconto-provvisorio|demo-spegni-sport|demo-spegni-vita-associativa|demo-spegni-fattura|demo-spegni-archivio-fatture|demo-spegni-sito|demo-spegni-turni)
+    # Sì del titolare del 9/12/2026 (riferito alla lettera da Audit: «attiviamo tutto quello che è pronto, tanto non siamo
+    # in vendita»): valore di partenza globale di una funzione alla volta. Le impostazioni della singola associazione
+    # (core.org_features) restano e vincono. NON qui: SMS, newsletter, app soci, conteggi d'uso, copia esterna, ritiro dati.
+    case "$ACTION" in
+      demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
+      *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
+    esac
+    slug="${ACTION#demo-}"; slug="${slug#accendi-}"; slug="${slug#spegni-}"
+    case "$slug" in
+      iva) v=SAAS_VAT_REGISTERS ;; l398) v=SAAS_L398 ;; cinque-per-mille-tutti) v=SAAS_FIVE_PER_MILLE ;;
+      budget) v=SAAS_BUDGET ;; rendiconto-provvisorio) v=SAAS_PROVISIONAL_STATEMENT ;; sport) v=SAAS_SPORT ;;
+      vita-associativa) v=SAAS_ASSOCIATION_LIFE ;; fattura) v=SAAS_EINVOICE ;; archivio-fatture) v=SAAS_EINVOICE_ARCHIVE ;;
+      sito) v=SAAS_SITE ;; turni) v=SAAS_SHIFTS ;;
+      *) echo "Funzione sconosciuta." >&2; exit 1 ;;
+    esac
+    case "$ACTION" in *accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    echo "$v: $(onoff "$(get "$v")")"
+    echo "$ACTION: eseguita."
+    ;;
   prova-crea-associazione)
     # Solo produzione, su ordine del titolare (1/12/2026): crea l'associazione di prova «PROVA – non cliente»
     # (prova-non-cliente) e manda l'invito al titolare. Nome e sottodominio fissi; se esiste già non fa nulla.
@@ -1218,6 +1408,30 @@ case "$ACTION" in
     echo "SAAS_FIVE_PER_MILLE (globale): $(onoff "$(get SAAS_FIVE_PER_MILLE)")"
     echo "$ACTION: eseguita."
     ;;
+  sito-prova-stato)
+    # Solo produzione, sola lettura (richiesta della sessione Sito, 9/12/2026): perché il sito pilota «prova-pilota»
+    # risponde 404. Nome fisso. Nel log pubblico solo sì/no; nessun id, nessun nome; le righe del log degli errori su file.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    "$PHP" artisan tinker --execute='
+      $yn = fn (bool $b): string => $b ? "sì" : "no";
+      $c = DB::connection("pgsql");
+      $p = $c->table("core.published_sites")->where("subdomain", "prova-pilota")->first(["site_id", "org_id", "published_at"]);
+      echo "1 riga in core.published_sites: ".$yn($p !== null).($p !== null && $p->published_at !== null ? " (pubblicato il ".substr((string) $p->published_at, 0, 16).")" : ""), PHP_EOL;
+      if ($p === null) { return; }
+      $o = $c->table("core.orgs")->where("id", $p->org_id)->first(["status", "deleted_at"]);
+      echo "2 ente attivo e non cancellato: ".$yn($o !== null && $o->status === "active" && $o->deleted_at === null), PHP_EOL;
+      $on = app(App\Modules\Core\Contracts\AddOns::class)->enabled(App\Modules\Core\Contracts\Feature::Site, $p->org_id);
+      $pk = app(App\Modules\Portale\Contracts\Entitlements::class)->for($p->org_id)->has(App\Modules\Portale\Contracts\Package::Site);
+      echo "3a interruttore Sito per l ente: ".$yn($on), PHP_EOL, "3b pacchetto Sito nei diritti: ".$yn($pk), PHP_EOL;
+      $s = app(App\Modules\Core\Contracts\OrgContext::class)->run($p->org_id, fn () => DB::connection(app(App\Modules\Core\Contracts\OrgContext::class)->require()->connection)->table("app.sites")->where("id", $p->site_id)->first(["status", "published_version_id"]));
+      echo "4 sito pubblicato con versione: ".$yn($s !== null && $s->status === "published" && $s->published_version_id !== null).($s !== null ? " (stato ".$s->status.")" : " (sito non trovato)"), PHP_EOL;
+    ' 2>&1 | grep -E "^[1-4]|Error|Exception" | cut -c1-200 || true
+    F="$(newfile sito-prova-stato)"
+    grep -hE "ERROR|CRITICAL" "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -iE "sit[oe]" | tail -20 | cut -c1-400 > "$F" || true
+    echo "errori del log che parlano di siti: $(wc -l < "$F") righe, salvate in $F"
+    prune_files sito-prova-stato
+    ;;
   accendi-sito-prova|spegni-sito-prova)
     # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso
     # SOLO per l'associazione di prova «PROVA – non cliente» (sito pilota); SAAS_SITE globale resta spento e non si tocca.
@@ -1225,6 +1439,15 @@ case "$ACTION" in
     OPT=""; [ "$ACTION" = spegni-sito-prova ] && OPT="--togli"
     (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione site $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
     echo "SAAS_SITE (globale): $(onoff "$(get SAAS_SITE)")"
+    echo "$ACTION: eseguita."
+    ;;
+  accendi-turni-prova|spegni-turni-prova)
+    # Solo produzione. Sì scritto del titolare il 4/12/2026 nella chat del Gestionale («Sì, solo prova»): orari e turni di
+    # eventi e corsi accesi SOLO per l'associazione di prova «PROVA – non cliente»; SAAS_SHIFTS globale resta spento e non si tocca.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-turni-prova ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione shifts $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
+    echo "SAAS_SHIFTS (globale): $(onoff "$(get SAAS_SHIFTS)")"
     echo "$ACTION: eseguita."
     ;;
   gd-webp)

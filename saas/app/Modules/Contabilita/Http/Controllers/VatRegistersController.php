@@ -147,14 +147,6 @@ final readonly class VatRegistersController
         return $this->attempt(fn () => $this->vat->reopen($year, $period), 'Liquidazione riaperta.');
     }
 
-    public function paid(Request $request, int $year, string $period): RedirectResponse
-    {
-        $data = Input::of($request->validate(['paid_on' => ['nullable', 'string', 'max:10']]));
-        $date = Input::optionalString($data, 'paid_on');
-
-        return $this->attempt(fn () => $this->vat->paid($year, $period, $date), $date === null || $date === '' ? 'Versamento tolto.' : 'Versamento registrato.');
-    }
-
     /** Un registro in CSV, per tutto l'anno o per un periodo («?periodo=»), o le liquidazioni dell'anno. */
     public function export(Request $request, int $year, string $what): HttpResponse
     {
@@ -167,9 +159,9 @@ final readonly class VatRegistersController
                     continue;
                 }
                 $out[] = [$r['period']['label'], (self::STATUS[$r['status']] ?? ''), Money::plain($r['totals']['sales']), Money::plain($r['totals']['fees']), Money::plain($r['totals']['purchases']),
-                    Money::plain($s['carried_in']), Money::plain($s['interest']), Money::plain($s['payable']), Money::plain($s['carried_out']), self::d($r['period']['due']), $r['paid_on'] === null ? '' : self::d($r['paid_on'])];
+                    Money::plain($s['carried_in']), Money::plain($s['interest']), Money::plain($s['payable']), Money::plain($s['carried_out']), self::d($r['period']['due'])];
             }
-            $csv = Csv::build(['Periodo', 'Stato', 'IVA vendite', 'IVA corrispettivi', 'IVA acquisti', 'Dal periodo prima (credito +, debito −)', 'Interessi (solo liquidazioni chiuse prima del 3/12/2026)', 'Saldo a debito (indicativo)', 'Al periodo dopo', 'Scadenza', 'Versata il'], $out);
+            $csv = Csv::build(['Periodo', 'Stato', 'IVA vendite', 'IVA corrispettivi', 'IVA acquisti', 'Dal periodo prima (credito +, debito −)', 'Interessi (solo liquidazioni chiuse prima del 3/12/2026)', 'Saldo del periodo (prospetto per il commercialista)', 'Al periodo dopo', 'Scadenza (promemoria)'], $out);
 
             return self::csv($csv, 'liquidazioni-iva-'.$year.'.csv');
         }
@@ -205,7 +197,7 @@ final readonly class VatRegistersController
             'carried_in' => $s === null ? null : Money::format($s['carried_in']), 'interest' => $s === null ? null : Money::format($s['interest']),
             'payable' => $s === null ? null : Money::format($s['payable']), 'payable_cents' => $s['payable'] ?? 0,
             'carried_out' => $s === null ? null : Money::format(abs($s['carried_out'])), 'carried_debt' => ($s['carried_out'] ?? 0) < 0,
-            'paid_on' => $r['paid_on'] === null ? null : self::d($r['paid_on']), 'paid_on_iso' => $r['paid_on'], 'changed' => $r['changed'],
+            'changed' => $r['changed'],
         ];
     }
 

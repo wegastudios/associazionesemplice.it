@@ -86,6 +86,7 @@ final readonly class VolunteerRefundsController
             ], $this->refunds->all($status)),
             'kinds' => $available,
             'kmRate' => $rate > 0 ? Money::format($rate) : null,
+            'selfcertLimits' => array_map(Money::format(...), $this->refunds->selfcertLimits(now('Europe/Rome')->toDateString())),
             'settings' => ['km_rate' => $rate > 0 ? Money::plain($rate) : '', 'self_approve' => $this->refunds->selfApprovalAllowed()],
             'detail' => $detail,
             'accounts' => $detail !== null && ($detail['status'] ?? null) === RefundRules::APPROVED ? $this->ledger->openAccounts() : [],

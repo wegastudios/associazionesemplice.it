@@ -8,6 +8,8 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
+use App\Modules\Contabilita\Fiscal\ReverseChargeYearClose;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
 use App\Modules\Contabilita\Fiscal\VatRegisters;
 use App\Modules\Contabilita\Models\Account;
@@ -15,6 +17,8 @@ use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Org\OrgFeatures;
+use App\Modules\Core\Org\OrgFiscalRules;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Registri e liquidazione IVA (add-on Fiscale). Dati inventati.
@@ -129,10 +133,6 @@ it('liquidazioni mensili: da versare, credito portato avanti, chiusura in ordine
 
         expect(fn () => $vat->reopen(2027, '2027-01'))->toThrow(LedgerError::class, 'solo l\'ultima')
             ->and(fn () => $vat->saveYear(2027, VatRules::QUARTERLY, 0))->toThrow(LedgerError::class, 'già liquidazioni chiuse');
-        $vat->paid(2027, '2027-01', '2027-02-16');
-        expect($vat->settlements(2027)[0]['paid_on'])->toBe('2027-02-16')
-            ->and(fn () => $vat->paid(2027, '2027-01', '2027-05-01'))->toThrow(LedgerError::class, 'futura');
-
         $vat->reopen(2027, '2027-02');
         $vat->reopen(2027, '2027-01');
         $vat->saveYear(2027, VatRules::QUARTERLY, 0);
@@ -159,10 +159,19 @@ it('credito di partenza dall\'anno prima, scadenze in Bacheca', function (): voi
         // Il 10 aprile: gennaio, febbraio e marzo da chiudere (promemoria anche senza saldo a debito); il 2026 mai usato qui no.
         $alerts = $vat->alerts('2027-04-10');
         expect(array_column($alerts, 'label'))->toBe(['Gennaio 2027', 'Febbraio 2027', 'Marzo 2027'])
-            ->and($alerts[0])->toMatchArray(['overdue' => true, 'closed' => false, 'payable' => 111000])->and($alerts[2]['overdue'])->toBeFalse();
+            ->and($alerts[0])->toBe(['label' => 'Gennaio 2027', 'due' => '2027-02-16', 'past' => true])->and($alerts[2]['past'])->toBeFalse();
+        // Chiuso il periodo il promemoria sparisce: il versamento lo segue il commercialista (titolare 9/12/2026).
         $vat->close(2027, '2027-01');
-        $vat->paid(2027, '2027-01', '2027-02-15');
         expect(array_column($vat->alerts('2027-04-10'), 'label'))->toBe(['Febbraio 2027', 'Marzo 2027']);
+
+        // Regole fiscali (acceso): promemoria anticipato di 0 giorni, poi spento.
+        config(['saas.fiscal_rules.enabled' => true]);
+        $rules = app(OrgFiscalRules::class);
+        $rules->set(ContabilitaFiscalRules::VAT_REMINDER_DAYS, 0, '2027-01-01');
+        expect(array_column($vat->alerts('2027-04-10'), 'label'))->toBe(['Febbraio 2027']);
+        $rules->set(ContabilitaFiscalRules::VAT_REMINDERS, false, '2027-04-01');
+        expect($vat->alerts('2027-04-10'))->toBe([])->and(array_column($vat->alerts('2027-03-31'), 'label'))->toBe(['Febbraio 2027']);
+        config(['saas.fiscal_rules.enabled' => false]);
         $vat->close(2027, '2027-02');
         $vat->close(2027, '2027-03');
         expect($vat->alerts('2027-04-10'))->toBe([]);
@@ -185,7 +194,6 @@ it('le pagine: spente 404; accese mostrano liquidazioni e registri, chiudono e s
 
     $this->actingAs($op)->post('/gestionale/registri-iva/2027/2027-02/chiudi')->assertRedirect()->assertSessionHas('error');
     $this->actingAs($op)->post('/gestionale/registri-iva/2027/2027-01/chiudi')->assertRedirect()->assertSessionHas('success', 'Liquidazione chiusa.');
-    $this->actingAs($op)->put('/gestionale/registri-iva/2027/2027-01/versamento', ['paid_on' => '2027-02-16'])->assertSessionHas('success', 'Versamento registrato.');
     $this->actingAs($op)->put('/gestionale/registri-iva/2027', ['regime' => 'quarterly', 'opening' => ''])->assertSessionHas('error');
     $this->actingAs($op)->put('/gestionale/registri-iva/2027/pro-rata', ['prorata' => '62,5'])->assertSessionHas('success', 'Pro-rata salvato.');
     $this->actingAs($op)->put('/gestionale/registri-iva/2027/pro-rata', ['prorata' => 'tanto'])->assertSessionHas('error');
@@ -201,5 +209,20 @@ it('le pagine: spente 404; accese mostrano liquidazioni e registri, chiudono e s
 it('senza partita IVA la pagina lo dice e la Bacheca tace', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         expect(app(VatRegisters::class)->hasVat())->toBeFalse()->and(app(VatRegisters::class)->alerts())->toBe([]);
+    });
+});
+
+it('alla chiusura dell\'anno ricorda di registrare a mano l\'IVA del reverse charge, senza bloccare (D3)', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $close = app(ReverseChargeYearClose::class);
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toBe([]);
+        vatLedger();
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toHaveCount(1)
+            ->and($close->notes(2027, '2027-01-01', '2027-12-31')[0])->toContain('c\'è 1 spesa in reverse charge')
+            ->and($close->notes(2026, '2026-01-01', '2026-12-31'))->toBe([])
+            ->and($close->blockers(2027))->toBe([]);
+        config(['saas.vat_registers.enabled' => false]);
+        app(OrgFeatures::class)->flush();
+        expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toBe([]);
     });
 });

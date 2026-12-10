@@ -62,6 +62,9 @@ final readonly class EInvoiceDataExport implements DataExport
                 (string) $r->number, (string) $r->doc_type, (string) $r->issue_date, (string) $r->supplier_name, (string) $r->supplier_vat,
                 $r->total_cents === null ? '' : Amounts::format($r->total_cents), $r->status, $r->file_name,
             ];
+            if ($r->xml === null) {
+                continue; // file tolto a fine conservazione: resta la riga nell'elenco
+            }
             $path = 'fatture-elettroniche/ricevute/'.$this->unique($names, 'ricevute', $r->file_name);
             $files[$path] = $r->xml;
             $index[] = $this->indexRow($path, 'Fattura ricevuta', $r->xml, $registered['received:'.$r->id] ?? null);
@@ -70,10 +73,10 @@ final readonly class EInvoiceDataExport implements DataExport
             $files['fatture-elettroniche/elenco-ricevute.csv'] = Csv::build(['Numero', 'Tipo', 'Data', 'Fornitore', 'Partita IVA', 'Totale', 'Stato', 'File'], $received);
         }
 
-        // Indice di conservazione: per ogni XML l'impronta SHA-256 di oggi, quella registrata e se coincidono. Serve a provare che i file
-        // non sono cambiati e a versarli nel servizio di conservazione dell'Agenzia delle Entrate.
+        // Indice delle impronte: per ogni XML l'impronta SHA-256 di oggi, quella registrata e se coincidono. Serve a provare che i file
+        // non sono cambiati e a darli a chi ne cura la conservazione.
         if ($index !== []) {
-            $files['fatture-elettroniche/indice-conservazione.csv'] = Csv::build(['File', 'Tipo', 'Impronta SHA-256', 'Impronta registrata', 'Registrata il', 'Controllo'], $index);
+            $files['fatture-elettroniche/indice-impronte.csv'] = Csv::build(['File', 'Tipo', 'Impronta SHA-256', 'Impronta registrata', 'Registrata il', 'Controllo'], $index);
         }
 
         return $files;

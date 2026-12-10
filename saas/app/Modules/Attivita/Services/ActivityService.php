@@ -16,6 +16,7 @@ use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\ActivityRules;
+use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\PaymentCalc;
@@ -378,6 +379,18 @@ final readonly class ActivityService implements Activities
             if ($activity->exists && ! $course && ($minutes !== $activity->slot_minutes || $data['slot_mode'] !== $activity->slot_mode) && $this->bookedFromToday($activity->id)) {
                 throw new ActivityError('Ci sono turni prenotati da oggi in poi: la durata e il modo dei turni non cambiano più. Per un\'altra organizzazione usa «Riproponi».');
             }
+        }
+        // Biglietto QR: solo per gli eventi con prenotazioni (date).
+        if (array_key_exists('ticket_qr', $data)) {
+            $kind = $data['kind'] ?? ($activity->exists ? $activity->kind->value : null);
+            $data['ticket_qr'] = is_string($kind) && ActivityKind::from($kind)->usesSessions() && $data['ticket_qr'] === true;
+        }
+        // Evento «annullabile» (come il plugin, Rules\CancelPolicy): solo per gli eventi con prenotazioni; termine 24h/48h/7d o vuoto.
+        if (array_key_exists('cancellable', $data)) {
+            $events = ($data['kind'] ?? ($activity->exists ? $activity->kind->value : null)) === ActivityKind::Recurring->value;
+            $data['cancellable'] = $events && $data['cancellable'] === true;
+            $policy = $data['cancel_policy'] ?? null;
+            $data['cancel_policy'] = $data['cancellable'] && is_string($policy) && CancelPolicy::isValid($policy) ? $policy : null;
         }
         $resourceId = null;
         if (array_key_exists('resource_id', $data) || array_key_exists('no_resource', $data)) {

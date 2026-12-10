@@ -70,7 +70,7 @@ Finita la prova hai ancora 7 giorni: puoi entrare e consultare tutto, ma non ins
 
 ## Se un piano scade
 
-Se un pagamento non riesce, viene riprovato in automatico: con la carta da Stripe, con PayPal da PayPal. Se un piano a pagamento non viene rinnovato, il gestionale si sospende il giorno dopo la scadenza e i tuoi dati vengono conservati per 180 giorni: rinnovando, riparti da dove eri. Prima della scadenza ti conviene scaricare una copia di sicurezza (vedi [Copie di sicurezza e documenti da consegnare](guida:gestionale-esportare-i-dati)).
+Se un pagamento non riesce, viene riprovato in automatico: con la carta da Stripe, con PayPal da PayPal. Se un piano a pagamento non viene rinnovato, il gestionale si sospende il giorno dopo la scadenza e hai **12 mesi** per riattivarlo senza perdere i dati, file compresi: rinnovando, riparti da dove eri. Ricevi un avviso per email alla sospensione e poi **60, 30, 7 e 1 giorno** prima della cancellazione. Prima della scadenza ti conviene scaricare una copia di sicurezza (vedi [Copie di sicurezza e documenti da consegnare](guida:gestionale-esportare-i-dati)).
 
 ## Il commercialista
 
@@ -241,7 +241,7 @@ Non ricevi l'email? Chiedi alla segreteria di spegnere la verifica.
 ## Cosa trovi
 
 - **Tessera**: mostra il codice all'ingresso.
-- **Eventi**: prenoti un posto. Se l'evento è pieno ti metti in lista d'attesa: quando si libera un posto sei prenotato e ricevi un'email. Puoi annullare fino al giorno prima, se non hai già pagato; altrimenti scrivi alla segreteria.
+- **Eventi**: prenoti un posto. Se l'evento è pieno ti metti in lista d'attesa: quando si libera un posto sei prenotato e ricevi un'email. Se la prenotazione è gratuita puoi annullarla o cambiare data fino all'inizio; se è a pagamento solo quando l'evento lo permette e prima del termine indicato, altrimenti scrivi alla segreteria. Vedi [Spostare o annullare una prenotazione a un evento](guida:gestionale-spostare-e-annullare-una-prenotazione-a-un-evento).
 - **Prenota**: se la tua associazione lo offre, prenoti campi o sale.
 - **Quote**: quanto devi e quanto hai versato, **«Paga online»** (se l'associazione lo ha attivato) e le ricevute da scaricare.
 - **Profilo**: puoi correggere telefono e indirizzo. Per nome, email o codice fiscale scrivi alla segreteria.
@@ -636,9 +636,9 @@ MD,
         'body' => <<<'MD'
 > Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
 
-## Il rendiconto per cassa
+## Il rendiconto
 
-Il **Rendiconto** mostra entrate e uscite dell'anno per voce, nello schema del **Mod. D** degli enti del Terzo settore: è il documento da portare in assemblea e al commercialista. In fondo vedi l'avanzo (o disavanzo) dell'anno fiscale. Con **«Stampa o salva in PDF»** lo ottieni in un file.
+Il **Rendiconto** mostra entrate e uscite dell'anno per voce, nello schema del **Mod. D** degli enti del Terzo settore: è il documento da portare in assemblea e al commercialista. In fondo vedi l'avanzo (o disavanzo) dell'anno fiscale. Con **«Stampa o salva in PDF»** lo ottieni in un file. Il titolo dice «Rendiconto per competenza» con l'anno quando la vista è per competenza, «per cassa» negli altri casi.
 
 Prima della chiusura il rendiconto è una bozza: i numeri sono quelli di oggi e possono cambiare. Alla chiusura dell'anno fiscale diventa definitivo: emesso e bloccato, non cambia più.
 
@@ -659,11 +659,26 @@ La sezione «Rendiconti emessi alla chiusura» elenca i rendiconti definitivi: u
 
 Sotto il pulsante **Emetti il rendiconto definitivo** possono comparire alcuni avvisi.
 
-- **Fondi da rimborsare** (in rosso). Un anno non si chiude finché ci sono fondi accantonati fino a quell'anno non ancora rimborsati né liberati: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Vedi [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari).
+- **Fondi da rimborsare.** Con la regola dei fondi i fondi non rimborsati non fermano la chiusura: il saldo passa all'anno dopo. Solo con la regola spenta (in rosso) un anno non si chiude finché ci sono fondi accantonati fino a quell'anno non ancora rimborsati né liberati: «Ci sono fondi accantonati non ancora rimborsati (…): rimborsali o libera le somme prima di chiudere l'anno fiscale.» Vedi [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari).
+- **Reverse charge** (solo con i registri IVA accesi). Se ci sono fatture in reverse charge compare un avviso che comincia con «Reverse charge: …» e finisce con «Prima di chiudere il bilancio registra a mano in prima nota la loro IVA (la trovi nell'elenco «Reverse charge» dei registri IVA).»
 - **AssoCrediti nei fondi.** «Nei fondi restano … AssoCrediti: non entrano nel rendiconto e non fermano la chiusura.» Convertili in euro o accreditali al volontario dalla pagina dei fondi quando puoi.
 - **Importi a favore aperti.** Se nell'anno ci sono lezioni annullate di corsi a lezioni con un importo ancora a favore di chi aveva pagato, il gestionale lo segnala: non blocca la chiusura. Quelli dei soci valgono fino alla fine del primo mese del nuovo anno fiscale, quelli di chi non è socio scadono con l'ultimo giorno di questo anno. La chiusura non li tocca. Vedi [Lezioni annullate, giorni senza lezioni e corsi a lezioni](guida:gestionale-lezioni-annullate-e-corsi-a-lezioni).
 
 Se nell'anno hai accantonato quote per i rimborsi, sotto l'avanzo leggi anche la frase «Le uscite comprendono i fondi accantonati nell'anno (…)» con la nota per il commercialista, e la tabella **Fondi per anno fiscale**: le quote accantonate contano come uscite nell'anno in cui le accantoni, e il rimborso pagato non si conta una seconda volta. Quando chiudi l'anno, fondi e importi a favore aperti restano registrati con quell'anno; se riapri e richiudi, la registrazione si rifà.
+
+## Cassa e competenza
+
+Con il pacchetto **Fiscale**, sotto l'avanzo trovi il riquadro **«Cassa e competenza»**. Di partenza il rendiconto è per competenza: «Il rendiconto qui sopra è per competenza: …», poi «Per cassa pura: entrate …, uscite …, risultato …». Sotto c'è il raccordo, che parte dal «Risultato per cassa» e arriva al «Risultato per competenza». Le righe di passaggio compaiono solo se sono diverse da zero:
+
+- meno gli accantonamenti per i rimborsi dell'anno;
+- più le somme liberate dai fondi;
+- più i rimborsi pagati nell'anno a carico dei fondi accantonati;
+- meno i rimborsi pagati oltre l'accantonato;
+- meno le rettifiche di competenza dell'anno.
+
+Chi può cambiare le impostazioni vede i pulsanti **«Passa alla gestione per cassa pura»** e **«Torna alla gestione per competenza»**; dopo il clic compare «Scelta salvata.».
+
+Sotto i conti, nella tabella **Conti**, la riga **«di cui vincolato nei fondi (rimborsi da pagare ai volontari)»** mostra quanto è messo da parte per i fondi, a inizio e a fine anno fiscale. Le rettifiche dei fondi stanno fra le uscite, nel gruppo **Accantonamenti**: vedi [Fondi per i rimborsi ai volontari](guida:gestionale-fondi-per-i-rimborsi-ai-volontari).
 
 ## Storni ed esportazione
 

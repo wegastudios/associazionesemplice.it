@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
+use App\Modules\Attivita\Jobs\SendBookingMovedEmail;
 use App\Modules\Attivita\Jobs\SendPromotionEmail;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
@@ -399,7 +400,14 @@ final readonly class SessionService
         $drop = [];
         $add = [];
         $revive = [];
+        $whole = []; // date intere, non divise in turni (create prima di accendere i turni): cambia solo l'orario
         foreach ($live as $d => $list) {
+            $open = array_values(array_filter($list, static fn (ActivitySession $s): bool => $s->cancelled_at === null));
+            if (count($open) === 1 && ! self::isSlot($open[0], $activity->slot_minutes)) {
+                $whole[] = $open[0];
+
+                continue;
+            }
             $wanted = [];
             foreach (SessionRules::split([$d], $start, $end, null, $activity->slot_minutes) as $slot) {
                 $wanted[(string) $slot['start']] = $slot;
@@ -448,7 +456,41 @@ final readonly class SessionService
         if ($windows !== []) {
             $this->activities->assertBlockFits($activity, $windows);
         }
-        $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $from, $weekday, $start, $end): void {
+        // Date intere: come negli eventi senza turni, la data resta con le sue prenotazioni e i prenotati si elencano da avvisare.
+        $booked = [];
+        if ($whole !== []) {
+            if ($end <= $start) {
+                throw new ActivityError('L\'ora di fine deve venire dopo quella di inizio.');
+            }
+            $wholeIds = array_map(static fn (ActivitySession $s): string => $s->id, $whole);
+            foreach ($whole as $s) {
+                $d = $s->session_date->format('Y-m-d');
+                if (ActivitySession::query()->where('activity_id', $activity->id)->whereNull('cancelled_at')->where('session_date', $d)->where('start_time', $start)->whereNotIn('id', $wholeIds)->exists()) {
+                    throw new ActivityError('Il '.date('d/m/Y', (int) strtotime($d)).' c\'è già una data dell\'evento alle '.$start.'.');
+                }
+                if (! $activity->occupy_on_booking && $activity->resource_block === null) {
+                    $this->assertFree($activity, $d, $start, $end, $s->id, null);
+                }
+                $this->activities->assertBlockFits($activity, [SessionRules::slot($d, $start, $end, null)], $s->id);
+            }
+            $rows = SessionBooking::query()->whereIn('session_id', $wholeIds)->where('status', 'booked')->get(['session_id', 'person_id']);
+            $people = $this->people(array_values(array_unique(array_map(static fn (SessionBooking $b): string => $b->person_id, $rows->all()))));
+            foreach ($whole as $s) {
+                $names = [];
+                foreach ($rows as $b) {
+                    if ($b->session_id === $s->id && isset($people[$b->person_id])) {
+                        $names[] = $people[$b->person_id]['name'];
+                    }
+                }
+                if ($names !== []) {
+                    $booked[] = ['date' => $s->session_date->format('Y-m-d'), 'start' => $s->start_time, 'names' => $names];
+                }
+            }
+        }
+        $this->connection()->transaction(function () use ($activity, $drop, $add, $revive, $whole, $from, $weekday, $start, $end): void {
+            foreach ($whole as $s) {
+                $s->fill(['start_time' => $start, 'end_time' => $end])->save(); // la data resta, con le sue prenotazioni
+            }
             foreach ($drop as $s) {
                 $s->forceFill(['cancelled_at' => now()])->save(); // annullato, non cancellato: se torna nell'orario si riattiva
             }
@@ -460,13 +502,91 @@ final readonly class SessionService
                     'location' => $a['like']?->location, 'capacity' => $a['like']?->capacity]))->save();
             }
             $this->audit->record('session.time_changed', 'app.activities', $activity->id, ['from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end,
-                'count' => count($drop) + count($add) + count($revive), 'slots' => true]);
+                'count' => count($drop) + count($add) + count($revive) + count($whole), 'slots' => true]);
         });
 
-        return ['changed' => count($drop) + count($add) + count($revive), 'booked' => []];
+        return ['changed' => count($drop) + count($add) + count($revive) + count($whole), 'booked' => $booked];
+    }
+
+    /** Una data è un turno se dura quanto un turno, nello stesso giorno (le date intere create prima dei turni non lo sono; is_slot del plugin). */
+    private static function isSlot(ActivitySession $s, int $minutes): bool
+    {
+        if ($s->end_date !== null || $s->start_time === null || $s->end_time === null) {
+            return false;
+        }
+        $m = static fn (string $t): int => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+
+        return $m($s->end_time) - $m($s->start_time) === $minutes;
     }
 
     /** Annulla la data (con $future anche le successive). Le prenotazioni restano ma non contano; i rimborsi a parte. */
+    /**
+     * «Dividi in turni le date future» (decisione del titolare, 7/12/2026: vale nel plugin e qui). Accendere i turni su un evento
+     * con date già fatte non le divide da sole: con questo pulsante le date future intere (da domani, di un giorno, con orario,
+     * da sole nel loro giorno) si dividono in turni da slot_minutes. La data resta il primo turno (stesso id, niente cancellazioni);
+     * gli altri turni si aggiungono con gli stessi posti e luogo. Le date con prenotazioni attive restano com'erano.
+     *
+     * @return array{split: int, kept: int} date divise e date lasciate intere perché prenotate
+     */
+    public function splitFutureIntoSlots(string $activityId): array
+    {
+        $activity = $this->bookable($activityId);
+        if ($activity->slot_minutes <= 0) {
+            throw new ActivityError('Prima scegli la durata dei turni nella scheda dell\'evento.');
+        }
+        $minutes = $activity->slot_minutes;
+        $tomorrow = now('Europe/Rome')->addDay()->toDateString();
+        $live = ActivitySession::query()->where('activity_id', $activity->id)->whereNull('cancelled_at')->where('session_date', '>=', $tomorrow)->get();
+        $perDay = [];
+        foreach ($live as $s) {
+            $perDay[$s->session_date->format('Y-m-d')][] = $s;
+        }
+        $booked = [];
+        foreach ($this->connection()->table('app.session_bookings')->whereIn('session_id', $live->pluck('id')->all())->where('status', 'booked')->distinct()->pluck('session_id') as $id) {
+            if (is_string($id)) {
+                $booked[$id] = true;
+            }
+        }
+        $plan = [];
+        $kept = 0;
+        foreach ($perDay as $day => $list) {
+            $s = $list[0];
+            if (count($list) !== 1 || $s->end_date !== null || ! is_string($s->start_time) || ! is_string($s->end_time)) {
+                continue;
+            }
+            $span = self::clock($s->end_time) - self::clock($s->start_time);
+            if ($span < 2 * $minutes) {
+                continue; // già un turno (o più corta di due turni): non c'è niente da dividere
+            }
+            if (isset($booked[$s->id])) {
+                $kept++;
+
+                continue;
+            }
+            $plan[] = [$s, SessionRules::split([$day], $s->start_time, $s->end_time, null, $minutes)];
+        }
+        $this->connection()->transaction(function () use ($plan, $activity): void {
+            foreach ($plan as [$s, $slots]) {
+                $first = array_shift($slots);
+                if ($first === null) {
+                    continue;
+                }
+                $s->start_time = $first['start'];
+                $s->end_time = $first['end'];
+                $s->save();
+                foreach ($slots as $it) {
+                    (new ActivitySession(['activity_id' => $activity->id, 'session_date' => $it['date'], 'start_time' => $it['start'], 'end_time' => $it['end'],
+                        'location' => $s->location, 'capacity' => $s->capacity]))->save();
+                }
+            }
+        });
+        if ($plan !== []) {
+            $this->audit->record('session.split', 'app.activities', $activity->id, ['count' => count($plan), 'kept' => $kept, 'minutes' => $minutes]);
+        }
+
+        return ['split' => count($plan), 'kept' => $kept];
+    }
+
     public function cancelSession(string $sessionId, bool $future = false): int
     {
         $s = $this->session($sessionId);
@@ -566,6 +686,140 @@ final readonly class SessionService
         $this->audit->record('booking.cancelled', 'app.activities', $s->activity_id, ['session' => $s->id, 'person_id' => $b->person_id]);
 
         return $this->promote($s->id);
+    }
+
+    /**
+     * Date dello stesso evento su cui spostare una prenotazione (dal plugin 1.4.2, move_targets): future, non annullate, diverse da
+     * quella di partenza e senza un'altra riga della persona (anche annullata: la data ha già la sua prenotazione). Con $member solo
+     * quelle prenotabili dall'area soci, con posto e, nei turni «uno alla volta», libere.
+     *
+     * @return list<array{id: string, date: string, end_date: string|null, start: string|null}>
+     */
+    public function moveTargets(string $bookingId, bool $member = false): array
+    {
+        $b = $this->booking($bookingId);
+        $s = $this->session($b->session_id);
+        $activity = $this->activities->find($s->activity_id);
+        $today = now('Europe/Rome')->toDateString();
+        $mine = $this->connection()->table('app.session_bookings')->where('person_id', $b->person_id)->pluck('session_id')->all();
+        $year = $member && ($this->paid([$b->id])[$b->id] ?? 0) > 0 ? $this->ledger->fiscalYearOf($s->session_date->format('Y-m-d')) : null;
+        $out = [];
+        foreach ($this->sessions($activity) as $t) {
+            if ($t['id'] === $s->id || $t['cancelled'] || $t['date'] < $today || in_array($t['id'], $mine, true)) {
+                continue;
+            }
+            if ($year !== null && $this->ledger->fiscalYearOf($t['date']) !== $year) {
+                continue; // già pagata: al socio solo le date dello stesso anno fiscale
+            }
+            if ($member && ($t['free'] === 0 || ! MemberActivitiesService::bookableOnline($t['date'], $t['end_date'], $today))) {
+                continue;
+            }
+            $out[] = ['id' => $t['id'], 'date' => $t['date'], 'end_date' => $t['end_date'], 'start' => $t['start']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sposta una prenotazione attiva su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2, move_booking: la
+     * segreteria e il socio). È la stessa prenotazione: contributo, listino, pacchetto, chi l'ha fatta e gli incassi (legati alla
+     * prenotazione) seguono la data; nessun movimento di prima nota cambia, quindi una prenotazione pagata si sposta solo nello stesso
+     * anno fiscale (sameCompetence). Il posto lasciato passa alla lista d'attesa e la persona
+     * (o chi ne fa le veci) riceve un'email con la data nuova.
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa nella data lasciata
+     */
+    public function moveBooking(string $bookingId, string $toSessionId, ?string $userId = null, bool $member = false): array
+    {
+        $b = $this->booking($bookingId);
+        $from = $this->session($b->session_id);
+        $to = $this->session($toSessionId);
+        if ($from->id === $to->id || $from->activity_id !== $to->activity_id) {
+            throw new ActivityError('Scegli un\'altra data dello stesso evento.');
+        }
+        if ($to->cancelled_at !== null || $to->session_date->format('Y-m-d') < now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('Questa data non è più disponibile.');
+        }
+        if ($b->status !== 'booked') {
+            throw new ActivityError('La prenotazione da spostare non è attiva.');
+        }
+        // L'equivalente dell'ingresso registrato del plugin: la presenza segnata nella data di partenza.
+        if ($this->connection()->table('app.attendance')->where('activity_id', $from->activity_id)->where('lesson_date', $from->session_date->format('Y-m-d'))
+            ->where('person_id', $b->person_id)->where('present', true)->exists()) {
+            throw new ActivityError('La presenza è già registrata: la prenotazione non si sposta.');
+        }
+        if (($this->paid([$b->id])[$b->id] ?? 0) > 0 && ! $this->sameCompetence($from, $to)) {
+            throw new ActivityError($this->otherYearMessage($from));
+        }
+
+        $this->connection()->transaction(function () use ($b, $from, $to, $userId, $member): void {
+            // Le due date bloccate (in ordine fisso, niente stalli) finché la transazione non finisce: i posti non si superano.
+            $this->connection()->table('app.activity_sessions')->whereIn('id', [$from->id, $to->id])->orderBy('id')->lockForUpdate()->get(['id']);
+            $locked = SessionBooking::query()->whereKey($b->id)->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== 'booked' || $locked->session_id !== $from->id) {
+                throw new ActivityError('La prenotazione da spostare non è attiva.');
+            }
+            $activity = $this->activities->find($to->activity_id);
+            if ($activity->archived_at !== null) {
+                throw new ActivityError('L\'attività è archiviata.');
+            }
+            if (SessionBooking::query()->where('session_id', $to->id)->where('person_id', $locked->person_id)->exists()) {
+                throw new ActivityError('Questa persona ha già una prenotazione (anche annullata) per quella data: prenotala da lì.');
+            }
+            if ($activity->slot_mode === 'single' && $this->slotTakenByOthers($to->id, $locked->debtor())) {
+                throw new ActivityError('Questo turno è già prenotato: scegli un altro orario.');
+            }
+            if (SessionRules::free($to->capacity, $this->taken($to->id)) === 0) {
+                throw new ActivityError('Posti esauriti per questa data ('.$to->capacity.').');
+            }
+            if ($activity->occupy_on_booking) {
+                $this->assertFree($activity, $to->session_date->format('Y-m-d'), $to->start_time, $to->end_time, $to->id, $to->end_date?->format('Y-m-d'));
+            }
+            $locked->session_id = $to->id;
+            $locked->save();
+            $this->connection()->table('app.session_waitlist')->where('session_id', $to->id)->where('person_id', $locked->person_id)->where('status', 'waiting')
+                ->update(['status' => 'promoted', 'resolved_at' => now()]);
+            $this->audit->record('booking.moved', 'app.activities', $activity->id, ['from' => $from->id, 'to' => $to->id, 'person_id' => $locked->person_id, 'member' => $member, 'by' => $userId]);
+        });
+        try {
+            SendBookingMovedEmail::dispatch($this->context->require()->id, $b->id, $from->id);
+        } catch (Throwable $e) {
+            report($e); // un errore della posta non tocca lo spostamento
+        }
+
+        return $this->promote($from->id);
+    }
+
+    /**
+     * Manda la conferma dello spostamento (dal lavoro in coda) alla persona o a chi ne fa le veci. Se nel frattempo la
+     * prenotazione è stata annullata o spostata ancora, non manda niente.
+     */
+    public function sendMoved(string $bookingId, string $fromSessionId): void
+    {
+        $b = SessionBooking::query()->find($bookingId);
+        $from = ActivitySession::query()->find($fromSessionId);
+        if ($b === null || $from === null || $b->status !== 'booked' || $b->session_id === $from->id) {
+            return;
+        }
+        $to = $this->session($b->session_id);
+        $rcp = app(ActivityReminders::class)->recipient($b->person_id);
+        if ($rcp === null) {
+            return;
+        }
+        $activity = $this->activities->find($to->activity_id);
+        $when = static fn (ActivitySession $x): string => $x->session_date->format('d/m/Y').(is_string($x->start_time) && $x->start_time !== '' ? ' alle '.substr($x->start_time, 0, 5) : '');
+        $who = $rcp['about'] !== '' ? ' di '.$rcp['about'] : '';
+        ['name' => $org, 'area' => $area] = $this->orgForMail();
+        Notification::route('mail', $rcp['email'])->notifyNow(new GroupBookingNotification(
+            'Prenotazione spostata: '.$activity->name,
+            'Ciao '.$rcp['first_name'].',',
+            [
+                'la prenotazione'.$who.' per «'.$activity->name.'» è stata spostata dal '.$when($from).' al '.$when($to).'.',
+                'Il contributo e i pagamenti già fatti restano validi.',
+            ],
+            $area,
+            $org,
+        ));
     }
 
     public function booking(string $id): SessionBooking
@@ -1033,6 +1287,28 @@ final readonly class SessionService
         }
 
         return $out;
+    }
+
+    /** «10:30» (o «10:30:00») in minuti dalla mezzanotte. */
+    private static function clock(string $time): int
+    {
+        return (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+    }
+
+    /**
+     * Competenza degli incassi di una prenotazione: l'anno fiscale della data dell'evento (decisione del titolare del 7/12/2026: «il
+     * problema è solo per anni fiscali diversi»). I movimenti non si modificano (transaction_guard), quindi una prenotazione pagata si
+     * sposta liberamente dentro lo stesso anno fiscale; verso un altro anno si annulla e si prenota di nuovo.
+     */
+    private function sameCompetence(ActivitySession $from, ActivitySession $to): bool
+    {
+        return $this->ledger->fiscalYearOf($from->session_date->format('Y-m-d')) === $this->ledger->fiscalYearOf($to->session_date->format('Y-m-d'));
+    }
+
+    private function otherYearMessage(ActivitySession $from): string
+    {
+        return 'Gli incassi di questa prenotazione sono di competenza dell\'anno fiscale '.$this->ledger->fiscalYearOf($from->session_date->format('Y-m-d'))
+            .': si sposta solo su una data dello stesso anno fiscale. Per un altro anno annullala e prenotala di nuovo.';
     }
 
     private static function name(mixed $last, mixed $first): string

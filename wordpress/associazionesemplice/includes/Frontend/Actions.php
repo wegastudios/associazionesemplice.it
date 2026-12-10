@@ -35,6 +35,7 @@ final class Actions {
 		'asem_front_decline_booking' => 'do_decline_booking',
 		'asem_front_confirm_booking' => 'do_confirm_booking',
 		'asem_front_transfer_booking' => 'do_transfer_booking',
+		'asem_front_move_booking' => 'do_move_booking',
 		'asem_front_add_guest'      => 'do_add_guest',
 		'asem_front_profile'        => 'do_profile',
 		'asem_front_expense'        => 'do_expense',
@@ -1066,6 +1067,21 @@ final class Actions {
 		\AssociazioneSemplice\MemberThrottle::hit( 'cancel', (int) $actor['id'], 'member_cancel_per_10min' );
 		Plugin::activities()->confirm_booking( (int) ( $post['session_id'] ?? 0 ), (int) $actor['id'] );
 		return 'Prenotazione confermata: ora la gestisci tu. Il contributo resta a carico di chi ha prenotato.';
+	}
+
+	/** Sposta una propria prenotazione (o di chi si segue) su un'altra data o un altro turno dello stesso evento, entro i termini di disdetta. */
+	public static function do_move_booking( array $post ): string {
+		$actor = self::actor();
+		\AssociazioneSemplice\MemberThrottle::hit( 'cancel', (int) $actor['id'], 'member_cancel_per_10min' );
+		$person_id  = (int) ( $post['person_id'] ?? $actor['id'] );
+		$session_id = (int) ( $post['session_id'] ?? 0 );
+		self::require_cap( 'asem_book_for', $person_id );
+		$booking = Plugin::activities()->booking( $session_id, $person_id );
+		if ( $booking && \AssociazioneSemplice\ActivityService::booked_by_other_member( $booking ) ) {
+			throw new \InvalidArgumentException( 'Un altro socio ha prenotato questo posto: conferma prima la prenotazione, poi puoi spostarla.' );
+		}
+		Plugin::activities()->move_booking( $session_id, $person_id, (int) ( $post['to_session_id'] ?? 0 ), true );
+		return 'Prenotazione spostata alla nuova data.';
 	}
 
 	/**

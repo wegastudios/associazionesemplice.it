@@ -29,9 +29,14 @@
 		if (!m) { return null; }
 		try { return JSON.parse(decodeURIComponent(m[1])); } catch (e) { return null; }
 	}
+	// La scelta vale su tutto associazionesemplice.it (portale, supporto, gestionale): cookie sul dominio padre.
+	var shared = /(^|\.)associazionesemplice\.it$/.test(location.hostname) ? '; domain=.associazionesemplice.it' : '';
+	var secure = location.protocol === 'https:' ? '; Secure' : '';
 	function write(prefs) {
 		var d = new Date(); d.setMonth(d.getMonth() + 6);
-		document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+		// Toglie la vecchia copia valida solo su questo host, così non resta una scelta doppia.
+		if (shared) { document.cookie = NAME + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax' + secure; }
+		document.cookie = NAME + '=' + encodeURIComponent(JSON.stringify(prefs)) + '; expires=' + d.toUTCString() + '; path=/; SameSite=Lax' + shared + secure;
 	}
 	function activate(prefs) {
 		templates.forEach(function (t) {
@@ -122,4 +127,13 @@
 	var bar = document.querySelector('.bar'), band = document.querySelector('.closing .cta-band');
 	if (!bar || !band || !('IntersectionObserver' in window)) { return; }
 	new IntersectionObserver(function (en) { bar.hidden = en[0].isIntersecting; }, { threshold: 0.35 }).observe(band);
+})();
+
+// Errore di un modulo: porta la pagina sul messaggio, così non si perde.
+(function () {
+	var err = document.querySelector('main .notice.err[role="alert"]');
+	if (!err) { return; }
+	err.setAttribute('tabindex', '-1');
+	err.scrollIntoView({ block: 'center' });
+	err.focus({ preventScroll: true });
 })();

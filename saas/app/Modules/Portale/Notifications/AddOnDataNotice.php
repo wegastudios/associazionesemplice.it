@@ -20,7 +20,7 @@ final class AddOnDataNotice extends Notification
         'sport' => 'Sport', 'treasury' => 'Tesoreria', 'fiscal' => 'Fiscale', 'advanced_accounting' => 'Contabilità avanzata',
         'ai_byok' => 'AI con la propria chiave',
         'member_app' => 'App dei soci',
-        'einvoice_archive' => 'Archivio di legge',
+        'einvoice_archive' => 'Archivio documenti',
     ];
 
     public function __construct(
@@ -52,7 +52,7 @@ final class AddOnDataNotice extends Notification
                 ->line("Il {$this->purgeOn} si cancellano per sempre.")
                 ->line('La conservazione delle fatture per i termini di legge è a carico dell\'associazione.')
                 ->line('Scarica adesso l\'esportazione completa (file XML delle fatture emesse e ricevute, elenchi, ricevute dello SDI e indice con le impronte) da Gestionale → Esportazione completa. Resta disponibile fino a quel giorno.')
-                ->line('Se vuoi tenerle, riattiva l\'add-on o attiva l\'Archivio di legge prima di quella data.')
+                ->line('Se vuoi tenerle, riattiva l\'add-on o attiva l\'Archivio documenti prima di quella data.')
                 ->line('Se non ti servono, non devi fare niente.');
         }
 

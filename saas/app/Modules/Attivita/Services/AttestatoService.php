@@ -7,6 +7,7 @@ namespace App\Modules\Attivita\Services;
 use App\Modules\Attivita\Rules\AttestatoRules;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -20,7 +21,7 @@ use InvalidArgumentException;
  */
 final readonly class AttestatoService
 {
-    public function __construct(private DatabaseManager $db, private OrgContext $context, private AuditLog $audit) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private AuditLog $audit, private OrgSettings $orgSettings) {}
 
     /** @return array{enabled: int, signers: string, signer_person_id: string, min_pct: int, custom_text: string} */
     public function settings(string $activityId): array
@@ -114,6 +115,38 @@ final readonly class AttestatoService
         }
 
         return $out;
+    }
+
+    /**
+     * Modello generale dell'associazione: testo di partenza degli attestati e riga in fondo (vuota = nessuna riga).
+     *
+     * @return array{text: string, footer: string}
+     */
+    public function template(): array
+    {
+        $text = $this->orgSettings->get('attestati.text');
+        $footer = $this->orgSettings->get('attestati.footer');
+
+        return [
+            'text' => is_string($text) && trim($text) !== '' ? $text : AttestatoRules::DEFAULT_TEXT,
+            'footer' => is_string($footer) ? $footer : AttestatoRules::DEFAULT_FOOTER,
+        ];
+    }
+
+    /** Salva il modello generale; il testo vuoto torna a quello di partenza, la riga vuota la toglie. */
+    public function saveTemplate(string $text, string $footer): void
+    {
+        $this->orgSettings->set('attestati.text', AttestatoRules::cleanText($text, AttestatoRules::MAX_TEXT));
+        $this->orgSettings->set('attestati.footer', AttestatoRules::cleanText($footer, AttestatoRules::MAX_FOOTER));
+        $this->audit->record('attestato.template');
+    }
+
+    /** La persona a cui è stato rilasciato l'attestato. */
+    public function personOf(string $attestatoId): ?string
+    {
+        $id = $this->connection()->table('app.attestati')->where('id', $attestatoId)->value('person_id');
+
+        return is_string($id) ? $id : null;
     }
 
     /** «Cognome Nome» della persona, o null se non esiste. */

@@ -36,6 +36,9 @@ final class BroadcastService
 
     public const MAX_PER_DAY = 20;
 
+    /** Minuti in cui lo stesso messaggio allo stesso gruppo non si rimanda (doppio clic, pagina ricaricata). */
+    public const DUPLICATE_MINUTES = 10;
+
     /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
     public const KEEP_RECIPIENTS_MONTHS = 24;
 
@@ -73,6 +76,17 @@ final class BroadcastService
             self::ENROLLED => 'Iscritti a un corso',
             self::BOOKED => 'Prenotati a un evento o a una lezione',
         ];
+    }
+
+    /**
+     * Gruppi per le email a gruppi: sono solo avvisi di servizio (corsi, eventi, tessere), quindi senza «Tutte le persone
+     * in anagrafica», che arriverebbe anche a chi non ha dato il consenso. Il resto passa dalla newsletter con consenso.
+     *
+     * @return array<string, string>
+     */
+    public static function emailAudiences(): array
+    {
+        return array_diff_key(self::audienceLabels(), [AudienceGroup::All->value => true]);
     }
 
     /**
@@ -141,6 +155,15 @@ final class BroadcastService
             throw new BroadcastError('Sono già state inviate '.self::MAX_PER_DAY.' comunicazioni nelle ultime 24 ore: riprova più tardi.');
         }
 
+        // Un doppio clic o un secondo invio dallo stesso modulo non rimanda lo stesso messaggio allo stesso gruppo.
+        $ref = $ref !== '' ? $ref : null;
+        $date = $date !== '' ? $date : null;
+        $same = Broadcast::query()->where('channel', 'email')->where('subject', $subject)->where('body', $body)->where('audience', $audience)
+            ->where('audience_ref', $ref)->where('audience_date', $date)->where('created_at', '>=', now()->subMinutes(self::DUPLICATE_MINUTES))->exists();
+        if ($same) {
+            throw new BroadcastError('Hai appena inviato questo stesso messaggio a questo gruppo: controlla l\'elenco delle comunicazioni.');
+        }
+
         $r = $this->recipients($audience, $ref, $date);
         if ($r['people'] === []) {
             throw new BroadcastError('Nessun destinatario con un indirizzo email in questo gruppo.');
@@ -149,7 +172,7 @@ final class BroadcastService
 
         $broadcast = $this->connection()->transaction(function () use ($subject, $body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
             $b = Broadcast::create([
-                'subject' => $subject, 'body' => $body, 'audience' => $audience, 'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'subject' => $subject, 'body' => $body, 'audience' => $audience, 'audience_ref' => $ref, 'audience_date' => $date,
                 'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_email'], 'created_by' => $actorId,
             ]);
             foreach (array_chunk($r['people'], self::CHUNK) as $chunk) {

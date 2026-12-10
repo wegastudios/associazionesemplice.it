@@ -10,6 +10,7 @@ use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
+use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Rules\CourseSchedule;
 use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\PaymentCalc;
@@ -316,6 +317,9 @@ final readonly class ActivitiesController
             // Giorni senza lezioni dell'associazione (patrono e chiusure in vigore oggi).
             'red' => $this->redSettings(),
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            // Termine predefinito per annullare o cambiare data negli eventi annullabili senza un termine proprio.
+            'cancelDefault' => CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING)),
+            'cancelLabels' => CancelPolicy::labels(),
             // Importi a favore scaduti da chiudere (C6): solo con i corsi a lezioni accesi e per chi gestisce i corsi.
             'expired' => $this->features->enabled(Feature::LessonsBilling) && ($request->user()?->can('courses.manage') ?? false)
                 ? array_map(static fn (array $r): string => $r['label'], app(LessonCreditService::class)->expiredOpen()) : [],
@@ -344,6 +348,18 @@ final readonly class ActivitiesController
             $this->settings->set(LessonCalendar::RED_HISTORY, (string) json_encode(RedDays::historyAfter($history, $patron, $text, now('Europe/Rome')->toDateString()), JSON_UNESCAPED_UNICODE));
 
             return back()->with('status', 'Giorni senza lezioni salvati: valgono da oggi.');
+        });
+    }
+
+    /** Termine predefinito degli eventi annullabili senza un termine proprio: vale da subito anche per le prenotazioni aperte. */
+    public function saveCancelDefault(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['policy' => ['required', Rule::in(array_keys(CancelPolicy::labels()))]]));
+
+        return $this->attempt(function () use ($data): RedirectResponse {
+            $this->settings->set(CancelPolicy::SETTING, Input::string($data, 'policy'));
+
+            return back()->with('status', 'Termine predefinito salvato.');
         });
     }
 
@@ -640,6 +656,9 @@ final readonly class ActivitiesController
                 'price_lists' => SessionRules::priceListsText($activity->price_lists),
                 'resource' => $activity->no_resource ? 'none' : ($activity->resource_id ?? ''),
                 'occupy_on_booking' => $activity->occupy_on_booking,
+                'cancellable' => $activity->cancellable,
+                'ticket_qr' => $activity->ticket_qr,
+                'cancel_policy' => $activity->cancel_policy ?? '',
                 'block_on' => $activity->resource_block !== null,
                 'block_with' => $activity->resource_block ?? '',
                 'block_name' => $activity->resource_block_label ?? '',
@@ -715,6 +734,8 @@ final readonly class ActivitiesController
             'funds' => $this->funds->enabled(),
             // Orario settimanale dei corsi (piano turni, PR 1).
             'shifts' => $this->features->enabled(Feature::Shifts),
+            // Termine predefinito dell'associazione per gli eventi annullabili senza un termine proprio.
+            'cancelDefaultLabel' => CancelPolicy::labels()[CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING))],
             // «Riproponi» (piano turni, PR 2): i valori proposti per la nuova edizione.
             'copy' => $activity !== null && $this->features->enabled(Feature::Shifts) ? $this->copies->proposal($activity) : null,
             // Corsi a turno fisso (PR 5): i turni da scegliere da oggi, con i posti liberi, e il turno di ogni iscritto.
@@ -753,6 +774,9 @@ final readonly class ActivitiesController
             'price_lists' => ['nullable', 'string', 'max:200000'],
             'resource' => ['required', 'string', 'max:40'],
             'occupy_on_booking' => ['boolean'],
+            'cancellable' => ['boolean'],
+            'ticket_qr' => ['boolean'],
+            'cancel_policy' => ['nullable', Rule::in(array_keys(CancelPolicy::labels()))],
             'block_on' => ['boolean'],
             'block_with' => ['nullable', 'string', 'max:40'],
             'block_name' => ['nullable', 'string', 'max:120'],
@@ -826,6 +850,9 @@ final readonly class ActivitiesController
             'resource_id' => $resource === 'none' ? null : $resource,
             'no_resource' => $resource === 'none',
             'occupy_on_booking' => (bool) ($data['occupy_on_booking'] ?? false),
+            'cancellable' => Input::bool($data, 'cancellable', false),
+            'ticket_qr' => Input::bool($data, 'ticket_qr', false),
+            'cancel_policy' => Input::optionalString($data, 'cancel_policy'),
             'block_on' => Input::bool($data, 'block_on', false),
             'block_with' => Input::optionalString($data, 'block_with'),
             'block_name' => Input::optionalString($data, 'block_name'),

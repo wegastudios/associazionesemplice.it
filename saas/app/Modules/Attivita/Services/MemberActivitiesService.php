@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
+use App\Modules\Attivita\Contracts\BookingTickets;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\ActivitySession;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Models\SessionBooking;
+use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Rules\Ics;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
+use DateTimeImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
 
@@ -23,6 +27,9 @@ use Illuminate\Support\Facades\Notification;
 final readonly class MemberActivitiesService implements MemberActivities
 {
     public const DAYS_AHEAD = 60;
+
+    /** Prenotazione a pagamento di un evento non annullabile: il socio non la annulla né la sposta da solo (decisione del 7/12/2026). */
+    public const NOT_SELF_SERVICE = 'Per questo evento la prenotazione non si annulla e non si sposta da soli: per annullarla o cambiare data scrivi alla segreteria.';
 
     public function __construct(
         private DatabaseManager $db,
@@ -33,6 +40,7 @@ final readonly class MemberActivitiesService implements MemberActivities
         private AuditLog $audit,
         private OrgContacts $contacts,
         private CourseSlotService $slots,
+        private OrgSettings $settings,
     ) {}
 
     public function enrollments(array $personIds): array
@@ -103,8 +111,15 @@ final readonly class MemberActivitiesService implements MemberActivities
                 // Prenotata da un altro socio e non ancora confermata: si conferma o ci si toglie (il contributo è di chi ha prenotato).
                 'by_other' => $byOther = $b instanceof SessionBooking && $b->confirmed_at === null && $this->sessions->forAnotherMember($b),
                 'owed_by_another' => $b instanceof SessionBooking && $b->booked_by !== null && $b->booked_by !== $personId,
+                // Il socio annulla o sposta da solo solo se è previsto (decisione del 7/12/2026, come il plugin): gratuita fino
+                // all'inizio; a pagamento solo se l'evento è «annullabile», entro il termine (Rules\CancelPolicy).
                 'cancellable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
-                    && ! isset($paid[$b->id]) && $s->session_date->format('Y-m-d') > $today,
+                    && $this->policy($b, $s, $a)['allowed'],
+                'cancel_note' => $b instanceof SessionBooking && ! $byOther ? CancelPolicy::message($this->policy($b, $s, $a)) : null,
+                // Biglietto QR: se l'evento lo prevede e la prenotazione è confermata.
+                'ticket' => $a->ticket_qr && $b instanceof SessionBooking && ! $byOther,
+                // Cambia data o turno (dal plugin 1.4.2): con le stesse regole, verso le date prenotabili con posto.
+                'moves' => $b instanceof SessionBooking && ! $byOther && $this->policy($b, $s, $a)['allowed'] ? $this->sessions->moveTargets($b->id, true) : [],
             ];
         }
 
@@ -126,15 +141,41 @@ final readonly class MemberActivitiesService implements MemberActivities
         if ($b->package_of !== null || $b->package_entries > 1 || $b->price_list !== null) {
             throw new ActivityError('Questa prenotazione fa parte di un listino o di un pacchetto: per annullarla scrivi alla segreteria.');
         }
-        if ($this->sessions->paid([$b->id]) !== []) {
-            throw new ActivityError('Questa prenotazione è già pagata: per annullarla scrivi alla segreteria.');
-        }
         $s = $this->sessions->session($b->session_id);
-        if ($s->session_date->format('Y-m-d') <= now('Europe/Rome')->toDateString()) {
-            throw new ActivityError('Si può annullare fino al giorno prima: per questa data scrivi alla segreteria.');
+        $a = $this->activities->find($s->activity_id);
+        $eval = $this->policy($b, $s, $a);
+        if (! $eval['allowed']) {
+            throw new ActivityError(CancelPolicy::message($eval));
+        }
+        $paid = $this->sessions->paid([$b->id])[$b->id] ?? 0;
+        $in = $this->sessions->cancelBooking($b->id);
+        if ($paid > 0) {
+            // Evento annullabile già pagato: la restituzione la registra la segreteria (come nel plugin, nessun rimborso automatico).
+            $this->notifyOffice('Contributo da restituire: '.$a->name, 'La prenotazione di '.$this->sessions->participantLabel($b).' per «'.$a->name.'» del '.$s->session_date->format('d/m/Y')
+                .' è stata annullata dall\'area soci, entro i termini. Contributo già versato: '.Money::format($paid).'.');
         }
 
-        return $this->sessions->cancelBooking($b->id);
+        return $in;
+    }
+
+    /**
+     * Si può annullare o spostare da soli (come il plugin, CancelPolicy): gratuita fino all'inizio; a pagamento solo se l'evento è
+     * «annullabile», entro il termine.
+     *
+     * @return array{allowed: bool, reason: string, deadline: DateTimeImmutable|null}
+     */
+    private function policy(SessionBooking $b, ActivitySession $s, Activity $a): array
+    {
+        return CancelPolicy::evaluate($b->fee_due_cents, $a->cancellable, $a->cancel_policy ?? CancelPolicy::orgDefault($this->settings->get(CancelPolicy::SETTING)), $s->session_date->format('Y-m-d'), $s->start_time, now('Europe/Rome')->toDateTimeImmutable());
+    }
+
+    private function notifyOffice(string $subject, string $line): void
+    {
+        $office = $this->contacts->all()['email'] ?? null;
+        if (is_string($office) && filter_var($office, FILTER_VALIDATE_EMAIL) !== false) {
+            ['name' => $org] = $this->sessions->orgForMail();
+            Notification::route('mail', $office)->notify(new GroupBookingNotification($subject, 'Ciao,', [$line], null, $org));
+        }
     }
 
     /**
@@ -252,6 +293,31 @@ final readonly class MemberActivitiesService implements MemberActivities
         return Ics::calendar(($org !== '' ? $org.' — ' : '').'Prenotazioni e turni', $events, 'Europe/Rome', gmdate('Ymd\THis\Z'));
     }
 
+    public function ticket(string $bookingId, string $personId): array
+    {
+        $b = SessionBooking::query()->find($bookingId);
+        if (! $b instanceof SessionBooking || $b->person_id !== $personId || $b->status !== 'booked' || $b->declined_at !== null) {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        $s = ActivitySession::query()->find($b->session_id);
+        $a = $s instanceof ActivitySession ? Activity::query()->find($s->activity_id) : null;
+        if (! $s instanceof ActivitySession || ! $a instanceof Activity || ! $a->ticket_qr || $s->cancelled_at !== null) {
+            throw new ActivityError('Per questa prenotazione non c\'è il biglietto QR.');
+        }
+        if ($b->confirmed_at === null && $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Prima conferma la prenotazione fatta per te: poi comparirà il biglietto.');
+        }
+        $last = ($s->end_date ?? $s->session_date)->format('Y-m-d');
+        if ($last < now('Europe/Rome')->toDateString()) {
+            throw new ActivityError('La data è passata.');
+        }
+
+        return [
+            'activity' => $a->name, 'date' => $s->session_date->format('Y-m-d'), 'end_date' => $s->end_date?->format('Y-m-d'), 'start' => $s->start_time, 'end' => $s->end_time,
+            'location' => $s->location ?? $a->location, 'code' => BookingTickets::code($b->id), 'svg' => BookingTickets::svg($b->id),
+        ];
+    }
+
     /**
      * Le prenotazioni future fatte da $bookerId per altri soci e non ancora confermate («Prenotazioni fatte per altri soci»).
      *
@@ -331,6 +397,41 @@ final readonly class MemberActivitiesService implements MemberActivities
         if ($s->end_date !== null && $day <= $today) {
             throw new ActivityError('Le prenotazioni online si chiudono il giorno prima: per questa data rivolgiti alla segreteria.');
         }
+    }
+
+    /** Una data (non annullata, di un evento attivo) si prenota dall'area soci: le stesse finestre di assertBookable. */
+    public static function bookableOnline(string $day, ?string $endDate, string $today): bool
+    {
+        return ($endDate ?? $day) >= $today && $day <= now('Europe/Rome')->addDays(self::DAYS_AHEAD)->toDateString() && ($endDate === null || $day > $today);
+    }
+
+    /**
+     * Il socio sposta la sua prenotazione su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2): entro i termini
+     * per annullare (RulesCancelPolicy), solo verso date prenotabili dall'area soci con posto. Una prenotazione fatta da un altro
+     * socio si conferma prima di spostarla.
+     *
+     * @return list<string> chi è entrato dalla lista d'attesa
+     */
+    public function move(string $bookingId, string $personId, string $toSessionId): array
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->person_id !== $personId || $b->status !== 'booked') {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        if ($b->confirmed_at === null && $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Questa prenotazione l\'ha fatta un altro socio: confermala prima di cambiare data.');
+        }
+        $s = $this->sessions->session($b->session_id);
+        $eval = $this->policy($b, $s, $this->activities->find($s->activity_id));
+        if (! $eval['allowed']) {
+            throw new ActivityError(CancelPolicy::message($eval));
+        }
+        if (! in_array($toSessionId, array_column($this->sessions->moveTargets($b->id, true), 'id'), true)) {
+            throw new ActivityError('Per questa data le prenotazioni online sono chiuse o i posti sono finiti: rivolgiti alla segreteria.');
+        }
+        $this->assertBookable($toSessionId);
+
+        return $this->sessions->moveBooking($b->id, $toSessionId, null, true);
     }
 
     /** Un campo di testo di una riga letta dal database (vuoto se la riga o il campo mancano). */

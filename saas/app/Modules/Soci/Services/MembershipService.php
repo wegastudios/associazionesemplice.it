@@ -10,6 +10,8 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
@@ -179,7 +181,7 @@ final readonly class MembershipService implements Members
         if ($anyway && $this->holds($person->id, $year->label())) {
             // Pagamento online già incassato per una tessera che il socio ha già: il movimento si registra, la tessera resta quella.
             $income = $this->ledger->recordIncome(new Income($date ?? now()->toDateString(), $accountId,
-                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), null, $this->fiscal->membershipRate())], $method, $person->id));
+                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year, $date), $this->fiscal->membershipRate())], $method, $person->id));
 
             return ['membership_id' => '', 'receipt' => $income['receipt'], 'social_year' => $year->label()];
         }
@@ -190,7 +192,7 @@ final readonly class MembershipService implements Members
             $income = $this->ledger->recordIncome(new Income(
                 $date ?? now()->toDateString(),
                 $accountId,
-                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), null, $this->fiscal->membershipRate())],
+                [new IncomeLine($category, $amount, 'Quota associativa '.$year->label(), self::competence($year, $date), $this->fiscal->membershipRate())],
                 $method,
                 $person->id,
             ));
@@ -358,6 +360,18 @@ final readonly class MembershipService implements Members
             'valid' => in_array($m->id, $valid, true),
             'replaced_by' => $m->superseded_by === null ? null : (is_string($labels[$m->superseded_by] ?? null) ? $labels[$m->superseded_by] : $m->social_year),
         ])->all());
+    }
+
+    /**
+     * Entrate per competenza (Contabilità avanzata, 4/12/2026): la quota è dell'anno della tessera, quindi il mese di
+     * competenza è il suo primo mese; la tessera dell'anno dopo pagata in anticipo diventa un risconto a fine anno.
+     * Solo per una tessera che comincia dopo il mese del pagamento: negli altri casi il mese del pagamento basta.
+     */
+    private static function competence(SocialYear $year, ?string $date): ?string
+    {
+        $month = $year->start()->format('Y-m');
+
+        return $month > substr($date ?? now()->toDateString(), 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
     }
 
     private function member(string $personId): Person

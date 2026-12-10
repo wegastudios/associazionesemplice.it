@@ -55,6 +55,31 @@ final readonly class AdminSiteModerationController
         return $this->act($request, $org, $site, false);
     }
 
+    /** Segna gestita una segnalazione aperta, con il motivo (nel registro dello staff). */
+    public function handleReport(Request $request, string $report): RedirectResponse
+    {
+        $staff = $this->staff();
+        $found = null;
+        foreach ($this->moderation->reports() as $r) {
+            if ($r['id'] === $report) {
+                $found = $r;
+            }
+        }
+        abort_if($found === null, 404);
+        $reason = trim($request->string('reason')->toString());
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw ValidationException::withMessages(['reason' => 'Scrivi come l\'hai gestita (al massimo 500 caratteri): resta nel registro.']);
+        }
+        try {
+            $this->moderation->markHandled($report);
+        } catch (ModerationError $e) {
+            throw ValidationException::withMessages(['reason' => $e->getMessage()]);
+        }
+        $this->audit->record('site.report.handled', $staff->id, $found['org_id'], ['site' => $found['site_id'], 'report' => $report, 'reason' => $reason], $request);
+
+        return redirect()->route('platform.sites')->with('status', 'Segnalazione segnata come gestita.');
+    }
+
     private function act(Request $request, string $org, string $site, bool $suspend): RedirectResponse
     {
         $staff = $this->staff();

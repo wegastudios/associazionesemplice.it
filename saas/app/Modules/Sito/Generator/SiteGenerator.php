@@ -25,8 +25,9 @@ final class SiteGenerator
      * @param  (Closure(string): string)|null  $imageUrl  indirizzo di un'immagine caricata, dato il suo identificativo
      * @param  string|null  $baseUrl  indirizzo pubblico del sito (https://nome.dominio): se c'è, si aggiungono sitemap, canonical e anteprime social
      * @param  string|null  $reportUrl  pagina pubblica di segnalazione: se c'è, il piè di pagina ha il link «Segnala questo sito»
+     * @param  bool  $stats  statistiche anonime accese: la pagina privacy lo dice
      */
-    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null) {}
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -87,7 +88,7 @@ final class SiteGenerator
                 continue;
             }
             $dir = substr($path, 0, -strlen('index.html'));
-            $urls[] = '<url><loc>'.self::e(rtrim((string) $this->baseUrl, '/').'/'.$dir).'</loc></url>';
+            $urls[] = '<url><loc>'.self::e(rtrim((string) $this->baseUrl, '/').'/'.rtrim($dir, '/')).'</loc></url>';
         }
 
         return '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.implode('', $urls).'</urlset>'."\n";
@@ -137,12 +138,13 @@ final class SiteGenerator
         $body = '<article class="section"><div class="wrap"><h1>Privacy e note legali</h1>'
             .'<h2>Chi gestisce il sito</h2><p>'.$owner.'.</p>'
             .'<h2>Cosa raccoglie questo sito</h2><p>Questo sito non usa cookie, non ti profila e non carica script o servizi di altri. Non ha moduli che raccolgono i tuoi dati: se vuoi metterti in contatto usi i recapiti indicati, e i dati che ci invii (per esempio il tuo indirizzo email) li usiamo solo per risponderti.</p>'
+            .($this->stats ? '<p>Per sapere quante persone visitano le pagine contiamo le visite in forma anonima: per ogni pagina e giorno conserviamo solo un numero, senza cookie e senza dati che identificano chi visita.</p>' : '')
             .'<p>Il server che ospita il sito registra per brevi periodi i dati tecnici di ogni visita (indirizzo di rete, pagina richiesta, data e ora), necessari alla sicurezza e al funzionamento del servizio.</p>'
             .'<h2>I tuoi diritti</h2><p>Puoi chiedere di accedere ai dati che ti riguardano, correggerli, cancellarli o limitarne l\'uso, e opporti al trattamento (artt. 15-22 del Regolamento UE 2016/679)'
             .($contact !== [] ? ': scrivi o chiama a '.self::e(implode(', ', $contact)) : '').'. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>'
             .'</div></article>';
 
-        return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy/', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
+        return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
 
     /**
@@ -171,7 +173,7 @@ final class SiteGenerator
             $ld['location'] = ['@type' => 'Place', 'name' => $e->place];
         }
 
-        return $this->shell($e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, '../../', '', $body, $site, $action, $nav, $identity, self::jsonLd($ld).$this->seo('/eventi/'.self::slugFor($e->name, $e->id).'/', $e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, 'article'));
+        return $this->shell($e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, '../../', '', $body, $site, $action, $nav, $identity, self::jsonLd($ld).$this->seo('/eventi/'.self::slugFor($e->name, $e->id), $e->name.' — '.self::str($site, 'name'), $e->description !== '' ? $e->description : $e->name, 'article'));
     }
 
     /**
@@ -188,7 +190,7 @@ final class SiteGenerator
             .($c->posterUrl !== null ? '<img src="'.self::e($c->posterUrl).'" alt="Locandina: '.self::e($c->name).'">' : '')
             .'</div></article>';
 
-        return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity, $this->seo('/corsi/'.self::slugFor($c->name, $c->id).'/', $c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, 'article'));
+        return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity, $this->seo('/corsi/'.self::slugFor($c->name, $c->id), $c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, 'article'));
     }
 
     /**
@@ -339,7 +341,7 @@ final class SiteGenerator
         $out .= '<ul class="cards v'.$variant.'">';
         foreach ($events as $e) {
             $out .= '<li>'.($variant === 1 && $e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'" loading="lazy">' : '')
-                .'<h3><a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'/">'.self::e($e->name).'</a></h3>'
+                .'<h3><a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'">'.self::e($e->name).'</a></h3>'
                 .'<p>'.self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</p>'
                 .'<p>'.self::e(self::price($e->feeCents)).'</p></li>';
         }
@@ -360,7 +362,7 @@ final class SiteGenerator
         }
         $out .= '<ul class="cards">';
         foreach ($content->courses as $c) {
-            $out .= '<li><h3><a href="/corsi/'.self::e(self::slugFor($c->name, $c->id)).'/">'.self::e($c->name).'</a></h3>'
+            $out .= '<li><h3><a href="/corsi/'.self::e(self::slugFor($c->name, $c->id)).'">'.self::e($c->name).'</a></h3>'
                 .'<p>'.self::e(self::schedule($c->schedule)).($c->place !== null && $c->place !== '' ? ' · '.self::e($c->place) : '').'</p>'
                 .(($props['show_prices'] ?? false) === true ? '<p>'.self::e(self::price($c->feeCents)).'</p>' : '').'</li>';
         }
@@ -477,7 +479,7 @@ final class SiteGenerator
             $rows[] = '<p>Tel. '.self::e($i->phone).'</p>';
         }
 
-        $rows[] = '<p><a href="/privacy/">Privacy e note legali</a></p>';
+        $rows[] = '<p><a href="/privacy">Privacy e note legali</a></p>';
         if ($this->reportUrl !== null) {
             $rows[] = '<p><a href="'.self::e($this->reportUrl).'" rel="nofollow">Segnala questo sito</a></p>';
         }
@@ -497,7 +499,7 @@ final class SiteGenerator
 
     private static function pageHref(string $slug): string
     {
-        return $slug === 'home' ? '/' : '/'.$slug.'/';
+        return $slug === 'home' ? '/' : '/'.$slug;
     }
 
     private static function paragraphs(string $text): string

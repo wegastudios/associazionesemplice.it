@@ -11,22 +11,26 @@ defined( 'ABSPATH' ) || exit;
 final class EntityRules {
 
 	/** Chiavi delle forme dell'ente (le etichette sono in {@see forms()}). */
-	const FORM_KEYS = array( 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' );
+	const FORM_KEYS = array( 'culturale', 'asd', 'aps', 'odv', 'ets', 'circolo', 'altro' );
 
 	/** @return array<string,string> forma => etichetta */
 	public static function forms(): array {
 		return array(
-			'asd'     => Texts::t( 'ASD – associazione sportiva dilettantistica' ),
-			'aps'     => Texts::t( 'APS – associazione di promozione sociale' ),
-			'odv'     => Texts::t( 'ODV – organizzazione di volontariato' ),
-			'ets'     => Texts::t( 'ETS – altro ente del Terzo settore' ),
-			'circolo' => Texts::t( 'Circolo' ),
-			'altro'   => Texts::t( 'Altro' ),
+			'culturale' => Texts::t( 'Associazione culturale' ), // la più diffusa: per prima
+			'asd'       => Texts::t( 'ASD – associazione sportiva dilettantistica' ),
+			'aps'       => Texts::t( 'APS – associazione di promozione sociale' ),
+			'odv'       => Texts::t( 'ODV – organizzazione di volontariato' ),
+			'ets'       => Texts::t( 'ETS – altro ente del Terzo settore' ),
+			'circolo'   => Texts::t( 'Circolo' ),
+			'altro'     => Texts::t( 'Altro' ),
 		);
 	}
 
 	/** Sigla breve della forma, per le frasi (ASD, APS…). */
 	public static function form_short( string $form ): string {
+		if ( 'culturale' === $form ) {
+			return Texts::t( 'Associazione culturale' );
+		}
 		return in_array( $form, array( 'circolo', 'altro' ), true ) ? ucfirst( $form ) : strtoupper( $form );
 	}
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
@@ -9,6 +10,7 @@ use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Sport\Models\Payment;
+use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\WorkService;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -87,13 +89,13 @@ it('un compenso sotto i 5.000 euro è tutto esente', function (): void {
 it('con i compensi dichiarati altrove la ritenuta scatta sull\'eccedenza e si ricalcola', function (): void {
     $id = newContract($this);
     $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/compensi', ['contract_id' => $id, 'paid_on' => '2026-03-31', 'amount' => '3.000,00'])->assertRedirect();
-    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/altri-compensi', ['person_id' => $this->coach, 'year' => 2026, 'amount' => '14000'])->assertRedirect();
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/altri-compensi', ['person_id' => $this->coach, 'year' => 2026, 'amount' => '14000', 'signed_on' => '2026-03-15'])->assertRedirect();
     // 14.000 dichiarati + 3.000 pagati = 17.000: 2.000 oltre i 15.000, ritenuta 20% = 400 €.
     $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
         ->where('payments.0.taxable_cents', 200_000)->where('payments.0.withholding_cents', 40_000)->where('payments.0.net_cents', 260_000)
         ->where('summary.0.band', 'taxable')->where('summary.0.cumulative_cents', 1_700_000)->where('summary.0.contribution_base_cents', 300_000));
     // Tolta la dichiarazione a zero, il compenso torna tutto esente.
-    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/altri-compensi', ['person_id' => $this->coach, 'year' => 2026, 'amount' => '0'])->assertRedirect();
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/altri-compensi', ['person_id' => $this->coach, 'year' => 2026, 'amount' => '0', 'signed_on' => '2026-03-16'])->assertRedirect();
     $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
         ->where('payments.0.withholding_cents', 0)->where('summary.0.band', 'free'));
 });
@@ -141,4 +143,58 @@ it('quando una persona è eliminata i suoi compensi si cancellano', function ():
         Event::dispatch(new PersonDeleted($this->coach, 'Carlo Coach'));
         expect(app(WorkService::class)->contracts('2026-06-01'))->toBe([])->and(app(WorkService::class)->allPayments())->toBe([]);
     });
+});
+
+it('i tipi di rapporto e le figure spenti dall\'ente non si possono più scegliere', function (): void {
+    $default = app(FiscalRules::class);
+    app()->instance(FiscalRules::class, new class($default) implements FiscalRules
+    {
+        public function __construct(private FiscalRules $inner) {}
+
+        public function all(): array
+        {
+            return $this->inner->all();
+        }
+
+        public function int(string $key, ?string $date = null): int
+        {
+            return $this->inner->int($key, $date);
+        }
+
+        public function bool(string $key, ?string $date = null): bool
+        {
+            return ! in_array($key, [SportFiscalRules::kindKey('employee'), SportFiscalRules::roleKey('athlete')], true) && $this->inner->bool($key, $date);
+        }
+
+        public function choice(string $key, ?string $date = null): string
+        {
+            return $this->inner->choice($key, $date);
+        }
+
+        public function items(string $key, ?string $date = null): array
+        {
+            return $this->inner->items($key, $date);
+        }
+
+        public function itemLabels(string $key): array
+        {
+            return $this->inner->itemLabels($key);
+        }
+    });
+
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['kind' => 'employee']))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['role' => 'athlete']))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach))->assertSessionDoesntHaveErrors();
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->missing('kinds.employee')->has('kinds.cococo')->missing('roles.athlete')->has('roles.coach'));
+});
+
+it('la dichiarazione dei compensi altrove vuole la data della firma e la conserva', function (): void {
+    $url = '/gestionale/sport/lavoro/altri-compensi';
+    $base = ['person_id' => $this->coach, 'year' => 2026, 'amount' => '1.000,00'];
+    $this->actingAs($this->anna)->post($url, $base)->assertSessionHasErrors('signed_on');
+    $this->actingAs($this->anna)->post($url, $base + ['signed_on' => '2999-01-01'])->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->post($url, $base + ['signed_on' => '2026-02-10'])->assertRedirect();
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
+        ->where('summary.0.other_cents', 100_000)->where('summary.0.signed_on', '2026-02-10'));
 });

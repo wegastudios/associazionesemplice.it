@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Services;
 
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use App\Modules\Sport\Models\Contract;
 use App\Modules\Sport\Models\OtherIncome;
 use App\Modules\Sport\Models\Payment;
 use App\Modules\Sport\Rules\Expiry;
+use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Rules\SportWorkRules;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -20,11 +22,11 @@ use InvalidArgumentException;
  * AI CONSULENTI). Il cumulo dell'anno = compensi dichiarati dalla persona per altri incarichi + compensi pagati da noi, in
  * ordine di data: a ogni modifica la divisione di tutti i compensi di quella persona nell'anno si ricalcola.
  *
- * @phpstan-type SummaryRow array{person_id: string, name: string, other_cents: int, gross_cents: int, cumulative_cents: int, taxable_cents: int, exempt_cents: int, contribution_base_cents: int, withholding_cents: int, net_cents: int, band: string}
+ * @phpstan-type SummaryRow array{person_id: string, name: string, other_cents: int, signed_on: string|null, gross_cents: int, cumulative_cents: int, taxable_cents: int, exempt_cents: int, contribution_base_cents: int, withholding_cents: int, net_cents: int, band: string}
  */
 final readonly class WorkService
 {
-    public function __construct(private OrgContext $context, private DatabaseManager $db) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private FiscalRules $rules) {}
 
     /**
      * @param  array<string, mixed>  $input
@@ -34,8 +36,40 @@ final readonly class WorkService
     public function addContract(string $personId, array $input): Contract
     {
         $this->requirePerson($personId);
+        $clean = SportWorkRules::cleanContract($input);
+        $on = AffiliationService::today();
+        if (! $this->rules->bool(SportFiscalRules::kindKey($clean['kind']), $on)) {
+            throw new InvalidArgumentException('Questo tipo di rapporto non è attivo per la vostra associazione.');
+        }
+        if (! $this->rules->bool(SportFiscalRules::roleKey($clean['role']), $on)) {
+            throw new InvalidArgumentException('Questa figura non è attiva per la vostra associazione.');
+        }
 
-        return Contract::query()->create(['person_id' => $personId] + SportWorkRules::cleanContract($input));
+        return Contract::query()->create(['person_id' => $personId] + $clean);
+    }
+
+    /**
+     * I tipi di rapporto che l'ente ha attivi oggi.
+     *
+     * @return array<string, string>
+     */
+    public function activeKinds(): array
+    {
+        $on = AffiliationService::today();
+
+        return array_filter(SportWorkRules::kinds(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::kindKey($k), $on), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * Le figure che l'ente ha attive oggi.
+     *
+     * @return array<string, string>
+     */
+    public function activeRoles(): array
+    {
+        $on = AffiliationService::today();
+
+        return array_filter(SportWorkRules::roles(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::roleKey($k), $on), ARRAY_FILTER_USE_KEY);
     }
 
     /** @throws InvalidArgumentException */
@@ -107,7 +141,7 @@ final readonly class WorkService
      *
      * @throws InvalidArgumentException
      */
-    public function declareOther(string $personId, int $year, int $cents, string $today): void
+    public function declareOther(string $personId, int $year, int $cents, string $today, string $signedOn): void
     {
         $this->requirePerson($personId);
         if ($year < 2000 || $year > 2100) {
@@ -116,11 +150,14 @@ final readonly class WorkService
         if ($cents < 0) {
             throw new InvalidArgumentException('L\'importo non può essere negativo.');
         }
+        if (! Expiry::isDate($signedOn) || $signedOn > $today) {
+            throw new InvalidArgumentException('Indica la data in cui il collaboratore ha firmato l\'autodichiarazione (non nel futuro).');
+        }
         $row = OtherIncome::query()->where('person_id', $personId)->where('year', $year)->first();
         if ($row === null) {
-            OtherIncome::query()->create(['person_id' => $personId, 'year' => $year, 'other_cents' => $cents, 'declared_on' => $today]);
+            OtherIncome::query()->create(['person_id' => $personId, 'year' => $year, 'other_cents' => $cents, 'declared_on' => $today, 'signed_on' => $signedOn]);
         } else {
-            $row->update(['other_cents' => $cents, 'declared_on' => $today]);
+            $row->update(['other_cents' => $cents, 'declared_on' => $today, 'signed_on' => $signedOn]);
         }
         $this->recompute($personId, $year);
     }
@@ -136,7 +173,7 @@ final readonly class WorkService
         $names = $this->names(array_map(static fn (Contract $c): string => $c->person_id, $rows->all()));
         $out = [];
         foreach ($rows as $c) {
-            $due = SportWorkRules::communicationDue($c->starts_on);
+            $due = SportWorkRules::communicationDue($c->starts_on, $this->rules->int(SportFiscalRules::RASD_DAY, $c->starts_on));
             $status = $c->communicated_on !== null ? 'done' : ($due < $today ? 'overdue' : 'pending');
             $out[] = ['id' => $c->id, 'person_id' => $c->person_id, 'person' => $names[$c->person_id] ?? '', 'kind' => $c->kind, 'role' => $c->role,
                 'role_detail' => $c->role_detail, 'starts_on' => $c->starts_on, 'ends_on' => $c->ends_on, 'fee_note' => $c->fee_note,
@@ -199,10 +236,13 @@ final readonly class WorkService
             $by[$p->person_id] = ['gross' => $r['gross'] + $p->gross_cents, 'taxable' => $r['taxable'] + $p->taxable_cents, 'exempt' => $r['exempt'] + $p->exempt_cents,
                 'base' => $r['base'] + $p->contribution_base_cents, 'wh' => $r['wh'] + $p->withholding_cents, 'net' => $r['net'] + $p->net_cents];
         }
+        /** @var array<string, string|null> $signed */
+        $signed = [];
         /** @var array<string, int> $others */
         $others = [];
         foreach (OtherIncome::query()->where('year', $year)->get() as $o) {
             $others[$o->person_id] = $o->other_cents;
+            $signed[$o->person_id] = $o->signed_on;
         }
         $ids = array_values(array_unique([...array_map('strval', array_keys($by)), ...array_map('strval', array_keys($others))]));
         $names = $this->names($ids);
@@ -210,9 +250,9 @@ final readonly class WorkService
         foreach ($ids as $personId) {
             $r = $by[$personId] ?? $zero;
             $other = $others[$personId] ?? 0;
-            $out[] = ['person_id' => $personId, 'name' => $names[$personId] ?? '', 'other_cents' => $other, 'gross_cents' => $r['gross'],
+            $out[] = ['person_id' => $personId, 'name' => $names[$personId] ?? '', 'other_cents' => $other, 'signed_on' => $signed[$personId] ?? null, 'gross_cents' => $r['gross'],
                 'cumulative_cents' => $other + $r['gross'], 'taxable_cents' => $r['taxable'], 'exempt_cents' => $r['exempt'],
-                'contribution_base_cents' => $r['base'], 'withholding_cents' => $r['wh'], 'net_cents' => $r['net'], 'band' => SportWorkRules::band($other + $r['gross'])];
+                'contribution_base_cents' => $r['base'], 'withholding_cents' => $r['wh'], 'net_cents' => $r['net'], 'band' => SportWorkRules::band($other + $r['gross'], $this->rules->int(SportFiscalRules::CONTRIBUTION_THRESHOLD, "{$year}-12-31"), $this->rules->int(SportFiscalRules::TAX_THRESHOLD, "{$year}-12-31"))];
         }
         usort($out, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
@@ -235,7 +275,8 @@ final readonly class WorkService
         $rows = Payment::query()->where('person_id', $personId)->whereBetween('paid_on', ["{$year}-01-01", "{$year}-12-31"])
             ->orderBy('paid_on')->orderBy('created_at')->orderBy('id')->get();
         foreach ($rows as $p) {
-            $s = SportWorkRules::split($running, $p->gross_cents);
+            $on = substr($p->paid_on, 0, 10);
+            $s = SportWorkRules::split($running, $p->gross_cents, $this->rules->int(SportFiscalRules::CONTRIBUTION_THRESHOLD, $on), $this->rules->int(SportFiscalRules::TAX_THRESHOLD, $on), $this->rules->int(SportFiscalRules::WITHHOLDING, $on));
             $p->update(['prior_cents' => $running, 'taxable_cents' => $s['taxable'], 'exempt_cents' => $s['exemptTax'],
                 'contribution_base_cents' => $s['contributionBase'], 'withholding_cents' => $s['withholding'], 'net_cents' => $s['net']]);
             $running += $p->gross_cents;

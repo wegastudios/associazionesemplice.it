@@ -7,12 +7,14 @@ namespace App\Modules\Contabilita\Advanced;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Ledger\FundService;
 use App\Modules\Contabilita\Ledger\FundYearClose;
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Database\ConnectionInterface;
@@ -63,6 +65,7 @@ final readonly class DoubleEntry
         private StoredEntries $stored,
         private AssetBook $assets,
         private OrgSettings $settings,
+        private FiscalRules $rules,
     ) {}
 
     public function enabled(): bool
@@ -335,6 +338,11 @@ final readonly class DoubleEntry
         $refundsPaid = $refunds->settledIn($fy);
         $open = $this->opening($fy);
         $entries = $open['lines'] === [] ? [] : [$open];
+        $fundAccount = $this->fundAccount($fy);
+        $moved = $this->fundAccountChange($fy, $fundAccount, $open['lines'], $payoutExcess);
+        if ($moved !== null) {
+            $entries[] = $moved;
+        }
         $transfers = [];
         foreach ($this->connection()->select(<<<'SQL'
             SELECT t.id, t.tx_date, t.type, t.reversal, t.amount_cents, t.vat_cents, t.vat_rate, o.vat_rate AS original_rate, t.transfer_id,
@@ -398,7 +406,7 @@ final readonly class DoubleEntry
                     $here = $x !== null && $x['date'] >= $fy['starts_on'] && $x['date'] <= $fy['ends_on'];
                     $excess = $here ? min($gross, $x['cents']) : 0;
                     if ($gross - $excess > 0) {
-                        $lines[] = ['code' => ChartRules::FUNDS, 'debit' => $gross - $excess, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
+                        $lines[] = ['code' => $fundAccount, 'debit' => $gross - $excess, 'credit' => 0, 'detail' => 'Rimborso pagato dal fondo'];
                     }
                     if ($excess > 0) {
                         $lines[] = ['code' => $code, 'debit' => $excess, 'credit' => 0, 'detail' => 'Rimborso pagato oltre l\'accantonato'
@@ -440,7 +448,7 @@ final readonly class DoubleEntry
         if ($net !== 0) {
             $entries[] = ['id' => 'fondi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato', 'source' => self::FUNDS, 'lines' => [
                 ['code' => ChartRules::ACCRUALS, 'debit' => max(0, $net), 'credit' => max(0, -$net), 'detail' => ''],
-                ['code' => ChartRules::FUNDS, 'debit' => max(0, -$net), 'credit' => max(0, $net), 'detail' => ''],
+                ['code' => $fundAccount, 'debit' => max(0, -$net), 'credit' => max(0, $net), 'detail' => ''],
             ]];
         }
         // Rimborsi spese della spesa dell'anno, approvati e non pagati a fine anno: costo dell'anno, debito verso i volontari.
@@ -457,6 +465,66 @@ final readonly class DoubleEntry
         usort($entries, static fn (array $a, array $b): int => [$a['date'], $a['source'] !== self::OPENING] <=> [$b['date'], $b['source'] !== self::OPENING]);
 
         return $entries;
+    }
+
+    /**
+     * Il conto dei fondi per i rimborsi nell'anno fiscale (D23, titolare 10/12/2026: lo sceglie il commercialista dell'ente).
+     * Vale la scelta alla fine dell'anno. Un anno chiuso tiene il conto della sua fotografia; le fotografie di prima della
+     * regola non lo dicono, perché c'era solo B.3.
+     *
+     * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
+     */
+    public function fundAccount(array $fy): string
+    {
+        $saved = $fy['status'] === 'closed' ? $this->snapshotPayload($fy['year']) : null;
+        if ($saved !== null) {
+            $code = $saved['fund_account'] ?? null;
+
+            return is_string($code) ? $code : ChartRules::FUNDS;
+        }
+
+        return ContabilitaFiscalRules::FUND_ACCOUNTS[$this->rules->choice(ContabilitaFiscalRules::FUND_ACCOUNT, $fy['ends_on'])] ?? ChartRules::FUNDS;
+    }
+
+    /**
+     * Quando il conto dei fondi cambia da un anno all'altro, il saldo dei fondi a inizio anno passa dal conto vecchio al
+     * nuovo. Si sposta solo la parte dei fondi, mai più di quanto c'è sul conto: lì possono esserci altre voci dell'ente.
+     * Nel primo anno della partita doppia il conto vecchio è B.3, se lo stato patrimoniale di partenza lo usa.
+     *
+     * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
+     * @param  list<Line>  $opening
+     * @param  array<string, array{cents: int, date: string, paid: string, competence: int, rettifica: bool}>  $payoutExcess
+     * @return Entry|null
+     */
+    private function fundAccountChange(array $fy, string $account, array $opening, array $payoutExcess): ?array
+    {
+        $old = ChartRules::FUNDS;
+        foreach ($this->bookYears() as $y) {
+            if ($y['year'] === $fy['year'] - 1) {
+                $old = $this->fundAccount($y);
+            }
+        }
+        if ($old === $account) {
+            return null;
+        }
+        $there = 0;
+        foreach ($opening as $l) {
+            $there += $l['code'] === $old ? $l['credit'] - $l['debit'] : 0;
+        }
+        $funds = app(FundService::class)->boundAt(date('Y-m-d', (int) strtotime($fy['starts_on'].' -1 day')));
+        // Rimborsi oltre l'accantonato già contati negli anni prima e pagati da quest'anno in poi (P3).
+        foreach ($payoutExcess as $x) {
+            $funds += $x['date'] < $fy['starts_on'] && $x['paid'] >= $fy['starts_on'] ? $x['cents'] : 0;
+        }
+        $cents = min($there, $funds);
+        if ($cents <= 0) {
+            return null;
+        }
+
+        return ['id' => 'fondi-conto-'.$fy['year'], 'date' => $fy['starts_on'], 'ref' => '', 'description' => 'Fondi per i rimborsi: cambio del conto scelto nelle Regole fiscali', 'source' => self::FUNDS, 'lines' => [
+            ['code' => $old, 'debit' => $cents, 'credit' => 0, 'detail' => 'Conto di prima'],
+            ['code' => $account, 'debit' => 0, 'credit' => $cents, 'detail' => 'Conto nuovo'],
+        ]];
     }
 
     /**

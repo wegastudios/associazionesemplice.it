@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\Site\TopicController;
 use App\Http\Controllers\Site\CustomerSsoController;
 use App\Http\Controllers\Site\HelpCenterController;
 use App\Http\Controllers\Site\PublicTicketController;
+use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\SsoController;
 use App\Http\Controllers\Site\StaffSsoController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,7 @@ require __DIR__.'/admin-auth.php';
 
 // Centro assistenza pubblico
 Route::get('/', [HelpCenterController::class, 'index'])->name('help.index');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/cerca', [HelpCenterController::class, 'search'])->name('help.search');
 Route::get('/argomenti/{topic:slug}', [HelpCenterController::class, 'topic'])->name('help.topic');
 Route::get('/articoli/{article}', [HelpCenterController::class, 'article'])->whereNumber('article')->name('help.article');

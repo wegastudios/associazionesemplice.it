@@ -21,6 +21,9 @@ use Carbon\CarbonImmutable;
  * @property array<string, string> $brief risposte del questionario
  * @property array<string, mixed>|null $draft_spec
  * @property bool $stats_enabled statistiche senza cookie accese
+ * @property string $regen_status idle|running|failed: riscrittura con l'AI in coda
+ * @property string|null $regen_message
+ * @property CarbonImmutable|null $regen_started_at
  * @property string|null $published_version_id
  * @property CarbonImmutable $created_at
  */
@@ -29,7 +32,7 @@ final class Site extends OrgModel
     protected $table = 'sites.sites';
 
     /** @var list<string> */
-    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'brief', 'published_version_id', 'stats_enabled'];
+    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'brief', 'published_version_id', 'stats_enabled', 'regen_status', 'regen_message', 'regen_started_at'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -38,6 +41,7 @@ final class Site extends OrgModel
             'draft_spec' => 'array',
             'brief' => 'array',
             'stats_enabled' => 'boolean',
+            'regen_started_at' => 'immutable_datetime',
             'subdomain_changed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];

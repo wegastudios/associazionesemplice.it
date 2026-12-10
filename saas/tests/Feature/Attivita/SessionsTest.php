@@ -20,8 +20,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
-// Dati di prova inventati.
+// Dati di prova inventati. Data fissa a metà anno (mercoledì 13/5/2026): con la data di oggi, a dicembre le date
+// «tra 2 giorni + 21 giorni» uscivano dall'anno delle attività e le prove fallivano.
 beforeEach(function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-05-13 10:00:00'));
     $this->org = $this->createOrg('Polisportiva Alfa');
     $this->day = now()->addDays(2)->toDateString();
 });

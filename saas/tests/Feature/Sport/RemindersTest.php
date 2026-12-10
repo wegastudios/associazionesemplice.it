@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Soci\Models\Person;
+use App\Modules\Sport\Jobs\SendCardReminder;
 use App\Modules\Sport\Services\ReminderService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Promemoria email di scadenza di affiliazioni e tessere (add-on Sport). Dati inventati.
@@ -47,4 +51,21 @@ it('senza email della segreteria non parte nulla', function (): void {
         $service->setEnabled(true);
         expect($service->run('2026-06-10'))->toBe(0);
     });
+});
+
+it('scrive anche al socio per la sua tessera, una volta sola, anche senza email della segreteria', function (): void {
+    Queue::fake();
+    $person = $this->orgContext()->run($this->alfa->id, fn (): string => Person::create(['type' => 'founder', 'first_name' => 'Franca', 'last_name' => 'Fondi', 'email' => 'franca@example.com'])->id);
+    $nomail = $this->orgContext()->run($this->alfa->id, fn (): string => Person::create(['type' => 'founder', 'first_name' => 'Nino', 'last_name' => 'Senza'])->id);
+    foreach ([$person, $nomail] as $i => $id) {
+        $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $id, 'body' => 'uisp', 'season' => '2025/26', 'card_number' => 'T-'.$i, 'expires_on' => '2026-06-20'])->assertRedirect();
+    }
+    $this->orgContext()->run($this->alfa->id, function () use ($person): void {
+        $service = app(ReminderService::class);
+        $service->setEnabled(true);
+        expect($service->run('2026-06-10'))->toBe(1)       // un solo socio con indirizzo; la segreteria non ha email
+            ->and($service->run('2026-06-11'))->toBe(0);   // già avvisato per questa scadenza
+        expect(DB::table('app.reminders')->where('person_id', $person)->where('kind', 'card_soon')->count())->toBe(1);
+    });
+    Queue::assertPushed(SendCardReminder::class, 1);
 });

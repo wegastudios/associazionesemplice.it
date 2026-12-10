@@ -327,8 +327,25 @@ final class App {
 			}
 			$gaPrice = Config::price( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ) );
 			$gaItem  = Analytics::item( Site::code( (string) $this->in( 'plan' ) ), (string) $this->in( 'period' ), $gaPrice ? (int) $gaPrice['cents'] : null );
+			try {
+				$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, (string) $this->in( 'promo' ) ); // codice promo facoltativo: sconto sul primo periodo
+			} catch ( UserError $e ) {
+				// L'errore (codice promo, dominio…) si mostra sul modulo stesso, con quanto già scritto: non si torna indietro a riscrivere tutto.
+				$plan   = Site::code( (string) $this->in( 'plan' ) );
+				$period = (string) $this->in( 'period' );
+				$price  = Config::price( $plan, $period );
+				if ( ! $price ) {
+					throw $e;
+				}
+				http_response_code( 422 );
+				View::render( 'buy', array( 'cust' => $cust, 'error' => $e->getMessage(),
+					'old' => array( 'domain' => (string) $this->in( 'domain' ), 'promo' => (string) $this->in( 'promo' ), 'method' => (string) $this->in( 'method' ) ),
+					'plan' => $plan, 'period' => $period, 'price' => $price, 'label' => Config::get( 'plans.' . $plan . '.label' ),
+					'methods' => $this->billing->methods( $price, false ), 'days' => Settings::limit( 'year' === $period ? 'duration_year' : 'duration_month' ),
+				) );
+				return;
+			}
 			Analytics::pendingPurchase( $gaItem );
-			$url = $this->billing->startPaid( (string) $cust['email'], (string) $this->in( 'domain' ), (string) $this->in( 'plan' ), (string) $this->in( 'period' ), $provider, $mode, null, '' ); // il codice sconto valeva solo col pagamento singolo: non si chiede più
 			header( 'Location: ' . $url, true, 303 );
 		} elseif ( $get && '/paypal/ritorno' === $path ) {
 			$this->paypalReturn( (string) ( $_GET['token'] ?? '' ) );

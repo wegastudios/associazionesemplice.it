@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, copy: { type: Object, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
 });
 
 const a = props.activity ?? {};
@@ -16,7 +16,7 @@ const form = useForm({
     fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || (a.kind === 'course' ? 'single' : 'seats'), slot_seats: a.slot_seats ?? 1, slot_book: a.slot_book || 'fixed',
     starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
-    resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, move_conflicts: false,
+    resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, cancellable: a.cancellable ?? false, ticket_qr: a.ticket_qr ?? false, cancel_policy: a.cancel_policy ?? '', move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
     trial_days: a.trial_days ?? 0, credit_price: a.credit_price ?? '', red_days: a.red_days ?? true, first_month: a.first_month ?? 'share',
 });
@@ -27,7 +27,7 @@ const saveMoving = () => { form.move_conflicts = true; save(); form.move_conflic
 const canBlock = computed(() => form.kind === 'recurring' && form.resource !== '' && form.resource !== 'none' && !form.occupy_on_booking);
 const resourceBlocks = computed(() => props.blocks[form.resource] ?? []);
 const pickBlock = () => { form.block_name = resourceBlocks.value.find((b) => b.key === form.block_with)?.label ?? ''; };
-const clean = (d) => ({ ...d, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined, slot_minutes: props.shifts && ['recurring', 'course'].includes(d.kind) ? Number(d.slot_minutes) || 0 : undefined, slot_mode: props.shifts && ['recurring', 'course'].includes(d.kind) && Number(d.slot_minutes) > 0 ? d.slot_mode : undefined, slot_seats: props.shifts && d.kind === 'course' && d.slot_mode === 'seats' ? Number(d.slot_seats) || 1 : undefined, slot_book: props.shifts && d.kind === 'course' && Number(d.slot_minutes) > 0 ? d.slot_book : undefined });
+const clean = (d) => ({ ...d, ticket_qr: d.kind !== 'course' && d.ticket_qr, cancellable: d.kind === 'recurring' && d.cancellable, cancel_policy: d.kind === 'recurring' && d.cancellable ? d.cancel_policy || null : null, block_on: d.block_on && canBlock.value, block_with: d.block_on && canBlock.value ? d.block_with || null : null, block_name: d.block_on && canBlock.value ? d.block_name || null : null, vat_rate: d.with_vat ? d.vat_rate : null, instructor_person_id: d.instructor_person_id || null, starts_on: d.starts_on || null, ends_on: d.ends_on || null, schedule: props.shifts && d.kind === 'course' ? d.schedule.filter((r) => d.weekdays.includes(r.day)) : undefined, slot_minutes: props.shifts && ['recurring', 'course'].includes(d.kind) ? Number(d.slot_minutes) || 0 : undefined, slot_mode: props.shifts && ['recurring', 'course'].includes(d.kind) && Number(d.slot_minutes) > 0 ? d.slot_mode : undefined, slot_seats: props.shifts && d.kind === 'course' && d.slot_mode === 'seats' ? Number(d.slot_seats) || 1 : undefined, slot_book: props.shifts && d.kind === 'course' && Number(d.slot_minutes) > 0 ? d.slot_book : undefined });
 const save = () => (props.activity
     ? form.transform(clean).put(`/gestionale/attivita/${props.activity.id}`, { preserveScroll: true })
     : form.transform(clean).post('/gestionale/attivita'));
@@ -46,6 +46,9 @@ const times = useForm({ from: today, weekday: 0, only_start: '', start: '', end:
 const submitTimes = () => times.transform((d) => ({ ...d, only_start: d.only_start || null, end: d.end || null }))
     .post(`/gestionale/attivita/${props.activity.id}/date/orario`, { preserveScroll: true, onSuccess: () => times.reset('only_start', 'start', 'end') });
 const isBookable = computed(() => form.kind === 'recurring');
+// «Dividi in turni le date future» (decisione del 7/12/2026): accendere i turni non divide da sole le date già fatte.
+const splitSlots = () => confirm(`Dividere in turni da ${props.activity.slot_minutes} minuti le date future senza prenotazioni?`)
+    && router.post(`/gestionale/attivita/${props.activity.id}/date/dividi-in-turni`, {}, { preserveScroll: true });
 
 const dates = useForm({ from: today, to: '', weekly: false, start: '', end: '', end_date: '', confirm_long: false, location: a.location ?? '', capacity: '' });
 const submitDates = () => dates.transform((d) => ({ ...d, to: d.weekly ? d.to || null : null, capacity: d.capacity || null, start: d.start || null, end: d.end || null, end_date: d.end_date || null }))
@@ -269,6 +272,16 @@ const label = 'space-y-1 text-sm';
                     <textarea v-model="form.price_lists" rows="2" :class="field" placeholder="Ingresso singolo 10,00&#10;Pacchetto da 5 ingressi 40 x5" />
                     <span class="text-muted">Facoltativi, uno per riga: nome e prezzo. Per un pacchetto di ingressi aggiungi «x» e il numero di ingressi. Senza listino vale l'importo per i soci o per gli ospiti.</span>
                     <span v-if="form.errors.price_lists" class="text-danger">{{ form.errors.price_lists }}</span></label>
+                <div v-if="form.kind !== 'course'" :class="[label, 'sm:col-span-3']">
+                    <label class="flex items-center gap-2"><input v-model="form.ticket_qr" type="checkbox" /> <span class="font-semibold">Biglietto QR per ogni prenotazione</span></label>
+                    <span class="block text-muted">Il socio vede il QR nella sua area; la segreteria lo legge da «Ingresso con il biglietto» e registra l'ingresso come presenza.</span>
+                </div>
+                <div v-if="isBookable" :class="[label, 'sm:col-span-3']">
+                    <label class="flex items-center gap-2"><input v-model="form.cancellable" type="checkbox" /> <span class="font-semibold">Il socio può annullare o cambiare data da solo anche se è a pagamento</span></label>
+                    <span class="block text-muted">Le prenotazioni gratuite si annullano sempre fino all'inizio. Senza questa scelta, per quelle a pagamento il socio scrive alla segreteria.</span>
+                    <label v-if="form.cancellable" class="mt-2 flex flex-col gap-1 sm:w-64"><span class="font-semibold">Fino a</span>
+                        <select v-model="form.cancel_policy" :class="field"><option value="">Predefinito dell'associazione ({{ cancelDefaultLabel.toLowerCase() }})</option><option value="24h">24 ore prima</option><option value="48h">48 ore prima</option><option value="7d">Una settimana prima</option></select></label>
+                </div>
                 <label :class="[label, 'sm:col-span-3']"><span class="font-semibold">Note</span><textarea v-model="form.notes" rows="2" :class="field" maxlength="2000" /></label>
             </fieldset>
             <div v-if="canEdit" class="mt-4 flex flex-wrap gap-3">
@@ -361,6 +374,11 @@ const label = 'space-y-1 text-sm';
                     <button type="submit" class="btn btn-secondary" :disabled="times.processing">Cambia l'orario</button>
                 </div>
             </form>
+            <div v-if="shifts && canEdit && !activity.archived && isBookable && activity.slot_minutes && activity.sessions.length" class="mt-4 rounded-lg border border-line p-3 text-sm">
+                <p class="font-semibold">Dividi in turni le date future</p>
+                <p class="mb-2 text-xs text-muted">Le date già create non si dividono da sole. Le date future senza prenotazioni si dividono in turni da {{ activity.slot_minutes }} minuti; quelle con prenotazioni restano come sono.</p>
+                <button type="button" class="btn btn-secondary" @click="splitSlots">Dividi in turni</button>
+            </div>
         </section>
 
         <template v-if="activity">

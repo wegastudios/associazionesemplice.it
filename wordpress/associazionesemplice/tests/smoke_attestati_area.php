@@ -142,7 +142,7 @@ $aa_order = AttestatiFront::my_sections( array( 'tessera', 'attivita', 'profilo'
 asem_ok( array( 'tessera', 'attivita', 'attestati', 'profilo', 'firma' ) === $aa_order, 'area soci: attestati dopo le attività, la firma dopo il profilo' );
 wp_set_current_user( $aa_u[ $aa_m ] );
 $aa_area = do_shortcode( '[associazionesemplice_area_soci]' );
-asem_ok( false !== strpos( $aa_area, 'id="asemf-attestati"' ) && false !== strpos( $aa_area, 'Scarica l&#039;attestato' ), 'area soci: la sezione compare nell\'area della socia' );
+asem_ok( false !== strpos( $aa_area, 'id="asemf-attestati"' ) && false !== strpos( html_entity_decode( $aa_area, ENT_QUOTES ), 'Scarica l\'attestato' ), 'area soci: la sezione compare nell\'area della socia' );
 
 // La mia firma, dalla parte del socio
 asem_ok( AttestatiFront::is_signer( $aa_ins ) && ! AttestatiFront::is_signer( $aa_o ), 'la mia firma: solo per chi firma gli attestati di un\'attività' );

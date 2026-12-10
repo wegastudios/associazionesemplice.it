@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\ProductCounters;
 use App\Modules\Core\Contracts\RequiredSetupStep;
 use App\Modules\Core\Contracts\SetupStep;
 use Illuminate\Contracts\Container\Container;
@@ -31,6 +32,7 @@ final readonly class SetupWizard
         private OrgContext $context,
         private DatabaseManager $db,
         private AuditLog $audit,
+        private ProductCounters $counters,
     ) {}
 
     public function status(): ?string
@@ -104,6 +106,11 @@ final readonly class SetupWizard
             $this->settings->set(self::STATUS, self::DONE);
             $this->audit->record('setup.completed', 'app.settings', null, ['steps' => implode(',', array_map(static fn (SetupStep $s): string => $s->key(), $steps))]);
         });
+        // Conteggi d'uso, fuori dalla transazione: ogni passo completato (numero e nome del passo) e la configurazione terminata.
+        foreach (array_values($steps) as $i => $step) {
+            $this->counters->count(ProductCounters::ONBOARDING_STEP, ($i + 1).'. '.$step->key());
+        }
+        $this->counters->count(ProductCounters::ONBOARDING_COMPLETED);
 
         return [];
     }

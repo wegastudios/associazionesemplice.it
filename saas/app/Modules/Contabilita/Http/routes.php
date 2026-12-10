@@ -13,6 +13,7 @@ use App\Modules\Contabilita\Http\Controllers\L398Controller;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
+use App\Modules\Contabilita\Http\Controllers\MissionReportController;
 use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
@@ -48,6 +49,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_s
     Route::put('/rendiconto-provvisorio/impostazioni', [ProvisionalController::class, 'settings'])->middleware('can:org.settings')->name('provisional.settings');
 });
 
+// Cassa e competenza (add-on Fiscale, 4/12/2026): la scelta della gestione per cassa pura.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:accounting_views'])->prefix('gestionale')->group(function (): void {
+    Route::put('/rendiconto/gestione', [YearsController::class, 'cashBasis'])->middleware('can:org.settings')->name('statement.basis');
+});
+
 // Registri e liquidazione IVA (add-on Fiscale): solo lettura dalla prima nota, liquidazioni chiuse e versamenti.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
@@ -60,7 +66,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
         Route::put('/registri-iva/{year}/pro-rata', [VatRegistersController::class, 'prorata'])->whereNumber('year')->name('vat.prorata');
         Route::post('/registri-iva/{year}/{period}/chiudi', [VatRegistersController::class, 'close'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.close');
         Route::post('/registri-iva/{year}/{period}/riapri', [VatRegistersController::class, 'reopen'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.reopen');
-        Route::put('/registri-iva/{year}/{period}/versamento', [VatRegistersController::class, 'paid'])->whereNumber('year')->where('period', '[0-9]{4}-([0-9]{2}|T[1-4])')->name('vat.paid');
     });
 });
 
@@ -193,4 +198,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
         Route::put('/partita-doppia/cespiti/{asset}/dismissione', [DoubleEntryController::class, 'disposeAsset'])->whereUuid('asset')->name('double-entry.assets.dispose');
         Route::delete('/partita-doppia/cespiti/{asset}', [DoubleEntryController::class, 'removeAsset'])->whereUuid('asset')->name('double-entry.assets.remove');
     });
+});
+
+// Relazione di missione (Mod. C, titolare 9/12/2026): modello da compilare per anno, con la Contabilità avanzata.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:mission_report'])->prefix('gestionale')->group(function (): void {
+    Route::get('/relazione-di-missione', [MissionReportController::class, 'index'])->middleware('can:accounting.view')->name('mission-report');
+    Route::put('/relazione-di-missione/{year}', [MissionReportController::class, 'save'])->whereNumber('year')->middleware(['can:accounting.edit', 'throttle:30,1'])->name('mission-report.save');
 });

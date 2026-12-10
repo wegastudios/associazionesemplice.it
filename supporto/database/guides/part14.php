@@ -49,7 +49,7 @@ I **dati dell'ente** si inseriscono nella configurazione guidata e si cambiano q
 
 ## Cosa serve
 
-Sono **obbligatori**: **denominazione**, **forma dell'ente** (ASD, APS, ODV, ETS, Circolo o Altro), **codice fiscale**, **sede legale** (indirizzo, CAP, comune, provincia), **email** e **telefono della segreteria**.
+Sono **obbligatori**: **denominazione**, **forma dell'ente** (Associazione culturale, ASD, APS, ODV, ETS, Circolo o Altro), **codice fiscale**, **sede legale** (indirizzo, CAP, comune, provincia), **email** e **telefono della segreteria**.
 
 Per **partita IVA**, **numero RUNTS** e **PEC** scrivi il dato oppure, se non esiste, metti la spunta **«L'associazione non ha la partita IVA»**, **«L'associazione non è iscritta al RUNTS»** o **«L'associazione non ha una PEC»**.
 

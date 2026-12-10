@@ -77,6 +77,16 @@ final class OrderLines {
 		return count( $ends ) <= 1 && count( $per ) <= 1;
 	}
 
+	/** Dopo un pagamento riuscito: `ends_on` di ogni riga non ritirata (ricariche escluse) diventa la nuova fine del periodo pagato; mai indietro. */
+	public static function renew( array $lines, string $until ): array {
+		foreach ( $lines as $i => $l ) {
+			if ( null === ( $l['retired_on'] ?? null ) && 'recharge' !== ( $l['kind'] ?? '' ) && $until > (string) $l['ends_on'] ) {
+				$lines[ $i ]['ends_on'] = $until;
+			}
+		}
+		return $lines;
+	}
+
 	/** Pretese della `subscription_v3` (oltre a `ref`, `rev`, `status`, `until`, `members`…). */
 	public static function claims( array $lines, ?array $bundle ): array {
 		$until = '';

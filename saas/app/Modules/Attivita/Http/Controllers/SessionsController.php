@@ -64,6 +64,19 @@ final readonly class SessionsController
         });
     }
 
+    /** «Dividi in turni le date future»: le date intere future senza prenotazioni si dividono in turni; le prenotate restano. */
+    public function splitIntoSlots(string $activity): RedirectResponse
+    {
+        abort_unless($this->features->enabled(Feature::Shifts), 404);
+
+        return self::attempt(function () use ($activity): RedirectResponse {
+            $r = $this->sessions->splitFutureIntoSlots($activity);
+            $msg = $r['split'] === 0 ? 'Nessuna data da dividere.' : ($r['split'] === 1 ? '1 data divisa in turni.' : $r['split'].' date divise in turni.');
+
+            return back()->with('status', $msg.($r['kept'] === 0 ? '' : ' '.($r['kept'] === 1 ? '1 data con prenotazioni resta intera.' : $r['kept'].' date con prenotazioni restano intere.')));
+        });
+    }
+
     public function addDates(Request $request, string $activity): RedirectResponse
     {
         $data = Input::of($request->validate([
@@ -95,7 +108,14 @@ final readonly class SessionsController
         } catch (ActivityError) {
             abort(404);
         }
-        $info = collect($this->sessions->sessions($a))->firstWhere('id', $s->id);
+        $all = $this->sessions->sessions($a);
+        $info = collect($all)->firstWhere('id', $s->id);
+        // Le date su cui spostare una prenotazione (dal plugin 1.4.2): future e non annullate; il resto lo controlla lo spostamento.
+        $today = now('Europe/Rome')->toDateString();
+        $moveTargets = array_values(array_map(static fn (array $t): array => [
+            'id' => $t['id'], 'label' => self::rangeLabel($t['date'], $t['end_date']).($t['start'] !== null && $t['start'] !== '' ? ', ore '.substr($t['start'], 0, 5) : '')
+                .($t['free'] === 0 ? ' (completa)' : ($t['free'] !== null ? ' ('.$t['free'].' posti)' : '')),
+        ], array_filter($all, static fn (array $t): bool => $t['id'] !== $s->id && ! $t['cancelled'] && $t['date'] >= $today)));
 
         return Inertia::render('Attivita/Data', [
             'activity' => ['id' => $a->id, 'name' => $a->name, 'archived' => $a->archived_at !== null],
@@ -114,6 +134,7 @@ final readonly class SessionsController
                 'due_label' => Money::format(max(0, $b['fee'] - $b['paid'])),
             ]), $this->sessions->bookings($s->id)),
             'waitlist' => $this->sessions->waitlist($s->id),
+            'moveTargets' => $moveTargets,
             'priceLists' => array_map(fn (array $l): array => ['key' => $l['key'], 'label' => $l['label'].' ('.Money::format($this->vat->gross($a, $l['cents'])).($l['entries'] > 1 ? ', '.$l['entries'].' ingressi' : '').')'], $a->price_lists),
             'fee' => Money::format($this->vat->gross($a, $a->fee_cents)),
             'accounts' => $this->ledger->openAccounts(),
@@ -174,6 +195,16 @@ final readonly class SessionsController
     public function cancelBooking(string $booking): RedirectResponse
     {
         return self::attempt(fn (): RedirectResponse => back()->with('status', 'Prenotazione annullata.'.self::promoted($this->sessions->cancelBooking($booking))));
+    }
+
+    /** Sposta la prenotazione su un'altra data o un altro turno dello stesso evento (dal plugin 1.4.2). */
+    public function moveBooking(Request $request, string $booking): RedirectResponse
+    {
+        $data = Input::of($request->validate(['to_session_id' => ['required', 'uuid']]));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return self::attempt(fn (): RedirectResponse => back()->with('status', 'Prenotazione spostata sulla data nuova.'
+            .self::promoted($this->sessions->moveBooking($booking, Input::string($data, 'to_session_id'), is_string($user) ? $user : null))));
     }
 
     public function collect(Request $request, string $booking): RedirectResponse

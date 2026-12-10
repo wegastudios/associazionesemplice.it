@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Archive\ArchiveLock;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Contabilita\Retention\YearArchivesRetention;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\YearArchives;
 use App\Modules\Soci\Models\Person;
@@ -247,4 +248,23 @@ it('senza i dati salvati all\'emissione la ricostruzione non cambia niente e lo 
         ->assertSessionHasErrors(['archive' => 'Per 1 ricevuta mancano i dati salvati all\'emissione: non è cambiato nulla. Scrivi all\'assistenza di Associazione Semplice.']);
     expect((int) archiveRow($this->org->id, $this->receipt)->archived_year)->toBe($this->year)
         ->and($this->orgContext()->run($this->org->id, fn () => DB::table('app.year_archives')->count()))->toBe(1);
+});
+
+it('a fine conservazione cancella l\'archivio dell\'anno e le sue righe, la ricevuta resta', function (): void {
+    $this->actingAs($this->owner)->post("/gestionale/archivio/{$this->year}")->assertSessionHasNoErrors();
+    $archive = $this->orgContext()->run($this->org->id, fn () => DB::table('app.year_archives')->sole());
+    $source = $this->orgContext()->run($this->org->id, fn () => app(YearArchivesRetention::class));
+    $docs = $this->orgContext()->run($this->org->id, fn () => iterator_to_array($source->documents(), false));
+    expect($docs)->toHaveCount(1)->and($docs[0]->id)->toBe((string) $this->year);
+
+    expect($this->orgContext()->run($this->org->id, fn () => $source->forget([(string) $this->year, 'x'])))->toBe(1);
+    expect(Storage::disk('org_files')->exists($archive->path))->toBeFalse();
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(DB::table('app.year_archives')->count())->toBe(0)
+            ->and(DB::table('app.receipt_files')->where('receipt_id', $this->receipt)->exists())->toBeFalse()
+            ->and(DB::table('app.receipt_files_expired')->where('receipt_id', $this->receipt)->exists())->toBeTrue()
+            ->and(DB::table('app.receipts')->where('id', $this->receipt)->exists())->toBeTrue();
+    });
+    $this->actingAs($this->owner)->get("/gestionale/ricevute/{$this->receipt}.pdf")->assertStatus(409);
+    $this->actingAs($this->owner)->get('/gestionale/verifica-ricevute?anno='.$this->year)->assertInertia(fn ($page) => $page->where('rows.0.status', 'expired'));
 });

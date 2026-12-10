@@ -7,8 +7,6 @@ namespace App\Modules\Sito\Http\Controllers;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
-use App\Modules\Portale\Contracts\Entitlements;
-use App\Modules\Portale\Contracts\Package;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
@@ -42,7 +40,6 @@ final readonly class PublicSiteController
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
-        private Entitlements $entitlements,
         private SiteEditor $editor,
         private SiteModeration $moderation,
         private AddOns $addOns,
@@ -84,7 +81,7 @@ final readonly class PublicSiteController
                 'Content-Type' => self::TYPES['html'], 'Cache-Control' => 'no-store', 'Retry-After' => '3600', ...self::SECURITY,
             ]);
         }
-        if (! $this->addOns->enabled(Feature::Site, $orgId) || ! $this->entitlements->for($orgId)->has(Package::Site)) {
+        if (! $this->addOns->enabled(Feature::Site, $orgId)) {
             abort(404);
         }
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
@@ -157,15 +154,16 @@ final readonly class PublicSiteController
             return null;
         }
         $versionId = $site->published_version_id;
+        $stats = $site->stats_enabled;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub): array {
+        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl).($stats ? ':s' : ''), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub, $stats): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
-            return (new SiteGenerator(null, $baseUrl, $report))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl, $report, $stats))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
     }
 }

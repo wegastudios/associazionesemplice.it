@@ -112,7 +112,7 @@ const toggleSelf = (on) => router.post('/gestionale/fondi/impostazioni', { on },
 
         <section v-if="unbalanced.length" class="card mb-6 p-4 sm:p-5" aria-labelledby="unbalanced-title">
             <h2 id="unbalanced-title" class="mb-1 text-lg font-bold">Fondi da sistemare</h2>
-            <p class="mb-3 text-sm text-muted">Un fondo sotto zero ha pagato o liberato più di quanto aveva accantonato: «Porta a zero» registra un accantonamento pari alla differenza, alla data che scegli, e il fondo torna in pari. Un fondo chiuso con un saldo è un rimborso annullato quando l'attività aveva già un fondo nuovo: libera il saldo o spostalo a mano nel fondo aperto.</p>
+            <p class="mb-3 text-sm text-muted">Un fondo sotto zero ha pagato o liberato più di quanto aveva accantonato: «Porta a zero» registra un accantonamento pari alla differenza nell'anno dei suoi accantonamenti (se è chiuso, come rettifica nel primo anno aperto) e il fondo torna in pari. Un fondo chiuso con un saldo è un rimborso annullato quando l'attività aveva già un fondo nuovo: libera il saldo o spostalo a mano nel fondo aperto.</p>
             <ul class="divide-y divide-line text-sm">
                 <li v-for="u in unbalanced" :key="u.id" class="space-y-2 py-2">
                     <p>{{ u.name }}: <span class="tabular-nums" :class="u.below_zero ? 'text-danger' : ''">{{ u.amount }}</span>

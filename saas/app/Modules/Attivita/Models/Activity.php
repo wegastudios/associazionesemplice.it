@@ -47,6 +47,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property string|null $slot_mode «single» (un turno, una prenotazione) o «seats» (posti per turno)
  * @property string|null $slot_book corsi a turni: «fixed» turno fisso all'iscrizione, «weekly» turno da prenotare per lezione
  * @property int $slot_seats corsi a turni con slot_mode «seats»: posti per turno
+ * @property bool $cancellable evento a pagamento che il socio può annullare o spostare da solo, entro cancel_policy (Rules CancelPolicy)
+ * @property bool $ticket_qr biglietto QR per ogni prenotazione (solo eventi con prenotazioni), spento di partenza
+ * @property string|null $cancel_policy «24h», «48h» o «7d» prima dell'inizio (vuoto = 48 ore)
  */
 final class Activity extends OrgModel
 {
@@ -59,7 +62,7 @@ final class Activity extends OrgModel
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
         'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
         'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods', 'fund_mode', 'fund_value',
-        'schedule', 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats',
+        'schedule', 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats', 'cancellable', 'cancel_policy', 'ticket_qr',
     ];
 
     /** @return array<string, string> */
@@ -80,6 +83,8 @@ final class Activity extends OrgModel
             'trial_days' => 'integer',
             'credit_price' => 'integer',
             'red_days' => 'boolean',
+            'cancellable' => 'boolean',
+            'ticket_qr' => 'boolean',
             'fund_value' => 'integer',
             'schedule' => 'array',
             'slot_minutes' => 'integer',

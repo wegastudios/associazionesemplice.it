@@ -26,6 +26,7 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             <p class="text-sm text-muted">
                 Un messaggio a un gruppo di persone: ognuno riceve la propria email, senza vedere gli indirizzi degli altri. Chi non ha un indirizzo non lo riceve.
                 Nel testo puoi scrivere {nome} e {associazione}.
+                Le email a gruppi sono solo avvisi di servizio (corsi, eventi, tessere): per tutto il resto usa la newsletter, che parte solo per chi ha dato il consenso.
             </p>
         </div>
 

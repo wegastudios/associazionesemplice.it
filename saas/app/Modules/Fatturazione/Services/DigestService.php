@@ -11,7 +11,7 @@ use App\Modules\Fatturazione\Models\EInvoiceInbox;
 use Generator;
 
 /**
- * Registro delle impronte di XML emessi, XML ricevuti e ricevute SDI (strada A dell'Archivio di legge: la conservazione
+ * Registro delle impronte di XML emessi, XML ricevuti e ricevute SDI (strada A dell’Archivio documenti: la conservazione
  * a norma la fa il servizio dell'Agenzia delle Entrate, noi teniamo la prova che i file non sono cambiati).
  * `capture` registra le impronte mancanti (si può rilanciare quando si vuole), `verify` ricalcola e confronta.
  */
@@ -68,8 +68,8 @@ final class DigestService
                 yield ['receipt', $e->id, $i->number.' '.$e->kind, $e->kind."\n".$e->created_at->toIso8601String()."\n".$e->detail];
             }
         }
-        foreach (EInvoiceInbox::query()->orderBy('created_at')->get() as $r) {
-            yield ['received', $r->id, $r->file_name, $r->xml];
+        foreach (EInvoiceInbox::query()->whereNotNull('xml')->orderBy('created_at')->get() as $r) {
+            yield ['received', $r->id, $r->file_name, (string) $r->xml];
         }
     }
 }

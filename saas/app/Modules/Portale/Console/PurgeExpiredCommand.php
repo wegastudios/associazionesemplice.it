@@ -14,7 +14,7 @@ use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
- * Cancella i dati delle associazioni scadute da più dei giorni di conservazione (180 dalla scadenza; 7 dopo la fine
+ * Cancella i dati delle associazioni scadute da più dei giorni di conservazione (12 mesi dalla scadenza; 7 giorni dopo la fine
  * della prova se non hanno mai scelto un piano). Docs: CANCELLAZIONE_DATI.md. Non parte se i candidati di una notte
  * sono più del massimo: un errore di data non deve cancellare tutto.
  */

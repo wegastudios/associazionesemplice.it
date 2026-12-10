@@ -36,6 +36,11 @@ final readonly class OrgEntitlements
 
     public function has(Package $package): bool
     {
+        // Archivio documenti: il codice nuovo e quello vecchio dell'Archivio delle fatture valgono l'uno per l'altro (9/12/2026).
+        if ($package === Package::DocumentsArchive || $package === Package::EInvoiceArchive) {
+            return isset($this->packages[Package::DocumentsArchive->value]) || isset($this->packages[Package::EInvoiceArchive->value]);
+        }
+
         return isset($this->packages[$package->value]);
     }
 

@@ -23,6 +23,10 @@ Vale solo per gli eventi ricorrenti.
 
 Ogni data deve avere l'ora di inizio e di fine nello stesso giorno. L'ultimo pezzo, se è più corto di un turno, non si crea. Si possono creare al massimo 2000 turni per volta. La scelta vale per le date che aggiungi da ora: quelle già create restano come sono.
 
+## Dividere in turni le date già create
+
+Se hai già le date intere e solo dopo imposti la durata dei turni, nella scheda dell'evento, sotto **«Cambia orario»**, trovi **«Dividi in turni le date future»** (compare quando la durata dei turni è impostata). Divide in turni le date future ancora intere, con lo stesso luogo e gli stessi posti per turno. La data di oggi conta solo se non è ancora iniziata. Le **date con prenotazioni o pagamenti restano intere**: il messaggio finale le elenca, così sai quali ritoccare a mano.
+
 ## Cosa vede chi prenota
 
 Nell'area soci i turni sono raggruppati per giorno, con l'orario di ognuno e «Turno libero» o «Turno occupato» (con i posti: «N posti liberi» o «Posti esauriti · lista d'attesa»). Chi non è socio chiede dalla pagina pubblica dell'evento, come per gli altri eventi.
@@ -99,6 +103,8 @@ Nella scheda dell'evento, nel riquadro **«Cambia orario da un giorno in poi»**
 Chi è già prenotato resta prenotato. Alla fine leggi l'elenco delle persone da avvisare, con la data e l'orario di prima.
 
 **Evento a turni.** Serve anche l'ora di fine. I turni dentro il nuovo orario restano con le loro prenotazioni, quelli fuori si annullano e quelli mancanti si creano. Se un turno fuori orario ha prenotazioni il cambio si ferma e il messaggio dice chi spostare: sposta o annulla quelle prenotazioni, poi riprova.
+
+**Date intere in un evento a turni.** Se il giorno ha una sola data che non è un turno (per esempio una data dalle 10 alle 18:30 creata prima di dividere in turni), cambia solo l'orario di quella data, come in un evento senza turni: la data e le sue prenotazioni restano, e alla fine leggi l'elenco delle persone da avvisare. Non viene divisa in turni.
 
 ## Un corso
 

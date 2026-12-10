@@ -23,7 +23,7 @@ function demoExemptions(): array
     $off = [
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
-        'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia',
+        'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
@@ -35,6 +35,8 @@ function demoExemptions(): array
         // Tessera nel telefono (certificati Apple e Google, add-on a parte): chiusa nella demo, i certificati sono dell'associazione.
         'gestionale/area-soci/wallet/apple', 'gestionale/area-soci/wallet/google',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
+        // Regole fiscali (9/12/2026): non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto.
+        'gestionale/regole-fiscali',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
@@ -44,7 +46,7 @@ function demoExemptions(): array
         'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
-        'gestionale/vita-associativa/assemblee', 'gestionale/vita-associativa/assemblee/{assembly}/togli', 'gestionale/vita-associativa/assemblee/{assembly}/convoca', 'gestionale/vita-associativa/assemblee/{assembly}/stato', 'gestionale/vita-associativa/assemblee/{assembly}/presenze', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe/togli', 'gestionale/vita-associativa/assemblee/{assembly}/chiudi', 'gestionale/vita-associativa/assemblee/{assembly}/verbale', 'gestionale/vita-associativa/votazioni', 'gestionale/vita-associativa/votazioni/{poll}/togli',
+        'gestionale/vita-associativa/assemblee', 'gestionale/vita-associativa/assemblee/{assembly}/togli', 'gestionale/vita-associativa/assemblee/{assembly}/convoca', 'gestionale/vita-associativa/assemblee/{assembly}/stato', 'gestionale/vita-associativa/assemblee/{assembly}/presenze', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe/togli', 'gestionale/vita-associativa/assemblee/{assembly}/chiudi', 'gestionale/vita-associativa/assemblee/{assembly}/verbale', 'gestionale/vita-associativa/votazioni', 'gestionale/vita-associativa/votazioni/{poll}/togli', 'gestionale/vita-associativa/inventario', 'gestionale/vita-associativa/inventario/{item}/togli', 'gestionale/vita-associativa/inventario/{item}/prestito', 'gestionale/vita-associativa/prestiti/{loan}/rientro', 'gestionale/vita-associativa/convenzioni', 'gestionale/vita-associativa/convenzioni/categorie', 'gestionale/vita-associativa/convenzioni/{convention}/archivia', 'gestionale/vita-associativa/convenzioni/{convention}/ripristina', 'gestionale/vita-associativa/convenzioni/{convention}/avvisa', 'gestionale/vita-associativa/convenzioni/{convention}/togli', 'gestionale/vita-associativa/documenti', 'gestionale/vita-associativa/documenti/{document}', 'gestionale/vita-associativa/documenti/{document}/togli', 'gestionale/vita-associativa/inventario/{item}/foto', 'gestionale/vita-associativa/inventario/{item}/foto/togli', 'gestionale/vita-associativa/convenzioni/{convention}/logo', 'gestionale/vita-associativa/convenzioni/{convention}/logo/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
         'gestionale/sport/lavoro/rapporti', 'gestionale/sport/lavoro/rapporti/{contract}/togli', 'gestionale/sport/lavoro/rapporti/{contract}/comunicazione', 'gestionale/sport/lavoro/compensi', 'gestionale/sport/lavoro/compensi/{payment}/togli', 'gestionale/sport/lavoro/altri-compensi',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
@@ -57,8 +59,8 @@ function demoExemptions(): array
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
-        'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/prenotazioni/{reservation}/annulla',
-        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno/lezione',
+        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/date/dividi-in-turni', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno/lezione',
+        'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/attivita/prenotazioni/{booking}/sposta', 'gestionale/prenotazioni/{reservation}/annulla',
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta', 'gestionale/rimborsi/{refund}/annulla',
         'gestionale/risorse/{resource}/preventivo',
@@ -81,6 +83,8 @@ function demoExemptions(): array
     $children = [
         'gestionale/attivita/{activity}/date', 'gestionale/attivita/{activity}/prove', 'gestionale/attivita/{activity}/lezioni/annulla', 'gestionale/attivita/{activity}/lezioni/sposta', 'gestionale/attivita/{activity}/lezioni/tieni', 'gestionale/attivita/date/{session}/attesa', 'gestionale/attivita/date/{session}/attesa/{person}/esci',
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
+        // Attestati: una riga per persona, attività e periodo, e solo a chi ha diritto (presenze registrate).
+        'gestionale/attivita/{activity}/attestati/rilascia', 'gestionale/attivita/ingresso', 'gestionale/attivita/ingresso/sul-posto',
         'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso', 'gestionale/crediti/scaduti/{entry}/riattiva',
         // Spese ai fondi (E9b-E9c): righe di attribuzione di una spesa già contata; approvazione di una discrepanza.
         'gestionale/fondi/spese/attribuisci', 'gestionale/fondi/spese/approvazioni',

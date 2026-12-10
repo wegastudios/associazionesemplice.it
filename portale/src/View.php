@@ -29,7 +29,7 @@ final class View {
 	public static function headers( string $type ): void {
 		header( 'Content-Type: ' . $type );
 		self::security();
-		if ( ! Config::get( 'indexable', false ) ) {
+		if ( Seo::noindexNow() ) {
 			header( 'X-Robots-Tag: noindex, nofollow, noarchive, nosnippet' );
 		}
 	}

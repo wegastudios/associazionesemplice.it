@@ -361,7 +361,6 @@ check( 'rinnovo singolo: un solo rinnovo anche se arriva due volte', 1 === $rene
 // Codice promo all'acquisto: sconto sul pagamento singolo, uso confermato solo a pagamento riuscito.
 $pcodes = array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' );
 Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'CHECKOUT20', 'kind' => 'percent', 'value' => 20, 'ends_on' => '2099-12-31', 'max_uses' => 5 ), $pcodes ) );
-check( 'codice all\'acquisto: col rinnovo automatico è rifiutato', null !== throwsUser( function () use ( $billing ) { $billing->startPaid( 'pia@esempio.it', 'pia.it', 'full', 'year', 'stripe', 'recurring', null, 'CHECKOUT20' ); } ) );
 check( 'codice all\'acquisto: codice sconosciuto rifiutato', null !== throwsUser( function () use ( $billing ) { $billing->startPaid( 'pia@esempio.it', 'pia.it', 'full', 'year', 'stripe', 'once', null, 'NOPE' ); } ) );
 $n = count( $calls );
 $billing->startPaid( 'pia@esempio.it', 'Pia.it', 'full', 'year', 'stripe', 'once', null, ' checkout20 ' );
@@ -376,6 +375,20 @@ check( 'codice all\'acquisto: prima del pagamento nessun uso consumato', 0 === (
 $billing->completePayment( $pd['id'], 'pi_promo' );
 $billing->completePayment( $pd['id'], 'pi_promo' );
 check( 'codice all\'acquisto: a pagamento riuscito l\'uso si conta una volta sola', 1 === (int) Portale\Plugin\Promos::get( $db, 'CHECKOUT20' )['used'] );
+
+// Messaggi chiari quando un codice non vale (si mostrano sul modulo d'acquisto).
+$mm = function ( $code ) use ( $db, $pcodes ) { return Portale\Plugin\Promos::reasonMessage( $db, Portale\Plugin\Promos::check( $db, new Portale\Plugin\ConfigCatalog(), $code, Portale\Site::slug( 'full' ), 'year' ) ); };
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'SCADUTO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2020-01-01', 'ends_on' => '2020-02-03' ), $pcodes ) );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'FUTURO', 'kind' => 'percent', 'value' => 10, 'starts_on' => '2099-05-01', 'ends_on' => '2099-06-30' ), $pcodes ) );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'UNAVOLTA', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31', 'max_uses' => 1 ), $pcodes ) );
+$db->run( "UPDATE plugin_promos SET used = 1 WHERE code = 'UNAVOLTA'" );
+Portale\Plugin\Promos::save( $db, Portale\Plugin\Promos::validate( array( 'code' => 'SOSPESO', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31' ), $pcodes ) );
+Portale\Plugin\Promos::setActive( $db, 'SOSPESO', false );
+check( 'messaggio codice: sconosciuto', 'Il codice «NOPE» non esiste: controlla di averlo scritto bene.' === $mm( 'nope' ) );
+check( 'messaggio codice: scaduto con la data', 'Il codice «SCADUTO» è scaduto il 03/02/2020.' === $mm( 'SCADUTO' ) );
+check( 'messaggio codice: non ancora iniziato con la data', 'Il codice «FUTURO» vale dal 01/05/2099.' === $mm( 'FUTURO' ) );
+check( 'messaggio codice: esaurito', 'Il codice «UNAVOLTA» è già stato usato il numero massimo di volte.' === $mm( 'UNAVOLTA' ) );
+check( 'messaggio codice: sospeso', 'Il codice «SOSPESO» non è attivo al momento.' === $mm( 'SOSPESO' ) );
 
 // Primo pagamento: se un altro processo sta già emettendo la licenza (segnaposto recente) non se ne crea una seconda.
 $billing->startPaid( 'dora@esempio.it', 'Claim.it', 'full', 'year', 'stripe', 'once' );
@@ -1728,6 +1741,9 @@ Http::$transport = function ( $method, $url, $headers, $body ) use ( &$acalls ) 
 	if ( false !== strpos( $url, '/oauth2/token' ) ) {
 		return array( 200, '{"access_token":"tok"}' );
 	}
+	if ( false !== strpos( $url, "/coupons" ) ) {
+		return array( 200, "{\"id\":\"cpn_test\"}" );
+	}
 	if ( false !== strpos( $url, '/checkout/sessions' ) ) {
 		return array( 200, '{"url":"https://stripe.test/pay"}' );
 	}
@@ -1760,6 +1776,32 @@ $subs = array_values( array_filter( $acalls, function ( $c ) { return false !== 
 $pj   = json_decode( (string) array_values( $made )[0][2], true );
 check( 'automatico PayPal: prodotto e piano creati una volta sola e riusati', 1 === count( $made ) && 1 === count( $prod ) && 2 === count( $subs ) && json_decode( (string) $subs[0][2], true )['plan_id'] === json_decode( (string) $subs[1][2], true )['plan_id'] );
 check( 'automatico PayPal: piano annuale da 120,00 EUR', 'YEAR' === $pj['billing_cycles'][0]['frequency']['interval_unit'] && '120.00' === $pj['billing_cycles'][0]['pricing_scheme']['fixed_price']['value'] );
+
+// Codice promo con rinnovo automatico: sconto sul primo periodo.
+Portale\Plugin\Promos::save( $pdb, Portale\Plugin\Promos::validate( array( 'code' => 'PRIMO20', 'kind' => 'percent', 'value' => 20, 'ends_on' => '2099-12-31', 'max_uses' => 5 ), array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' ) ) );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod1@esempio.it', 'cod-uno.it', 'full', 'year', 'stripe', 'recurring', null, ' primo20 ' );
+$cp = null; $co2 = null;
+foreach ( array_slice( $acalls, $n0 ) as $c ) {
+	if ( false !== strpos( $c[1], '/coupons' ) ) { parse_str( (string) $c[2], $cp ); }
+	if ( false !== strpos( $c[1], '/checkout/sessions' ) ) { parse_str( (string) $c[2], $co2 ); }
+}
+check( 'codice con rinnovo, Stripe: coupon usa e getta da 24,00 € sul primo addebito', $cp && '2400' === (string) $cp['amount_off'] && 'once' === $cp['duration'] && 'eur' === $cp['currency'] );
+check( 'codice con rinnovo, Stripe: il prezzo ricorrente resta pieno e il coupon è applicato', $co2 && '12000' === (string) $co2['line_items'][0]['price_data']['unit_amount'] && 'cpn_test' === ( $co2['discounts'][0]['coupon'] ?? '' ) );
+$po2 = $pdb->one( "SELECT * FROM plugin_promo_orders WHERE code = 'PRIMO20' ORDER BY created_at DESC" );
+check( 'codice con rinnovo: ordine registrato, uso non ancora consumato', $po2 && 2400 === (int) $po2['discount_cents'] && 0 === (int) Portale\Plugin\Promos::get( $pdb, 'PRIMO20' )['used'] );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod2@esempio.it', 'cod-due.it', 'full', 'year', 'paypal', 'recurring', null, 'PRIMO20' );
+$pp = null;
+foreach ( array_slice( $acalls, $n0 ) as $c ) {
+	if ( false !== strpos( $c[1], '/v1/billing/plans' ) ) { $pp = json_decode( (string) $c[2], true ); }
+}
+check( 'codice con rinnovo, PayPal: piano con primo anno a 96,00 € e poi 120,00 €', $pp && 2 === count( $pp['billing_cycles'] ) && 'TRIAL' === $pp['billing_cycles'][0]['tenure_type'] && '96.00' === $pp['billing_cycles'][0]['pricing_scheme']['fixed_price']['value'] && 1 === $pp['billing_cycles'][0]['total_cycles'] && 'REGULAR' === $pp['billing_cycles'][1]['tenure_type'] && 2 === $pp['billing_cycles'][1]['sequence'] && 0 === $pp['billing_cycles'][1]['total_cycles'] && '120.00' === $pp['billing_cycles'][1]['pricing_scheme']['fixed_price']['value'] );
+$n0 = count( $acalls );
+$abil->startPaid( 'cod3@esempio.it', 'cod-tre.it', 'full', 'year', 'paypal', 'recurring', null, 'PRIMO20' );
+$again = array_filter( array_slice( $acalls, $n0 ), function ( $c ) { return false !== strpos( $c[1], '/v1/billing/plans' ); } );
+check( 'codice con rinnovo, PayPal: il piano scontato si riusa per lo stesso importo', 0 === count( $again ) );
+check( 'codice con rinnovo: codice sconosciuto rifiutato', null !== throwsUser( function () use ( $abil ) { $abil->startPaid( 'cod4@esempio.it', 'cod-quattro.it', 'full', 'year', 'stripe', 'recurring', null, 'NOPE' ); } ) );
 
 // --- Sicurezza: dati scelti da chi si iscrive non devono finire in uno script del pannello ---------------------------
 check( 'email: indirizzo normale accettato', Billing::validEmail( 'mario.rossi+asem@esempio.it' ) );
@@ -1976,7 +2018,29 @@ Portale\Plugin\Promos::redeem( $rdb2, 'BLACK-FRIDAY', 'ord-2', $rnow );
 check( 'promo: limite d\'uso raggiunto = esaurita, il terzo ordine rifiutato e non registrato', 'exhausted' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'BLACK-FRIDAY', $rplan, 'year', $rnow )['reason'] && null !== throwsUser( function () use ( $rdb2, $rnow ) { Portale\Plugin\Promos::redeem( $rdb2, 'BLACK-FRIDAY', 'ord-3', $rnow ); } ) && 2 === (int) Portale\Plugin\Promos::get( $rdb2, 'BLACK-FRIDAY' )['used'] && null === $rdb2->one( "SELECT 1 AS x FROM plugin_promo_uses WHERE order_ref = 'ord-3'" ) );
 Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'EURO5', 'kind' => 'amount', 'value' => 500, 'ends_on' => '2026-12-31' ), $rcodes ) );
 $reuro = Portale\Plugin\Promos::check( $rdb2, $rcat, 'EURO5', $rplan, 'year', $rnow );
+// Promozione in vetrina e codici: la casella «si somma» decide se il codice vale sopra la promozione.
+$sOldPromo = Portale\Config::get( 'promo', array() );
+$sOldList  = Portale\Config::get( 'plans.full.prices.year.list_cents', 0 );
+Portale\Config::set( 'promo', array( 'label' => 'Prova', 'start' => '2026-11-01', 'end' => '2026-11-30' ) );
+Portale\Config::set( 'plans.full.prices.year.list_cents', $rbase + 5000 );
+// Codice non cumulabile durante la promozione in vetrina: vince lo sconto maggiore (listino = prezzo + 5000 centesimi, quindi la promozione sconta 50 €).
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'PICCOLO', 'kind' => 'amount', 'value' => 1000, 'ends_on' => '2099-12-31' ), $rcodes ) );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'GRANDE', 'kind' => 'amount', 'value' => 9000, 'ends_on' => '2099-12-31' ), $rcodes ) );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'SOMMA', 'kind' => 'amount', 'value' => 1000, 'ends_on' => '2099-12-31', 'stackable' => '1' ), $rcodes ) );
+check( 'promo: un codice nuovo è non cumulabile di partenza, con la casella è cumulabile', 0 === (int) Portale\Plugin\Promos::get( $rdb2, 'PICCOLO' )['stackable'] && 1 === (int) Portale\Plugin\Promos::get( $rdb2, 'SOMMA' )['stackable'] );
+$sSmall = Portale\Plugin\Promos::check( $rdb2, $rcat, 'PICCOLO', $rplan, 'year', $rnow );
+$sBig   = Portale\Plugin\Promos::check( $rdb2, $rcat, 'GRANDE', $rplan, 'year', $rnow );
+$sSum   = Portale\Plugin\Promos::check( $rdb2, $rcat, 'SOMMA', $rplan, 'year', $rnow );
+check( 'promo: codice non cumulabile meno conveniente della promozione in vetrina rifiutato (vince la promozione)', $rbase > 0 ? ( ! $sSmall['valid'] && 'promo_better' === $sSmall['reason'] ) : true );
+check( 'promo: codice non cumulabile più conveniente della promozione vince: prezzo = listino - sconto del codice', $rbase > 4000 ? ( $sBig['valid'] && $rbase - 4000 === $sBig['final_cents'] && 4000 === $sBig['discount_cents'] ) : true );
+check( 'promo: codice cumulabile si somma alla promozione in vetrina', $rbase > 1000 ? ( $sSum['valid'] && $rbase - 1000 === $sSum['final_cents'] ) : true );
+check( 'promo: finita la promozione in vetrina il codice non cumulabile vale sul prezzo normale', $rbase > 1000 ? ( ( $sEnd = Portale\Plugin\Promos::check( $rdb2, $rcat, 'PICCOLO', $rplan, 'year', strtotime( '2026-12-15 12:00:00 UTC' ) ) )['valid'] && $rbase - 1000 === $sEnd['final_cents'] ) : true );
+Portale\Config::set( 'promo', $sOldPromo );
+Portale\Config::set( 'plans.full.prices.year.list_cents', $sOldList );
 check( 'promo: sconto in euro, mai oltre il prezzo', $rbase > 0 ? ( $reuro['valid'] && 500 === $reuro['discount_cents'] ) : true );
+Portale\Plugin\Promos::save( $rdb2, Portale\Plugin\Promos::validate( array( 'code' => 'ELIMINAMI', 'kind' => 'percent', 'value' => 10, 'ends_on' => '2099-12-31' ), array_column( ( new Portale\Plugin\ConfigCatalog() )->document()['plans'], 'code' ) ) );
+check( 'promo: un codice si può eliminare del tutto', true === Portale\Plugin\Promos::delete( $rdb2, ' eliminami ' ) && null === Portale\Plugin\Promos::get( $rdb2, 'ELIMINAMI' ) && 'unknown_code' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'ELIMINAMI', $rplan, 'year', $rnow )['reason'] );
+check( 'promo: eliminare un codice che non c\'è non fa danni', false === Portale\Plugin\Promos::delete( $rdb2, 'ELIMINAMI' ) );
 Portale\Plugin\Promos::setActive( $rdb2, 'EURO5', false );
 check( 'promo: sospesa = non vale e non compare nel catalogo pubblico', 'inactive' === Portale\Plugin\Promos::check( $rdb2, $rcat, 'EURO5', $rplan, 'year', $rnow )['reason'] && array() === array_values( array_filter( Portale\Plugin\Promos::publicList( $rdb2, $rnow ), function ( $p ) { return 'EURO5' === $p['code']; } ) ) );
 $rpub = Portale\Plugin\Promos::publicList( $rdb2, $rnow );
@@ -2297,6 +2361,16 @@ check( 'catalogo: tipo, destinatario e vita lunga rifiutati', null === Catalog::
 check( 'catalogo: rev nuova accettata', '' === Catalog::accept( $cdb, $cdoc( 6 ), $csign( $cdoc( 6 ), 6 ), '"e6"', 1000100 ) && 6 === Catalog::stored( $cdb, 1000100 )['rev'] );
 check( 'catalogo: da ricontrollare dopo 10 minuti', ! Catalog::stored( $cdb, 1000100 )['stale'] && Catalog::stored( $cdb, 1000100 + 700 )['stale'] );
 $cplan = Catalog::plans( Catalog::stored( $cdb )['doc'] )[0];
+$dup = array( 'plans' => array(
+	array( 'code' => 'grande', 'name' => 'Grande v1', 'plan_version' => 1, 'order' => 3 ),
+	array( 'code' => 'piccolo', 'name' => 'Piccolo', 'plan_version' => 1, 'order' => 1 ),
+	array( 'code' => 'grande', 'name' => 'Grande v2', 'plan_version' => 2, 'order' => 3 ),
+	array( 'code' => 'sito', 'name' => 'Sito v2 nascosto', 'plan_version' => 2, 'visible' => false, 'order' => 4 ),
+	array( 'code' => 'sito', 'name' => 'Sito v1', 'plan_version' => 1, 'order' => 4 ),
+) );
+$dupPlans = Catalog::plans( $dup );
+check( 'catalogo: un solo piano per codice (la versione più alta tra le visibili), ordine rispettato', array( 'Piccolo', 'Grande v2', 'Sito v1' ) === array_column( $dupPlans, 'name' ) && 3 === count( $dupPlans ) );
+check( 'catalogo: senza versioni doppie l\'elenco dei piani non cambia', array( 'Piccolo', 'Grande v1' ) === array_column( Catalog::plans( array( 'plans' => array( array( 'code' => 'grande', 'name' => 'Grande v1', 'order' => 3 ), array( 'code' => 'piccolo', 'name' => 'Piccolo', 'order' => 1 ) ) ) ), 'name' ) );
 check( 'catalogo: «da» il prezzo con i soci della base, mensile e annuale', array( 1500, 22 ) === Catalog::from( $cplan, 'month' ) && null === Catalog::from( $cplan, 'year' ) );
 
 $cn = PortalAttestation::sign( array( 'iss' => 'https://app.associazionesemplice.it', 'aud' => 'https://portale.test', 'typ' => 'catalog_changed', 'iat' => 1000000, 'exp' => 1000060, 'jti' => 'jti-1', 'rev' => 7 ), $cseed );
@@ -3527,6 +3601,8 @@ $v3r[2]['retired_on'] = '2027-01-10';
 $v3r[]  = array( 'id' => 'r1', 'kind' => 'recharge', 'code' => 'einvoice', 'version' => 1, 'qty' => 50, 'period' => null, 'net_cents' => 900, 'starts_on' => '2026-12-03', 'ends_on' => '2027-12-03', 'retired_on' => null, 'for' => 'einvoice' );
 $v3c = Portale\OrderLines::claims( $v3r, array( 'code' => 'b', 'version' => 1 ) );
 check( 'v3 righe: until = la fine più lontana tra le righe non ritirate; la ricarica resta nel contratto con «for»', '2027-12-03' === $v3c['until'] && 4 === count( $v3c['lines'] ) && 'einvoice' === $v3c['lines'][3]['for'] && array( 'code' => 'b', 'version' => 1 ) === $v3c['bundle'] );
+$v3n = Portale\OrderLines::renew( $v3r, '2028-12-03' );
+check( 'v3 righe: dopo un pagamento la fine di ogni pacchetto avanza (non i ritirati né le ricariche, mai indietro)', '2028-12-03' === $v3n[0]['ends_on'] && '2028-12-03' === $v3n[1]['ends_on'] && '2027-12-03' === $v3n[2]['ends_on'] && $v3r[3]['ends_on'] === $v3n[3]['ends_on'] && '2027-12-03' === Portale\OrderLines::renew( $v3l, '2026-01-01' )[0]['ends_on'] );
 Config::set( 'saas_sign_key', base64_encode( str_repeat( 's', 32 ) ) );
 $v3Sent = array();
 Http::$transport = function ( $m, $u, $h, $b ) use ( &$v3Sent ) {

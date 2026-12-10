@@ -37,13 +37,22 @@ enum Feature: string
     case VatRegisters = 'vat_registers';
     // Regime della L. 398/1991, a scelta dell'ente con la partita IVA: tipi di provento, prospetto mensile, scadenze dei versamenti, contatore dei 400.000 € (add-on Fiscale).
     case L398 = 'l398';
+    // Cassa e competenza (4/12/2026, come il Plugin Pro Fiscale): doppia vista del rendiconto, raccordo e «gestione per cassa pura» (add-on Fiscale).
+    case AccountingViews = 'accounting_views';
     // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
     case DoubleEntry = 'double_entry';
     // Rimborsi spese ai volontari per competenza nella partita doppia (titolare 4/12/2026): costo dell'anno della spesa, debito a fine anno.
     case RefundAccrual = 'refund_accrual';
+    // Competenza delle entrate nella partita doppia (4/12/2026): quote al primo mese dell'anno della tessera, prenotazioni al mese prenotato, fatture alla data della fattura.
+    case IncomeAccrual = 'income_accrual';
     // Orari e turni di corsi ed eventi (piano del 4/12/2026, come il plugin 1.4.0): orario settimanale dei corsi, cambio orario da
     // una data, eventi e corsi a turni. Nella base, spento finché non è completo; prima solo all'associazione di prova.
     case Shifts = 'shifts';
+    // Regole fiscali impostabili dall'ente (titolare 9/12/2026, «le leggi cambiano»): soglie, percentuali, termini e regimi con
+    // il valore di legge di partenza e «valido dal»; le cambiano titolare, amministratore e commercialista. Nella base.
+    case FiscalRules = 'fiscal_rules';
+    // Relazione di missione (Mod. C, titolare 9/12/2026): modello da compilare per anno, con la partita doppia (add-on Contabilità avanzata).
+    case MissionReport = 'mission_report';
 
     // Add-on in costruzione (piano del 2/12/2026): ognuno nel suo modulo, spento finché non è completo.
     case Communications = 'communications';
@@ -59,9 +68,11 @@ enum Feature: string
     // App dei soci: area soci installabile sul telefono (PWA), notifiche push e tessera nel Wallet (decisioni del titolare del 3/12/2026: add-on a sé,
     // i pacchetti in cui entra si decidono dopo). Il codice sta nel modulo AreaSoci.
     case MemberApp = 'member_app';
-    // Archivio di legge (3/12/2026): conservazione delle fatture elettroniche per 10 anni, add-on a sé che richiede la Fattura elettronica.
+    // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): spazio cloud dove i documenti restano fino a 10 anni, non conservazione a norma; oggi richiede ancora la Fattura elettronica.
     // Strada A: conservazione a norma col servizio gratuito dell'Agenzia delle Entrate; qui registro delle impronte e pacchetto con indice (modulo Fatturazione).
     case EInvoiceArchive = 'einvoice_archive';
+    // Copia dei documenti nel cloud dell'associazione (titolare 9/12/2026, docs/COPIA_CLOUD.md): solo in uscita, sul suo account. Senza pacchetto finché il titolare non decide; spenta.
+    case CloudCopy = 'cloud_copy';
 
     public function label(): string
     {
@@ -81,9 +92,13 @@ enum Feature: string
             self::ProvisionalStatement => 'Rendiconto provvisorio',
             self::VatRegisters => 'Registri e liquidazione IVA',
             self::L398 => 'Regime L.398',
+            self::AccountingViews => 'Cassa e competenza: doppia vista, raccordo e gestione per cassa pura',
             self::DoubleEntry => 'Partita doppia e competenza',
             self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
+            self::IncomeAccrual => 'Entrate per competenza: quote, prenotazioni e fatture',
             self::Shifts => 'Orari e turni di corsi ed eventi',
+            self::FiscalRules => 'Regole fiscali impostabili dall\'associazione',
+            self::MissionReport => 'Relazione di missione (Mod. C)',
             self::Communications => 'Comunicazioni: email a gruppi, SMS, newsletter',
             self::AssociationLife => 'Vita associativa: assemblee, votazioni, verbali, documenti',
             self::Sport => 'Sport: discipline, affiliazioni, lavoro sportivo',
@@ -92,7 +107,8 @@ enum Feature: string
             self::AiByok => 'AI con la propria chiave',
             self::AiQuestions => 'Domande sui dati con l\'AI',
             self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
-            self::EInvoiceArchive => 'Archivio di legge: conservazione delle fatture per 10 anni',
+            self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
+            self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
         };
     }
 
@@ -107,7 +123,7 @@ enum Feature: string
             self::FundWatch, self::FundRule => [self::Funds],
             self::AiQuestions => [self::AiByok],
             self::RefundAccrual => [self::DoubleEntry, self::VolunteerRefunds],
-            self::EInvoiceArchive => [self::EInvoice],
+            self::IncomeAccrual, self::MissionReport => [self::DoubleEntry],
             default => [],
         };
     }
@@ -128,8 +144,8 @@ enum Feature: string
             self::MemberApp => Package::MemberApp,
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
-            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398 => Package::Fiscal,
-            self::DoubleEntry, self::RefundAccrual => Package::AdvancedAccounting,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::AccountingViews => Package::Fiscal,
+            self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual, self::MissionReport => Package::AdvancedAccounting,
             default => null,
         };
     }

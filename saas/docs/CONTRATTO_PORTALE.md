@@ -151,7 +151,7 @@ Il portale lo legge dal catalogo come il resto e **applica** le regole, non le r
 | `terms.trial.exports` | bool (partenza `false`) | Con `false` durante la prova sono vietate le esportazioni (dati, contabilità, libro soci). |
 | `terms.trial.accountant_access` | bool (partenza `false`) | Con `false` durante la prova non si può collegare un commercialista. |
 | `terms.trial.end_discount_percent` | intero 0–100 (partenza 0) | Sconto proposto nelle email di fine prova a chi non ha ancora scelto un piano. Con 0 non si propone nulla. Lo imposta la titolare. |
-| `terms.lifecycle.retention_days` | intero, solo lettura (180) | Non si imposta dal pannello: lo scrive il SaaS dalla sua configurazione (`saas.portal.retention_days`) a ogni risposta. Giorni dalla scadenza: l'ultimo giorno in cui i dati ci sono è la scadenza più questi giorni; poi si eliminano. Il portale li legge da qui, senza copia propria. |
+| `terms.lifecycle.retention_days` | intero, solo lettura (366: 12 mesi) | Non si imposta dal pannello: lo scrive il SaaS dalla sua configurazione (`saas.portal.retention_days`) a ogni risposta. Giorni dalla scadenza: l'ultimo giorno in cui i dati ci sono è la scadenza più questi giorni; poi si eliminano. Il portale li legge da qui, senza copia propria. |
 | `terms.lifecycle.trial_purge_days` | intero, solo lettura (7) | Come sopra, per i dati della prova senza piano, dalla fine della prova (`saas.portal.trial_purge_days`). Sostituisce il vecchio `terms.trial.purge_days`. |
 | `terms.members.warn_percent` | intero 1–100 (partenza 80) | Il SaaS avvisa il titolare quando i soci arrivano a questa percentuale del limite del piano (limite = soci del piano + pacchetti di soci). |
 | `terms.members.full_percent` | intero 1–100, non sotto `warn_percent` (partenza 100) | Secondo avviso, con la data in cui scade la tolleranza. |
@@ -443,7 +443,7 @@ per `jti` (`409 replayed`).
 |---|---|
 | **Tentativi dopo un pagamento rifiutato:** 3 al giorno per i primi 2 giorni, poi 1 al giorno per altri 5 giorni: 11 tentativi in 7 giorni, poi non si riprova. | Il **portale**, che incassa (Stripe, PayPal). Durante i tentativi lo stato è `past_due`. |
 | **Sospensione:** il giorno dopo la scadenza del periodo pagato (`until`). | Il **SaaS** da sé, ogni notte (`saas:portal:suspend-expired`, `saas.portal.grace_days` = 0), o subito se il portale manda `suspended`. |
-| **Conservazione dei dati:** 180 giorni dalla scadenza (l'ultimo giorno pagato), poi si cancellano. | Il **SaaS** (`saas.portal.retention_days` = 180). Il valore c'è; la cancellazione non è ancora fatta: va progettata (avviso prima, esportazione, cancellazione definitiva con conferma). |
+| **Conservazione dei dati:** 12 mesi (366 giorni) dalla scadenza (l'ultimo giorno pagato), poi si cancellano. | Il **SaaS** (`saas.portal.retention_days` = 366). Il valore c'è; la cancellazione non è ancora fatta: va progettata (avviso prima, esportazione, cancellazione definitiva con conferma). |
 
 Limiti dei circuiti da rispettare nei tentativi (verificati il 13/11/2026 su pagine di Stripe e PayPal):
 - Visa: al massimo 15 nuovi tentativi in 30 giorni per lo stesso pagamento secondo Stripe; PayPal indica 20 in 30 giorni per i rifiuti non definitivi. Si assume il più prudente: 15. I tentativi previsti sono 11.

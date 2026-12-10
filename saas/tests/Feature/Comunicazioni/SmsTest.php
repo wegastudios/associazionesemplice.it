@@ -129,3 +129,20 @@ it('un errore passeggero si riprova dopo l\'attesa, uno permanente no; il consen
     });
     Http::assertSentCount(2);
 });
+
+it('non rimanda lo stesso SMS allo stesso gruppo in pochi minuti e ha un tetto di comunicazioni al giorno', function (): void {
+    Queue::fake();
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsSetup();
+        smsPerson('Anna', '333 1234567');
+        $s = app(SmsService::class);
+
+        $s->create('Ciao', 'all');
+        expect(fn () => $s->create('Ciao', 'all'))->toThrow(BroadcastError::class, 'stesso SMS')
+            ->and(fn () => $s->create('Ciao', 'all', '', ''))->toThrow(BroadcastError::class, 'stesso SMS');
+        for ($i = 1; $i < BroadcastService::MAX_PER_DAY; $i++) {
+            $s->create("Avviso {$i}", 'all');
+        }
+        expect(fn () => $s->create('Uno di troppo', 'all'))->toThrow(BroadcastError::class, 'nelle ultime 24 ore');
+    });
+});

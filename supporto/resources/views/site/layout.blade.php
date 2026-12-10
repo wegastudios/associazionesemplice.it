@@ -7,6 +7,11 @@
     <meta name="theme-color" content="#1f218c">
     <meta name="description" content="@yield('description', 'Guide e assistenza per Associazione Semplice: installazione, licenza, soci e tessere, corsi ed eventi, pagamenti.')">
     <title>@yield('title', 'Centro assistenza') · {{ config('app.name') }}</title>
+    @if ($canonical = \App\Support\Seo::canonical(request()))
+    <link rel="canonical" href="{{ $canonical }}">
+    @else
+    <meta name="robots" content="noindex, nofollow">
+    @endif
     @include('partials.brand')
 </head>
 <body>
@@ -36,6 +41,9 @@
     @endif
     @yield('content')
 </main>
-<footer class="site">{{ config('app.name') }} · <a href="{{ config('support.sso.portal') }}/privacy">Privacy</a> · <a href="{{ config('support.sso.portal') }}/cookie">Cookie</a> · <a href="{{ config('support.sso.portal') }}/account">Il mio account</a></footer>
+<footer class="site">{{ config('app.name') }} · <a href="{{ config('support.sso.portal') }}/privacy">Privacy</a> · <a href="{{ config('support.sso.portal') }}/cookie">Cookie</a>@if (\App\Support\Analytics::enabled()) · <a href="#" data-cc-open>Preferenze cookie</a>@endif · <a href="{{ config('support.sso.portal') }}/account">Il mio account</a></footer>
+@if (\App\Support\Analytics::enabled())
+@include('partials.analytics')
+@endif
 </body>
 </html>

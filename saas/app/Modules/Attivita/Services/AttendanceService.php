@@ -161,6 +161,22 @@ final readonly class AttendanceService
     }
 
     /**
+     * Segna una persona presente (o toglie la presenza) in una data, senza toccare gli altri: serve all'ingresso con il biglietto.
+     *
+     * @throws ActivityError
+     */
+    public function markOne(string $activityId, string $date, string $personId, bool $present, ?string $userId): void
+    {
+        $org = $this->context->require()->id;
+        $this->connection()->table('app.attendance')->upsert(
+            [['org_id' => $org, 'activity_id' => $activityId, 'lesson_date' => $date, 'person_id' => $personId, 'present' => $present, 'marked_by' => $userId, 'marked_at' => now()]],
+            ['org_id', 'activity_id', 'lesson_date', 'person_id'],
+            ['present', 'marked_by', 'marked_at'],
+        );
+        $this->audit->record($present ? 'attendance.entry' : 'attendance.entry_removed', 'app.activities', $activityId, ['date' => $date, 'person_id' => $personId]);
+    }
+
+    /**
      * Riepilogo del periodo: lezioni registrate e, per persona, presenze sul totale.
      *
      * @return array{dates: list<string>, people: list<array{id: string, name: string, present: int, total: int, by_date: array<string, bool>}>}

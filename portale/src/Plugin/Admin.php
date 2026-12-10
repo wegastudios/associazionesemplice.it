@@ -706,6 +706,12 @@ final class Admin {
 			$on = ! empty( $_POST['active'] );
 			Promos::setActive( $this->db, (string) ( $_POST['code'] ?? '' ), $on );
 			$this->done( 'promo_state', 'Codice promo ' . strtoupper( (string) ( $_POST['code'] ?? '' ) ) . ( $on ? ' riattivato.' : ' sospeso.' ), $to );
+		} elseif ( 'elimina' === $b ) {
+			$code = strtoupper( trim( (string) ( $_POST['code'] ?? '' ) ) );
+			if ( ! Promos::delete( $this->db, $code ) ) {
+				throw new UserError( 'Codice promo non trovato: forse è già stato eliminato.' );
+			}
+			$this->done( 'promo_delete', 'Codice promo ' . $code . ' eliminato.', $to );
 		} else {
 			$this->notFound();
 		}

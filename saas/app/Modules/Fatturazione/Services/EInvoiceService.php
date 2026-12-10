@@ -13,6 +13,7 @@ use App\Modules\Fatturazione\Data\Invoice;
 use App\Modules\Fatturazione\Data\InvoiceCodec;
 use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Models\EInvoiceEvent;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
 use App\Modules\Fatturazione\Rules\InvoiceRules;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Xml\FatturaPaBuilder;
@@ -71,11 +72,12 @@ final class EInvoiceService
             $data = $row->invoice;
             $data['number'] = $number;
             $invoice = InvoiceCodec::fromArray($data);
-            $errors = InvoiceRules::validate($invoice);
+            $limits = InvoiceLimits::forDate($invoice->date);
+            $errors = InvoiceRules::validate($invoice, $limits);
             if ($errors !== []) {
                 throw new InvoiceInvalid($errors);
             }
-            $xml = FatturaPaBuilder::build($invoice, $progressive);
+            $xml = FatturaPaBuilder::build($invoice, $progressive, $limits);
             $schemaErrors = SchemaValidator::validate($xml);
             if ($schemaErrors !== []) {
                 throw new InvoiceInvalid($schemaErrors);

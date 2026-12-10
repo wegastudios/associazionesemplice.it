@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Modules\Fatturazione\Services;
 
 use App\Modules\Core\Contracts\CurrentOperator;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Fatturazione\Data\Party;
+use App\Modules\Fatturazione\Rules\InvoiceFiscalRules;
 
 /** Il cedente (l'associazione) dai Dati dell'ente: denominazione, partita IVA, codice fiscale e sede legale. */
 final readonly class SellerProfile
 {
     public function __construct(
         private OrgSettings $settings,
+        private FiscalRules $rules,
         private CurrentOperator $operator,
         private OrgContext $context,
         private OrgDirectory $directory,
@@ -51,10 +54,10 @@ final readonly class SellerProfile
         );
     }
 
-    /** Regime fiscale di partenza dell'ente (ordinario); l'operatore può cambiarlo sulla fattura. */
-    public function regime(): string
+    /** Regime fiscale di partenza dell'ente, dalle regole fiscali («Regole fiscali», valido dal) alla data indicata (oggi se manca). L'operatore può cambiarlo sulla fattura. */
+    public function regime(?string $date = null): string
     {
-        return 'RF01';
+        return $this->rules->choice(InvoiceFiscalRules::REGIME, $date);
     }
 
     private function text(string $key): ?string

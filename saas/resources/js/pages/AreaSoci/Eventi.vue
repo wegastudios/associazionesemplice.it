@@ -7,7 +7,11 @@ const props = defineProps({ events: Array, calendar: Boolean, member: Object, on
 const post = (url) => router.post(url, {}, { preserveScroll: true });
 const cancel = (e) => confirm(`Annullare la prenotazione a ${e.activity} di ${e.label}?`) && post(`/area/prenotazioni/${e.booking_id}/annulla`);
 const decline = (e) => confirm('Togliersi da questa prenotazione? Per questa data nessun altro socio potrà prenotare per te.') && post(`/area/prenotazioni/${e.booking_id}/non-partecipo`);
-const cancelOther = (b) => confirm('Annullare la prenotazione?') && post(`/area/prenotazioni/${b.booking_id}/annulla-per-altri`);
+// Cambia data o turno (dal plugin 1.4.2): entro il giorno prima, verso le date prenotabili con posto.
+const moving = ref(null);
+const moveTo = ref('');
+const submitMove = (e) => router.post(`/area/prenotazioni/${e.booking_id}/sposta`, { to_session_id: moveTo.value }, { preserveScroll: true, onSuccess: () => { moving.value = null; } });
+const cancelOther =(b) => confirm('Annullare la prenotazione?') && post(`/area/prenotazioni/${b.booking_id}/annulla-per-altri`);
 
 // Prenotare per più persone: un solo modulo aperto alla volta; prima il riepilogo, poi la conferma.
 const page = usePage();
@@ -73,7 +77,16 @@ const togglePerson = (p, on) => {
                                 <span v-if="e.owed_by_another" class="text-xs text-muted">a carico di chi ha prenotato</span>
                                 <span v-else-if="e.due > 0" class="text-xs text-muted">{{ online ? 'da pagare in segreteria o da «Quote»' : 'da pagare in segreteria' }}</span>
                                 <button v-if="e.cancellable" type="button" class="text-danger hover:underline" @click="cancel(e)">Annulla prenotazione</button>
-                                <span v-else class="text-xs text-muted">per annullare scrivi alla segreteria</span>
+                                <a v-if="e.ticket" :href="`/area/prenotazioni/${e.booking_id}/biglietto`" class="font-semibold text-accent hover:underline">Mostra il biglietto</a>
+                                <span v-if="e.cancel_note" class="max-w-64 text-right text-xs text-muted">{{ e.cancel_note }}</span>
+                                <span v-else-if="!e.cancellable" class="text-xs text-muted">per annullare o cambiare data scrivi alla segreteria</span>
+                                <button v-if="e.moves.length && moving !== e.booking_id" type="button" class="text-accent hover:underline" @click="moving = e.booking_id; moveTo = ''">Cambia data o turno</button>
+                                <form v-if="moving === e.booking_id" class="flex flex-col items-end gap-2" @submit.prevent="submitMove(e)">
+                                    <label class="text-right text-xs"><span class="sr-only">Nuova data o turno</span>
+                                        <select v-model="moveTo" class="field" required><option value="" disabled>Scegli la nuova data…</option><option v-for="t in e.moves" :key="t.id" :value="t.id">{{ t.label }}</option></select></label>
+                                    <span class="flex gap-3"><button type="submit" class="font-semibold text-accent hover:underline" :disabled="!moveTo">Sposta</button>
+                                        <button type="button" class="hover:underline" @click="moving = null">Chiudi</button></span>
+                                </form>
                             </template>
                         </template>
                         <span v-else-if="e.closed_label" class="max-w-56 text-right text-xs text-muted">{{ e.closed_label }}</span>

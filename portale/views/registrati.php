@@ -8,7 +8,7 @@ parse_str( (string) parse_url( $next, PHP_URL_QUERY ), $nq );
 	<div class="panel">
 		<span class="eyebrow">Passo 1 di 2</span>
 		<h1>Crea il tuo account</h1>
-		<p class="muted">Poche righe: l'account serve a trovare la chiave, le fatture e a gestire l'abbonamento. Subito dopo vai a pagare.</p>
+		<p class="muted">Con l'account ritrovi la chiave e le fatture e gestisci l'abbonamento. Dopo la registrazione passi al pagamento.</p>
 		<?php if ( '' !== (string) ( $error ?? '' ) ) : ?><p class="notice err" role="alert"><?php echo e( $error ); ?></p><?php endif; ?>
 		<form method="post" action="/registrati">
 			<input type="hidden" name="csrf" value="<?php echo e( Portale\App::csrf() ); ?>">
@@ -20,7 +20,7 @@ parse_str( (string) parse_url( $next, PHP_URL_QUERY ), $nq );
 			<p class="hint">Almeno <?php echo (int) Portale\Settings::limit( 'password_min' ); ?> caratteri.</p>
 			<h2 style="margin-top:24px">Dati per la fattura</h2>
 			<?php include __DIR__ . '/_billing_fields.php'; ?>
-			<label class="check"><input type="checkbox" name="accept" value="1" required<?php echo ! empty( $old['accept'] ) ? ' checked' : ''; ?>> Ho letto l'<a href="/privacy" target="_blank" rel="noopener">informativa sulla privacy</a> e i <a href="/termini" target="_blank" rel="noopener">termini di utilizzo</a>.</label>
+			<label class="check"><input type="checkbox" name="accept" value="1" required<?php echo ! empty( $old['accept'] ) ? ' checked' : ''; ?>><span>Ho letto l'<a href="/privacy" target="_blank" rel="noopener">informativa sulla privacy</a> e i <a href="/termini" target="_blank" rel="noopener">termini di utilizzo</a>.</span></label>
 			<button class="btn big block" type="submit"><?php echo '' !== $next ? 'Continua al pagamento' : 'Crea l\'account'; ?></button>
 		</form>
 		<p class="hint" style="margin-top:16px">Hai già un account? <a href="/accedi">Accedi</a>.</p>

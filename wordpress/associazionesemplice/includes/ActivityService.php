@@ -623,6 +623,8 @@ class ActivityService {
 	/**
 	 * Cambio orario di un evento a turni (4/12/2026): per ogni giorno dal giorno scelto, i turni dentro il nuovo orario restano, quelli fuori
 	 * si tolgono e i mancanti si creano. Un turno fuori dal nuovo orario con prenotazioni ferma tutto: si restituisce l'elenco di chi spostare.
+	 * Un giorno con una sola data più lunga di un turno (date create prima di dividere l'evento in turni) non è diviso: cambia solo l'orario,
+	 * come negli eventi senza turni, e i prenotati restano e si elencano da avvisare (segnalazione del titolare, 4/12/2026).
 	 *
 	 * @return array{changed:int,booked:array[]}
 	 */
@@ -646,8 +648,18 @@ class ActivityService {
 		}
 		$plan    = array(); // giorno => [ 'drop' => sessioni da togliere, 'add' => turni da creare ]
 		$blocked = array();
+		$whole   = array(); // date intere, non divise in turni: cambia solo l'orario
+		$booked  = array();
 		$by      = $this->bookings_for_sessions( array_map( 'intval', array_column( array_merge( ...array_values( $days ) ), 'id' ) ) );
 		foreach ( $days as $date => $list ) {
+			if ( 1 === count( $list ) && ! self::is_slot( $list[0], (int) $a['slot_minutes'] ) ) {
+				$whole[] = $list[0];
+				$names   = self::active_names( $by[ (int) $list[0]['id'] ] ?? array() );
+				if ( $names ) {
+					$booked[] = array( 'session_date' => $date, 'start_time' => substr( (string) $list[0]['start_time'], 0, 5 ), 'names' => $names );
+				}
+				continue;
+			}
 			$want = array();
 			foreach ( Schedule::split( array( array( 'date' => $date, 'start' => $start, 'end' => $end ) ), (int) $a['slot_minutes'] ) as $t ) {
 				$want[ $t['start'] . '|' . $t['end'] ] = $t;
@@ -683,15 +695,27 @@ class ActivityService {
 		foreach ( $plan as $p ) {
 			$adds = array_merge( $adds, $p['add'] );
 		}
-		$this->assert_dates_free( (int) $a['id'], $adds );
+		$moves = array();
+		foreach ( $whole as $s ) {
+			$nn = $this->normalize_session( array_merge( $s, array( 'start_time' => $start, 'end_time' => $end ) ) );
+			$this->validate_session( $nn );
+			$moves[] = array( 'id' => (int) $s['id'], 'date' => (string) $s['session_date'], 'end_date' => $nn['end_date'], 'start' => $start, 'end' => $end );
+		}
+		$this->assert_dates_free( (int) $a['id'], array_merge( $adds, array_map( function ( $m ) {
+			return array( 'date' => $m['date'], 'end_date' => $m['end_date'], 'start' => $m['start'], 'end' => $m['end'] );
+		}, $moves ) ) );
 		$tbl     = Db::t( 'sessions' );
 		$changed = 0;
-		$tpl     = reset( $days )[0];
+		$tpl     = reset( $days )[0]; // luogo e posti dei turni nuovi
 		foreach ( $plan as $p ) {
 			foreach ( $p['drop'] as $sid ) {
 				$this->db()->update( $tbl, array( 'cancelled_at' => Db::now() ), array( 'id' => $sid ) ); // senza prenotazioni attive: si annulla, la storia resta
 				$changed++;
 			}
+		}
+		foreach ( $moves as $m ) {
+			$this->db()->update( $tbl, array( 'start_time' => $m['start'], 'end_time' => $m['end'] ), array( 'id' => $m['id'] ) ); // la data resta, con le sue prenotazioni
+			$changed++;
 		}
 		foreach ( $adds as $t ) {
 			$n = $this->normalize_session( array( 'session_date' => $t['date'], 'start_time' => $t['start'], 'end_date' => null, 'end_time' => $t['end'], 'location' => $tpl['location'] ?? null, 'capacity' => isset( $tpl['capacity'] ) ? (int) $tpl['capacity'] : null ) );
@@ -700,9 +724,107 @@ class ActivityService {
 			$changed++;
 		}
 		Audit::log( 'session.time_changed', 'activity', $aid, array( 'from' => $from, 'weekday' => $weekday, 'start' => $start, 'end' => $end, 'count' => $changed, 'slots' => true ) );
-		return array( 'changed' => $changed, 'booked' => array() );
+		return array( 'changed' => $changed, 'booked' => $booked );
 	}
 
+	/** Una data è un turno se dura quanto un turno, nello stesso giorno (le date intere create prima di dividere l'evento non lo sono). */
+	private static function is_slot( array $s, int $minutes ): bool {
+		if ( ! empty( $s['end_date'] ) || empty( $s['start_time'] ) || empty( $s['end_time'] ) ) {
+			return false;
+		}
+		$m = function ( string $t ): int {
+			return (int) substr( $t, 0, 2 ) * 60 + (int) substr( $t, 3, 2 );
+		};
+		return $m( (string) $s['end_time'] ) - $m( (string) $s['start_time'] ) === $minutes;
+	}
+
+	/** Nomi delle persone con una prenotazione attiva, dalle righe di {@see bookings_for_sessions()}. @return string[] */
+	private static function active_names( array $bookings ): array {
+		$names = array();
+		foreach ( $bookings as $b ) {
+			if ( ! empty( $b['active'] ) ) {
+				$names[] = trim( $b['first_name'] . ' ' . $b['last_name'] );
+			}
+		}
+		return $names;
+	}
+
+	/**
+	 * «Dividi in turni le date future» (scelta del titolare, 7/12/2026): un evento ricorrente con i turni accesi dopo aver creato le date
+	 * ha date intere; niente si divide da solo, la segreteria lo chiede con un pulsante. Ogni data futura intera senza prenotazioni né
+	 * incassi si annulla e al suo posto nascono i turni dello stesso orario, con luogo e posti della data; le date con prenotazioni restano intere.
+	 *
+	 * @return array{split:int,slots:int,kept:array[]} kept: session_date, start_time, names delle date rimaste intere per le prenotazioni
+	 */
+	public function split_future_dates( int $activity_id ): array {
+		$a       = $this->assert_uses_sessions( $this->get( $activity_id ) );
+		$minutes = (int) ( $a['slot_minutes'] ?? 0 );
+		if ( ActivityKind::RECURRING !== $a['kind'] || $minutes < 5 ) {
+			throw new \InvalidArgumentException( 'Si dividono in turni solo le date di un evento ricorrente con i turni accesi.' );
+		}
+		$today = current_time( 'Y-m-d' );
+		$now   = current_time( 'H:i' );
+		$whole = array();
+		foreach ( $this->sessions( $activity_id ) as $s ) {
+			if ( ! empty( $s['cancelled_at'] ) || (string) $s['session_date'] < $today || ! empty( $s['end_date'] ) || empty( $s['start_time'] ) || empty( $s['end_time'] ) ) {
+				continue;
+			}
+			if ( (string) $s['session_date'] === $today && substr( (string) $s['start_time'], 0, 5 ) <= $now ) {
+				continue; // già iniziata
+			}
+			$len = ( strtotime( '2000-01-01 ' . $s['end_time'] ) - strtotime( '2000-01-01 ' . $s['start_time'] ) ) / 60;
+			if ( $len > $minutes ) {
+				$whole[ (int) $s['id'] ] = $s;
+			}
+		}
+		if ( ! $whole ) {
+			throw new \InvalidArgumentException( 'Non ci sono date future da dividere in turni.' );
+		}
+		$in   = implode( ',', array_keys( $whole ) );
+		$busy = array_map( 'intval', (array) $this->db()->get_col( 'SELECT DISTINCT session_id FROM ' . Db::t( 'bookings' ) . " WHERE session_id IN ($in) AND status <> 'cancelled'" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id interi
+		$busy = array_merge( $busy, array_map( 'intval', (array) $this->db()->get_col( 'SELECT DISTINCT session_id FROM ' . Db::t( 'transactions' ) . " WHERE session_id IN ($in) AND voided_at IS NULL" ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- id interi
+		$by   = $this->bookings_for_sessions( $busy );
+		$kept = array();
+		$plan = array();
+		foreach ( $whole as $sid => $s ) {
+			if ( in_array( $sid, $busy, true ) ) {
+				$kept[] = array( 'session_date' => (string) $s['session_date'], 'start_time' => substr( (string) $s['start_time'], 0, 5 ), 'names' => self::active_names( $by[ $sid ] ?? array() ) );
+				continue;
+			}
+			$plan[ $sid ] = Schedule::split( array( array( 'date' => (string) $s['session_date'], 'start' => substr( (string) $s['start_time'], 0, 5 ), 'end' => substr( (string) $s['end_time'], 0, 5 ) ) ), $minutes );
+		}
+		$slots = 0;
+		if ( $plan ) {
+			$this->assert_dates_free( $activity_id, array_merge( ...array_values( $plan ) ) );
+			foreach ( $plan as $sid => $list ) {
+				$this->db()->update( Db::t( 'sessions' ), array( 'cancelled_at' => Db::now() ), array( 'id' => $sid ) ); // senza prenotazioni né incassi: si annulla, la storia resta
+				foreach ( $list as $t ) {
+					$n = $this->normalize_session( array( 'session_date' => $t['date'], 'start_time' => $t['start'], 'end_date' => null, 'end_time' => $t['end'], 'location' => $whole[ $sid ]['location'] ?? null, 'capacity' => isset( $whole[ $sid ]['capacity'] ) ? (int) $whole[ $sid ]['capacity'] : null ) );
+					$this->validate_session( $n );
+					$this->insert_session( $activity_id, $n );
+					$slots++;
+				}
+			}
+			Audit::log( 'session.split', 'activity', $activity_id, array( 'dates' => count( $plan ), 'slots' => $slots, 'kept' => count( $kept ) ) );
+		}
+		return array( 'split' => count( $plan ), 'slots' => $slots, 'kept' => $kept );
+	}
+
+	/** Date future intere (più lunghe di un turno) di un evento ricorrente a turni: servono al pulsante «Dividi in turni le date future». */
+	public function has_whole_future_dates( array $a ): bool {
+		$minutes = (int) ( $a['slot_minutes'] ?? 0 );
+		if ( ActivityKind::RECURRING !== ( $a['kind'] ?? '' ) || $minutes < 5 ) {
+			return false;
+		}
+		$today = current_time( 'Y-m-d' );
+		foreach ( $this->sessions( (int) $a['id'] ) as $s ) {
+			if ( empty( $s['cancelled_at'] ) && (string) $s['session_date'] >= $today && empty( $s['end_date'] ) && ! empty( $s['start_time'] ) && ! empty( $s['end_time'] )
+				&& ( strtotime( '2000-01-01 ' . $s['end_time'] ) - strtotime( '2000-01-01 ' . $s['start_time'] ) ) / 60 > $minutes ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	/**
 	 * Cambia l'orario delle date di un evento ricorrente da un giorno in poi (richiesta del titolare, 4/12/2026: «da gennaio dalle 12:30 alle 18»).
 	 * Si cambiano le date non annullate dal giorno $from compreso, del giorno della settimana scelto (0 = tutti) e, se indicato, solo quelle che
@@ -2006,6 +2128,125 @@ class ActivityService {
 			}
 		);
 		Audit::log( 'booking.transferred', 'activity', (int) $a['id'], array( 'session' => $session_id, 'from' => $from_id, 'to' => $to_id, 'fee' => $fee ) + ( $payer ? array( 'payer' => $payer ) : array() ) );
+	}
+
+	/**
+	 * Date future dello stesso evento su cui spostare una prenotazione: non annullate, diverse da quella di partenza.
+	 * Dall'area soci ($member) solo quelle prenotabili online, con posto e, nei turni «una prenotazione», libere.
+	 *
+	 * @return array[] righe di sessions
+	 */
+	public function move_targets( int $session_id, int $person_id, bool $member = false ): array {
+		$s = $this->session( $session_id );
+		$a = $s ? $this->get( (int) $s['activity_id'] ) : null;
+		if ( ! $s || ! $a ) {
+			return array();
+		}
+		$today = Db::today();
+		$sess  = Db::t( 'sessions' );
+		$bk    = Db::t( 'bookings' );
+		$mine  = array_map( 'intval', (array) $this->db()->get_col( $this->db()->prepare( "SELECT b.session_id FROM $bk b JOIN $sess s ON s.id = b.session_id WHERE s.activity_id = %d AND b.person_id = %d", (int) $a['id'], $person_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+		$count = array();
+		foreach ( (array) $this->db()->get_results( $this->db()->prepare( "SELECT b.session_id, COUNT(*) AS n FROM $bk b JOIN $sess s ON s.id = b.session_id WHERE s.activity_id = %d AND b.status = 'booked' GROUP BY b.session_id", (int) $a['id'] ), ARRAY_A ) as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+			$count[ (int) $r['session_id'] ] = (int) $r['n'];
+		}
+		$single = 'single' === (string) ( $a['slot_mode'] ?? '' );
+		$out    = array();
+		foreach ( $this->sessions( (int) $a['id'] ) as $t ) {
+			$tid = (int) $t['id'];
+			if ( $tid === $session_id || ! empty( $t['cancelled_at'] ) || (string) $t['session_date'] < $today || in_array( $tid, $mine, true ) ) {
+				continue; // una vecchia riga della persona su quella data (anche annullata) occupa il posto della chiave: non si propone
+			}
+			$n = $count[ $tid ] ?? 0;
+			if ( $member && ( ! self::online_bookable( $t ) || ( $single && $n > 0 ) || ( null !== $t['capacity'] && $n >= (int) $t['capacity'] ) ) ) {
+				continue;
+			}
+			$out[] = $t;
+		}
+		return $out;
+	}
+
+	private function active_count( int $session_id ): int {
+		return (int) $this->db()->get_var( $this->db()->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'bookings' ) . " WHERE session_id = %d AND status = 'booked'", $session_id ) );
+	}
+
+	/**
+	 * Sposta una prenotazione attiva su un'altra data o un altro turno dello stesso evento (richiesta del titolare, 4/12/2026: la segreteria e il socio).
+	 * È la stessa prenotazione: contributo, sconti, carnet, chi l'ha fatta e gli incassi seguono la data. Il posto lasciato passa alla lista d'attesa.
+	 *
+	 * @param bool $member true dall'area soci: entro i termini di disdetta, solo verso date prenotabili online, mai per gli eventi su richiesta
+	 */
+	public function move_booking( int $session_id, int $person_id, int $to_session_id, bool $member = false ): void {
+		$s = $this->session( $session_id );
+		$t = $this->session( $to_session_id );
+		if ( ! $s || ! $t || $session_id === $to_session_id || (int) $s['activity_id'] !== (int) $t['activity_id'] ) {
+			throw new \InvalidArgumentException( 'Scegli un\'altra data dello stesso evento.' );
+		}
+		if ( ! empty( $t['cancelled_at'] ) || (string) $t['session_date'] < Db::today() ) {
+			throw new \InvalidArgumentException( 'Questa data non è più disponibile.' );
+		}
+		$a = $this->get( (int) $s['activity_id'] );
+		$b = $this->booking( $session_id, $person_id );
+		if ( ! $a || ! $b || 'booked' !== $b['status'] ) {
+			throw new \InvalidArgumentException( 'La prenotazione da spostare non è attiva.' );
+		}
+		if ( ! empty( $b['checked_in_at'] ) ) {
+			throw new \InvalidArgumentException( 'L\'ingresso è già registrato: la prenotazione non si sposta.' );
+		}
+		if ( $member ) {
+			if ( ! $this->cancellation_for( $session_id, $person_id )['allowed'] ) {
+				throw new \InvalidArgumentException( 'I termini per cambiare questa prenotazione sono scaduti: rivolgiti alla segreteria.' );
+			}
+			if ( ! self::online_bookable( $t ) || PublicEvents::options( (int) $a['id'] )['approval'] ) {
+				throw new \InvalidArgumentException( 'Per questa data le prenotazioni online sono chiuse: rivolgiti alla segreteria.' );
+			}
+		}
+		$conflict = (string) apply_filters( 'asem_booking_errors', '', $to_session_id, $person_id ); // le stesse regole di una prenotazione nuova (risorse, sovrapposizioni)
+		if ( '' !== $conflict ) {
+			throw new \InvalidArgumentException( $conflict ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		// gli incassi della prenotazione cambiano data: se uno è in un esercizio chiuso non si può (la prima nota di un anno chiuso non si tocca)
+		YearLock::assert_rows_open( 'transactions', 'tx_date', $this->db()->prepare( 'session_id = %d AND person_id = %d', $session_id, $person_id ) );
+		if ( null !== $t['capacity'] && (int) ( $a['hold_hours'] ?? 0 ) > 0 ) {
+			Holds::release_expired( $to_session_id );
+		}
+		$tbl = Db::t( 'bookings' );
+		Db::with_lock(
+			'asem_book_' . $to_session_id,
+			function () use ( $tbl, $a, $b, $t, $session_id, $person_id, $to_session_id ) {
+				if ( $this->booking( $to_session_id, $person_id ) ) {
+					throw new \InvalidArgumentException( 'Questa persona ha già una prenotazione (anche annullata) per quella data: prenotala da lì.' );
+				}
+				if ( $this->slot_taken( $a, $to_session_id ) ) {
+					throw new \InvalidArgumentException( self::SLOT_TAKEN ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- testo fisso, mostrato solo dopo esc_html
+				}
+				if ( null !== $t['capacity'] && $this->active_count( $to_session_id ) >= (int) $t['capacity'] ) {
+					throw new \InvalidArgumentException( 'Posti esauriti per questa data (' . (int) $t['capacity'] . ').' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+				}
+				$this->in_transaction(
+					function () use ( $tbl, $b, $session_id, $person_id, $to_session_id ) {
+						$this->db()->update( $tbl, array( 'session_id' => $to_session_id ), array( 'id' => (int) $b['id'] ) );
+						$this->db()->update( Db::t( 'transactions' ), array( 'session_id' => $to_session_id ), array( 'session_id' => $session_id, 'person_id' => $person_id ) );
+					}
+				);
+			}
+		);
+		Audit::log( 'booking.moved', 'activity', (int) $a['id'], array( 'from' => $session_id, 'to' => $to_session_id, 'person_id' => $person_id, 'member' => $member ? 1 : 0 ) );
+		Waitlist::promote( $session_id ); // si è liberato un posto: entra il primo della lista d'attesa
+		$who = Plugin::people()->get( $person_id );
+		$rcp = $who ? Reminders::recipient( $who ) : null;
+		if ( $rcp ) { // conferma alla persona (o a chi ne fa le veci), con la data nuova
+			$when  = function ( array $x ): string {
+				return gmdate( 'd/m/Y', strtotime( (string) $x['session_date'] ) ) . ( ! empty( $x['start_time'] ) ? ' alle ' . substr( (string) $x['start_time'], 0, 5 ) : '' );
+			};
+			$assoc = (string) Settings::get( 'association_name' );
+			Texts::mail(
+				$rcp['email'],
+				Texts::subject( 'Prenotazione spostata: ' . $a['name'] ),
+				'Ciao ' . $rcp['name'] . ",\n\nla prenotazione per «" . $a['name'] . '» è stata spostata dal ' . $when( $s ) . ' al ' . $when( $t ) . ".\nIl contributo e i pagamenti già fatti restano validi. Il biglietto QR si apre di nuovo dall'area soci e vale per la nuova data."
+					. ( '' !== $assoc ? "\n\n—\n" . $assoc : '' )
+			);
+		}
 	}
 
 	/** Una sola transazione per tutto il plugin (quella della prima nota): dentro un'operazione unica ci si unisce, invece di confermarla a metà. */

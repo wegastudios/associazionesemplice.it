@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     activity: Object, session: Object, bookings: Array, waitlist: Array, priceLists: Array, fee: String, accounts: Array, methods: Array,
-    today: String, canEdit: Boolean, canAccounting: Boolean, refunds: Boolean,
+    today: String, canEdit: Boolean, canAccounting: Boolean, refunds: Boolean, moveTargets: { type: Array, default: () => [] },
 });
 
 const book = useForm({ person_id: '', price: '' });
@@ -29,6 +29,10 @@ const cancelSession = (future) => confirm(future ? 'Annullare questa data e tutt
     && router.post(`/gestionale/attivita/date/${props.session.id}/annulla`, { future }, { preserveScroll: true });
 
 const paying = ref(null);
+// Sposta su un'altra data o un altro turno (dal plugin 1.4.2): la stessa prenotazione, con contributo e incassi.
+const moving = ref(null);
+const move = useForm({ to_session_id: '' });
+const submitMove = (b) => move.post(`/gestionale/attivita/prenotazioni/${b.id}/sposta`, { preserveScroll: true, onSuccess: () => { moving.value = null; move.reset(); } });
 const pay = useForm({ account_id: props.accounts[0]?.id ?? '', date: props.today, amount: '', method: '' });
 const submitPay = () => pay.transform((d) => ({ ...d, amount: d.amount || null, method: d.method || null }))
     .post(`/gestionale/attivita/prenotazioni/${paying.value}/incassa`, { preserveScroll: true, onSuccess: () => { paying.value = null; } });
@@ -67,11 +71,19 @@ const states = { free: 'gratuita', paid: 'pagata', partial: 'pagata in parte', u
                         <span v-if="b.active && b.due > 0" class="rounded bg-danger/15 px-2 py-0.5 text-danger">da incassare {{ b.due_label }}</span>
                         <span v-if="b.active" class="ml-auto flex gap-3">
                             <button v-if="canEdit && canAccounting && b.due > 0" type="button" class="font-semibold text-accent hover:underline" @click="paying = b.id">Incassa</button>
+                            <button v-if="canEdit && moveTargets.length" type="button" class="text-accent hover:underline" @click="moving = moving === b.id ? null : b.id">Sposta su un'altra data o un altro turno</button>
                             <button v-if="canEdit" type="button" class="text-danger hover:underline" @click="cancelBooking(b)">Annulla prenotazione</button>
                             <Link v-if="canEdit && refunds" :href="`/gestionale/attivita/prenotazioni/${b.id}/cancella`" class="text-danger hover:underline">Cancella e restituisci</Link>
                         </span>
                     </div>
-                    <form v-if="paying === b.id" class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
+                    <form v-if="moving === b.id" class="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line p-3" @submit.prevent="submitMove(b)">
+                        <label :class="label"><span class="font-semibold">Nuova data o turno</span>
+                            <select v-model="move.to_session_id" :class="field" required><option value="" disabled>Scegli…</option><option v-for="t in moveTargets" :key="t.id" :value="t.id">{{ t.label }}</option></select></label>
+                        <p class="basis-full text-xs text-muted">È la stessa prenotazione: contributo, listino e pagamenti seguono la data. Il posto lasciato va alla lista d'attesa e la persona riceve un'email con la data nuova.</p>
+                        <button type="submit" class="btn btn-primary" :disabled="move.processing || !move.to_session_id">Sposta</button>
+                        <button type="button" class="btn btn-secondary" @click="moving = null">Chiudi</button>
+                    </form>
+                    <form v-if="paying === b.id"class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
                         <label :class="label"><span class="font-semibold">Importo</span><input v-model="pay.amount" inputmode="decimal" :placeholder="b.due_label" :class="field" /></label>
                         <label :class="label"><span class="font-semibold">Data</span><input v-model="pay.date" type="date" :class="field" required /></label>
                         <label :class="label"><span class="font-semibold">Conto</span><select v-model="pay.account_id" :class="field"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select></label>

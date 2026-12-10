@@ -7,7 +7,6 @@ namespace App\Modules\Sport\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Documenti\Contracts\Csv;
-use App\Modules\Sport\Rules\SportWorkRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\WorkService;
 use Closure;
@@ -34,8 +33,8 @@ final readonly class WorkController
             'contracts' => $this->service->contracts($today),
             'payments' => $this->service->payments($year),
             'summary' => $this->service->summary($year),
-            'kinds' => SportWorkRules::kinds(),
-            'roles' => SportWorkRules::roles(),
+            'kinds' => $this->service->activeKinds(),
+            'roles' => $this->service->activeRoles(),
             'today' => $today,
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
@@ -121,14 +120,14 @@ final readonly class WorkController
     public function declareOther(Request $request): RedirectResponse
     {
         $year = $request->integer('year');
-        $d = Input::of($request->validate(['person_id' => ['required', 'uuid'], 'year' => ['required', 'integer', 'between:2000,2100'], 'amount' => ['required', 'string', 'max:20']]));
+        $d = Input::of($request->validate(['person_id' => ['required', 'uuid'], 'year' => ['required', 'integer', 'between:2000,2100'], 'amount' => ['required', 'string', 'max:20'], 'signed_on' => ['required', 'date_format:Y-m-d']]));
 
         return self::attempt(function () use ($d, $year): RedirectResponse {
             $cents = Money::parse(Input::string($d, 'amount'));
             if ($cents === null) {
                 throw new InvalidArgumentException('L\'importo non è valido.');
             }
-            $this->service->declareOther(Input::string($d, 'person_id'), $year, $cents, AffiliationService::today());
+            $this->service->declareOther(Input::string($d, 'person_id'), $year, $cents, AffiliationService::today(), Input::string($d, 'signed_on'));
 
             return back()->with('status', 'Dichiarazione registrata.');
         });

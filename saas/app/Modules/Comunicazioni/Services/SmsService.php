@@ -182,6 +182,17 @@ final class SmsService
         if ($error !== null) {
             throw new BroadcastError($error);
         }
+        // Gli SMS costano a ogni messaggio: come per le email, un tetto al giorno e niente doppio invio (doppio clic, pagina ricaricata).
+        if (Broadcast::query()->where('channel', 'sms')->where('created_at', '>=', now()->subDay())->count() >= BroadcastService::MAX_PER_DAY) {
+            throw new BroadcastError('Sono già state inviate '.BroadcastService::MAX_PER_DAY.' comunicazioni SMS nelle ultime 24 ore: riprova più tardi.');
+        }
+        $ref = $ref !== '' ? $ref : null;
+        $date = $date !== '' ? $date : null;
+        $same = Broadcast::query()->where('channel', 'sms')->where('body', $body)->where('audience', $audience)->where('audience_ref', $ref)->where('audience_date', $date)
+            ->where('created_at', '>=', now()->subMinutes(BroadcastService::DUPLICATE_MINUTES))->exists();
+        if ($same) {
+            throw new BroadcastError('Hai appena inviato questo stesso SMS a questo gruppo: controlla l\'elenco delle comunicazioni.');
+        }
         $r = $this->recipients($audience, $ref, $date);
         if ($r['people'] === []) {
             throw new BroadcastError('Nessun destinatario con il consenso agli SMS e un cellulare valido in questo gruppo.');
@@ -191,7 +202,7 @@ final class SmsService
         $broadcast = $this->connection()->transaction(function () use ($body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
             $b = Broadcast::create([
                 'channel' => 'sms', 'subject' => 'SMS', 'body' => $body, 'audience' => $audience,
-                'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'audience_ref' => $ref, 'audience_date' => $date,
                 'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_consent'] + $r['no_phone'], 'created_by' => $actorId,
             ]);
             foreach (array_chunk($r['people'], 500) as $chunk) {

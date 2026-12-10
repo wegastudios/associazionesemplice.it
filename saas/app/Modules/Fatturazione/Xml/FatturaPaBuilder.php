@@ -7,6 +7,7 @@ namespace App\Modules\Fatturazione\Xml;
 use App\Modules\Fatturazione\Data\Invoice;
 use App\Modules\Fatturazione\Data\Party;
 use App\Modules\Fatturazione\Rules\Amounts;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Rules\Italian;
 use DOMDocument;
@@ -24,7 +25,7 @@ final class FatturaPaBuilder
     public const NS = 'http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2';
 
     /** @param  string  $progressive  progressivo di invio: 1-5 caratteri alfanumerici (compare anche nel nome del file) */
-    public static function build(Invoice $inv, string $progressive): string
+    public static function build(Invoice $inv, string $progressive, ?InvoiceLimits $limits = null): string
     {
         if (preg_match('/^[A-Za-z0-9]{1,5}$/', $progressive) !== 1) {
             throw new InvalidArgumentException('Progressivo di invio non valido.');
@@ -73,7 +74,7 @@ final class FatturaPaBuilder
         self::address($doc, $buyer, 'Sede', $inv->buyer);
 
         $body = self::child($doc, $root, 'FatturaElettronicaBody');
-        self::general($doc, $body, $inv);
+        self::general($doc, $body, $inv, $limits);
         self::goods($doc, $body, $inv);
         self::payment($doc, $body, $inv);
 
@@ -93,7 +94,7 @@ final class FatturaPaBuilder
         return 'IT'.$code.'_'.$progressive.'.xml';
     }
 
-    private static function general(DOMDocument $doc, DOMElement $body, Invoice $inv): void
+    private static function general(DOMDocument $doc, DOMElement $body, Invoice $inv, ?InvoiceLimits $limits): void
     {
         $general = self::child($doc, $body, 'DatiGenerali');
         $d = self::child($doc, $general, 'DatiGeneraliDocumento');
@@ -104,7 +105,7 @@ final class FatturaPaBuilder
         if ($inv->stampDuty) {
             $stamp = self::child($doc, $d, 'DatiBollo');
             self::text($doc, $stamp, 'BolloVirtuale', 'SI');
-            self::text($doc, $stamp, 'ImportoBollo', Amounts::format(InvoiceTotals::STAMP_CENTS));
+            self::text($doc, $stamp, 'ImportoBollo', Amounts::format($limits->stampAmount ?? InvoiceTotals::STAMP_CENTS));
         }
         self::text($doc, $d, 'ImportoTotaleDocumento', Amounts::format(InvoiceTotals::total($inv)));
         foreach ($inv->notes as $note) {

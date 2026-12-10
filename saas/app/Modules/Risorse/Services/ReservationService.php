@@ -14,6 +14,8 @@ use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Contracts\Credits;
@@ -297,11 +299,14 @@ final readonly class ReservationService
             if (! $anyway && $cents > $left) {
                 throw new ResourceError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
             }
-            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, null, $vatRate)], $method, $r->person_id, $r->person_id !== null));
+            // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato, se viene dopo il mese del pagamento.
+            $month = date('Y-m', (int) strtotime($r->starts_at));
+            $month = $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
+            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $month, $vatRate)], $method, $r->person_id, $r->person_id !== null));
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);
             }
-            $this->shareToFund($res, $out['transactions'], $cents, $date);
+            $this->shareToFund($res, $out['transactions'], $cents, $date, date('Y-m', (int) strtotime($r->starts_at)));
             $this->audit->record('reservation.paid', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'cents' => $cents]);
 
             return $out['receipt'];
@@ -311,18 +316,19 @@ final readonly class ReservationService
     /**
      * La parte dell'incasso che va nel fondo della risorsa (passo E7, dal plugin), nella stessa operazione: sparisce se
      * l'incasso si storna. Con i fondi spenti, senza fondo o con il fondo già chiuso non si accantona nulla, come nel
-     * plugin; i pagamenti in moneta non accantonano (decisione 10 del passo E).
+     * plugin; i pagamenti in moneta non accantonano (decisione 10 del passo E). Con la regola dei fondi l'accantonamento
+     * va nel mese prenotato ($month), se viene dopo quello dell'incasso.
      *
      * @param  list<string>  $txIds
      */
-    private function shareToFund(Resource $res, array $txIds, int $cents, string $date): void
+    private function shareToFund(Resource $res, array $txIds, int $cents, string $date, string $month): void
     {
         if (! $this->funds->enabled() || $res->fund_id === null || $txIds === [] || ! $this->funds->isOpen($res->fund_id)) {
             return;
         }
         $share = FundShare::cents($res->fund_mode, $res->fund_value, $cents);
         if ($share > 0) {
-            $this->funds->shareToFund($res->fund_id, $share, $date, $txIds[0], 'Accantonamento di «'.$res->name.'»');
+            $this->funds->shareToFund($res->fund_id, $share, $this->funds->shareDate($date, $month), $txIds[0], 'Accantonamento di «'.$res->name.'»');
         }
     }
 

@@ -11,8 +11,8 @@ const addContract = () => contract.post('/gestionale/sport/lavoro/rapporti', { p
 const pay = useForm({ contract_id: '', paid_on: '', amount: '', notes: '' });
 const addPayment = () => pay.post('/gestionale/sport/lavoro/compensi', { preserveScroll: true, onSuccess: () => pay.reset('amount', 'notes') });
 
-const other = useForm({ person_id: '', year: props.year, amount: '' });
-const declare = () => other.post('/gestionale/sport/lavoro/altri-compensi', { preserveScroll: true, onSuccess: () => other.reset('amount') });
+const other = useForm({ person_id: '', year: props.year, amount: '', signed_on: '' });
+const declare = () => other.post('/gestionale/sport/lavoro/altri-compensi', { preserveScroll: true, onSuccess: () => other.reset('amount', 'signed_on') });
 
 const post = (url, data = {}) => router.post(url, data, { preserveScroll: true });
 const removeContract = (c) => window.confirm(`Togliere il rapporto di ${c.person}?`) && post(`/gestionale/sport/lavoro/rapporti/${c.id}/togli`);
@@ -54,7 +54,7 @@ const commTone = { done: 'text-ok', pending: 'text-warn-ink', overdue: 'text-dan
                     <tr v-if="!summary.length"><td colspan="9" class="px-4 py-6 text-center text-muted">Nessun compenso in questo anno.</td></tr>
                     <tr v-for="r in summary" :key="r.person_id" class="border-t border-line">
                         <td class="px-4 py-3 font-semibold">{{ r.name }}</td>
-                        <td class="px-4 py-3 tabular-nums">{{ money(r.other_cents) }}</td>
+                        <td class="px-4 py-3 tabular-nums">{{ money(r.other_cents) }}<span v-if="r.signed_on" class="block text-xs text-muted">firmata il {{ r.signed_on }}</span></td>
                         <td class="px-4 py-3 tabular-nums">{{ money(r.gross_cents) }}</td>
                         <td class="px-4 py-3 tabular-nums">{{ money(r.cumulative_cents) }}</td>
                         <td class="px-4 py-3 tabular-nums">{{ money(r.taxable_cents) }}</td>
@@ -69,7 +69,7 @@ const commTone = { done: 'text-ok', pending: 'text-warn-ink', overdue: 'text-dan
 
         <form v-if="canEdit" class="card mb-8 grid gap-3 p-4 sm:grid-cols-3" @submit.prevent="declare">
             <h2 class="text-base font-bold sm:col-span-3">Compensi sportivi percepiti altrove</h2>
-            <p class="text-sm text-muted sm:col-span-3">Quanto la persona dichiara di aver già percepito nell'anno da altri soggetti sportivi: serve per calcolare le soglie.</p>
+            <p class="text-sm text-muted sm:col-span-3">Quanto la persona dichiara, con autodichiarazione firmata, di aver già percepito nell'anno da altri soggetti sportivi: serve per calcolare le soglie. Si conservano importo, data della firma e data di registrazione. La verifica degli obblighi spetta all'associazione e al suo consulente.</p>
             <div class="sm:col-span-3">
                 <label for="oth-person" class="mb-1 block text-sm font-semibold">Persona</label>
                 <PersonPicker id="oth-person" v-model="other.person_id" />
@@ -81,6 +81,10 @@ const commTone = { done: 'text-ok', pending: 'text-warn-ink', overdue: 'text-dan
             <div>
                 <label for="oth-amount" class="mb-1 block text-sm font-semibold">Importo in euro</label>
                 <input id="oth-amount" v-model="other.amount" inputmode="decimal" class="field w-full" required />
+            </div>
+            <div>
+                <label for="oth-signed" class="mb-1 block text-sm font-semibold">Data della firma</label>
+                <input id="oth-signed" v-model="other.signed_on" type="date" class="field w-full" :max="today" required />
             </div>
             <p v-if="other.errors.form" class="text-sm text-danger sm:col-span-3" role="alert">{{ other.errors.form }}</p>
             <div class="sm:col-span-3"><button type="submit" class="btn btn-primary" :disabled="other.processing || !other.person_id">Registra</button></div>

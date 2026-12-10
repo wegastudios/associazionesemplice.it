@@ -69,20 +69,48 @@ ricevute e i file che non si leggono si registrano a mano. Per i tipi di documen
 debito, parcella e acconto la pagina avvisa (mai blocca). Da far controllare ai consulenti: testo sul Cassetto
 fiscale, trattamento dei tipi di documento particolari.
 
-## Conservazione
+## Conservazione e Archivio documenti
 
-Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno
-nell'esportazione completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`,
-`elenco-emesse.csv`, `elenco-ricevute.csv`, `ricevute-sdi.csv`, più `indice-conservazione.csv` con l impronta SHA-256 di ogni XML, quella registrata e il controllo), anche con la funzione spenta se ci sono dati, e nelle
-copie di sicurezza di tutto il database. La cancellazione a 12 mesi dal ritiro dell'add-on (`AddOnData`) **non è
-registrata** per questo modulo: fatture emesse e ricevute sono documenti da conservare (10 anni, da far confermare ai
-consulenti); proposta all'Audit: cancellare solo le bozze.
+Gli XML (emessi e ricevuti, così come sono) e le ricevute dello SDI restano nel database dell'associazione e vanno nell'esportazione
+completa (`Export\EInvoiceDataExport`, cartella `fatture-elettroniche/`: `emesse/`, `ricevute/`, `elenco-emesse.csv`,
+`elenco-ricevute.csv`, `ricevute-sdi.csv`, `indice-impronte.csv` con l'impronta SHA-256 di ogni XML, quella registrata e il
+controllo). **L'esportazione non dipende da nessun add-on** (Luca, 3/12/2026): c'è sempre, anche con la fattura elettronica spenta.
 
-## Registro delle impronte (Archivio di legge, strada A)
+Add-on **Archivio documenti** (`einvoice_archive`, nascosto, spento, prezzo da decidere; strada A): la conservazione di legge dell’associazione la fa il
+servizio gratuito dell'Agenzia delle Entrate, a cui aderisce l'associazione; noi teniamo il registro delle impronte, il pacchetto con
+l'indice e la pagina in sola lettura `/gestionale/fatture-archivio` (emesse e ricevute con scarico degli XML, anche con la Fattura spenta).
 
-`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione a norma resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
+**Dati a pacchetto tolto** (`Services\EInvoiceAddOnData`, decisione di Luca 4/12/2026: gli adempimenti legali sono dell'associazione):
+oggi, nel codice, dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, emesse, ricevute e ricevute SDI (con l'Archivio rinnovato
+restano le fatture). **Regola più larga di Luca, 9/12/2026** (vale per tutti i documenti del gestionale, non solo le fatture): senza
+l'Archivio attivo e pagato i documenti si scaricano per 12 mesi dalla chiusura dell'anno fiscale a cui appartengono, poi si cancellano;
+alla disdetta dell'Archivio, per i documenti senza data di chiusura, i 12 mesi partono dall'emissione/caricamento, quindi i più vecchi di
+12 mesi si cancellano al primo controllo programmato (non 12 mesi dopo la disdetta), e va spiegato molto chiaramente. L'orologio per
+documento (anno fiscale chiuso o emissione) lo adegua il piano generale del Gestionale, che per ora tiene spento `SAAS_ADDON_PURGE`: qui
+è scritta la regola, non ancora applicata dal motore (oggi per pacchetto e dal ritiro). Una fattura richiamata da una nota
+di credito che resta non si cancella. La conservazione degli obblighi di legge è dell'associazione: lo diciamo chiaro. Nessun pulsante
+di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
+parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
+
+## Registro delle impronte (Archivio documenti, strada A)
+
+`app.einvoice_digests` (solo in aggiunta, trigger che rifiuta update e delete): SHA-256 di XML emessi, XML ricevuti e ricevute SDI. `saas:einvoice:digest` ogni notte alle 02:17 registra le mancanti e segnala i file cambiati. La conservazione di legge dell’associazione resta al servizio gratuito dell Agenzia delle Entrate (adesione dell ente); l esportazione completa non dipende da nessun add-on (decisione di Luca, 3/12/2026).
 
 ## Da fare ancora
 
-PDF di cortesia, contratto v3 con il portale (e il codice destinatario della
-piattaforma per le passive).
+Contratto v3 con il portale (e il codice destinatario della piattaforma per le
+passive).
+
+Fatto: il PDF di cortesia (dal dettaglio della fattura emessa; il documento
+valido ai fini fiscali resta l'XML). Il regime fiscale è scelto dall'ente: l'ultimo
+usato su una fattura (`fatturazione.regime`) è quello di partenza della successiva,
+sempre modificabile sulla singola fattura.
+
+## Fine conservazione dei file XML (9/12/2026)
+
+`Retention\EInvoiceFilesRetention` implementa `Core\Contracts\DocumentRetention` (tag `DocumentRetention::TAG`) per i file XML delle
+fatture emesse e ricevute: `documents()` li elenca (id «emessa:UUID» o «ricevuta:UUID», data = emissione o ricezione, byte), `forget()`
+toglie solo il contenuto (`xml` = NULL) e scrive `file_expired_at` come traccia. Restano la riga con i dati, le ricevute SDI, le
+impronte e la prima nota; pagine, esportazione e registro delle impronte saltano i file tolti. Le regole (10 anni con l'Archivio
+documenti; senza, 12 mesi dopo la chiusura dell'anno fiscale; avvisi a 60, 30 e 7 giorni) le applica il motore del Portale, non questo modulo.
+Tutto spento con `SAAS_ADDON_PURGE` finché non c'è la prova a vuoto.

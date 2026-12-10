@@ -27,6 +27,7 @@ use App\Modules\Core\Contracts\DatabaseNames;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Features;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\JobQueues;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
@@ -46,7 +47,9 @@ use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
 use App\Modules\Core\Org\DatabaseOrgDirectory;
 use App\Modules\Core\Org\DatabaseOrgPurger;
+use App\Modules\Core\Org\DefaultFiscalRules;
 use App\Modules\Core\Org\OrgFeatures;
+use App\Modules\Core\Org\OrgFiscalRules;
 use App\Modules\Core\Platform\PlatformConfig;
 use App\Modules\Core\Platform\PlatformSettings;
 use Illuminate\Console\Events\CommandStarting;
@@ -84,6 +87,11 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(OrgDirectory::class, DatabaseOrgDirectory::class);
         $this->app->singleton(OrgPurger::class, DatabaseOrgPurger::class);
         $this->app->singleton(PlatformSettingsStore::class, PlatformSettings::class);
+        // Regole fiscali (principio del titolare 9/12/2026): i valori di legge dei moduli (raccolti una volta) e le scelte
+        // dell'ente con «valido dal», lette una volta per associazione e svuotate come gli interruttori (boot).
+        $this->app->singleton(DefaultFiscalRules::class);
+        $this->app->singleton(OrgFiscalRules::class);
+        $this->app->alias(OrgFiscalRules::class, FiscalRules::class);
         // Comandi e code (cron, lavoratore delle code) hanno per tutto il processo i tempi massimi delle operazioni lunghe.
         $this->app->singleton(OrgContext::class, fn (): DatabaseOrgContext => new DatabaseOrgContext(
             $this->app->make(DatabaseManager::class), $this->app->make(DatabaseRegistry::class),
@@ -102,6 +110,10 @@ final class CoreServiceProvider extends ServiceProvider
     {
         $flush = function (): void {
             $this->app->make(OrgFeatures::class)->flush();
+            // Solo se già creato: crearlo qui chiederebbe il registro delle azioni (e le sue chiavi) a ogni comando.
+            if ($this->app->resolved(OrgFiscalRules::class)) {
+                $this->app->make(OrgFiscalRules::class)->flush();
+            }
         };
         Event::listen(RequestHandled::class, $flush);
         Event::listen(JobProcessing::class, $flush);

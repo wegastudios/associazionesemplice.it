@@ -147,6 +147,7 @@ jobs:
           JSON
           npx --yes @wordpress/env start
           npx --yes @wordpress/env run cli wp eval-file wp-content/plugins/associazionesemplice/tests/smoke.php
+          if [ -f free/associazionesemplice/tests/wizard-inline.js ]; then node --check free/associazionesemplice/tests/wizard-inline.js && echo "Script della procedura guidata: sintassi corretta"; else echo "::warning::script della procedura guidata non scritto dalla prova"; fi
       - name: Fixed cost per request (PHP files of the plugin read, classes loaded)
         working-directory: wordpress/dist
         run: |

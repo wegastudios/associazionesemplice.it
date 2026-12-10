@@ -2,9 +2,9 @@
 Contributors: wegastudios
 Tags: associazione, soci, terzo settore, eventi, nonprofit
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.36
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,6 +17,10 @@ Libro soci, tessere, eventi, corsi e prima nota per le piccole associazioni ital
 Le funzioni facoltative restano spente all'inizio: una **procedura guidata** fa poche domande e accende solo ciò che serve. Niente configurazioni complicate, niente da imparare prima di cominciare.
 
 👉 **[Prova subito la demo](https://associazionesemplice.it/prova)**: un sito WordPress vero, con dati inventati, dove puoi cliccare e inserire senza rompere niente.
+
+Un giro di un minuto e mezzo (in italiano, come il plugin):
+
+https://www.youtube.com/watch?v=P8yHwfwaIGo
 
 = Cosa puoi fare, gratis =
 
@@ -123,6 +127,13 @@ Sul [sito di supporto](https://supporto.associazionesemplice.it) trovi guide e p
 4. Corsi ed eventi: iscrizioni, posti e conti di ogni attività.
 5. La prima nota, con entrate e uscite in una cassa unica.
 6. Le pagine pubbliche degli eventi e dei corsi, sul tuo sito.
+
+== Changelog ==
+
+= 1.4.0 =
+* Prima versione.
+
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 == Credits ==
 

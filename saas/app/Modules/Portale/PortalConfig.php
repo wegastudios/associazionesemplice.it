@@ -96,9 +96,9 @@ final readonly class PortalConfig
 
     public function retentionDays(): int
     {
-        $days = $this->config->get('saas.portal.retention_days', 180);
+        $days = $this->config->get('saas.portal.retention_days', 366);
 
-        return is_int($days) && $days > 0 ? $days : 180;
+        return is_int($days) && $days > 0 ? $days : 366;
     }
 
     public function trialPurgeDays(): int

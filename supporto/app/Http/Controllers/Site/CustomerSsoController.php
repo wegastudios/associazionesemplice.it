@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\AuditLogger;
 use App\Services\Staff\StaffJwt;
+use App\Support\Analytics;
 use App\Support\ProductPlans;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,8 @@ class CustomerSsoController extends Controller
 
         // Primo accesso con l'id stabile: i ticket già aperti con la stessa email ricevono il customer_id
         SupportTicket::query()->where('customer_email', $email)->whereNull('customer_id')->update(['customer_id' => $customerId]);
+
+        Analytics::flash($request, 'login', ['method' => 'wega']);
 
         return redirect()->route('ticket.mine');
     }

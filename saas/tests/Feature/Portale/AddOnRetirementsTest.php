@@ -118,7 +118,7 @@ it('per la Fattura elettronica l\'avviso chiede di scaricare l\'esportazione com
         ->and($text)->toContain('Polisportiva Alfa non ha più l\'add-on Fattura elettronica.')
         ->and($text)->toContain('a carico dell\'associazione')
         ->and($text)->toContain('Gestionale → Esportazione completa')
-        ->and($text)->toContain('Archivio di legge');
+        ->and($text)->toContain('Archivio documenti');
 
     $other = (new AddOnDataNotice('', 'Polisportiva Alfa', 'site', '04/12/2027'))->toMail(new stdClass);
     expect($other->subject)->toBe('Associazione Semplice · I dati di «Sito» si cancellano il 04/12/2027')

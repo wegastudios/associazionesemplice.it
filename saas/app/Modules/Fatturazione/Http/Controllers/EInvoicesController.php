@@ -7,6 +7,8 @@ namespace App\Modules\Fatturazione\Http\Controllers;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Fatturazione\Contracts\SdiBridgeError;
 use App\Modules\Fatturazione\Data\Invoice;
@@ -17,11 +19,13 @@ use App\Modules\Fatturazione\Data\Payment;
 use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Models\EInvoiceEvent;
 use App\Modules\Fatturazione\Rules\Amounts;
+use App\Modules\Fatturazione\Rules\InvoiceLimits;
 use App\Modules\Fatturazione\Rules\InvoiceRules;
 use App\Modules\Fatturazione\Rules\InvoiceTotals;
 use App\Modules\Fatturazione\Services\EInvoiceService;
 use App\Modules\Fatturazione\Services\InvoiceInvalid;
 use App\Modules\Fatturazione\Services\InvoiceLedger;
+use App\Modules\Fatturazione\Services\InvoicePdf;
 use App\Modules\Fatturazione\Services\QuotaExceeded;
 use App\Modules\Fatturazione\Services\QuotaService;
 use App\Modules\Fatturazione\Services\SellerProfile;
@@ -38,6 +42,7 @@ final readonly class EInvoicesController
     public function __construct(
         private EInvoiceService $service,
         private QuotaService $quota,
+        private AddOns $addOns,
         private SellerProfile $seller,
         private Ledger $ledger,
         private InvoiceLedger $invoiceLedger,
@@ -51,6 +56,8 @@ final readonly class EInvoicesController
             'invoices' => EInvoice::query()->orderByDesc('created_at')->limit(200)->get()->map(fn (EInvoice $i): array => $this->row($i))->values()->all(),
             'quota' => $this->quota->snapshot($year),
             'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'hasArchive' => $this->addOns->enabled(Feature::EInvoiceArchive),
+            'simulated' => config('saas.einvoice_bridge', 'fake') !== 'portal',
         ]);
     }
 
@@ -61,7 +68,8 @@ final readonly class EInvoicesController
         return Inertia::render('Fatturazione/Nuova', [
             'today' => now('Europe/Rome')->toDateString(),
             'regimes' => InvoiceRules::REGIMES,
-            'natures' => InvoiceRules::NATURES,
+            'defaultRegime' => $this->seller->regime(now('Europe/Rome')->toDateString()),
+            'natures' => InvoiceLimits::forDate(now('Europe/Rome')->toDateString())->natures,
             'paymentModes' => ['MP05' => 'Bonifico', 'MP08' => 'Carta di pagamento', 'MP01' => 'Contanti', 'MP02' => 'Assegno', 'MP12' => 'RIBA', 'MP19' => 'Addebito diretto SEPA'],
             'issued' => $related->map(fn (EInvoice $i): array => ['id' => $i->id, 'label' => ($i->number ?? '').' · '.$i->issue_date])->values()->all(),
             'seller' => ['name' => $this->seller->party()->name, 'vat' => $this->seller->party()->vatId],
@@ -155,7 +163,7 @@ final readonly class EInvoicesController
         // Il bollo da 2 € scatta da solo quando le righe senza IVA superano 77,47 €.
         $invoice = new Invoice(
             $draft->type, $draft->number, $draft->date, $draft->seller, $draft->sellerRegime, $draft->buyer, $draft->recipientCode,
-            $draft->recipientPec, $draft->lines, InvoiceTotals::stampRequired($draft), $draft->payment, $draft->notes, $draft->relatedNumber, $draft->relatedDate,
+            $draft->recipientPec, $draft->lines, InvoiceTotals::stampRequired($draft, InvoiceLimits::forDate($draft->date)), $draft->payment, $draft->notes, $draft->relatedNumber, $draft->relatedDate,
         );
 
         $userId = $request->user()?->getAuthIdentifier();
@@ -168,7 +176,8 @@ final readonly class EInvoicesController
     {
         $row = EInvoice::query()->findOrFail($invoice);
         // La bozza non ha ancora il numero: si controlla con uno provvisorio, il vero si assegna all'emissione.
-        $problems = $row->status === 'draft' ? InvoiceRules::validate(InvoiceCodec::fromArray(array_merge($row->invoice, ['number' => '0/'.$row->year]))) : [];
+        $shown = InvoiceCodec::fromArray(array_merge($row->invoice, ['number' => '0/'.$row->year]));
+        $problems = $row->status === 'draft' ? InvoiceRules::validate($shown, InvoiceLimits::forDate($shown->date)) : [];
 
         return Inertia::render('Fatturazione/Dettaglio', [
             'invoice' => $this->row($row) + [
@@ -178,6 +187,7 @@ final readonly class EInvoicesController
                 'file_name' => $row->file_name,
             ],
             'problems' => $problems,
+            'simulated' => config('saas.einvoice_bridge', 'fake') !== 'portal',
             'events' => EInvoiceEvent::query()->where('einvoice_id', $row->id)->orderBy('created_at')->get()
                 ->map(fn (EInvoiceEvent $e): array => ['kind' => $e->kind, 'detail' => $e->detail, 'at' => $e->created_at->toIso8601String()])->values()->all(),
             'quota' => $this->quota->snapshot((int) now('Europe/Rome')->format('Y')),
@@ -264,6 +274,19 @@ final readonly class EInvoicesController
         }
 
         return back()->with('status', 'Stato aggiornato.');
+    }
+
+    /** Copia di cortesia in PDF di una fattura emessa: non è il documento fiscale (vale l'XML). */
+    public function pdf(string $invoice): HttpResponse
+    {
+        $row = EInvoice::query()->whereNotNull('seq')->findOrFail($invoice);
+
+        $pdfInvoice = InvoiceCodec::fromArray($row->invoice);
+
+        return response((new InvoicePdf)->render($pdfInvoice, InvoiceLimits::forDate($pdfInvoice->date)), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row->number ?? 'fattura')).'-copia-di-cortesia.pdf"',
+        ]);
     }
 
     public function xml(string $invoice): HttpResponse
