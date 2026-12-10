@@ -126,9 +126,9 @@ final readonly class InboxController
 
     public function xml(string $item): HttpResponse
     {
-        $row = EInvoiceInbox::query()->findOrFail($item);
+        $row = EInvoiceInbox::query()->whereNotNull('xml')->findOrFail($item);
 
-        return response($row->xml, 200, [
+        return response((string) $row->xml, 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', $row->file_name).'"',
         ]);
@@ -158,14 +158,14 @@ final readonly class InboxController
         return null;
     }
 
-    /** @return array{id: string, number: ?string, issue_date: ?string, doc_type: ?string, supplier: ?string, supplier_vat: ?string, total: ?string, status: string, received_at: ?string} */
+    /** @return array{id: string, number: ?string, issue_date: ?string, doc_type: ?string, supplier: ?string, supplier_vat: ?string, total: ?string, status: string, received_at: ?string, has_xml: bool} */
     private function row(EInvoiceInbox $i): array
     {
         return [
             'id' => $i->id, 'number' => $i->number, 'issue_date' => $i->issue_date, 'doc_type' => $i->doc_type,
             'supplier' => $i->supplier_name, 'supplier_vat' => $i->supplier_vat,
             'total' => $i->total_cents === null ? null : Amounts::format($i->total_cents),
-            'status' => $i->status, 'received_at' => $i->received_at?->toIso8601String(),
+            'status' => $i->status, 'received_at' => $i->received_at?->toIso8601String(), 'has_xml' => $i->xml !== null,
         ];
     }
 }

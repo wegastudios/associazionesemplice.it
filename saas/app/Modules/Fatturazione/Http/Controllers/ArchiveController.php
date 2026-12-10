@@ -28,7 +28,7 @@ final readonly class ArchiveController
             'received' => EInvoiceInbox::query()->orderByDesc('created_at')->limit(500)->get()
                 ->map(static fn (EInvoiceInbox $i): array => [
                     'id' => $i->id, 'number' => $i->number, 'issue_date' => $i->issue_date, 'supplier' => $i->supplier_name,
-                    'total' => $i->total_cents === null ? null : Amounts::format($i->total_cents),
+                    'total' => $i->total_cents === null ? null : Amounts::format($i->total_cents), 'has_xml' => $i->xml !== null,
                 ])->values()->all(),
         ]);
     }
@@ -42,9 +42,9 @@ final readonly class ArchiveController
 
     public function receivedXml(string $item): HttpResponse
     {
-        $row = EInvoiceInbox::query()->findOrFail($item);
+        $row = EInvoiceInbox::query()->whereNotNull('xml')->findOrFail($item);
 
-        return $this->download($row->xml, $row->file_name);
+        return $this->download((string) $row->xml, $row->file_name);
     }
 
     private function download(string $xml, string $fileName): HttpResponse

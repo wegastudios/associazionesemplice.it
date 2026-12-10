@@ -62,6 +62,9 @@ final readonly class EInvoiceDataExport implements DataExport
                 (string) $r->number, (string) $r->doc_type, (string) $r->issue_date, (string) $r->supplier_name, (string) $r->supplier_vat,
                 $r->total_cents === null ? '' : Amounts::format($r->total_cents), $r->status, $r->file_name,
             ];
+            if ($r->xml === null) {
+                continue; // file tolto a fine conservazione: resta la riga nell'elenco
+            }
             $path = 'fatture-elettroniche/ricevute/'.$this->unique($names, 'ricevute', $r->file_name);
             $files[$path] = $r->xml;
             $index[] = $this->indexRow($path, 'Fattura ricevuta', $r->xml, $registered['received:'.$r->id] ?? null);
