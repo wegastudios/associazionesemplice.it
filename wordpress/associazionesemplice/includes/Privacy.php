@@ -200,8 +200,21 @@ final class Privacy {
 
 	/** Condizione SQL «la persona ha una tessera che tocca un anno fiscale non chiuso» ($col: colonna con l'id della persona, scritta nel codice). */
 	private static function open_member_sql( string $col ): string {
-		// gli anni prima del primo anno fiscale del programma contano come chiusi (decisione del titolare del 10/12/2026)
-		return 'EXISTS (SELECT 1 FROM ' . Db::t( 'memberships' ) . ' om WHERE om.person_id = ' . $col . ' AND om.deleted_at IS NULL AND ' . Db::db()->prepare( 'om.valid_to >= %s', FiscalYears::first_start() ) . ' AND NOT (' . YearLock::in_closed_sql( 'om.valid_from' ) . ' AND ' . YearLock::in_closed_sql( 'om.valid_to' ) . '))';
+		// gli anni prima del primo anno fiscale del programma contano come chiusi (decisione del titolare del 10/12/2026); una sola lettura degli anni
+		$db    = Db::db();
+		$rows  = FiscalYears::all();
+		$first = $rows ? FiscalYears::range( (int) min( array_column( $rows, 'year' ) ) )[0] : FiscalYears::range( FiscalYears::year_of( Db::today() ) )[0];
+		$in    = function ( string $c ) use ( $rows, $db ): string {
+			$parts = array();
+			foreach ( $rows as $r ) {
+				if ( 'closed' === $r['status'] ) {
+					$span    = FiscalYears::range( (int) $r['year'] );
+					$parts[] = $db->prepare( $c . ' BETWEEN %s AND %s', $span[0], $span[1] ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di colonna scritto nel codice
+				}
+			}
+			return $parts ? '(' . implode( ' OR ', $parts ) . ')' : '0 = 1';
+		};
+		return 'EXISTS (SELECT 1 FROM ' . Db::t( 'memberships' ) . ' om WHERE om.person_id = ' . $col . ' AND om.deleted_at IS NULL AND ' . $db->prepare( 'om.valid_to >= %s', $first ) . ' AND NOT (' . $in( 'om.valid_from' ) . ' AND ' . $in( 'om.valid_to' ) . '))';
 	}
 
 	/** È socio (ha una tessera) in un anno fiscale non ancora chiuso? Allora non è ancora un ex socio e non si anonimizza. */
@@ -265,10 +278,11 @@ final class Privacy {
 	 * Toglie i dati personali: nome, contatti, codice fiscale, tessera, note; scollega (e, se è solo un socio, elimina) l'utente del sito.
 	 * I movimenti restano (obbligo di conservazione): il nome nelle descrizioni viene sostituito.
 	 *
+	 * @param bool $open_checked il chiamante ha già controllato che non sia socio in un anno non chiuso (una lettura in meno a persona)
 	 * @throws \InvalidArgumentException
 	 */
-	public static function anonymize( int $person_id ): void {
-		$why = self::blocker( $person_id );
+	public static function anonymize( int $person_id, bool $open_checked = false ): void {
+		$why = self::blocker( $person_id, ! $open_checked );
 		if ( '' !== $why ) {
 			throw new \InvalidArgumentException( $why ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}

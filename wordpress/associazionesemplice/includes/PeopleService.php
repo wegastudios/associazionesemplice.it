@@ -1053,11 +1053,11 @@ class PeopleService {
 		if ( Plugin::activities()->has_future_for_others( $id ) ) {
 			throw new \InvalidArgumentException( 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.' );
 		}
-		if ( self::deactivates( $id ) ) {
+		if ( empty( $p['anonymized_at'] ) && Privacy::member_in_open_year( $id ) ) {
 			$this->deactivate( $p );
 			return;
 		}
-		Privacy::anonymize( $id ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
+		Privacy::anonymize( $id, true ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
 		$this->db()->update(
 			Db::t( 'people' ),
 			array( 'deleted_at' => Db::now(), 'card_number' => null, 'wp_user_id' => null ),
