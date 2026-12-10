@@ -450,3 +450,5 @@ Anti-spam senza CAPTCHA (`src/Contact.php`): campo trappola `sito` (finto «ok»
 ## Presentazione PDF (9/12/2026)
 
 PDF breve (10 pagine, fatto con Canva e rifinito da Luca) con plugin, gestionale online (presto disponibile, richiedibile per prova), aree e confronto versioni. Sta in `~/public_html/pres.pdf` sul server, **fuori dal repository**, non linkato da nessuna pagina, fuori da sitemap e `llms.txt`, con `X-Robots-Tag: noindex, nofollow, noarchive` (`portale/public/.htaccess`). Il deploy non lo tocca. Per aggiornarlo: ricaricare il PDF nuovo **con lo stesso nome**, così il link già inviato resta valido. Nessun prezzo nel PDF.
+
+**Consumi: cancellazione (10/12/2026).** `Usage::purgeEnded`, lanciato ogni giorno da `bin/cron.php`, cancella l'ultimo dato dei consumi (`saas_usage`) 12 mesi dopo la fine del servizio: l'ultimo messaggio al gestionale dice `cancelled` o `suspended` e la fine è il suo `until` (o il giorno in cui è stato messo in coda). Abbonamenti attivi, in prova o riattivati non si toccano. Decisione di Luca.

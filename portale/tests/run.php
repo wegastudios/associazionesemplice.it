@@ -2390,6 +2390,23 @@ list( $uc, $uo ) = Portale\Usage::accept( $cdb, $ubody( $usign() ), 1000000 );
 $urow = $cdb->one( 'SELECT * FROM saas_usage WHERE ref = ?', array( $uref ) );
 check( 'consumi: token firmato accettato, salvati i numeri dell\'abbonamento noto e saltato lo sconosciuto', 200 === $uc && 1 === $uo['saved'] && 1 === $uo['unknown'] && 42 === (int) $urow['members'] && 3 === (int) $urow['operators'] && '2026-11-24' === $urow['day'] );
 check( 'consumi: la risposta dice solo i ref non riconosciuti e tiene i campi di prima (compatibile con il gestionale)', array( 'ok', 'saved', 'unknown', 'unknown_refs' ) === array_keys( $uo ) && array( 'sconosciuto' ) === $uo['unknown_refs'] && true === $uo['ok'] );
+$uout = function ( string $org, string $status, ?string $until, string $created, int $rev = 1 ) use ( $cdb ) {
+	$body = array( 'ref' => 'x', 'rev' => $rev, 'status' => $status ) + ( null !== $until ? array( 'until' => $until ) : array() );
+	$cdb->run( 'INSERT INTO saas_outbox (id, org_id, rev, body, attempts, next_at, created_at) VALUES (?,?,?,?,?,?,?)', array( bin2hex( random_bytes( 8 ) ), $org, $rev, json_encode( $body ), 0, $created, $created ) );
+};
+$uin = function ( string $ref, string $org ) use ( $cdb ) {
+	$cdb->run( 'INSERT INTO saas_usage (ref, org_id, members, operators, einvoices_year, day, updated_at) VALUES (?,?,?,?,?,?,?)', array( $ref, $org, 1, 1, 0, '2026-01-01', Db::now() ) );
+};
+$unow = strtotime( '2027-12-10 UTC' );
+$uin( 'u-att', 'o-att' ); $uout( 'o-att', 'active', '2026-01-01', '2026-01-01 10:00:00' );
+$uin( 'u-rec', 'o-rec' ); $uout( 'o-rec', 'cancelled', '2027-03-01', '2027-02-01 10:00:00' );
+$uin( 'u-old', 'o-old' ); $uout( 'o-old', 'cancelled', '2026-12-09', '2026-11-01 10:00:00' );
+$uin( 'u-lim', 'o-lim' ); $uout( 'o-lim', 'suspended', '2026-12-10', '2026-12-10 10:00:00' );
+$uin( 'u-nou', 'o-nou' ); $uout( 'o-nou', 'cancelled', null, '2026-12-01 10:00:00' );
+$uin( 'u-ria', 'o-ria' ); $uout( 'o-ria', 'cancelled', '2026-01-01', '2026-01-01 10:00:00', 1 ); $uout( 'o-ria', 'active', '2027-06-01', '2027-06-01 10:00:00', 2 );
+$udel = Portale\Usage::purgeEnded( $cdb, $unow );
+$ureft = array_column( $cdb->all( 'SELECT ref FROM saas_usage' ), 'ref' );
+check( 'consumi: cancellati solo dopo 12 mesi dalla fine del servizio (attivo, recente e riattivato restano)', 3 === $udel && in_array( 'u-att', $ureft, true ) && in_array( 'u-rec', $ureft, true ) && in_array( 'u-ria', $ureft, true ) && ! in_array( 'u-old', $ureft, true ) && ! in_array( 'u-lim', $ureft, true ) && ! in_array( 'u-nou', $ureft, true ) );
 $uMany = array();
 for ( $i = 0; $i < 60; $i++ ) {
 	$uMany[] = array( 'org_id' => 'o' . $i, 'ref' => 'ignoto-' . $i, 'members' => 1, 'operators' => 1, 'einvoices_year' => 0 );
