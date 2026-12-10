@@ -24,7 +24,8 @@ final readonly class DoubleEntrySnapshots
         if (! $this->ledger->enabled() || $event->year < $this->ledger->startYear()) {
             return;
         }
-        $payload = ['journal' => $this->ledger->journal($event->year), 'names' => $this->ledger->names(), 'statements' => $this->statements->freeze($event->year)];
+        $payload = ['journal' => $this->ledger->journal($event->year), 'names' => $this->ledger->names(), 'statements' => $this->statements->freeze($event->year),
+            'fund_account' => $this->ledger->fundAccount($this->ledger->fiscalYear($event->year))];
         $max = $this->table()->where('fiscal_year', $event->year)->max('version');
         $this->table()->insert([
             'org_id' => $this->context->require()->id,

@@ -36,6 +36,11 @@ final class ChartRules
 
     public const FUNDS = 'SP.FR.3';
 
+    /** Altri debiti e risconti passivi: gli altri conti possibili dei fondi per i rimborsi (D23, 10/12/2026). */
+    public const OTHER_DEBTS = 'SP.DB.12';
+
+    public const DEFERRED_INCOME = 'SP.E';
+
     /** Crediti verso associati: le quote dei soci ancora da incassare (F). */
     public const MEMBER_RECEIVABLE = 'SP.C.II.2';
 
