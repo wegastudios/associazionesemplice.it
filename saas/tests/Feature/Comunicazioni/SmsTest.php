@@ -173,17 +173,17 @@ it('ha un tetto mensile di pezzi (500 se il catalogo non dice altro): oltre si f
         expect(app(SmsService::class)->monthlyCap())->toBe(500);
     });
 
-    smsCatalog(['sms_monthly' => 4]);
+    smsCatalog(['sms_monthly' => 3]);
     $this->orgContext()->run($this->org->id, function (): void {
         smsPerson('Anna', '333 1234567');
         smsPerson('Bruno', '333 7654321');
         $s = app(SmsService::class);
-        expect($s->monthlyCap())->toBe(4);
+        expect($s->monthlyCap())->toBe(3);
 
-        $s->create('Ciao', 'all'); // 2 pezzi in coda su 4: 50%
-        expect($s->usage())->toMatchArray(['used' => 0, 'queued' => 2, 'cap' => 4, 'percent' => 50, 'warn' => false, 'full' => false]);
+        $s->create('Ciao', 'all'); // 2 pezzi in coda su 3: 66%
+        expect($s->usage())->toMatchArray(['used' => 0, 'queued' => 2, 'cap' => 3, 'percent' => 66, 'warn' => false, 'full' => false]);
 
-        expect(fn () => $s->create('Altro avviso', 'all'))->toThrow(BroadcastError::class, 'supera il tetto di 4 pezzi')
+        expect(fn () => $s->create('Altro avviso', 'all'))->toThrow(BroadcastError::class, 'supera il tetto di 3 pezzi')
             ->and(Broadcast::query()->where('channel', 'sms')->count())->toBe(1);
     });
 });

@@ -211,7 +211,7 @@ final class SmsService
         // Tetto di spesa: i pezzi già partiti questo mese, quelli degli SMS ancora in coda e quelli di questo invio non superano il tetto.
         $need = count($r['people']) * SmsRules::measure(SmsRules::personalize($body, 'Nomelungo', $this->orgName()))['parts'];
         $u = $this->usage();
-        if ($u['used'] + $u['queued'] + $need > $u['cap']) {
+        if ($u['cap'] < $u['used'] + $u['queued'] + $need) {
             throw new BroadcastError('Questo SMS supera il tetto di '.$u['cap'].' pezzi al mese: ne hai già usati '.$u['used'].($u['queued'] > 0 ? ' e ne hai '.$u['queued'].' in coda' : '').', questo invio ne richiede circa '.$need.'. Il conteggio riparte il primo del mese; per un tetto più alto scrivici.');
         }
 
