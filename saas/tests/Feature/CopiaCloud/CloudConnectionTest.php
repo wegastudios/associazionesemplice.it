@@ -39,6 +39,8 @@ beforeEach(function (): void {
         return [$url, $query];
     };
     $this->log = fn (string $action) => $this->orgContext()->run($this->org->id, fn () => DB::table('audit.log')->where('action', $action)->get());
+    // Il permesso si decifra solo dentro la sua associazione.
+    $this->token = fn () => $this->orgContext()->run($this->org->id, fn () => CloudConnection::query()->first()?->token);
     $this->connection = fn () => $this->orgContext()->run($this->org->id, fn () => CloudConnection::query()->first());
 });
 
@@ -71,7 +73,8 @@ it('collega Google: permesso minimo, dichiarazioni nel registro, token cifrato e
         ->and($query)->toMatchArray(['client_id' => 'app-g', 'scope' => 'https://www.googleapis.com/auth/drive.file', 'access_type' => 'offline',
             'code_challenge_method' => 'S256', 'redirect_uri' => 'http://localhost'.CLOUD_PAGE.'/ritorno/google']);
     $log = ($this->log)('cloud.declarations_accepted');
-    expect($log)->toHaveCount(1)->and(json_encode($log->first()))->toContain('own_deletions')->toContain($this->anna->id);
+    expect($log)->toHaveCount(1)->and((string) $log->first()->details)->toContain('own_deletions')
+        ->and($log->first()->actor_id)->toBe($this->anna->id);
 
     Http::fake(['oauth2.googleapis.com/token' => Http::response(['access_token' => 'accesso-x', 'refresh_token' => 'rinnovo-x', 'expires_in' => 3600, 'scope' => 'https://www.googleapis.com/auth/drive.file'])]);
     $this->get(CLOUD_PAGE.'/ritorno/google?'.http_build_query(['state' => $query['state'], 'code' => 'codice-1']))->assertRedirect()->assertSessionHasNoErrors();
@@ -79,7 +82,7 @@ it('collega Google: permesso minimo, dichiarazioni nel registro, token cifrato e
         && rtrim(strtr(base64_encode(hash('sha256', $r['code_verifier'], true)), '+/', '-_'), '=') === $query['code_challenge']);
 
     expect(($this->connection)())->provider->toBe('google')->state->toBe('active')->include_sensitive->toBeFalse()
-        ->token->toMatchArray(['refresh_token' => 'rinnovo-x', 'access_token' => 'accesso-x'])
+        ->and(($this->token)())->toMatchArray(['refresh_token' => 'rinnovo-x', 'access_token' => 'accesso-x'])
         ->and(($this->log)('cloud.connected'))->toHaveCount(1);
     $page = $this->get(CLOUD_PAGE)->assertOk()->assertInertia(fn (Assert $p) => $p->where('connection.label', 'Google Drive')->where('connection.copied', 0));
     expect($page->getContent())->not->toContain('rinnovo-x')->not->toContain('accesso-x');
@@ -121,7 +124,7 @@ it('permesso negato, incompleto o servizio fermo: resta il collegamento di prima
     [, $sent] = ($this->start)('google');
     Http::fake(['*' => Http::response($answer, $status)]);
     $this->get(CLOUD_PAGE.'/ritorno/google?'.http_build_query(['state' => $sent['state']] + $query))->assertSessionHasErrors('cloud');
-    expect(($this->connection)()?->token)->toBe(['refresh_token' => 'vecchio']);
+    expect(($this->token)())->toBe(['refresh_token' => 'vecchio']);
 })->with([
     'negato' => [['error' => 'access_denied'], [], 200],
     'senza permesso sui file' => [['code' => 'c'], ['access_token' => 'a', 'refresh_token' => 'r', 'scope' => 'openid'], 200],
