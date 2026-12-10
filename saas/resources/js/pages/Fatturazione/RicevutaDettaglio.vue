@@ -56,25 +56,25 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
             <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="register">
                 <div>
                     <label for="ra" class="mb-1 block text-sm font-semibold">Conto</label>
-                    <select id="ra" v-model="form.account_id" class="input w-full" required>
+                    <select id="ra" v-model="form.account_id" class="field" required>
                         <option value="">Scegli…</option>
                         <option v-for="a in ledger.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
                     </select>
                 </div>
                 <div>
                     <label for="rd" class="mb-1 block text-sm font-semibold">Data</label>
-                    <input id="rd" v-model="form.date" type="date" class="input w-full" required />
+                    <input id="rd" v-model="form.date" type="date" class="field" required />
                 </div>
                 <div>
                     <label for="rm" class="mb-1 block text-sm font-semibold">Modalità</label>
-                    <select id="rm" v-model="form.method" class="input w-full">
+                    <select id="rm" v-model="form.method" class="field">
                         <option value="">Non indicare</option>
                         <option v-for="m in ledger.methods" :key="m.value" :value="m.value">{{ m.label }}</option>
                     </select>
                 </div>
                 <div>
                     <label for="rk" class="mb-1 block text-sm font-semibold">Tipo di costo</label>
-                    <select id="rk" v-model="form.kind" class="input w-full">
+                    <select id="rk" v-model="form.kind" class="field">
                         <option value="general">Costo generale</option>
                         <option value="activity">Costo di un’attività</option>
                     </select>
