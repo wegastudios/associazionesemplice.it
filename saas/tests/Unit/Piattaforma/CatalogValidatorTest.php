@@ -195,7 +195,7 @@ it('dice su quali piani si compra ogni pacchetto: soci solo sulla Grande, operat
         ->and($plans['operators_extra'])->toBe(['gestionale', 'piccola', 'media'])
         ->and($plans['einvoice'])->toBe(['gestionale', 'piccola'])
         ->and($plans['member_area'])->toBe(['gestionale', 'piccola'])
-        ->and($plans['site'])->toBe(['gestionale', 'piccola', 'media']);
+        ->and($plans['site'])->toBeNull();
 });
 
 it('rifiuta un pacchetto su un piano sconosciuto o già compreso nel piano', function (): void {
