@@ -64,6 +64,32 @@ final class Usage {
 		return array( 200, array( 'ok' => true, 'saved' => $saved, 'unknown' => $unknown, 'unknown_refs' => $refs ) );
 	}
 
+
+	/** Mesi dopo la fine del servizio dopo i quali si cancella l'ultimo dato dei consumi (decisione del 10/12/2026: come i dati dell'ente). */
+	public const KEEP_MONTHS = 12;
+
+	/**
+	 * Lavoro giornaliero (bin/cron.php): cancella l'ultimo dato dei consumi di un abbonamento 12 mesi dopo la fine del servizio. Il servizio è finito
+	 * quando l'ultimo messaggio al gestionale dice `cancelled` o `suspended`; la fine è il suo `until` (ultimo giorno pagato) o, se manca, il
+	 * giorno in cui il messaggio è stato messo in coda. Un abbonamento attivo o in prova non si tocca mai. @return int righe cancellate
+	 */
+	public static function purgeEnded( Db $db, ?int $now = null ): int {
+		$today   = gmdate( 'Y-m-d', $now ?? time() );
+		$deleted = 0;
+		foreach ( $db->all( 'SELECT u.ref AS ref, u.org_id AS org_id FROM saas_usage u' ) as $u ) {
+			$last = $db->one( 'SELECT body, created_at FROM saas_outbox WHERE org_id = ? ORDER BY rev DESC LIMIT 1', array( $u['org_id'] ) );
+			$body = $last ? (array) json_decode( (string) $last['body'], true ) : array();
+			if ( ! in_array( $body['status'] ?? '', array( 'cancelled', 'suspended' ), true ) ) {
+				continue;
+			}
+			$end = is_string( $body['until'] ?? null ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $body['until'] ) ? $body['until'] : substr( (string) $last['created_at'], 0, 10 );
+			if ( $today >= gmdate( 'Y-m-d', strtotime( $end . ' UTC +' . self::KEEP_MONTHS . ' months' ) ) ) {
+				$db->run( 'DELETE FROM saas_usage WHERE ref = ?', array( $u['ref'] ) );
+				++$deleted;
+			}
+		}
+		return $deleted;
+	}
 	/** Il primo campo che non va (nome, senza valori), o null se i claim sono a posto. */
 	private static function problem( array $c ): ?string {
 		$d = $c['date'] ?? null;
