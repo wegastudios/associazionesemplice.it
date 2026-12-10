@@ -30,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(300)->by('client:'.($clientId !== '' ? $clientId : $request->ip()));
         });
 
+        // Ticket aperti dal gestionale (firmati): pochi, per indirizzo
+        RateLimiter::for('saas-tickets', fn (Request $request) => Limit::perMinute(30)->by('saas:'.$request->ip()));
+
         // Form pubblico dei ticket: limite per indirizzo per fermare lo spam senza CAPTCHA di terzi
         RateLimiter::for('public-ticket', fn (Request $request) => Limit::perHour(10)->by('ticket:'.$request->ip()));
 
