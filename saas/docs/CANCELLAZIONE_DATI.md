@@ -81,7 +81,11 @@ del §3 bis. Due condizioni per poter dire ancora «entro 30 giorni»:
 - la destinazione **non deve tenere istantanee o un cestino** che allunghino la conservazione. Se li tiene, vanno spenti
   oppure la frase ai clienti va cambiata, come per il cestino di OneDrive (§3 ter).
 
-Nella copia esterna ci sono **solo i database**. **I file delle associazioni** (allegati, scansioni, documenti caricati)
+Nella copia esterna ci sono i database e, dal 10/12/2026 per decisione del titolare, gli **archivi mensili dei conteggi
+d'uso** (numeri aggregati, senza persone né associazioni). Gli archivi stanno in una cartella a parte (`conteggi-uso`) e si
+cancellano a 48 mesi, come sul server: 24 nel database più 24 in CSV (`saas:usage:archive`). I 30 giorni valgono per i dump.
+
+**I file delle associazioni** (allegati, scansioni, documenti caricati)
 **non sono in nessuna copia automatica**: la loro conservazione è a carico dell'associazione, che li scarica con
 «Copie di sicurezza» (decisione del titolare del 4/12/2026). Le **chiavi** restano fuori: stanno nella copia di
 recupero offline ([CHIAVE_REMOTA.md](CHIAVE_REMOTA.md)).

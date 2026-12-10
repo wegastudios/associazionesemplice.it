@@ -18,9 +18,11 @@ use App\Modules\Piattaforma\Console\ResetStaffTwoFactorCommand;
 use App\Modules\Piattaforma\Console\StaffSuperAdminCommand;
 use App\Modules\Piattaforma\Contracts\Catalog;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
+use App\Modules\Piattaforma\Contracts\UsageArchive;
 use App\Modules\Piattaforma\Http\Middleware\RequirePlatformStaff;
 use App\Modules\Piattaforma\Identity\IssuerStaffAccess;
 use App\Modules\Piattaforma\Identity\OperatorEntry;
+use App\Modules\Piattaforma\Usage\CounterArchive;
 use App\Modules\Portale\Contracts\StaffAccess;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -41,6 +43,7 @@ final class PiattaformaServiceProvider extends ServiceProvider
         $this->app->scoped(DbCatalog::class);
         $this->app->scoped(Catalog::class, DbCatalog::class);
         $this->app->scoped(PlanLimits::class, CatalogPlanLimits::class);
+        $this->app->bind(UsageArchive::class, CounterArchive::class);
 
         // Con l'accesso unico il SaaS è l'emittente dell'identità dello staff: l'ingresso di /saas/admin si controlla qui,
         // non più sul portale (docs/LOGIN_UNICO_E_DATABASE.md). Emittente spento = come prima.

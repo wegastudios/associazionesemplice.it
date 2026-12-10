@@ -10,6 +10,7 @@ use App\Modules\Backup\Console\BackupDumpCommand;
 use App\Modules\Backup\Console\BackupExternalCommand;
 use App\Modules\Backup\Console\BackupPruneCommand;
 use App\Modules\Backup\Console\BackupRestoreTestCommand;
+use App\Modules\Backup\Console\BackupUsageOpenCommand;
 use App\Modules\Backup\Contracts\BackupCompression;
 use App\Modules\Backup\Contracts\ExternalCopy;
 use App\Modules\Backup\ExternalCopyService;
@@ -42,7 +43,7 @@ final class BackupServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([BackupDumpCommand::class, BackupRestoreTestCommand::class, BackupPruneCommand::class, BackupExternalCommand::class]);
+        $this->commands([BackupDumpCommand::class, BackupRestoreTestCommand::class, BackupPruneCommand::class, BackupExternalCommand::class, BackupUsageOpenCommand::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             if ($this->app->environment(['production', 'staging'])) {

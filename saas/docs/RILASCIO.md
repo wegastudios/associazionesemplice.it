@@ -93,6 +93,8 @@ acceso sul server), ogni ora `saas:backup:external` manda i dump cifrati a un se
 se il servizio lo permette), poi
 `php artisan saas:backup:restore-test --esterna --file=production/shared/AAAA/MM/shared-AAAAMMGGTHHMMSSZ.dump.enc`.
 Almeno una volta dopo l'attivazione, poi a ogni cambio di destinazione.
+Nella stessa copia ci sono gli archivi dei conteggi d'uso, tenuti fino a 48 mesi: dallo stesso computer un mese si apre con
+`php artisan saas:backup:usage-open AAAA-MM`.
 
 **Ogni ambiente si rilascia solo dal ramo `main`**: il workflow rifiuta ogni altro ramo (il passo «Rilascio» non parte).
 Il pacchetto e lo script `remote.sh` che girano sul server vengono dal ramo scelto, quindi un ramo qualunque non deve

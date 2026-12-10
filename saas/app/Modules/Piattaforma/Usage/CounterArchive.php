@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Piattaforma\Usage;
 
+use App\Modules\Piattaforma\Contracts\UsageArchive;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Encryption\StringEncrypter;
@@ -18,11 +19,9 @@ use RuntimeException;
  *
  * Cancella con la connessione del proprietario: il ruolo dell'applicazione sui conteggi aggiunge e incrementa soltanto.
  */
-final readonly class CounterArchive
+final readonly class CounterArchive implements UsageArchive
 {
     public const DB_MONTHS = 24;
-
-    public const TOTAL_MONTHS = 48;
 
     public const HEADER = 'giorno;evento;dettaglio;conteggio';
 
@@ -58,7 +57,6 @@ final readonly class CounterArchive
         return ['archived' => $archived, 'early' => $early, 'deleted' => $deleted];
     }
 
-    /** @return list<string> mesi in archivio (AAAA-MM), dal più recente */
     public function months(): array
     {
         $out = [];
@@ -72,7 +70,6 @@ final readonly class CounterArchive
         return $out;
     }
 
-    /** Il CSV in chiaro di un mese, o null se non c'è. */
     public function read(string $month): ?string
     {
         if (preg_match('/^\d{4}-\d{2}$/', $month) !== 1 || ! is_file($this->path($month))) {
