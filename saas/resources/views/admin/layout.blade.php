@@ -71,6 +71,13 @@
         .card h2, .card h3 { font-size: 1.15rem; margin-bottom: 14px; }
         button.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; min-height: 44px; padding: 12px 22px; border-radius: 12px; border: 1px solid transparent; background: var(--brand); color: var(--brand-fg); font: inherit; font-weight: 700; cursor: pointer; }
         button.primary:hover { background: var(--brand-2); }
+        /* Pulsanti secondari (senza classe): stesso disegno di .btn.alt del portale, stessa altezza di quelli principali. */
+        .admin button:not(.primary):not(.linklike) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 22px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+        .admin button:not(.primary):not(.linklike):hover { background: var(--surface-2); }
+        .admin button:disabled, .admin button:disabled:hover { opacity: .5; cursor: not-allowed; background: var(--surface); color: var(--muted); }
+        .admin button.primary:disabled, .admin button.primary:disabled:hover { background: var(--brand); color: var(--brand-fg); }
+        .row-actions button.primary { margin-top: 0; }
+        .tag.ok { color: var(--ok); border-color: var(--ok); } .tag.error { color: var(--danger); border-color: var(--danger); }
         .error { color: var(--danger); margin: 6px 0 0; } .ok { color: var(--ok); }
         .scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
         .scroll table, .card table { width: 100%; border-collapse: collapse; font-size: .94rem; }
