@@ -69,6 +69,7 @@ Se ritiriamo una funzione dalla vendita, chi la ha già e continua a rinnovare s
 14.2 Le **ricariche** (per esempio fatture elettroniche, SMS, rigenerazioni del sito) si pagano a parte, con l'IVA, come pagamento singolo. **Seguono l'abbonamento del servizio cui sono associate**: se il servizio finisce o è sospeso, la ricarica non usata si ferma con esso.
 14.3 Le ricariche non usate **durano al massimo 12 mesi** dall'acquisto, poi scadono. Le ricariche scadute o non usate non si rimborsano.
 14.4 Le quote comprese nel pacchetto (per esempio le fatture incluse) sono quelle indicate nell'ordine; si rinnovano con il periodo.
+14.5 **Contatori d'uso.** Per rispettare i limiti del tuo piano e per fatturare ciò che supera le quote comprese, il gestionale conta **quante volte** usi alcune funzioni a consumo: per esempio fatture elettroniche emesse, SMS inviati, rigenerazioni del sito. Si conta solo il **numero** (con data e funzione), **mai il contenuto**: non registriamo testi dei messaggi, numeri di telefono, nomi, importi né altri dati personali dei tuoi iscritti. I contatori si conservano finché dura il servizio e per il tempo in cui devono restare le fatture a cui si riferiscono; poi si cancellano.
 
 ## 15. Fatture
 Ogni pagamento ricevuto produce **la sua fattura o ricevuta** (con il bundle o i singoli pacchetti pagati in quel pagamento), che trovi nell'area riservata. Un eventuale storno o rimborso si registra con una **nota di credito** collegata alla fattura.
