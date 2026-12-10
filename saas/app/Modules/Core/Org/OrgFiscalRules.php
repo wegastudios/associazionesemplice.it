@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgSettings;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -106,6 +107,22 @@ final class OrgFiscalRules implements FiscalRules
         }
 
         return $items;
+    }
+
+    /**
+     * Il valore di partenza per l'associazione corrente: quello della sua tipologia, se la regola ne ha uno.
+     *
+     * @return int|bool|string|list<Item>
+     */
+    public function defaultOf(FiscalRule $rule): int|bool|string|array
+    {
+        if ($rule->byKind === [] || $this->context->current() === null) {
+            return $rule->default;
+        }
+        // Le impostazioni vivono quanto la richiesta, questo servizio quanto il processo: si chiedono ogni volta.
+        $kind = app(OrgSettings::class)->get('ente.kind');
+
+        return $rule->defaultFor(is_string($kind) ? $kind : null);
     }
 
     /** L'ente può scegliere le sue regole (interruttore acceso)? */
@@ -291,7 +308,7 @@ final class OrgFiscalRules implements FiscalRules
             throw new LogicException('Regola fiscale '.$key.' è di tipo '.$rule->type);
         }
         if (! $this->editable()) {
-            return $rule->default;
+            return $this->defaultOf($rule);
         }
         $day = $date === null ? now('Europe/Rome')->toDateString() : substr($date, 0, 10);
         foreach ($this->choices() as $c) {
@@ -300,6 +317,6 @@ final class OrgFiscalRules implements FiscalRules
             }
         }
 
-        return $rule->default;
+        return $this->defaultOf($rule);
     }
 }
