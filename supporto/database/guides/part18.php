@@ -23,6 +23,10 @@ Vale solo per gli eventi ricorrenti.
 
 Ogni data deve avere l'ora di inizio e di fine nello stesso giorno. L'ultimo pezzo, se è più corto di un turno, non si crea. Si possono creare al massimo 2000 turni per volta. La scelta vale per le date che aggiungi da ora: quelle già create restano come sono.
 
+## Dividere in turni le date già create
+
+Se hai già le date intere e solo dopo imposti la durata dei turni, nella scheda dell'evento, sotto **«Cambia orario»**, trovi **«Dividi in turni le date future»** (compare quando la durata dei turni è impostata). Divide in turni le date future ancora intere, con lo stesso luogo e gli stessi posti per turno. La data di oggi conta solo se non è ancora iniziata. Le **date con prenotazioni o pagamenti restano intere**: il messaggio finale le elenca, così sai quali ritoccare a mano.
+
 ## Cosa vede chi prenota
 
 Nell'area soci i turni sono raggruppati per giorno, con l'orario di ognuno e «Turno libero» o «Turno occupato» (con i posti: «N posti liberi» o «Posti esauriti · lista d'attesa»). Chi non è socio chiede dalla pagina pubblica dell'evento, come per gli altri eventi.
