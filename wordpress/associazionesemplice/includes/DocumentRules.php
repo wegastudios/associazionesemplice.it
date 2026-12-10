@@ -25,6 +25,14 @@ final class DocumentRules {
 		return array( 'Statuto', 'Regolamenti', 'Verbali firmati', 'Moduli', 'Altro' );
 	}
 
+	/**
+	 * Documenti che la pulizia in blocco non tocca mai: verbali, assemblee, rendiconti e bilanci, libri sociali, ricevute e giustificativi di spesa.
+	 * Si riconoscono dalla categoria o dal titolo; nel dubbio restano (si possono sempre eliminare uno per uno dalla loro scheda).
+	 */
+	public static function is_protected( string $category, string $title ): bool {
+		return 0 !== preg_match( '/(?<!\p{L})(verbal[ei]|assemble[ae]|rendicont[oi]|bilanc[io]|libr[oi]\s+(dei\s+)?soc|prima\s+nota|ricevut[ae]|fattur[ae]|scontrin[oi]|giustificativ[oi])/iu', $category . "\n" . $title );
+	}
+
 	/** Chi può leggere un documento: la segreteria tutti; il pubblico solo quelli «Pubblico»; i soci in regola anche quelli per i soci. */
 	public static function can_read( string $visibility, bool $is_staff, bool $is_active_member ): bool {
 		if ( $is_staff || self::PUBLIC === $visibility ) {
