@@ -85,6 +85,14 @@ Un cambio vale dalla data indicata e non tocca gli anni fiscali già chiusi: res
 ## Il registro delle azioni
 Ogni cambio resta nel registro delle azioni, con la regola, la data da cui vale e il nuovo valore, e con chi l'ha fatto e quando. Per i dati dei clienti che escono dal gestionale le scelte sono anche nel file **regole-fiscali.csv**.
 
+## Il conto delle quote incassate da restituire ai soci
+Nell'area **Fondi** trovi la regola **conto per le quote incassate da restituire ai soci**: dice in quale voce del bilancio finisce quanto hai incassato e potresti dover restituire. Le scelte sono tre:
+- **fondo (B.3)**, quella di partenza;
+- **debito (D.12)**;
+- **risconto (E)**.
+
+Se non la tocchi le scritture restano identiche a prima. Se la cambi, da una data che indichi, **il saldo passa al nuovo conto il primo giorno dell'anno**; gli anni già chiusi restano com'erano. La scelta spetta al **commercialista** dell'associazione: chiedigli quale vale per te prima di cambiarla.
+
 ## Un esempio: il promemoria dell'IVA
 Nell'area IVA trovi due regole sui [Registri IVA](guida:gestionale-registri-iva): il promemoria in Bacheca dei periodi da chiudere (Sì o No) e i giorni di anticipo con cui compare. Cambiale se il tuo commercialista preferisce un altro anticipo.
 MD,
