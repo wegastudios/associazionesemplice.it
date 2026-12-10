@@ -80,12 +80,17 @@ Se vuoi fare pulizia senza aspettare la [cancellazione automatica](guida:certifi
 4. Controlla l'elenco: le caselle **non sono mai già spuntate**, scegli tu quali eliminare.
 5. Leggi il riepilogo e scrivi **ELIMINA** per confermare.
 
+## Quali certificati compaiono
+Un certificato scaduto o sostituito compare **subito se l'anno fiscale in cui ha smesso di servire è chiuso**, altrimenti **dopo 12 mesi**. Gli anni prima del primo anno fiscale del programma contano come chiusi.
+
 ## Cosa non compare tra quelli da eliminare
 - I certificati di chi è **iscritto o prenotato ad attività che lo chiedono**, se non ne ha uno più recente.
 - I certificati con **«Tienilo ancora 12 mesi»**.
 
 ## I certificati sostituiti
-La nuova impostazione **«Certificati sostituiti»** dice **quanti giorni dopo l'inizio del certificato nuovo** si cancella quello vecchio. Di partenza sono **30 giorni**; puoi scegliere da **1 a 3650**. I mesi dopo cui si cancellano i certificati scaduti si potevano già impostare.
+La nuova impostazione **«Certificati sostituiti»** dice **quanti giorni dopo l'inizio del certificato nuovo** si cancella quello vecchio. Di partenza sono **30 giorni**; puoi scegliere da **1 a 3650**. Nella cancellazione automatica questi giorni valgono solo negli anni chiusi: vedi [Certificati medici: quanto si conservano](guida:certificati-medici-quanto-si-conservano). I mesi dopo cui si cancellano i certificati scaduti si potevano già impostare.
+
+La documentazione su infortuni, risarcimenti e simili la conserva l'ente, sotto la responsabilità di chi lo rappresenta.
 
 ## Cosa tenere presente
 - **È definitivo**: riga e file non si recuperano.
@@ -112,11 +117,13 @@ Per [anonimizzare un ex socio](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati
 ## Cosa resta fuori
 I **soci fondatori non usciti** non si scelgono qui: si anonimizzano **solo uno per uno**, dalla loro scheda.
 
-## Cosa succede al libro soci
-- Negli **anni fiscali chiusi** il nome **resta**.
-- Negli **anni non chiusi** la riga diventa **«(dati anonimizzati)»**. Se vuoi tenere il nome anche lì, **chiudi prima l'anno**.
+## Chi non è ancora un ex socio
+Chi ha una **tessera in un anno fiscale non chiuso** non è ancora un ex socio: **non si anonimizza**, né in blocco né dalla scheda. Il messaggio dice «potrai renderlo anonimo dopo la chiusura dell'anno». Gli anni prima del primo anno fiscale del programma contano come chiusi.
 
-I **movimenti** e le **ricevute** restano.
+## Cosa succede al libro soci
+Negli **anni fiscali chiusi** il nome nel libro soci **resta**. I **movimenti** e le **ricevute** restano.
+
+Per un socio di un anno non chiuso vedi [Eliminare una persona](guida:eliminare-una-persona).
 
 ## Cosa tenere presente
 - **È definitivo**: i dati personali non si recuperano.
