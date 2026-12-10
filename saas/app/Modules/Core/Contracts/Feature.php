@@ -121,7 +121,6 @@ enum Feature: string
             self::AiQuestions => [self::AiByok],
             self::RefundAccrual => [self::DoubleEntry, self::VolunteerRefunds],
             self::IncomeAccrual, self::MissionReport => [self::DoubleEntry],
-            self::EInvoiceArchive => [self::EInvoice],
             default => [],
         };
     }

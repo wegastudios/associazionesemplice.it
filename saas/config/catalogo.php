@@ -178,7 +178,7 @@ $catalog = [
         // App dei soci (3/12/2026): add-on a sé, nascosto; prezzo e pacchetti in cui entra si decidono dopo (0 = da decidere).
         array_replace($package('member_app', 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet', 0), ['visible' => false]),
         array_replace($package('einvoice', "Fattura elettronica (50 fatture all'anno)", 700, ['yearly' => 50]), ['plans' => ['gestionale', 'piccola']]),
-        // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): non è conservazione a norma; richiede la Fattura elettronica; nascosto, prezzo e bundle da decidere (0 = da decidere).
+        // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): non è conservazione a norma; vale per tutti i documenti, anche senza la Fattura elettronica; nascosto, prezzo e bundle da decidere (0 = da decidere).
         array_replace($package('einvoice_archive', 'Archivio documenti: spazio per tenere i documenti fino a 10 anni', 0), ['visible' => false]),
         array_replace($package('communications', 'Email e SMS ai soci', 900), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         array_replace($package('advanced_accounting', 'Contabilità avanzata', 1900), ['visible' => false]),
