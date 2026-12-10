@@ -73,21 +73,21 @@ Per cambiare l'orario di un evento o di un corso e capire cosa succede a iscrizi
 MD,
     ],
     [
-        'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'gestionale-un-socio-non-trova-il-turno-che-vuole',
+        'topic' => 'gestionale', 'section' => 'Corsi ed eventi', 'slug' => 'gestionale-un-socio-non-trova-il-turno-che-vuole',
         'title' => 'Gestionale: un socio non trova il turno che vuole',
         'body' => <<<'MD'
 Il turno è pieno: nell'area soci compare «occupato». Puoi aumentare i posti per turno solo se nessuno ha ancora turni da oggi in poi; altrimenti il socio sceglie un altro turno. Vedi [Orari, turni e promemoria di corsi ed eventi](guida:gestionale-orari-turni-e-promemoria).
 MD,
     ],
     [
-        'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'gestionale-cambio-d-orario-non-si-salva',
+        'topic' => 'gestionale', 'section' => 'Corsi ed eventi', 'slug' => 'gestionale-cambio-d-orario-non-si-salva',
         'title' => 'Gestionale: ho cambiato l\'orario e non me lo fa salvare',
         'body' => <<<'MD'
 Qualcuno ha un turno fuori dal nuovo orario: il messaggio dice giorno, turno e nomi. Sposta quelle persone in un altro turno, poi riprova a cambiare l'orario. Vedi [Orari, turni e promemoria di corsi ed eventi](guida:gestionale-orari-turni-e-promemoria).
 MD,
     ],
     [
-        'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'gestionale-il-promemoria-di-domani-non-e-arrivato',
+        'topic' => 'gestionale', 'section' => 'Corsi ed eventi', 'slug' => 'gestionale-il-promemoria-di-domani-non-e-arrivato',
         'title' => 'Gestionale: il promemoria di domani non è arrivato',
         'body' => <<<'MD'
 Controlla che i promemoria siano accesi nella configurazione dei soci, che la persona (o il suo tutore) abbia un'email valida e che la prenotazione ci fosse ancora il giorno prima. Per i corsi con il turno fisso il promemoria non parte mai: sarebbe un'email ogni settimana. Vedi [Orari, turni e promemoria di corsi ed eventi](guida:gestionale-orari-turni-e-promemoria).
