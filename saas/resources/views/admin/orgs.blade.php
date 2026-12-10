@@ -14,7 +14,7 @@
 
     <div class="card scroll">
         <table>
-            <thead><tr><th>Associazione</th><th>Stato</th><th>Funzioni diverse dal globale</th></tr></thead>
+            <thead><tr><th style="min-width:240px">Associazione</th><th>Stato</th><th>Funzioni diverse dal globale</th></tr></thead>
             <tbody>
             @forelse ($orgs as $o)
                 <tr>
