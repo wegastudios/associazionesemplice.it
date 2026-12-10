@@ -40,6 +40,12 @@ const clearWallet = () => window.confirm('Togliere certificati e chiavi? La tess
             <h2 id="wlt" class="text-lg font-bold">Tessera nel telefono</h2>
             <p class="text-muted">I soci in regola aggiungono la tessera ad Apple Wallet o a Google Wallet. Servono i tuoi certificati (account Apple Developer, account Google Cloud): restano cifrati e non tornano mai nel browser. Per caricarli o toglierli ti chiediamo la password.</p>
             <p v-if="!wallet.supported" class="rounded-lg bg-warn-soft p-3 text-warn-ink">Questo server non può ancora creare le tessere per il telefono.</p>
+            <p v-if="wallet.apple && !wallet.apple.ok" role="alert" class="rounded-lg bg-warn-soft p-3 font-semibold text-warn-ink">
+                Il certificato di Apple Wallet è scaduto: i soci non possono più aggiungere la tessera ad Apple Wallet. Scarica un certificato nuovo dal tuo account Apple Developer e caricalo qui sotto. Le tessere già nei telefoni restano.
+            </p>
+            <p v-else-if="wallet.apple && wallet.apple.warn" role="status" class="rounded-lg bg-warn-soft p-3 font-semibold text-warn-ink">
+                Il certificato di Apple Wallet scade tra {{ wallet.apple.days_left }} {{ wallet.apple.days_left === 1 ? 'giorno' : 'giorni' }} ({{ wallet.apple.expires }}). Scarica un certificato nuovo dal tuo account Apple Developer e caricalo qui sotto prima della scadenza: dopo, i soci non potranno più aggiungere la tessera ad Apple Wallet.
+            </p>
             <form class="space-y-3 border-t border-line pt-3" novalidate @submit.prevent="saveApple">
                 <h3 class="font-semibold">Apple Wallet <span v-if="wallet.apple" class="font-normal text-muted">— caricato: {{ wallet.apple.pass_type }}<template v-if="wallet.apple.expires">, scade il {{ wallet.apple.expires }}</template><template v-if="!wallet.apple.ok"> (scaduto)</template></span></h3>
                 <label class="block space-y-1"><span class="font-semibold">Certificato «Pass Type ID» con chiave (.p12)</span><input type="file" accept=".p12,.pfx" class="field" @input="appleForm.p12 = $event.target.files[0]" /></label>
