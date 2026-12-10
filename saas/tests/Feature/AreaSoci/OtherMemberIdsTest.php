@@ -24,20 +24,20 @@ use Illuminate\Support\Facades\Queue;
 /** @return array{booking: string, from: string, to: string, reservation: string} una prenotazione a un evento gratuito e una di una risorsa */
 function otherIdsBookings(string $personId): array
 {
-    $a = app(ActivityService::class)->save(null, ['name' => 'Visite al museo', 'kind' => 'recurring', 'social_year' => '2030', 'fee_cents' => 0]);
+    $a = app(ActivityService::class)->save(null, ['name' => 'Visite al museo', 'kind' => 'recurring', 'social_year' => '2026', 'fee_cents' => 0]);
     Activity::query()->whereKey($a->id)->update(['ticket_qr' => true]);
-    app(SessionService::class)->addDates($a->id, '2030-03-11', '2030-03-18', true, '10:00', '11:00', null, 10);
+    app(SessionService::class)->addDates($a->id, '2026-11-23', '2026-11-30', true, '10:00', '11:00', null, 10);
     [$from, $to] = ActivitySession::query()->where('activity_id', $a->id)->orderBy('session_date')->pluck('id')->all();
     $court = app(ResourceService::class)->save(null, ['name' => 'Campo 1', 'category' => 'court', 'typology' => 'hourly', 'open_time' => '08:00', 'close_time' => '22:00',
         'slot_minutes' => 60, 'min_slots' => 1, 'max_slots' => 2, 'fee_cents' => 1000, 'advance_days' => 7]);
-    app(ReservationService::class)->book($court->id, ['person_id' => $personId, 'date' => '2030-03-06', 'start' => '18:00', 'units' => 1], null);
+    app(ReservationService::class)->book($court->id, ['person_id' => $personId, 'date' => '2026-11-18', 'start' => '18:00', 'units' => 1], null);
 
     return ['booking' => app(SessionService::class)->book($from, $personId)->id, 'from' => $from, 'to' => $to,
         'reservation' => (string) Reservation::query()->where('person_id', $personId)->sole()->id];
 }
 
 beforeEach(function (): void {
-    $this->travelTo(new DateTimeImmutable('2030-03-04 10:00:00'));
+    $this->travelTo(new DateTimeImmutable('2026-11-16 10:00:00')); // data vicina a oggi: la sessione del socio ha anche orari scritti dal database
     Notification::fake();
     Queue::fake();
     app()->instance(Entitlements::class, new class implements Entitlements
