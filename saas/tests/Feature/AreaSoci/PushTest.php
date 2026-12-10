@@ -243,3 +243,13 @@ it('le chiavi VAPID si creano una volta sola, anche con una riga già scritta da
             ->and(PushKeys::query()->count())->toBe(1);
     });
 });
+
+it('il tocco sulla notifica porta solo dentro l\'area soci', function (): void {
+    $areaPath = new ReflectionMethod(MemberPush::class, 'areaPath');
+    foreach (['/area', '/area/eventi', '/area/eventi?x=1'] as $ok) {
+        expect($areaPath->invoke(null, $ok))->toBe($ok);
+    }
+    foreach (['', '/areaxyz', '/area/../gestionale', '//evil.example/area', '/area//evil', 'https://evil.example/area', '/area\x', "/area/a\nb", '/gestionale'] as $bad) {
+        expect($areaPath->invoke(null, $bad))->toBe('/area');
+    }
+});
