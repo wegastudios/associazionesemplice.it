@@ -181,6 +181,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Archivio documenti (statuto, regolamenti, moduli) per segreteria, soci o pubblico | ✓ | ✓ | ✓ |
 | Convenzioni per i soci: sconti dei partner con codice, validità, destinatari per tipo di socio, elenco pubblico, avviso per email e CSV | ✓ | ✓ | ✓ |
 | Informativa privacy generata e registro dei consensi | ✓ | ✓ | ✓ |
+| Pulizia manuale dei documenti :: A scelta e con conferma, per togliere i file che non servono più | ✓ | ✓ | ✓ |
 | Anonimizzazione e download dei dati personali, con i libri soci chiusi | ✓ | ✓ | ✓ |
 | Assicurazioni dei volontari :: Con le polizze dell'associazione | — | ✓ | ✓ |
 | Registro delle presenze :: A corsi ed eventi, anche in vista a calendario | — | ✓ | ✓ |
@@ -196,6 +197,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Registro della posta in uscita e invio di una email di prova | ✓ | ✓ | ✓ |
 | Tetto orario delle email di comunicazioni e promemoria; nuovi tentativi automatici per le email singole rifiutate dal server di posta (dopo 5, 20 e 60 minuti) | ✓ | ✓ | ✓ |
 | Comunicazioni a gruppi di soci :: Con lo storico degli invii | — | ✓ | ✓ |
+| Cancellazione dei destinatari delle comunicazioni finite prima di una data :: Il testo e i totali restano | — | ✓ | ✓ |
 
 ## Personalizzazione e sicurezza dei dati
 
