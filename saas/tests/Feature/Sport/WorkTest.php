@@ -201,6 +201,7 @@ it('la dichiarazione dei compensi altrove vuole la data della firma e la conserv
 });
 
 it('l\'ente aggiunge una figura con un nome suo, si tratta come le altre e si può spegnere', function (): void {
+    config(['saas.fiscal_rules.enabled' => true]);
     $rules = fn (): OrgFiscalRules => app(OrgFiscalRules::class);
     $this->orgContext()->run($this->alfa->id, fn () => $rules()->setItems(SportFiscalRules::FIGURES, [['key' => '', 'label' => 'Massaggiatore', 'active' => true]], '2026-01-01'));
     $key = $this->orgContext()->run($this->alfa->id, fn (): string => array_key_first(app(FiscalRules::class)->itemLabels(SportFiscalRules::FIGURES)));
