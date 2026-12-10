@@ -74,7 +74,7 @@ Se ritiriamo una funzione dalla vendita, chi la ha già e continua a rinnovare s
 
 - **Comunicazioni a gruppi (email e SMS):** conserviamo oggetto, testo ed elenco dei destinatari per 12 mesi dalla fine dell'invio. Restano la data, il gruppo scelto, chi ha creato la comunicazione e i totali, finché l'associazione usa il servizio.
 - **Numeri mensili** di rigenerazioni del sito e di uso dell'intelligenza artificiale: 12 mesi. I contatori del sito si cancellano 12 mesi dopo che l'add-on è tolto.
-- **Fatture elettroniche:** le righe restano finché c'è il servizio o l'add-on e per 12 mesi dopo la fine; il contenuto del file (XML) si cancella alla fine del periodo di conservazione.
+- **Fatture elettroniche:** conserviamo i file XML per 12 mesi dalla chiusura dell'anno fiscale (24 mesi dalla fine dell'anno, se non viene chiuso). Prima di cancellarli avvisiamo l'associazione; si toglie solo il file XML, i dati restano. Questo servizio **non è conservazione a norma**: la conservazione degli XML nei termini di legge resta a carico dell'associazione, che deve scaricarli e tenerli per conto suo. Se togli l'add-on Fattura, dopo 12 mesi si cancellano le fatture intere.
 - **Ultimo dato dei consumi nel portale:** si cancella 12 mesi dopo la fine del servizio.
 
 Se il servizio è sospeso, le pulizie automatiche dei dati si fermano: chi riattiva entro 12 mesi ritrova tutto.
