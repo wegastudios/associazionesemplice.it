@@ -60,7 +60,7 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
                     'cassa' => 'Nel giorno dell\'incasso (cassa)',
                 ]),
             // D23 (titolare 10/12/2026): il conto lo sceglie il commercialista dell'ente; di partenza quello di sempre.
-            new FiscalRule(self::FUND_ACCOUNT, 'Fondi', 'Partita doppia: conto delle quote che si potrebbero dover restituire (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'fondo',
+            new FiscalRule(self::FUND_ACCOUNT, 'Fondi', 'Partita doppia: conto dei fondi per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'fondo',
                 'D.M. 5/3/2020, Mod. A (stato patrimoniale). Cambia solo il conto del passivo: il costo resta in A.6 «Accantonamenti per rischi ed oneri». Da far controllare ai consulenti', choices: [
                     'fondo' => 'Fondo: B.3 Altri fondi per rischi e oneri',
                     'debito' => 'Debito: D.12 Altri debiti',
