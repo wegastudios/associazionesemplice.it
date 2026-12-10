@@ -12,6 +12,8 @@ Member register, membership cards, events, courses and a cash book for small Ita
 
 == Description ==
 
+🇮🇹 **In italiano:** [tutte le funzioni del plugin](https://associazionesemplice.it/funzioni)
+
 **Associazione Semplice** keeps members, activities and accounts in order, right from your association's WordPress site: no external software and no subscription. It is built for **small Italian associations** (APS, ETS, ASD and other third-sector entities) and follows Italian rules: member register, fiscal years, privacy.
 
 Optional features are off at first. A **guided setup** asks a few questions and turns on only what is needed: nothing complicated to configure and nothing to learn before you start.
