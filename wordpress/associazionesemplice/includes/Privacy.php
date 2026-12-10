@@ -198,6 +198,17 @@ final class Privacy {
 		return $n;
 	}
 
+	/** Condizione SQL «la persona ha una tessera che tocca un anno fiscale non chiuso» ($col: colonna con l'id della persona, scritta nel codice). */
+	private static function open_member_sql( string $col ): string {
+		return 'EXISTS (SELECT 1 FROM ' . Db::t( 'memberships' ) . ' om WHERE om.person_id = ' . $col . ' AND om.deleted_at IS NULL AND NOT (' . YearLock::in_closed_sql( 'om.valid_from' ) . ' AND ' . YearLock::in_closed_sql( 'om.valid_to' ) . '))';
+	}
+
+	/** È socio (ha una tessera) in un anno fiscale non ancora chiuso? Allora non è ancora un ex socio e non si anonimizza. */
+	public static function member_in_open_year( int $person_id ): bool {
+		$db = Db::db();
+		return (bool) $db->get_var( 'SELECT ' . self::open_member_sql( (string) $person_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id intero, condizioni sulle date già preparate
+	}
+
 	/** Motivo per cui una persona non si può anonimizzare ora, oppure '' se si può. */
 	public static function blocker( int $person_id ): string {
 		$db = Db::db();
@@ -238,6 +249,9 @@ final class Privacy {
 		}
 		if ( Plugin::activities()->has_future_for_others( $person_id ) ) {
 			return 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.';
+		}
+		if ( self::member_in_open_year( $person_id ) ) { // decisione del titolare del 10/12/2026: resta nei dati dell'anno in cui è socio finché l'anno non si chiude
+			return 'È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell\'anno. Intanto puoi registrarne la cessazione.';
 		}
 		return '';
 	}
@@ -386,7 +400,7 @@ final class Privacy {
 		$db  = Db::db();
 		$p   = Db::t( 'people' );
 		// socio in un anno fiscale non ancora chiuso: non è ancora un ex socio (decisione del titolare del 10/12/2026), resta nei dati di quell'anno
-		$open = 'EXISTS (SELECT 1 FROM ' . Db::t( 'memberships' ) . ' om WHERE om.person_id = p.id AND om.deleted_at IS NULL AND NOT (' . YearLock::in_closed_sql( 'om.valid_from' ) . ' AND ' . YearLock::in_closed_sql( 'om.valid_to' ) . ')) AS open_member, ';
+		$open = self::open_member_sql( 'p.id' ) . ' AS open_member, ';
 		$sql  = "SELECT p.id, p.first_name, p.last_name, p.type, p.left_on, " . $open . "GREATEST(COALESCE(p.joined_on, DATE(p.created_at)), DATE(p.created_at), "
 			. 'COALESCE((SELECT MAX(m.valid_to) FROM ' . Db::t( 'memberships' ) . " m WHERE m.person_id = p.id AND m.deleted_at IS NULL), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(s.session_date) FROM ' . Db::t( 'bookings' ) . ' b JOIN ' . Db::t( 'sessions' ) . " s ON s.id = b.session_id WHERE b.person_id = p.id), '1970-01-01'), "

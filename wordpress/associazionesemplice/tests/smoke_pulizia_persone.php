@@ -75,11 +75,11 @@ $pp_k     = $pp_person( 'Tenuta' );
 $pp_k_c   = $pp_cert( $pp_k, $pp_day( '-800 days' ), $pp_day( '-400 days' ) );
 CertificateRetention::keep( $pp_k_c );
 
-asem_ok( 30 === CertificateRetention::replaced_days() && ! isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ), 'certificati: di partenza il sostituito si conserva 30 giorni' );
+asem_ok( 30 === CertificateRetention::replaced_days() && ! isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ) && isset( CertificateRetention::candidates( Db::today() )[ $pp_a_old ] ), 'certificati: di partenza il sostituito da più di 12 mesi si cancella, quello recente no' );
 Settings::update( array( 'cert_replaced_days' => 7 ) );
-asem_ok( isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ), 'certificati: con 7 giorni impostati il sostituito si cancella prima' );
+asem_ok( ! isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ) || \AssociazioneSemplice\YearLock::is_closed_date( $pp_day( '-10 days' ) ), 'certificati: anche con 7 giorni impostati, in un anno non chiuso si aspettano 12 mesi' );
 Settings::update( array( 'cert_replaced_days' => 400 ) );
-asem_ok( ! isset( CertificateRetention::candidates( $pp_day( '+300 days' ) )[ $pp_r_old ] ), 'certificati: con 400 giorni impostati il sostituito resta' );
+asem_ok( ! isset( CertificateRetention::candidates( Db::today() )[ $pp_a_old ] ) && isset( CertificateRetention::candidates( $pp_day( '+20 days' ) )[ $pp_a_old ] ), 'certificati: una durata impostata più lunga di 12 mesi vale' );
 Settings::update( array( 'cert_replaced_days' => 30 ) );
 
 $pp_list = CertificateRetention::cleanable();
@@ -112,6 +112,9 @@ $pp_y = $pp_person( 'Exdue' );
 $pp_z = $pp_person( 'Exresta' );
 $pp_f = $pp_person( 'Fondatrice', 'founder' );
 $pp_n = $pp_person( 'Attuale' );
+$pp_fy = \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::year_of( Db::today() ) );
+$wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_n ) );
+$wpdb->insert( Db::t( 'memberships' ), array( 'person_id' => $pp_n, 'social_year' => 'P' . $pp_n, 'valid_from' => $pp_fy[0], 'valid_to' => $pp_fy[1], 'source' => 'manual', 'created_at' => Db::now() ) ); // socio quest'anno
 $pp_o = $pp_person( 'Annoaperto' ); // socio nel 2001, anno fiscale mai chiuso: non è ancora un ex socio
 foreach ( array( $pp_x, $pp_y, $pp_z, $pp_f ) as $pp_id ) { // inattive dal 2001: in testa all'elenco
 	$wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_id ) );
@@ -121,6 +124,7 @@ $wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_o ) );
 $wpdb->update( Db::t( 'people' ), array( 'created_at' => '2001-01-01 10:00:00', 'joined_on' => '2001-01-01' ), array( 'id' => $pp_o ) );
 $wpdb->insert( Db::t( 'memberships' ), array( 'person_id' => $pp_o, 'social_year' => '2001', 'valid_from' => '2001-01-01', 'valid_to' => '2001-12-31', 'source' => 'manual', 'created_at' => '2001-01-01 10:00:00' ) );
 $pp_all  = array( $pp_x, $pp_y, $pp_z, $pp_f, $pp_n, $pp_o );
+asem_ok( false !== strpos( Privacy::blocker( $pp_n ), 'anno fiscale non ancora chiuso' ) && null !== asem_throws( function () use ( $pp_n ) { Plugin::people()->delete( $pp_n ); } ) && 'Attuale' === Plugin::people()->get( $pp_n )['first_name'], 'anonimizza: chi è socio in un anno non chiuso non si anonimizza né si elimina' );
 $pp_bulk = array_column( Privacy::bulk_candidates( $pp_all ), 'id' );
 sort( $pp_bulk );
 asem_ok( array( $pp_x, $pp_y, $pp_z ) === $pp_bulk && in_array( $pp_f, array_column( Privacy::retention_candidates(), 'id' ), true ), 'anonimizza in blocco: solo chi è inattivo; chi si rinnova da solo o è socio in un anno non chiuso resta uno per uno' );
@@ -147,6 +151,6 @@ asem_ok( false !== strpos( $pp_r[1], 'Persone rese anonime: 2.' ) && ! empty( $p
 asem_ok( 'Exresta' === $pp_row( $pp_z )['first_name'] && 'Attuale' === $pp_row( $pp_n )['first_name'], 'anonimizza in blocco: chi non è scelto o è attivo resta' );
 $pp_log = wp_json_encode( Audit::recent( 5, 'person.anonymized' ) );
 asem_ok( false !== strpos( $pp_log, 'person.anonymized_many' ) && false === strpos( $pp_log, 'Exuno' ), 'anonimizza in blocco: nel registro azioni nessun nome' );
-Privacy::anonymize( $pp_z );
-Privacy::anonymize( $pp_f );
-Privacy::anonymize( $pp_o );
+Privacy::anonymize( asem_ready_to_delete( $pp_z ) );
+Privacy::anonymize( asem_ready_to_delete( $pp_f ) );
+Privacy::anonymize( asem_ready_to_delete( $pp_o ) );

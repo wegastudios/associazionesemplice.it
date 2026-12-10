@@ -114,7 +114,8 @@ final class CertificatesPage {
 		}
 		$people = Plugin::people()->get_many( array_column( $list, 'person_id' ) );
 		echo '<div class="notice notice-info inline"><p><strong>' . esc_html( sprintf( 1 === count( $list ) ? Texts::t( '%d certificato si cancella entro 30 giorni' ) : Texts::t( '%d certificati si cancellano entro 30 giorni' ), count( $list ) ) ) . '</strong></p>'
-			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, %1$d giorni dopo che ne è iniziato uno più recente, oppure %2$d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::replaced_days(), CertificateRetention::months() ) ) . '</p>';
+			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, %1$d giorni dopo che ne è iniziato uno più recente, oppure %2$d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::replaced_days(), CertificateRetention::months() ) ) . '</p>'
+			. '<p>' . esc_html( Texts::t( 'Se l\'anno fiscale in cui il certificato non è più servito non è ancora chiuso, si aspetta comunque la chiusura dell\'anno oppure 12 mesi.' ) ) . '</p>';
 		echo '<table class="widefat striped asem-rows"><thead><tr><th>' . esc_html( Texts::t( 'Persona' ) ) . '</th><th>' . esc_html( Texts::t( 'Tipo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scaduto il' ) ) . '</th><th>' . esc_html( Texts::t( 'Perché' ) ) . '</th><th>' . esc_html( Texts::t( 'Si cancella il' ) ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $list as $c ) {
 			$p = $people[ $c['person_id'] ] ?? null;

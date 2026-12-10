@@ -6,6 +6,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Quanto si conserva un certificato medico (regole approvate da Audit il 1/12/2026, decisione del titolare «cancelliamo certificati scaduti o inutili»).
  *  - Sostituito: un certificato più recente della stessa persona, già valido, lo sostituisce; il vecchio si cancella N giorni dopo l'inizio del nuovo (impostazione, di partenza 30).
+ *  - In ogni caso non prima della chiusura dell'anno fiscale in cui il certificato ha smesso di servire, oppure di 12 mesi (decisione del 10/12/2026).
  *  - Scaduto senza seguito: si cancella N mesi dopo la scadenza (impostazione della segreteria, di partenza 12), solo se la persona non è iscritta
  *    né prenotata per il futuro ad attività che richiedono il certificato.
  *  - Persona eliminata o anonimizzata: subito (ProData::purge_person).
@@ -70,7 +71,7 @@ final class CertificateRetention {
 		// sostituiti: il più vecchio, quando uno più recente è già iniziato
 		$rows = $db->get_results( $db->prepare( "SELECT c.id, c.person_id, c.kind, c.expires_on, MIN(n.issued_on) AS newer_from FROM $t c JOIN $t n ON n.person_id = c.person_id AND n.id <> c.id AND n.expires_on > c.expires_on AND n.issued_on <= %s GROUP BY c.id, c.person_id, c.kind, c.expires_on", $today ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nome di tabella del plugin
 		foreach ( $rows as $r ) {
-			$due = self::add_days( (string) $r['newer_from'], $days );
+			$due = self::annuality_due( (string) $r['newer_from'], self::add_days( (string) $r['newer_from'], $days ) );
 			if ( $due <= $limit ) {
 				$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::REPLACED, 'due' => $due, 'ended' => (string) $r['newer_from'] );
 			}
@@ -80,10 +81,11 @@ final class CertificateRetention {
 		$rows = $db->get_results( $db->prepare( "SELECT c.id, c.person_id, c.kind, c.expires_on FROM $t c WHERE c.expires_on < %s AND NOT EXISTS ( SELECT 1 FROM $t n WHERE n.person_id = c.person_id AND n.id <> c.id AND n.expires_on > c.expires_on )", $cut ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nome di tabella del plugin
 		$need = self::still_needed( array_map( 'intval', array_column( $rows, 'person_id' ) ), $today );
 		foreach ( $rows as $r ) {
-			if ( isset( $need[ (int) $r['person_id'] ] ) || isset( $out[ (int) $r['id'] ] ) ) {
+			$due = self::annuality_due( (string) $r['expires_on'], self::add_months( (string) $r['expires_on'], $months ) );
+			if ( isset( $need[ (int) $r['person_id'] ] ) || isset( $out[ (int) $r['id'] ] ) || $due > $limit ) {
 				continue;
 			}
-			$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::EXPIRED, 'due' => self::add_months( (string) $r['expires_on'], $months ), 'ended' => (string) $r['expires_on'] );
+			$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::EXPIRED, 'due' => $due, 'ended' => (string) $r['expires_on'] );
 		}
 		foreach ( $out as $id => $c ) {
 			if ( isset( $kept[ $id ] ) && $kept[ $id ] > $c['due'] ) {
@@ -101,6 +103,20 @@ final class CertificateRetention {
 			}
 		);
 		return $out;
+	}
+
+	/**
+	 * Regola unica dell'annualità (decisione del titolare del 10/12/2026): un certificato che non serve più si cancella non prima della chiusura
+	 * dell'anno fiscale in cui ha smesso di servire, oppure di {@see MANUAL_MONTHS} mesi da quel giorno; una durata impostata più lunga vale.
+	 *
+	 * @param string $ended giorno da cui non serve più
+	 * @param string $due   giorno dato dalla durata impostata
+	 */
+	private static function annuality_due( string $ended, string $due ): string {
+		if ( YearLock::is_closed_date( $ended ) ) {
+			return $due;
+		}
+		return max( $due, self::add_months( $ended, self::MANUAL_MONTHS ) );
 	}
 
 	/** Persone iscritte (iscrizione aperta) o prenotate per il futuro ad attività che richiedono il certificato. @return array<int,true> */
