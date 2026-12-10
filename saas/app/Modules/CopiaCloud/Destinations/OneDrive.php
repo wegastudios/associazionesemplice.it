@@ -63,6 +63,26 @@ final class OneDrive extends OAuthDestination
         return 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
     }
 
+    protected function consentUrl(): string
+    {
+        return 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
+    }
+
+    protected function fileScope(): string
+    {
+        return 'Files.ReadWrite.AppFolder';
+    }
+
+    protected function extraScope(): string
+    {
+        return 'offline_access';
+    }
+
+    protected function consentOptions(): array
+    {
+        return ['response_mode' => 'query', 'prompt' => 'select_account'];
+    }
+
     protected function refusal(Response $response): CloudFailure
     {
         return match (true) {
