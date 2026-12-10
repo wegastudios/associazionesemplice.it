@@ -34,13 +34,12 @@ it('elenca i file con data e dimensione e li toglie lasciando la riga e la tracc
         $done = $r->forget($ids);
         $again = $r->forget($ids);
 
-        return [$ids, $docs[0]->date->toDateString(), $docs[0]->bytes, $done, $again, EInvoice::query()->find($issued->id), EInvoiceInbox::query()->find($inbox->id), iterator_to_array($r->documents(), false)];
+        return [$ids, $docs[0]->date->toDateString(), $docs[0]->bytes, $done, $again, $issuedRow = EInvoice::query()->find($issued->id), $inboxRow = EInvoiceInbox::query()->find($inbox->id), iterator_to_array($r->documents(), false), [$issuedRow?->xml, $issuedRow?->file_expired_at !== null, $issuedRow?->number, $inboxRow?->xml, $inboxRow?->file_expired_at !== null, $inboxRow?->supplier_name]];
     });
 
     expect($out[0])->toHaveCount(2)->and($out[0][0])->toStartWith('emessa:')->and($out[0][1])->toStartWith('ricevuta:')
         ->and($out[1])->toBe('2027-03-01')->and($out[2])->toBe(4)->and($out[3])->toBe(2)->and($out[4])->toBe(0)
-        ->and($out[5]->xml)->toBeNull()->and($out[5]->file_expired_at)->not->toBeNull()->and($out[5]->number)->toBe('1/2027')
-        ->and($out[6]->xml)->toBeNull()->and($out[6]->file_expired_at)->not->toBeNull()->and($out[6]->supplier_name)->toBeNull()
+        ->and($out[8])->toBe([null, true, '1/2027', null, true, null])
         ->and($out[7])->toBe([]);
 });
 
