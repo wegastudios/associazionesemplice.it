@@ -22,7 +22,7 @@ use InvalidArgumentException;
  * AI CONSULENTI). Il cumulo dell'anno = compensi dichiarati dalla persona per altri incarichi + compensi pagati da noi, in
  * ordine di data: a ogni modifica la divisione di tutti i compensi di quella persona nell'anno si ricalcola.
  *
- * @phpstan-type SummaryRow array{person_id: string, name: string, other_cents: int, gross_cents: int, cumulative_cents: int, taxable_cents: int, exempt_cents: int, contribution_base_cents: int, withholding_cents: int, net_cents: int, band: string}
+ * @phpstan-type SummaryRow array{person_id: string, name: string, other_cents: int, signed_on: string|null, gross_cents: int, cumulative_cents: int, taxable_cents: int, exempt_cents: int, contribution_base_cents: int, withholding_cents: int, net_cents: int, band: string}
  */
 final readonly class WorkService
 {
@@ -141,7 +141,7 @@ final readonly class WorkService
      *
      * @throws InvalidArgumentException
      */
-    public function declareOther(string $personId, int $year, int $cents, string $today): void
+    public function declareOther(string $personId, int $year, int $cents, string $today, string $signedOn): void
     {
         $this->requirePerson($personId);
         if ($year < 2000 || $year > 2100) {
@@ -150,11 +150,14 @@ final readonly class WorkService
         if ($cents < 0) {
             throw new InvalidArgumentException('L\'importo non può essere negativo.');
         }
+        if (! Expiry::isDate($signedOn) || $signedOn > $today) {
+            throw new InvalidArgumentException('Indica la data in cui il collaboratore ha firmato l\'autodichiarazione (non nel futuro).');
+        }
         $row = OtherIncome::query()->where('person_id', $personId)->where('year', $year)->first();
         if ($row === null) {
-            OtherIncome::query()->create(['person_id' => $personId, 'year' => $year, 'other_cents' => $cents, 'declared_on' => $today]);
+            OtherIncome::query()->create(['person_id' => $personId, 'year' => $year, 'other_cents' => $cents, 'declared_on' => $today, 'signed_on' => $signedOn]);
         } else {
-            $row->update(['other_cents' => $cents, 'declared_on' => $today]);
+            $row->update(['other_cents' => $cents, 'declared_on' => $today, 'signed_on' => $signedOn]);
         }
         $this->recompute($personId, $year);
     }
@@ -233,10 +236,13 @@ final readonly class WorkService
             $by[$p->person_id] = ['gross' => $r['gross'] + $p->gross_cents, 'taxable' => $r['taxable'] + $p->taxable_cents, 'exempt' => $r['exempt'] + $p->exempt_cents,
                 'base' => $r['base'] + $p->contribution_base_cents, 'wh' => $r['wh'] + $p->withholding_cents, 'net' => $r['net'] + $p->net_cents];
         }
+        /** @var array<string, string|null> $signed */
+        $signed = [];
         /** @var array<string, int> $others */
         $others = [];
         foreach (OtherIncome::query()->where('year', $year)->get() as $o) {
             $others[$o->person_id] = $o->other_cents;
+            $signed[$o->person_id] = $o->signed_on;
         }
         $ids = array_values(array_unique([...array_map('strval', array_keys($by)), ...array_map('strval', array_keys($others))]));
         $names = $this->names($ids);
@@ -244,7 +250,7 @@ final readonly class WorkService
         foreach ($ids as $personId) {
             $r = $by[$personId] ?? $zero;
             $other = $others[$personId] ?? 0;
-            $out[] = ['person_id' => $personId, 'name' => $names[$personId] ?? '', 'other_cents' => $other, 'gross_cents' => $r['gross'],
+            $out[] = ['person_id' => $personId, 'name' => $names[$personId] ?? '', 'other_cents' => $other, 'signed_on' => $signed[$personId] ?? null, 'gross_cents' => $r['gross'],
                 'cumulative_cents' => $other + $r['gross'], 'taxable_cents' => $r['taxable'], 'exempt_cents' => $r['exempt'],
                 'contribution_base_cents' => $r['base'], 'withholding_cents' => $r['wh'], 'net_cents' => $r['net'], 'band' => SportWorkRules::band($other + $r['gross'], $this->rules->int(SportFiscalRules::CONTRIBUTION_THRESHOLD, "{$year}-12-31"), $this->rules->int(SportFiscalRules::TAX_THRESHOLD, "{$year}-12-31"))];
         }
