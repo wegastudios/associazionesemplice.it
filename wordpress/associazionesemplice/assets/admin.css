@@ -386,3 +386,9 @@
 .asem .asem-chip button.button-link-delete:not(.button) { text-decoration: none; font-size: 1.1em; line-height: 1; padding: 0 2px; }
 .asem #asem-medical input[type=text] { max-width: 100%; box-sizing: border-box; }
 .asem form.asem-inline .button { max-width: 100%; box-sizing: border-box; white-space: normal; height: auto; min-height: 30px; }
+
+/* Pannello sul telefono: pulsanti con testo lungo, menu e campi larghi restano dentro lo schermo (copia di sicurezza, pagamenti, presenze, affiliazioni) */
+@media screen and (max-width: 782px) {
+	.asem .button { max-width: 100%; white-space: normal; height: auto; }
+	.asem select, .asem input.regular-text, .asem input.large-text { max-width: 100%; box-sizing: border-box; }
+}
