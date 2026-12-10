@@ -1,18 +1,19 @@
 # Conservazione e cancellazione dei dati di un'associazione
 
-Decisioni della titolare del 13/11/2026. Oggi il valore c'è (`saas.portal.retention_days` = 180) ma nessuna
-cancellazione parte: questo documento dice cosa costruire.
+Decisioni del 13/11/2026, aggiornate il 10/12/2026: **dopo la fine del servizio i dati restano 12 mesi** (prima 180 giorni). Parole
+del titolare: «le associazioni hanno 12 mesi per riattivare il servizio senza perdere i dati inseriti». Nel codice sono 366
+giorni (`saas.portal.retention_days`), così non sono mai meno di 12 mesi, nemmeno con l'anno bisestile.
 
 ## 1. Le regole decise
 
-1. **I 180 giorni partono dalla scadenza**: l'ultimo giorno pagato (`until`) è la data certa di ultimo accesso. Vale per
+1. **I 12 mesi partono dalla scadenza**: l'ultimo giorno pagato (`until`) è la data certa di ultimo accesso. Vale per
    chi non rinnova (sospesa il giorno dopo) e per chi dà disdetta (la disdetta ferma il rinnovo, il servizio dura fino a
    `until`).
 2. **Un'associazione sospesa non esporta nulla**: vede solo la pagina del pagamento. Chi vuole i suoi dati li esporta
    **finché è attiva**, anche dopo aver dato disdetta e fino alla scadenza. Durante la prova non si esporta
    (`terms.trial.exports`).
-3. **Dopo 180 giorni la cancellazione è automatica**, senza conferma di una persona dello staff.
-4. **Registro delle azioni**: si tengono l'anno solare corrente e quello precedente (taglio al 1° gennaio, in UTC, non all'anno fiscale: il registro resta da uno a due anni). Il comando gira il 1° di ogni mese; la prima cancellazione reale in produzione è il 1° gennaio 2028, per il 2026 e prima. Dopo 180 giorni dalla scadenza si cancella
+3. **Dopo 12 mesi la cancellazione è automatica**, senza conferma di una persona dello staff.
+4. **Registro delle azioni**: si tengono l'anno solare corrente e quello precedente (taglio al 1° gennaio, in UTC, non all'anno fiscale: il registro resta da uno a due anni). Il comando gira il 1° di ogni mese; la prima cancellazione reale in produzione è il 1° gennaio 2028, per il 2026 e prima. Dopo 12 mesi dalla scadenza si cancella
    anche quello dell'associazione.
 
 ## 2. Le date
@@ -21,13 +22,15 @@ cancellazione parte: questo documento dice cosa costruire.
 |---|---|
 | Fino a `until` | L'associazione è attiva e può esportare, anche se ha disdetto. |
 | 30 e 7 giorni prima di `until`, se ha disdetto o non ha un pagamento in corso | Avviso del portale (riguarda il pagamento): «dopo la scadenza non potrai più esportare i tuoi dati». Il gestionale non lo manda. |
-| `until` + 1 | Sospensione. Si segna `suspended_at` e `purge_after` = `until` + 180. Accesso solo alla pagina del pagamento. Avviso a titolare e amministratori: cosa è successo, che i dati restano fino al `purge_after`, come riattivare. |
-| Giorni 30, 90, 150, 170 dalla scadenza | Promemoria con i giorni che mancano. |
-| Giorno 179 | Ultimo avviso: «domani si cancella». |
-| Giorno 180 | Cancellazione automatica (§4). |
+| `until` + 1 | Sospensione. Si segna `suspended_at` e `purge_after` = `until` + 366 giorni. Accesso solo alla pagina del pagamento. Avviso a titolare e amministratori: cosa è successo, che i dati restano fino al `purge_after`, come riattivare. |
+| 60, 30 e 7 giorni prima della cancellazione | Promemoria con i giorni che mancano. |
+| Il giorno prima | Ultimo avviso: «domani si cancella». |
+| Passati i 12 mesi | Cancellazione automatica (§4). |
 
 Si riattiva in qualsiasi giorno fino alla cancellazione pagando: lo stato torna `active`, le date si azzerano e nulla è
-perso (le esportazioni tornano disponibili).
+perso (le esportazioni tornano disponibili). In questi 12 mesi non si cancella nemmeno un file: il giro dei documenti a fine conservazione
+(`saas:documents:expire`) salta le associazioni con il servizio finito e azzera i lotti già avvisati. Dopo la riattivazione i file
+già oltre la loro scadenza ricevono un avviso nuovo e restano almeno altri 7 giorni.
 
 ## 3. Cosa si cancella e cosa resta
 
@@ -165,20 +168,20 @@ nel registro.
 ## 7. Ancora aperto
 
 1. **Conservazione per legge.** Il progetto dice che la contabilità l'associazione la deve conservare per i tempi di
-   legge e che, se la perde dopo 180 giorni dalla scadenza, la responsabilità è sua. Quali tempi e quali articoli valgono
+   legge e che, se la perde dopo 12 mesi dalla scadenza, la responsabilità è sua. Quali tempi e quali articoli valgono
    per un'associazione (e quali per una iscritta al RUNTS) li deve dire il commercialista: va scritto nei termini e
    nell'informativa, con l'esportazione prima della scadenza come strada indicata.
 2. **Avvisi sull'esportazione prima della scadenza:** la regola 2 funziona solo se chi sta per scadere lo sa. I testi dei
    due avvisi (30 e 7 giorni prima) li scrive l'audit.
 3. **Backup:** le copie esistenti scadono da sole, entro 30 giorni; fino ad allora restano apribili (§3 bis). Da provare
    con `saas:backup:restore-test` su un'associazione di prova.
-4. **Termini e informativa** (portale): regola dei 180 giorni dalla scadenza, nessuna esportazione dopo la scadenza,
+4. **Termini e informativa** (portale): regola dei 12 mesi dalla scadenza, nessuna esportazione dopo la scadenza,
    cancellazione automatica e non recuperabile dal gestionale; chiavi distrutte subito e copie di sicurezza che scadono da sole entro 30 giorni (§3 bis).
 
 ## 8. Fine della prova senza un piano (decisione della titolare, 13/11/2026)
 
 Chi non sceglie un piano alla fine dei 30 giorni di prova non ha avuto un abbonamento: i dati della prova si
-cancellano **7 giorni dopo la fine della prova** (`terms.lifecycle.trial_purge_days`, dalla configurazione del gestionale), non dopo 180. Prima partono email di avviso,
+cancellano **7 giorni dopo la fine della prova** (`terms.lifecycle.trial_purge_days`, dalla configurazione del gestionale), non dopo 12 mesi. Prima partono email di avviso,
 con una proposta scontata che dà il portale (`terms.trial.end_discount_percent`, partenza 0), perché solo il portale conosce il codice sconto: gli avvisi del gestionale non nominano lo sconto. Non si
 esporta (la prova non esporta). La cancellazione usa gli stessi passi di §3–4 con la scadenza della prova al posto di
 `until`; chi sceglie un piano prima, la ferma. Sequenza degli avvisi da definire con l'audit (per esempio al giorno
@@ -199,7 +202,7 @@ La cancellazione notturna parte solo se, insieme: la scadenza più i giorni di c
 
 **Come partono gli avvisi.** Il comando mette in coda un lavoro per associazione e per avviso (`SendLifecycleNotice`, posta massiva). La riga in `core.org_notices` si scrive al momento dell'invio, nella stessa transazione dell'invio a tutti i titolari e amministratori: se l'invio non riesce la riga non resta e il lavoro (o il giro del giorno dopo) ci riprova. Limite noto: la riga è una per associazione, non per destinatario, perché è quella che la cancellazione automatica legge; se l'invio si ferma a metà, il nuovo tentativo riscrive anche a chi l'aveva già ricevuto. Con uno o due destinatari per associazione il caso è raro; una riga per destinatario richiederebbe di cambiare la tabella e la regola della cancellazione.
 
-**I numeri hanno una sola fonte**: `saas.portal.retention_days` (180, dalla scadenza) e `saas.portal.trial_purge_days` (7, dalla fine della prova). Le email dicono la data esatta: l'ultimo giorno in cui i dati ci sono è la scadenza più i giorni di conservazione; l'eliminazione avviene dopo.
+**I numeri hanno una sola fonte**: `saas.portal.retention_days` (366, cioè 12 mesi, dalla scadenza) e `saas.portal.trial_purge_days` (7, dalla fine della prova). Le email dicono la data esatta: l'ultimo giorno in cui i dati ci sono è la scadenza più i giorni di conservazione; l'eliminazione avviene dopo.
 
 ## 11. Cancellazione automatica di dati mentre l'associazione è attiva (20/11/2026)
 

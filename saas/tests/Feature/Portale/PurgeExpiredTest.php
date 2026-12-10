@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Notification;
 require_once __DIR__.'/PortalHelpers.php';
 
 /*
- * Cancellazione dei dati scaduti (docs/CANCELLAZIONE_DATI.md): 180 giorni dalla scadenza, 7 dopo la fine della prova.
+ * Cancellazione dei dati scaduti (docs/CANCELLAZIONE_DATI.md): 12 mesi (366 giorni) dalla scadenza, 7 giorni dopo la fine della prova.
  */
 
 beforeEach(function (): void {
@@ -44,11 +44,11 @@ beforeEach(function (): void {
     };
 });
 
-it('cancella i dati scaduti da più di 180 giorni e lascia le altre associazioni', function (): void {
+it('cancella i dati scaduti da più di 12 mesi e lascia le altre associazioni', function (): void {
     $alfa = ($this->provision)('sub_a', 'Alfa', 'alfa-circolo', 'solo-alfa@example.com');
     $beta = ($this->provision)('sub_b', 'Beta', 'beta-circolo', 'solo-beta@example.com');
-    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(181)->toDateString()]);
-    ($this->ripen)($alfa, now()->subDays(181)->toDateString());
+    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(367)->toDateString()]);
+    ($this->ripen)($alfa, now()->subDays(367)->toDateString());
     ($this->entitle)($beta, 'sub_b', ['status' => 'active', 'until' => now()->addDays(10)->toDateString()]);
     $this->orgContext()->run($alfa, fn () => Person::create(['type' => 'founder', 'first_name' => 'Mario', 'last_name' => 'Rossi']));
     $this->orgContext()->run($beta, fn () => Person::create(['type' => 'founder', 'first_name' => 'Bruno', 'last_name' => 'Bianchi']));
@@ -76,10 +76,30 @@ it('chi non ha scelto un piano si cancella 7 giorni dopo la fine della prova, no
     expect(Org::withTrashed()->findOrFail($prova)->deleted_at)->not->toBeNull();
 })->skip('Da definire con la regola della prova: serve il segno «prova» sui diritti.');
 
+it('entro i 12 mesi non cancella niente e chi riattiva ritrova i suoi dati', function (): void {
+    $alfa = ($this->provision)('sub_a', 'Alfa', 'alfa-circolo', 'alfa@example.com');
+    $until = now()->subDays(366)->toDateString();
+    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => $until]);
+    ($this->ripen)($alfa, $until);
+    $this->orgContext()->run($alfa, fn () => Person::create(['type' => 'founder', 'first_name' => 'Mario', 'last_name' => 'Rossi']));
+    config(['saas.portal.purge_enabled' => true]);
+
+    $this->artisan('saas:portal:purge-expired')->assertSuccessful();
+    expect(Org::withTrashed()->findOrFail($alfa)->deleted_at)->toBeNull();
+
+    // Riattivata l'ultimo giorno: il giorno dopo, e anche molto dopo, non c'è più niente da cancellare.
+    applySubscription($this->portal, subscriptionClaims($alfa, 2, ['ref' => 'sub_a', 'status' => 'active', 'until' => now()->addYear()->toDateString()]), $alfa);
+    $this->travel(30)->days();
+    $this->artisan('saas:portal:purge-expired')->assertSuccessful();
+    $org = Org::withTrashed()->findOrFail($alfa);
+    expect($org->deleted_at)->toBeNull()->and($org->status)->toBe('active')->and(($this->people)($alfa))->toBe(1)
+        ->and(DB::table('core.orgs')->where('id', $alfa)->value('suspended_at'))->toBeNull();
+});
+
 it('non cancella nulla con l\'interruttore spento, e con --dry-run elenca soltanto', function (): void {
     $alfa = ($this->provision)('sub_a', 'Alfa', 'alfa-circolo', 'alfa@example.com');
-    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(300)->toDateString()]);
-    ($this->ripen)($alfa, now()->subDays(300)->toDateString());
+    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(380)->toDateString()]);
+    ($this->ripen)($alfa, now()->subDays(380)->toDateString());
 
     $this->artisan('saas:portal:purge-expired')->assertSuccessful();
     expect(Org::withTrashed()->findOrFail($alfa)->deleted_at)->toBeNull();
@@ -93,8 +113,8 @@ it('si ferma se i candidati di una notte sono troppi', function (): void {
     $alfa = ($this->provision)('sub_a', 'Alfa', 'alfa-circolo', 'alfa@example.com');
     $beta = ($this->provision)('sub_b', 'Beta', 'beta-circolo', 'beta@example.com');
     foreach ([[$alfa, 'sub_a'], [$beta, 'sub_b']] as [$id, $ref]) {
-        ($this->entitle)($id, $ref, ['status' => 'suspended', 'until' => now()->subDays(300)->toDateString()]);
-        ($this->ripen)($id, now()->subDays(300)->toDateString());
+        ($this->entitle)($id, $ref, ['status' => 'suspended', 'until' => now()->subDays(380)->toDateString()]);
+        ($this->ripen)($id, now()->subDays(380)->toDateString());
     }
     config(['saas.portal.purge_enabled' => true, 'saas.portal.purge_max_per_night' => 1]);
 
@@ -119,11 +139,11 @@ it('non cancella se la sospensione non l\'ha scritta il SaaS da abbastanza tempo
 it('non cancella senza l\'avviso finale partito da almeno 24 ore', function (): void {
     $alfa = ($this->provision)('sub_a', 'Alfa', 'alfa-circolo', 'alfa@example.com');
     $beta = ($this->provision)('sub_b', 'Beta', 'beta-circolo', 'beta@example.com');
-    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(300)->toDateString()]);
-    ($this->entitle)($beta, 'sub_b', ['status' => 'suspended', 'until' => now()->subDays(300)->toDateString()]);
+    ($this->entitle)($alfa, 'sub_a', ['status' => 'suspended', 'until' => now()->subDays(380)->toDateString()]);
+    ($this->entitle)($beta, 'sub_b', ['status' => 'suspended', 'until' => now()->subDays(380)->toDateString()]);
     // Alfa: nessun avviso. Beta: avviso partito due ore fa.
-    DB::connection('pgsql_owner')->table('core.orgs')->whereIn('id', [$alfa, $beta])->update(['suspended_at' => now()->subDays(300)]);
-    DB::connection('pgsql_owner')->table('core.org_notices')->insert(['org_id' => $beta, 'kind' => 'purge_1', 'until' => now()->subDays(300)->toDateString(), 'sent_at' => now()->subHours(2)]);
+    DB::connection('pgsql_owner')->table('core.orgs')->whereIn('id', [$alfa, $beta])->update(['suspended_at' => now()->subDays(380)]);
+    DB::connection('pgsql_owner')->table('core.org_notices')->insert(['org_id' => $beta, 'kind' => 'purge_1', 'until' => now()->subDays(380)->toDateString(), 'sent_at' => now()->subHours(2)]);
     config(['saas.portal.purge_enabled' => true]);
 
     $this->artisan('saas:portal:purge-expired')->assertSuccessful();

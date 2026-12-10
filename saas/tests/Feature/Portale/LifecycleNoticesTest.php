@@ -20,19 +20,22 @@ use Symfony\Component\Mailer\Exception\TransportException;
 require_once __DIR__.'/PortalHelpers.php';
 
 it('sceglie l\'avviso giusto per ogni giorno del ciclo', function (): void {
-    $config = new PortalConfig(new Repository(['saas' => ['portal' => ['retention_days' => 180, 'trial_purge_days' => 7]]]));
+    $config = new PortalConfig(new Repository(['saas' => ['portal' => ['retention_days' => 366, 'trial_purge_days' => 7]]]));
     $n = static fn (string $e, string $o, int $offset): ?string => SendLifecycleNoticesCommand::notice($e, $o, $offset, $config)[0] ?? null;
 
     expect($n('cancelled', 'active', -30))->toBeNull()          // la scadenza vicina è un avviso sui soldi: lo manda il portale
         ->and($n('past_due', 'active', -7))->toBeNull()
         ->and($n('active', 'active', -7))->toBeNull()          // chi paga non riceve l'avviso di scadenza
         ->and($n('active', 'suspended', 1))->toBe('suspended')
-        ->and($n('active', 'suspended', 30))->toBe('purge_30')
-        ->and($n('active', 'suspended', 90))->toBe('purge_90')
-        ->and($n('active', 'suspended', 150))->toBe('purge_150')
-        ->and($n('active', 'suspended', 170))->toBe('purge_170')
-        ->and($n('active', 'suspended', 179))->toBe('purge_1')
-        ->and($n('active', 'suspended', 180))->toBeNull()
+        ->and($n('cancelled', 'suspended', 1))->toBe('suspended') // chi ha disdetto riceve gli stessi avvisi
+        ->and($n('cancelled', 'suspended', 365))->toBe('purge_1')
+        ->and($n('active', 'suspended', 180))->toBe('suspended')  // a metà dell'anno non si ripete niente: il primo avviso è già partito
+        ->and($n('active', 'suspended', 305))->toBe('suspended')
+        ->and($n('active', 'suspended', 306))->toBe('purge_left_60')
+        ->and($n('active', 'suspended', 336))->toBe('purge_left_30')
+        ->and($n('active', 'suspended', 359))->toBe('purge_left_7')
+        ->and($n('active', 'suspended', 365))->toBe('purge_1')
+        ->and($n('active', 'suspended', 366))->toBeNull()
         ->and($n('trial', 'active', -7))->toBe('trial_7')
         ->and($n('trial', 'active', -2))->toBe('trial_2')
         ->and($n('trial', 'active', 0))->toBe('trial_0')
@@ -82,11 +85,11 @@ it('l\'avviso va in coda e un errore all\'invio non consuma la prenotazione', fu
 });
 
 it('ogni avviso del gestionale è nell\'elenco dei suoi e nessuno riguarda i soldi', function (): void {
-    $config = new PortalConfig(new Repository(['saas' => ['portal' => ['retention_days' => 180, 'trial_purge_days' => 7]]]));
+    $config = new PortalConfig(new Repository(['saas' => ['portal' => ['retention_days' => 366, 'trial_purge_days' => 7]]]));
     $found = [];
     foreach (['active', 'cancelled', 'past_due', 'trial'] as $entitlement) {
         foreach (['active', 'suspended'] as $org) {
-            for ($offset = -40; $offset <= 200; $offset++) {
+            for ($offset = -40; $offset <= 400; $offset++) {
                 $kind = SendLifecycleNoticesCommand::notice($entitlement, $org, $offset, $config)[0] ?? null;
                 if ($kind !== null) {
                     $found[$kind] = true;
@@ -104,18 +107,18 @@ it('i testi dicono la data vera e il giusto singolare o plurale', function (): v
     $this->travelTo('2026-12-01');
     $last = CarbonImmutable::parse('2026-12-10');
     $text = static function (string $kind, int $days) use ($last): string {
-        $mail = (new OrgLifecycleNotification($kind, 'Circolo Alfa', $days, 'https://example.com/account', 180, $last))->toMail(new AnonymousNotifiable);
+        $mail = (new OrgLifecycleNotification($kind, 'Circolo Alfa', $days, 'https://example.com/account', 366, $last))->toMail(new AnonymousNotifiable);
 
         return $mail->subject."\n".implode("\n", $mail->introLines)."\n".$mail->actionText;
     };
 
     $suspended = $text('suspended', 0);
     expect($suspended)->toContain('Circolo Alfa · Gestionale sospeso')
-        ->and($suspended)->toContain('per 180 giorni dalla scadenza, fino al 10/12/2026; poi vengono eliminati dal gestionale; le copie di sicurezza scadono da sole entro 30 giorni.')
+        ->and($suspended)->toContain('per 12 mesi dalla scadenza, fino al 10/12/2026; poi vengono eliminati dal gestionale; le copie di sicurezza scadono da sole entro 30 giorni.')
         ->and($suspended)->toContain('Se rinnovi entro il 10/12/2026 ritrovi tutti i dati come li hai lasciati.')
         ->and($suspended)->toContain('Riattiva il gestionale');
 
-    $purge = $text('purge_30', 0);
+    $purge = $text('purge_left_30', 0);
     expect($purge)->toContain('I dati vengono eliminati dopo il 10/12/2026')->and($purge)->toContain('tra 9 giorni')
         ->and($purge)->toContain('Fino al 10/12/2026 puoi riattivare il gestionale rinnovando l\'abbonamento.');
 

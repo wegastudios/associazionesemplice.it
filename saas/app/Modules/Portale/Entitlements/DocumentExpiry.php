@@ -13,7 +13,6 @@ use App\Modules\Core\Contracts\RetainedDocument;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Portale\Notifications\DocumentExpiryNotice;
-use App\Modules\Portale\PortalConfig;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
@@ -23,7 +22,7 @@ use Throwable;
 
 /**
  * Documenti scaduti (decisioni del titolare del 9/12/2026, piano «conservazione documenti»). Ogni notte, per le
- * associazioni con abbonamento non chiuse, si calcola la scadenza di ogni file ({@see DocumentRetention}):
+ * associazioni con il servizio attivo, si calcola la scadenza di ogni file ({@see DocumentRetention}):
  *  - Archivio documenti attivo e pagato → fine dell'anno fiscale + 10 anni;
  *  - Archivio disdetto (c'era e il periodo pagato è finito, quindi il pacchetto non c'è più) → anno chiuso come
  *    sotto; documenti senza chiusura d'anno → caricamento + 12 mesi;
@@ -33,7 +32,9 @@ use Throwable;
  * Gli avvisi vanno per lotti: il primo quando la prima scadenza è entro 60 giorni, e il lotto prende le scadenze dei 30
  * giorni dopo; la cancellazione è il giorno dell'ultima del lotto, mai prima di 7 giorni dal primo avviso. Altri avvisi a
  * 30 e a 7 giorni. Si cancellano solo i file del lotto che c'erano già al primo avviso e che risultano ancora scaduti quel
- * giorno (se nel frattempo torna l'Archivio, non si cancella niente). Avvisi e cancellazione solo con
+ * giorno (se nel frattempo torna l'Archivio, non si cancella niente). A servizio finito non si cancella nessun
+ * file e il lotto già avvisato si azzera: l'ente ha 12 mesi per riattivare senza perdere i dati (decisione del titolare del
+ * 10/12/2026); dopo la riattivazione gli avvisi ripartono da capo. Avvisi e cancellazione solo con
  * `saas.addons.purge_enabled` acceso; la prova a vuoto conta e basta, senza scrivere niente.
  *
  * @phpstan-type Item array{source: int, doc: RetainedDocument, expires: CarbonImmutable, unclosed: bool}
@@ -81,9 +82,19 @@ final readonly class DocumentExpiry
         }
 
         $orgs = $this->central()->table('core.org_entitlements as e')->join('core.orgs as o', 'o.id', '=', 'e.org_id')
-            ->whereNull('o.deleted_at')->where('o.status', '<>', 'closed')->where('e.rev', '>', 0)->orderBy('e.org_id')->pluck('e.org_id')->all();
-        foreach ($orgs as $orgId) {
+            ->whereNull('o.deleted_at')->where('o.status', '<>', 'closed')->where('e.rev', '>', 0)->orderBy('e.org_id')->get(['e.org_id', 'e.until', 'o.status']);
+        foreach ($orgs as $row) {
+            $orgId = $row->org_id ?? null;
             if (! is_string($orgId)) {
+                continue;
+            }
+            $until = $row->until ?? null;
+            if (($row->status ?? null) !== 'active' || (is_string($until) && CarbonImmutable::parse($until)->startOfDay()->lt($today))) {
+                if (! $dryRun) {
+                    $this->central()->table('core.document_expiry')->where('org_id', $orgId)->whereNotNull('purge_on')
+                        ->update(['purge_on' => null, 'noticed_at' => null, 'notified_30' => null, 'notified_7' => null]);
+                }
+
                 continue;
             }
             try {
@@ -277,11 +288,10 @@ final readonly class DocumentExpiry
     }
 
     /**
-     * Ultimo giorno coperto dall'Archivio quando è già disdetto, o null se si rinnova. Dai diritti firmati dal portale:
-     *  - abbonamento disdetto (cancelled) → `until`; pagamento in ritardo (past_due) → `until` più la tolleranza;
-     *  - contratto v3 con tutte le righe dell'Archivio tolte dal cliente → l'ultimo `retired_on`.
-     * Il più vicino dei due. Una riga che si rinnova (senza `retired_on`) non dà una fine: i suoi `ends_on` si spostano
-     * a ogni rinnovo e non devono far partire avvisi.
+     * Ultimo giorno coperto dall'Archivio quando il cliente l'ha tolto, o null se si rinnova: contratto v3 con tutte le
+     * righe dell'Archivio tolte → l'ultimo `retired_on`. Una riga che si rinnova (senza `retired_on`) non dà una fine: i suoi
+     * `ends_on` si spostano a ogni rinnovo e non devono far partire avvisi. Nemmeno la disdetta dell'intero servizio o un
+     * pagamento in ritardo la danno: a servizio finito i file restano per i 12 mesi in cui si può riattivare.
      */
     public function archiveEnds(string $orgId): ?CarbonImmutable
     {
@@ -289,15 +299,6 @@ final readonly class DocumentExpiry
         $claims = is_string($raw) ? json_decode($raw, true) : null;
         if (! is_array($claims)) {
             return null;
-        }
-        $grace = $this->app->make(PortalConfig::class)->graceDays();
-        $ends = [];
-        $status = $claims['status'] ?? null;
-        $until = is_string($claims['until'] ?? null) ? CarbonImmutable::parse($claims['until'])->startOfDay() : null;
-        if ($until !== null && $status === 'cancelled') {
-            $ends[] = $until;
-        } elseif ($until !== null && $status === 'past_due') {
-            $ends[] = $until->addDays(max(0, $grace));
         }
         $subscription = is_array($claims['subscription'] ?? null) ? $claims['subscription'] : [];
         if (($subscription['v'] ?? null) === 3 && is_array($subscription['lines'] ?? null)) {
@@ -319,15 +320,12 @@ final readonly class DocumentExpiry
                 foreach ($retired as $day) {
                     $last = $day->gt($last) ? $day : $last;
                 }
-                $ends[] = $last;
+
+                return $last;
             }
         }
-        $first = null;
-        foreach ($ends as $day) {
-            $first = $first === null || $day->lt($first) ? $day : $first;
-        }
 
-        return $first;
+        return null;
     }
 
     /** @param  list<Item>  $batch */

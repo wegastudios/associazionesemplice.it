@@ -11,7 +11,8 @@ namespace App\Modules\Core\Contracts;
  *  - con l'Archivio documenti attivo e pagato: fine dell'anno fiscale + 10 anni;
  *  - senza: 12 mesi dopo la più tarda tra la fine dell'anno fiscale e la sua chiusura nel gestionale; un anno mai chiuso,
  *    fine dell'anno + 24 mesi; senza anno fiscale, 12 mesi dal caricamento;
- *  - Archivio disdetto, finito il periodo pagato: 12 mesi dal caricamento.
+ *  - Archivio disdetto, finito il periodo pagato: gli anni chiusi contano 12 mesi dalla chiusura, il resto dal caricamento;
+ *  - a servizio finito: non si cancella nessun file per i 12 mesi in cui si può riattivare.
  * Avvisi al titolare a 60, 30 e 7 giorni; mai una cancellazione senza un avviso di almeno 7 giorni prima.
  * Ogni modulo che tiene documenti si registra con il tag TAG e lavora dentro l'associazione (OrgContext).
  */

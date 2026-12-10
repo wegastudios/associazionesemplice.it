@@ -454,9 +454,10 @@ return [
         // Giorni dopo la scadenza prima che il SaaS sospenda da sé un'associazione: 0 = sospesa il giorno dopo l'ultimo giorno pagato
         // (decisione del 13/11/2026).
         'grace_days' => 0,
-        // Giorni in cui si conservano i dati di un'associazione sospesa o che ha disdetto, poi si cancellano (decisione del 13/11/2026).
+        // Giorni in cui si conservano i dati di un'associazione sospesa o che ha disdetto, poi si cancellano: 12 mesi, in cui
+        // si riattiva senza perdere niente (decisione del 10/12/2026, prima 180 giorni). 366 e non 365: mai meno di 12 mesi, anche col bisestile.
         // La cancellazione la fa `saas:portal:purge-expired`, ogni notte solo se `purge_enabled` è acceso.
-        'retention_days' => 180,
+        'retention_days' => 366,
         // Giorni dopo la fine della prova, senza un piano, prima di cancellare i dati della prova (decisione del 13/11/2026).
         'trial_purge_days' => 7,
         // Avvisi sul ciclo di vita (scadenza, sospensione, cancellazione, fine prova): spenti finché non si accendono.
