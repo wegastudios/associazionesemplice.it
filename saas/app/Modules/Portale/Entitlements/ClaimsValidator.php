@@ -87,6 +87,8 @@ final class ClaimsValidator
         $allowed = match ($package) {
             Package::Resources => self::RESOURCE_KINDS,
             Package::EInvoice => ['yearly'],
+            // Tetto mensile di pezzi di SMS (titolare 10/12/2026); senza, vale quello di partenza di SmsService.
+            Package::Communications => ['sms_monthly'],
             Package::CustomDomain => ['domain'],
             // Sito (decisioni del titolare 2/12/2026): solo quanti siti. Niente tetto di pagine, niente spazio per sito: lo
             // spazio è unico e condiviso da tutta l'associazione (storage_gb), e quello in più si compra a parte.
@@ -105,6 +107,7 @@ final class ClaimsValidator
                 'web' => self::bool(self::object($kind, 'resources')['web'] ?? null, 'resources.web'),
             ], $limits),
             Package::EInvoice => ['yearly' => self::int($limits['yearly'] ?? null, 'einvoice.yearly', 0, 1_000_000)],
+            Package::Communications => isset($limits['sms_monthly']) ? ['sms_monthly' => self::int($limits['sms_monthly'], 'communications.sms_monthly', 0, 1_000_000)] : [],
             // Nella v2 il dominio si imposta a parte (domain.set): il pacchetto può esserci senza.
             Package::CustomDomain => isset($limits['domain']) ? ['domain' => self::domain($limits['domain'])] : [],
             Package::Site => array_map(static fn (mixed $n): int => self::int($n, 'site', 0, 10_000_000), $limits),
