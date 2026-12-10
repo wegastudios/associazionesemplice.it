@@ -112,7 +112,7 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
                 <p class="mb-3 text-sm text-muted">
                     {{ invoice.type === 'TD04' ? 'Registra la restituzione: è lo storno dell’entrata della fattura che corregge.' : 'Registra l’incasso quando i soldi sono arrivati: scegli il conto, la data e la voce d’entrata.' }}
                 </p>
-                <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="registerLedger">
+                <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="registerLedger">
                     <div>
                         <label for="la" class="mb-1 block text-sm font-semibold">Conto</label>
                         <select id="la" v-model="ledgerForm.account_id" class="field" required>
@@ -138,7 +138,7 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
                             <option v-for="c in ledger.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
+                    <div class="sm:col-span-2 xl:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
                 </form>
             </template>
             <p v-else class="text-sm text-muted">Una fattura scartata dallo SDI non si registra: va corretta e rifatta.</p>

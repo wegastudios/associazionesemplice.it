@@ -53,7 +53,7 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
         <section v-if="canEdit && item.status !== 'registered' && item.total" class="card mb-6 p-4">
             <h2 class="mb-1 text-lg font-semibold">Registra come spesa</h2>
             <p class="mb-3 text-sm text-muted">Quando la paghi, scegli il conto e la data. Si registra il totale della fattura; l’IVA e i calcoli fiscali li guarda il commercialista.</p>
-            <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="register">
+            <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="register">
                 <div>
                     <label for="ra" class="mb-1 block text-sm font-semibold">Conto</label>
                     <select id="ra" v-model="form.account_id" class="field" required>
@@ -79,7 +79,7 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
                         <option value="activity">Costo di un’attività</option>
                     </select>
                 </div>
-                <div class="sm:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
+                <div class="sm:col-span-2 xl:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
             </form>
         </section>
         <p v-else-if="item.status === 'registered'" class="mb-6 text-sm">Registrata nella prima nota come spesa. Il documento fiscale è questa fattura.</p>

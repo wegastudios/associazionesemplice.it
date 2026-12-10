@@ -103,7 +103,7 @@ const submit = () => form.post('/gestionale/fatture');
                     <input id="bs" v-model="form.buyer_street" class="field" maxlength="60" required />
                     <p v-if="err('buyer_street')" class="mt-1 text-sm text-danger">{{ err('buyer_street') }}</p>
                 </div>
-                <div class="grid gap-4 sm:col-span-2 sm:grid-cols-4">
+                <div class="grid gap-4 sm:col-span-2 sm:grid-cols-2 xl:grid-cols-4">
                     <div>
                         <label for="bz" class="mb-1 block text-sm font-semibold">CAP</label>
                         <input id="bz" v-model="form.buyer_zip" class="field" maxlength="5" required />
@@ -136,8 +136,8 @@ const submit = () => form.post('/gestionale/fatture');
             <section class="card grid gap-4 p-4">
                 <h2 class="text-lg font-semibold">Righe</h2>
                 <p v-if="err('lines')" class="text-sm text-danger">{{ err('lines') }}</p>
-                <div v-for="(line, i) in form.lines" :key="i" class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-6">
-                    <div class="sm:col-span-6">
+                <div v-for="(line, i) in form.lines" :key="i" class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2 xl:grid-cols-6">
+                    <div class="sm:col-span-2 xl:col-span-6">
                         <label :for="`d${i}`" class="mb-1 block text-sm font-semibold">Descrizione</label>
                         <input :id="`d${i}`" v-model="line.description" class="field" maxlength="1000" required />
                     </div>
@@ -166,11 +166,11 @@ const submit = () => form.post('/gestionale/fatture');
                             <option v-for="n in natures" :key="n" :value="n">{{ n }}</option>
                         </select>
                     </div>
-                    <div v-if="line.vat_rate === 0" class="sm:col-span-6">
+                    <div v-if="line.vat_rate === 0" class="sm:col-span-2 xl:col-span-6">
                         <label :for="`r${i}`" class="mb-1 block text-sm font-semibold">Riferimento normativo (consigliato)</label>
                         <input :id="`r${i}`" v-model="line.reference" class="field" maxlength="100" />
                     </div>
-                    <div class="sm:col-span-6">
+                    <div class="sm:col-span-2 xl:col-span-6">
                         <button v-if="form.lines.length > 1" type="button" class="text-sm text-danger hover:underline" @click="removeLine(i)">Togli la riga</button>
                     </div>
                 </div>
