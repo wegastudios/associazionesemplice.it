@@ -31,6 +31,8 @@ L'eliminazione di **un solo documento** dalla sua scheda funziona come prima.
 - **Scarica prima una copia di sicurezza**: le copie già fatte contengono ancora i documenti, e sono l'unico modo per riaverli.
 - Nel **registro delle azioni** resta solo il **numero** dei documenti eliminati.
 - Le cancellazioni automatiche non cambiano.
+
+Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
 MD,
     ],
     [
@@ -59,6 +61,69 @@ Dopo la cancellazione **non vedi più chi ha ricevuto** quella comunicazione e *
 - **Scarica prima una copia di sicurezza**: le copie già fatte contengono ancora i destinatari.
 - Nel **registro delle azioni** resta solo il **numero**.
 - Le cancellazioni automatiche non cambiano: i destinatari si cancellano da soli dopo **24 mesi**.
+
+Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
+MD,
+    ],
+    [
+        'topic' => 'plugin-pro', 'section' => 'Registri del Pro', 'slug' => 'eliminare-certificati-medici-scaduti',
+        'title' => 'Eliminare i certificati medici scaduti o sostituiti',
+        'body' => <<<'MD'
+> Disponibile in: {piano_contabile}, {piano_fiscale}
+
+Se vuoi fare pulizia senza aspettare la [cancellazione automatica](guida:certificati-medici-quanto-si-conservano), puoi eliminare in una volta i certificati medici scaduti o sostituiti. Lo può fare solo l'**amministratore**. Il certificato e il suo file si cancellano **per sempre**.
+
+## Come fare
+1. **Scarica prima una copia di sicurezza** (vedi sotto).
+2. Vai in **Certificati medici → Impostazioni** e premi **Elimina certificati scaduti o sostituiti…**.
+3. Scegli il filtro **«Con scadenza prima del»**.
+4. Controlla l'elenco: le caselle **non sono mai già spuntate**, scegli tu quali eliminare.
+5. Leggi il riepilogo e scrivi **ELIMINA** per confermare.
+
+## Cosa non compare tra quelli da eliminare
+- I certificati di chi è **iscritto o prenotato ad attività che lo chiedono**, se non ne ha uno più recente.
+- I certificati con **«Tienilo ancora 12 mesi»**.
+
+## I certificati sostituiti
+La nuova impostazione **«Certificati sostituiti»** dice **quanti giorni dopo l'inizio del certificato nuovo** si cancella quello vecchio. Di partenza sono **30 giorni**; puoi scegliere da **1 a 3650**. I mesi dopo cui si cancellano i certificati scaduti si potevano già impostare.
+
+## Cosa tenere presente
+- **È definitivo**: riga e file non si recuperano.
+- **Scarica prima una copia di sicurezza**: le copie già fatte contengono ancora i certificati.
+- Nel **registro delle azioni** resta solo il **numero**, nessun nome.
+
+Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
+MD,
+    ],
+    [
+        'topic' => 'altro', 'section' => 'Privacy e dati personali', 'slug' => 'anonimizzare-gli-ex-soci-in-blocco',
+        'title' => 'Anonimizzare più ex soci in una volta',
+        'body' => <<<'MD'
+> Disponibile in: Free, {piano_contabile}, {piano_fiscale}
+
+Per [anonimizzare un ex socio](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati) non serve farlo una persona alla volta: lo puoi fare per più persone insieme, con gli stessi controlli dell'anonimizzazione singola.
+
+## Come fare
+1. **Scarica prima una copia di sicurezza** (vedi sotto).
+2. Vai in **Impostazioni → Privacy e regolamento → «Ex soci da anonimizzare»**.
+3. Spunta le caselle accanto ai nomi, oppure premi **«Seleziona tutte»**.
+4. Premi **«Anonimizza le persone scelte…»**, leggi il riepilogo e scrivi **ELIMINA** per confermare.
+
+## Cosa resta fuori
+I **soci fondatori non usciti** non si scelgono qui: si anonimizzano **solo uno per uno**, dalla loro scheda.
+
+## Cosa succede al libro soci
+- Negli **anni fiscali chiusi** il nome **resta**.
+- Negli **anni non chiusi** la riga diventa **«(dati anonimizzati)»**. Se vuoi tenere il nome anche lì, **chiudi prima l'anno**.
+
+I **movimenti** e le **ricevute** restano.
+
+## Cosa tenere presente
+- **È definitivo**: i dati personali non si recuperano.
+- **Scarica prima una copia di sicurezza**: le copie già fatte contengono ancora i dati.
+- Nel **registro delle azioni** non resta nessun nome.
+
+Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
 MD,
     ],
 ];
