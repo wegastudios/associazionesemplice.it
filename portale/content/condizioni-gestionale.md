@@ -70,6 +70,12 @@ Se ritiriamo una funzione dalla vendita, chi la ha già e continua a rinnovare s
 14.3 Le ricariche non usate **durano al massimo 12 mesi** dall'acquisto, poi scadono. Le ricariche scadute o non usate non si rimborsano.
 14.4 Le quote comprese nel pacchetto (per esempio le fatture incluse) sono quelle indicate nell'ordine; si rinnovano con il periodo.
 14.5 **Conteggi d'uso del gestionale.** Per capire come viene usato il gestionale contiamo alcuni dati, solo **conteggi aggregati**: quanti accessi al giorno fanno i titolari e gli operatori (chi entra tre volte conta tre), quanti passi della configurazione guidata vengono completati (numero e nome del passo, mai i valori inseriti), quante configurazioni vengono terminate e quali add-on vengono accesi (il nome dell'add-on). Di ogni conteggio si salvano solo il giorno, il tipo di evento, un dettaglio e il numero: **non** si salvano persona, ente, email, indirizzo IP, browser, pagina né orario, e non si usano cookie né servizi esterni. Non si contano i soci, i visitatori dei siti, il nostro personale né le demo. I conteggi li vede solo il nostro personale. Li chiamiamo «aggregati» e non «anonimi»: con pochi clienti un numero potrebbe riferirsi a un ente riconoscibile. Conserviamo questi conteggi per **24 mesi** e per altri **24** in un archivio separato; poi li cancelliamo.
+14.6 **Consumi della tua associazione.** Per applicare i limiti del piano calcoliamo quante fatture elettroniche, SMS e rigenerazioni del sito usa la tua associazione, e quanto usi l'intelligenza artificiale dell'editor. Al sistema che gestisce l'abbonamento passiamo solo **numeri**, non il contenuto. Quanto restano i dati:
+
+- **Destinatari degli SMS:** 24 mesi dopo l'invio. **Testo** degli SMS e delle email a gruppi: 12 mesi.
+- **Numeri mensili** di rigenerazioni del sito e di uso dell'intelligenza artificiale: 12 mesi. I contatori del sito si cancellano 12 mesi dopo che l'add-on è tolto.
+- **Fatture elettroniche:** le righe restano finché c'è il servizio o l'add-on e per 12 mesi dopo la fine; il contenuto del file (XML) si cancella alla fine del periodo di conservazione.
+- **Ultimo dato dei consumi nel portale:** si cancella 12 mesi dopo la fine del servizio.
 
 ## 15. Fatture
 Ogni pagamento ricevuto produce **la sua fattura o ricevuta** (con il bundle o i singoli pacchetti pagati in quel pagamento), che trovi nell'area riservata. Un eventuale storno o rimborso si registra con una **nota di credito** collegata alla fattura.
