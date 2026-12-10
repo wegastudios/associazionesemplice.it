@@ -170,6 +170,16 @@ it('i tipi di rapporto e le figure spenti dall\'ente non si possono più sceglie
         {
             return $this->inner->choice($key, $date);
         }
+
+        public function items(string $key, ?string $date = null): array
+        {
+            return $this->inner->items($key, $date);
+        }
+
+        public function itemLabels(string $key): array
+        {
+            return $this->inner->itemLabels($key);
+        }
     });
 
     $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['kind' => 'employee']))->assertSessionHasErrors('form');
