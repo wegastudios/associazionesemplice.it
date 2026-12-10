@@ -85,10 +85,10 @@ Un cambio vale dalla data indicata e non tocca gli anni fiscali già chiusi: res
 ## Il registro delle azioni
 Ogni cambio resta nel registro delle azioni, con la regola, la data da cui vale e il nuovo valore, e con chi l'ha fatto e quando. Per i dati dei clienti che escono dal gestionale le scelte sono anche nel file **regole-fiscali.csv**.
 
-## Il conto delle quote incassate da restituire ai soci
+## Il conto dei fondi per i rimborsi ai volontari
 > Riguarda solo chi usa la partita doppia (Contabilità avanzata).
 
-A fine anno il gestionale mette da parte le quote già incassate che potresti dover restituire ai soci. Nell'area **Fondi** della pagina Regole fiscali scegli in quale conto dello stato patrimoniale vanno:
+Un corso o un evento può destinare una parte di ogni pagamento al rimborso del volontario. A fine anno il gestionale registra in contabilità la parte messa da parte nell'anno, meno quella liberata. Nell'area **Fondi** della pagina Regole fiscali scegli in quale conto dello stato patrimoniale vanno:
 - **Fondo**: B.3 Altri fondi per rischi e oneri, quella di partenza;
 - **Debito**: D.12 Altri debiti;
 - **Risconto**: E Ratei e risconti passivi.
