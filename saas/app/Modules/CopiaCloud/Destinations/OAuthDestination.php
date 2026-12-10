@@ -12,6 +12,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use SensitiveParameter;
 
 /**
  * Parte comune di Google Drive e OneDrive: rinnovo del permesso, errori e caricamento a pezzi. Gli errori non portano mai con
@@ -29,6 +30,21 @@ abstract class OAuthDestination implements CloudDestination
 
     abstract protected function tokenUrl(): string;
 
+    /** Pagina del servizio dove l'associazione dà il permesso. */
+    abstract protected function consentUrl(): string;
+
+    /** Il permesso sui file, il minimo che serve. */
+    abstract protected function fileScope(): string;
+
+    /** Altri permessi da chiedere insieme a quello sui file. */
+    protected function extraScope(): string
+    {
+        return '';
+    }
+
+    /** @return array<string, string> quel che serve al servizio per dare anche il permesso che dura (refresh token) */
+    abstract protected function consentOptions(): array;
+
     /** Il motivo di un rifiuto che non è permesso scaduto, troppe richieste o guasto del servizio. */
     abstract protected function refusal(Response $response): CloudFailure;
 
@@ -36,6 +52,65 @@ abstract class OAuthDestination implements CloudDestination
     public function configured(): bool
     {
         return $this->setting('client_id') !== '' && $this->setting('client_secret') !== '';
+    }
+
+    /** Indirizzo a cui mandare chi collega. $verifier è il segreto PKCE: qui ne parte solo l'impronta. */
+    public function authorizationUrl(string $state, #[SensitiveParameter] string $verifier, string $returnUrl): string
+    {
+        return $this->consentUrl().'?'.http_build_query([
+            'client_id' => $this->setting('client_id'),
+            'redirect_uri' => $returnUrl,
+            'response_type' => 'code',
+            'scope' => trim($this->fileScope().' '.$this->extraScope()),
+            'state' => $state,
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
+            'code_challenge_method' => 'S256',
+        ] + $this->consentOptions(), '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * Scambia il codice del ritorno con il permesso da salvare.
+     *
+     * @return array<string, string>
+     *
+     * @throws CloudException Reconnect se il servizio non ha dato il permesso che serve
+     */
+    public function exchange(#[SensitiveParameter] string $code, #[SensitiveParameter] string $verifier, string $returnUrl): array
+    {
+        $res = $this->send(fn (): Response => $this->client()->asForm()->post($this->tokenUrl(), [
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'code_verifier' => $verifier,
+            'redirect_uri' => $returnUrl,
+            'client_id' => $this->setting('client_id'),
+            'client_secret' => $this->setting('client_secret'),
+        ]));
+        if (! $res->successful()) {
+            if ($res->json('error') === 'invalid_grant') {
+                throw new CloudException(CloudFailure::Reconnect);
+            }
+            $e = new CloudException(CloudFailure::Unavailable, 'Copia nel cloud: '.$this->provider().' non completa il collegamento (HTTP '.$res->status().').');
+            if ($res->clientError() && $res->status() !== 429) {
+                report($e);
+            }
+
+            throw $e;
+        }
+        $access = $res->json('access_token');
+        $refresh = $res->json('refresh_token');
+        $scope = $res->json('scope');
+        // Chi collega può togliere il permesso sui file nella pagina del servizio: senza, non si salva niente.
+        if (! is_string($access) || $access === '' || ! is_string($refresh) || $refresh === ''
+            || (is_string($scope) && ! str_contains(strtolower($scope), strtolower($this->fileScope())))) {
+            throw new CloudException(CloudFailure::Reconnect);
+        }
+        $seconds = $res->json('expires_in');
+
+        return [
+            'refresh_token' => $refresh,
+            'access_token' => $access,
+            'expires_at' => (string) (CarbonImmutable::now()->getTimestamp() + (is_numeric($seconds) ? (int) $seconds : 0)),
+        ];
     }
 
     /**

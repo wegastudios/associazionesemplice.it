@@ -30,6 +30,8 @@ function demoExemptions(): array
         'gestionale/fondi/impostazioni', 'gestionale/fondi/spese/impostazioni',
         'gestionale/rimborsi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
+        // Copia nel cloud: non è in DemoRestrictions::ALLOWED, nella demo non si collega nessun account.
+        'gestionale/copia-nel-cloud/collega',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
         // Tessera nel telefono (certificati Apple e Google, add-on a parte): chiusa nella demo, i certificati sono dell'associazione.
