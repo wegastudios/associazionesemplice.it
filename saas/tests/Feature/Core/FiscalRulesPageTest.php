@@ -6,6 +6,7 @@ use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\FiscalRuleSet;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Org\DefaultFiscalRules;
 use App\Modules\Core\Org\OrgFiscalRules;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ beforeEach(function (): void {
                 new FiscalRule('prova.quota', 'Prova', 'Percentuale', 'bp', 5000, 'Legge di prova, art. 2', 0, 10_000),
                 new FiscalRule('prova.acceso', 'Prova', 'Regime acceso', 'bool', false, 'Legge di prova, art. 3'),
                 new FiscalRule('prova.voci', 'Prova', 'Figure', 'list', [['key' => 'altro', 'label' => 'Altro', 'active' => true]], 'Legge di prova, art. 4'),
+                new FiscalRule('prova.tipo', 'Prova', 'Giorni per tipologia', 'days', 10, 'Legge di prova, art. 5', 0, 60, byKind: ['aps' => 20]),
             ];
         }
     });
@@ -167,4 +169,27 @@ it('elenco nella pagina: si salva, si rilegge con la chiave, il nome vuoto è un
             ->and($rule['default'])->toBe('Altro')
             ->and($rule['items'][1]['key'])->toStartWith('ente_');
     });
+});
+
+it('il valore di partenza può dipendere dalla tipologia dell\'ente; la scelta dell\'ente vale sempre di più', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $rules = app(OrgFiscalRules::class);
+        expect($rules->int('prova.tipo'))->toBe(10);
+        app(OrgSettings::class)->set('ente.kind', 'odv');
+        expect($rules->int('prova.tipo'))->toBe(10);
+        app(OrgSettings::class)->set('ente.kind', 'aps');
+        expect($rules->int('prova.tipo'))->toBe(20);
+
+        config(['saas.fiscal_rules.enabled' => true]);
+        expect($rules->int('prova.tipo'))->toBe(20);
+        $rules->set('prova.tipo', 30, '2027-01-01');
+        expect($rules->int('prova.tipo'))->toBe(30)->and($rules->int('prova.tipo', '2026-12-31'))->toBe(20);
+    });
+    $owner = $this->createUser('presidente@example.com', twoFactor: true);
+    $this->addOperator($this->org, $owner, OrgRole::Owner);
+    $this->actingAs($owner)->get('/gestionale/regole-fiscali')->assertOk()->assertInertia(function (Assert $page): void {
+        $rule = collect(collect($page->toArray()['props']['sections'])->firstWhere('name', 'Prova')['rules'])->firstWhere('key', 'prova.tipo');
+        expect($rule['default'])->toBe('20 giorni')->and($rule['current'])->toBe('30 giorni');
+    });
+    expect(fn () => new FiscalRule('prova.x', 'Prova', 'X', 'days', 10, 'N', 0, 60, byKind: ['aps' => 90]))->toThrow(InvalidArgumentException::class);
 });
