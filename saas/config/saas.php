@@ -344,6 +344,10 @@ return [
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
+    'cloud_copy' => [
+        'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),

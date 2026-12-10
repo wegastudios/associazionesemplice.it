@@ -142,3 +142,22 @@ it('cancella i destinatari delle comunicazioni finite da oltre 24 mesi e lascia 
             ->and(Broadcast::query()->findOrFail($old)->total)->toBe(1);
     });
 });
+
+it('non rimanda lo stesso messaggio allo stesso gruppo a distanza di pochi minuti (doppio clic)', function (): void {
+    Queue::fake();
+    $this->orgContext()->run($this->org->id, function (): void {
+        withContacts();
+        Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.test']);
+        $s = app(BroadcastService::class);
+
+        $s->create('Avviso', 'Ciao a tutti', 'all');
+        expect(fn () => $s->create('Avviso', 'Ciao a tutti', 'all'))->toThrow(BroadcastError::class, 'stesso messaggio')
+            ->and(fn () => $s->create('Avviso', 'Ciao a tutti', 'all', '', ''))->toThrow(BroadcastError::class, 'stesso messaggio');
+
+        // Un testo diverso, o lo stesso testo dopo l'intervallo, parte.
+        $s->create('Avviso', 'Ciao a tutti, nuovo orario', 'all');
+        $this->travel(BroadcastService::DUPLICATE_MINUTES + 1)->minutes();
+        $s->create('Avviso', 'Ciao a tutti', 'all');
+        expect(Broadcast::query()->count())->toBe(3);
+    });
+});
