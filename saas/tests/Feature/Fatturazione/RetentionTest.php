@@ -25,8 +25,8 @@ function retIssued(int $seq, string $date): EInvoice
 }
 
 it('elenca i file con data e dimensione e li toglie lasciando la riga e la traccia', function (): void {
-    $r = app(EInvoiceFilesRetention::class);
-    $out = $this->orgContext()->run($this->alfa->id, function () use ($r) {
+    $out = $this->orgContext()->run($this->alfa->id, function () {
+        $r = app(EInvoiceFilesRetention::class);
         $issued = retIssued(1, '2027-03-01');
         $inbox = EInvoiceInbox::create(['bridge_id' => 'p1', 'file_name' => 'a.xml', 'xml' => '<passiva/>', 'issue_date' => '2027-01-05']);
         $docs = iterator_to_array($r->documents(), false);

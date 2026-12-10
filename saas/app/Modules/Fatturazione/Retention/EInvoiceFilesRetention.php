@@ -74,7 +74,7 @@ final readonly class EInvoiceFilesRetention implements DocumentRetention
     }
 
     /**
-     * @param  array<string, mixed>  $row
+     * @param  array<mixed>  $row
      * @return list<RetainedDocument>
      */
     private function document(string $prefix, array $row, string $dateKey): array
