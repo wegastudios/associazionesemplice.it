@@ -182,3 +182,17 @@ it('con la validazione fallita la chiave non resta nella sessione', function ():
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => str_repeat('m', 81), 'api_key' => 'sk-da-non-ricordare'])->assertSessionHasErrors('model');
     expect(session()->getOldInput('api_key'))->toBeNull()->and(session()->getOldInput('provider'))->toBe('openai');
 });
+
+it('cancella i conteggi mensili oltre i 12 mesi, mai quelli più recenti', function (): void {
+    $this->travelTo('2028-06-15 12:00:00');
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        foreach (['2027-05-01', '2027-06-01', '2028-06-01'] as $month) {
+            AiUsage::query()->create(['month' => $month, 'purpose' => 'site', 'used' => 3]);
+        }
+    });
+
+    $this->artisan('saas:ai:purge-questions')->expectsOutputToContain('0 domande e 1 conteggi cancellati')->assertSuccessful();
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        expect(AiUsage::query()->orderBy('month')->pluck('month')->all())->toBe(['2027-06-01', '2028-06-01']);
+    });
+});

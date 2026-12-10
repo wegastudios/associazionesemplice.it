@@ -161,3 +161,30 @@ it('non rimanda lo stesso messaggio allo stesso gruppo a distanza di pochi minut
         expect(Broadcast::query()->count())->toBe(3);
     });
 });
+
+it('cancella oggetto e testo delle comunicazioni finite da oltre 12 mesi; totali e destinatari restano', function (): void {
+    Queue::fake();
+    $ids = $this->orgContext()->run($this->org->id, function (): array {
+        withContacts();
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.test']);
+        $s = app(BroadcastService::class);
+        $ids = [$s->create('Vecchia', 'Ciao Anna', 'all'), $s->create('Recente', 'Ciao', 'all'), $s->create('In corso', 'Ciao', 'all')];
+        $s->markFailed($ids[0], $anna->id);
+        $s->markFailed($ids[1], $anna->id);
+        Broadcast::query()->whereKey($ids[0])->update(['finished_at' => now()->subMonths(13)]);
+        Broadcast::query()->whereKey($ids[1])->update(['finished_at' => now()->subMonths(11)]);
+        Broadcast::query()->whereKey($ids[2])->update(['created_at' => now()->subMonths(30)]);
+
+        return $ids;
+    });
+
+    $this->artisan('saas:broadcasts:purge')->expectsOutputToContain('1 testi e 0 destinatari cancellati')->assertSuccessful();
+    $this->orgContext()->run($this->org->id, function () use ($ids): void {
+        $old = Broadcast::query()->findOrFail($ids[0]);
+        expect([$old->subject, $old->body, $old->total])->toBe([BroadcastService::TEXT_REMOVED, BroadcastService::TEXT_REMOVED, 1])
+            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[0])->count())->toBe(1)
+            ->and(Broadcast::query()->findOrFail($ids[1])->subject)->toBe('Recente')
+            ->and(Broadcast::query()->findOrFail($ids[2])->body)->toBe('Ciao')
+            ->and(app(BroadcastService::class)->purgeTexts())->toBe(0);
+    });
+});

@@ -42,6 +42,12 @@ final class BroadcastService
     /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
     public const KEEP_RECIPIENTS_MONTHS = 24;
 
+    /** Oggetto e testo possono contenere nomi: si cancellano prima dei destinatari (decisione del titolare del 10/12/2026). */
+    public const KEEP_TEXT_MONTHS = 12;
+
+    /** Al posto del testo cancellato: le colonne non possono essere vuote. */
+    public const TEXT_REMOVED = 'Testo cancellato dopo 12 mesi';
+
     private const CHUNK = 500;
 
     /** Gruppi legati a un'attività: iscritti a un corso, prenotati a un evento (a una data, se data). */
@@ -273,6 +279,19 @@ final class BroadcastService
         }
 
         return $this->connection()->table('app.broadcast_recipients')->whereIn('broadcast_id', $done)->delete();
+    }
+
+    /**
+     * Lavoro giornaliero: cancella oggetto e testo delle comunicazioni (email e SMS) finite da oltre 12 mesi. Restano gruppo,
+     * date e totali. Non tocca quelle in corso.
+     *
+     * @return int comunicazioni a cui si è tolto il testo
+     */
+    public function purgeTexts(): int
+    {
+        return Broadcast::query()->where('status', 'done')->where('body', '<>', self::TEXT_REMOVED)
+            ->whereRaw('COALESCE(finished_at, created_at) < ?', [now()->subMonths(self::KEEP_TEXT_MONTHS)])
+            ->update(['subject' => self::TEXT_REMOVED, 'body' => self::TEXT_REMOVED]);
     }
 
     /**

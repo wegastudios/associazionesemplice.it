@@ -25,8 +25,9 @@ final class DemoSchedule
         'saas:receipts:fix',               // ricevute del suo database
         'saas:applications:prune',         // domande di adesione scadute
         'saas:people:purge',               // persone eliminate e certificati scaduti: solo il suo database e i suoi file, dopo l'azzeramento
-        'saas:broadcasts:purge',           // destinatari delle comunicazioni a gruppi dopo 24 mesi: solo il suo database
-        'saas:ai:purge-questions',         // cronologia delle domande sui dati oltre i giorni di conservazione: solo il suo database
+        'saas:broadcasts:purge',           // testo (12 mesi) e destinatari (24) delle comunicazioni a gruppi: solo il suo database
+        'saas:ai:purge-questions',         // domande sui dati oltre i giorni di conservazione e conteggi dell'AI oltre i 12 mesi: solo il suo database
+        'saas:site:purge-usage',           // conteggi delle rigenerazioni del sito oltre i 12 mesi: solo il suo database
         'saas:member-access:prune',        // link e sessioni scaduti dell'area soci
         'saas:files:usage',                // contatore dello spazio sul suo disco
         'saas:crypt:upgrade-format:prune', // copie d'appoggio interne

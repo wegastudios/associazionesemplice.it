@@ -39,7 +39,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
-                // L'elenco dei destinatari si conserva 24 mesi dalla fine dell'invio; ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
+                // Dalla fine dell'invio il testo si conserva 12 mesi, i destinatari 24; ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:broadcasts:purge')->dailyAt('04:47')->withoutOverlapping(60);
                 // Chi non ha più l'add-on perde subito le chiavi dei fornitori (il resto segue i 12 mesi).
                 $schedule->command('saas:communications:revoke-keys')->dailyAt('04:57')->withoutOverlapping(60);

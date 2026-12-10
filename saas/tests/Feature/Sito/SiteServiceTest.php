@@ -6,6 +6,9 @@ use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Models\SiteAiTopup;
+use App\Modules\Sito\Models\SiteAiUsage;
+use App\Modules\Sito\Services\AiQuota;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
@@ -107,4 +110,34 @@ it('cancella i dati del sito e libera i nomi con la cancellazione dei dati dell\
 
     expect($data->count())->toBe(1)->and($data->purge())->toBe(1)->and(Site::query()->count())->toBe(0)
         ->and(app(OrgDirectory::class)->slugTaken('da-cancellare'))->toBeFalse();
+});
+
+it('cancella i conteggi delle rigenerazioni oltre i 12 mesi e le ricariche scadute da oltre 12', function (): void {
+    Carbon::setTestNow('2028-06-15 12:00:00');
+    foreach (['2027-05-01', '2027-06-01', '2028-06-01'] as $month) {
+        SiteAiUsage::query()->create(['month' => $month, 'used' => 3]);
+    }
+    $quota = app(AiQuota::class);
+    foreach (['2027-06-01 00:00:00', '2028-06-01 00:00:00', '2028-12-01 00:00:00'] as $expires) {
+        $quota->topUp(10)->update(['expires_at' => $expires]);
+    }
+    $left = $quota->remaining();
+
+    expect($quota->purge())->toBe(2)
+        ->and(SiteAiUsage::query()->orderBy('month')->pluck('month')->all())->toBe(['2027-06-01', '2028-06-01'])
+        ->and(SiteAiTopup::query()->count())->toBe(2)->and($quota->remaining())->toBe($left);
+});
+
+it('con la cancellazione dei dati dell\'add-on toglie anche contatori e ricariche, solo di quell\'associazione', function (): void {
+    $fill = function (): void {
+        SiteAiUsage::query()->create(['month' => now()->startOfMonth()->toDateString(), 'used' => 3]);
+        app(AiQuota::class)->topUp(10);
+    };
+    $fill();
+    $this->orgContext()->run($this->beta->id, $fill);
+
+    expect(app(SiteAddOnData::class)->purge())->toBe(2)->and(SiteAiUsage::query()->count() + SiteAiTopup::query()->count())->toBe(0);
+    $this->orgContext()->run($this->beta->id, function (): void {
+        expect(SiteAiUsage::query()->count() + SiteAiTopup::query()->count())->toBe(2);
+    });
 });
