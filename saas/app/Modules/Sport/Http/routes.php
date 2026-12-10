@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Sport\Http\Controllers\AffiliationsController;
 use App\Modules\Sport\Http\Controllers\DisciplinesController;
 use App\Modules\Sport\Http\Controllers\InsuranceController;
+use App\Modules\Sport\Http\Controllers\ReimbursementController;
 use App\Modules\Sport\Http\Controllers\WorkController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::get('/sport/assicurazioni', [InsuranceController::class, 'index'])->name('sport.insurance');
         Route::get('/sport/lavoro', [WorkController::class, 'index'])->name('sport.work');
         Route::get('/sport/lavoro/riepilogo.csv', [WorkController::class, 'csv'])->name('sport.work.csv');
+        Route::get('/sport/rimborsi', [ReimbursementController::class, 'index'])->name('sport.reimbursements');
     });
 
     Route::middleware('can:people.edit')->group(static function (): void {
@@ -37,6 +39,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::post('/sport/lavoro/compensi', [WorkController::class, 'storePayment'])->name('sport.work.payments.store');
         Route::post('/sport/lavoro/compensi/{payment}/togli', [WorkController::class, 'deletePayment'])->whereUuid('payment')->name('sport.work.payments.delete');
         Route::post('/sport/lavoro/altri-compensi', [WorkController::class, 'declareOther'])->name('sport.work.other');
+        Route::post('/sport/rimborsi', [ReimbursementController::class, 'store'])->name('sport.reimbursements.store');
+        Route::post('/sport/rimborsi/{reimbursement}/togli', [ReimbursementController::class, 'delete'])->whereUuid('reimbursement')->name('sport.reimbursements.delete');
         Route::get('/sport/tessere/portali.csv', [AffiliationsController::class, 'portalCsv'])->name('sport.cards.portal');
         Route::post('/sport/tessere/attivita', [AffiliationsController::class, 'storeCardsForActivity'])->name('sport.cards.store-activity');
         Route::post('/sport/tessere/tutti', [AffiliationsController::class, 'storeCardsForAll'])->name('sport.cards.store-all');

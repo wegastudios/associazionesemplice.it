@@ -16,6 +16,7 @@ use App\Modules\Sport\Menu\SportMenu;
 use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
+use App\Modules\Sport\Services\ReimbursementService;
 use App\Modules\Sport\Services\WorkService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
@@ -50,5 +51,6 @@ final class SportServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [AffiliationService::class, 'onPersonDeleted']);
         Event::listen(PersonDeleted::class, [InsuranceService::class, 'onPersonDeleted']);
         Event::listen(PersonDeleted::class, [WorkService::class, 'onPersonDeleted']);
+        Event::listen(PersonDeleted::class, [ReimbursementService::class, 'onPersonDeleted']);
     }
 }
