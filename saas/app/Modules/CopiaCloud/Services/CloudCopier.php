@@ -62,7 +62,7 @@ final readonly class CloudCopier
             }
             $known = $this->known($connection->id, $source->key());
             foreach ($source->documents() as $doc) {
-                if ($out['copied'] + $out['failed'] >= $limit) {
+                if ($limit <= $out['copied'] + $out['failed']) {
                     break 2;
                 }
                 $copy = $known[$doc->id] ?? null;
