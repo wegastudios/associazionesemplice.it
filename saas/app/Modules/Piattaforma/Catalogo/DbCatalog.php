@@ -78,11 +78,11 @@ final class DbCatalog implements Catalog
      */
     public static function lifecycle(): array
     {
-        $retention = config('saas.portal.retention_days', 180);
+        $retention = config('saas.portal.retention_days', 366);
         $trial = config('saas.portal.trial_purge_days', 7);
 
         return [
-            'retention_days' => is_int($retention) && $retention > 0 ? $retention : 180,
+            'retention_days' => is_int($retention) && $retention > 0 ? $retention : 366,
             'trial_purge_days' => is_int($trial) && $trial > 0 ? $trial : 7,
         ];
     }

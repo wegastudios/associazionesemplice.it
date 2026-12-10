@@ -34,6 +34,7 @@ function arcRights(array $packages): void
 }
 
 it('con il solo Archivio mostra emesse e ricevute e dà gli XML, mentre le pagine della fattura sono chiuse', function (): void {
+    config(['saas.einvoice.enabled' => false]); // l'Archivio non dipende nemmeno dall'interruttore della fattura elettronica
     arcRights(['einvoice_archive' => []]);
     [$issued, $received] = $this->orgContext()->run($this->alfa->id, fn () => [
         EInvoice::create([

@@ -114,9 +114,9 @@ it('ogni add-on in costruzione ha il suo pacchetto e parte spento', function ():
     }
 });
 
-it('l\'Archivio documenti ha il suo pacchetto, parte spento e richiede la fattura elettronica', function (): void {
+it('l\'Archivio documenti ha il suo pacchetto, parte spento e non richiede la fattura elettronica', function (): void {
     expect(Feature::EInvoiceArchive->package()?->value)->toBe('einvoice_archive')
-        ->and(Feature::EInvoiceArchive->requires())->toBe([Feature::EInvoice])
+        ->and(Feature::EInvoiceArchive->requires())->toBe([])
         ->and(app(Features::class)->globalDefault(Feature::EInvoiceArchive))->toBeFalse();
 });
 

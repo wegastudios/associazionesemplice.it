@@ -328,16 +328,12 @@ final readonly class PortalSync
         return $suspended;
     }
 
-    /** @return 'active'|'suspended'|'closed' */
+    /** @return 'active'|'suspended' chi disdice lavora fino all'ultimo giorno pagato, poi è sospeso come chi non rinnova: riceve gli avvisi e ha 12 mesi per riattivare */
     public static function orgStatus(string $status, string $until, int $graceDays, ?CarbonImmutable $today = null): string
     {
         $today ??= CarbonImmutable::today();
 
-        return match ($status) {
-            'cancelled' => 'closed',
-            'suspended' => 'suspended',
-            default => CarbonImmutable::parse($until)->addDays($graceDays)->lt($today) ? 'suspended' : 'active',
-        };
+        return $status === 'suspended' || CarbonImmutable::parse($until)->addDays($graceDays)->lt($today) ? 'suspended' : 'active';
     }
 
     /** @return array<string, mixed> */

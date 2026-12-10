@@ -41,6 +41,7 @@ final readonly class FormatUpgrader
         'app.wallet_settings' => ['apple_key', 'google_key'],
         'app.ai_keys' => ['config'],
         'app.ai_questions' => ['question'],
+        'app.cloud_connections' => ['token'],
         'app.communication_settings' => ['sms_config', 'newsletter_config'],
         'app.newsletter_sync' => ['email'],
     ];

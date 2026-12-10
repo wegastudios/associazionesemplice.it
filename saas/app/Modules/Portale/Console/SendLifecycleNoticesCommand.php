@@ -28,7 +28,7 @@ final class SendLifecycleNoticesCommand extends Command
      * Avvisi che manda il gestionale (dati e accesso). Quelli sui soldi (scadenza vicina, rinnovo, pagamento non riuscito,
      * disdetta) li manda il portale: ogni evento ha un solo mittente, così nessun avviso parte due volte.
      */
-    public const KINDS = ['trial_7', 'trial_2', 'trial_0', 'trial_3', 'trial_6', 'suspended', 'purge_30', 'purge_90', 'purge_150', 'purge_170', 'purge_1'];
+    public const KINDS = ['trial_7', 'trial_2', 'trial_0', 'trial_3', 'trial_6', 'suspended', 'purge_left_60', 'purge_left_30', 'purge_left_7', 'purge_1'];
 
     public function handle(DatabaseManager $db, PortalConfig $config): int
     {
@@ -95,13 +95,15 @@ final class SendLifecycleNoticesCommand extends Command
             return null;
         }
 
+        // I promemoria si contano dai giorni che mancano alla cancellazione, non dalla scadenza: valgono con qualunque durata.
+        $left = $retention - $offset;
+
         return match (true) {
-            $offset >= $retention - 1 => ['purge_1', $retention - $offset],
-            $offset >= 170 => ['purge_170', $retention - $offset],
-            $offset >= 150 => ['purge_150', $retention - $offset],
-            $offset >= 90 => ['purge_90', $retention - $offset],
-            $offset >= 30 => ['purge_30', $retention - $offset],
-            default => ['suspended', $retention - $offset],
+            $left <= 1 => ['purge_1', $left],
+            $left <= 7 => ['purge_left_7', $left],
+            $left <= 30 => ['purge_left_30', $left],
+            $left <= 60 => ['purge_left_60', $left],
+            default => ['suspended', $left],
         };
     }
 }
