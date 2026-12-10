@@ -133,7 +133,7 @@ Elenco dei fornitori di cui ci avvaliamo per il trattamento dei dati personali c
 
 I pagamenti dei soci alle associazioni (quote, eventi) passano dall'account Stripe o PayPal di ogni associazione, con le sue chiavi: in quel caso l'associazione è cliente diretta del circuito e non è un nostro sub-responsabile.
 
-Se colleghi il tuo Google Drive o il tuo OneDrive per la copia di sicurezza dei tuoi file, Google e Microsoft sono **tuoi fornitori e non nostri sub-responsabili**: è un OneDrive diverso da quello, nostro, che usiamo per le copie cifrate dei nostri backup. I file vanno solo nell'account che scegli tu, intestato all'associazione; noi conserviamo soltanto il permesso di accesso, cifrato. Dichiari tu che i dati nel tuo cloud saranno in UE, a tuo carico. Le copie non seguono le nostre cancellazioni: le gestisci tu.
+Se colleghi il tuo Google Drive o il tuo OneDrive per la copia di sicurezza dei tuoi file, Google e Microsoft sono **tuoi fornitori e non nostri sub-responsabili**: è un OneDrive diverso da quello, nostro, che usiamo per le copie cifrate dei nostri backup. I file vanno solo nell'account che scegli tu, intestato all'associazione; noi conserviamo soltanto il permesso di accesso, cifrato. Dichiari tu che i dati nel tuo cloud saranno in UE, a tuo carico. Le copie non seguono le nostre cancellazioni: le gestisci tu e garantisci tu i tempi di conservazione previsti dalla legge.
 
 **Previsti, solo se acquisti la funzione corrispondente**
 
