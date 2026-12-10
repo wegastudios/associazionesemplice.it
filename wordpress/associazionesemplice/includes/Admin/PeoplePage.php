@@ -334,7 +334,10 @@ final class PeoplePage {
 			echo '<hr>';
 			Ui::form_open( 'asem_delete_person', $back, false, 'asem-confirm' );
 			echo wp_kses( Ui::hidden( 'id', $id ), Html::allowed() );
-			echo '<button class="button button-link-delete" data-confirm="Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.">Elimina persona</button>';
+			$confirm = \AssociazioneSemplice\PeopleService::deactivates( $id )
+				? 'È socia in un anno fiscale non ancora chiuso: non si cancella, si disattiva. Si registra la cessazione e si tolgono accesso all\'area soci e utente del sito; nome, dati e riga del libro soci restano fino a quando, chiuso l\'anno, la renderai anonima. Procedere?'
+				: 'Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.';
+			echo '<button class="button button-link-delete" data-confirm="' . esc_attr( $confirm ) . '">Elimina persona</button>';
 			Ui::form_close();
 		}
 		echo '</div>';

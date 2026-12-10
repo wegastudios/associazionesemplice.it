@@ -115,7 +115,7 @@ $pp_n = $pp_person( 'Attuale' );
 $pp_fy = \AssociazioneSemplice\FiscalYears::range( \AssociazioneSemplice\FiscalYears::year_of( Db::today() ) );
 $wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_n ) );
 $wpdb->insert( Db::t( 'memberships' ), array( 'person_id' => $pp_n, 'social_year' => 'P' . $pp_n, 'valid_from' => $pp_fy[0], 'valid_to' => $pp_fy[1], 'source' => 'manual', 'created_at' => Db::now() ) ); // socio quest'anno
-$pp_o = $pp_person( 'Annoaperto' ); // socio nel 2001, anno fiscale mai chiuso: non è ancora un ex socio
+$pp_o = $pp_person( 'Annoprima' ); // socio nel 2001, prima del primo anno fiscale del programma: conta come anno chiuso
 foreach ( array( $pp_x, $pp_y, $pp_z, $pp_f ) as $pp_id ) { // inattive dal 2001: in testa all'elenco
 	$wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_id ) );
 	$wpdb->update( Db::t( 'people' ), array( 'created_at' => '2001-01-01 10:00:00', 'joined_on' => '2001-01-01' ), array( 'id' => $pp_id ) );
@@ -124,10 +124,16 @@ $wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_o ) );
 $wpdb->update( Db::t( 'people' ), array( 'created_at' => '2001-01-01 10:00:00', 'joined_on' => '2001-01-01' ), array( 'id' => $pp_o ) );
 $wpdb->insert( Db::t( 'memberships' ), array( 'person_id' => $pp_o, 'social_year' => '2001', 'valid_from' => '2001-01-01', 'valid_to' => '2001-12-31', 'source' => 'manual', 'created_at' => '2001-01-01 10:00:00' ) );
 $pp_all  = array( $pp_x, $pp_y, $pp_z, $pp_f, $pp_n, $pp_o );
-asem_ok( false !== strpos( Privacy::blocker( $pp_n ), 'anno fiscale non ancora chiuso' ) && null !== asem_throws( function () use ( $pp_n ) { Plugin::people()->delete( $pp_n ); } ) && 'Attuale' === Plugin::people()->get( $pp_n )['first_name'], 'anonimizza: chi è socio in un anno non chiuso non si anonimizza né si elimina' );
+asem_ok( false !== strpos( Privacy::blocker( $pp_n ), 'anno fiscale non ancora chiuso' ) && null !== asem_throws( function () use ( $pp_n ) { Privacy::anonymize( $pp_n ); } ) && \AssociazioneSemplice\PeopleService::deactivates( $pp_n ), 'anonimizza: chi è socio in un anno non chiuso non si anonimizza' );
+$pp_uid = wp_insert_user( array( 'user_login' => 'pulizia.attuale', 'user_email' => 'attuale.pulizia@example.com', 'user_pass' => wp_generate_password(), 'role' => Plugin::ROLE_MEMBER ) );
+$wpdb->update( Db::t( 'people' ), array( 'wp_user_id' => $pp_uid ), array( 'id' => $pp_n ) );
+Plugin::people()->delete( $pp_n );
+$pp_nr = Plugin::people()->get( $pp_n );
+asem_ok( 'Attuale' === $pp_nr['first_name'] && 'attuale.pulizia@example.com' === $pp_nr['email'] && empty( $pp_nr['anonymized_at'] ) && empty( $pp_nr['deleted_at'] ) && ! empty( $pp_nr['left_on'] ) && ! empty( $pp_nr['suspended_at'] ) && empty( $pp_nr['wp_user_id'] ), 'elimina persona: socio di un anno non chiuso disattivato, nome e dati restano' );
+asem_ok( false === get_userdata( $pp_uid ) && false !== strpos( (string) wp_json_encode( Audit::recent( 5, 'person.' ) ), 'person.deactivated' ), 'elimina persona: utente del sito cancellato e azione registrata' );
 $pp_bulk = array_column( Privacy::bulk_candidates( $pp_all ), 'id' );
 sort( $pp_bulk );
-asem_ok( array( $pp_x, $pp_y, $pp_z ) === $pp_bulk && in_array( $pp_f, array_column( Privacy::retention_candidates(), 'id' ), true ), 'anonimizza in blocco: solo chi è inattivo; chi si rinnova da solo o è socio in un anno non chiuso resta uno per uno' );
+asem_ok( array( $pp_x, $pp_y, $pp_z, $pp_o ) === $pp_bulk && in_array( $pp_f, array_column( Privacy::retention_candidates(), 'id' ), true ), 'anonimizza in blocco: solo chi è inattivo; chi si rinnova da solo o è socio in un anno non chiuso resta uno per uno' );
 $pp_html = asem_render( array( CommsPage::class, 'render' ), 'Anonimizza le persone scelte', array( 'page' => 'asem-comms' ) );
 asem_ok( asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'value' => (string) $pp_x, 'form' => 'asem-anon-bulk' ), 'input' ) && ! asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'value' => (string) $pp_f ), 'input' ) && ! asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'checked' => null ), 'input' ), 'anonimizza in blocco: caselle non spuntate' );
 $pp_html = $pp_post( 'asem_privacy_anonymize_many', array( $pp_x, $pp_y, $pp_n ), function () {

@@ -113,7 +113,7 @@ final class CertificateRetention {
 	 * @param string $due   giorno dato dalla durata impostata
 	 */
 	private static function annuality_due( string $ended, string $due ): string {
-		if ( YearLock::is_closed_date( $ended ) ) {
+		if ( YearLock::is_closed_date( $ended ) || $ended < FiscalYears::first_start() ) { // anni prima del programma: come chiusi
 			return $due;
 		}
 		return max( $due, self::add_months( $ended, self::MANUAL_MONTHS ) );
@@ -184,7 +184,7 @@ final class CertificateRetention {
 		return array_filter(
 			self::candidates( $today, 0, 0, 0 ),
 			function ( $c ) use ( $before, $today ) {
-				return ( '' === $before || $c['expires_on'] < $before ) && self::manual_allowed( $c['ended'], $today, YearLock::is_closed_date( $c['ended'] ) );
+				return ( '' === $before || $c['expires_on'] < $before ) && self::manual_allowed( $c['ended'], $today, YearLock::is_closed_date( $c['ended'] ) || $c['ended'] < FiscalYears::first_start() );
 			}
 		);
 	}

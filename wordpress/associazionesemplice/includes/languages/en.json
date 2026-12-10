@@ -3354,6 +3354,6 @@
   "socio fondatore, si rinnova da solo" : "founding member, renews automatically",
   "Libro soci: queste persone sono state socie solo in anni fiscali già chiusi, e in quei libri il nome resta." : "Members' register: these people were members only in fiscal years already closed, and their names stay in those registers.",
   "Se l'anno fiscale in cui il certificato non è più servito non è ancora chiuso, si aspetta comunque la chiusura dell'anno oppure 12 mesi." : "If the fiscal year in which the certificate stopped being needed is not closed yet, it waits anyway until that year is closed or 12 months have passed.",
-  "È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell'anno. Intanto puoi registrarne la cessazione." : "This person is a member in a fiscal year not yet closed: you can anonymise them after that year is closed. Meanwhile you can record that they left."
+  "È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell'anno. Intanto «Elimina persona» lo disattiva e gli toglie l'accesso." : "This person is a member in a fiscal year not yet closed: you can anonymise them after that year is closed. Meanwhile “Delete person” deactivates them and removes their access."
  }
 }
