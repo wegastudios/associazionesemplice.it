@@ -70,7 +70,7 @@ const euro = (v) => (v === null || v === undefined ? '—' : `${String(v).replac
                         <td class="p-2">{{ i.supplier ?? '—' }}</td>
                         <td class="p-2">{{ i.number ?? '—' }}</td>
                         <td class="p-2 text-right">{{ euro(i.total) }}</td>
-                        <td class="p-2"><a :href="`/gestionale/fatture-archivio/ricevute/${i.id}/xml`" class="text-accent hover:underline">Scarica XML</a></td>
+                        <td class="p-2"><a v-if="i.has_xml" :href="`/gestionale/fatture-archivio/ricevute/${i.id}/xml`" class="text-accent hover:underline">Scarica XML</a></td>
                     </tr>
                 </tbody>
             </table>

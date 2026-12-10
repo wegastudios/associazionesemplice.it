@@ -42,7 +42,7 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
         </div>
 
         <div class="mb-6 flex flex-wrap gap-3">
-            <a :href="`/gestionale/fatture-ricevute/${item.id}/xml`" class="btn btn-secondary">Scarica il file XML</a>
+            <a v-if="item.has_xml" :href="`/gestionale/fatture-ricevute/${item.id}/xml`" class="btn btn-secondary">Scarica il file XML</a>
             <template v-if="canEdit">
                 <button v-if="item.status === 'registered'" type="button" class="btn btn-secondary" @click="post('prima-nota/togli', 'Togliere la spesa dalla prima nota? Viene stornata.')">Togli dalla prima nota</button>
                 <button v-if="item.status === 'new'" type="button" class="btn btn-secondary" @click="post('metti-da-parte')">Metti da parte</button>
