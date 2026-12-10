@@ -103,6 +103,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | AssoCrediti con regole scelte dall'associazione :: Le regole le decide l'associazione, e il fondo dell'istruttore si tiene in AssoCrediti | — | ✓ | ✓ |
 | Attestati di partecipazione :: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
 | Certificati medici cancellati quando non servono più :: Un certificato sostituito da uno più recente si cancella 30 giorni dopo; uno scaduto dopo 12 mesi (modificabili), se la persona non è più iscritta ad attività che lo chiedono. Trenta giorni prima compare nella pagina dei certificati, con «Tienilo ancora 12 mesi» | — | ✓ | ✓ |
+| Pulizia manuale dei certificati medici scaduti o sostituiti :: A scelta, con durate di conservazione impostabili | — | ✓ | ✓ |
 | AssoCrediti: scadenza a fine anno sociale :: A fine anno sociale l'associazione sceglie se i crediti restano validi o scadono, con email un mese prima e riattivazione senza nuovo pagamento | — | ✓ | ✓ |
 | IVA dei pacchetti AssoCrediti :: L'associazione sceglie se i pacchetti di crediti hanno l'IVA (di partenza senza), con la gestione dell'IVA accesa | — | — | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
@@ -183,6 +184,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Informativa privacy generata e registro dei consensi | ✓ | ✓ | ✓ |
 | Pulizia manuale dei documenti :: A scelta e con conferma, per togliere i file che non servono più | ✓ | ✓ | ✓ |
 | Anonimizzazione e download dei dati personali, con i libri soci chiusi | ✓ | ✓ | ✓ |
+| Anonimizzazione in blocco degli ex soci inattivi | ✓ | ✓ | ✓ |
 | Assicurazioni dei volontari :: Con le polizze dell'associazione | — | ✓ | ✓ |
 | Registro delle presenze :: A corsi ed eventi, anche in vista a calendario | — | ✓ | ✓ |
 | Certificato medico sportivo :: Scadenze, attività che lo richiedono, promemoria ed esportazione | — | ✓ | ✓ |
