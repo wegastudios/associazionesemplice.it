@@ -157,7 +157,7 @@ $catalog = [
             'communications' => ['state' => 'included'],
             'association_life' => ['state' => 'included'],
             'site' => ['state' => 'limit', 'text' => '1 sito incluso'],
-        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => [], 'site' => ['sites' => 1]]),
+        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => ['sms_monthly' => 500], 'association_life' => [], 'site' => ['sites' => 1]]),
     ],
 
     'addons' => [
@@ -186,7 +186,7 @@ $catalog = [
         array_replace($package('einvoice', "Fattura elettronica (50 fatture all'anno)", 700, ['yearly' => 50]), ['plans' => ['gestionale', 'piccola']]),
         // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): non è conservazione a norma; vale per tutti i documenti, anche senza la Fattura elettronica; nascosto, prezzo e bundle da decidere (0 = da decidere).
         array_replace($package('einvoice_archive', 'Archivio documenti: spazio per tenere i documenti fino a 10 anni', 0), ['visible' => false]),
-        array_replace($package('communications', 'Email e SMS ai soci', 900), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
+        array_replace($package('communications', 'Email e SMS ai soci', 900, ['sms_monthly' => 500]), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         array_replace($package('advanced_accounting', 'Contabilità avanzata', 1900), ['visible' => false]),
         array_replace($package('association_life', 'Assemblee, verbali e votazioni', 700), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         $package('sport', 'Sport: certificati medici e affiliazioni', 1200),

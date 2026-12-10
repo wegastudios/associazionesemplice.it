@@ -18,7 +18,11 @@ suo cloud. **Spenta** (`SAAS_CLOUD_COPY`, funzione `cloud_copy`), senza pacchett
 
 - `Core\Contracts\CopyableDocuments` (tag `saas.cloud-documents`): ogni modulo offre i suoi documenti. Oggi la Contabilità:
   allegati della prima nota, giustificativi dei rimborsi, PDF delle ricevute, archivi ZIP degli anni chiusi.
-- `CopiaCloud\Destinations\CloudDestination` (tag `saas.cloud-destinations`): un servizio cloud. Oggi nessuno.
+- `CopiaCloud\Destinations\CloudDestination` (tag `saas.cloud-destinations`): un servizio cloud. Oggi Google Drive e OneDrive
+  (personale o di Microsoft 365), con la parte comune in `OAuthDestination`. Servono le app registrate dal titolare:
+  `SAAS_CLOUD_GOOGLE_CLIENT_ID`, `SAAS_CLOUD_GOOGLE_CLIENT_SECRET` e le stesse due con `MICROSOFT`. Provati solo con risposte finte.
+- Niente doppioni: su Google ogni file porta la sua chiave nelle proprietà dell'app; su OneDrive il nome contiene un pezzo
+  dell'impronta e un file che c'è già non si sovrascrive. Un documento cambiato diventa un secondo file.
 - `CloudCopier`: confronta documenti e registro (`app.cloud_copies`) e carica i nuovi e i cambiati, al massimo 100 per
   associazione a giro. `saas:cloud:copy`, ogni ora al minuto 37; nella demo non gira.
 - Errori: file rifiutato, si riprova dopo 1, 2, 4… fino a 24 ore; servizio che non risponde, al giro dopo; spazio finito,
@@ -26,7 +30,8 @@ suo cloud. **Spenta** (`SAAS_CLOUD_COPY`, funzione `cloud_copy`), senza pacchett
 
 ## Da fare
 
-1. Google Drive: collegamento OAuth, caricamento, pagina «Collega» per titolare e amministratore.
-2. OneDrive e SharePoint, poi Dropbox; WebDAV più avanti.
+1. Pagina «Collega» per titolare e amministratore: l'ente sceglie Google Drive o OneDrive (titolare 10/12/2026), e scollega.
+2. Prova con account veri: cartelle create da sole da OneDrive, file grandi, account di Microsoft 365. Dropbox, SharePoint e
+   WebDAV più avanti.
 3. Avviso per email e in Home quando il collegamento è da rifare o lo spazio è finito.
 4. Documenti della vita associativa e fatture: li offrono i rispettivi moduli.

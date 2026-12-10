@@ -194,14 +194,14 @@ final readonly class CloudCopier
         return self::NO_YEAR;
     }
 
-    /** Data, nome e un pezzo dell'identificativo: due «scontrino.pdf» dello stesso giorno restano due file. */
+    /** Data, nome e un pezzo dell'impronta: due «scontrino.pdf» dello stesso giorno, o due versioni dello stesso, restano due file. */
     public static function fileName(CopyableDocument $doc, string $name): string
     {
         $name = ZipName::clean($name, 'documento');
         $ext = preg_match('/\.([A-Za-z0-9]{1,5})$/', $name, $m) === 1 ? '.'.$m[1] : '';
         $base = $ext === '' ? $name : mb_substr($name, 0, -mb_strlen($ext));
 
-        return $doc->date->toDateString().' - '.$base.' ('.substr(hash('sha256', $doc->id), 0, 8).')'.$ext;
+        return $doc->date->toDateString().' - '.$base.' ('.substr(hash('sha256', $doc->id.'|'.$doc->sha256), 0, 12).')'.$ext;
     }
 
     private function failed(string $connectionId, string $source, CopyableDocument $doc, ?CloudCopy $copy): void
