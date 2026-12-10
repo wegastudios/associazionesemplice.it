@@ -79,6 +79,17 @@ final class BroadcastService
     }
 
     /**
+     * Gruppi per le email a gruppi: sono solo avvisi di servizio (corsi, eventi, tessere), quindi senza «Tutte le persone
+     * in anagrafica», che arriverebbe anche a chi non ha dato il consenso. Il resto passa dalla newsletter con consenso.
+     *
+     * @return array<string, string>
+     */
+    public static function emailAudiences(): array
+    {
+        return array_diff_key(self::audienceLabels(), [AudienceGroup::All->value => true]);
+    }
+
+    /**
      * Le persone di un gruppo con un indirizzo email (la propria o, per un ospite, quello di chi lo ospita), senza
      * doppioni di indirizzo.
      *
