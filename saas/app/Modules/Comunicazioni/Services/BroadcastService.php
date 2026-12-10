@@ -161,7 +161,7 @@ final class BroadcastService
 
         $broadcast = $this->connection()->transaction(function () use ($subject, $body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
             $b = Broadcast::create([
-                'subject' => $subject, 'body' => $body, 'audience' => $audience, 'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'subject' => $subject, 'body' => $body, 'audience' => $audience, 'audience_ref' => $ref, 'audience_date' => $date,
                 'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_email'], 'created_by' => $actorId,
             ]);
             foreach (array_chunk($r['people'], self::CHUNK) as $chunk) {
