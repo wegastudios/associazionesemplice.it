@@ -57,7 +57,7 @@ final class CertificateRetention {
 	 *
 	 * @param int|null $days   giorni di conservazione dei sostituiti (null = impostazione)
 	 * @param int|null $months mesi di conservazione degli scaduti (null = impostazione)
-	 * @return array<int,array{id:int,person_id:int,kind:string,expires_on:string,reason:string,due:string}> per id
+	 * @return array<int,array{id:int,person_id:int,kind:string,expires_on:string,reason:string,due:string,ended:string}> per id (ended: giorno da cui il certificato non serve più)
 	 */
 	public static function candidates( string $today, int $ahead = 0, ?int $days = null, ?int $months = null ): array {
 		$days   = $days ?? self::replaced_days();
@@ -72,7 +72,7 @@ final class CertificateRetention {
 		foreach ( $rows as $r ) {
 			$due = self::add_days( (string) $r['newer_from'], $days );
 			if ( $due <= $limit ) {
-				$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::REPLACED, 'due' => $due );
+				$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::REPLACED, 'due' => $due, 'ended' => (string) $r['newer_from'] );
 			}
 		}
 		// scaduti senza seguito: N mesi dopo la scadenza, se la persona non ha più bisogno del certificato
@@ -83,7 +83,7 @@ final class CertificateRetention {
 			if ( isset( $need[ (int) $r['person_id'] ] ) || isset( $out[ (int) $r['id'] ] ) ) {
 				continue;
 			}
-			$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::EXPIRED, 'due' => self::add_months( (string) $r['expires_on'], $months ) );
+			$out[ (int) $r['id'] ] = array( 'id' => (int) $r['id'], 'person_id' => (int) $r['person_id'], 'kind' => (string) $r['kind'], 'expires_on' => (string) $r['expires_on'], 'reason' => self::EXPIRED, 'due' => self::add_months( (string) $r['expires_on'], $months ), 'ended' => (string) $r['expires_on'] );
 		}
 		foreach ( $out as $id => $c ) {
 			if ( isset( $kept[ $id ] ) && $kept[ $id ] > $c['due'] ) {
@@ -142,17 +142,33 @@ final class CertificateRetention {
 		return $n;
 	}
 
+	/** Mesi dopo i quali un certificato che non serve più si può eliminare a mano anche se il suo anno fiscale non è chiuso. */
+	const MANUAL_MONTHS = 12;
+
 	/**
-	 * Pulizia manuale: i certificati già sostituiti o già scaduti, senza aspettare la durata impostata. Restano fuori quelli di chi è iscritto o prenotato
-	 * ad attività che chiedono il certificato e quelli che la segreteria ha chiesto di tenere ancora.
+	 * Regola dell'annualità (decisione del titolare del 10/12/2026): un certificato che non serve più si elimina a mano subito se l'anno fiscale
+	 * in cui ha smesso di servire è chiuso, altrimenti dopo {@see MANUAL_MONTHS} mesi da quel giorno.
+	 *
+	 * @param string $ended  giorno da cui non serve più (scadenza, o inizio del certificato che lo sostituisce)
+	 * @param bool   $closed quel giorno cade in un anno fiscale chiuso
+	 */
+	public static function manual_allowed( string $ended, string $today, bool $closed ): bool {
+		return $closed || self::add_months( $ended, self::MANUAL_MONTHS ) <= $today;
+	}
+
+	/**
+	 * Pulizia manuale: i certificati sostituiti o scaduti che la regola dell'annualità lascia eliminare ({@see manual_allowed()}), senza aspettare la
+	 * durata impostata. Restano fuori quelli di chi è iscritto o prenotato ad attività che chiedono il certificato e quelli che la segreteria ha chiesto
+	 * di tenere ancora.
 	 *
 	 * @param string $before solo quelli con scadenza prima di questo giorno (vuoto = tutti)
 	 */
 	public static function cleanable( string $before = '', ?string $today = null ): array {
+		$today = $today ?? Db::today();
 		return array_filter(
-			self::candidates( $today ?? Db::today(), 0, 0, 0 ),
-			function ( $c ) use ( $before ) {
-				return '' === $before || $c['expires_on'] < $before;
+			self::candidates( $today, 0, 0, 0 ),
+			function ( $c ) use ( $before, $today ) {
+				return ( '' === $before || $c['expires_on'] < $before ) && self::manual_allowed( $c['ended'], $today, YearLock::is_closed_date( $c['ended'] ) );
 			}
 		);
 	}

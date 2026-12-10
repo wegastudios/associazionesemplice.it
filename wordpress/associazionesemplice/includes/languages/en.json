@@ -3323,7 +3323,6 @@
   "Elimina certificati scaduti o sostituiti" : "Delete expired or replaced certificates",
   "Certificati medici" : "Medical certificates",
   "Torna all'elenco" : "Back to the list",
-  "Qui non ci sono i certificati di chi è iscritto o prenotato ad attività che lo chiedono, se non ne ha uno più recente, né quelli che hai scelto di tenere ancora." : "Not listed here: certificates of people enrolled or booked in activities that require one, if they have no more recent one, and those you chose to keep longer.",
   "Con scadenza prima del" : "Expiring before",
   "Nessun certificato da eliminare." : "No certificates to delete.",
   "Certificati trovati: {total}. Qui sotto i primi {n}." : "Certificates found: {total}. The first {n} are below.",
@@ -3344,10 +3343,15 @@
   "Stai per rendere anonime {n} persone:" : "You are about to anonymise {n} people:",
   "ultima attività {date}" : "last activity {date}",
   "Si tolgono nome, contatti, codice fiscale, tessera e note. I movimenti contabili e le ricevute restano." : "Name, contact details, tax code, card and notes are removed. Accounting entries and receipts stay.",
-  "Libro soci: negli anni fiscali chiusi il nome resta. Negli anni non ancora chiusi la riga diventa «(dati anonimizzati)»: se il nome deve restare anche lì, chiudi prima quegli anni." : "Members' register: in closed fiscal years the name stays. In years not yet closed the row becomes “(dati anonimizzati)”: if the name must stay there too, close those years first.",
   "Anonimizza 1 persona" : "Anonymise 1 person",
   "Anonimizza {n} persone" : "Anonymise {n} people",
   "Persone rese anonime: {n}. I movimenti contabili e i libri soci degli anni chiusi restano." : "People anonymised: {n}. Accounting entries and the members' registers of closed years stay.",
-  "Ne restano {left}: sceglile di nuovo dall'elenco per continuare." : "{left} left: select them again from the list to continue."
+  "Ne restano {left}: sceglile di nuovo dall'elenco per continuare." : "{left} left: select them again from the list to continue.",
+  "Qui compaiono i certificati che non servono più: subito se l'anno fiscale in cui sono scaduti o sostituiti è chiuso, altrimenti 12 mesi dopo. Non ci sono quelli di chi è iscritto o prenotato ad attività che lo chiedono, se non ne ha uno più recente, né quelli che hai scelto di tenere ancora." : "Certificates no longer needed appear here: straight away if the fiscal year in which they expired or were replaced is closed, otherwise 12 months later. Not listed: certificates of people enrolled or booked in activities that require one, if they have no more recent one, and those you chose to keep longer.",
+  "La documentazione su infortuni, risarcimenti e simili la conserva l'ente, sotto la responsabilità di chi lo rappresenta." : "Records on injuries, compensation claims and the like are kept by the organisation, under the responsibility of its legal representative.",
+  "solo dalla scheda: {why}" : "from the profile only: {why}",
+  "socio in un anno fiscale non ancora chiuso" : "member in a fiscal year not yet closed",
+  "socio fondatore, si rinnova da solo" : "founding member, renews automatically",
+  "Libro soci: queste persone sono state socie solo in anni fiscali già chiusi, e in quei libri il nome resta." : "Members' register: these people were members only in fiscal years already closed, and their names stay in those registers."
  }
 }

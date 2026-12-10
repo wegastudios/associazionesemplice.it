@@ -56,31 +56,37 @@ $pp_cert  = function ( int $person_id, string $issued, string $expires ) use ( $
 	$pp_files[ $id ] = $path;
 	return $id;
 };
-$pp_a     = $pp_person( 'Rinnovata' );
-$pp_a_old = $pp_cert( $pp_a, $pp_day( '-370 days' ), $pp_day( '-5 days' ) );
-$pp_a_new = $pp_cert( $pp_a, $pp_day( '-10 days' ), $pp_day( '+355 days' ) );
-$pp_b     = $pp_person( 'Scaduta' );
-$pp_b_c   = $pp_cert( $pp_b, $pp_day( '-400 days' ), $pp_day( '-35 days' ) );
+$pp_r     = $pp_person( 'Recente' ); // sostituito da poco
+$pp_r_old = $pp_cert( $pp_r, $pp_day( '-370 days' ), $pp_day( '-5 days' ) );
+$pp_r_new = $pp_cert( $pp_r, $pp_day( '-10 days' ), $pp_day( '+355 days' ) );
+$pp_a     = $pp_person( 'Rinnovata' ); // sostituito da più di 12 mesi
+$pp_a_old = $pp_cert( $pp_a, $pp_day( '-800 days' ), $pp_day( '-380 days' ) );
+$pp_a_new = $pp_cert( $pp_a, $pp_day( '-390 days' ), $pp_day( '+340 days' ) );
+$pp_b     = $pp_person( 'Scaduta' ); // scaduto da più di 12 mesi
+$pp_b_c   = $pp_cert( $pp_b, $pp_day( '-800 days' ), $pp_day( '-400 days' ) );
+$pp_d     = $pp_person( 'Dapoco' ); // scaduto da poco, anno non chiuso
+$pp_d_c   = $pp_cert( $pp_d, $pp_day( '-400 days' ), $pp_day( '-35 days' ) );
 $pp_c     = $pp_person( 'Iscritta' ); // scaduto, ma iscritta a un corso che lo chiede
-$pp_c_c   = $pp_cert( $pp_c, $pp_day( '-400 days' ), $pp_day( '-35 days' ) );
+$pp_c_c   = $pp_cert( $pp_c, $pp_day( '-800 days' ), $pp_day( '-400 days' ) );
 $pp_act   = (int) Plugin::activities()->create( array( 'name' => 'Corso pulizia', 'social_year' => Settings::social_year()->label(), 'kind' => 'course', 'fee_cents' => 1000 ) );
 Certificates::set_required( $pp_act, true );
 $wpdb->insert( Db::t( 'enrollments' ), array( 'activity_id' => $pp_act, 'person_id' => $pp_c, 'start_month' => gmdate( 'Y-m' ), 'created_at' => Db::now() ) );
 $pp_k     = $pp_person( 'Tenuta' );
-$pp_k_c   = $pp_cert( $pp_k, $pp_day( '-400 days' ), $pp_day( '-35 days' ) );
+$pp_k_c   = $pp_cert( $pp_k, $pp_day( '-800 days' ), $pp_day( '-400 days' ) );
 CertificateRetention::keep( $pp_k_c );
 
-asem_ok( 30 === CertificateRetention::replaced_days() && ! isset( CertificateRetention::candidates( Db::today() )[ $pp_a_old ] ), 'certificati: di partenza il sostituito si conserva 30 giorni' );
+asem_ok( 30 === CertificateRetention::replaced_days() && ! isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ), 'certificati: di partenza il sostituito si conserva 30 giorni' );
 Settings::update( array( 'cert_replaced_days' => 7 ) );
-asem_ok( isset( CertificateRetention::candidates( Db::today() )[ $pp_a_old ] ), 'certificati: con 7 giorni impostati il sostituito si cancella prima' );
+asem_ok( isset( CertificateRetention::candidates( Db::today() )[ $pp_r_old ] ), 'certificati: con 7 giorni impostati il sostituito si cancella prima' );
 Settings::update( array( 'cert_replaced_days' => 400 ) );
-asem_ok( ! isset( CertificateRetention::candidates( $pp_day( '+300 days' ) )[ $pp_a_old ] ), 'certificati: con 400 giorni impostati il sostituito resta' );
+asem_ok( ! isset( CertificateRetention::candidates( $pp_day( '+300 days' ) )[ $pp_r_old ] ), 'certificati: con 400 giorni impostati il sostituito resta' );
 Settings::update( array( 'cert_replaced_days' => 30 ) );
 
 $pp_list = CertificateRetention::cleanable();
-asem_ok( isset( $pp_list[ $pp_a_old ], $pp_list[ $pp_b_c ] ) && ! isset( $pp_list[ $pp_a_new ] ) && ! isset( $pp_list[ $pp_c_c ] ) && ! isset( $pp_list[ $pp_k_c ] ), 'pulizia certificati: scaduti e sostituiti sì; valido, ancora richiesto e «tienilo» no' );
-asem_ok( isset( CertificateRetention::cleanable( $pp_day( '-20 days' ) )[ $pp_b_c ] ) && ! isset( CertificateRetention::cleanable( $pp_day( '-20 days' ) )[ $pp_a_old ] ), 'pulizia certificati: filtro per data di scadenza' );
-$pp_html = asem_render( array( CertificatesPage::class, 'render' ), 'Elimina i certificati scelti', array( 'page' => 'asem-medical', 'clean' => '1', 'before' => $pp_day( '-20 days' ) ) );
+asem_ok( isset( $pp_list[ $pp_a_old ], $pp_list[ $pp_b_c ] ) && ! isset( $pp_list[ $pp_a_new ] ) && ! isset( $pp_list[ $pp_c_c ] ) && ! isset( $pp_list[ $pp_k_c ] ), 'pulizia certificati: scaduti e sostituiti da 12 mesi sì; valido, ancora richiesto e «tienilo» no' );
+asem_ok( ! isset( $pp_list[ $pp_r_old ] ) && ! isset( $pp_list[ $pp_d_c ] ), 'pulizia certificati: in un anno non chiuso, prima dei 12 mesi no' );
+asem_ok( isset( CertificateRetention::cleanable( $pp_day( '-390 days' ) )[ $pp_b_c ] ) && ! isset( CertificateRetention::cleanable( $pp_day( '-390 days' ) )[ $pp_a_old ] ), 'pulizia certificati: filtro per data di scadenza' );
+$pp_html = asem_render( array( CertificatesPage::class, 'render' ), 'Elimina i certificati scelti', array( 'page' => 'asem-medical', 'clean' => '1', 'before' => $pp_day( '-390 days' ) ) );
 asem_ok( asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'value' => (string) $pp_b_c ), 'input' ) && ! asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'checked' => null ), 'input' ), 'pulizia certificati: caselle non spuntate' );
 $pp_html = $pp_post( 'asem_certs_clean', array( $pp_a_old, $pp_b_c, $pp_c_c ), function () {
 	return asem_render( array( CertificatesPage::class, 'render' ), 'Stai per eliminare 2 certificati', array( 'page' => 'asem-medical', 'clean' => '1' ) );
@@ -95,7 +101,7 @@ asem_ok( '2 certificati eliminati.' === $pp_r[1] && null === Certificates::get( 
 asem_ok( null !== Certificates::get( $pp_a_new ) && null !== Certificates::get( $pp_c_c ) && null !== Certificates::get( $pp_k_c ), 'pulizia certificati: gli altri restano anche se chiesti' );
 $pp_log = Audit::recent( 1, 'medical.' );
 asem_ok( 'medical.cleaned' === $pp_log[0]['action'] && empty( $pp_log[0]['object_id'] ), 'pulizia certificati: nel registro azioni una riga sola con il numero' );
-foreach ( array( $pp_a_new, $pp_c_c, $pp_k_c ) as $pp_id ) {
+foreach ( array( $pp_a_new, $pp_c_c, $pp_k_c, $pp_r_old, $pp_r_new, $pp_d_c ) as $pp_id ) {
 	Certificates::delete( $pp_id );
 }
 $wpdb->delete( Db::t( 'enrollments' ), array( 'activity_id' => $pp_act ) );
@@ -106,20 +112,24 @@ $pp_y = $pp_person( 'Exdue' );
 $pp_z = $pp_person( 'Exresta' );
 $pp_f = $pp_person( 'Fondatrice', 'founder' );
 $pp_n = $pp_person( 'Attuale' );
+$pp_o = $pp_person( 'Annoaperto' ); // socio nel 2001, anno fiscale mai chiuso: non è ancora un ex socio
 foreach ( array( $pp_x, $pp_y, $pp_z, $pp_f ) as $pp_id ) { // inattive dal 2001: in testa all'elenco
 	$wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_id ) );
 	$wpdb->update( Db::t( 'people' ), array( 'created_at' => '2001-01-01 10:00:00', 'joined_on' => '2001-01-01' ), array( 'id' => $pp_id ) );
 }
-$pp_all  = array( $pp_x, $pp_y, $pp_z, $pp_f, $pp_n );
+$wpdb->delete( Db::t( 'memberships' ), array( 'person_id' => $pp_o ) );
+$wpdb->update( Db::t( 'people' ), array( 'created_at' => '2001-01-01 10:00:00', 'joined_on' => '2001-01-01' ), array( 'id' => $pp_o ) );
+$wpdb->insert( Db::t( 'memberships' ), array( 'person_id' => $pp_o, 'social_year' => '2001', 'valid_from' => '2001-01-01', 'valid_to' => '2001-12-31', 'source' => 'manual', 'created_at' => '2001-01-01 10:00:00' ) );
+$pp_all  = array( $pp_x, $pp_y, $pp_z, $pp_f, $pp_n, $pp_o );
 $pp_bulk = array_column( Privacy::bulk_candidates( $pp_all ), 'id' );
 sort( $pp_bulk );
-asem_ok( array( $pp_x, $pp_y, $pp_z ) === $pp_bulk && in_array( $pp_f, array_column( Privacy::retention_candidates(), 'id' ), true ), 'anonimizza in blocco: solo chi è inattivo; chi si rinnova da solo resta uno per uno' );
+asem_ok( array( $pp_x, $pp_y, $pp_z ) === $pp_bulk && in_array( $pp_f, array_column( Privacy::retention_candidates(), 'id' ), true ), 'anonimizza in blocco: solo chi è inattivo; chi si rinnova da solo o è socio in un anno non chiuso resta uno per uno' );
 $pp_html = asem_render( array( CommsPage::class, 'render' ), 'Anonimizza le persone scelte', array( 'page' => 'asem-comms' ) );
 asem_ok( asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'value' => (string) $pp_x, 'form' => 'asem-anon-bulk' ), 'input' ) && ! asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'value' => (string) $pp_f ), 'input' ) && ! asem_has_tag( $pp_html, array( 'name' => 'ids[]', 'checked' => null ), 'input' ), 'anonimizza in blocco: caselle non spuntate' );
 $pp_html = $pp_post( 'asem_privacy_anonymize_many', array( $pp_x, $pp_y, $pp_n ), function () {
 	return asem_render( array( CommsPage::class, 'render' ), 'Stai per rendere anonime 2 persone', array( 'page' => 'asem-comms', 'clean' => '1' ) );
 } );
-asem_ok( false !== strpos( $pp_html, 'Exuno Pulizia' ) && false === strpos( $pp_html, 'Attuale Pulizia' ) && false !== strpos( $pp_html, '(dati anonimizzati)' ) && false !== strpos( $pp_html, 'ELIMINA' ), 'anonimizza in blocco: elenco, numero, libro soci spiegato e conferma scritta' );
+asem_ok( false !== strpos( $pp_html, 'Exuno Pulizia' ) && false === strpos( $pp_html, 'Attuale Pulizia' ) && false !== strpos( $pp_html, 'anni fiscali già chiusi' ) && false !== strpos( $pp_html, 'ELIMINA' ), 'anonimizza in blocco: elenco, numero, libro soci spiegato e conferma scritta' );
 $pp_do = function ( string $typed ) use ( $pp_x, $pp_y, $pp_n ) {
 	$m = new ReflectionMethod( Actions::class, 'privacy_anonymize_many' );
 	$m->setAccessible( true );
@@ -139,3 +149,4 @@ $pp_log = wp_json_encode( Audit::recent( 5, 'person.anonymized' ) );
 asem_ok( false !== strpos( $pp_log, 'person.anonymized_many' ) && false === strpos( $pp_log, 'Exuno' ), 'anonimizza in blocco: nel registro azioni nessun nome' );
 Privacy::anonymize( $pp_z );
 Privacy::anonymize( $pp_f );
+Privacy::anonymize( $pp_o );
