@@ -24,7 +24,7 @@ final readonly class BroadcastsController
     {
         return Inertia::render('Comunicazioni/Elenco', [
             'broadcasts' => $this->service->recent()->map(fn (Broadcast $b): array => $this->row($b))->values()->all(),
-            'audiences' => BroadcastService::audienceLabels(),
+            'audiences' => BroadcastService::emailAudiences(),
             'activities' => $this->activities->options(),
             'contactsOk' => $this->contacts->complete(),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
@@ -36,7 +36,7 @@ final readonly class BroadcastsController
         $data = Input::of($request->validate([
             'subject' => ['required', 'string', 'max:300'],
             'body' => ['required', 'string', 'max:20000'],
-            'audience' => ['required', 'string', 'max:40'],
+            'audience' => ['required', 'string', 'in:'.implode(',', array_keys(BroadcastService::emailAudiences()))],
             'ref' => ['nullable', 'uuid'],
             'date' => ['nullable', 'date_format:Y-m-d'],
         ]));

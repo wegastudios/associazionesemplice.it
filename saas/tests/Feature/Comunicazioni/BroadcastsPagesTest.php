@@ -54,17 +54,24 @@ it('manda una comunicazione e ne mostra il dettaglio; senza contatti dà un erro
         Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.test']);
     });
 
-    $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'all'])->assertSessionHasErrors('broadcast');
+    $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'without_rules'])->assertSessionHasErrors('broadcast');
 
     $this->orgContext()->run($this->alfa->id, function (): void {
         app(OrgSettings::class)->set('ente.email', 'segreteria@alfa.example');
         app(OrgSettings::class)->set('ente.phone', '06 1234567');
     });
-    $response = $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'all']);
+    $response = $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'without_rules']);
     $response->assertSessionHasNoErrors()->assertRedirect();
     $id = basename((string) $response->headers->get('Location'));
 
     $this->actingAs($this->anna)->get("/gestionale/comunicazioni/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Comunicazioni/Dettaglio')->where('broadcast.total', 1)->where('broadcast.subject', 'Avviso')->has('recipients', 1)->where('recipients.0.name', 'Anna Rossi'));
     expect(BroadcastService::audienceLabels())->toHaveKey('active');
+});
+
+it('le email a gruppi sono solo avvisi di servizio: il gruppo «Tutte le persone» non c\'è nell\'elenco e non si accetta', function (): void {
+    Queue::fake();
+    expect(BroadcastService::emailAudiences())->not->toHaveKey('all')->toHaveKey('active')
+        ->and(BroadcastService::audienceLabels())->toHaveKey('all'); // lo storico e gli SMS lo conoscono ancora
+    $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'all'])->assertSessionHasErrors('audience');
 });
