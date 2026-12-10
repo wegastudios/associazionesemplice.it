@@ -36,6 +36,9 @@ final class BroadcastService
 
     public const MAX_PER_DAY = 20;
 
+    /** Minuti in cui lo stesso messaggio allo stesso gruppo non si rimanda (doppio clic, pagina ricaricata). */
+    public const DUPLICATE_MINUTES = 10;
+
     /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
     public const KEEP_RECIPIENTS_MONTHS = 24;
 
@@ -139,6 +142,15 @@ final class BroadcastService
         $last24h = Broadcast::query()->where('channel', 'email')->where('created_at', '>=', now()->subDay())->count();
         if ($last24h >= self::MAX_PER_DAY) {
             throw new BroadcastError('Sono già state inviate '.self::MAX_PER_DAY.' comunicazioni nelle ultime 24 ore: riprova più tardi.');
+        }
+
+        // Un doppio clic o un secondo invio dallo stesso modulo non rimanda lo stesso messaggio allo stesso gruppo.
+        $ref = $ref !== '' ? $ref : null;
+        $date = $date !== '' ? $date : null;
+        $same = Broadcast::query()->where('channel', 'email')->where('subject', $subject)->where('body', $body)->where('audience', $audience)
+            ->where('audience_ref', $ref)->where('audience_date', $date)->where('created_at', '>=', now()->subMinutes(self::DUPLICATE_MINUTES))->exists();
+        if ($same) {
+            throw new BroadcastError('Hai appena inviato questo stesso messaggio a questo gruppo: controlla l\'elenco delle comunicazioni.');
         }
 
         $r = $this->recipients($audience, $ref, $date);
