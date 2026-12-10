@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Services\MailSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Impaginazione con lo stile del sito (la vista Tailwind di Laravel qui non ha CSS)
+        Paginator::defaultView('pagination.default');
+
         RateLimiter::for('site-ip', fn (Request $request) => Limit::perMinute(120)->by('ip:'.$request->ip()));
 
         RateLimiter::for('site-api', function (Request $request) {
