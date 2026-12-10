@@ -124,14 +124,15 @@ it('ha tre piani a prezzo fisso per fasce di soci, con i pacchetti inclusi e il 
     expect($plans['piccola@1']['limits']['packages'])->toBe([])
         ->and(array_keys($plans['media@1']['limits']['packages']))->toBe(['member_area', 'einvoice'])
         ->and($plans['media@1']['limits']['packages']['einvoice'])->toBe(['yearly' => 50])
-        ->and(array_keys($plans['grande@1']['limits']['packages']))->toBe(['member_area', 'einvoice', 'communications', 'association_life'])
+        ->and(array_keys($plans['grande@1']['limits']['packages']))->toBe(['member_area', 'einvoice', 'communications', 'association_life', 'site'])
+        ->and($plans['grande@1']['limits']['packages']['site'])->toBe(['sites' => 1])
         ->and($plans['gestionale@1']['visible'])->toBeFalse();
 
     $addons = collect($doc['addons'])->keyBy('code');
-    foreach (['member_area', 'communications', 'association_life', 'advanced_accounting', 'einvoice_archive'] as $included) {
+    foreach (['member_area', 'communications', 'association_life', 'advanced_accounting', 'einvoice_archive', 'site'] as $included) {
         expect($addons[$included]['visible'])->toBeFalse();
     }
-    expect($addons['einvoice']['visible'])->toBeTrue();
+    expect($addons['einvoice']['visible'])->toBeTrue()->and($addons['site']['visible'])->toBeFalse()->and($addons['site']['prices'][0]['amount_cents'])->toBe(0);
 });
 
 it('ha condizioni di partenza neutre: IVA standard, nessuna commissione, prova senza esportazioni né commercialista', function (): void {
@@ -194,7 +195,7 @@ it('dice su quali piani si compra ogni pacchetto: soci solo sulla Grande, operat
         ->and($plans['operators_extra'])->toBe(['gestionale', 'piccola', 'media'])
         ->and($plans['einvoice'])->toBe(['gestionale', 'piccola'])
         ->and($plans['member_area'])->toBe(['gestionale', 'piccola'])
-        ->and($plans['site'])->toBeNull();
+        ->and($plans['site'])->toBe(['gestionale', 'piccola', 'media']);
 });
 
 it('rifiuta un pacchetto su un piano sconosciuto o già compreso nel piano', function (): void {

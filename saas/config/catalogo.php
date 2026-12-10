@@ -156,7 +156,8 @@ $catalog = [
             'einvoice' => ['state' => 'limit', 'text' => "50 fatture all'anno incluse"],
             'communications' => ['state' => 'included'],
             'association_life' => ['state' => 'included'],
-        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => []]),
+            'site' => ['state' => 'limit', 'text' => '1 sito incluso'],
+        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => [], 'site' => ['sites' => 1]]),
     ],
 
     'addons' => [
@@ -172,7 +173,9 @@ $catalog = [
             'grants' => ['package' => 'member_area', 'limits' => []],
             'prices' => $memberTiers(500, [['up_to' => 150, 'unit_cents' => 6], ['up_to' => 400, 'unit_cents' => 4], ['up_to' => null, 'unit_cents' => 2]]),
         ],
-        $package('site', 'Sito', 1900),
+        // Sito dell'associazione (10/12/2026, Luca): add-on a sé, 1 sito incluso, siti in più come quantità dell'add-on; nel
+        // piano Grande è incluso. Nascosto e non in vendita; prezzo 0 = da decidere (nessuna cifra scelta).
+        array_replace($package('site', 'Sito', 0), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         // AI con la propria chiave (3/12/2026): voce a parte, a 0 €, nascosta finché la funzione non è completa.
         array_replace($package('ai_byok', 'AI con la propria chiave', 0), ['visible' => false]),
         // App dei soci (3/12/2026): add-on a sé, nascosto; prezzo e pacchetti in cui entra si decidono dopo (0 = da decidere).
