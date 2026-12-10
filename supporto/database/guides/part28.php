@@ -42,7 +42,7 @@ Puoi caricare JPEG, PNG, GIF e WebP fino a 8 MB. Il gestionale le ricodifica in 
 - Nessun cookie, nessuno script e nessun modulo che raccoglie dati.
 
 ## Segnalare un sito
-In fondo a ogni sito c'è **Segnala questo sito**: chiunque può scrivere una nota di 10-1000 caratteri, senza dati personali, con un massimo di 5 invii all'ora. Le segnalazioni arrivano al nostro staff, che può sospendere il sito (la pagina diventa «non disponibile»).
+In fondo a ogni sito c'è **Segnala questo sito**: chiunque può scrivere una nota di 10-1000 caratteri, senza dati personali, con un massimo di 5 invii all'ora. Le segnalazioni arrivano al nostro staff, che può sospendere il sito (la pagina diventa «non disponibile»). Chi segnala riceve solo un grazie; il titolare del sito viene avvisato per email, con il motivo, solo se il sito viene sospeso.
 
 ## Se qualcosa non va
 - **Il sito non si vede**: è in bozza o ritirato (pubblicalo), la funzione Sito non è accesa per la tua associazione, oppure lo staff lo ha sospeso.
