@@ -442,6 +442,10 @@ return [
     // persone né enti. Spento finché il titolare non approva la riga dell'informativa; in demo non conta mai.
     'product_counters' => [
         'enabled' => filter_var(env('SAAS_PRODUCT_COUNTERS', false), FILTER_VALIDATE_BOOLEAN),
+        // Conservazione (titolare 10/12/2026, Piattaforma\Usage\CounterArchive): 24 mesi qui, altri 24 in CSV cifrato. Tetto della
+        // tabella in MB: circa 40 righe al giorno per 24 mesi sono 30.000 righe, meno di 5 MB; 20 lascia quattro volte lo spazio.
+        'max_mb' => (int) env('SAAS_PRODUCT_COUNTERS_MAX_MB', 20),
+        'archive_dir' => storage_path('app/usage-archive'),
     ],
 
     // Add-on tolti (decisione del titolare del 2/12/2026, saas:addons:retire): i giorni si segnano sempre; avvisi al titolare

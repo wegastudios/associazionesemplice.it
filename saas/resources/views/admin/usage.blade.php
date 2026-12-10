@@ -34,4 +34,13 @@
             </tbody>
         </table>
     </div>
+    <div class="card">
+        <h2>Archivio</h2>
+        <p class="muted">I conteggi restano qui 24 mesi, poi altri 24 in un CSV al mese, poi si cancellano.</p>
+        @forelse ($archive as $month)
+            <a href="{{ route('platform.usage.archived', ['month' => $month]) }}">{{ $month }}</a>
+        @empty
+            <p class="muted">Ancora nessun mese in archivio.</p>
+        @endforelse
+    </div>
 @endsection

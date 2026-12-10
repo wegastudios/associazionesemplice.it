@@ -13,6 +13,7 @@ use Throwable;
  * Mai persone, operatori, enti, indirizzi IP, browser o pagine; nessuna chiamata a servizi esterni.
  *
  * Spento finché non si accende SAAS_PRODUCT_COUNTERS (dopo il sì del titolare sul testo dell'informativa); in demo non conta mai.
+ * Conservati 24 mesi qui e altri 24 in CSV (saas:usage:archive, titolare 10/12/2026).
  * Un conteggio non blocca né rallenta l'azione: se non riesce, si ignora.
  */
 final readonly class ProductCounters

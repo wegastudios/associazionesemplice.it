@@ -6,6 +6,7 @@ namespace App\Modules\Ai\Console;
 
 use App\Modules\Ai\Http\Controllers\QuestionsController;
 use App\Modules\Ai\Questions\DataQuestions;
+use App\Modules\Ai\Services\AiCaps;
 use App\Modules\Cifratura\Contracts\OrgBatch;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
@@ -13,13 +14,13 @@ use Illuminate\Console\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-/** Cancella le domande sui dati oltre i giorni di conservazione (saas.ai_questions.keep_days). Un'associazione in errore non ferma le altre. */
+/** Cancella le domande sui dati oltre i giorni di conservazione (saas.ai_questions.keep_days) e i conteggi mensili oltre i 12 mesi. Un'associazione in errore non ferma le altre. */
 #[AsCommand(name: 'saas:ai:purge-questions')]
 final class PurgeQuestionsCommand extends Command
 {
     protected $signature = 'saas:ai:purge-questions';
 
-    protected $description = 'Cancella le domande sui dati oltre i giorni di conservazione';
+    protected $description = 'Cancella le domande sui dati oltre i giorni di conservazione e i conteggi oltre i 12 mesi';
 
     public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace): int
     {
@@ -27,7 +28,7 @@ final class PurgeQuestionsCommand extends Command
         $failed = 0;
         foreach ($pace->paced($directory->activeIds()) as $orgId) {
             try {
-                $n = $context->run($orgId, static fn (): int => app(DataQuestions::class)->purge($days));
+                [$questions, $usage] = $context->run($orgId, static fn () => [app(DataQuestions::class)->purge($days), app(AiCaps::class)->purge()]);
             } catch (Throwable $e) {
                 $failed++;
                 report($e);
@@ -35,8 +36,8 @@ final class PurgeQuestionsCommand extends Command
 
                 continue;
             }
-            if (is_int($n) && $n > 0) {
-                $this->line("{$orgId}: {$n} domande cancellate");
+            if ($questions + $usage > 0) {
+                $this->line("{$orgId}: {$questions} domande e {$usage} conteggi cancellati");
             }
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Piattaforma\Http\Controllers;
 
 use App\Modules\Core\Contracts\ProductCounters;
+use App\Modules\Piattaforma\Usage\CounterArchive;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,7 +27,7 @@ final readonly class AdminUsageController
         ProductCounters::MODULE_ENABLED => 'Add-on accesi',
     ];
 
-    public function __construct(private DatabaseManager $db) {}
+    public function __construct(private DatabaseManager $db, private CounterArchive $archive) {}
 
     public function index(Request $request): View
     {
@@ -38,6 +39,7 @@ final readonly class AdminUsageController
             'rows' => $this->rows($period),
             'labels' => self::LABELS,
             'enabled' => ProductCounters::enabled(),
+            'archive' => $this->archive->months(),
         ]);
     }
 
@@ -52,6 +54,18 @@ final readonly class AdminUsageController
         return response(implode("\r\n", $lines)."\r\n", 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="conteggi-uso-'.$period.'.csv"',
+        ]);
+    }
+
+    /** Un mese più vecchio di 24, dall'archivio. */
+    public function archived(string $month): Response
+    {
+        $csv = $this->archive->read($month);
+        abort_if($csv === null, 404);
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="conteggi-uso-'.$month.'.csv"',
         ]);
     }
 

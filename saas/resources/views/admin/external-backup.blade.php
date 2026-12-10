@@ -29,14 +29,14 @@
                 @else
                     nessuno
                 @endif
-                <span class="muted">(ogni ora; oltre i 30 giorni le copie esterne si cancellano)</span>
+                <span class="muted">(ogni ora; i dump si cancellano dopo 30 giorni, gli archivi dei conteggi quando hanno 48 mesi)</span>
             </li>
             <li>Ultima copia di recupero delle chiavi:
                 {{ $status['recovery_at'] ? \Illuminate\Support\Carbon::parse($status['recovery_at'])->timezone('Europe/Rome')->format('d/m/Y') : 'nessuna registrata' }}
                 <span class="muted">(le chiavi non vanno in questa copia: restano nella copia di recupero offline, in due posti)</span>
             </li>
         </ul>
-        <p class="muted">Vanno fuori solo i dump dei database, già cifrati con la chiave pubblica dei backup: chi ha accesso alla destinazione non li può aprire. I file delle associazioni non sono in questa copia: la loro conservazione è a carico dell'associazione. La copia sul server e quella oraria sul PC restano come sono.</p>
+        <p class="muted">Vanno fuori i dump dei database e gli archivi mensili dei conteggi d'uso (solo numeri, senza persone né associazioni), cifrati con la chiave pubblica dei backup: chi ha accesso alla destinazione non li può aprire. I file delle associazioni non sono in questa copia: la loro conservazione è a carico dell'associazione. La copia sul server e quella oraria sul PC restano come sono.</p>
         @if ($canEdit)
             <div style="display:flex;gap:12px;flex-wrap:wrap">
                 <form method="post" action="{{ route('platform.settings.external.test') }}">@csrf<button type="submit" @disabled(! $status['configured'])>Prova il collegamento</button></form>
