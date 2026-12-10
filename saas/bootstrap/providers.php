@@ -10,6 +10,7 @@ use App\Modules\Backup\Providers\BackupServiceProvider;
 use App\Modules\Cifratura\Providers\CifraturaServiceProvider;
 use App\Modules\Comunicazioni\Providers\ComunicazioniServiceProvider;
 use App\Modules\Contabilita\Providers\ContabilitaServiceProvider;
+use App\Modules\CopiaCloud\Providers\CopiaCloudServiceProvider;
 use App\Modules\Core\Providers\AuthServiceProvider;
 use App\Modules\Core\Providers\CoreServiceProvider;
 use App\Modules\Crediti\Providers\CreditiServiceProvider;
@@ -45,4 +46,5 @@ return [
     FatturazioneServiceProvider::class,
     SitoServiceProvider::class,
     AiServiceProvider::class,
+    CopiaCloudServiceProvider::class,
 ];

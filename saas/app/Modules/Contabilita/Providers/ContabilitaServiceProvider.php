@@ -14,6 +14,10 @@ use App\Modules\Contabilita\Advanced\MissionReportDataExport;
 use App\Modules\Contabilita\Archive\ArchivedReceipts;
 use App\Modules\Contabilita\Archive\ReceiptYearArchive;
 use App\Modules\Contabilita\Budget\BudgetAddOnData;
+use App\Modules\Contabilita\CloudCopy\LedgerAttachmentsCopy;
+use App\Modules\Contabilita\CloudCopy\ReceiptFilesCopy;
+use App\Modules\Contabilita\CloudCopy\VolunteerRefundsCopy;
+use App\Modules\Contabilita\CloudCopy\YearArchivesCopy;
 use App\Modules\Contabilita\Console\FiscalCheckCommand;
 use App\Modules\Contabilita\Console\FixReceiptsCommand;
 use App\Modules\Contabilita\Console\FundsReopenVoidedCommand;
@@ -85,6 +89,7 @@ use App\Modules\Contabilita\Watch\ExpenseFundService;
 use App\Modules\Contabilita\Watch\FundWatchHome;
 use App\Modules\Contabilita\Watch\FundWatchYearClose;
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\CopyableDocuments;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\DocumentRetention;
@@ -132,6 +137,8 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Documenti a fine conservazione (9/12/2026): gli anni fiscali per le scadenze e i file che scadono.
         $this->app->bind(FiscalYearCalendar::class, FiscalYearDates::class);
         $this->app->tag([LedgerAttachmentsRetention::class, VolunteerRefundsRetention::class, ReceiptFilesRetention::class, YearArchivesRetention::class], DocumentRetention::TAG);
+        // Copia nel cloud dell'associazione (docs/COPIA_CLOUD.md), spenta di partenza.
+        $this->app->tag([LedgerAttachmentsCopy::class, VolunteerRefundsCopy::class, ReceiptFilesCopy::class, YearArchivesCopy::class], CopyableDocuments::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }
