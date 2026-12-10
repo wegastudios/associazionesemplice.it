@@ -65,6 +65,7 @@ final class DemoSchedule
         'saas:addons:retire' => 'add-on tolti: la demo ha tutti i pacchetti e si azzera ogni notte',
         'saas:documents:expire' => 'documenti a fine conservazione: la demo ha l\'Archivio documenti e si azzera ogni notte',
         'saas:cloud:copy' => 'copia nel cloud delle associazioni: nessun collegamento esterno nella demo',
+        'saas:usage:archive' => 'conteggi d\'uso: nella demo non si conta',
     ];
 
     public static function allowed(?string $command): bool

@@ -102,6 +102,7 @@ Route::middleware('web')->prefix(UsePlatformSession::path())->group(function ():
         // Conteggi d'uso del gestionale (7/12/2026): solo numeri aggregati, in sola lettura.
         Route::get('conteggi', [AdminUsageController::class, 'index'])->name('platform.usage');
         Route::get('conteggi.csv', [AdminUsageController::class, 'csv'])->name('platform.usage.csv');
+        Route::get('conteggi/archivio/{month}', [AdminUsageController::class, 'archived'])->where('month', '\d{4}-\d{2}')->name('platform.usage.archived');
         Route::post('esci', [AdminLoginController::class, 'logout'])->name('platform.logout');
     });
 });
