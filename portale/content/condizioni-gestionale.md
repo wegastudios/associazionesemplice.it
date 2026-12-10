@@ -129,7 +129,7 @@ Elenco dei fornitori di cui ci avvaliamo per il trattamento dei dati personali c
 - **Server di posta di SupportHost**: email di servizio e avvisi. Dati in UE.
 - **Emailit** (invio email): email di servizio e avvisi.
 - **Microsoft (OneDrive)**: seconda copia dei soli file di backup già cifrati; Microsoft non ha la chiave di cifratura.
-- **Hetzner** (Hetzner Online GmbH, Germania; Storage Box in Germania o Finlandia): copia esterna cifrata dei database e degli archivi mensili dei conteggi d'uso aggregati (solo numeri, senza persone né associazioni). I database restano 30 giorni; gli archivi dei conteggi si cancellano quando i dati hanno 48 mesi. I file delle associazioni e le chiavi restano fuori dalla copia; Hetzner non ha la chiave di cifratura. Dati in UE.
+- **Hetzner** (Hetzner Online GmbH, Germania; Storage Box in Germania o Finlandia): copia esterna cifrata dei database e degli archivi mensili dei conteggi d'uso aggregati (solo numeri, senza persone né associazioni). I database restano fino a 90 giorni; gli archivi dei conteggi si cancellano quando i dati hanno 48 mesi. I file delle associazioni e le chiavi restano fuori dalla copia; Hetzner non ha la chiave di cifratura. Dati in UE.
 - **Stripe** (Stripe Payments Europe, Irlanda): pagamento degli abbonamenti al gestionale. Dati in UE.
 
 I pagamenti dei soci alle associazioni (quote, eventi) passano dall'account Stripe o PayPal di ogni associazione, con le sue chiavi: in quel caso l'associazione è cliente diretta del circuito e non è un nostro sub-responsabile.
