@@ -26,7 +26,7 @@ const retry = () => router.post(`/gestionale/comunicazioni/${props.broadcast.id}
         </div>
 
         <h2 class="mb-2 text-lg font-semibold">Destinatari</h2>
-        <p v-if="!recipients.length" class="text-sm text-muted">L’elenco dei destinatari si conserva 24 mesi dalla fine dell’invio, poi si cancella: restano solo i totali.</p>
+        <p v-if="!recipients.length" class="text-sm text-muted">Testo ed elenco dei destinatari si conservano 12 mesi dalla fine dell’invio, poi si cancellano: restano solo i totali.</p>
         <ul v-else class="card divide-y divide-line text-sm" aria-label="Destinatari">
             <li v-for="r in recipients" :key="r.person_id" class="flex justify-between gap-3 p-2">
                 <span>{{ r.name }}</span>

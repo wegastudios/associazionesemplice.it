@@ -39,11 +39,11 @@ final class BroadcastService
     /** Minuti in cui lo stesso messaggio allo stesso gruppo non si rimanda (doppio clic, pagina ricaricata). */
     public const DUPLICATE_MINUTES = 10;
 
-    /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
-    public const KEEP_RECIPIENTS_MONTHS = 24;
-
-    /** Oggetto e testo possono contenere nomi: si cancellano prima dei destinatari (decisione del titolare del 10/12/2026). */
-    public const KEEP_TEXT_MONTHS = 12;
+    /**
+     * Mesi di conservazione di oggetto, testo ed elenco dei destinatari, dalla fine dell'invio: regola fissa, non
+     * un'impostazione. Nel plugin i destinatari restano 24 mesi: qui 12 per decisione del titolare (10/12/2026).
+     */
+    public const KEEP_MONTHS = 12;
 
     /** Al posto del testo cancellato: le colonne non possono essere vuote. */
     public const TEXT_REMOVED = 'Testo cancellato dopo 12 mesi';
@@ -265,14 +265,14 @@ final class BroadcastService
     }
 
     /**
-     * Lavoro giornaliero: cancella i destinatari delle comunicazioni finite da oltre 24 mesi. Le comunicazioni restano
+     * Lavoro giornaliero: cancella i destinatari delle comunicazioni finite da oltre 12 mesi. Le comunicazioni restano
      * con i loro totali. Non tocca quelle in corso.
      *
      * @return int destinatari cancellati
      */
     public function purgeRecipients(): int
     {
-        $cutoff = now()->subMonths(self::KEEP_RECIPIENTS_MONTHS);
+        $cutoff = now()->subMonths(self::KEEP_MONTHS);
         $done = Broadcast::query()->where('status', 'done')->whereRaw('COALESCE(finished_at, created_at) < ?', [$cutoff])->pluck('id')->all();
         if ($done === []) {
             return 0;
@@ -290,7 +290,7 @@ final class BroadcastService
     public function purgeTexts(): int
     {
         return Broadcast::query()->where('status', 'done')->where('body', '<>', self::TEXT_REMOVED)
-            ->whereRaw('COALESCE(finished_at, created_at) < ?', [now()->subMonths(self::KEEP_TEXT_MONTHS)])
+            ->whereRaw('COALESCE(finished_at, created_at) < ?', [now()->subMonths(self::KEEP_MONTHS)])
             ->update(['subject' => self::TEXT_REMOVED, 'body' => self::TEXT_REMOVED]);
     }
 

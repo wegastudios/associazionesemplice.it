@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 // Dati di prova inventati. Casi portati da Broadcasts del plugin: una email per persona, senza doppioni di indirizzo,
-// invii manuali fermi senza i contatti della segreteria, 20 al giorno, elenco destinatari cancellato dopo 24 mesi.
+// invii manuali fermi senza i contatti della segreteria, 20 al giorno, testo e destinatari cancellati dopo 12 mesi (nel plugin i destinatari restano 24).
 beforeEach(function (): void {
     $this->org = $this->createOrg('Polisportiva Alfa');
 });
@@ -120,7 +120,7 @@ it('rifiuta testi vuoti o troppo lunghi, gruppi sbagliati e più di 20 comunicaz
     });
 });
 
-it('cancella i destinatari delle comunicazioni finite da oltre 24 mesi e lascia i totali', function (): void {
+it('cancella i destinatari delle comunicazioni finite da oltre 12 mesi e lascia i totali', function (): void {
     Queue::fake();
     $this->orgContext()->run($this->org->id, function (): void {
         withContacts();
@@ -131,8 +131,8 @@ it('cancella i destinatari delle comunicazioni finite da oltre 24 mesi e lascia 
         $running = $s->create('In corso', 'Ciao', 'all');
         $s->markFailed($old, $anna->id);
         $s->markFailed($recent, $anna->id);
-        Broadcast::query()->whereKey($old)->update(['finished_at' => now()->subMonths(25)]);
-        Broadcast::query()->whereKey($recent)->update(['finished_at' => now()->subMonths(23)]);
+        Broadcast::query()->whereKey($old)->update(['finished_at' => now()->subMonths(13)]);
+        Broadcast::query()->whereKey($recent)->update(['finished_at' => now()->subMonths(11)]);
         Broadcast::query()->whereKey($running)->update(['created_at' => now()->subMonths(30)]);
 
         expect($s->purgeRecipients())->toBe(1)
@@ -162,7 +162,7 @@ it('non rimanda lo stesso messaggio allo stesso gruppo a distanza di pochi minut
     });
 });
 
-it('cancella oggetto e testo delle comunicazioni finite da oltre 12 mesi; totali e destinatari restano', function (): void {
+it('cancella oggetto e testo delle comunicazioni finite da oltre 12 mesi, con i destinatari; i totali restano', function (): void {
     Queue::fake();
     $ids = $this->orgContext()->run($this->org->id, function (): array {
         withContacts();
@@ -178,11 +178,12 @@ it('cancella oggetto e testo delle comunicazioni finite da oltre 12 mesi; totali
         return $ids;
     });
 
-    $this->artisan('saas:broadcasts:purge')->expectsOutputToContain('1 testi e 0 destinatari cancellati')->assertSuccessful();
+    $this->artisan('saas:broadcasts:purge')->expectsOutputToContain('1 testi e 1 destinatari cancellati')->assertSuccessful();
     $this->orgContext()->run($this->org->id, function () use ($ids): void {
         $old = Broadcast::query()->findOrFail($ids[0]);
         expect([$old->subject, $old->body, $old->total])->toBe([BroadcastService::TEXT_REMOVED, BroadcastService::TEXT_REMOVED, 1])
-            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[0])->count())->toBe(1)
+            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[0])->count())->toBe(0)
+            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[1])->count())->toBe(1)
             ->and(Broadcast::query()->findOrFail($ids[1])->subject)->toBe('Recente')
             ->and(Broadcast::query()->findOrFail($ids[2])->body)->toBe('Ciao')
             ->and(app(BroadcastService::class)->purgeTexts())->toBe(0);
