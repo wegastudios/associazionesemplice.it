@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -215,6 +215,28 @@ case "$ACTION" in
       $draft = DB::connection("pgsql")->table("core.catalog_draft")->first(["document", "updated_at"]);
       $show("Bozza (ultima modifica ".($draft->updated_at ?? "-").")", $draft === null ? null : json_decode($draft->document, true));
     '
+    ;;
+  catalogo-abbonati)
+    # Solo produzione, sola lettura (richiesta di Audit, 10/12/2026): quante associazioni per ogni versione di piano, con
+    # l associazione di prova contata a parte, e il pacchetto «Sito» nel catalogo pubblicato. Solo conteggi, nessun nome né id.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    "$PHP" artisan tinker --execute='
+      $c = DB::connection("pgsql");
+      $rev = $c->table("core.catalog_revisions")->orderByDesc("rev")->first(["rev", "document"]);
+      $doc = $rev === null ? [] : json_decode($rev->document, true);
+      echo "ABBONATI catalogo pubblicato: revisione ", $rev->rev ?? "nessuna", PHP_EOL;
+      foreach ($doc["addons"] ?? [] as $a) { if ($a["code"] === "site") { echo "ABBONATI pacchetto site: visibile=", $a["visible"] ? "si" : "no", " prezzi=", json_encode($a["prices"] ?? null), PHP_EOL; } }
+      $n = [];
+      foreach ($c->table("core.orgs as o")->leftJoin("core.org_entitlements as e", "e.org_id", "=", "o.id")->whereNull("o.deleted_at")->get(["o.slug", "e.status", "e.claims"]) as $r) {
+        $s = json_decode($r->claims ?? "[]", true)["subscription"] ?? [];
+        $plan = $r->claims === null ? "senza abbonamento" : ($s["plan"] ?? "piano non indicato")."@".($s["plan_version"] ?? "?")." (".$r->status.")";
+        $k = $plan.($r->slug === "prova-non-cliente" ? " [PROVA]" : "");
+        $n[$k] = ($n[$k] ?? 0) + 1;
+      }
+      ksort($n);
+      foreach ($n as $k => $v) { echo "ABBONATI ", $k, ": ", $v, PHP_EOL; }
+    ' 2>&1 | grep -E "^ABBONATI|Error|Exception" | cut -c1-300
     ;;
   bozza-listino)
     # Rifà la bozza del catalogo dal listino di partenza (piani non ancora pubblicati e condizioni mancanti). NON pubblica:
