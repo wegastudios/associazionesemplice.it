@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Contabilita\Fiscal;
 
+use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\FivePerMilleRules;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Core\Contracts\FiscalRule;
@@ -37,6 +38,11 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
 
     public const FUND_SHARE_ACCRUAL = 'competenza';
 
+    public const FUND_ACCOUNT = 'fondi.conto';
+
+    /** Il conto dello stato patrimoniale per ogni scelta di {@see self::FUND_ACCOUNT}. */
+    public const FUND_ACCOUNTS = ['fondo' => ChartRules::FUNDS, 'debito' => ChartRules::OTHER_DEBTS, 'risconto' => ChartRules::DEFERRED_INCOME];
+
     public const ASSET_DISPOSAL_QUOTA = 'cespiti.quota_dismissione';
 
     public function rules(): array
@@ -52,6 +58,13 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
                 'Principio di competenza (D.M. 5/3/2020, modelli di bilancio ETS; decisione del titolare 4/12/2026)', choices: [
                     self::FUND_SHARE_ACCRUAL => 'Nel mese dell\'attività (competenza)',
                     'cassa' => 'Nel giorno dell\'incasso (cassa)',
+                ]),
+            // D23 (titolare 10/12/2026): il conto lo sceglie il commercialista dell'ente; di partenza quello di sempre.
+            new FiscalRule(self::FUND_ACCOUNT, 'Fondi', 'Partita doppia: conto delle quote che si potrebbero dover restituire (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'fondo',
+                'D.M. 5/3/2020, Mod. A (stato patrimoniale). Cambia solo il conto del passivo: il costo resta in A.6 «Accantonamenti per rischi ed oneri». Da far controllare ai consulenti', choices: [
+                    'fondo' => 'Fondo: B.3 Altri fondi per rischi e oneri',
+                    'debito' => 'Debito: D.12 Altri debiti',
+                    'risconto' => 'Risconto: E Ratei e risconti passivi',
                 ]),
             // Rimborsi ai volontari: anche i limiti di legge sono impostabili (titolare 9/12/2026, supera la regola del 5/11).
             new FiscalRule(self::REFUND_DAY_LIMIT, 'Rimborsi ai volontari', 'Autocertificazione: massimo al giorno per volontario', 'cents', RefundRules::DAY_LIMIT_CENTS, 'D.Lgs. 117/2017 (Codice del Terzo settore) art. 17 c. 4', 0, 100_000),
