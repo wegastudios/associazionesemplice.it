@@ -79,6 +79,8 @@ Se ritiriamo una funzione dalla vendita, chi la ha già e continua a rinnovare s
 
 Se il servizio è sospeso, le pulizie automatiche dei dati si fermano: chi riattiva entro 12 mesi ritrova tutto.
 
+Un dato cancellato può restare nelle copie di sicurezza **fino a 90 giorni**; poi sparisce anche da lì.
+
 ## 15. Fatture
 Ogni pagamento ricevuto produce **la sua fattura o ricevuta** (con il bundle o i singoli pacchetti pagati in quel pagamento), che trovi nell'area riservata. Un eventuale storno o rimborso si registra con una **nota di credito** collegata alla fattura.
 
