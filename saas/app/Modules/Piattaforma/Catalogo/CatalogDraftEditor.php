@@ -57,6 +57,17 @@ final readonly class CatalogDraftEditor
                 $out[] = "Piano «{$name}» versione {$version}: è già in vigore e non si può modificare. Così la bozza non si pubblica: crea la versione successiva.";
             }
         }
+        $kept = array_map($this->planKey(...), $this->list($draft, 'plans'));
+        $codes = array_column($this->list($draft, 'plans'), 'code');
+        foreach ($old as $key => $plan) {
+            if (! in_array($key, $kept, true)) {
+                $name = $this->str($plan['name'] ?? null);
+                $version = $this->num($plan['plan_version'] ?? null);
+                $out[] = in_array($plan['code'] ?? null, $codes, true)
+                    ? "Piano «{$name}» versione {$version}: non è più in vendita, resta a chi l'ha comprata."
+                    : "Piano «{$name}» versione {$version}: tolto dal catalogo, resta a chi l'ha comprato.";
+            }
+        }
 
         $oldAddons = [];
         foreach ($this->list($published, 'addons') as $addon) {
@@ -161,7 +172,8 @@ final readonly class CatalogDraftEditor
     }
 
     /**
-     * Salva un piano dal modulo. Se l'ultima versione è già stata pubblicata non si modifica: si crea la successiva.
+     * Salva un piano dal modulo. Se l'ultima versione è già stata pubblicata non si modifica: si crea la successiva, che ne
+     * prende il posto nel catalogo.
      *
      * @param  array<string, mixed>  $input  campi del modulo
      * @return int la versione salvata
@@ -171,6 +183,9 @@ final readonly class CatalogDraftEditor
     public function savePlan(string $code, array $input, string $staffId, bool $isNew = false): int
     {
         $document = $this->document();
+        if ($isNew && $this->latestPlan($code) !== null) {
+            throw new InvalidArgumentException("Il codice {$code} esiste già.");
+        }
         $latest = $isNew ? null : $this->latestPlan($code);
         $version = 1;
         if ($latest !== null) {
@@ -186,11 +201,13 @@ final readonly class CatalogDraftEditor
         $plans = [];
         $replaced = false;
         foreach ($this->list($document, 'plans') as $existing) {
-            if (($existing['code'] ?? null) === $code && $this->num($existing['plan_version'] ?? null) === $version) {
+            if (($existing['code'] ?? null) !== $code) {
+                $plans[] = $existing;
+            } elseif (! $replaced) {
+                // La versione nuova prende il posto di quelle di prima, che non si vendono più: chi le ha comprate le ritrova
+                // nelle revisioni precedenti (CONTRATTO_PORTALE §2).
                 $plans[] = $plan;
                 $replaced = true;
-            } else {
-                $plans[] = $existing;
             }
         }
         if (! $replaced) {
