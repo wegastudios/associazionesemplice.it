@@ -6,6 +6,7 @@ use AssociazioneSemplice\Privacy;
 use AssociazioneSemplice\Reminders;
 use AssociazioneSemplice\Settings;
 use AssociazioneSemplice\Html;
+use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,6 +14,10 @@ defined( 'ABSPATH' ) || exit;
 final class CommsPage {
 
 	public static function render(): void {
+		if ( '1' === Ui::get_str( 'clean' ) && CleanConfirm::allowed() ) {
+			self::review();
+			return;
+		}
 		$s = Settings::all();
 		Ui::header( (string) apply_filters( 'asem_comms_page_title', 'Promemoria, privacy e regolamento' ) );
 		Ui::form_open( 'asem_save_comms', Ui::url( 'asem-comms' ) );
@@ -34,7 +39,7 @@ final class CommsPage {
 			. '<p class="description">Il plugin dichiara da solo i suoi cookie. Se il sito ne usa altri (statistiche, mappe, video, negozio…), scrivili qui, uno per riga, con il nome e a cosa servono: compariranno nell\'informativa. Per sapere quali cookie usa davvero il tuo sito puoi servirti di uno scanner esterno. I cookie non tecnici richiedono il consenso dei visitatori.</p></td></tr>';
 		echo '<tr><th>Email per la privacy</th><td><input type="email" name="privacy_email" value="' . esc_attr( (string) $s['privacy_email'] ) . '" class="regular-text" placeholder="privacy@…">'
 			. '<p class="description">L\'indirizzo a cui scrivere per esercitare i diritti: compare nell\'informativa. Se lo lasci vuoto si usa l\'email della segreteria, poi la PEC dell\'ente.</p></td></tr>';
-		echo '<tr><th>Ex soci da anonimizzare</th><td>dopo <input type="number" min="1" max="30" name="privacy_retention_years" value="' . (int) $s['privacy_retention_years'] . '" style="width:70px"> anni di inattività<p class="description">Passato questo tempo, qui sotto ti viene proposto di togliere i dati personali di chi non partecipa più. Decidi tu caso per caso: i movimenti contabili restano.</p></td></tr>';
+		echo '<tr><th>Ex soci da anonimizzare</th><td>dopo <input type="number" min="1" max="30" name="privacy_retention_years" value="' . (int) $s['privacy_retention_years'] . '" style="width:70px"> anni di inattività<p class="description">Passato questo tempo, qui sotto ti viene proposto di togliere i dati personali di chi non partecipa più. Decidi tu chi: i movimenti contabili restano. ' . esc_html( Texts::t( 'Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.' ) ) . '</p></td></tr>';
 		echo '</tbody></table>';
 
 		echo '<h2>Regolamento</h2><p class="description">Facoltativo: se lo attivi, chi si iscrive online deve accettarlo (e chi è già socio lo trova in cima alla propria area). Per chi si iscrive di persona registri l\'accettazione dalla scheda del socio.</p><table class="form-table"><tbody>';
@@ -88,14 +93,48 @@ final class CommsPage {
 		} else {
 			echo '<p class="description">Persone senza attività da oltre ' . (int) $s['privacy_retention_years'] . ' anni. «Anonimizza» toglie nome, contatti, codice fiscale, tessera e note; i movimenti contabili restano. Non si può annullare.</p><ul>';
 			foreach ( $cands as $c ) {
-				echo '<li><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $c['id'] ) ) ) . '">' . esc_html( $c['name'] ) . '</a> <span class="description">ultima attività ' . esc_html( Ui::date( $c['last_seen'] ) ) . '</span> ';
+				echo '<li>' . ( $c['bulk'] ? '<input type="checkbox" class="asem-anon-item" name="ids[]" value="' . (int) $c['id'] . '" form="asem-anon-bulk" aria-label="' . esc_attr( $c['name'] ) . '"> ' : '' ) . '<a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $c['id'] ) ) ) . '">' . esc_html( $c['name'] ) . '</a> <span class="description">ultima attività ' . esc_html( Ui::date( $c['last_seen'] ) ) . '</span> ';
 				Ui::form_open( 'asem_privacy_anonymize', Ui::url( 'asem-comms' ), false, 'asem-inline' );
 				echo wp_kses( Ui::hidden( 'id', $c['id'] ) . '<button class="button button-small" data-confirm="Anonimizzare ' . esc_attr( $c['name'] ) . '? I suoi dati personali vengono tolti e non si possono recuperare.">Anonimizza</button>', Html::allowed() );
 				Ui::form_close();
 				echo '</li>';
 			}
 			echo '</ul>';
+			if ( CleanConfirm::allowed() && in_array( true, array_column( $cands, 'bulk' ), true ) ) { // caselle mai già spuntate; il modulo sta fuori dall'elenco, che ha un modulo per persona
+				echo '<form method="post" id="asem-anon-bulk" action="' . esc_url( Ui::url( 'asem-comms', array( 'clean' => 1 ) ) ) . '">';
+				wp_nonce_field( 'asem_privacy_anonymize_many' );
+				echo '<p><label><input type="checkbox" data-asem-check-all="asem-anon-item"> ' . esc_html( Texts::t( 'Seleziona tutte le persone dell\'elenco' ) ) . '</label></p><p><button class="button">' . esc_html( Texts::t( 'Anonimizza le persone scelte…' ) ) . '</button></p></form>';
+			}
 		}
+		Ui::footer();
+	}
+
+	/** Anonimizzazione in blocco, secondo passaggio: elenco e numero delle persone scelte, poi la conferma scritta. */
+	private static function review(): void {
+		$back = Ui::url( 'asem-comms' );
+		$ids  = array();
+		if ( isset( $_POST['ids'] ) ) {
+			check_admin_referer( 'asem_privacy_anonymize_many' );
+			$ids = array_map( 'absint', (array) wp_unslash( $_POST['ids'] ) );
+		}
+		$list = Privacy::bulk_candidates( $ids );
+		Ui::header( Texts::t( 'Anonimizza le persone scelte' ), '<a class="page-title-action" href="' . esc_url( $back ) . '">← ' . esc_html( Texts::t( 'Torna all\'elenco' ) ) . '</a>' );
+		if ( ! $list ) {
+			echo '<p>' . esc_html( Texts::t( 'Nessuna persona scelta.' ) ) . '</p>';
+			Ui::footer();
+			return;
+		}
+		$n = count( $list );
+		echo '<p><strong>' . esc_html( Texts::n( $n, 'Stai per rendere anonima 1 persona:', 'Stai per rendere anonime {n} persone:' ) ) . '</strong></p><ul style="list-style:disc;margin-left:20px;max-height:400px;overflow:auto">';
+		foreach ( $list as $c ) {
+			echo '<li>' . esc_html( $c['name'] . ' · ' . Texts::t( 'ultima attività {date}', array( 'date' => mysql2date( 'd/m/Y', $c['last_seen'] ) ) ) ) . '</li>';
+		}
+		echo '</ul><p>' . esc_html( Texts::t( 'Si tolgono nome, contatti, codice fiscale, tessera e note. I movimenti contabili e le ricevute restano.' ) ) . '</p>'
+			. '<p>' . esc_html( Texts::t( 'Libro soci: negli anni fiscali chiusi il nome resta. Negli anni non ancora chiusi la riga diventa «(dati anonimizzati)»: se il nome deve restare anche lì, chiudi prima quegli anni.' ) ) . '</p>';
+		Ui::form_open( 'asem_privacy_anonymize_many', $back );
+		echo '<input type="hidden" name="ids" value="' . esc_attr( implode( ',', array_column( $list, 'id' ) ) ) . '">';
+		CleanConfirm::fields( Texts::n( $n, 'Anonimizza 1 persona', 'Anonimizza {n} persone' ), $back );
+		Ui::form_close();
 		Ui::footer();
 	}
 }
