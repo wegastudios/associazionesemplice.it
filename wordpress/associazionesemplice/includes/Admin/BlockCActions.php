@@ -21,6 +21,7 @@ final class BlockCActions {
 		'asem_cert_add'      => array( 'cert_add', 'medical', false ),
 		'asem_cert_delete'   => array( 'cert_delete', 'medical', false ),
 		'asem_cert_keep'     => array( 'cert_keep', 'medical', false ),
+		'asem_certs_clean'   => array( 'certs_clean', 'medical', true ),
 		'asem_aff_save'      => array( 'aff_save', 'affiliations', false ),
 		'asem_aff_delete'    => array( 'aff_delete', 'affiliations', false ),
 		'asem_card_add'      => array( 'card_add', 'affiliations', false ),
@@ -68,6 +69,16 @@ final class BlockCActions {
 		return array( Ui::url( 'asem-medical' ), 'Il certificato resta fino al ' . wp_date( 'd/m/Y', strtotime( $until ) ) . '.' );
 	}
 
+	/** Pulizia manuale dei certificati scelti, dopo la conferma scritta. */
+	public static function certs_clean( array $p ): array {
+		CleanConfirm::check( $p );
+		$n = \AssociazioneSemplice\CertificateRetention::clean( array_map( 'intval', explode( ',', (string) ( $p['ids'] ?? '' ) ) ) );
+		if ( 0 === $n ) {
+			throw new \InvalidArgumentException( 'Nessun certificato da eliminare: forse sono già stati eliminati.' );
+		}
+		return array( Ui::url( 'asem-medical', array( 'clean' => 1 ) ), \AssociazioneSemplice\Texts::n( $n, '1 certificato eliminato.', '{n} certificati eliminati.' ) );
+	}
+
 	public static function save_cert_settings( array $p ): array {
 		Settings::update(
 			array(
@@ -75,6 +86,7 @@ final class BlockCActions {
 				'cert_warn_days'   => ExpiryRules::warn_days( $p['cert_warn_days'] ?? 0 ),
 				'cert_show_member' => ! empty( $p['cert_show_member'] ) ? 1 : 0,
 				'cert_keep_months' => max( 1, min( 120, (int) ( $p['cert_keep_months'] ?? \AssociazioneSemplice\CertificateRetention::KEEP_MONTHS ) ) ),
+				'cert_replaced_days' => max( 1, min( 3650, (int) ( $p['cert_replaced_days'] ?? \AssociazioneSemplice\CertificateRetention::replaced_days() ) ) ),
 			)
 		);
 		return array( Ui::url( 'asem-medical' ), 'Impostazioni dei certificati medici salvate.' );

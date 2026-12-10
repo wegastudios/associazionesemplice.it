@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
  *  - consenso/informativa: quando e come è stato registrato (cartaceo, sul sito, importato);
  *  - accesso: ogni persona (o l'amministratore) scarica i propri dati in JSON;
  *  - cancellazione: l'anonimizzazione toglie i dati personali ma lascia intatti i movimenti contabili (che l'associazione deve conservare);
- *  - ex soci da anonimizzare: persone inattive da più di N anni (impostabile), da confermare una per una.
+ *  - ex soci da anonimizzare: persone inattive da più di N anni (impostabile), da confermare una per una o scegliendole dall'elenco.
  */
 final class Privacy {
 
@@ -322,24 +322,64 @@ final class Privacy {
 		}
 	}
 
+	/** Delle persone scelte, quelle che si possono anonimizzare in blocco: solo chi è tra gli ex soci proposti. @param int[] $ids @return array[] come retention_candidates() */
+	public static function bulk_candidates( array $ids ): array {
+		$want = array_flip( array_map( 'intval', $ids ) );
+		return array_values(
+			array_filter(
+				$want ? self::retention_candidates() : array(),
+				function ( $c ) use ( $want ) {
+					return $c['bulk'] && isset( $want[ $c['id'] ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Anonimizza in blocco gli ex soci scelti, con gli stessi controlli di uno per uno. Si ferma dopo 15 secondi: gli altri restano nell'elenco.
+	 *
+	 * @param int[] $ids
+	 * @return array{done:int,left:int} anonimizzati e rimasti
+	 */
+	public static function anonymize_many( array $ids ): array {
+		$list    = self::bulk_candidates( $ids );
+		$started = microtime( true );
+		$done    = 0;
+		foreach ( $list as $c ) {
+			try {
+				self::anonymize( $c['id'] );
+				++$done;
+			} catch ( \Throwable $e ) {
+				Audit::log( 'person.anonymize_failed', 'person', $c['id'] ); // senza il motivo: potrebbe contenere dati
+			}
+			if ( microtime( true ) - $started >= 15 ) {
+				break;
+			}
+		}
+		if ( $done > 0 ) {
+			Audit::log( 'person.anonymized_many', 'person', null, array( 'count' => $done ) );
+		}
+		return array( 'done' => $done, 'left' => count( $list ) - $done );
+	}
+
 	/**
 	 * Persone inattive da più di N anni (ultimo movimento, iscrizione, prenotazione o registrazione) che si possono anonimizzare.
 	 *
-	 * @return array[] id, name, type, last_seen
+	 * @return array[] id, name, type, last_seen, bulk (si può scegliere nell'anonimizzazione in blocco)
 	 */
 	public static function retention_candidates( ?int $years = null, int $limit = 100 ): array {
 		$years = $years ?? max( 1, (int) Settings::get( 'privacy_retention_years' ) );
 		$limit_date = gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -' . $years . ' years' ) );
 		$db  = Db::db();
 		$p   = Db::t( 'people' );
-		$sql = "SELECT p.id, p.first_name, p.last_name, p.type, GREATEST(COALESCE(p.joined_on, DATE(p.created_at)), DATE(p.created_at), "
+		$sql = "SELECT p.id, p.first_name, p.last_name, p.type, p.left_on, GREATEST(COALESCE(p.joined_on, DATE(p.created_at)), DATE(p.created_at), "
 			. 'COALESCE((SELECT MAX(m.valid_to) FROM ' . Db::t( 'memberships' ) . " m WHERE m.person_id = p.id AND m.deleted_at IS NULL), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(s.session_date) FROM ' . Db::t( 'bookings' ) . ' b JOIN ' . Db::t( 'sessions' ) . " s ON s.id = b.session_id WHERE b.person_id = p.id), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(t.tx_date) FROM ' . Db::t( 'transactions' ) . " t WHERE t.person_id = p.id OR t.payer_person_id = p.id), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(tr.trial_date) FROM ' . Db::t( 'trials' ) . " tr WHERE tr.person_id = p.id), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(CONCAT(e.start_month, \'-28\')) FROM ' . Db::t( 'enrollments' ) . " e WHERE e.person_id = p.id), '1970-01-01')) AS last_seen "
 			. "FROM $p p WHERE p.deleted_at IS NULL AND p.anonymized_at IS NULL "
-			. 'HAVING last_seen < %s ORDER BY last_seen LIMIT %d';
+			. 'HAVING last_seen < %s ORDER BY last_seen, p.id LIMIT %d';
 		$out = array();
 		foreach ( $db->get_results( $db->prepare( $sql, $limit_date, $limit * 3 ), ARRAY_A ) ?: array() as $r ) {
 			if ( '' !== self::blocker( (int) $r['id'] ) ) {
@@ -348,7 +388,7 @@ final class Privacy {
 			if ( MemberType::SUPPORTER === $r['type'] && $r['last_seen'] >= gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -' . PrivacyNotice::ACCOUNTING_YEARS . ' years' ) ) ) {
 				continue; // chi ha donato resta finché dura l'obbligo di conservare la ricevuta, non solo per gli anni di inattività dei soci
 			}
-			$out[] = array( 'id' => (int) $r['id'], 'name' => trim( $r['first_name'] . ' ' . $r['last_name'] ), 'type' => $r['type'], 'last_seen' => $r['last_seen'] );
+			$out[] = array( 'id' => (int) $r['id'], 'name' => trim( $r['first_name'] . ' ' . $r['last_name'] ), 'type' => $r['type'], 'last_seen' => $r['last_seen'], 'bulk' => ! empty( $r['left_on'] ) || ! MemberType::is_auto_renewed( (string) $r['type'] ) ); // chi si rinnova da solo e non è uscito è ancora socio: solo uno per uno
 			if ( count( $out ) >= $limit ) {
 				break;
 			}

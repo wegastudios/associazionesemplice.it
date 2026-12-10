@@ -14849,6 +14849,7 @@ require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'ent
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
+require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR
