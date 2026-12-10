@@ -2361,6 +2361,16 @@ check( 'catalogo: tipo, destinatario e vita lunga rifiutati', null === Catalog::
 check( 'catalogo: rev nuova accettata', '' === Catalog::accept( $cdb, $cdoc( 6 ), $csign( $cdoc( 6 ), 6 ), '"e6"', 1000100 ) && 6 === Catalog::stored( $cdb, 1000100 )['rev'] );
 check( 'catalogo: da ricontrollare dopo 10 minuti', ! Catalog::stored( $cdb, 1000100 )['stale'] && Catalog::stored( $cdb, 1000100 + 700 )['stale'] );
 $cplan = Catalog::plans( Catalog::stored( $cdb )['doc'] )[0];
+$dup = array( 'plans' => array(
+	array( 'code' => 'grande', 'name' => 'Grande v1', 'plan_version' => 1, 'order' => 3 ),
+	array( 'code' => 'piccolo', 'name' => 'Piccolo', 'plan_version' => 1, 'order' => 1 ),
+	array( 'code' => 'grande', 'name' => 'Grande v2', 'plan_version' => 2, 'order' => 3 ),
+	array( 'code' => 'sito', 'name' => 'Sito v2 nascosto', 'plan_version' => 2, 'visible' => false, 'order' => 4 ),
+	array( 'code' => 'sito', 'name' => 'Sito v1', 'plan_version' => 1, 'order' => 4 ),
+) );
+$dupPlans = Catalog::plans( $dup );
+check( 'catalogo: un solo piano per codice (la versione più alta tra le visibili), ordine rispettato', array( 'Piccolo', 'Grande v2', 'Sito v1' ) === array_column( $dupPlans, 'name' ) && 3 === count( $dupPlans ) );
+check( 'catalogo: senza versioni doppie l\'elenco dei piani non cambia', array( 'Piccolo', 'Grande v1' ) === array_column( Catalog::plans( array( 'plans' => array( array( 'code' => 'grande', 'name' => 'Grande v1', 'order' => 3 ), array( 'code' => 'piccolo', 'name' => 'Piccolo', 'order' => 1 ) ) ) ), 'name' ) );
 check( 'catalogo: «da» il prezzo con i soci della base, mensile e annuale', array( 1500, 22 ) === Catalog::from( $cplan, 'month' ) && null === Catalog::from( $cplan, 'year' ) );
 
 $cn = PortalAttestation::sign( array( 'iss' => 'https://app.associazionesemplice.it', 'aud' => 'https://portale.test', 'typ' => 'catalog_changed', 'iat' => 1000000, 'exp' => 1000060, 'jti' => 'jti-1', 'rev' => 7 ), $cseed );
