@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Org\OrgFiscalRules;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\PersonDeleted;
@@ -197,4 +198,23 @@ it('la dichiarazione dei compensi altrove vuole la data della firma e la conserv
     $this->actingAs($this->anna)->post($url, $base + ['signed_on' => '2026-02-10'])->assertRedirect();
     $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
         ->where('summary.0.other_cents', 100_000)->where('summary.0.signed_on', '2026-02-10'));
+});
+
+it('l\'ente aggiunge una figura con un nome suo, si tratta come le altre e si può spegnere', function (): void {
+    $rules = fn (): OrgFiscalRules => app(OrgFiscalRules::class);
+    $this->orgContext()->run($this->alfa->id, fn () => $rules()->setItems(SportFiscalRules::FIGURES, [['key' => '', 'label' => 'Massaggiatore', 'active' => true]], '2026-01-01'));
+    $key = $this->orgContext()->run($this->alfa->id, fn (): string => array_key_first(app(FiscalRules::class)->itemLabels(SportFiscalRules::FIGURES)));
+
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page->where("roles.{$key}", 'Massaggiatore')->has('roles.coach'));
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['role' => $key]))->assertSessionDoesntHaveErrors();
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
+        ->where('contracts.0.role', $key)->where("roleLabels.{$key}", 'Massaggiatore'));
+    // Una figura inventata non si può scegliere.
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['role' => 'ente_inventata']))->assertSessionHasErrors('form');
+
+    // Spenta: non si sceglie più per i nuovi rapporti, ma quello registrato mantiene il nome.
+    $this->orgContext()->run($this->alfa->id, fn () => $rules()->setItems(SportFiscalRules::FIGURES, [['key' => $key, 'label' => 'Massaggiatore', 'active' => false]], '2026-06-01'));
+    $this->actingAs($this->anna)->post('/gestionale/sport/lavoro/rapporti', contractForm($this->coach, ['role' => $key]))->assertSessionHasErrors('form');
+    $this->actingAs($this->anna)->get('/gestionale/sport/lavoro?anno=2026')->assertInertia(fn (Assert $page) => $page
+        ->missing("roles.{$key}")->where("roleLabels.{$key}", 'Massaggiatore')->has('contracts', 1));
 });
