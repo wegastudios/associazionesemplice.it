@@ -340,9 +340,13 @@ return [
     'member_app' => [
         'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
     ],
-    // Archivio documenti (pacchetto einvoice_archive, nome dal 9/12/2026): spazio dove i documenti restano fino a 10 anni, non conservazione a norma, richiede la fattura elettronica. Spento di partenza.
+    // Archivio documenti (pacchetto einvoice_archive, nome dal 9/12/2026): spazio dove i documenti restano fino a 10 anni, non conservazione a norma; vale per tutti i documenti, anche senza la fattura elettronica (9/12/2026). Spento di partenza.
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
+    'cloud_copy' => [
+        'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
@@ -454,9 +458,10 @@ return [
         // Giorni dopo la scadenza prima che il SaaS sospenda da sé un'associazione: 0 = sospesa il giorno dopo l'ultimo giorno pagato
         // (decisione del 13/11/2026).
         'grace_days' => 0,
-        // Giorni in cui si conservano i dati di un'associazione sospesa o che ha disdetto, poi si cancellano (decisione del 13/11/2026).
+        // Giorni in cui si conservano i dati di un'associazione sospesa o che ha disdetto, poi si cancellano: 12 mesi, in cui
+        // si riattiva senza perdere niente (decisione del 10/12/2026, prima 180 giorni). 366 e non 365: mai meno di 12 mesi, anche col bisestile.
         // La cancellazione la fa `saas:portal:purge-expired`, ogni notte solo se `purge_enabled` è acceso.
-        'retention_days' => 180,
+        'retention_days' => 366,
         // Giorni dopo la fine della prova, senza un piano, prima di cancellare i dati della prova (decisione del 13/11/2026).
         'trial_purge_days' => 7,
         // Avvisi sul ciclo di vita (scadenza, sospensione, cancellazione, fine prova): spenti finché non si accendono.

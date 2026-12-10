@@ -87,7 +87,7 @@ final readonly class DatabaseOrgPurger implements OrgPurger
     }
 
     /**
-     * Il registro delle azioni dell'associazione si cancella con lei (180 giorni dalla scadenza), a blocchi, ognuno nella
+     * Il registro delle azioni dell'associazione si cancella con lei (12 mesi dalla scadenza), a blocchi, ognuno nella
      * sua transazione: le scritture delle altre associazioni non aspettano. Si parte dalle righe più vecchie e a ogni
      * blocco l'ultima riga tolta diventa l'ancora della catena (come nella pulizia delle partizioni vecchie): se ci si
      * ferma a metà, la catena che resta si verifica ancora.

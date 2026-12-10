@@ -51,7 +51,7 @@ final class OrgLifecycleNotification extends Notification
                 "{$org} · Gestionale sospeso",
                 [
                     "il gestionale di {$org} è sospeso perché l'abbonamento è scaduto.",
-                    "I dati restano conservati per {$this->keepDays} giorni dalla scadenza, fino al {$last}; poi vengono eliminati dal gestionale; le copie di sicurezza scadono da sole entro 30 giorni.",
+                    'I dati restano conservati per '.self::keep($this->keepDays)." dalla scadenza, fino al {$last}; poi vengono eliminati dal gestionale; le copie di sicurezza scadono da sole entro 30 giorni.",
                     "Se rinnovi entro il {$last} ritrovi tutti i dati come li hai lasciati.",
                 ],
                 'Riattiva il gestionale',
@@ -86,6 +86,12 @@ final class OrgLifecycleNotification extends Notification
         }
 
         return $mail->subject($subject)->action($button, $this->actionUrl);
+    }
+
+    /** «12 mesi» quando i giorni coprono un anno (366 anche con il bisestile), altrimenti «N giorni». */
+    private static function keep(int $days): string
+    {
+        return $days === 365 || $days === 366 ? '12 mesi' : "{$days} giorni";
     }
 
     /** «oggi», «domani» o «tra N giorni»: il numero ha sempre la forma giusta. */

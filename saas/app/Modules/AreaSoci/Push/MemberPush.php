@@ -147,7 +147,7 @@ final readonly class MemberPush implements MemberNotifications
         $payload = json_encode([
             'title' => mb_substr(trim(strip_tags($title)), 0, 80),
             'body' => mb_substr(trim((string) preg_replace('/\s+/', ' ', strip_tags($body))), 0, 240),
-            'url' => str_starts_with($url, '/area') ? $url : '/area',
+            'url' => self::areaPath($url),
             'icon' => '/assets/brand/icona-192.png',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $vapid = $this->vapid();
@@ -175,6 +175,15 @@ final readonly class MemberPush implements MemberNotifications
         }
 
         return $sent;
+    }
+
+    /** Dove porta il tocco sulla notifica: solo «/area» o un suo percorso, senza «..», doppie barre, a capo o indirizzi esterni; altrimenti «/area». */
+    private static function areaPath(string $url): string
+    {
+        $ok = ($url === '/area' || str_starts_with($url, '/area/') || str_starts_with($url, '/area?'))
+            && ! str_contains($url, '..') && ! str_contains($url, '//') && ! str_contains($url, '\\') && preg_match('/[\x00-\x20\x7f]/', $url) !== 1;
+
+        return $ok ? $url : '/area';
     }
 
     /**

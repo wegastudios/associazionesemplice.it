@@ -128,8 +128,14 @@ it('sospende e riapre l\'associazione secondo lo stato dell\'abbonamento', funct
     $this->get('/gestionale')->assertRedirect('/gestionale/configurazione'); // associazione nuova: la configurazione guidata
     $this->get('/gestionale')->assertRedirect('/gestionale/configurazione'); // finché anno sociale e anno fiscale non sono scelti si torna lì
 
-    $put(3, 'cancelled');
-    expect(Org::query()->findOrFail($orgId)->status)->toBe('closed');
+    // Disdetta: si lavora fino all'ultimo giorno pagato, poi sospesa come chi non rinnova (12 mesi per riattivare).
+    applySubscription($this->portal, subscriptionClaims($orgId, 3, ['status' => 'cancelled', 'until' => now()->addDays(10)->toDateString()]), $orgId);
+    expect(Org::query()->findOrFail($orgId)->status)->toBe('active');
+    applySubscription($this->portal, subscriptionClaims($orgId, 4, ['status' => 'cancelled', 'until' => now()->subDay()->toDateString()]), $orgId);
+    expect(Org::query()->findOrFail($orgId)->status)->toBe('suspended');
+    $this->get('/gestionale')->assertRedirect('/associazione-sospesa');
+    $put(5, 'active');
+    expect(Org::query()->findOrFail($orgId)->status)->toBe('active');
 });
 
 it('sospende da sé le associazioni il giorno dopo la scadenza', function (): void {

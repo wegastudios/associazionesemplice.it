@@ -145,6 +145,32 @@ it('avvisa per lotti e cancella mai prima di 7 giorni dal primo avviso, solo i f
     Notification::assertSentOnDemandTimes(DocumentExpiryNotice::class, 3);
 });
 
+it('a servizio finito non cancella nessun file; alla riattivazione gli avvisi ripartono da capo', function (): void {
+    config(['saas.addons.purge_enabled' => true]);
+    $t = CarbonImmutable::today();
+    FakeRetainedDocs::$docs = [oldDoc('a', $t->subDays(400))];
+    $expiry = app(DocumentExpiry::class);
+    $state = fn (): mixed => DB::table('core.document_expiry')->where('org_id', $this->org->id)->value('purge_on');
+    expect($expiry->run($t)['notified'])->toBe(1)->and($state())->toBe($t->addDays(7)->toDateString());
+
+    // Sospesa prima del giorno della cancellazione: il file resta per tutti i 12 mesi e il lotto avvisato si azzera.
+    DB::table('core.orgs')->where('id', $this->org->id)->update(['status' => 'suspended']);
+    foreach ([7, 100, 360] as $days) {
+        $r = $expiry->run($t->addDays($days));
+        expect($r['purged'] + $r['notified'] + $r['orgs'])->toBe(0);
+    }
+    expect($state())->toBeNull()->and(FakeRetainedDocs::$forgotten)->toBe([]);
+
+    // Riattivata: prima un avviso nuovo, poi almeno 7 giorni per scaricare.
+    DB::table('core.orgs')->where('id', $this->org->id)->update(['status' => 'active']);
+    expect($expiry->run($t->addDays(361)))->toMatchArray(['notified' => 1, 'purged' => 0])
+        ->and($state())->toBe($t->addDays(368)->toDateString())->and(FakeRetainedDocs::$forgotten)->toBe([]);
+
+    // Abbonamento già scaduto ma non ancora segnato come sospeso: vale lo stesso.
+    DB::table('core.org_entitlements')->where('org_id', $this->org->id)->update(['until' => $t->addDays(367)->toDateString()]);
+    expect($expiry->run($t->addDays(368))['purged'])->toBe(0)->and(FakeRetainedDocs::$forgotten)->toBe([]);
+});
+
 it('con l\'Archivio documenti, anche con il vecchio codice dell\'Archivio delle fatture, non scade niente prima dei 10 anni', function (): void {
     config(['saas.addons.purge_enabled' => true]);
     $t = CarbonImmutable::today();
@@ -221,7 +247,7 @@ it('con l\'Archivio disdetto ma ancora pagato avvisa prima della fine del period
         ->and(DocumentExpiry::expiry($doc, $years, true, false, CarbonImmutable::parse('2026-06-30'))[0]->toDateString())->toBe('2027-01-10');
 });
 
-it('legge la fine dell\'Archivio dai diritti: disdetta, pagamento in ritardo, righe v3 tolte; il rinnovo non dà una fine', function (): void {
+it('legge la fine dell\'Archivio dai diritti: solo le righe v3 tolte; il rinnovo, la disdetta del servizio e il ritardo non danno una fine', function (): void {
     $engine = app(DocumentExpiry::class);
     $put = function (array $claims): void {
         DB::table('core.org_entitlements')->where('org_id', $this->org->id)->update(['claims' => json_encode($claims, JSON_THROW_ON_ERROR)]);
@@ -232,11 +258,13 @@ it('legge la fine dell\'Archivio dai diritti: disdetta, pagamento in ritardo, ri
     $put(['status' => 'active', 'until' => '2027-01-01']);
     expect($engine->archiveEnds($this->org->id))->toBeNull();
     $put(['status' => 'cancelled', 'until' => '2027-02-15']);
-    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-02-15');
+    expect($engine->archiveEnds($this->org->id))->toBeNull();
+    $put(['status' => 'past_due', 'until' => '2027-02-15']);
+    expect($engine->archiveEnds($this->org->id))->toBeNull();
     $put(['status' => 'active', 'until' => '2027-12-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', null)]]]);
     expect($engine->archiveEnds($this->org->id))->toBeNull();
     $put(['status' => 'active', 'until' => '2027-12-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', '2027-03-31'), $line('einvoice_archive', '2027-02-28')]]]);
     expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-03-31');
     $put(['status' => 'cancelled', 'until' => '2027-01-31', 'subscription' => ['v' => 3, 'lines' => [$line('documents_archive', '2027-03-31')]]]);
-    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-01-31');
+    expect($engine->archiveEnds($this->org->id)?->toDateString())->toBe('2027-03-31');
 });

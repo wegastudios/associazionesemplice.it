@@ -126,7 +126,7 @@ it('prepara in bozza il listino a tre piani dal catalogo in vigore, senza pubbli
     $versions = array_map(fn (array $p): string => $p['code'].'@'.$p['plan_version'].($p['visible'] ? '+' : '-'), $draft['plans']);
     expect($versions)->toBe(['gestionale@1+', 'gestionale@2-', 'piccola@1+', 'media@1+', 'grande@1+']);
     $addons = array_column($draft['addons'], 'visible', 'code');
-    expect($addons['member_area'])->toBeFalse()->and($addons['site'])->toBeTrue();
+    expect($addons['member_area'])->toBeFalse()->and($addons['site'])->toBeFalse();
     expect(app(CatalogPublisher::class)->hasDraft())->toBeTrue();
 
     $this->post('/saas/admin/catalogo/pubblica')->assertRedirect();

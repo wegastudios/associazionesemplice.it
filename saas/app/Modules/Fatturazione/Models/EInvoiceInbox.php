@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
  * @property string $bridge_id
  * @property string $file_name
  * @property CarbonImmutable|null $received_at
- * @property string $xml
+ * @property string|null $xml
  * @property string|null $doc_type
  * @property string|null $number
  * @property string|null $issue_date
@@ -25,6 +25,7 @@ use Carbon\CarbonImmutable;
  * @property string|null $parse_error
  * @property string $status new|registered|ignored
  * @property string|null $ledger_id
+ * @property CarbonImmutable|null $file_expired_at
  * @property CarbonImmutable $created_at
  */
 final class EInvoiceInbox extends OrgModel
@@ -34,12 +35,12 @@ final class EInvoiceInbox extends OrgModel
     /** @var list<string> */
     protected $fillable = [
         'bridge_id', 'file_name', 'received_at', 'xml', 'doc_type', 'number', 'issue_date', 'supplier_name', 'supplier_vat',
-        'supplier_tax_code', 'total_cents', 'parse_error', 'status', 'ledger_id',
+        'supplier_tax_code', 'total_cents', 'parse_error', 'status', 'ledger_id', 'file_expired_at',
     ];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['received_at' => 'immutable_datetime', 'total_cents' => 'integer', 'created_at' => 'immutable_datetime'];
+        return ['received_at' => 'immutable_datetime', 'file_expired_at' => 'immutable_datetime', 'total_cents' => 'integer', 'created_at' => 'immutable_datetime'];
     }
 }

@@ -105,3 +105,12 @@ Fatto: il PDF di cortesia (dal dettaglio della fattura emessa; il documento
 valido ai fini fiscali resta l'XML). Il regime fiscale è scelto dall'ente: l'ultimo
 usato su una fattura (`fatturazione.regime`) è quello di partenza della successiva,
 sempre modificabile sulla singola fattura.
+
+## Fine conservazione dei file XML (9/12/2026)
+
+`Retention\EInvoiceFilesRetention` implementa `Core\Contracts\DocumentRetention` (tag `DocumentRetention::TAG`) per i file XML delle
+fatture emesse e ricevute: `documents()` li elenca (id «emessa:UUID» o «ricevuta:UUID», data = emissione o ricezione, byte), `forget()`
+toglie solo il contenuto (`xml` = NULL) e scrive `file_expired_at` come traccia. Restano la riga con i dati, le ricevute SDI, le
+impronte e la prima nota; pagine, esportazione e registro delle impronte saltano i file tolti. Le regole (10 anni con l'Archivio
+documenti; senza, 12 mesi dopo la chiusura dell'anno fiscale; avvisi a 60, 30 e 7 giorni) le applica il motore del Portale, non questo modulo.
+Tutto spento con `SAAS_ADDON_PURGE` finché non c'è la prova a vuoto.
