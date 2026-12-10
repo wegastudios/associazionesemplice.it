@@ -85,7 +85,7 @@ Offriamo assistenza per email e dal sito di supporto, nei giorni lavorativi, con
 18.2 **Istruzioni.** Trattiamo i dati solo per fornirti il servizio e secondo le tue istruzioni documentate, che sono queste condizioni e l'uso delle funzioni. Ti avvisiamo se un'istruzione viola la legge.
 18.3 **Oggetto, durata e natura.** Oggetto: conservazione ed elaborazione dei dati inseriti per le funzioni acquistate. Durata: finché il servizio è attivo, più i 12 mesi di conservazione dell'art. 8. Categorie di dati: anagrafici, di contatto, fiscali, di partecipazione, di pagamento, certificati e documenti (anche relativi alla salute, se li inserisci). Categorie di interessati: soci, volontari, partecipanti, famiglie e minori, fornitori.
 18.4 **Riservatezza e sicurezza.** Chi lavora per noi è vincolato alla riservatezza. Adottiamo misure tecniche e organizzative adeguate (accessi per ruolo, verifica in due passaggi, cifratura, copie di sicurezza, registro delle operazioni).
-18.5 **Sub-responsabili.** Ci avvaliamo dei fornitori dell'Allegato A. Se ne aggiungiamo o cambiamo uno, ti avvisiamo con almeno **10 giorni** di anticipo; se hai un motivo fondato di opporti puoi disdire senza penali. Imponiamo loro gli stessi obblighi di protezione.
+18.5 **Sub-responsabili.** Ci avvaliamo dei fornitori dell'Allegato A. Se ne aggiungiamo o cambiamo uno per una nuova funzione di trattamento dei dati, ti avvisiamo con almeno **30 giorni** di anticipo (per le funzioni solo tecniche, come una copia di sicurezza non consultabile in modo indipendente, l'avviso non è dovuto); se hai un motivo fondato di opporti puoi disdire senza penali. Imponiamo loro gli stessi obblighi di protezione.
 18.6 **Trasferimenti.** I dati degli iscritti stanno in UE. Alcune funzioni facoltative usano fornitori extra-UE (Allegato A): le attiviamo solo se le scegli, e solo con le garanzie previste dalla legge (clausole contrattuali tipo o decisione di adeguatezza). L'editor dei siti non riceve dati dei soci.
 18.7 **Diritti degli interessati.** Ti aiutiamo, con gli strumenti del servizio, a rispondere alle richieste degli interessati (accesso, rettifica, cancellazione, portabilità).
 18.8 **Violazioni.** Se veniamo a sapere di una violazione dei dati ti avvisiamo senza ritardo ingiustificato, di norma entro 48 ore dalla scoperta, con le informazioni di cui hai bisogno per notificare.
@@ -121,7 +121,7 @@ Queste condizioni sono regolate dalla legge italiana. Per ogni controversia è c
 Le comunicazioni avvengono per email agli indirizzi indicati nell'area riservata: tieni aggiornati i recapiti. Se una parte di queste condizioni non è valida, il resto rimane in vigore. Queste condizioni sostituiscono ogni accordo precedente sullo stesso oggetto.
 
 ## Allegato A: sub-responsabili del trattamento
-Elenco dei fornitori di cui ci avvaliamo per il trattamento dei dati personali che inserisci nel gestionale (art. 18.5). Ti avvisiamo con almeno 10 giorni di anticipo se ne aggiungiamo o ne cambiamo uno.
+Elenco dei fornitori di cui ci avvaliamo per il trattamento dei dati personali che inserisci nel gestionale (art. 18.5). Ti avvisiamo con almeno 30 giorni di anticipo se ne aggiungiamo o ne cambiamo uno per una nuova funzione di trattamento dei dati (non per le funzioni solo tecniche).
 
 **In uso**
 
