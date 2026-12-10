@@ -127,11 +127,9 @@ final class OrgFiscalRules implements FiscalRules
         }
         $rows = [];
         foreach ($this->db->connection($org->connection)->table('app.fiscal_rules')->orderByDesc('valid_from')->orderBy('key')->get(['id', 'key', 'valid_from', 'value', 'set_by', 'created_at']) as $r) {
-            $value = is_string($r->value ?? null) ? json_decode($r->value, true, 4, JSON_THROW_ON_ERROR) : null;
-            if (is_array($value)) {
-                $value = FiscalRule::items($value);
-            }
-            if (! is_string($r->id ?? null) || ! is_string($r->key ?? null) || ! is_string($r->valid_from ?? null) || ! (is_int($value) || is_bool($value) || is_string($value) || is_array($value))) {
+            $raw = is_string($r->value ?? null) ? json_decode($r->value, true, 4, JSON_THROW_ON_ERROR) : null;
+            $value = is_int($raw) || is_bool($raw) || is_string($raw) ? $raw : FiscalRule::items($raw);
+            if (! is_string($r->id ?? null) || ! is_string($r->key ?? null) || ! is_string($r->valid_from ?? null) || $value === null) {
                 continue;
             }
             $rows[] = [
