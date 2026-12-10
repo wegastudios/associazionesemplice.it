@@ -340,7 +340,7 @@ return [
     'member_app' => [
         'enabled' => filter_var(env('SAAS_MEMBER_APP', false), FILTER_VALIDATE_BOOLEAN),
     ],
-    // Archivio documenti (pacchetto einvoice_archive, nome dal 9/12/2026): spazio dove i documenti restano fino a 10 anni, non conservazione a norma, richiede la fattura elettronica. Spento di partenza.
+    // Archivio documenti (pacchetto einvoice_archive, nome dal 9/12/2026): spazio dove i documenti restano fino a 10 anni, non conservazione a norma; vale per tutti i documenti, anche senza la fattura elettronica (9/12/2026). Spento di partenza.
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
