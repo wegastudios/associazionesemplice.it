@@ -38,31 +38,31 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             <p v-if="form.errors.broadcast" role="alert" class="text-sm text-danger">{{ form.errors.broadcast }}</p>
             <div>
                 <label for="aud" class="mb-1 block text-sm font-semibold">A chi</label>
-                <select id="aud" v-model="form.audience" class="input w-full">
+                <select id="aud" v-model="form.audience" class="field">
                     <option v-for="(label, key) in audiences" :key="key" :value="key">{{ label }}</option>
                 </select>
             </div>
             <div v-if="needsActivity" class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="act" class="mb-1 block text-sm font-semibold">{{ form.audience === 'enrolled' ? 'Corso' : 'Evento o lezione' }}</label>
-                    <select id="act" v-model="form.ref" class="input w-full">
+                    <select id="act" v-model="form.ref" class="field">
                         <option value="">Scegli…</option>
                         <option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }}</option>
                     </select>
                 </div>
                 <div v-if="form.audience === 'booked'">
                     <label for="day" class="mb-1 block text-sm font-semibold">Giorno (facoltativo: senza, tutte le date future)</label>
-                    <input id="day" v-model="form.date" type="date" class="input w-full" />
+                    <input id="day" v-model="form.date" type="date" class="field" />
                 </div>
             </div>
             <div>
                 <label for="subj" class="mb-1 block text-sm font-semibold">Oggetto</label>
-                <input id="subj" v-model="form.subject" class="input w-full" maxlength="120" />
+                <input id="subj" v-model="form.subject" class="field" maxlength="120" />
                 <p v-if="form.errors.subject" class="mt-1 text-sm text-danger">{{ form.errors.subject }}</p>
             </div>
             <div>
                 <label for="body" class="mb-1 block text-sm font-semibold">Messaggio</label>
-                <textarea id="body" v-model="form.body" rows="8" class="input w-full" maxlength="5000"></textarea>
+                <textarea id="body" v-model="form.body" rows="8" class="field" maxlength="5000"></textarea>
                 <p v-if="form.errors.body" class="mt-1 text-sm text-danger">{{ form.errors.body }}</p>
             </div>
             <div class="flex flex-wrap gap-3">
