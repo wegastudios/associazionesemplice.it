@@ -132,3 +132,54 @@ it('prepara in bozza il listino a tre piani dal catalogo in vigore, senza pubbli
     $this->post('/saas/admin/catalogo/pubblica')->assertRedirect();
     $this->artisan('saas:catalog:prepare-tiers', ['email' => 'nessuno@example.test'])->assertFailed();
 });
+
+it('nasconde il Sito e lo include nella Grande: prima solo le differenze, poi una revisione, e nient\'altro cambia', function (): void {
+    // Il catalogo già pubblicato: Sito visibile a 19 €, non incluso nella Grande.
+    $current = config('catalogo');
+    foreach ($current['plans'] as $i => $plan) {
+        $current['plans'][$i]['plan_version'] = 2;
+        if ($plan['code'] === 'grande') {
+            unset($current['plans'][$i]['limits']['packages']['site']);
+            $current['plans'][$i]['features']['site'] = ['state' => 'excluded'];
+        }
+    }
+    foreach ($current['addons'] as $i => $addon) {
+        if ($addon['code'] === 'site') {
+            $prices = array_map(fn (array $p): array => array_replace($p, ['amount_cents' => 1900]), $addon['prices']);
+            $current['addons'][$i] = array_replace($addon, ['addon_version' => 2, 'visible' => true, 'prices' => $prices]);
+        }
+    }
+    app(CatalogPublisher::class)->saveDraft($current, $this->staff->id);
+    $rev = app(CatalogPublisher::class)->publish($this->staff->id);
+    $before = app(DbCatalog::class)->published()->document;
+
+    $this->artisan('saas:catalog:hide-site')->expectsOutputToContain('niente salvato')->assertSuccessful();
+    expect(app(CatalogPublisher::class)->hasDraft())->toBeFalse()
+        ->and((int) DB::table('core.catalog_revisions')->max('rev'))->toBe($rev);
+
+    $this->artisan('saas:catalog:hide-site', ['--publish' => true])->assertSuccessful();
+    $after = app(DbCatalog::class)->published()->document;
+    expect($after['rev'])->toBe($rev + 1)->and(array_column($after['plans'], 'code'))->toBe(array_column($before['plans'], 'code'));
+    $old = array_column($before['plans'], null, 'code');
+    $new = array_column($after['plans'], null, 'code');
+    expect($new['grande']['plan_version'])->toBe(3)
+        ->and($new['grande']['limits']['packages']['site'])->toBe(['sites' => 1])
+        ->and($new['grande']['prices'])->toEqual($old['grande']['prices']);
+    $oldAddons = array_column($before['addons'], null, 'code');
+    $newAddons = array_column($after['addons'], null, 'code');
+    expect($newAddons['site']['visible'])->toBeFalse()->and($newAddons['site']['addon_version'])->toBe(3)
+        ->and(array_unique(array_column($newAddons['site']['prices'], 'amount_cents')))->toBe([0]);
+    unset($old['grande'], $new['grande'], $oldAddons['site'], $newAddons['site']);
+    expect($new)->toEqual($old)->and($newAddons)->toEqual($oldAddons)->and($after['terms'])->toEqual($before['terms']);
+    // La versione di prima resta leggibile per chi l'avesse comprata.
+    expect(app(DbCatalog::class)->plan('grande', 2))->not->toBeNull();
+
+    $this->artisan('saas:catalog:hide-site', ['--publish' => true])->assertFailed();
+});
+
+it('non nasconde il Sito se c\'è già una bozza: pubblicherebbe anche le sue modifiche', function (): void {
+    app(CatalogPublisher::class)->saveDraft(draftWithNewVersion(), $this->staff->id);
+
+    $this->artisan('saas:catalog:hide-site', ['--publish' => true])->assertFailed();
+    expect(app(CatalogPublisher::class)->hasDraft())->toBeTrue();
+});
