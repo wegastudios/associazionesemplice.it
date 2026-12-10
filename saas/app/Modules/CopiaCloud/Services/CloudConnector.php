@@ -23,9 +23,10 @@ final readonly class CloudConnector
 {
     /**
      * Versione delle tre dichiarazioni della pagina «Collega» (titolare 10/12/2026), scritta nel registro azioni: si alza
-     * ogni volta che cambia il loro testo in CopiaCloud/Collega.vue.
+     * ogni volta che cambia il loro testo in CopiaCloud/Collega.vue. Versione 2 (10/12/2026, parere del consulente): la terza
+     * aggiunge che l'associazione garantisce i tempi di conservazione previsti dalla legge.
      */
-    public const DECLARATIONS_VERSION = 1;
+    public const DECLARATIONS_VERSION = 2;
 
     /** Account dell'associazione; dati nell'Unione europea; copie che non seguono le cancellazioni del gestionale. */
     public const DECLARATIONS = ['org_account', 'eu_data', 'own_deletions'];
