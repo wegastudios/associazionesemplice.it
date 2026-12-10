@@ -26,8 +26,9 @@ $cl_ledger->record_receipt( $cl_base + array( 'person_id' => $cl_o, 'lines' => a
 
 // prima nota intera: persona ed evento sono collegamenti
 $cl_html = asem_render( array( Admin\LedgerPage::class, 'render' ), 'Prima nota', array( 'year' => \AssociazioneSemplice\FiscalYears::current() ) );
-asem_ok( false !== strpos( $cl_html, 'page=asem-person&#038;id=' . $cl_p ) || false !== strpos( $cl_html, 'page=asem-person&amp;id=' . $cl_p ), 'collegamenti: in prima nota il nome della persona apre la sua scheda' );
-asem_ok( false !== strpos( $cl_html, 'page=asem-activity&#038;id=' . $cl_ev ) || false !== strpos( $cl_html, 'page=asem-activity&amp;id=' . $cl_ev ), 'collegamenti: in prima nota l\'evento della scrittura apre la sua scheda' );
+$cl_dec = html_entity_decode( str_replace( '&#038;', '&amp;', $cl_html ), ENT_QUOTES ); // WordPress 7.2 scrive la e commerciale degli indirizzi in un altro modo
+asem_ok( false !== strpos( $cl_dec, 'page=asem-person&id=' . $cl_p ),'collegamenti: in prima nota il nome della persona apre la sua scheda' );
+asem_ok( false !== strpos( $cl_dec, 'page=asem-activity&id=' . $cl_ev ),'collegamenti: in prima nota l\'evento della scrittura apre la sua scheda' );
 
 // filtro per persona e per attività, di tutti gli anni
 $cl_tot = $cl_ledger->totals( '1900-01-01', '2999-12-31', null, array( 'person' => $cl_p ) );

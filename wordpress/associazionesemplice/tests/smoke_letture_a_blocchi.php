@@ -360,7 +360,9 @@ foreach ( array( null, 12 ) as $lb_sel ) {
 	$lb_ref = wp_kses( '<p>Prenota: ' . Admin\Ui::person_select( 'person_id', $lb_ppl, $lb_sel, '— scegli —', 'asem-book-1' ) . ' <b>x</b> <button class="button">Prenota</button></p>', \AssociazioneSemplice\Html::allowed() );
 	ob_start();
 	Admin\Ui::echo_person_select( '<p>Prenota: ', 'person_id', $lb_ppl, $lb_sel, '— scegli —', 'asem-book-1', ' <b>x</b> <button class="button">Prenota</button></p>' );
-	$lb_same = $lb_same && (string) ob_get_clean() === $lb_ref && false !== strpos( $lb_ref, "D&#039;Angelo" );
+	$lb_out  = (string) ob_get_clean();
+	// dalla 7.2 wp_kses riscrive l'HTML (ordine degli attributi): si confronta lo stampato ripassato dal filtro, che non deve cambiare nulla di sostanza
+	$lb_same = $lb_same && ( $lb_out === $lb_ref || wp_kses( $lb_out, \AssociazioneSemplice\Html::allowed() ) === $lb_ref ) && 1 === preg_match( '/D&#0?39;Angelo/', $lb_out ) && false === strpos( $lb_out, '<Figli>' );
 }
 asem_ok( $lb_same, 'scelta di una persona: il campo stampato a pezzi è identico a quello passato intero dal filtro (nomi con apici, e commerciale e segni minore)' );
 

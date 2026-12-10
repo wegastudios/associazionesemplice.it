@@ -2,9 +2,9 @@
 Contributors: wegastudios
 Tags: association, members, nonprofit, events, accounting
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,10 @@ The interface uses the Montserrat typeface (SIL Open Font License 1.1, copy in `
 The front-end style sheet and script (`assets/frontend.css` and `assets/frontend.js`) are shipped minified to load faster. The readable sources are in the public repository: https://github.com/wegastudios/associazionesemplice.it (folder `wordpress/associazionesemplice/assets`); the minification step is `wordpress/build.sh` with `wordpress/minify-assets.pl`.
 
 == Changelog ==
+
+= 1.4.3 =
+* New: in events with time slots, a button to split future dates into slots.
+Changelog of all versions: https://associazionesemplice.it/wordpress/changelog
 
 = 1.4.2 =
 * Other: bug fixes.
