@@ -12,14 +12,22 @@ use InvalidArgumentException;
  * sempre da far controllare ai consulenti.
  *
  * Tipi: cents (importo in centesimi), bp (percentuale in centesimi di punto, 10000 = 100%), days, months, bool, choice
- * (uno dei valori di $choices).
+ * (uno dei valori di $choices), list (elenco di voci con un nome libero, che l'ente aggiunge, rinomina, accende e spegne;
+ * titolare 10/12/2026). Ogni voce ha una chiave stabile: i dati già registrati la tengono anche se il nome cambia.
+ *
+ * @phpstan-type Item array{key: string, label: string, active: bool}
  */
 final readonly class FiscalRule
 {
-    public const TYPES = ['cents', 'bp', 'days', 'months', 'bool', 'choice'];
+    public const TYPES = ['cents', 'bp', 'days', 'months', 'bool', 'choice', 'list'];
+
+    /** Al massimo tante voci in un elenco, e tanti caratteri nel nome di una voce. */
+    public const MAX_ITEMS = 50;
+
+    public const MAX_LABEL = 80;
 
     /**
-     * @param  int|bool|string  $default  il valore di legge di partenza
+     * @param  int|bool|string|list<Item>  $default  il valore di legge di partenza
      * @param  array<string, string>  $choices  valore => etichetta, solo per «choice»
      */
     public function __construct(
@@ -27,7 +35,7 @@ final readonly class FiscalRule
         public string $section,
         public string $label,
         public string $type,
-        public int|bool|string $default,
+        public int|bool|string|array $default,
         public string $source,
         public ?int $min = null,
         public ?int $max = null,
@@ -50,7 +58,42 @@ final readonly class FiscalRule
         return match ($this->type) {
             'bool' => is_bool($value),
             'choice' => is_string($value) && array_key_exists($value, $this->choices),
+            'list' => self::items($value) !== null,
             default => is_int($value) && ($this->min === null || $value >= $this->min) && ($this->max === null || $value <= $this->max),
         };
+    }
+
+    /**
+     * Le voci di un elenco, o null se il valore non è un elenco valido (chiavi e nomi unici, nomi non vuoti).
+     *
+     * @return list<Item>|null
+     */
+    public static function items(mixed $value): ?array
+    {
+        if (! is_array($value) || ! array_is_list($value) || count($value) > self::MAX_ITEMS) {
+            return null;
+        }
+        $items = [];
+        $labels = [];
+        foreach ($value as $v) {
+            if (! is_array($v)) {
+                return null;
+            }
+            $key = $v['key'] ?? null;
+            $label = $v['label'] ?? null;
+            $active = $v['active'] ?? null;
+            if (! is_string($key) || ! is_string($label) || ! is_bool($active)) {
+                return null;
+            }
+            $same = mb_strtolower(trim($label));
+            if (preg_match('/^[a-z0-9_]{1,40}$/D', $key) !== 1 || $same === '' || mb_strlen($label) > self::MAX_LABEL
+                || in_array($key, array_column($items, 'key'), true) || in_array($same, $labels, true)) {
+                return null;
+            }
+            $labels[] = $same;
+            $items[] = ['key' => $key, 'label' => $label, 'active' => $active];
+        }
+
+        return $items;
     }
 }

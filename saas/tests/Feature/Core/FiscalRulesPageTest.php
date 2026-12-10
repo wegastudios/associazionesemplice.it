@@ -23,6 +23,7 @@ beforeEach(function (): void {
                 new FiscalRule('prova.soglia', 'Prova', 'Soglia giornaliera', 'cents', 1000, 'Legge di prova, art. 1', 0, 100_000),
                 new FiscalRule('prova.quota', 'Prova', 'Percentuale', 'bp', 5000, 'Legge di prova, art. 2', 0, 10_000),
                 new FiscalRule('prova.acceso', 'Prova', 'Regime acceso', 'bool', false, 'Legge di prova, art. 3'),
+                new FiscalRule('prova.voci', 'Prova', 'Figure', 'list', [['key' => 'altro', 'label' => 'Altro', 'active' => true]], 'Legge di prova, art. 4'),
             ];
         }
     });
@@ -105,4 +106,65 @@ it('la pagina: spenta 404; la vede chi vede la contabilità, la cambiano titolar
     $this->actingAs($operator)->delete("/gestionale/regole-fiscali/{$id}")->assertForbidden();
     $this->actingAs($owner)->delete("/gestionale/regole-fiscali/{$id}")->assertSessionHas('success');
     expect($this->orgContext()->run($this->org->id, static fn (): int => DB::table('app.fiscal_rules')->count()))->toBe(1);
+});
+
+it('elenco: voci aggiunte, rinominate e spente con «valido dal»; una voce salvata non si perde', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        config(['saas.fiscal_rules.enabled' => true]);
+        $rules = app(OrgFiscalRules::class);
+        $base = ['key' => 'altro', 'label' => 'Altro', 'active' => true];
+        expect($rules->items('prova.voci'))->toBe([$base]);
+
+        $rules->setItems('prova.voci', [$base, ['key' => '', 'label' => ' Custode ', 'active' => true]], '2027-02-01');
+        $custode = $rules->items('prova.voci')[1];
+        expect($custode['key'])->toMatch('/^ente_[a-z0-9]{16}$/')
+            ->and($custode['label'])->toBe('Custode')
+            ->and($rules->items('prova.voci', '2027-01-31'))->toBe([$base]);
+
+        // Rinominata e spenta da aprile: la chiave resta, prima di aprile vale com'era.
+        $rules->setItems('prova.voci', [$base, ['key' => $custode['key'], 'label' => 'Custode campo', 'active' => false]], '2027-04-01');
+        expect($rules->items('prova.voci'))->toBe([$base, $custode])
+            ->and($rules->items('prova.voci', '2027-04-01')[1])->toBe(['key' => $custode['key'], 'label' => 'Custode campo', 'active' => false])
+            ->and($rules->itemLabels('prova.voci'))->toBe(['altro' => 'Altro', $custode['key'] => 'Custode campo']);
+
+        $now = $rules->items('prova.voci', '2027-04-01');
+        expect(fn () => $rules->setItems('prova.voci', [$base], '2027-05-01'))->toThrow(InvalidArgumentException::class, 'non si toglie')
+            ->and(fn () => $rules->setItems('prova.voci', $now, '2027-03-01'))->toThrow(InvalidArgumentException::class, '01/04/2027')
+            ->and(fn () => $rules->setItems('prova.voci', [...$now, ['key' => '', 'label' => 'ALTRO', 'active' => true]], '2027-05-01'))->toThrow(InvalidArgumentException::class, 'nome diverso')
+            ->and(fn () => $rules->setItems('prova.voci', [...$now, ['key' => 'inventata', 'label' => 'X', 'active' => true]], '2027-05-01'))->toThrow(InvalidArgumentException::class, 'non trovata')
+            ->and(fn () => $rules->setItems('prova.soglia', [], '2027-05-01'))->toThrow(InvalidArgumentException::class, 'non è un elenco')
+            ->and(fn () => $rules->items('prova.soglia'))->toThrow(LogicException::class, 'di tipo cents');
+
+        // Si toglie una scelta solo se le sue voci restano in un'altra.
+        $ids = collect($rules->choices())->pluck('id', 'valid_from');
+        $rules->remove($ids['2027-04-01']);
+        expect($rules->items('prova.voci', '2027-04-01'))->toBe([$base, $custode])
+            ->and(fn () => $rules->remove($ids['2027-02-01']))->toThrow(InvalidArgumentException::class, 'non ci sono altrove')
+            ->and((string) DB::table('audit.log')->where('action', 'fiscal_rule.set')->get()->toJson())->not->toContain('Custode');
+
+        // Interruttore spento: valgono le voci di partenza, i nomi dei dati registrati si leggono ancora.
+        config(['saas.fiscal_rules.enabled' => false]);
+        expect($rules->items('prova.voci'))->toBe([$base])
+            ->and($rules->itemLabels('prova.voci'))->toHaveKey($custode['key'], 'Custode');
+    });
+});
+
+it('elenco nella pagina: si salva, si rilegge con la chiave, il nome vuoto è un errore', function (): void {
+    config(['saas.fiscal_rules.enabled' => true]);
+    $owner = $this->createUser('presidente@example.com', twoFactor: true);
+    $this->addOperator($this->org, $owner, OrgRole::Owner);
+    $base = ['key' => 'altro', 'label' => 'Altro', 'active' => true];
+
+    $this->actingAs($owner)->post('/gestionale/regole-fiscali', ['key' => 'prova.voci', 'valid_from' => '2027-03-10', 'items' => [$base, ['key' => '', 'label' => '', 'active' => true]]])
+        ->assertSessionHasErrors('items.1.label');
+    $this->actingAs($owner)->post('/gestionale/regole-fiscali', ['key' => 'prova.voci', 'valid_from' => '2027-03-10', 'items' => [$base, ['key' => '', 'label' => 'Custode', 'active' => false]]])
+        ->assertSessionHas('success', 'Regola salvata.');
+    $this->actingAs($owner)->post('/gestionale/regole-fiscali', ['key' => 'prova.soglia', 'valid_from' => '2027-03-10', 'items' => []])->assertSessionHasErrors('value');
+
+    $this->actingAs($owner)->get('/gestionale/regole-fiscali')->assertOk()->assertInertia(function (Assert $page): void {
+        $rule = collect(collect($page->toArray()['props']['sections'])->firstWhere('name', 'Prova')['rules'])->firstWhere('key', 'prova.voci');
+        expect($rule['current'])->toBe('Altro, Custode (spenta)')
+            ->and($rule['default'])->toBe('Altro')
+            ->and($rule['items'][1]['key'])->toStartWith('ente_');
+    });
 });

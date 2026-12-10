@@ -13,6 +13,8 @@ use LogicException;
 /**
  * Vedi FiscalRules. Primo passo: i valori di legge di partenza dei moduli, raccolti una volta per processo. Le scelte
  * dell'ente (tabella con «valido dal») arrivano con la pagina «Regole fiscali», dopo il sì del titolare.
+ *
+ * @phpstan-import-type Item from FiscalRule
  */
 final class DefaultFiscalRules implements FiscalRules
 {
@@ -64,8 +66,21 @@ final class DefaultFiscalRules implements FiscalRules
         return is_string($v) ? $v : throw new LogicException('Regola fiscale non a scelta: '.$key);
     }
 
-    /** @param  list<string>  $types */
-    private function value(string $key, array $types): int|bool|string
+    public function items(string $key, ?string $date = null): array
+    {
+        return FiscalRule::items($this->value($key, ['list'])) ?? throw new LogicException('Regola fiscale non a elenco: '.$key);
+    }
+
+    public function itemLabels(string $key): array
+    {
+        return array_column($this->items($key), 'label', 'key');
+    }
+
+    /**
+     * @param  list<string>  $types
+     * @return int|bool|string|list<Item>
+     */
+    private function value(string $key, array $types): int|bool|string|array
     {
         $rule = $this->all()[$key] ?? throw new LogicException('Regola fiscale non dichiarata: '.$key);
         if (! in_array($rule->type, $types, true)) {

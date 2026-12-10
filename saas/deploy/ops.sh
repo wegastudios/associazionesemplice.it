@@ -1166,6 +1166,30 @@ case "$ACTION" in
     var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
     echo "$ACTION: eseguita."
     ;;
+  documenti-esito)
+    # Solo produzione, sola lettura: cosa hanno fatto i giri notturni dei documenti a fine conservazione e degli add-on
+    # tolti (nella demo non girano: DemoSchedule). Nel log pubblico solo conteggi e righe RIEPILOGO, mai associazioni.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    cd "$BASE/current"
+    var_state bool SAAS_ADDON_PURGE "$(get SAAS_ADDON_PURGE)"
+    "$PHP" artisan tinker --execute='
+      $d = DB::connection("pgsql")->table("core.document_expiry");
+      echo "ESITO documenti: enti avvisati in attesa ", (clone $d)->whereNotNull("noticed_at")->count(), "; enti con file cancellati ", (clone $d)->whereNotNull("purged_at")->count(), PHP_EOL;
+      $a = DB::connection("pgsql")->table("core.addon_retirements");
+      echo "ESITO add-on tolti: segnati ", (clone $a)->count(), "; avvisati ", (clone $a)->where(fn ($q) => $q->whereNotNull("notified_30")->orWhereNotNull("notified_7"))->count(), "; cancellati ", (clone $a)->whereNotNull("purged_at")->count(), PHP_EOL;
+      echo "ORA ", now()->format("Y-m-d H:i"), " ", config("app.timezone"), PHP_EOL;
+    ' 2>&1 | grep -E '^(ESITO|ORA)|Exception' | cut -c1-200 || true
+    D="$(TZ=Europe/Rome date +%F)"
+    L="$(grep -hE "^\[$D" "$BASE/shared/storage/logs/"*.log 2>/dev/null | grep -E 'ERROR|CRITICAL' || true)"
+    echo "errori nel log di oggi: $(printf '%s' "$L" | grep -c . || true); tra l'1 e le 2: $(printf '%s' "$L" | grep -cE "^\[$D[ T]01:" || true)"
+    G="$BASE/shared/storage/logs/documents-expire.log"
+    if [ -f "$G" ]; then
+      echo "ultimo giro scritto: $(date -r "$G" '+%Y-%m-%d %H:%M %Z')"
+      grep -E '^RIEPILOGO' "$G" | tail -2 | cut -c1-240 || true
+    else
+      echo "documents-expire.log: non c'è ancora (nasce al primo giro dopo il rilascio)."
+    fi
+    ;;
   documenti-prova|demo-documenti-prova)
     # Sola lettura (piano «conservazione documenti», decisioni del titolare del 9/12/2026): prova a vuoto della scadenza
     # dei file dei documenti, anche a interruttore spento. Una riga per ente (id e numeri) solo nel file 600; nel log
