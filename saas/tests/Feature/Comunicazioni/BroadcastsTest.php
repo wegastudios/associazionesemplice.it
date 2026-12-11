@@ -7,14 +7,16 @@ use App\Modules\Comunicazioni\Jobs\SendBroadcastEmail;
 use App\Modules\Comunicazioni\Mail\BroadcastMail;
 use App\Modules\Comunicazioni\Models\Broadcast;
 use App\Modules\Comunicazioni\Services\BroadcastService;
+use App\Modules\Core\Contracts\FiscalYearCalendar;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Models\Person;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 // Dati di prova inventati. Casi portati da Broadcasts del plugin: una email per persona, senza doppioni di indirizzo,
-// invii manuali fermi senza i contatti della segreteria, 20 al giorno, elenco destinatari cancellato dopo 24 mesi.
+// invii manuali fermi senza i contatti della segreteria, 20 al giorno, testo e destinatari cancellati a fine conservazione (nel plugin i destinatari restano 24).
 beforeEach(function (): void {
     $this->org = $this->createOrg('Polisportiva Alfa');
 });
@@ -120,7 +122,7 @@ it('rifiuta testi vuoti o troppo lunghi, gruppi sbagliati e più di 20 comunicaz
     });
 });
 
-it('cancella i destinatari delle comunicazioni finite da oltre 24 mesi e lascia i totali', function (): void {
+it('cancella i destinatari delle comunicazioni scadute e lascia i totali', function (): void {
     Queue::fake();
     $this->orgContext()->run($this->org->id, function (): void {
         withContacts();
@@ -133,7 +135,7 @@ it('cancella i destinatari delle comunicazioni finite da oltre 24 mesi e lascia 
         $s->markFailed($recent, $anna->id);
         Broadcast::query()->whereKey($old)->update(['finished_at' => now()->subMonths(25)]);
         Broadcast::query()->whereKey($recent)->update(['finished_at' => now()->subMonths(23)]);
-        Broadcast::query()->whereKey($running)->update(['created_at' => now()->subMonths(30)]);
+        Broadcast::query()->whereKey($running)->update(['created_at' => now()->subMonths(40)]);
 
         expect($s->purgeRecipients())->toBe(1)
             ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $old)->count())->toBe(0)
@@ -161,3 +163,70 @@ it('non rimanda lo stesso messaggio allo stesso gruppo a distanza di pochi minut
         expect(Broadcast::query()->count())->toBe(3);
     });
 });
+
+it('senza chiusura dell\'anno cancella testo e destinatari a 24 mesi dall\'invio; i totali restano', function (): void {
+    Queue::fake();
+    $ids = $this->orgContext()->run($this->org->id, function (): array {
+        withContacts();
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.test']);
+        $s = app(BroadcastService::class);
+        $ids = [$s->create('Vecchia', 'Ciao Anna', 'all'), $s->create('Recente', 'Ciao', 'all'), $s->create('In corso', 'Ciao', 'all')];
+        $s->markFailed($ids[0], $anna->id);
+        $s->markFailed($ids[1], $anna->id);
+        Broadcast::query()->whereKey($ids[0])->update(['finished_at' => now()->subMonths(25)]);
+        Broadcast::query()->whereKey($ids[1])->update(['finished_at' => now()->subMonths(23)]);
+        Broadcast::query()->whereKey($ids[2])->update(['created_at' => now()->subMonths(40)]);
+
+        return $ids;
+    });
+
+    $this->artisan('saas:broadcasts:purge')->expectsOutputToContain('1 testi e 1 destinatari cancellati')->assertSuccessful();
+    $this->orgContext()->run($this->org->id, function () use ($ids): void {
+        $old = Broadcast::query()->findOrFail($ids[0]);
+        expect([$old->subject, $old->body, $old->total])->toBe([BroadcastService::TEXT_REMOVED, BroadcastService::TEXT_REMOVED, 1])
+            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[0])->count())->toBe(0)
+            ->and(DB::table('app.broadcast_recipients')->where('broadcast_id', $ids[1])->count())->toBe(1)
+            ->and(Broadcast::query()->findOrFail($ids[1])->subject)->toBe('Recente')
+            ->and(Broadcast::query()->findOrFail($ids[2])->body)->toBe('Ciao')
+            ->and(app(BroadcastService::class)->purgeTexts())->toBe(0);
+    });
+});
+
+it('la scadenza conta dalla chiusura dell\'anno fiscale dell\'invio, o dall\'invio se l\'anno non è chiuso', function (string $sent, string $expires): void {
+    $d = static fn (string $s): CarbonImmutable => CarbonImmutable::parse($s);
+    $years = [
+        ['starts' => $d('2024-01-01'), 'ends' => $d('2024-12-31'), 'closed' => $d('2025-04-20')],
+        ['starts' => $d('2025-01-01'), 'ends' => $d('2025-12-31'), 'closed' => $d('2025-12-20')],
+        ['starts' => $d('2026-01-01'), 'ends' => $d('2026-12-31'), 'closed' => null],
+    ];
+    expect(BroadcastService::expiry($d($sent), $years)->toDateString())->toBe($expires);
+})->with([
+    'anno chiuso dopo la fine' => ['2024-03-10', '2026-04-20'],
+    'ultimo giorno dell\'anno' => ['2024-12-31 23:30', '2026-04-20'],
+    'anno chiuso prima della fine' => ['2025-06-01', '2026-12-31'],
+    'anno aperto' => ['2026-02-15', '2028-02-15'],
+    'senza anno fiscale' => ['2023-05-05', '2025-05-05'],
+]);
+
+it('con l\'anno chiuso da oltre 12 mesi cancella, con l\'anno chiuso da meno tiene anche oltre 24 mesi dall\'invio', function (int $closedMonthsAgo, int $purged): void {
+    Queue::fake();
+    $sent = CarbonImmutable::now()->subMonths(26);
+    app()->instance(FiscalYearCalendar::class, new readonly class($sent, CarbonImmutable::now()->subMonths($closedMonthsAgo)) implements FiscalYearCalendar
+    {
+        public function __construct(private CarbonImmutable $sent, private CarbonImmutable $closed) {}
+
+        public function years(): array
+        {
+            return [['starts' => $this->sent->subMonths(6), 'ends' => $this->sent->addMonths(5), 'closed' => $this->closed]];
+        }
+    });
+    $this->orgContext()->run($this->org->id, function () use ($sent, $purged): void {
+        withContacts();
+        $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.test']);
+        $s = app(BroadcastService::class);
+        $id = $s->create('Avviso', 'Ciao', 'all');
+        $s->markFailed($id, $anna->id);
+        Broadcast::query()->whereKey($id)->update(['finished_at' => $sent]);
+        expect([$s->purgeTexts(), $s->purgeRecipients()])->toBe([$purged, $purged]);
+    });
+})->with([[13, 1], [11, 0]]);

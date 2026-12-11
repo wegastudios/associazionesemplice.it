@@ -61,6 +61,7 @@ final class ProActions {
 		'asem_broadcast_send' => array( 'broadcast_send', 'broadcasts', false ),
 		'asem_broadcast_test' => array( 'broadcast_test', 'broadcasts', false ),
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
+		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
 		'asem_save_wallet_apple' => array( 'save_wallet_apple', 'wallet', true ),
 		'asem_save_wallet_google' => array( 'save_wallet_google', 'wallet', true ),
 		'asem_wallet_clear' => array( 'wallet_clear', 'wallet', true ),
@@ -295,6 +296,17 @@ final class ProActions {
 		$left = (int) $b['total'] - (int) $b['sent'] - (int) $b['failed'] + (int) $sc['queued'] + (int) $sc['sending'];
 		$wait = $left > 0 ? \AssociazioneSemplice\MailBudget::waiting_text() : '';
 		return array( Ui::url( 'asem-messages', array( 'view' => $id ) ), 'Comunicazione avviata: ' . implode( ', ', $parts ) . ( $left > 0 ? ', gli altri partono da soli.' : '.' ) . ( '' !== $wait ? ' ' . $wait : '' ) );
+	}
+
+	/** Pulizia manuale dei destinatari delle comunicazioni finite, dopo la conferma scritta. */
+	public static function broadcast_clean( array $p ): array {
+		CleanConfirm::check( $p );
+		$before = (string) ( $p['before'] ?? '' );
+		$r      = \AssociazioneSemplice\Broadcasts::clean_recipients( $before );
+		if ( $r['left'] > 0 ) {
+			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
+		}
+		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
 	}
 
 	public static function broadcast_test( array $p ): array {

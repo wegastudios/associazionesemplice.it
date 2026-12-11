@@ -39,6 +39,7 @@ final readonly class SmsController
             'audiences' => BroadcastService::audienceLabels(),
             'activities' => $this->activities->options(),
             'partsThisMonth' => $this->service->partsThisMonth(),
+            'usage' => $this->service->usage(),
             'contactsOk' => $this->contacts->complete(),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);

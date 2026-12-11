@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
  * Il cloud collegato dall'associazione, uno solo. Il token è cifrato con la chiave dell'associazione e non torna mai al browser.
  *
  * @property string $id
+ * @property string $org_id
  * @property string $provider
  * @property string $state
  * @property array<string, string>|null $token

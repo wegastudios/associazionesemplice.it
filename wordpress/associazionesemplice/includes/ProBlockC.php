@@ -33,6 +33,7 @@ final class ProBlockC {
 			'cert_warn_days'   => 30, // giorni di preavviso del certificato medico
 			'cert_show_member' => 0,  // il socio vede la scadenza del proprio certificato nell'area soci
 			'cert_keep_months' => 12, // mesi dopo la scadenza in cui un certificato senza seguito si conserva (CertificateRetention)
+			'cert_replaced_days' => 30, // giorni in cui si conserva un certificato dopo l'inizio di quello che lo sostituisce
 			'aff_reminders'    => 0,  // promemoria di scadenza di affiliazioni e tessere degli enti
 			'aff_warn_days'    => 30, // giorni di preavviso di affiliazioni e tessere
 		);
@@ -47,6 +48,8 @@ final class ProBlockC {
 		}
 		$keep                      = (int) ( $clean['cert_keep_months'] ?? CertificateRetention::KEEP_MONTHS );
 		$clean['cert_keep_months'] = $keep >= 1 && $keep <= 120 ? $keep : CertificateRetention::KEEP_MONTHS;
+		$days                        = (int) ( $clean['cert_replaced_days'] ?? CertificateRetention::REPLACED_DAYS );
+		$clean['cert_replaced_days'] = $days >= 1 && $days <= 3650 ? $days : CertificateRetention::REPLACED_DAYS;
 		return $clean;
 	}
 

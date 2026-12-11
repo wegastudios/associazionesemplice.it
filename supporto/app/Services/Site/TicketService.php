@@ -33,7 +33,7 @@ class TicketService
     {
         $ticket = DB::transaction(function () use ($data) {
             $ticket = SupportTicket::create([
-                'request_uuid' => (string) Str::uuid(),
+                'request_uuid' => $data['request_uuid'] ?? (string) Str::uuid(),
                 'subject' => $data['subject'],
                 'topic_id' => $data['topic_id'] ?? null,
                 'product' => $data['product'] ?? null,
@@ -43,7 +43,7 @@ class TicketService
                 'customer_name' => $data['customer_name'],
                 'customer_email' => mb_strtolower($data['customer_email']),
                 'customer_id' => $data['customer_id'] ?? null,
-                'priority' => $this->defaultPriority(),
+                'priority' => $data['priority'] ?? $this->defaultPriority(),
                 'status' => 'open',
                 'related_hub_id' => $data['related_hub_id'] ?? null,
                 'privacy_accepted_at' => $data['privacy_accepted_at'] ?? null,

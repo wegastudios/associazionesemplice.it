@@ -44,7 +44,7 @@ final readonly class PlatformSettings implements PlatformSettingsStore
         'backup.sftp_fingerprint' => ['Impronta del server SFTP', false, 'text'],
         'backup.sftp_root' => ['Cartella', false, 'path'],
         // Copia esterna dei dump (decisione del titolare del 4/12/2026): una seconda destinazione SFTP, in aggiunta allo
-        // spazio dei backup, che resta com'è (da lì la copia oraria sul PC). Solo i database, mai le chiavi.
+        // spazio dei backup, che resta com'è (da lì la copia oraria sul PC). Database e conteggi d'uso, mai le chiavi.
         'external.host' => ['Server SFTP', false, 'host'],
         'external.port' => ['Porta', false, 'port'],
         'external.username' => ['Utente', false, 'text'],

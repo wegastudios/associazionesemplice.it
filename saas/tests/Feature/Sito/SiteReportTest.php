@@ -28,7 +28,7 @@ beforeEach(function (): void {
 });
 
 it('mostra il modulo per un sito in linea e 404 per un nome sconosciuto', function (): void {
-    $this->get('/segnala/alfa-segnala')->assertOk()->assertSee('Invia la segnalazione', false);
+    $this->get('/segnala/alfa-segnala')->assertOk()->assertSee('Invia la segnalazione', false)->assertSee('<style>textarea{', false);
     $this->get('/segnala/non-esiste')->assertNotFound();
 });
 

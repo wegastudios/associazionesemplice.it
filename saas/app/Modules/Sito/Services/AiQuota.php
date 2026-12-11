@@ -17,6 +17,8 @@ final readonly class AiQuota
 {
     public const TOPUP_MONTHS = 12;
 
+    public const KEEP_MONTHS = 12;
+
     public function monthly(): int
     {
         $limit = config('saas.site.ai_monthly', 20);
@@ -59,6 +61,23 @@ final readonly class AiQuota
         $topup->save();
 
         return $topup;
+    }
+
+    /**
+     * Toglie i conteggi dei mesi più vecchi di 12 e le ricariche scadute da oltre 12 mesi (decisione del titolare del
+     * 10/12/2026). Il mese in corso e le ricariche valide non si toccano mai.
+     */
+    public function purge(): int
+    {
+        $total = 0;
+        foreach ([
+            SiteAiUsage::query()->where('month', '<', now()->startOfMonth()->subMonths(self::KEEP_MONTHS)->toDateString())->delete(),
+            SiteAiTopup::query()->where('expires_at', '<', now()->subMonths(self::KEEP_MONTHS))->delete(),
+        ] as $deleted) {
+            $total += is_int($deleted) ? $deleted : 0;
+        }
+
+        return $total;
     }
 
     private function month(): string

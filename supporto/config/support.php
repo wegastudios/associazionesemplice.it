@@ -85,6 +85,11 @@ return [
         'keys' => env('SUPPORT_CUSTOMER_KEYS'),
     ],
 
+    // Ticket aperti dal gestionale (POST/PATCH /api/v1/saas/tickets): segreto condiviso di almeno 32 caratteri, uguale nel gestionale. Vuoto = funzione spenta.
+    'saas_tickets' => [
+        'secret' => env('SUPPORT_SAAS_TICKETS_SECRET'),
+    ],
+
     // Nomi dei piani nei testi delle guide: si cambiano qui (o da .env) e si rilancia il seeder, mai a mano nei testi
     'plan_names' => [
         'contabile' => env('SUPPORT_PLAN_CONTABILE', 'PRO Contabilità'),

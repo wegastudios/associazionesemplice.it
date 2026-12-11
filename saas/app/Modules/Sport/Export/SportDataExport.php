@@ -13,12 +13,13 @@ use App\Modules\Sport\Rules\Expiry;
 use App\Modules\Sport\Rules\SportWorkRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
+use App\Modules\Sport\Services\ReimbursementService;
 use App\Modules\Sport\Services\WorkService;
 
 /** Affiliazioni agli enti e tessere dei soci, nell'esportazione completa («cliente che va via»). */
 final readonly class SportDataExport implements DataExport
 {
-    public function __construct(private AffiliationService $service, private InsuranceService $insurance, private WorkService $work) {}
+    public function __construct(private AffiliationService $service, private InsuranceService $insurance, private WorkService $work, private ReimbursementService $reimbursements) {}
 
     public function files(Operator $operator): array
     {
@@ -67,6 +68,14 @@ final readonly class SportDataExport implements DataExport
         }
         if ($rows !== []) {
             $files['sport/lavoro-compensi.csv'] = Csv::build(['Persona', 'Pagato il', 'Lordo', 'Parte esente', 'Parte imponibile', 'Base contributiva', 'Ritenuta', 'Netto', 'Note'], $rows);
+        }
+
+        $rows = [];
+        foreach ($this->reimbursements->rows() as $r) {
+            $rows[] = [$r['person'], Expiry::itDate($r['paid_on']), $r['event_name'], $r['resolution'], Money::plain($r['amount_cents']), $r['notes']];
+        }
+        if ($rows !== []) {
+            $files['sport/rimborsi-volontari.csv'] = Csv::build(['Persona', 'Data', 'Evento', 'Delibera', 'Importo', 'Note'], $rows);
         }
 
         return $files;

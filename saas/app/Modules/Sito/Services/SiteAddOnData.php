@@ -7,12 +7,14 @@ namespace App\Modules\Sito\Services;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Sito\Models\Site;
+use App\Modules\Sito\Models\SiteAiTopup;
+use App\Modules\Sito\Models\SiteAiUsage;
 use App\Modules\Sito\Models\SiteAsset;
 use Illuminate\Database\DatabaseManager;
 
 /**
  * Dati dell'add-on Sito dell'associazione corrente, per il ritiro (saas/docs/ADDON.md): a fine periodo il sito va offline;
- * testi e immagini restano 12 mesi, poi si cancellano. I file delle immagini si tolgono qui quando arriveranno (tappa delle
+ * testi e immagini restano 12 mesi, poi si cancellano con i contatori delle rigenerazioni. I file delle immagini si tolgono qui quando arriveranno (tappa delle
  * immagini).
  */
 final readonly class SiteAddOnData implements AddOnData
@@ -42,6 +44,10 @@ final readonly class SiteAddOnData implements AddOnData
             $this->assets->purge($asset);
         }
         Site::query()->delete();
+        // Anche i contatori delle rigenerazioni e le ricariche, come per gli altri add-on (titolare, 10/12/2026).
+        foreach ([SiteAiUsage::query()->delete(), SiteAiTopup::query()->delete()] as $deleted) {
+            $removed += is_int($deleted) ? $deleted : 0;
+        }
 
         return $removed;
     }
