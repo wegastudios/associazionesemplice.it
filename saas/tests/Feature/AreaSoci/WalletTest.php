@@ -237,3 +237,22 @@ it('un .p12 che il server non apre rimanda ai PEM, e certificato + chiave in PEM
         expect(DB::table('app.wallet_settings')->value('apple_pass_type'))->toBe('pass.test.asem')->and($raw)->not->toContain(bin2hex('PRIVATE KEY'));
     });
 });
+
+it('il gestionale avvisa 30 giorni prima che scada il certificato Apple e dopo la scadenza', function (): void {
+    $files = wltAppleFiles();
+    wltConfirmed($this)->post('/gestionale/area-soci/wallet/apple', ['p12' => $files['p12'], 'p12_password' => 'segreta', 'wwdr' => $files['wwdr']])->assertSessionHas('status');
+
+    $setExpiry = fn (string $when) => $this->orgContext()->run($this->org->id, fn () => DB::table('app.wallet_settings')->update(['apple_expires' => gmdate('Y-m-d', strtotime($when))]));
+    $apple = fn () => $this->actingAs($this->owner)->get('/gestionale/area-soci/app');
+
+    $setExpiry('+200 days');
+    $apple()->assertInertia(fn (Assert $p) => $p->where('wallet.apple.ok', true)->where('wallet.apple.warn', false)->where('wallet.apple.days_left', 200));
+    $setExpiry('+30 days');
+    $apple()->assertInertia(fn (Assert $p) => $p->where('wallet.apple.ok', true)->where('wallet.apple.warn', true)->where('wallet.apple.days_left', 30));
+    $setExpiry('+31 days');
+    $apple()->assertInertia(fn (Assert $p) => $p->where('wallet.apple.warn', false));
+    $setExpiry('+1 day');
+    $apple()->assertInertia(fn (Assert $p) => $p->where('wallet.apple.warn', true)->where('wallet.apple.days_left', 1));
+    $setExpiry('-2 days');
+    $apple()->assertInertia(fn (Assert $p) => $p->where('wallet.apple.ok', false)->where('wallet.apple.warn', false)->where('wallet.apple.days_left', -2));
+});

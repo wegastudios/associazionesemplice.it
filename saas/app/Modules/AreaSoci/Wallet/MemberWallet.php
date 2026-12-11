@@ -56,12 +56,27 @@ final readonly class MemberWallet
         return $date !== null && $date < gmdate('Y-m-d');
     }
 
-    /** @return array{enabled: bool, supported: bool, apple: array{ok: bool, pass_type: string, team: string, expires: string}|null, google: array{ok: bool, issuer: string, email: string}|null} (mai le chiavi) */
+    /** Giorni prima della scadenza del certificato Apple da cui il gestionale avvisa. */
+    public const EXPIRY_WARN_DAYS = 30;
+
+    /** Giorni che mancano alla scadenza del certificato Apple (negativi se è scaduto); null se non c'è una data. */
+    private function daysLeft(?string $date): ?int
+    {
+        if ($date === null || $date === '') {
+            return null;
+        }
+        $end = strtotime($date.' 00:00:00 UTC');
+
+        return $end === false ? null : (int) floor(($end - strtotime(gmdate('Y-m-d').' 00:00:00 UTC')) / 86400);
+    }
+
+    /** @return array{enabled: bool, supported: bool, apple: array{ok: bool, pass_type: string, team: string, expires: string, days_left: int|null, warn: bool}|null, google: array{ok: bool, issuer: string, email: string}|null} (mai le chiavi) */
     public function status(): array
     {
         $s = WalletSettings::query()->first();
         $apple = $s !== null && $s->apple_key !== null && $s->apple_cert_pem !== null && $s->apple_wwdr_pem !== null
-            ? ['ok' => ! $this->expired($s->apple_expires), 'pass_type' => (string) $s->apple_pass_type, 'team' => (string) $s->apple_team, 'expires' => (string) $s->apple_expires] : null;
+            ? ['ok' => ! $this->expired($s->apple_expires), 'pass_type' => (string) $s->apple_pass_type, 'team' => (string) $s->apple_team, 'expires' => (string) $s->apple_expires,
+                'days_left' => $this->daysLeft($s->apple_expires), 'warn' => ! $this->expired($s->apple_expires) && ($this->daysLeft($s->apple_expires) ?? PHP_INT_MAX) <= self::EXPIRY_WARN_DAYS] : null;
         $google = $s !== null && $s->google_key !== null && $s->google_email !== null
             ? ['ok' => true, 'issuer' => (string) $s->google_issuer, 'email' => (string) $s->google_email] : null;
 
