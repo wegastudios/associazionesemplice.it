@@ -123,12 +123,12 @@ final class PaymentsPage {
 			echo Ui::hidden( 'provider', $prov ) . '<button class="button">' . esc_html( $label ) . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			Ui::form_close();
 		}
+		echo '</div>'; // fine della riga dei pulsanti di prova: il riquadro di Satispay va sotto, non accanto (sul telefono usciva dallo schermo)
 		echo '<h2>Collega Satispay</h2><p class="description">Incolla il codice di attivazione monouso che trovi in Satispay Business (Sviluppatori → Chiavi API). Il sito crea la chiave di firma, la registra presso Satispay e la conserva cifrata; il codice non viene salvato. Il collegamento usa la modalità (prova o reale) già salvata più sopra.</p>';
 		Ui::form_open( 'asem_satispay_connect', Ui::url( 'asem-payments' ) );
 		echo '<p><input type="text" name="token" class="regular-text" autocomplete="off" placeholder="Codice di attivazione" maxlength="40"> <button class="button">Collega Satispay</button></p>';
 		Ui::form_close();
 		Ui::inline_js( "(function(){var s=document.getElementById('asem-pay-provider');if(!s){return;}var f=function(){var on=s.value.split('_').indexOf('satispay')>=0;document.querySelectorAll('.asem-pay-satispay').forEach(function(r){r.style.display=on?'':'none';});};s.addEventListener('change',f);f();})();" );
-		echo '</div>';
 		echo '</div>';
 	}
 
