@@ -50,3 +50,12 @@ proxy verso Wega, pagamenti (webhook Stripe/PayPal agli stessi indirizzi).
 - `events` ha chiave `(provider, event_id)`: l'idempotenza dei webhook è `INSERT … ON CONFLICT DO NOTHING`.
 - Credenziali del ruolo: file `~/portale/data/pg.php` (permessi 600), fuori dal repository; i valori non passano mai dalla chat.
 - Cutover dietro interruttore nel portale (sqlite → doppia scrittura con confronto → solo Postgres), a «pronto» detto da qui.
+
+## 5. Permessi cambiati dopo il passaggio
+
+Il portale lavora su PostgreSQL dal 12/11/2026: cambiare `portal-grants.json` non cambia il database reale, e non lo fa
+nessun rilascio. Ogni voce nuova si porta a mano (DATABASE.md, «Permessi diretti del portale»).
+
+- **`DELETE` su `saas_usage`** (PR 1817, 10/12/2026): serve a `Usage::purgeEnded`, che cancella l'ultimo dato dei consumi 12 mesi
+  dopo la fine del servizio. **Portato in produzione il 10/12/2026** con il sì scritto del titolare: prova
+  `permessi-portale` con questa sola differenza, poi `permessi-portale-esegui` (concessi 1, tolti 0) e nuova prova «già a posto».

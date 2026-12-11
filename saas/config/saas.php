@@ -347,6 +347,9 @@ return [
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
     'cloud_copy' => [
         'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
+        // App registrate dal titolare presso Google e Microsoft. Senza, quel servizio non si può collegare.
+        'google' => ['client_id' => env('SAAS_CLOUD_GOOGLE_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_GOOGLE_CLIENT_SECRET')],
+        'microsoft' => ['client_id' => env('SAAS_CLOUD_MICROSOFT_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_MICROSOFT_CLIENT_SECRET')],
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
@@ -439,6 +442,10 @@ return [
     // persone né enti. Spento finché il titolare non approva la riga dell'informativa; in demo non conta mai.
     'product_counters' => [
         'enabled' => filter_var(env('SAAS_PRODUCT_COUNTERS', false), FILTER_VALIDATE_BOOLEAN),
+        // Conservazione (titolare 10/12/2026, Piattaforma\Usage\CounterArchive): 24 mesi qui, altri 24 in CSV cifrato. Tetto della
+        // tabella in MB: circa 40 righe al giorno per 24 mesi sono 30.000 righe, meno di 5 MB; 20 lascia quattro volte lo spazio.
+        'max_mb' => (int) env('SAAS_PRODUCT_COUNTERS_MAX_MB', 20),
+        'archive_dir' => storage_path('app/usage-archive'),
     ],
 
     // Add-on tolti (decisione del titolare del 2/12/2026, saas:addons:retire): i giorni si segnano sempre; avvisi al titolare

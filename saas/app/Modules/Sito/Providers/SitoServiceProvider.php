@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\SiteHosts;
 use App\Modules\Core\Contracts\SubdomainNameSource;
+use App\Modules\Sito\Console\PurgeSiteUsageCommand;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Http\Middleware\ServeSiteOnOwnDomain;
@@ -17,6 +18,7 @@ use App\Modules\Sito\Services\FakeSiteWriter;
 use App\Modules\Sito\Services\PublishedSiteHosts;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteNames;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +51,12 @@ final class SitoServiceProvider extends ServiceProvider
         $kernel = $this->app->make(HttpKernel::class);
         if ($kernel instanceof Kernel) {
             $kernel->prependMiddleware(ServeSiteOnOwnDomain::class);
+        }
+        if ($this->app->runningInConsole()) {
+            $this->commands([PurgeSiteUsageCommand::class]);
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                $schedule->command('saas:site:purge-usage')->dailyAt('05:07')->withoutOverlapping(60);
+            });
         }
     }
 }

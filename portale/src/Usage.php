@@ -49,6 +49,9 @@ final class Usage {
 				}
 				continue;
 			}
+			if ( self::expired( $db, (string) $o['org_id'], (string) $c['date'] ) ) {
+				continue; // servizio finito da oltre 12 mesi: il dato non si salva (sarebbe ricreato dopo la cancellazione), e non è «sconosciuto»
+			}
 			$old = $db->one( 'SELECT day FROM saas_usage WHERE ref = ?', array( $o['ref'] ) );
 			if ( $old && (string) $old['day'] > $c['date'] ) {
 				continue; // un invio più vecchio di quello già salvato non lo sostituisce
@@ -62,6 +65,38 @@ final class Usage {
 			++$saved;
 		}
 		return array( 200, array( 'ok' => true, 'saved' => $saved, 'unknown' => $unknown, 'unknown_refs' => $refs ) );
+	}
+
+
+	/** Mesi dopo la fine del servizio dopo i quali si cancella l'ultimo dato dei consumi (decisione del 10/12/2026: come i dati dell'ente). */
+	public const KEEP_MONTHS = 12;
+
+	/**
+	 * Lavoro giornaliero (bin/cron.php): cancella l'ultimo dato dei consumi di un abbonamento 12 mesi dopo la fine del servizio. Il servizio è finito
+	 * quando l'ultimo messaggio al gestionale dice `cancelled` o `suspended`; la fine è il suo `until` (ultimo giorno pagato) o, se manca, il
+	 * giorno in cui il messaggio è stato messo in coda. Un abbonamento attivo o in prova non si tocca mai. @return int righe cancellate
+	 */
+	public static function purgeEnded( Db $db, ?int $now = null ): int {
+		$today   = gmdate( 'Y-m-d', $now ?? time() );
+		$deleted = 0;
+		foreach ( $db->all( 'SELECT u.ref AS ref, u.org_id AS org_id FROM saas_usage u' ) as $u ) {
+			if ( self::expired( $db, (string) $u['org_id'], $today ) ) {
+				$db->run( 'DELETE FROM saas_usage WHERE ref = ?', array( $u['ref'] ) );
+				++$deleted;
+			}
+		}
+		return $deleted;
+	}
+
+	/** Vero se il servizio è finito da almeno 12 mesi (stessa regola di purgeEnded). */
+	private static function expired( Db $db, string $orgId, string $today ): bool {
+		$last = $db->one( 'SELECT body, created_at FROM saas_outbox WHERE org_id = ? ORDER BY rev DESC LIMIT 1', array( $orgId ) );
+		$body = $last ? (array) json_decode( (string) $last['body'], true ) : array();
+		if ( ! in_array( $body['status'] ?? '', array( 'cancelled', 'suspended' ), true ) ) {
+			return false;
+		}
+		$end = is_string( $body['until'] ?? null ) && 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $body['until'] ) ? $body['until'] : substr( (string) $last['created_at'], 0, 10 );
+		return $today >= gmdate( 'Y-m-d', strtotime( $end . ' UTC +' . self::KEEP_MONTHS . ' months' ) );
 	}
 
 	/** Il primo campo che non va (nome, senza valori), o null se i claim sono a posto. */

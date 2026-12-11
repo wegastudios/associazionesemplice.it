@@ -436,7 +436,6 @@ final readonly class DoubleEntry
         foreach ($this->assets->forYear($fy) as $e) {
             $entries[] = $e;
         }
-        $f = $this->funds->inPeriod($fy['starts_on'], $fy['ends_on']);
         // Rimborsi oltre l'accantonato di competenza di quest'anno ma pagati in un altro: accantonamento in più (P3).
         $late = 0;
         foreach ($payoutExcess as $x) {
@@ -444,12 +443,17 @@ final readonly class DoubleEntry
                 $late += $x['cents'];
             }
         }
-        $net = $f['accrued'] - $f['released'] + $late;
+        $lines = [];
+        $net = 0;
+        foreach ($this->fundCounterpart($fy, $map, $late) as $code => $cents) {
+            $lines[] = ['code' => $code, 'debit' => max(0, $cents), 'credit' => max(0, -$cents), 'detail' => ''];
+            $net += $cents;
+        }
         if ($net !== 0) {
-            $entries[] = ['id' => 'fondi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato', 'source' => self::FUNDS, 'lines' => [
-                ['code' => ChartRules::ACCRUALS, 'debit' => max(0, $net), 'credit' => max(0, -$net), 'detail' => ''],
-                ['code' => $fundAccount, 'debit' => max(0, -$net), 'credit' => max(0, $net), 'detail' => ''],
-            ]];
+            $lines[] = ['code' => $fundAccount, 'debit' => max(0, -$net), 'credit' => max(0, $net), 'detail' => ''];
+        }
+        if ($lines !== []) {
+            $entries[] = ['id' => 'fondi-'.$year, 'date' => $fy['ends_on'], 'ref' => '', 'description' => 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato', 'source' => self::FUNDS, 'lines' => $lines];
         }
         // Rimborsi spese della spesa dell'anno, approvati e non pagati a fine anno: costo dell'anno, debito verso i volontari.
         $unpaid = $refunds->unpaidAt($fy);
@@ -465,6 +469,84 @@ final readonly class DoubleEntry
         usort($entries, static fn (array $a, array $b): int => [$a['date'], $a['source'] !== self::OPENING] <=> [$b['date'], $b['source'] !== self::OPENING]);
 
         return $entries;
+    }
+
+    /**
+     * Le voci del rendiconto gestionale che fanno da contropartita ai fondi per i rimborsi ai volontari (D23, titolare
+     * 10/12/2026: le sceglie il commercialista dell'ente; vale la scelta alla fine dell'anno). Di partenza tutto in A.6:
+     * accantonato meno liberato. La somma è sempre la stessa, quindi il risultato dell'anno non cambia. I rimborsi pagati
+     * oltre l'accantonato ($late) sono un costo vero e restano in A.6. DA FAR CONTROLLARE AI CONSULENTI.
+     *
+     * @param  array{year: int, starts_on: string, ends_on: string, status: string}  $fy
+     * @param  array<string, string>  $map  categoria => conto scelto
+     * @return array<string, int> conto => dare meno avere, senza gli zeri
+     */
+    private function fundCounterpart(array $fy, array $map, int $late): array
+    {
+        $gain = $this->rules->choice(ContabilitaFiscalRules::FUND_RELEASE, $fy['ends_on']) === ContabilitaFiscalRules::FUND_RELEASE_GAIN;
+        $f = $this->funds->inPeriod($fy['starts_on'], $fy['ends_on']);
+        $out = [ChartRules::ACCRUALS => $late];
+        if ($gain) {
+            $out[ChartRules::CONTINGENT_GAIN] = -$f['released'];
+        }
+        if ($this->rules->choice(ContabilitaFiscalRules::FUND_COST, $fy['ends_on']) !== ContabilitaFiscalRules::FUND_COST_REVENUE) {
+            $out[ChartRules::ACCRUALS] += $f['accrued'] - ($gain ? 0 : $f['released']);
+
+            return array_filter($out, static fn (int $c): bool => $c !== 0);
+        }
+        // Per fondo: le quote dell'anno e di sempre per conto del provento, e il resto (somme senza incasso meno il liberato).
+        $year = [];
+        $ever = [];
+        $rest = [];
+        foreach ($this->connection()->select(<<<'SQL'
+            SELECT e.fund_id, e.kind, t.category_id, c.kind AS category_kind, sum(e.cents) AS ever,
+                   coalesce(sum(e.cents) FILTER (WHERE e.entry_date >= ?), 0) AS year
+            FROM app.fund_entries e
+            LEFT JOIN app.transactions t ON t.org_id = e.org_id AND t.id = e.tx_id
+            LEFT JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
+            WHERE t.voided_at IS NULL AND e.kind IN ('share', 'release') AND e.cents > 0 AND e.entry_date <= ?
+            GROUP BY e.fund_id, e.kind, t.category_id, c.kind
+            ORDER BY e.fund_id, e.kind, t.category_id
+        SQL, [$fy['starts_on'], $fy['ends_on']]) as $r) {
+            if (! is_object($r) || ! is_string($r->fund_id ?? null)) {
+                continue;
+            }
+            $id = $r->fund_id;
+            $cents = is_numeric($r->year ?? null) ? (int) $r->year : 0;
+            $rest[$id] ??= 0;
+            if (($r->kind ?? null) === 'release') {
+                $rest[$id] -= $gain ? 0 : $cents;
+            } elseif (is_string($r->category_id ?? null) && is_string($r->category_kind ?? null)) {
+                $code = $map[$r->category_id] ?? ChartRules::defaultFor($r->category_kind, true);
+                $year[$code] = ($year[$code] ?? 0) + $cents;
+                $ever[$id][$code] = ($ever[$id][$code] ?? 0) + (is_numeric($r->ever ?? null) ? (int) $r->ever : 0);
+            } else {
+                $rest[$id] += $cents;
+            }
+        }
+        foreach ($year as $code => $cents) {
+            $out[$code] = ($out[$code] ?? 0) + $cents;
+        }
+        foreach ($rest as $id => $cents) {
+            $weights = $ever[$id] ?? [];
+            if ($cents >= 0 || $weights === []) {
+                $out[ChartRules::ACCRUALS] += $cents;
+
+                continue;
+            }
+            // Liberato: torna ai proventi da cui il fondo è nato, in proporzione; l'ultimo prende l'arrotondamento.
+            $left = -$cents;
+            $total = array_sum($weights);
+            foreach ($weights as $code => $w) {
+                $part = $total > 0 ? intdiv($left * $w, $total) : 0;
+                $out[$code] = ($out[$code] ?? 0) - $part;
+                $left -= $part;
+                $total -= $w;
+            }
+        }
+        ksort($out);
+
+        return array_filter($out, static fn (int $c): bool => $c !== 0);
     }
 
     /**

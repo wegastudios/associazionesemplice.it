@@ -93,6 +93,8 @@ acceso sul server), ogni ora `saas:backup:external` manda i dump cifrati a un se
 se il servizio lo permette), poi
 `php artisan saas:backup:restore-test --esterna --file=production/shared/AAAA/MM/shared-AAAAMMGGTHHMMSSZ.dump.enc`.
 Almeno una volta dopo l'attivazione, poi a ogni cambio di destinazione.
+Nella stessa copia ci sono gli archivi dei conteggi d'uso, tenuti fino a 48 mesi: dallo stesso computer un mese si apre con
+`php artisan saas:backup:usage-open AAAA-MM`.
 
 **Ogni ambiente si rilascia solo dal ramo `main`**: il workflow rifiuta ogni altro ramo (il passo «Rilascio» non parte).
 Il pacchetto e lo script `remote.sh` che girano sul server vengono dal ramo scelto, quindi un ramo qualunque non deve
@@ -210,6 +212,11 @@ Quando serve proprio un rilascio per correggere quel difetto:
 
   Il passaggio vero si lancia a mano sul server dopo l'esito della prova; non ha un'azione propria nel workflow.
 - Conservazione: tutti i dump delle ultime 48 ore, poi il primo di ogni giorno per 30 giorni.
+- **Pulizia dei log del server** (titolare 10/12/2026, solo produzione): `deploy/log-cleanup.sh`, ogni notte alle 4:17 dal crontab
+  messo da `remote.sh`. Cancella gli archivi mensili di accesso di cPanel (`~/logs/*-<Mese>-<AAAA>.gz`) e le statistiche AWStats
+  oltre 90 giorni; ruota ogni giorno `~/logs/php.error.log` e `shared/storage/logs/cron.log`, tenendo 90 giorni; dal 10/12 anche `~/logs/supporto-queue.log`, con copia e svuota (chi lo scrive lo tiene aperto; quale
+  processo sia lo deve individuare il Supporto). Non tocca i log di Demo e Portale. Lavora solo dopo l'azione `pulizia-log-esegui`; prima si guarda la prova `pulizia-log`. Nei siti:
+  log di accesso «fino a 90 giorni»; Imunify360 escluso (lo gestisce SupportHost).
 - **Prova di ripristino** (`saas:backup:restore-test`, ogni settimana sullo staging): scarica l'ultimo dump di
   produzione, ne controlla l'impronta, lo decifra, lo ripristina nel database di prova (che viene svuotato) e
   confronta le righe di ogni tabella con quelle registrate. Si rifiuta di girare in produzione.

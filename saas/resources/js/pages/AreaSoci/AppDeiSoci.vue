@@ -9,11 +9,9 @@ const resetPushKeys = () => window.confirm('Rifare le chiavi? I dispositivi dei 
 const saveApp = () => appForm.put('/gestionale/area-soci/app', { preserveScroll: true });
 const walletForm = useForm({ enabled: props.wallet.enabled });
 const saveWallet = () => walletForm.put('/gestionale/area-soci/wallet', { preserveScroll: true });
-const appleForm = useForm({ p12: null, p12_password: '', cert: null, key: null, wwdr: null });
-const saveApple = () => appleForm.post('/gestionale/area-soci/wallet/apple', { forceFormData: true, preserveScroll: true, onSuccess: () => appleForm.reset() });
 const googleForm = useForm({ issuer: '', json: null });
 const saveGoogle = () => googleForm.post('/gestionale/area-soci/wallet/google', { forceFormData: true, preserveScroll: true, onSuccess: () => googleForm.reset() });
-const clearWallet = () => window.confirm('Togliere certificati e chiavi? La tessera nel telefono si spegne e i soci non possono più aggiungerla.') && router.delete('/gestionale/area-soci/wallet', { preserveScroll: true });
+const clearWallet = () => window.confirm('Togliere la chiave di Google? La tessera nel telefono si spegne e i soci non possono più aggiungerla.') && router.delete('/gestionale/area-soci/wallet', { preserveScroll: true });
 </script>
 
 <template>
@@ -38,19 +36,13 @@ const clearWallet = () => window.confirm('Togliere certificati e chiavi? La tess
         </form>
         <section class="mt-6 card space-y-4 p-4 text-sm sm:p-5" aria-labelledby="wlt">
             <h2 id="wlt" class="text-lg font-bold">Tessera nel telefono</h2>
-            <p class="text-muted">I soci in regola aggiungono la tessera ad Apple Wallet o a Google Wallet. Servono i tuoi certificati (account Apple Developer, account Google Cloud): restano cifrati e non tornano mai nel browser. Per caricarli o toglierli ti chiediamo la password.</p>
+            <p class="text-muted">I soci in regola aggiungono la tessera ad Apple Wallet o a Google Wallet. Per Apple Wallet non devi fare nulla: il certificato è di Associazione Semplice. Per Google Wallet serve il tuo account Google Cloud: la chiave resta cifrata e non torna mai nel browser, e per caricarla o toglierla ti chiediamo la password.</p>
             <p v-if="!wallet.supported" class="rounded-lg bg-warn-soft p-3 text-warn-ink">Questo server non può ancora creare le tessere per il telefono.</p>
-            <form class="space-y-3 border-t border-line pt-3" novalidate @submit.prevent="saveApple">
-                <h3 class="font-semibold">Apple Wallet <span v-if="wallet.apple" class="font-normal text-muted">— caricato: {{ wallet.apple.pass_type }}<template v-if="wallet.apple.expires">, scade il {{ wallet.apple.expires }}</template><template v-if="!wallet.apple.ok"> (scaduto)</template></span></h3>
-                <label class="block space-y-1"><span class="font-semibold">Certificato «Pass Type ID» con chiave (.p12)</span><input type="file" accept=".p12,.pfx" class="field" @input="appleForm.p12 = $event.target.files[0]" /></label>
-                <label class="block max-w-xs space-y-1"><span class="font-semibold">Password del file .p12</span><input v-model="appleForm.p12_password" type="password" autocomplete="off" class="field" /></label>
-                <p class="text-muted">Se il file .p12 non si apre (succede con quelli esportati da «Accesso Portachiavi»), carica invece il certificato e la chiave privata in formato PEM, senza password.</p>
-                <label class="block space-y-1"><span class="font-semibold">Oppure: certificato (.pem o .cer)</span><input type="file" accept=".pem,.cer,.crt" class="field" @input="appleForm.cert = $event.target.files[0]" /></label>
-                <label class="block space-y-1"><span class="font-semibold">Oppure: chiave privata (.pem)</span><input type="file" accept=".pem,.key" class="field" @input="appleForm.key = $event.target.files[0]" /></label>
-                <label class="block space-y-1"><span class="font-semibold">Certificato intermedio Apple WWDR (.cer o .pem)</span><input type="file" accept=".cer,.pem,.crt" class="field" @input="appleForm.wwdr = $event.target.files[0]" /></label>
-                <p v-if="appleForm.errors.p12 || appleForm.errors.cert || appleForm.errors.key || appleForm.errors.wwdr" class="text-danger">{{ appleForm.errors.p12 || appleForm.errors.cert || appleForm.errors.key || appleForm.errors.wwdr }}</p>
-                <button type="submit" class="btn btn-ghost" :disabled="appleForm.processing || !(appleForm.p12 || (appleForm.cert && appleForm.key)) || !appleForm.wwdr">Carica Apple</button>
-            </form>
+            <div class="space-y-1 border-t border-line pt-3">
+                <h3 class="font-semibold">Apple Wallet <span class="font-normal text-muted">— gestito da Associazione Semplice</span></h3>
+                <p v-if="wallet.apple.ok" class="text-muted">Pronto: non devi caricare nulla, il certificato è nostro e lo rinnoviamo noi.</p>
+                <p v-else class="rounded-lg bg-warn-soft p-3 text-warn-ink" role="status">Al momento non è disponibile: ce ne occupiamo noi, non devi fare nulla. Le tessere già nei telefoni restano.</p>
+            </div>
             <form class="space-y-3 border-t border-line pt-3" novalidate @submit.prevent="saveGoogle">
                 <h3 class="font-semibold">Google Wallet <span v-if="wallet.google" class="font-normal text-muted">— caricato: {{ wallet.google.email }}</span></h3>
                 <label class="block max-w-xs space-y-1"><span class="font-semibold">ID emittente (numero)</span><input v-model="googleForm.issuer" class="field" inputmode="numeric" maxlength="40" /></label>
@@ -60,12 +52,12 @@ const clearWallet = () => window.confirm('Togliere certificati e chiavi? La tess
             </form>
             <p v-if="$page.props.errors?.wallet" class="text-danger" role="alert">{{ $page.props.errors.wallet }}</p>
             <form class="space-y-3 border-t border-line pt-3" novalidate @submit.prevent="saveWallet">
-                <label class="flex items-start gap-2"><input v-model="walletForm.enabled" type="checkbox" class="mt-1" :disabled="!wallet.apple && !wallet.google" />
+                <label class="flex items-start gap-2"><input v-model="walletForm.enabled" type="checkbox" class="mt-1" :disabled="!wallet.apple.ok && !wallet.google" />
                     <span>I soci possono aggiungere la tessera al telefono
                         <span class="block text-muted">Spenta, nulla cambia. Accesa, nella tessera compaiono i pulsanti per i wallet che hai configurato.</span></span></label>
                 <div class="flex flex-wrap items-center gap-3">
                     <button type="submit" class="btn btn-primary" :disabled="walletForm.processing">Salva</button>
-                    <button v-if="wallet.apple || wallet.google" type="button" class="btn btn-ghost text-danger" @click="clearWallet">Togli certificati e chiavi</button>
+                    <button v-if="wallet.google" type="button" class="btn btn-ghost text-danger" @click="clearWallet">Togli la chiave di Google</button>
                 </div>
             </form>
         </section>

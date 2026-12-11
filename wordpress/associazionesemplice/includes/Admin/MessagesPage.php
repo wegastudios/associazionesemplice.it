@@ -3,6 +3,7 @@ namespace AssociazioneSemplice\Admin;
 
 use AssociazioneSemplice\Broadcasts;
 use AssociazioneSemplice\Plugin;
+use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,6 +35,10 @@ final class MessagesPage {
 	}
 
 	public static function render(): void {
+		if ( '1' === Ui::get_str( 'clean' ) ) {
+			self::render_clean();
+			return;
+		}
 		$view = Ui::get_int( 'view' );
 		if ( $view ) {
 			self::render_detail( $view );
@@ -136,7 +141,48 @@ final class MessagesPage {
 					. '<td>' . ( 'done' === $b['status'] ? 'Completato' : '<span class="asem-warn">In invio…</span>' ) . '</td></tr>';
 			}
 			echo '</tbody></table>';
+			if ( self::can_clean() ) {
+				echo '<h2>' . esc_html( Texts::t( 'Cancella i destinatari delle comunicazioni finite' ) ) . '</h2><p class="description">' . esc_html( Texts::t( 'Cancella nomi, email e numeri di chi ha ricevuto le comunicazioni finite prima della data che scegli. Il testo e i totali restano. Prima di cancellare vedi l\'elenco e confermi.' ) ) . '</p>'
+					. '<form method="get"><input type="hidden" name="page" value="asem-messages"><input type="hidden" name="clean" value="1"><label>' . esc_html( Texts::t( 'Finite prima del' ) ) . ' <input type="date" name="before" max="' . esc_attr( \AssociazioneSemplice\Db::today() ) . '" required></label> <button class="button">' . esc_html( Texts::t( 'Mostra l\'elenco' ) ) . '</button></form>';
+			}
 		}
+		Ui::footer();
+	}
+
+	/** Pulizia manuale: solo amministratori (la conferma comune sta nel plugin di base: con una versione che non l'ha ancora, la funzione non compare). */
+	private static function can_clean(): bool {
+		return class_exists( CleanConfirm::class ) && CleanConfirm::allowed();
+	}
+
+	/** Pulizia manuale, secondo passaggio: elenco delle comunicazioni e numero dei destinatari, poi la conferma scritta. */
+	private static function render_clean(): void {
+		$back   = Ui::url( 'asem-messages' );
+		$before = Ui::get_str( 'before' );
+		Ui::header( Texts::t( 'Cancella i destinatari delle comunicazioni finite' ) );
+		echo '<p><a href="' . esc_url( $back ) . '">← Tutte le comunicazioni</a></p>';
+		$error = '';
+		$plan  = array();
+		try {
+			$plan = self::can_clean() ? Broadcasts::clean_plan( $before ) : array();
+		} catch ( \InvalidArgumentException $e ) {
+			$error = $e->getMessage();
+		}
+		if ( ! $plan ) {
+			echo '<p>' . esc_html( '' !== $error ? $error : Texts::t( 'Nessun destinatario da cancellare prima di questa data.' ) ) . '</p>';
+			Ui::footer();
+			return;
+		}
+		$n = array_sum( array_column( $plan, 'emails' ) ) + array_sum( array_column( $plan, 'sms' ) );
+		echo '<p><strong>' . esc_html( Texts::t( 'Comunicazioni finite prima del {date}: {comms}. Destinatari da cancellare: {n}.', array( 'date' => mysql2date( 'd/m/Y', $before ), 'comms' => number_format_i18n( count( $plan ) ), 'n' => number_format_i18n( $n ) ) ) ) . '</strong></p>';
+		echo '<div style="max-height:400px;overflow:auto"><table class="widefat striped"><thead><tr><th>' . esc_html( Texts::t( 'Finita il' ) ) . '</th><th>Oggetto</th><th>Email</th><th>SMS</th></tr></thead><tbody>';
+		foreach ( $plan as $b ) {
+			echo '<tr><td>' . esc_html( mysql2date( 'd/m/Y', $b['ended'] ) ) . '</td><td>' . esc_html( $b['subject'] ) . '</td><td>' . (int) $b['emails'] . '</td><td>' . (int) $b['sms'] . '</td></tr>';
+		}
+		echo '</tbody></table></div><p class="description">' . esc_html( Texts::t( 'Dopo non si potrà più vedere chi ha ricevuto queste comunicazioni, né riprovare gli invii non partiti.' ) ) . '</p>';
+		Ui::form_open( 'asem_broadcast_clean', Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ) );
+		echo '<input type="hidden" name="before" value="' . esc_attr( $before ) . '">';
+		CleanConfirm::fields( Texts::t( 'Cancella i destinatari' ), $back );
+		Ui::form_close();
 		Ui::footer();
 	}
 
@@ -163,6 +209,13 @@ final class MessagesPage {
 			return;
 		}
 		echo '<h3>SMS</h3>';
+		$rows = array_filter( \AssociazioneSemplice\Sms::recent( 500, $id ), function ( $r ) {
+			return '' !== (string) $r['phone'];
+		} );
+		if ( ! $rows ) { // ripuliti da un amministratore: restano i conteggi
+			echo '<p class="description">' . esc_html( Texts::t( 'Nomi e numeri sono stati cancellati: restano i totali.' ) ) . '</p>';
+			return;
+		}
 		if ( $c['failed'] > 0 ) {
 			Ui::form_open( 'asem_sms_retry', Ui::url( 'asem-messages', array( 'view' => $id ) ), false, 'asem-inline' );
 			echo Ui::hidden( 'broadcast_id', $id ) . '<p><button class="button">Riprova i ' . (int) $c['failed'] . ' SMS non partiti</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -170,7 +223,7 @@ final class MessagesPage {
 		}
 		$labels = array( 'sent' => 'Inviato', 'failed' => 'Non partito', 'queued' => 'In coda', 'sending' => 'In invio', 'skipped' => 'Saltato' );
 		echo '<table class="widefat striped"><thead><tr><th>Destinatario</th><th>Numero</th><th>Stato</th><th>Tentativi</th><th>Note</th></tr></thead><tbody>';
-		foreach ( \AssociazioneSemplice\Sms::recent( 500, $id ) as $r ) {
+		foreach ( $rows as $r ) {
 			echo '<tr><td>' . esc_html( (string) $r['name'] ) . '</td><td>' . esc_html( \AssociazioneSemplice\SmsRules::mask( (string) $r['phone'] ) ) . '</td><td>' . esc_html( $labels[ $r['status'] ] ?? (string) $r['status'] ) . '</td><td>' . (int) $r['attempts'] . '</td><td>' . esc_html( (string) $r['error'] ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
@@ -190,7 +243,7 @@ final class MessagesPage {
 		echo '<div class="asem-card" style="white-space:pre-wrap">' . esc_html( $b['body'] ) . '</div>';
 		$rcpt = Broadcasts::recipients_of( $id );
 		if ( ! $rcpt && (int) $b['total'] > 0 && 'done' === $b['status'] ) {
-			echo '<p class="description">L\'elenco di chi l\'ha ricevuta si cancella dopo ' . (int) Broadcasts::KEEP_RECIPIENTS_MONTHS . ' mesi: restano i totali qui sopra.</p>';
+			echo '<p class="description">L\'elenco di chi l\'ha ricevuta si cancella dopo ' . (int) Broadcasts::KEEP_RECIPIENTS_MONTHS . ' mesi, o prima se lo cancella un amministratore: restano i totali qui sopra.</p>';
 		}
 		if ( (int) $b['failed'] > 0 && $rcpt ) {
 			Ui::form_open( 'asem_broadcast_retry', Ui::url( 'asem-messages', array( 'view' => $id ) ), false, 'asem-inline' );

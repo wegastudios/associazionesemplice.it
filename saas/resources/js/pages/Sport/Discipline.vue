@@ -27,7 +27,7 @@ const reset = () => {
 
         <form v-if="canEdit" class="card mb-6 p-4" @submit.prevent="add">
             <label for="sport-text" class="mb-1 block text-sm font-semibold">Aggiungi sport (uno per riga)</label>
-            <textarea id="sport-text" v-model="form.text" rows="3" class="input w-full" maxlength="4000"></textarea>
+            <textarea id="sport-text" v-model="form.text" rows="3" class="field w-full" maxlength="4000"></textarea>
             <p v-if="form.errors.text" class="mt-1 text-sm text-danger">{{ form.errors.text }}</p>
             <div class="mt-3 flex flex-wrap items-center gap-3">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing || !form.text.trim()">Aggiungi</button>

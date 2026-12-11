@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Archivio documenti: statuto, regolamenti, verbali firmati, moduli. I file stanno nella cartella privata di `uploads`
  * (nome casuale, senza estensione) e si aprono solo da {@see Documents::handle_download()}, dopo il controllo dei permessi in {@see Access}.
- * Un documento eliminato esce dagli elenchi ma il file resta sul disco (come gli allegati dei movimenti).
+ * Un documento eliminato esce dagli elenchi e il suo file si cancella dal disco.
  */
 final class Documents {
 
@@ -129,13 +129,52 @@ final class Documents {
 		Audit::log( 'document.deleted', 'document', $id );
 	}
 
+	/**
+	 * Pulizia manuale: cancella per sempre i documenti scelti (riga e file). Quelli protetti ({@see DocumentRules::is_protected()}) e quelli che
+	 * non esistono più si saltano. Nel registro azioni resta solo il numero.
+	 *
+	 * @param int[] $ids
+	 * @return int documenti cancellati
+	 */
+	public static function delete_many( array $ids ): int {
+		$n = 0;
+		foreach ( self::cleanable( $ids ) as $doc ) {
+			if ( self::db()->delete( Db::t( 'documents' ), array( 'id' => (int) $doc['id'] ) ) ) {
+				Attachments::delete_stored( (string) $doc['file_stored'] );
+				$n++;
+			}
+		}
+		if ( $n > 0 ) {
+			Audit::log( 'document.cleaned', 'document', null, array( 'count' => $n ) );
+		}
+		return $n;
+	}
+
+	/** Dei documenti scelti, quelli che la pulizia in blocco può cancellare. @param int[] $ids @return array[] */
+	public static function cleanable( array $ids ): array {
+		$want = array_flip( array_map( 'intval', $ids ) );
+		return array_values(
+			array_filter(
+				$want ? self::all() : array(),
+				function ( $d ) use ( $want ) {
+					return isset( $want[ (int) $d['id'] ] ) && ! DocumentRules::is_protected( (string) $d['category'], (string) $d['title'] );
+				}
+			)
+		);
+	}
+
+	/** Anni dei documenti in archivio (data del documento o, se manca, del caricamento), dal più recente. @return int[] */
+	public static function years(): array {
+		return array_map( 'intval', self::db()->get_col( 'SELECT DISTINCT YEAR(COALESCE(doc_date, DATE(created_at))) AS y FROM ' . Db::t( 'documents' ) . ' WHERE deleted_at IS NULL ORDER BY y DESC' ) ?: array() );
+	}
+
 	public static function get( int $id ): ?array {
 		$r = self::db()->get_row( self::db()->prepare( 'SELECT * FROM ' . Db::t( 'documents' ) . ' WHERE id = %d AND deleted_at IS NULL', $id ), ARRAY_A );
 		return $r ?: null;
 	}
 
 	/** @return array[] documenti, per categoria e dal più recente */
-	public static function all( string $category = '', string $visibility = '' ): array {
+	public static function all( string $category = '', string $visibility = '', int $year = 0 ): array {
 		$where = array( 'deleted_at IS NULL' );
 		$args  = array();
 		if ( '' !== $category ) {
@@ -145,6 +184,10 @@ final class Documents {
 		if ( '' !== $visibility && DocumentRules::is_visibility( $visibility ) ) {
 			$where[] = 'visibility = %s';
 			$args[]  = $visibility;
+		}
+		if ( $year > 0 ) {
+			$where[] = 'YEAR(COALESCE(doc_date, DATE(created_at))) = %d';
+			$args[]  = $year;
 		}
 		$sql = 'SELECT * FROM ' . Db::t( 'documents' ) . ' WHERE ' . implode( ' AND ', $where ) . ' ORDER BY category, COALESCE(doc_date, DATE(created_at)) DESC, id DESC';
 		return self::db()->get_results( $args ? self::db()->prepare( $sql, $args ) : $sql, ARRAY_A ) ?: array();

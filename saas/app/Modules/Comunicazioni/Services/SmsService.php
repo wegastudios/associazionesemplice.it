@@ -16,6 +16,8 @@ use App\Modules\Comunicazioni\Models\CommunicationSettings;
 use App\Modules\Comunicazioni\Rules\SmsRules;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\Package;
 use App\Modules\Soci\Contracts\AudienceGroup;
 use App\Modules\Soci\Contracts\Audiences;
 use App\Modules\Soci\Contracts\ConsentChannel;
@@ -38,7 +40,14 @@ final class SmsService
     /** Fornitori disponibili: id => classe. */
     private const PROVIDERS = ['brevo' => BrevoSms::class, 'twilio' => TwilioSms::class];
 
+    /** Tetto mensile di pezzi di SMS per associazione se il catalogo non ne dà uno (decisione di Luca, 10/12/2026). */
+    public const DEFAULT_MONTHLY_PARTS = 500;
+
+    /** Da questa percentuale del tetto la pagina avvisa. */
+    public const WARN_PERCENT = 80;
+
     public function __construct(
+        private readonly Entitlements $entitlements,
         private readonly OrgContext $context,
         private readonly DatabaseManager $db,
         private readonly Audiences $audiences,
@@ -182,16 +191,34 @@ final class SmsService
         if ($error !== null) {
             throw new BroadcastError($error);
         }
+        // Gli SMS costano a ogni messaggio: come per le email, un tetto al giorno e niente doppio invio (doppio clic, pagina ricaricata).
+        if (Broadcast::query()->where('channel', 'sms')->where('created_at', '>=', now()->subDay())->count() >= BroadcastService::MAX_PER_DAY) {
+            throw new BroadcastError('Sono già state inviate '.BroadcastService::MAX_PER_DAY.' comunicazioni SMS nelle ultime 24 ore: riprova più tardi.');
+        }
+        $ref = $ref !== '' ? $ref : null;
+        $date = $date !== '' ? $date : null;
+        $same = Broadcast::query()->where('channel', 'sms')->where('body', $body)->where('audience', $audience)->where('audience_ref', $ref)->where('audience_date', $date)
+            ->where('created_at', '>=', now()->subMinutes(BroadcastService::DUPLICATE_MINUTES))->exists();
+        if ($same) {
+            throw new BroadcastError('Hai appena inviato questo stesso SMS a questo gruppo: controlla l\'elenco delle comunicazioni.');
+        }
         $r = $this->recipients($audience, $ref, $date);
         if ($r['people'] === []) {
             throw new BroadcastError('Nessun destinatario con il consenso agli SMS e un cellulare valido in questo gruppo.');
         }
         $orgId = $this->context->require()->id;
 
+        // Tetto di spesa: i pezzi già partiti questo mese, quelli degli SMS ancora in coda e quelli di questo invio non superano il tetto.
+        $need = count($r['people']) * SmsRules::measure(SmsRules::personalize($body, 'Nomelungo', $this->orgName()))['parts'];
+        $u = $this->usage();
+        if ($u['cap'] < $u['used'] + $u['queued'] + $need) {
+            throw new BroadcastError('Questo SMS supera il tetto di '.$u['cap'].' pezzi al mese: ne hai già usati '.$u['used'].($u['queued'] > 0 ? ' e ne hai '.$u['queued'].' in coda' : '').', questo invio ne richiede circa '.$need.'. Il conteggio riparte il primo del mese; per un tetto più alto scrivici.');
+        }
+
         $broadcast = $this->connection()->transaction(function () use ($body, $audience, $ref, $date, $actorId, $r, $orgId): Broadcast {
             $b = Broadcast::create([
                 'channel' => 'sms', 'subject' => 'SMS', 'body' => $body, 'audience' => $audience,
-                'audience_ref' => $ref !== '' ? $ref : null, 'audience_date' => $date !== '' ? $date : null,
+                'audience_ref' => $ref, 'audience_date' => $date,
                 'status' => 'sending', 'total' => count($r['people']), 'no_email' => $r['no_consent'] + $r['no_phone'], 'created_by' => $actorId,
             ]);
             foreach (array_chunk($r['people'], 500) as $chunk) {
@@ -306,6 +333,33 @@ final class SmsService
             ->where('b.channel', 'sms')->where('r.status', 'sent')->where('r.sent_at', '>=', now()->startOfMonth())->sum('r.parts');
 
         return is_numeric($v) ? (int) $v : 0;
+    }
+
+    /** Tetto mensile di pezzi: quello del catalogo (`communications.sms_monthly`) se c'è, altrimenti 500. */
+    public function monthlyCap(): int
+    {
+        $limit = $this->entitlements->for($this->context->require()->id)->limit(Package::Communications, 'sms_monthly');
+
+        return is_int($limit) ? max(0, $limit) : self::DEFAULT_MONTHLY_PARTS;
+    }
+
+    /**
+     * Consumo del mese rispetto al tetto: pezzi partiti, pezzi stimati degli SMS ancora in coda, tetto e avvisi.
+     *
+     * @return array{used: int, queued: int, cap: int, percent: int, warn: bool, full: bool}
+     */
+    public function usage(): array
+    {
+        $used = $this->partsThisMonth();
+        $queued = 0;
+        foreach (Broadcast::query()->where('channel', 'sms')->where('status', 'sending')->get() as $b) {
+            $waiting = $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $b->id)->where('status', 'queued')->count();
+            $queued += $waiting * SmsRules::measure(SmsRules::personalize($b->body, 'Nomelungo', $this->orgName()))['parts'];
+        }
+        $cap = $this->monthlyCap();
+        $percent = $cap > 0 ? (int) min(100, floor(($used + $queued) * 100 / $cap)) : 100;
+
+        return ['used' => $used, 'queued' => $queued, 'cap' => $cap, 'percent' => $percent, 'warn' => $percent >= self::WARN_PERCENT, 'full' => $used + $queued >= $cap];
     }
 
     private function refresh(string $broadcastId): void

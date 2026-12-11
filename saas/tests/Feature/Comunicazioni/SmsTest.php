@@ -8,6 +8,8 @@ use App\Modules\Comunicazioni\Models\Broadcast;
 use App\Modules\Comunicazioni\Services\BroadcastService;
 use App\Modules\Comunicazioni\Services\SmsService;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Models\Person;
@@ -128,4 +130,80 @@ it('un errore passeggero si riprova dopo l\'attesa, uno permanente no; il consen
         expect(Broadcast::query()->findOrFail($id)->status)->toBe('done');
     });
     Http::assertSentCount(2);
+});
+
+it('non rimanda lo stesso SMS allo stesso gruppo in pochi minuti e ha un tetto di comunicazioni al giorno', function (): void {
+    Queue::fake();
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsSetup();
+        smsPerson('Anna', '333 1234567');
+        $s = app(SmsService::class);
+
+        $s->create('Ciao', 'all');
+        expect(fn () => $s->create('Ciao', 'all'))->toThrow(BroadcastError::class, 'stesso SMS')
+            ->and(fn () => $s->create('Ciao', 'all', '', ''))->toThrow(BroadcastError::class, 'stesso SMS');
+        for ($i = 1; $i < BroadcastService::MAX_PER_DAY; $i++) {
+            $s->create("Avviso {$i}", 'all');
+        }
+        expect(fn () => $s->create('Uno di troppo', 'all'))->toThrow(BroadcastError::class, 'nelle ultime 24 ore');
+    });
+});
+
+/** @param  array<string, mixed>  $communications limiti del pacchetto Comunicazioni (null = senza limite nel catalogo) */
+function smsCatalog(array $communications): void
+{
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class($communications) implements Entitlements
+    {
+        /** @param  array<string, mixed>  $communications */
+        public function __construct(private array $communications) {}
+
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['communications' => $this->communications], null, null, 'media');
+        }
+    });
+}
+
+it('ha un tetto mensile di pezzi (500 se il catalogo non dice altro): oltre si ferma con un messaggio chiaro e prima avvisa', function (): void {
+    Queue::fake();
+    smsCatalog([]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsSetup();
+        expect(app(SmsService::class)->monthlyCap())->toBe(500);
+    });
+
+    smsCatalog(['sms_monthly' => 3]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsPerson('Anna', '333 1234567');
+        smsPerson('Bruno', '333 7654321');
+        $s = app(SmsService::class);
+        expect($s->monthlyCap())->toBe(3);
+
+        $s->create('Ciao', 'all'); // 2 pezzi in coda su 3: 66%
+        expect($s->usage())->toMatchArray(['used' => 0, 'queued' => 2, 'cap' => 3, 'percent' => 66, 'warn' => false, 'full' => false]);
+
+        expect(fn () => $s->create('Altro avviso', 'all'))->toThrow(BroadcastError::class, 'supera il tetto di 3 pezzi')
+            ->and(Broadcast::query()->where('channel', 'sms')->count())->toBe(1);
+    });
+});
+
+it('il tetto del catalogo a zero ferma gli SMS e la pagina avvisa all\'80%', function (): void {
+    Queue::fake();
+    smsCatalog(['sms_monthly' => 0]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsSetup();
+        smsPerson('Anna', '333 1234567');
+        expect(app(SmsService::class)->usage()['full'])->toBeTrue()
+            ->and(fn () => app(SmsService::class)->create('Ciao', 'all'))->toThrow(BroadcastError::class, 'tetto');
+    });
+
+    smsCatalog(['sms_monthly' => 5]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        foreach (['Bruno', 'Carla', 'Dario', 'Elena'] as $i => $n) {
+            smsPerson($n, '333 00000'.$i.'1');
+        }
+        app(SmsService::class)->create('Ciao', 'all'); // 5 pezzi (Anna + 4) su 5
+        expect(app(SmsService::class)->usage())->toMatchArray(['percent' => 100, 'warn' => true, 'full' => true]);
+    });
 });

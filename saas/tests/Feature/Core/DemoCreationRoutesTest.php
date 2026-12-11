@@ -30,10 +30,12 @@ function demoExemptions(): array
         'gestionale/fondi/impostazioni', 'gestionale/fondi/spese/impostazioni',
         'gestionale/rimborsi/impostazioni',
         'gestionale/archivio/{year}', 'gestionale/archivio/{year}/rimetti', 'gestionale/archivio/{year}/ricostruisci',
+        // Copia nel cloud: non è in DemoRestrictions::ALLOWED, nella demo non si collega nessun account.
+        'gestionale/copia-nel-cloud/collega',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
-        // Tessera nel telefono (certificati Apple e Google, add-on a parte): chiusa nella demo, i certificati sono dell'associazione.
-        'gestionale/area-soci/wallet/apple', 'gestionale/area-soci/wallet/google',
+        // Tessera nel telefono (chiave di Google, add-on a parte): chiusa nella demo, la chiave è dell'associazione. Il certificato di Apple è della piattaforma.
+        'gestionale/area-soci/wallet/google',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // Regole fiscali (9/12/2026): non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto.
         'gestionale/regole-fiscali',

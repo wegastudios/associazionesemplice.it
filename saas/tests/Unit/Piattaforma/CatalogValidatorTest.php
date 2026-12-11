@@ -125,6 +125,7 @@ it('ha tre piani a prezzo fisso per fasce di soci, con i pacchetti inclusi e il 
         ->and(array_keys($plans['media@1']['limits']['packages']))->toBe(['member_area', 'einvoice'])
         ->and($plans['media@1']['limits']['packages']['einvoice'])->toBe(['yearly' => 50])
         ->and(array_keys($plans['grande@1']['limits']['packages']))->toBe(['member_area', 'einvoice', 'communications', 'association_life', 'site'])
+        ->and($plans['grande@1']['limits']['packages']['communications'])->toBe(['sms_monthly' => 500])
         ->and($plans['grande@1']['limits']['packages']['site'])->toBe(['sites' => 1])
         ->and($plans['gestionale@1']['visible'])->toBeFalse();
 
@@ -208,4 +209,12 @@ it('rifiuta un pacchetto su un piano sconosciuto o già compreso nel piano', fun
         }
         expect(fn () => CatalogValidator::validate($bad))->toThrow(InvalidArgumentException::class);
     }
+});
+
+it('senza commissioni indicate non ne mette nessuna (11/12/2026: nessuna commissione nostra)', function (): void {
+    $cat = seedCatalog();
+    $cat['terms']['payments'] = ['own_gateway_percent' => 0];
+    $doc = CatalogValidator::validate($cat);
+
+    expect($doc['terms']['payments'])->toBe(['own_gateway_percent' => 0, 'collected_by_us_percent' => 0]);
 });

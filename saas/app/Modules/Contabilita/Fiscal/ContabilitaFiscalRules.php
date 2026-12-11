@@ -43,6 +43,14 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
     /** Il conto dello stato patrimoniale per ogni scelta di {@see self::FUND_ACCOUNT}. */
     public const FUND_ACCOUNTS = ['fondo' => ChartRules::FUNDS, 'debito' => ChartRules::OTHER_DEBTS, 'risconto' => ChartRules::DEFERRED_INCOME];
 
+    public const FUND_COST = 'fondi.costo';
+
+    public const FUND_COST_REVENUE = 'proventi';
+
+    public const FUND_RELEASE = 'fondi.liberato';
+
+    public const FUND_RELEASE_GAIN = 'ricavi';
+
     public const ASSET_DISPOSAL_QUOTA = 'cespiti.quota_dismissione';
 
     public function rules(): array
@@ -60,11 +68,23 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
                     'cassa' => 'Nel giorno dell\'incasso (cassa)',
                 ]),
             // D23 (titolare 10/12/2026): il conto lo sceglie il commercialista dell'ente; di partenza quello di sempre.
-            new FiscalRule(self::FUND_ACCOUNT, 'Fondi', 'Partita doppia: conto delle quote che si potrebbero dover restituire (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'fondo',
-                'D.M. 5/3/2020, Mod. A (stato patrimoniale). Cambia solo il conto del passivo: il costo resta in A.6 «Accantonamenti per rischi ed oneri». Da far controllare ai consulenti', choices: [
+            new FiscalRule(self::FUND_ACCOUNT, 'Fondi', 'Partita doppia: conto dei fondi per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'fondo',
+                'D.M. 5/3/2020, Mod. A (stato patrimoniale). Cambia solo il conto del passivo: il costo si sceglie a parte, qui sotto. Da far controllare ai consulenti', choices: [
                     'fondo' => 'Fondo: B.3 Altri fondi per rischi e oneri',
                     'debito' => 'Debito: D.12 Altri debiti',
                     'risconto' => 'Risconto: E Ratei e risconti passivi',
+                ]),
+            // D23, seconda parte (titolare 10/12/2026): anche costo e parte liberata li sceglie il commercialista. I valori di
+            // partenza sono uguali per ogni tipologia di ente finché i consulenti non indicano differenze (byKind).
+            new FiscalRule(self::FUND_COST, 'Fondi', 'Partita doppia: costo della parte messa da parte per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'accantonamento',
+                'D.M. 5/3/2020, Mod. B (rendiconto gestionale). Il risultato dell\'anno non cambia. Le somme senza un incasso collegato, come quelle messe da parte a mano, restano in A.6. Da far controllare ai consulenti', choices: [
+                    'accantonamento' => 'A.6 Accantonamenti per rischi ed oneri',
+                    self::FUND_COST_REVENUE => 'In meno dai proventi da cui viene la somma',
+                ]),
+            new FiscalRule(self::FUND_RELEASE, 'Fondi', 'Partita doppia: parte liberata dei fondi per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'choice', 'riduzione',
+                'D.M. 5/3/2020, Mod. B (rendiconto gestionale). Il risultato dell\'anno non cambia. Da far controllare ai consulenti', choices: [
+                    'riduzione' => 'In meno dalla voce usata per metterla da parte',
+                    self::FUND_RELEASE_GAIN => 'A.10 Altri ricavi, rendite e proventi',
                 ]),
             // Rimborsi ai volontari: anche i limiti di legge sono impostabili (titolare 9/12/2026, supera la regola del 5/11).
             new FiscalRule(self::REFUND_DAY_LIMIT, 'Rimborsi ai volontari', 'Autocertificazione: massimo al giorno per volontario', 'cents', RefundRules::DAY_LIMIT_CENTS, 'D.Lgs. 117/2017 (Codice del Terzo settore) art. 17 c. 4', 0, 100_000),

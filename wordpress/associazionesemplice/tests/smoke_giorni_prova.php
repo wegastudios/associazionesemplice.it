@@ -256,7 +256,7 @@ $pr_ids = function (): array {
 asem_ok( in_array( $pr_k, $pr_ids(), true ), 'prova: un ospite fermo da anni è tra i candidati alla cancellazione' );
 Trials::add( $pr_c6, $pr_k, $pr_today );
 asem_ok( ! in_array( $pr_k, $pr_ids(), true ), 'prova: dopo una prova recente non lo è più' );
-\AssociazioneSemplice\Privacy::anonymize( $pr_k );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pr_k ) );
 asem_ok( 1 === count( Trials::dates( $pr_c6, $pr_k ) ) && array() === array_filter( Trials::not_enrolled( $pr_today ), function ( $r ) use ( $pr_k ) { return (int) $r['person_id'] === $pr_k; } ), 'prova: resa anonima la persona, la prova resta senza nome e non compare in Bacheca' );
 asem_ok( in_array( 'asem_trials', \AssociazioneSemplice\Reset::tables( \AssociazioneSemplice\Reset::DATA ), true ) && in_array( 'asem_trials', \AssociazioneSemplice\Backup::tables(), true ), 'prova: la tabella è nella copia di sicurezza e nell\'azzeramento' );
 $pr_tn = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) );

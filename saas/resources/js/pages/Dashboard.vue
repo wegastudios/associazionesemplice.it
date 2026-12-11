@@ -38,19 +38,19 @@ const dateLabel = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'nume
         <!-- Riquadri e contatori arrivano subito dopo la pagina (DashboardController, gruppo «cruscotto»). -->
         <Deferred :data="['todo', 'today', 'stats', 'peopleCount']">
         <template #fallback>
-            <div class="grid gap-6 lg:grid-cols-5" aria-busy="true">
-                <div class="space-y-6 lg:col-span-3">
+            <div class="grid gap-6 xl:grid-cols-5" aria-busy="true">
+                <div class="space-y-6 xl:col-span-3">
                     <div class="card h-40 animate-pulse bg-surface" />
                     <div class="card h-28 animate-pulse bg-surface" />
                 </div>
-                <div class="space-y-6 lg:col-span-2">
+                <div class="space-y-6 xl:col-span-2">
                     <div class="card h-28 animate-pulse bg-surface" />
                     <div class="card h-16 animate-pulse bg-surface" />
                 </div>
             </div>
         </template>
-        <div class="grid gap-6 lg:grid-cols-5">
-            <div class="space-y-6 lg:col-span-3">
+        <div class="grid gap-6 xl:grid-cols-5">
+            <div class="space-y-6 xl:col-span-3">
                 <section aria-labelledby="todo-title">
                     <h2 id="todo-title" class="section-title mb-2">Da fare</h2>
                     <ul v-if="todo.length" class="list-group">
@@ -88,7 +88,7 @@ const dateLabel = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'nume
                 </section>
             </div>
 
-            <div class="space-y-6 lg:col-span-2">
+            <div class="space-y-6 xl:col-span-2">
                 <section v-if="stats.length" aria-labelledby="money-title">
                     <h2 id="money-title" class="section-title mb-2">Conti</h2>
                     <ul class="list-group">

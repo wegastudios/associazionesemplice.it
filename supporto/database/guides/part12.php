@@ -70,7 +70,7 @@ Finita la prova hai ancora 7 giorni: puoi entrare e consultare tutto, ma non ins
 
 ## Se un piano scade
 
-Se un pagamento non riesce, viene riprovato in automatico: con la carta da Stripe, con PayPal da PayPal. Se un piano a pagamento non viene rinnovato, il gestionale si sospende il giorno dopo la scadenza e i tuoi dati vengono conservati per 180 giorni: rinnovando, riparti da dove eri. Prima della scadenza ti conviene scaricare una copia di sicurezza (vedi [Copie di sicurezza e documenti da consegnare](guida:gestionale-esportare-i-dati)).
+Se un pagamento non riesce, viene riprovato in automatico: con la carta da Stripe, con PayPal da PayPal. Se un piano a pagamento non viene rinnovato, il gestionale si sospende il giorno dopo la scadenza e hai **12 mesi** per riattivarlo senza perdere i dati, file compresi: rinnovando, riparti da dove eri. Ricevi un avviso per email alla sospensione e poi **60, 30, 7 e 1 giorno** prima della cancellazione. Prima della scadenza ti conviene scaricare una copia di sicurezza (vedi [Copie di sicurezza e documenti da consegnare](guida:gestionale-esportare-i-dati)).
 
 ## Il commercialista
 

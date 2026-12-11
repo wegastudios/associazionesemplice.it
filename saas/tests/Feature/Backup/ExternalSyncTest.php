@@ -6,7 +6,9 @@ use App\Modules\Backup\Contracts\ExternalCopy;
 use App\Modules\Backup\ExternalAlertNotification;
 use App\Modules\Backup\ExternalState;
 use App\Modules\Backup\ExternalSync;
+use App\Modules\Piattaforma\Contracts\UsageArchive;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -107,4 +109,56 @@ it('se l\'invio non riesce avvisa una volta sola, lo segnala alla salute, e avvi
 it('la salute avvisa se da più di 3 ore non c\'è un invio riuscito', function (): void {
     app(ExternalState::class)->succeeded(CarbonImmutable::now()->subHours(4));
     expect(app(ExternalCopy::class)->problem())->toBe('nessun invio riuscito nelle ultime 3 ore');
+});
+
+/** Archivio dei conteggi d'uso finto: mese => CSV. */
+function fakeUsage(array $months): void
+{
+    app()->instance(UsageArchive::class, new class($months) implements UsageArchive
+    {
+        public function __construct(private array $months) {}
+
+        public function months(): array
+        {
+            return array_keys($this->months);
+        }
+
+        public function read(string $month): ?string
+        {
+            return $this->months[$month] ?? null;
+        }
+    });
+    $pair = sodium_crypto_box_keypair();
+    config(['saas.backup.public_key' => base64_encode(sodium_crypto_box_publickey($pair)), 'saas.backup.secret_key' => base64_encode($pair)]);
+}
+
+it('manda i conteggi d\'uso cifrati in una cartella loro, una volta sola, e si riaprono con la chiave dei backup', function (): void {
+    $now = CarbonImmutable::parse('2030-06-15 12:00:00', 'UTC');
+    $csv = "giorno;evento;dettaglio;conteggio\r\n\"2028-05-03\";\"login\";\"\";\"7\"\r\n";
+    fakeUsage(['2028-05' => $csv]);
+    $file = externalDir().'/testing/conteggi-uso/conteggi-2028-05.csv.enc';
+
+    expect(app(ExternalSync::class)->run($now)['usage'])->toBe(['uploaded' => 1, 'deleted' => 0])
+        ->and((string) file_get_contents($file))->not->toContain('login')
+        ->and(app(ExternalSync::class)->run($now)['usage'])->toBe(['uploaded' => 0, 'deleted' => 0]);
+
+    expect(Artisan::call('saas:backup:usage-open', ['mese' => '2028-05', '--ambiente' => 'testing']))->toBe(0)
+        ->and(Artisan::output())->toBe($csv);
+
+    // Un invio interrotto a metà si rifà.
+    file_put_contents($file, 'troncato');
+    expect(app(ExternalSync::class)->run($now)['usage']['uploaded'])->toBe(1);
+});
+
+it('i conteggi d\'uso restano fuori 48 mesi, anche se sul server non ci sono più; i dump sempre 30 giorni', function (): void {
+    fakeUsage(['2026-06' => 'a', '2026-05' => 'b']);
+    $dump = fakeDump(CarbonImmutable::parse('2030-05-01 12:00:00', 'UTC'));
+    app(ExternalSync::class)->run(CarbonImmutable::parse('2030-05-01 12:00:00', 'UTC'));
+    Storage::disk('backups')->delete([$dump, $dump.'.json']);
+    fakeUsage([]);
+
+    $r = app(ExternalSync::class)->run(CarbonImmutable::parse('2030-06-15 12:00:00', 'UTC'));
+    expect($r['deleted'])->toBe(1)->and($r['usage'])->toBe(['uploaded' => 0, 'deleted' => 1])
+        ->and(is_file(externalDir().'/testing/conteggi-uso/conteggi-2026-06.csv.enc'))->toBeTrue()
+        ->and(is_file(externalDir().'/testing/conteggi-uso/conteggi-2026-05.csv.enc'))->toBeFalse();
 });

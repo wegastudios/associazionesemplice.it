@@ -53,8 +53,8 @@ final class BackupExternalCommand extends Command
             return self::FAILURE;
         }
 
-        $this->line(sprintf('ok copia esterna: %d dump mandati (%d KB), %d cancellati oltre i 30 giorni%s',
-            $r['uploaded'], intdiv($r['bytes'], 1024), $r['deleted'], $r['pending'] > 0 ? ", {$r['pending']} al prossimo giro" : ''));
+        $this->line(sprintf('ok copia esterna: %d dump mandati (%d KB), %d cancellati oltre i 30 giorni%s; conteggi d\'uso: %d mesi mandati, %d scaduti cancellati',
+            $r['uploaded'], intdiv($r['bytes'], 1024), $r['deleted'], $r['pending'] > 0 ? ", {$r['pending']} al prossimo giro" : '', $r['usage']['uploaded'], $r['usage']['deleted']));
         $since = $state->errorSince();
         $wasNotified = $state->notified();
         $state->succeeded($now);

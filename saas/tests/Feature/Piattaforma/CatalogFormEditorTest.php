@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Piattaforma\Catalogo\CatalogForm;
 use App\Modules\Piattaforma\Catalogo\DbCatalog;
+use App\Modules\Piattaforma\Contracts\Catalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -90,21 +91,23 @@ it('salvare un piano già in vigore crea la versione successiva nella bozza e il
         ->assertRedirect('/saas/admin/catalogo/piani/gestionale');
 
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect(array_column($draft['plans'], 'plan_version'))->toBe([1, 1, 1, 1, 2])
-        ->and($draft['plans'][0]['name'])->toBe('Gestionale')
-        ->and($draft['plans'][4]['name'])->toBe('Gestionale Plus')
-        ->and($draft['plans'][4]['prices'])->toEqual($draft['plans'][0]['prices']);
+    expect(array_column($draft['plans'], 'plan_version'))->toBe([2, 1, 1, 1])
+        ->and($draft['plans'][0]['name'])->toBe('Gestionale Plus')
+        ->and($draft['plans'][0]['prices'])->toEqual(config('catalogo')['plans'][0]['prices']);
 
-    $this->get('/saas/admin/catalogo')->assertOk()->assertSee('nuova versione 2')->assertSee('cambiano nome');
+    $this->get('/saas/admin/catalogo')->assertOk()->assertSee('nuova versione 2')->assertSee('cambiano nome')
+        ->assertSee('versione 1: non è più in vendita');
 
     // Una seconda modifica ritocca la versione 2 (ancora in bozza) senza crearne una terza.
     $this->post('/saas/admin/catalogo/piani/gestionale', planFormInput(['name' => 'Gestionale Pro']))->assertRedirect();
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect(array_column($draft['plans'], 'plan_version'))->toBe([1, 1, 1, 1, 2])->and($draft['plans'][4]['name'])->toBe('Gestionale Pro');
+    expect(array_column($draft['plans'], 'plan_version'))->toBe([2, 1, 1, 1])->and($draft['plans'][0]['name'])->toBe('Gestionale Pro');
 
     $this->post('/saas/admin/catalogo/pubblica')->assertRedirect('/saas/admin/catalogo');
     $published = json_decode((string) $this->get('/api/catalogo/v1')->getContent(), true);
-    expect($published['rev'])->toBe(4)->and(array_column($published['plans'], 'plan_version'))->toBe([1, 1, 1, 1, 2]);
+    expect($published['rev'])->toBe(4)->and(array_column($published['plans'], 'plan_version'))->toBe([2, 1, 1, 1]);
+    // Chi ha comprato la versione di prima la ritrova.
+    expect(app(Catalog::class)->plan('gestionale', 1)['name'] ?? null)->toBe('Gestionale');
 });
 
 it('cambia un prezzo dal modulo e il confronto lo dice', function (): void {
@@ -114,7 +117,7 @@ it('cambia un prezzo dal modulo e il confronto lo dice', function (): void {
     $this->post('/saas/admin/catalogo/piani/gestionale', $input)->assertRedirect();
 
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect($draft['plans'][4]['prices'][0]['base_cents'])->toBe(1600);
+    expect($draft['plans'][0]['prices'][0]['base_cents'])->toBe(1600);
     $this->get('/saas/admin/catalogo')->assertSee('prezzi');
 });
 
@@ -213,16 +216,16 @@ it('imposta i pacchetti inclusi nel piano e rifiuta un testo che non è un ogget
 
     $this->post('/saas/admin/catalogo/piani/gestionale', planFormInput(['packages_json' => '{"site": {}, "sport": {"yearly": 50}}']))->assertRedirect();
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect($draft['plans'][4]['limits']['packages'])->toEqual(['site' => [], 'sport' => ['yearly' => 50]]);
+    expect($draft['plans'][0]['limits']['packages'])->toEqual(['site' => [], 'sport' => ['yearly' => 50]]);
     $this->get('/saas/admin/catalogo/piani/gestionale')->assertSee('sport');
 
     // Senza il campo restano quelli della versione; con «{}» si tolgono.
     $this->post('/saas/admin/catalogo/piani/gestionale', planFormInput())->assertRedirect();
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect($draft['plans'][4]['limits']['packages'])->toHaveKey('site');
+    expect($draft['plans'][0]['limits']['packages'])->toHaveKey('site');
     $this->post('/saas/admin/catalogo/piani/gestionale', planFormInput(['packages_json' => '{}']))->assertRedirect();
     $draft = json_decode((string) DB::table('core.catalog_draft')->value('document'), true);
-    expect($draft['plans'][4]['limits']['packages'])->toBe([]);
+    expect($draft['plans'][0]['limits']['packages'])->toBe([]);
 
     $this->post('/saas/admin/catalogo/piani/gestionale', planFormInput(['packages_json' => '[1,2]']))->assertOk()->assertSee('devono essere un oggetto JSON');
 });
@@ -260,4 +263,24 @@ it('le condizioni le salva solo chi può scrivere', function (): void {
 
     $this->get('/saas/admin/catalogo/condizioni')->assertOk()->assertSee('sola lettura');
     $this->post('/saas/admin/catalogo/condizioni', ['vat_mode' => 'standard'])->assertForbidden();
+});
+
+it('il riepilogo dice quando un piano è tolto dal catalogo', function (): void {
+    $catalog = config('catalogo');
+    $catalog['plans'] = array_values(array_filter($catalog['plans'], fn (array $p): bool => $p['code'] !== 'gestionale'));
+    foreach ($catalog['addons'] as $i => $addon) {
+        if (is_array($addon['plans'] ?? null)) {
+            $catalog['addons'][$i]['plans'] = array_values(array_diff($addon['plans'], ['gestionale']));
+        }
+    }
+    $this->post('/saas/admin/catalogo/bozza', ['document' => json_encode($catalog)])->assertRedirect('/saas/admin/catalogo');
+
+    $this->get('/saas/admin/catalogo')->assertOk()->assertSee('Piano «Gestionale» versione 1: tolto dal catalogo')
+        ->assertDontSee('Nessuna differenza');
+});
+
+it('un piano nuovo non prende il posto di uno che ha lo stesso codice', function (): void {
+    $this->post('/saas/admin/catalogo/piani/nuovo', planFormInput(['code' => 'grande', 'name' => 'Un\'altra']))->assertOk()->assertSee('Il codice grande esiste già');
+
+    expect(DB::table('core.catalog_draft')->exists())->toBeFalse();
 });

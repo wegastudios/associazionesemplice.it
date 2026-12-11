@@ -386,6 +386,68 @@ final class Broadcasts {
 		return $total;
 	}
 
+	/**
+	 * Pulizia manuale: le comunicazioni finite prima del giorno indicato che hanno ancora nomi e contatti dei destinatari. Quelle con email o SMS
+	 * ancora da mandare non ci sono.
+	 *
+	 * @param string $before giorno (AAAA-MM-GG), escluso
+	 * @return array[] id, subject, ended, emails, sms
+	 * @throws \InvalidArgumentException
+	 */
+	public static function clean_plan( string $before ): array {
+		if ( ! LoanRules::is_date( $before ) || $before > Db::today() ) {
+			throw new \InvalidArgumentException( 'Scegli una data valida, non futura.' );
+		}
+		$db = self::db();
+		$r  = Db::t( 'broadcast_rcpt' );
+		$s  = Db::t( 'sms_queue' );
+		// phpcs:disable WordPress.DB.PreparedSQL -- nomi tabella interni
+		return $db->get_results(
+			$db->prepare(
+				'SELECT * FROM ( SELECT b.id, b.subject, COALESCE(b.finished_at, b.created_at) AS ended,'
+				. " (SELECT COUNT(*) FROM $r r WHERE r.broadcast_id = b.id) AS emails,"
+				. " (SELECT COUNT(*) FROM $s s WHERE s.broadcast_id = b.id AND s.phone <> '') AS sms"
+				. ' FROM ' . Db::t( 'broadcasts' ) . " b WHERE b.status = 'done' AND COALESCE(b.finished_at, b.created_at) < %s"
+				. " AND NOT EXISTS (SELECT 1 FROM $s q WHERE q.broadcast_id = b.id AND q.status IN ('queued','sending')) ) x"
+				. ' WHERE x.emails > 0 OR x.sms > 0 ORDER BY x.ended, x.id',
+				$before . ' 00:00:00'
+			),
+			ARRAY_A
+		) ?: array();
+		// phpcs:enable
+	}
+
+	/**
+	 * Pulizia manuale: cancella nomi ed email dei destinatari (e nomi, numeri e testi personali degli SMS) delle comunicazioni di {@see clean_plan()}.
+	 * Testo e totali restano. Si ferma dopo 15 secondi: il resto si cancella ripetendo. Nel registro azioni resta solo il numero.
+	 *
+	 * @return array{deleted:int,left:int} destinatari cancellati e ancora da cancellare
+	 * @throws \InvalidArgumentException
+	 */
+	public static function clean_recipients( string $before ): array {
+		$db      = self::db();
+		$started = microtime( true );
+		$done    = 0;
+		foreach ( self::clean_plan( $before ) as $b ) {
+			do {
+				$n     = (int) $db->query( $db->prepare( 'DELETE FROM ' . Db::t( 'broadcast_rcpt' ) . ' WHERE broadcast_id = %d LIMIT %d', (int) $b['id'], self::PURGE_CHUNK ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella interno
+				$done += $n;
+			} while ( $n >= self::PURGE_CHUNK && microtime( true ) - $started < 15 );
+			$done += Sms::clear_contacts( (int) $b['id'] );
+			if ( microtime( true ) - $started >= 15 ) {
+				break;
+			}
+		}
+		if ( $done > 0 ) {
+			Audit::log( 'broadcast.recipients_cleaned', 'broadcast', null, array( 'count' => $done ) );
+		}
+		$left = 0;
+		foreach ( self::clean_plan( $before ) as $b ) {
+			$left += (int) $b['emails'] + (int) $b['sms'];
+		}
+		return array( 'deleted' => $done, 'left' => $left );
+	}
+
 	public static function recipients_of( int $id ): array {
 		return self::db()->get_results( self::db()->prepare( 'SELECT * FROM ' . Db::t( 'broadcast_rcpt' ) . ' WHERE broadcast_id = %d ORDER BY id', $id ), ARRAY_A ) ?: array();
 	}

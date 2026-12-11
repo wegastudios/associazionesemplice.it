@@ -157,7 +157,7 @@ $catalog = [
             'communications' => ['state' => 'included'],
             'association_life' => ['state' => 'included'],
             'site' => ['state' => 'limit', 'text' => '1 sito incluso'],
-        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => [], 'association_life' => [], 'site' => ['sites' => 1]]),
+        ], ['member_area' => [], 'einvoice' => ['yearly' => 50], 'communications' => ['sms_monthly' => 500], 'association_life' => [], 'site' => ['sites' => 1]]),
     ],
 
     'addons' => [
@@ -173,6 +173,9 @@ $catalog = [
             'grants' => ['package' => 'member_area', 'limits' => []],
             'prices' => $memberTiers(500, [['up_to' => 150, 'unit_cents' => 6], ['up_to' => 400, 'unit_cents' => 4], ['up_to' => null, 'unit_cents' => 2]]),
         ],
+        // ATTENZIONE: il catalogo PUBBLICATO (revisione 8 del 10/12/2026, nel database) ha «site» alla versione 2 (nascosto, prezzo 0)
+        // e la sola Grande alla versione 2 («1 sito incluso»); la versione 1 di «site» è già pubblicata e non si modifica. Questo file è solo
+        // il contenuto di partenza: non va rilanciato saas:catalog:prepare-tiers (cambierebbe «site» v1 e la pubblicazione fallirebbe).
         // Sito dell'associazione (10/12/2026, Luca): add-on a sé, 1 sito incluso, siti in più come quantità dell'add-on; nel
         // piano Grande è incluso (senza elenco dei piani: anche sulla Grande si comprano siti in più). Nascosto e non in vendita; prezzo 0 = da decidere.
         array_replace($package('site', 'Sito', 0), ['visible' => false]),
@@ -183,7 +186,7 @@ $catalog = [
         array_replace($package('einvoice', "Fattura elettronica (50 fatture all'anno)", 700, ['yearly' => 50]), ['plans' => ['gestionale', 'piccola']]),
         // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): non è conservazione a norma; vale per tutti i documenti, anche senza la Fattura elettronica; nascosto, prezzo e bundle da decidere (0 = da decidere).
         array_replace($package('einvoice_archive', 'Archivio documenti: spazio per tenere i documenti fino a 10 anni', 0), ['visible' => false]),
-        array_replace($package('communications', 'Email e SMS ai soci', 900), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
+        array_replace($package('communications', 'Email e SMS ai soci', 900, ['sms_monthly' => 500]), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         array_replace($package('advanced_accounting', 'Contabilità avanzata', 1900), ['visible' => false]),
         array_replace($package('association_life', 'Assemblee, verbali e votazioni', 700), ['visible' => false, 'plans' => ['gestionale', 'piccola', 'media']]),
         $package('sport', 'Sport: certificati medici e affiliazioni', 1200),

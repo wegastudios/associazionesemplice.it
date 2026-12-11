@@ -34,7 +34,7 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
             <p class="text-sm text-muted">Statuto, regolamenti, verbali firmati e moduli. I file sono conservati cifrati e si aprono solo da qui. «Soci» e «Pubblico» avranno effetto con l'area soci e con il sito; per ora li legge solo la segreteria.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div class="sm:col-span-2">
                 <label for="dc-title" class="mb-1 block text-sm font-semibold">Titolo</label>
                 <input id="dc-title" v-model="form.title" class="field w-full" maxlength="190" required />

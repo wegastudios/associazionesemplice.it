@@ -10,10 +10,12 @@ use App\Modules\Comunicazioni\Contracts\BroadcastError;
 use App\Modules\Comunicazioni\Jobs\SendBroadcastEmail;
 use App\Modules\Comunicazioni\Mail\BroadcastMail;
 use App\Modules\Comunicazioni\Models\Broadcast;
+use App\Modules\Core\Contracts\FiscalYearCalendar;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\AudienceGroup;
 use App\Modules\Soci\Contracts\Audiences;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Mail;
@@ -39,8 +41,17 @@ final class BroadcastService
     /** Minuti in cui lo stesso messaggio allo stesso gruppo non si rimanda (doppio clic, pagina ricaricata). */
     public const DUPLICATE_MINUTES = 10;
 
-    /** Mesi di conservazione dell'elenco dei destinatari, dalla fine dell'invio: regola fissa, non un'impostazione. */
-    public const KEEP_RECIPIENTS_MONTHS = 24;
+    /**
+     * Mesi di conservazione di oggetto, testo e destinatari dalla chiusura dell'anno fiscale dell'invio: regola fissa, non
+     * un'impostazione (titolare 10/12/2026). Nel plugin i destinatari restano 24 mesi.
+     */
+    public const KEEP_MONTHS = 12;
+
+    /** Se l'anno dell'invio non è chiuso, mesi dall'invio. */
+    public const UNCLOSED_MONTHS = 24;
+
+    /** Al posto del testo cancellato: le colonne non possono essere vuote. */
+    public const TEXT_REMOVED = 'Testo cancellato per fine conservazione';
 
     private const CHUNK = 500;
 
@@ -56,6 +67,7 @@ final class BroadcastService
         private readonly ActivityParticipants $participants,
         private readonly OrgContacts $contacts,
         private readonly AuditLog $audit,
+        private readonly FiscalYearCalendar $calendar,
     ) {}
 
     /**
@@ -76,6 +88,17 @@ final class BroadcastService
             self::ENROLLED => 'Iscritti a un corso',
             self::BOOKED => 'Prenotati a un evento o a una lezione',
         ];
+    }
+
+    /**
+     * Gruppi per le email a gruppi: sono solo avvisi di servizio (corsi, eventi, tessere), quindi senza «Tutte le persone
+     * in anagrafica», che arriverebbe anche a chi non ha dato il consenso. Il resto passa dalla newsletter con consenso.
+     *
+     * @return array<string, string>
+     */
+    public static function emailAudiences(): array
+    {
+        return array_diff_key(self::audienceLabels(), [AudienceGroup::All->value => true]);
     }
 
     /**
@@ -248,20 +271,79 @@ final class BroadcastService
     }
 
     /**
-     * Lavoro giornaliero: cancella i destinatari delle comunicazioni finite da oltre 24 mesi. Le comunicazioni restano
+     * Lavoro giornaliero: cancella i destinatari delle comunicazioni scadute ({@see expiry()}). Le comunicazioni restano
      * con i loro totali. Non tocca quelle in corso.
      *
      * @return int destinatari cancellati
      */
     public function purgeRecipients(): int
     {
-        $cutoff = now()->subMonths(self::KEEP_RECIPIENTS_MONTHS);
-        $done = Broadcast::query()->where('status', 'done')->whereRaw('COALESCE(finished_at, created_at) < ?', [$cutoff])->pluck('id')->all();
-        if ($done === []) {
-            return 0;
+        $n = 0;
+        foreach (array_chunk($this->expired(), self::CHUNK) as $ids) {
+            $n += $this->connection()->table('app.broadcast_recipients')->whereIn('broadcast_id', $ids)->delete();
         }
 
-        return $this->connection()->table('app.broadcast_recipients')->whereIn('broadcast_id', $done)->delete();
+        return $n;
+    }
+
+    /**
+     * Lavoro giornaliero: cancella oggetto e testo delle comunicazioni (email e SMS) scadute ({@see expiry()}). Restano
+     * gruppo, date e totali. Non tocca quelle in corso.
+     *
+     * @return int comunicazioni a cui si è tolto il testo
+     */
+    public function purgeTexts(): int
+    {
+        $n = 0;
+        foreach (array_chunk($this->expired(), self::CHUNK) as $ids) {
+            $n += Broadcast::query()->whereKey($ids)->where('body', '<>', self::TEXT_REMOVED)->update(['subject' => self::TEXT_REMOVED, 'body' => self::TEXT_REMOVED]);
+        }
+
+        return $n;
+    }
+
+    /**
+     * Fino a quando si tengono testo e destinatari di una comunicazione inviata il giorno $sent. Anno fiscale dell'invio
+     * chiuso: 12 mesi dalla più tarda tra fine anno e chiusura, come i documenti. Anno aperto o che non c'è: 24 mesi dall'invio.
+     *
+     * @param  list<array{starts: CarbonImmutable, ends: CarbonImmutable, closed: ?CarbonImmutable}>  $years
+     */
+    public static function expiry(CarbonImmutable $sent, array $years): CarbonImmutable
+    {
+        $day = $sent->toDateString();
+        foreach ($years as $y) {
+            if ($y['closed'] !== null && $day >= $y['starts']->toDateString() && $day <= $y['ends']->toDateString()) {
+                $from = max($y['ends']->toDateString(), $y['closed']->toDateString());
+
+                return CarbonImmutable::parse($from)->addMonthsNoOverflow(self::KEEP_MONTHS);
+            }
+        }
+
+        return CarbonImmutable::parse($day)->addMonthsNoOverflow(self::UNCLOSED_MONTHS);
+    }
+
+    /** @return list<string> le comunicazioni finite di cui testo e destinatari sono scaduti */
+    private function expired(): array
+    {
+        $today = CarbonImmutable::now('Europe/Rome')->toDateString();
+        $years = null;
+        $out = [];
+        // Nessuna scade prima di 12 mesi dall'invio: le più recenti non si leggono nemmeno.
+        $rows = Broadcast::query()->where('status', 'done')->whereRaw('COALESCE(finished_at, created_at) < ?', [now()->subMonths(self::KEEP_MONTHS)])
+            ->toBase()->selectRaw('id, COALESCE(finished_at, created_at) AS sent')->get();
+        foreach ($rows as $row) {
+            $id = $row->id ?? null;
+            $sent = $row->sent ?? null;
+            if (! is_string($id) || ! is_string($sent)) {
+                continue;
+            }
+            $years ??= $this->calendar->years();
+            if (self::expiry(CarbonImmutable::parse($sent)->setTimezone('Europe/Rome'), $years)->toDateString() < $today) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
     }
 
     /**
