@@ -94,6 +94,7 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
             </template>
             <template v-if="invoice.status === 'issued'">
                 <button type="button" class="btn btn-primary" :disabled="!quota.active || quota.remaining < 1" @click="post('invia', 'Inviare la fattura allo SDI? Consuma una fattura dalla quota.')">Invia allo SDI</button>
+                <span v-if="!quota.active" class="self-center text-sm text-muted">Invio non disponibile: la fatturazione elettronica non è attiva.</span>
                 <span v-if="quota.active && quota.remaining < 1" class="self-center text-sm text-danger">Quota esaurita: acquista una ricarica.</span>
             </template>
             <button v-if="waiting" type="button" class="btn btn-secondary" @click="post('stato')">Aggiorna lo stato</button>
@@ -111,33 +112,33 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
                 <p class="mb-3 text-sm text-muted">
                     {{ invoice.type === 'TD04' ? 'Registra la restituzione: è lo storno dell’entrata della fattura che corregge.' : 'Registra l’incasso quando i soldi sono arrivati: scegli il conto, la data e la voce d’entrata.' }}
                 </p>
-                <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="registerLedger">
+                <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="registerLedger">
                     <div>
                         <label for="la" class="mb-1 block text-sm font-semibold">Conto</label>
-                        <select id="la" v-model="ledgerForm.account_id" class="input w-full" required>
+                        <select id="la" v-model="ledgerForm.account_id" class="field" required>
                             <option value="">Scegli…</option>
                             <option v-for="a in ledger.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
                         </select>
                     </div>
                     <div>
                         <label for="ld" class="mb-1 block text-sm font-semibold">Data</label>
-                        <input id="ld" v-model="ledgerForm.date" type="date" class="input w-full" required />
+                        <input id="ld" v-model="ledgerForm.date" type="date" class="field" required />
                     </div>
                     <div>
                         <label for="lm" class="mb-1 block text-sm font-semibold">Modalità</label>
-                        <select id="lm" v-model="ledgerForm.method" class="input w-full">
+                        <select id="lm" v-model="ledgerForm.method" class="field">
                             <option value="">Non indicare</option>
                             <option v-for="m in ledger.methods" :key="m.value" :value="m.value">{{ m.label }}</option>
                         </select>
                     </div>
                     <div v-if="invoice.type === 'TD01'">
                         <label for="lc" class="mb-1 block text-sm font-semibold">Voce d’entrata</label>
-                        <select id="lc" v-model="ledgerForm.category_id" class="input w-full" required>
+                        <select id="lc" v-model="ledgerForm.category_id" class="field" required>
                             <option value="">Scegli…</option>
                             <option v-for="c in ledger.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
+                    <div class="sm:col-span-2 xl:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
                 </form>
             </template>
             <p v-else class="text-sm text-muted">Una fattura scartata dallo SDI non si registra: va corretta e rifatta.</p>

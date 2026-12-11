@@ -45,7 +45,7 @@ const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories
             <p v-if="expiring" class="mt-2 text-sm text-danger" role="alert">Convenzioni in scadenza entro 30 giorni: {{ expiring }}.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div class="sm:col-span-2">
                 <label for="cv-name" class="mb-1 block text-sm font-semibold">Esercente o ente</label>
                 <input id="cv-name" v-model="form.name" class="field w-full" maxlength="190" required />

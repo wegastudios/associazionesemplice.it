@@ -53,33 +53,33 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
         <section v-if="canEdit && item.status !== 'registered' && item.total" class="card mb-6 p-4">
             <h2 class="mb-1 text-lg font-semibold">Registra come spesa</h2>
             <p class="mb-3 text-sm text-muted">Quando la paghi, scegli il conto e la data. Si registra il totale della fattura; l’IVA e i calcoli fiscali li guarda il commercialista.</p>
-            <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="register">
+            <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="register">
                 <div>
                     <label for="ra" class="mb-1 block text-sm font-semibold">Conto</label>
-                    <select id="ra" v-model="form.account_id" class="input w-full" required>
+                    <select id="ra" v-model="form.account_id" class="field" required>
                         <option value="">Scegli…</option>
                         <option v-for="a in ledger.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
                     </select>
                 </div>
                 <div>
                     <label for="rd" class="mb-1 block text-sm font-semibold">Data</label>
-                    <input id="rd" v-model="form.date" type="date" class="input w-full" required />
+                    <input id="rd" v-model="form.date" type="date" class="field" required />
                 </div>
                 <div>
                     <label for="rm" class="mb-1 block text-sm font-semibold">Modalità</label>
-                    <select id="rm" v-model="form.method" class="input w-full">
+                    <select id="rm" v-model="form.method" class="field">
                         <option value="">Non indicare</option>
                         <option v-for="m in ledger.methods" :key="m.value" :value="m.value">{{ m.label }}</option>
                     </select>
                 </div>
                 <div>
                     <label for="rk" class="mb-1 block text-sm font-semibold">Tipo di costo</label>
-                    <select id="rk" v-model="form.kind" class="input w-full">
+                    <select id="rk" v-model="form.kind" class="field">
                         <option value="general">Costo generale</option>
                         <option value="activity">Costo di un’attività</option>
                     </select>
                 </div>
-                <div class="sm:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
+                <div class="sm:col-span-2 xl:col-span-4"><button type="submit" class="btn btn-primary">Registra nella prima nota</button></div>
             </form>
         </section>
         <p v-else-if="item.status === 'registered'" class="mb-6 text-sm">Registrata nella prima nota come spesa. Il documento fiscale è questa fattura.</p>

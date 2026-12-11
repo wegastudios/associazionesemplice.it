@@ -80,7 +80,12 @@ final readonly class SiteReportController
                 .'<p>Non servono i tuoi dati. Per emergenze o reati rivolgiti alle autorità.</p>';
 
         $html = '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-            .'<title>Segnala un sito</title></head><body style="font-family:system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem"><h1>Segnala il sito '.$e($site).'</h1>'.$body.'</body></html>';
+            .'<title>Segnala un sito</title><style>'
+            .'textarea{width:100%;box-sizing:border-box;padding:.75rem .9rem;border:1.5px solid #8a8f98;border-radius:.6rem;font:inherit;line-height:1.5}'
+            .'textarea:focus-visible{outline:3px solid #1f5fbf;outline-offset:2px;border-color:#1f5fbf}'
+            .'button{min-height:2.75rem;padding:.7rem 1.4rem;border:0;border-radius:.6rem;background:#1f5fbf;color:#fff;font:inherit;font-weight:700;cursor:pointer}'
+            .'button:hover{background:#174a96}button:focus-visible{outline:3px solid #1f5fbf;outline-offset:2px}'
+            .'</style></head><body style="font-family:system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5"><h1>Segnala il sito '.$e($site).'</h1>'.$body.'</body></html>';
         $headers = ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store'];
 
         return new Response($html, 200, $headers);

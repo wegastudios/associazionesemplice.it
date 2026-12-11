@@ -46,7 +46,7 @@ const remove = () => {
             </p>
         </section>
 
-        <form v-if="canEdit && !locked" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit && !locked" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div>
                 <label for="a-kind" class="mb-1 block text-sm font-semibold">Tipo</label>
                 <select id="a-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>
