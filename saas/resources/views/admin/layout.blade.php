@@ -89,6 +89,8 @@
         input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--brand); }
         fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; padding: 8px 14px 14px; }
         .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+        /* Moduli di ricerca e filtro a griglia: il pulsante in fondo alla riga dei campi, senza scalino. */
+        form.grid { align-items: end; } form.grid button.primary { margin-top: 0; min-height: 48px; }
         .inline { display: flex; align-items: center; gap: 8px; font-weight: 700; margin: 12px 0 4px; }
         .tag { display: inline-block; font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--muted); }
         .qr { background: #fff; display: inline-block; padding: 8px; border-radius: 12px; }
