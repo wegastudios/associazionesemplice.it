@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\AreaSoci\Console\CheckWalletCertificateCommand;
 use App\Modules\AreaSoci\Contracts\WalletCertificateHealth;
 use App\Modules\AreaSoci\Wallet\AppleCertificateNotice;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -20,6 +21,7 @@ beforeEach(function (): void {
     }
     config(['saas.staff_issuer.super_admins' => 'admin@example.test']);
     Cache::forget(CheckWalletCertificateCommand::STATE_KEY);
+    $this->travelBack();
     Notification::fake();
     $this->wcFiles = [];
 });
