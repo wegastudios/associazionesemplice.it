@@ -1053,7 +1053,11 @@ class PeopleService {
 		if ( Plugin::activities()->has_future_for_others( $id ) ) {
 			throw new \InvalidArgumentException( 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.' );
 		}
-		Privacy::anonymize( $id ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
+		if ( empty( $p['anonymized_at'] ) && Privacy::member_in_open_year( $id ) ) {
+			$this->deactivate( $p );
+			return;
+		}
+		Privacy::anonymize( $id, true ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
 		$this->db()->update(
 			Db::t( 'people' ),
 			array( 'deleted_at' => Db::now(), 'card_number' => null, 'wp_user_id' => null ),
@@ -1064,6 +1068,43 @@ class PeopleService {
 		Frontend\Actions::forget_group_draft( $id );
 		Audit::log( 'person.deleted', 'person', $id, array( 'type' => $p['type'] ) );
 		do_action( 'asem_person_deleted', $id, $p ); // le estensioni cancellano i dati che non servono più (per esempio dati sanitari e firme)
+	}
+
+	/**
+	 * «Elimina persona» per chi è socio in un anno fiscale non chiuso (decisione del titolare del 10/12/2026) non anonimizza: disattiva.
+	 * Si registra la cessazione (sospeso), si cancellano utente WordPress (se era solo socio), sessioni, accessi e legami di tutela; nome, dati,
+	 * certificati e riga del libro soci restano. Dopo la chiusura dell'anno «Anonimizza» torna disponibile.
+	 */
+	public static function deactivates( int $id ): bool {
+		$p = Plugin::people()->get( $id );
+		return $p && empty( $p['deleted_at'] ) && empty( $p['anonymized_at'] ) && Privacy::member_in_open_year( $id );
+	}
+
+	/** @throws \InvalidArgumentException */
+	private function deactivate( array $p ): void {
+		$id  = (int) $p['id'];
+		$why = Privacy::blocker( $id, false ); // gli stessi controlli dell'anonimizzazione: carica, ospiti, corsi aperti, prestiti, prenotazioni future
+		if ( '' !== $why ) {
+			throw new \InvalidArgumentException( $why ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		if ( MemberType::is_member( (string) $p['type'] ) && empty( $p['left_on'] ) ) {
+			MemberBook::set_left( $id, max( Db::today(), (string) $p['joined_on'] ) ); // cessazione: sospeso, niente prenotazioni, promemoria e comunicazioni ai soci
+		} elseif ( empty( $p['suspended_at'] ) ) {
+			$this->db()->update( Db::t( 'people' ), array( 'suspended_at' => Db::now() ), array( 'id' => $id ) );
+		}
+		$uid = (int) ( $p['wp_user_id'] ?? 0 );
+		$this->db()->update( Db::t( 'people' ), array( 'wp_user_id' => null, 'updated_at' => Db::now() ), array( 'id' => $id ) );
+		Guardians::forget( $id );
+		MemberSession::forget_person( $id ); // sessioni, password e codici di accesso proprio
+		Frontend\Actions::forget_group_draft( $id );
+		if ( $uid > 0 ) {
+			$user = get_userdata( $uid );
+			if ( $user && Gatekeeper::is_member_only( (array) $user->roles ) ) {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+				wp_delete_user( $uid );
+			}
+		}
+		Audit::log( 'person.deactivated', 'person', $id, array( 'type' => $p['type'] ) ); // senza il nome
 	}
 
 	// ---------- Utenti WordPress ----------

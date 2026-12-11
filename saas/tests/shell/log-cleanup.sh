@@ -32,7 +32,9 @@ bash "$S" apply > /dev/null
 ok "archivi: tenuti gennaio e febbraio" "$(ls "$HOME/logs" | grep -E 'sito.it' | tr '\n' ' ')" "_wildcard_.sito.it-Feb-2027.gz sito.it-Jan-2027.gz "
 ok "AWStats: tenuti gennaio e il file .conf" "$(cd "$HOME/tmp/awstats" && find . -type f | sort | tr '\n' ' ')" "./awstats.sito.it.conf ./awstats012027.sito.it.txt "
 ok "link e file fuori dalla cartella intatti" "$(ls "$T/fuori") $LINK" "altro-Jan-2020.gz $LINK"
-ok "log di altri programmi intatti" "$(cat "$HOME/logs/supporto-queue.log" "$HOME/logs/demo-reset.log" | tr '\n' ' ')" "non toccare y "
+ok "log della demo intatto" "$(cat "$HOME/logs/demo-reset.log")" "y"
+ok "supporto-queue.log copiato e svuotato" "$(ls "$HOME/logs" | grep -c '^supporto-queue.log-[0-9]\{8\}-20270315.gz$') $(stat -c %s "$HOME/logs/supporto-queue.log")" "1 0"
+ok "nella copia le righe di prima" "$(gzip -dc "$HOME"/logs/supporto-queue.log-*-20270315.gz)" "non toccare"
 
 # 2) Rotazione (oggi 20/1/2027): il file nasce ora ma è stato scritto l'1/11/2026, che vale come riga più vecchia.
 export TODAY=2027-01-20
@@ -52,5 +54,12 @@ ok "righe dall'1/11 oltre 90 giorni: cancellato" "$(ls "$HOME/logs" | grep -c '^
 ok "righe dal 20/1 a 90 giorni: tenuto" "$(ls "$HOME/logs" | grep -c '^php.error.log-20270120-')" "1"
 out="$out$(TODAY=2027-04-21 bash "$S" apply)"
 ok "righe dal 20/1 oltre 90 giorni: cancellato" "$(ls "$HOME/logs" | grep -c '^php.error.log-20270120-')" "0"
+# Copia e svuota: il file resta lo stesso (chi lo scrive lo tiene aperto).
+exec 9>>"$HOME/logs/supporto-queue.log"; echo prima >&9
+inode="$(stat -c %i "$HOME/logs/supporto-queue.log")"
+out="$out$(TODAY=2027-04-22 bash "$S" apply)"
+echo dopo >&9; exec 9>&-
+ok "supporto-queue.log: stesso file, scrive ancora lì" "$(stat -c %i "$HOME/logs/supporto-queue.log") $(cat "$HOME/logs/supporto-queue.log")" "$inode dopo"
+ok "supporto-queue.log: copia del giorno" "$(gzip -dc "$HOME"/logs/supporto-queue.log-*-20270422.gz)" "prima"
 ok "nell'uscita niente contenuto" "$(echo "$out" | grep -c 'errore\|giro\|nuovo')" "0"
 exit $fail
