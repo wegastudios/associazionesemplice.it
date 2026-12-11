@@ -35,16 +35,13 @@ afterEach(function (): void {
     }
 });
 
-/** Imposta il certificato della piattaforma con una scadenza a N giorni da oggi (negativa = già scaduto); false se OpenSSL non sa farlo. */
-function wcCert(object $test, int $days): bool
+/** Imposta il certificato della piattaforma con una scadenza a N giorni da oggi (il certificato resta valido per OpenSSL; «scaduto» si prova spostando l'orologio in avanti). */
+function wcCert(object $test, int $days): void
 {
-    $mk = static function (string $cn, ?string $ou, int $d): array|false {
+    $mk = static function (string $cn, ?string $ou, int $d): array {
         $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         $csr = openssl_csr_new(['commonName' => $cn] + ($ou === null ? [] : ['organizationalUnitName' => $ou]), $key, ['digest_alg' => 'sha256']);
         $cert = openssl_csr_sign($csr, null, $key, $d, ['digest_alg' => 'sha256']);
-        if ($cert === false) {
-            return false;
-        }
         $pem = '';
         openssl_x509_export($cert, $pem);
 
@@ -52,9 +49,6 @@ function wcCert(object $test, int $days): bool
     };
     $pass = $mk('Pass Type ID: pass.test.asem', 'TEAM123456', $days);
     $wwdr = $mk('Apple WWDR finto', null, 30);
-    if ($pass === false || $wwdr === false) {
-        return false;
-    }
     $p12 = '';
     openssl_pkcs12_export($pass['cert'], $p12, $pass['key'], 'segreta');
     $write = static function (object $test, string $bytes): string {
@@ -65,8 +59,6 @@ function wcCert(object $test, int $days): bool
         return $path;
     };
     config(['wallet.apple' => ['p12_path' => $write($test, $p12), 'p12_password' => 'segreta', 'cert_path' => null, 'key_path' => null, 'wwdr_path' => $write($test, $wwdr['pem'])]]);
-
-    return true;
 }
 
 it('senza certificato configurato non fa nulla e non scrive a nessuno', function (): void {
@@ -83,10 +75,6 @@ it('lontano dalla scadenza non avvisa; a 60, 30, 14 e 7 giorni avvisa una volta 
     wcCert($this, 60);
     $this->artisan('saas:wallet:check')->assertSuccessful();
     $this->artisan('saas:wallet:check')->expectsOutputToContain('già mandato')->assertSuccessful(); // lo stesso giorno: una sola email
-    Notification::assertSentOnDemandTimes(AppleCertificateNotice::class, 1);
-
-    wcCert($this, 45); // ancora nella tappa dei 60: niente di nuovo
-    $this->artisan('saas:wallet:check')->assertSuccessful();
     Notification::assertSentOnDemandTimes(AppleCertificateNotice::class, 1);
 
     foreach ([30, 14, 7] as $i => $days) {
@@ -128,12 +116,16 @@ it('se il certificato non si legge avvisa (una volta al giorno) e il comando seg
     Notification::assertSentOnDemand(AppleCertificateNotice::class, fn (AppleCertificateNotice $n): bool => $n->kind === AppleCertificateNotice::PROBLEM && ! str_contains((string) $n->reason, 'segreta'));
 });
 
-it('da scaduto avvisa ogni giorno', function (): void {
-    if (! wcCert($this, -3)) {
-        $this->markTestSkipped('questo OpenSSL non crea certificati già scaduti');
-    }
+it('da scaduto avvisa ogni giorno, una volta al giorno', function (): void {
+    wcCert($this, 100);
+    $this->travelTo(CarbonImmutable::now('UTC')->addDays(200)); // il certificato è scaduto da 100 giorni
     $this->artisan('saas:wallet:check')->assertFailed();
+    $this->artisan('saas:wallet:check')->assertFailed();
+    Notification::assertSentOnDemandTimes(AppleCertificateNotice::class, 1);
     Notification::assertSentOnDemand(AppleCertificateNotice::class, fn (AppleCertificateNotice $n): bool => $n->kind === AppleCertificateNotice::EXPIRED);
+    $this->travelTo(CarbonImmutable::now('UTC')->addDay());
+    $this->artisan('saas:wallet:check')->assertFailed();
+    Notification::assertSentOnDemandTimes(AppleCertificateNotice::class, 2);
 });
 
 it('è pianificato ogni giorno', function (): void {

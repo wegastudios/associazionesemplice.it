@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Wallet;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository as Config;
 use InvalidArgumentException;
 use Throwable;
@@ -74,8 +75,9 @@ final class PlatformAppleCertificate
             return null;
         }
         $end = strtotime($date.' 00:00:00 UTC');
+        $today = strtotime(CarbonImmutable::now('UTC')->format('Y-m-d').' 00:00:00 UTC');
 
-        return $end === false ? null : (int) floor(($end - strtotime(gmdate('Y-m-d').' 00:00:00 UTC')) / 86400);
+        return $end === false || $today === false ? null : (int) floor(($end - $today) / 86400);
     }
 
     /** Pronto a firmare: si legge, ed è ancora valido. */
