@@ -66,7 +66,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                         <label class="mt-2 block space-y-1"><span class="font-semibold">Segreto del webhook</span><input v-model="form.stripe_webhook" type="password" autocomplete="off" :class="field" :placeholder="s.stripe_webhook_set ? 'impostato: scrivi per cambiarlo' : 'whsec_…'" /></label>
                     </details>
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('stripe')">Prova di nuovo la connessione</button>
+                        <button type="button" class="btn btn-secondary btn-sm" @click="test('stripe')">Prova di nuovo la connessione</button>
                         <label v-if="s.stripe_secret_set" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="stripe_secret" /> togli la chiave</label>
                     </div>
                 </fieldset>
@@ -82,7 +82,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                     <label class="block space-y-1"><span class="font-semibold">Client Secret</span><input v-model="form.paypal_secret" type="password" autocomplete="off" :class="field" :placeholder="s.paypal_secret_set ? 'impostato: scrivi per cambiarlo' : ''" /></label>
                     <label class="flex items-center gap-2"><input v-model="form.paypal_live" type="checkbox" /> Conto reale (togli la spunta per fare prove)</label>
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('paypal')">Prova di nuovo la connessione</button>
+                        <button type="button" class="btn btn-secondary btn-sm" @click="test('paypal')">Prova di nuovo la connessione</button>
                         <label v-if="s.paypal_secret_set" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="paypal_secret" /> togli il segreto</label>
                     </div>
                 </fieldset>
@@ -97,8 +97,8 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                     <p v-if="s.satispay_connected" class="text-muted">Satispay è collegato. Per cambiare conto, ricollegalo con un nuovo codice.</p>
                     <label class="block space-y-1"><span class="font-semibold">Codice di attivazione</span><input v-model="satispayToken" autocomplete="off" :class="field" /></label>
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" :disabled="!satispayToken" @click="connectSatispay">Collega Satispay</button>
-                        <button v-if="s.satispay_connected" type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('satispay')">Prova la firma</button>
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="!satispayToken" @click="connectSatispay">Collega Satispay</button>
+                        <button v-if="s.satispay_connected" type="button" class="btn btn-secondary btn-sm" @click="test('satispay')">Prova la firma</button>
                         <label v-if="s.satispay_connected" class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="satispay_private_key" /> scollega</label>
                     </div>
                     <p class="text-muted">I rimborsi dei pagamenti Satispay si fanno dall'app Satispay Business.</p>
@@ -113,7 +113,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                     <label class="block space-y-1"><span class="font-semibold">Codice commerciante</span><input v-model="form.sumup_merchant_code" autocomplete="off" :class="field" /></label>
                     <label class="block space-y-1"><span class="font-semibold">Chiave API</span><input v-model="form.sumup_api_key" type="password" autocomplete="off" :class="field" :placeholder="s.sumup_api_key_set ? 'Già salvata: scrivila solo per cambiarla' : ''" /></label>
                     <div v-if="s.sumup_api_key_set" class="flex flex-wrap gap-3">
-                        <button type="button" class="rounded-lg border border-line px-3 py-1.5 font-semibold" @click="test('sumup')">Prova di nuovo la connessione</button>
+                        <button type="button" class="btn btn-secondary btn-sm" @click="test('sumup')">Prova di nuovo la connessione</button>
                         <label class="flex items-center gap-1 text-danger"><input v-model="form.forget" type="checkbox" value="sumup_api_key" /> togli la chiave</label>
                     </div>
                     <p class="text-muted">I rimborsi dei pagamenti SumUp si fanno dal pannello o dall'app SumUp.</p>
