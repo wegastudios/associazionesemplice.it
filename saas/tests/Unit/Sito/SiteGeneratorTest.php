@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Sito\Contracts\PublicCourse;
 use App\Modules\Sito\Contracts\PublicEvent;
 use App\Modules\Sito\Contracts\SiteContent;
+use App\Modules\Sito\Generator\PrivacyText;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Generator\SiteIdentity;
 use App\Modules\Sito\Spec\Palette;
@@ -207,4 +208,20 @@ it('la sitemap e i link interni non hanno URL con la barra finale (il server li 
             expect(str_ends_with($href, '/'))->toBeFalse("$name: $href");
         }
     }
+});
+
+it('l\'informativa estesa indica titolare, basi giuridiche, responsabile art. 28, giorni dei log e diritti', function (): void {
+    $identity = new SiteIdentity('Circolo Prova', '12345678901', null, 'Via Roma 1, Napoli', 'info@example.org', '0811234567');
+    $privacy = (new SiteGenerator)->generate(sitoSpec(), $identity)['privacy/index.html'];
+
+    expect($privacy)->toContain('Il titolare del trattamento è Circolo Prova')
+        ->toContain('art. 6, par. 1, lett. f')
+        ->toContain('responsabile del trattamento ai sensi dell\'art. 28')
+        ->toContain('https://associazionesemplice.it/condizioni-gestionale')
+        ->toContain('fino a '.PrivacyText::LOG_DAYS.' giorni')
+        ->toContain('garanteprivacy.it')
+        ->toContain('email info@example.org, telefono 0811234567')
+        ->toContain('non usa cookie')
+        ->not->toContain('Statistiche anonime');
+    expect((new SiteGenerator(null, null, null, true))->generate(sitoSpec(), $identity)['privacy/index.html'])->toContain('Statistiche anonime');
 });

@@ -134,15 +134,7 @@ final class SiteGenerator
     private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i): string
     {
         $contact = array_values(array_filter([$i->email !== null && $i->email !== '' ? 'email '.$i->email : null, $i->phone !== null && $i->phone !== '' ? 'telefono '.$i->phone : null]));
-        $owner = self::e($i->name).($i->address !== null && $i->address !== '' ? ', '.self::e($i->address) : '').($i->taxCode !== null && $i->taxCode !== '' ? ', codice fiscale '.self::e($i->taxCode) : '');
-        $body = '<article class="section"><div class="wrap"><h1>Privacy e note legali</h1>'
-            .'<h2>Chi gestisce il sito</h2><p>'.$owner.'.</p>'
-            .'<h2>Cosa raccoglie questo sito</h2><p>Questo sito non usa cookie, non ti profila e non carica script o servizi di altri. Non ha moduli che raccolgono i tuoi dati: se vuoi metterti in contatto usi i recapiti indicati, e i dati che ci invii (per esempio il tuo indirizzo email) li usiamo solo per risponderti.</p>'
-            .($this->stats ? '<p>Per sapere quante persone visitano le pagine contiamo le visite in forma anonima: per ogni pagina e giorno conserviamo solo un numero, senza cookie e senza dati che identificano chi visita.</p>' : '')
-            .'<p>Il server che ospita il sito registra per brevi periodi i dati tecnici di ogni visita (indirizzo di rete, pagina richiesta, data e ora), necessari alla sicurezza e al funzionamento del servizio.</p>'
-            .'<h2>I tuoi diritti</h2><p>Puoi chiedere di accedere ai dati che ti riguardano, correggerli, cancellarli o limitarne l\'uso, e opporti al trattamento (artt. 15-22 del Regolamento UE 2016/679)'
-            .($contact !== [] ? ': scrivi o chiama a '.self::e(implode(', ', $contact)) : '').'. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>'
-            .'</div></article>';
+        $body = PrivacyText::body($i, $contact, $this->stats);
 
         return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
