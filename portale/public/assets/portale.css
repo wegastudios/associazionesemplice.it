@@ -204,6 +204,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .94rem; }
 textarea { width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
 textarea:focus, select:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
 textarea.mono { font: .92rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+/* Qualunque select e campo data, anche senza classe (pagine d'amministrazione, filtri): stesso aspetto dei campi, senza forzare la larghezza. */
+select, input[type=date] { padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; }
+input[type=date]:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
 select.field { width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; }
 input[type=number] { width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; }
 input[type=number]:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }

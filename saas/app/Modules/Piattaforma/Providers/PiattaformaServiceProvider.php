@@ -7,6 +7,7 @@ namespace App\Modules\Piattaforma\Providers;
 use App\Modules\Piattaforma\Catalogo\CatalogPlanLimits;
 use App\Modules\Piattaforma\Catalogo\DbCatalog;
 use App\Modules\Piattaforma\Console\AlignCatalogCommand;
+use App\Modules\Piattaforma\Console\ArchiveCountersCommand;
 use App\Modules\Piattaforma\Console\CreateStaffCommand;
 use App\Modules\Piattaforma\Console\DeployBalancesOverrideCommand;
 use App\Modules\Piattaforma\Console\ImportPortalCustomersCommand;
@@ -17,12 +18,15 @@ use App\Modules\Piattaforma\Console\ResetStaffTwoFactorCommand;
 use App\Modules\Piattaforma\Console\StaffSuperAdminCommand;
 use App\Modules\Piattaforma\Contracts\Catalog;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
+use App\Modules\Piattaforma\Contracts\UsageArchive;
 use App\Modules\Piattaforma\Http\Middleware\RequirePlatformStaff;
 use App\Modules\Piattaforma\Identity\IssuerStaffAccess;
 use App\Modules\Piattaforma\Identity\OperatorEntry;
+use App\Modules\Piattaforma\Usage\CounterArchive;
 use App\Modules\Portale\Contracts\StaffAccess;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -39,6 +43,7 @@ final class PiattaformaServiceProvider extends ServiceProvider
         $this->app->scoped(DbCatalog::class);
         $this->app->scoped(Catalog::class, DbCatalog::class);
         $this->app->scoped(PlanLimits::class, CatalogPlanLimits::class);
+        $this->app->bind(UsageArchive::class, CounterArchive::class);
 
         // Con l'accesso unico il SaaS è l'emittente dell'identità dello staff: l'ingresso di /saas/admin si controlla qui,
         // non più sul portale (docs/LOGIN_UNICO_E_DATABASE.md). Emittente spento = come prima.
@@ -74,7 +79,10 @@ final class PiattaformaServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateStaffCommand::class, InviteStaffCommand::class, ResetStaffTwoFactorCommand::class, ImportPortalCustomersCommand::class, StaffSuperAdminCommand::class, PrepareTiersDraftCommand::class, NotifyPortalCatalogCommand::class, AlignCatalogCommand::class, DeployBalancesOverrideCommand::class]);
+            $this->commands([CreateStaffCommand::class, InviteStaffCommand::class, ResetStaffTwoFactorCommand::class, ImportPortalCustomersCommand::class, StaffSuperAdminCommand::class, PrepareTiersDraftCommand::class, NotifyPortalCatalogCommand::class, AlignCatalogCommand::class, DeployBalancesOverrideCommand::class, ArchiveCountersCommand::class]);
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                $schedule->command('saas:usage:archive')->dailyAt('05:21')->withoutOverlapping(60);
+            });
         }
     }
 }

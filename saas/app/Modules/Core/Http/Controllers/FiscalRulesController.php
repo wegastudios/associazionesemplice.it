@@ -34,11 +34,13 @@ final readonly class FiscalRulesController
         $sections = [];
         foreach ($this->rules->all() as $rule) {
             $history = array_values(array_filter($choices, static fn (array $c): bool => $c['key'] === $rule->key));
+            $default = $this->rules->defaultOf($rule);
+            $current = self::current($rule, $history, $today, $default);
             $sections[$rule->section][] = [
                 'key' => $rule->key, 'label' => $rule->label, 'type' => $rule->type, 'source' => $rule->source,
-                'default' => self::show($rule, $rule->default),
-                'current' => self::show($rule, self::current($rule, $history, $today)),
-                'input' => self::input($rule, self::current($rule, $history, $today)),
+                'default' => self::show($rule, $default),
+                'current' => self::show($rule, $current),
+                'input' => self::input($rule, $current),
                 'choices' => $rule->choices,
                 // Un elenco si cambia dall'ultima scelta in avanti, anche se è da venire.
                 'items' => $rule->type === 'list' ? OrgFiscalRules::withDefaults($rule, $history === [] ? [] : FiscalRule::items($history[0]['value']) ?? []) : [],
@@ -152,9 +154,10 @@ final readonly class FiscalRulesController
 
     /**
      * @param  list<array{id: string, key: string, valid_from: string, value: int|bool|string|list<Item>, set_by: ?string, created_at: string}>  $history
+     * @param  int|bool|string|list<Item>  $default
      * @return int|bool|string|list<Item>
      */
-    private static function current(FiscalRule $rule, array $history, string $today): int|bool|string|array
+    private static function current(FiscalRule $rule, array $history, string $today, int|bool|string|array $default): int|bool|string|array
     {
         foreach ($history as $c) {
             if ($c['valid_from'] <= $today && $rule->accepts($c['value'])) {
@@ -162,6 +165,6 @@ final readonly class FiscalRulesController
             }
         }
 
-        return $rule->default;
+        return $default;
     }
 }

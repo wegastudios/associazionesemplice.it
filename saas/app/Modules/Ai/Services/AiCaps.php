@@ -12,6 +12,8 @@ use App\Modules\Ai\Models\AiUsage;
  */
 final readonly class AiCaps
 {
+    public const KEEP_MONTHS = 12;
+
     /** Il tetto mensile dello scopo. */
     public static function cap(string $purpose): int
     {
@@ -39,6 +41,14 @@ final readonly class AiCaps
     public function giveBack(string $purpose): void
     {
         AiUsage::query()->where('month', self::month())->where('purpose', $purpose)->where('used', '>', 0)->decrement('used');
+    }
+
+    /** Toglie i conteggi dei mesi più vecchi di 12 (decisione del titolare del 10/12/2026); il mese in corso non si tocca mai. */
+    public function purge(): int
+    {
+        $deleted = AiUsage::query()->where('month', '<', now()->startOfMonth()->subMonths(self::KEEP_MONTHS)->toDateString())->delete();
+
+        return is_int($deleted) ? $deleted : 0;
     }
 
     private static function month(): string

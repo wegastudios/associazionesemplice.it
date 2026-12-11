@@ -21,7 +21,11 @@ final class BlockBActions {
 		'asem_loan_return'      => 'loan_return',
 		'asem_document_save'    => 'document_save',
 		'asem_document_delete'  => 'document_delete',
+		'asem_documents_clean'  => 'documents_clean',
 	);
+
+	/** Di queste, le riservate agli amministratori. */
+	const ADMIN_ONLY = array( 'asem_documents_clean' );
 
 	public static function register(): void {
 		foreach ( self::ACTIONS as $action => $method ) {
@@ -31,7 +35,7 @@ final class BlockBActions {
 			add_action(
 				'admin_post_' . $action,
 				function () use ( $action, $method ) {
-					if ( ! current_user_can( Plugin::CAP_OPS ) ) {
+					if ( ! current_user_can( in_array( $action, self::ADMIN_ONLY, true ) ? Plugin::CAP : Plugin::CAP_OPS ) ) {
 						wp_die( 'Non hai il permesso per questa operazione: chiedilo a un amministratore.', 403 );
 					}
 					check_admin_referer( $action );
@@ -96,5 +100,15 @@ final class BlockBActions {
 	public static function document_delete( array $p ): array {
 		Documents::delete( (int) ( $p['id'] ?? 0 ) );
 		return array( Ui::url( 'asem-documents' ), 'Documento eliminato.' );
+	}
+
+	/** Pulizia manuale: i documenti scelti dall'elenco, dopo la conferma scritta. */
+	public static function documents_clean( array $p ): array {
+		CleanConfirm::check( $p );
+		$n = Documents::delete_many( array_map( 'intval', explode( ',', (string) ( $p['ids'] ?? '' ) ) ) );
+		if ( 0 === $n ) {
+			throw new \InvalidArgumentException( 'Nessun documento da eliminare: forse sono già stati eliminati.' );
+		}
+		return array( Ui::url( 'asem-documents' ), \AssociazioneSemplice\Texts::n( $n, '1 documento eliminato.', '{n} documenti eliminati.' ) );
 	}
 }

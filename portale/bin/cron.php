@@ -40,6 +40,9 @@ echo $step( 'licenze gratuite rinnovate / lasciate scadere per inattività', fun
 	list( $renewed, $lapsed ) = $billing->autoRenewFree();
 	return $renewed . ' / ' . $lapsed;
 } );
+echo $step( 'consumi dei servizi finiti da 12 mesi (cancellazione)', function () use ( $db ) {
+	return Portale\Usage::purgeEnded( $db );
+} );
 if ( $failed ) {
 	try {
 		Portale\Mailer::send( Portale\Legal::vars()['email'], 'Portale: lavori giornalieri non riusciti', "Il lavoro giornaliero del portale (bin/cron.php) ha avuto errori. Gli altri lavori sono partiti.\n\n" . implode( '', $failed ) . "\nIl registro completo è ~/logs/portale-cron.log sul server.\n", Portale\Mailer::URGENT );

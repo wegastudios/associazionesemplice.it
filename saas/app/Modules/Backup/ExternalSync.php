@@ -16,6 +16,7 @@ use RuntimeException;
  * la chiave pubblica dei backup), dal più recente, prima il dump e poi la sua descrizione: la descrizione presente vuol
  * dire «dump arrivato intero». Poi sulla destinazione la stessa pulizia dello spazio dei backup (48 ore di dump orari,
  * 30 giorni di giornalieri): oltre i 30 giorni le copie esterne si cancellano.
+ * Per ultimi i CSV dei conteggi d'uso, con la loro scadenza (ExternalUsage).
  */
 final readonly class ExternalSync
 {
@@ -27,6 +28,7 @@ final readonly class ExternalSync
         private DatabaseNames $databases,
         private FilesystemManager $files,
         private Repository $config,
+        private ExternalUsage $usage,
     ) {}
 
     /** Acceso dal file d'ambiente e attivato dal pannello (dopo la prova e la conferma UE). */
@@ -44,7 +46,7 @@ final readonly class ExternalSync
     }
 
     /**
-     * @return array{uploaded: int, bytes: int, deleted: int, pending: int}
+     * @return array{uploaded: int, bytes: int, deleted: int, pending: int, usage: array{uploaded: int, deleted: int}}
      *
      * @throws RuntimeException se la destinazione non è raggiungibile o un file arriva diverso
      */
@@ -77,7 +79,8 @@ final readonly class ExternalSync
             $deleted += $this->backups->prune($name, $now, $external);
         }
 
-        return ['uploaded' => $uploaded, 'bytes' => $bytes, 'deleted' => $deleted, 'pending' => $pending];
+        return ['uploaded' => $uploaded, 'bytes' => $bytes, 'deleted' => $deleted, 'pending' => $pending,
+            'usage' => $this->usage->sync($external, $now)];
     }
 
     /** Copia un dump e poi la descrizione; controlla la dimensione arrivata. */

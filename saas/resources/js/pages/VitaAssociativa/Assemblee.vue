@@ -17,7 +17,7 @@ const when = (d) => (d ? d.replace('T', ' ').split(' ').map((p, i) => (i === 0 ?
             <p class="text-sm text-muted">Convocazione per email ai soci con diritto di voto, presenze, deleghe, numero legale e verbale. Un'assemblea di un anno fiscale chiuso non si modifica più.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="create">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="create">
             <div>
                 <label for="as-kind" class="mb-1 block text-sm font-semibold">Tipo</label>
                 <select id="as-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>

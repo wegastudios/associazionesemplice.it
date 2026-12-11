@@ -208,7 +208,7 @@ final class Sms {
 	/** Rimette in coda gli SMS non partiti (di una comunicazione o tutti). @return int rimessi in coda */
 	public static function retry_failed( ?int $broadcast_id = null ): int {
 		$db = self::db();
-		$n  = (int) $db->query( 'UPDATE ' . Db::t( 'sms_queue' ) . " SET status = 'queued', attempts = 0, next_try_at = NULL, error = NULL WHERE status = 'failed'" . ( null !== $broadcast_id ? $db->prepare( ' AND broadcast_id = %d', $broadcast_id ) : '' ) );
+		$n  = (int) $db->query( 'UPDATE ' . Db::t( 'sms_queue' ) . " SET status = 'queued', attempts = 0, next_try_at = NULL, error = NULL WHERE status = 'failed' AND phone <> ''" . ( null !== $broadcast_id ? $db->prepare( ' AND broadcast_id = %d', $broadcast_id ) : '' ) );
 		if ( $n > 0 ) {
 			self::process( null, $broadcast_id );
 		}
@@ -306,6 +306,11 @@ final class Sms {
 	}
 
 	// ---------- Dati della persona ----------
+
+	/** Toglie nomi, numeri e testi dagli SMS di una comunicazione finita: le righe restano per i conteggi (poi si cancellano da sole, come sempre). @return int SMS ripuliti */
+	public static function clear_contacts( int $broadcast_id ): int {
+		return (int) self::db()->query( self::db()->prepare( 'UPDATE ' . Db::t( 'sms_queue' ) . " SET person_id = NULL, name = NULL, phone = '', body = '', provider_ref = NULL, error = NULL WHERE broadcast_id = %d AND phone <> '' AND status IN ('sent','failed','skipped')", $broadcast_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella interno
+	}
 
 	public static function forget( int $person_id ): void {
 		self::db()->delete( Db::t( 'sms_queue' ), array( 'person_id' => $person_id ) );

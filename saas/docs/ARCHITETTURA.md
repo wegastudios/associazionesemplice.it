@@ -63,10 +63,16 @@ saas/app/Modules/
 | `nome.associazionesemplice.it` | soci e pubblico | sito (pacchetto Sito) e area soci (pacchetto Area soci) dell'associazione; incluso nel Sito |
 | **dominio proprio** (`www.miaassociazione.it`) | soci e pubblico | come il sottodominio; extra a pagamento |
 
-**Dominio proprio**
-- Il cliente punta il dominio verso di noi (CNAME per `www`, record A per il dominio nudo), e ne dimostra il possesso
-  con un record TXT di verifica.
-- Il dominio si aggiunge all'account via cPanel UAPI e riceve il certificato da AutoSSL (Let's Encrypt).
+**Dominio proprio** (stato all'11/12/2026; il dettaglio è in CONTRATTO_PORTALE.md, `domain.check` e `domain.set`)
+- Il dominio lo **compra e lo intesta l'associazione** dal proprio account presso un registrar, con un nostro link
+  affiliato (Dynadot o Netim, decisione di Luca dell'11/12/2026): nessuna rivendita nostra. Quando si mostra il
+  registrar, si mostra sempre anche il prezzo di rinnovo.
+- Oggi il cliente **delega i nameserver** ai nostri (`SAAS_DOMAIN_NAMESERVERS`). Il dominio si associa **a mano** in
+  cPanel (alias) e riceve il certificato da AutoSSL (Let's Encrypt). Non c'è nessuna chiamata a UAPI né a un registrar.
+  Ogni ora `saas:portal:verify-domains` controlla la delega e l'HTTPS: se tornano il dominio passa ad `active`, se dopo
+  72 ore la delega non c'è passa a `error`.
+- Previsto (funzione spenta fino a un via scritto): accettare anche un **CNAME** per `www`, oltre alla delega.
+  Per il dominio senza `www` basta un reindirizzamento verso `www`.
 - Con il dominio attivo, il sottodominio rimanda a quello (un solo indirizzo canonico, meglio per la SEO); l'area soci
   segue il dominio proprio.
 - Controllo periodico: se il dominio non punta più a noi, l'avviso arriva al cliente e il sottodominio torna canonico.

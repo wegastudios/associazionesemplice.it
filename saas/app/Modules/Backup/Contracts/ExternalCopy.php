@@ -6,8 +6,9 @@ namespace App\Modules\Backup\Contracts;
 
 /**
  * Copia esterna dei dump (decisione del titolare del 4/12/2026): una seconda destinazione SFTP, configurata dal pannello
- * «Gestisci SaaS», in aggiunta allo spazio dei backup. Solo i database (già cifrati con la chiave pubblica dei backup),
- * mai i file delle associazioni né le chiavi. Qui la prova di collegamento e lo stato per la pagina.
+ * «Gestisci SaaS», in aggiunta allo spazio dei backup. Porta i database e, dal 10/12/2026, i CSV dei conteggi d'uso,
+ * cifrati con la chiave pubblica dei backup; mai i file delle associazioni né le chiavi. Qui la prova di collegamento e lo
+ * stato per la pagina.
  */
 interface ExternalCopy
 {
