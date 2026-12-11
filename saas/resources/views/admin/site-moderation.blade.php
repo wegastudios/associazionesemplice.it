@@ -28,7 +28,7 @@
                                 @csrf
                                 <label for="handled-{{ $r['id'] }}">Come l'hai gestita</label>
                                 <input id="handled-{{ $r['id'] }}" name="reason" maxlength="500" required>
-                                <button type="submit">Segna gestita</button>
+                                <button type="submit" class="primary">Segna gestita</button>
                             </form>
                         </td>
                     @endif
@@ -65,7 +65,7 @@
                                 @csrf
                                 <label for="reason-{{ $s['site_id'] }}">Motivo</label>
                                 <input id="reason-{{ $s['site_id'] }}" name="reason" maxlength="500" required>
-                                <button type="submit"@if (! $s['suspended']) class="primary"@endif>{{ $s['suspended'] ? 'Riattiva' : 'Sospendi' }}</button>
+                                <button type="submit" class="primary">{{ $s['suspended'] ? 'Riattiva' : 'Sospendi' }}</button>
                             </form>
                         </td>
                     @endif
