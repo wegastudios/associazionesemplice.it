@@ -221,7 +221,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
 
         <p v-if="error" class="mb-3 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid gap-6 xl:grid-cols-2">
             <div class="space-y-4">
                 <p class="text-sm text-muted">Modifica i testi: l’anteprima si aggiorna. Un testo che hai scritto tu resta com’è anche quando il sito viene rigenerato.</p>
                 <section v-if="pageSlots.length" class="card space-y-3 p-4">

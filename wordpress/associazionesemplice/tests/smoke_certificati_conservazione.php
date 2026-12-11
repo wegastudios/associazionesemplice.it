@@ -38,8 +38,8 @@ Settings::update( array( 'cert_keep_months' => 12 ) );
 asem_ok( 12 === CertificateRetention::months(), 'conservazione: di partenza 12 mesi dopo la scadenza' );
 
 $cc_a     = $cc_mk( 'Anna' ); // rinnovato: il vecchio è sostituito
-$cc_a_old = $cc_cert( $cc_a, '2026-03-01', '2027-03-01' );
-$cc_a_new = $cc_cert( $cc_a, '2027-02-01', '2028-02-01' );
+$cc_a_old = $cc_cert( $cc_a, '2025-06-01', '2026-06-01' );
+$cc_a_new = $cc_cert( $cc_a, '2026-05-01', '2028-02-01' );
 $cc_b     = $cc_mk( 'Bea' ); // scaduto da più di 12 mesi, non iscritta a nulla
 $cc_b_c   = $cc_cert( $cc_b, '2025-01-01', '2026-01-01' );
 $cc_c     = $cc_mk( 'Ciro' ); // scaduto da più di 12 mesi ma iscritto a un corso che chiede il certificato
@@ -52,7 +52,7 @@ $cc_e_c   = $cc_cert( $cc_e, '2025-07-01', '2026-07-01' );
 
 $cc_now  = CertificateRetention::candidates( $cc_today );
 $cc_soon = CertificateRetention::candidates( $cc_today, CertificateRetention::NOTICE_DAYS );
-asem_ok( isset( $cc_now[ $cc_a_old ] ) && CertificateRetention::REPLACED === $cc_now[ $cc_a_old ]['reason'] && '2027-03-03' === $cc_now[ $cc_a_old ]['due'] && ! isset( $cc_now[ $cc_a_new ] ), 'conservazione: il certificato sostituito si cancella 30 giorni dopo l\'inizio del nuovo, il nuovo resta' );
+asem_ok( isset( $cc_now[ $cc_a_old ] ) && CertificateRetention::REPLACED === $cc_now[ $cc_a_old ]['reason'] && '2027-05-01' === $cc_now[ $cc_a_old ]['due'] && ! isset( $cc_now[ $cc_a_new ] ) && ! isset( CertificateRetention::candidates( '2026-06-15' )[ $cc_a_old ] ), 'conservazione: il certificato sostituito in un anno non chiuso aspetta 12 mesi, non i 30 giorni impostati l\'inizio del nuovo, il nuovo resta' );
 asem_ok( isset( $cc_now[ $cc_b_c ] ) && CertificateRetention::EXPIRED === $cc_now[ $cc_b_c ]['reason'] && '2027-01-01' === $cc_now[ $cc_b_c ]['due'], 'conservazione: lo scaduto senza seguito si cancella 12 mesi dopo la scadenza' );
 asem_ok( ! isset( $cc_soon[ $cc_c_c ] ), 'conservazione: chi è iscritto a un\'attività che chiede il certificato lo tiene, anche scaduto' );
 asem_ok( ! isset( $cc_now[ $cc_e_c ] ) && isset( $cc_soon[ $cc_e_c ] ) && '2027-07-01' === $cc_soon[ $cc_e_c ]['due'], 'conservazione: 30 giorni prima compare nell\'avviso' );
@@ -68,5 +68,5 @@ asem_ok( isset( CertificateRetention::candidates( '2028-06-16' )[ $cc_b_c ] ), '
 $cc_n = CertificateRetention::purge( $cc_today );
 asem_ok( $cc_n >= 1 && ! $cc_exists( $cc_a_old ) && ! is_file( $cc_files[ $cc_a_old ] ) && $cc_exists( $cc_a_new ) && $cc_exists( $cc_b_c ) && $cc_exists( $cc_c_c ) && $cc_exists( $cc_e_c ), 'conservazione: il lavoro giornaliero cancella riga e file solo di quelli arrivati al loro giorno' );
 $cc_log = wp_json_encode( \AssociazioneSemplice\Audit::recent( 20, 'medical.' ) );
-asem_ok( false !== strpos( $cc_log, 'medical.purged' ) && false !== strpos( $cc_log, 'replaced' ) && false === strpos( $cc_log, '2027-03-01' ), 'conservazione: nel registro solo numero e motivo, nessuna data del certificato' );
+asem_ok( false !== strpos( $cc_log, 'medical.purged' ) && false !== strpos( $cc_log, 'replaced' ) && false === strpos( $cc_log, '2026-06-01' ), 'conservazione: nel registro solo numero e motivo, nessuna data del certificato' );
 asem_ok( array( 'all' => array( \AssociazioneSemplice\EmployeeRules::HEALTH ) ) === \AssociazioneSemplice\EmployeeRules::action_need( 'asem_cert_keep' ), 'conservazione: «Tienilo» è dell\'area Certificati medici' );

@@ -148,7 +148,7 @@ if ( SignatureImage::gd_available() ) {
 	$ap_x = $ap_mk( 'Ugo', 'Firmaanonima' );
 	Signatures::save_png( $ap_x, $ap_png );
 	$ap_path = Attachments::dir() . '/' . AttachmentRules::stored_name( (string) Signatures::get( $ap_x )['file_stored'] );
-	Privacy::anonymize( $ap_x );
+	Privacy::anonymize( asem_ready_to_delete( $ap_x ) );
 	asem_ok( ! Signatures::has( $ap_x ) && ! is_file( $ap_path ), 'firme: l\'anonimizzazione cancella la firma' );
 	asem_ok( '' !== (string) asem_throws( function () { Signatures::process( str_repeat( "\xFF", 10 ) ); } ) && '' !== (string) asem_throws( function () use ( $ap_a ) { Signatures::save_png( $ap_a, 'non un png' ); } ), 'firme: un file che non è un\'immagine non si salva' );
 } else {

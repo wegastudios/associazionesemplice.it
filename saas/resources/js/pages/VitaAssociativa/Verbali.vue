@@ -36,7 +36,7 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
             <p class="text-sm text-muted">I verbali delle assemblee dei soci e del consiglio direttivo, numerati per tipo e anno (1/2026, 2/2026…). Il numero si assegna una volta sola e non cambia. Un verbale di un anno fiscale chiuso non si modifica più.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div>
                 <label for="min-kind" class="mb-1 block text-sm font-semibold">Riunione</label>
                 <select id="min-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>

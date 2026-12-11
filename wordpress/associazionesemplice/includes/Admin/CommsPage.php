@@ -93,7 +93,7 @@ final class CommsPage {
 		} else {
 			echo '<p class="description">Persone senza attività da oltre ' . (int) $s['privacy_retention_years'] . ' anni. «Anonimizza» toglie nome, contatti, codice fiscale, tessera e note; i movimenti contabili restano. Non si può annullare.</p><ul>';
 			foreach ( $cands as $c ) {
-				echo '<li>' . ( $c['bulk'] ? '<input type="checkbox" class="asem-anon-item" name="ids[]" value="' . (int) $c['id'] . '" form="asem-anon-bulk" aria-label="' . esc_attr( $c['name'] ) . '"> ' : '' ) . '<a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $c['id'] ) ) ) . '">' . esc_html( $c['name'] ) . '</a> <span class="description">ultima attività ' . esc_html( Ui::date( $c['last_seen'] ) ) . '</span> ';
+				echo '<li>' . ( $c['bulk'] ? '<input type="checkbox" class="asem-anon-item" name="ids[]" value="' . (int) $c['id'] . '" form="asem-anon-bulk" aria-label="' . esc_attr( $c['name'] ) . '"> ' : '' ) . '<a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $c['id'] ) ) ) . '">' . esc_html( $c['name'] ) . '</a> <span class="description">ultima attività ' . esc_html( Ui::date( $c['last_seen'] ) ) . ( '' !== $c['why'] ? ' · ' . esc_html( Texts::t( 'solo dalla scheda: {why}', array( 'why' => Texts::t( $c['why'] ) ) ) ) : '' ) . '</span> ';
 				Ui::form_open( 'asem_privacy_anonymize', Ui::url( 'asem-comms' ), false, 'asem-inline' );
 				echo wp_kses( Ui::hidden( 'id', $c['id'] ) . '<button class="button button-small" data-confirm="Anonimizzare ' . esc_attr( $c['name'] ) . '? I suoi dati personali vengono tolti e non si possono recuperare.">Anonimizza</button>', Html::allowed() );
 				Ui::form_close();
@@ -130,7 +130,7 @@ final class CommsPage {
 			echo '<li>' . esc_html( $c['name'] . ' · ' . Texts::t( 'ultima attività {date}', array( 'date' => mysql2date( 'd/m/Y', $c['last_seen'] ) ) ) ) . '</li>';
 		}
 		echo '</ul><p>' . esc_html( Texts::t( 'Si tolgono nome, contatti, codice fiscale, tessera e note. I movimenti contabili e le ricevute restano.' ) ) . '</p>'
-			. '<p>' . esc_html( Texts::t( 'Libro soci: negli anni fiscali chiusi il nome resta. Negli anni non ancora chiusi la riga diventa «(dati anonimizzati)»: se il nome deve restare anche lì, chiudi prima quegli anni.' ) ) . '</p>';
+			. '<p>' . esc_html( Texts::t( 'Libro soci: queste persone sono state socie solo in anni fiscali già chiusi, e in quei libri il nome resta.' ) ) . '</p>';
 		Ui::form_open( 'asem_privacy_anonymize_many', $back );
 		echo '<input type="hidden" name="ids" value="' . esc_attr( implode( ',', array_column( $list, 'id' ) ) ) . '">';
 		CleanConfirm::fields( Texts::n( $n, 'Anonimizza 1 persona', 'Anonimizza {n} persone' ), $back );

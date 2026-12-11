@@ -40,7 +40,7 @@ const remove = () => {
             </details>
         </section>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <p v-if="locked" class="text-sm text-muted sm:col-span-2 lg:col-span-4">Ci sono già dei voti: risposte, tipo di scelta, segretezza e chi vota non si cambiano più.</p>
             <div>
                 <label for="v-open" class="mb-1 block text-sm font-semibold">Si apre</label>
