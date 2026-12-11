@@ -146,8 +146,8 @@ Il portale lo legge dal catalogo come il resto e **applica** le regole, non le r
 |---|---|---|
 | `terms.vat.mode` | `standard` o `exempt` | `standard`: i prezzi sono IVA esclusa e si aggiunge `vat_percent` di ogni prezzo. `exempt` (regime forfettario): nessuna IVA, il totale è l'importo di `prices[]` e al pagamento e in fattura compare `terms.vat.note`. |
 | `terms.vat.note` | testo, obbligatorio se `exempt` | La dicitura da mostrare. |
-| `terms.payments.own_gateway_percent` | intero 0–30 (partenza 0) | Commissione sui pagamenti online dei soci se l'associazione usa il proprio Stripe o PayPal. |
-| `terms.payments.collected_by_us_percent` | intero 0–30 (partenza 3) | Commissione se incassiamo noi e giriamo all'associazione (oltre al costo del circuito). |
+| `terms.payments.own_gateway_percent` | intero 0–30 (partenza 0; **resta 0**) | Commissione sui pagamenti online dei soci se l'associazione usa il proprio Stripe o PayPal. Decisione dell'11/12/2026: nessuna commissione nostra. |
+| `terms.payments.collected_by_us_percent` | intero 0–30 (**0**; il catalogo pubblicato ha 0) | Commissione se incassiamo noi e giriamo all'associazione. Non si usa: l'11/12/2026 Luca ha deciso «nessuna commissione nostra», e non incassiamo per conto delle associazioni. |
 | `terms.trial.exports` | bool (partenza `false`) | Con `false` durante la prova sono vietate le esportazioni (dati, contabilità, libro soci). |
 | `terms.trial.accountant_access` | bool (partenza `false`) | Con `false` durante la prova non si può collegare un commercialista. |
 | `terms.trial.end_discount_percent` | intero 0–100 (partenza 0) | Sconto proposto nelle email di fine prova a chi non ha ancora scelto un piano. Con 0 non si propone nulla. Lo imposta la titolare. |
