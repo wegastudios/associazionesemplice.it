@@ -98,7 +98,7 @@ const print = () => window.print();
             <div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
                 <label class="space-y-1 text-sm"><span class="block font-semibold">Anno</span>
                     <select :class="field" :value="year" @change="go({ anno: $event.target.value, mese: undefined, conto: undefined })"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select></label>
-                <div class="flex gap-1" role="tablist">
+                <div class="flex flex-wrap gap-1" role="tablist">
                     <button v-for="t in [['bilancio', 'Mod. A e B'], ['giornale', 'Libro giornale'], ['verifica', 'Bilancio di verifica'], ['mastrino', 'Mastrino'], ['scritture', 'Scritture e assestamento'], ['cespiti', 'Cespiti'], ['apertura', 'Apertura'], ['piano', 'Piano dei conti']]" :key="t[0]" type="button" role="tab"
                         :aria-selected="tab === t[0]" class="btn btn-sm" :class="tab === t[0] ? 'btn-primary' : 'btn-secondary'" @click="tab = t[0]">{{ t[1] }}</button>
                 </div>

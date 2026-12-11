@@ -232,6 +232,15 @@ final class FiscalYears {
 		return self::range_for( $year, self::start_month() );
 	}
 
+	/**
+	 * Primo giorno del primo anno fiscale del programma (il più vecchio creato, oppure quello in corso se non ce ne sono). Gli anni prima si
+	 * considerano chiusi per la regola dell'annualità (decisione del titolare del 10/12/2026): soci e certificati di allora non aspettano una chiusura.
+	 */
+	public static function first_start(): string {
+		$y = self::db()->get_var( 'SELECT MIN(year) FROM ' . Db::t( 'fiscal_years' ) );
+		return self::range( null === $y ? self::year_of( Db::today() ) : (int) $y )[0];
+	}
+
 	/** L'anno in cui cade una data. */
 	public static function year_of( string $date ): int {
 		return self::year_for( $date, self::start_month() );

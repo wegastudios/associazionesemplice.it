@@ -50,7 +50,7 @@ if ( '' !== $pe_png ) {
 $pe_spath = '' !== $pe_png ? Attachments::dir() . '/' . AttachmentRules::stored_name( (string) Signatures::get( $pe_a )['file_stored'] ) : '';
 $wpdb->insert( Db::t( Attestati::TABLE_ACTIVITIES ), array( 'activity_id' => 999001, 'enabled' => 1, 'signers' => 'staff', 'signer_person_id' => $pe_a, 'min_pct' => 75 ) );
 asem_ok( 1 === $pe_certs( $pe_a ) && is_file( $pe_path ), 'persona eliminata: prima ha il certificato con il file' );
-$pe_peo->delete( $pe_a );
+$pe_peo->delete( asem_ready_to_delete( $pe_a ) );
 asem_ok( 0 === $pe_certs( $pe_a ) && ! is_file( $pe_path ), 'persona eliminata: certificato e file cancellati davvero' );
 asem_ok( ! Signatures::has( $pe_a ) && ( '' === $pe_spath || ! is_file( $pe_spath ) ), 'persona eliminata: firma e file cancellati' );
 asem_ok( null === $wpdb->get_var( $wpdb->prepare( 'SELECT signer_person_id FROM ' . Db::t( Attestati::TABLE_ACTIVITIES ) . ' WHERE activity_id = %d', 999001 ) ), 'persona eliminata: non firma più gli attestati dell\'attività' );

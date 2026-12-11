@@ -33,7 +33,7 @@ suo cloud. **Spenta** (`SAAS_CLOUD_COPY`, funzione `cloud_copy`), senza pacchett
 - `/gestionale/copia-nel-cloud`, per titolare e amministratore; collegare e scollegare chiedono la password. Si vedono solo i
   servizi con l'app registrata.
 - Tre dichiarazioni obbligatorie (titolare 10/12/2026): account intestato all'associazione; dati nell'Unione europea, ne risponde
-  l'associazione; le copie non seguono le nostre cancellazioni. Nel registro azioni `cloud.declarations_accepted`, con data,
+  l'associazione; le copie non seguono le nostre cancellazioni e l'associazione garantisce i tempi di conservazione di legge. Nel registro azioni `cloud.declarations_accepted`, con data,
   utente e versione del testo: se il testo cambia si alza `CloudConnector::DECLARATIONS_VERSION`.
 - Permesso con `state` e PKCE, validi una volta e per 15 minuti, per la stessa sessione e la stessa associazione. Indirizzi di
   ritorno da registrare, con `APP_URL` davanti: `/gestionale/copia-nel-cloud/ritorno/google` e `…/ritorno/microsoft`.

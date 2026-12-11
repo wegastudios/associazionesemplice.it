@@ -98,10 +98,32 @@ Come funziona:
 - La scelta vale per gli **anni fiscali che finiscono dal giorno «Valido dal» in poi**. Con l'anno solare, «Valido dal» 1/6/2026 vale già per tutto il 2026; 1/1/2027 vale dal 2027.
 - Se il conto cambia da un anno all'altro, **il saldo passa da solo al conto nuovo il primo giorno dell'anno**.
 - **Gli anni chiusi non cambiano.**
-- Cambia solo il conto: il costo e il risultato dell'anno restano uguali.
+- Cambia solo il conto: il risultato dell'anno resta uguale.
 - La cambiano il titolare, l'amministratore e il commercialista; chi può solo vedere la contabilità la legge e basta.
 
 Il valore di partenza è ancora da far controllare ai nostri consulenti: decidi con il tuo commercialista quale conto usare.
+
+## Il costo e la parte liberata dei fondi
+> Riguarda solo chi usa la partita doppia (Contabilità avanzata).
+
+Sempre nell'area **Fondi** ci sono altre due scelte, che dicono in quale voce del rendiconto gestionale (Mod. B) vanno le somme dei fondi.
+
+**Costo della parte messa da parte**
+- **A.6 Accantonamenti per rischi ed oneri**: quella di partenza.
+- **In meno dai proventi da cui viene la somma**: per esempio, per la parte di una quota di corso si riduce il provento del corso. Le somme messe da parte a mano non vengono da un incasso: restano in A.6.
+
+**Parte liberata** (per esempio quando un socio disdice e la sua parte torna disponibile)
+- **In meno dalla voce usata per metterla da parte**: quella di partenza.
+- **A.10 Altri ricavi, rendite e proventi**.
+
+Come funziona:
+- Se non tocchi niente le scritture restano quelle di prima.
+- Come per il conto, la scelta vale per gli **anni fiscali che finiscono dal giorno «Valido dal» in poi**, e **gli anni chiusi non cambiano**.
+- Cambia solo la voce del rendiconto: il saldo dei fondi e il risultato dell'anno restano uguali.
+- I rimborsi pagati oltre la somma messa da parte sono un costo vero e restano in A.6.
+- Le cambiano il titolare, l'amministratore e il commercialista.
+
+Anche questi valori di partenza sono da far controllare ai nostri consulenti: decidi con il tuo commercialista.
 
 ## Un esempio: il promemoria dell'IVA
 Nell'area IVA trovi due regole sui [Registri IVA](guida:gestionale-registri-iva): il promemoria in Bacheca dei periodi da chiudere (Sì o No) e i giorni di anticipo con cui compare. Cambiale se il tuo commercialista preferisce un altro anticipo.
