@@ -198,8 +198,37 @@ final class Privacy {
 		return $n;
 	}
 
-	/** Motivo per cui una persona non si può anonimizzare ora, oppure '' se si può. */
-	public static function blocker( int $person_id ): string {
+	/** Condizione SQL «la persona ha una tessera che tocca un anno fiscale non chiuso» ($col: colonna con l'id della persona, scritta nel codice). */
+	private static function open_member_sql( string $col ): string {
+		// gli anni prima del primo anno fiscale del programma contano come chiusi (decisione del titolare del 10/12/2026); una sola lettura degli anni
+		$db    = Db::db();
+		$rows  = FiscalYears::all();
+		$first = $rows ? FiscalYears::range( (int) min( array_column( $rows, 'year' ) ) )[0] : FiscalYears::range( FiscalYears::year_of( Db::today() ) )[0];
+		$in    = function ( string $c ) use ( $rows, $db ): string {
+			$parts = array();
+			foreach ( $rows as $r ) {
+				if ( 'closed' === $r['status'] ) {
+					$span    = FiscalYears::range( (int) $r['year'] );
+					$parts[] = $db->prepare( $c . ' BETWEEN %s AND %s', $span[0], $span[1] ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di colonna scritto nel codice
+				}
+			}
+			return $parts ? '(' . implode( ' OR ', $parts ) . ')' : '0 = 1';
+		};
+		return 'EXISTS (SELECT 1 FROM ' . Db::t( 'memberships' ) . ' om WHERE om.person_id = ' . $col . ' AND om.deleted_at IS NULL AND ' . $db->prepare( 'om.valid_to >= %s', $first ) . ' AND NOT (' . $in( 'om.valid_from' ) . ' AND ' . $in( 'om.valid_to' ) . '))';
+	}
+
+	/** È socio (ha una tessera) in un anno fiscale non ancora chiuso? Allora non è ancora un ex socio e non si anonimizza. */
+	public static function member_in_open_year( int $person_id ): bool {
+		$db = Db::db();
+		return (bool) $db->get_var( 'SELECT ' . self::open_member_sql( (string) $person_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id intero, condizioni sulle date già preparate
+	}
+
+	/**
+	 * Motivo per cui una persona non si può anonimizzare ora, oppure '' se si può.
+	 *
+	 * @param bool $open_year false = senza il controllo «socio in un anno non chiuso» (per disattivarla con «Elimina persona»)
+	 */
+	public static function blocker( int $person_id, bool $open_year = true ): string {
 		$db = Db::db();
 		$p  = self::row( $person_id );
 		if ( ! $p ) {
@@ -239,6 +268,9 @@ final class Privacy {
 		if ( Plugin::activities()->has_future_for_others( $person_id ) ) {
 			return 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.';
 		}
+		if ( $open_year && self::member_in_open_year( $person_id ) ) { // decisione del titolare del 10/12/2026: resta nei dati dell'anno in cui è socio finché l'anno non si chiude
+			return 'È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell\'anno. Intanto «Elimina persona» lo disattiva e gli toglie l\'accesso.';
+		}
 		return '';
 	}
 
@@ -246,10 +278,11 @@ final class Privacy {
 	 * Toglie i dati personali: nome, contatti, codice fiscale, tessera, note; scollega (e, se è solo un socio, elimina) l'utente del sito.
 	 * I movimenti restano (obbligo di conservazione): il nome nelle descrizioni viene sostituito.
 	 *
+	 * @param bool $open_checked il chiamante ha già controllato che non sia socio in un anno non chiuso (una lettura in meno a persona)
 	 * @throws \InvalidArgumentException
 	 */
-	public static function anonymize( int $person_id ): void {
-		$why = self::blocker( $person_id );
+	public static function anonymize( int $person_id, bool $open_checked = false ): void {
+		$why = self::blocker( $person_id, ! $open_checked );
 		if ( '' !== $why ) {
 			throw new \InvalidArgumentException( $why ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
@@ -322,6 +355,19 @@ final class Privacy {
 		}
 	}
 
+	/**
+	 * Si può scegliere nell'anonimizzazione in blocco? No se è stato socio in un anno fiscale non ancora chiuso (non è ancora un ex socio) o se è
+	 * un fondatore non uscito (si rinnova da solo): per loro resta l'anonimizzazione dalla scheda, una per una.
+	 *
+	 * @return array{bulk:bool,why:string}
+	 */
+	public static function bulk_rule( bool $member_in_open_year, bool $auto_renewed ): array {
+		if ( $member_in_open_year ) {
+			return array( 'bulk' => false, 'why' => 'socio in un anno fiscale non ancora chiuso' );
+		}
+		return $auto_renewed ? array( 'bulk' => false, 'why' => 'socio fondatore, si rinnova da solo' ) : array( 'bulk' => true, 'why' => '' );
+	}
+
 	/** Delle persone scelte, quelle che si possono anonimizzare in blocco: solo chi è tra gli ex soci proposti. @param int[] $ids @return array[] come retention_candidates() */
 	public static function bulk_candidates( array $ids ): array {
 		$want = array_flip( array_map( 'intval', $ids ) );
@@ -365,14 +411,16 @@ final class Privacy {
 	/**
 	 * Persone inattive da più di N anni (ultimo movimento, iscrizione, prenotazione o registrazione) che si possono anonimizzare.
 	 *
-	 * @return array[] id, name, type, last_seen, bulk (si può scegliere nell'anonimizzazione in blocco)
+	 * @return array[] id, name, type, last_seen, bulk (si può scegliere nell'anonimizzazione in blocco), why (perché no)
 	 */
 	public static function retention_candidates( ?int $years = null, int $limit = 100 ): array {
 		$years = $years ?? max( 1, (int) Settings::get( 'privacy_retention_years' ) );
 		$limit_date = gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -' . $years . ' years' ) );
 		$db  = Db::db();
 		$p   = Db::t( 'people' );
-		$sql = "SELECT p.id, p.first_name, p.last_name, p.type, p.left_on, GREATEST(COALESCE(p.joined_on, DATE(p.created_at)), DATE(p.created_at), "
+		// socio in un anno fiscale non ancora chiuso: non è ancora un ex socio (decisione del titolare del 10/12/2026), resta nei dati di quell'anno
+		$open = self::open_member_sql( 'p.id' ) . ' AS open_member, ';
+		$sql  = "SELECT p.id, p.first_name, p.last_name, p.type, p.left_on, " . $open . "GREATEST(COALESCE(p.joined_on, DATE(p.created_at)), DATE(p.created_at), "
 			. 'COALESCE((SELECT MAX(m.valid_to) FROM ' . Db::t( 'memberships' ) . " m WHERE m.person_id = p.id AND m.deleted_at IS NULL), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(s.session_date) FROM ' . Db::t( 'bookings' ) . ' b JOIN ' . Db::t( 'sessions' ) . " s ON s.id = b.session_id WHERE b.person_id = p.id), '1970-01-01'), "
 			. 'COALESCE((SELECT MAX(t.tx_date) FROM ' . Db::t( 'transactions' ) . " t WHERE t.person_id = p.id OR t.payer_person_id = p.id), '1970-01-01'), "
@@ -388,7 +436,7 @@ final class Privacy {
 			if ( MemberType::SUPPORTER === $r['type'] && $r['last_seen'] >= gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -' . PrivacyNotice::ACCOUNTING_YEARS . ' years' ) ) ) {
 				continue; // chi ha donato resta finché dura l'obbligo di conservare la ricevuta, non solo per gli anni di inattività dei soci
 			}
-			$out[] = array( 'id' => (int) $r['id'], 'name' => trim( $r['first_name'] . ' ' . $r['last_name'] ), 'type' => $r['type'], 'last_seen' => $r['last_seen'], 'bulk' => ! empty( $r['left_on'] ) || ! MemberType::is_auto_renewed( (string) $r['type'] ) ); // chi si rinnova da solo e non è uscito è ancora socio: solo uno per uno
+			$out[] = array( 'id' => (int) $r['id'], 'name' => trim( $r['first_name'] . ' ' . $r['last_name'] ), 'type' => $r['type'], 'last_seen' => $r['last_seen'] ) + self::bulk_rule( ! empty( $r['open_member'] ), MemberType::is_auto_renewed( (string) $r['type'] ) && empty( $r['left_on'] ) );
 			if ( count( $out ) >= $limit ) {
 				break;
 			}
