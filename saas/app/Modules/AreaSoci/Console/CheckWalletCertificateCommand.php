@@ -6,6 +6,7 @@ namespace App\Modules\AreaSoci\Console;
 
 use App\Modules\AreaSoci\Wallet\AppleCertificateNotice;
 use App\Modules\AreaSoci\Wallet\PlatformAppleCertificate;
+use App\Modules\AreaSoci\Wallet\StaffRecipients;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\QueuedMail;
 use Illuminate\Console\Command;
@@ -90,7 +91,7 @@ final class CheckWalletCertificateCommand extends Command
 
     private function notify(Config $config, DatabaseManager $db, AppleCertificateNotice $notice): bool
     {
-        $recipients = self::recipients($config, $db);
+        $recipients = StaffRecipients::emails($config, $db);
         if ($recipients === []) {
             Log::error('Certificato di Apple Wallet: nessun indirizzo a cui mandare l\'avviso');
             $this->warn('Nessun indirizzo dello staff a cui mandare l\'avviso.');
@@ -108,35 +109,5 @@ final class CheckWalletCertificateCommand extends Command
         $this->line('Avviso in coda per '.count($recipients).' indirizzi.');
 
         return true;
-    }
-
-    /**
-     * Super amministratori (file d'ambiente e staff attivo), come gli altri avvisi di esercizio.
-     *
-     * @return list<string>
-     */
-    private static function recipients(Config $config, DatabaseManager $db): array
-    {
-        $configured = $config->get('saas.staff_issuer.super_admins', '');
-        $emails = explode(',', is_string($configured) ? $configured : '');
-        try {
-            foreach ($db->connection('pgsql')->table('core.staff_super_admins as a')->join('core.staff_people as p', 'p.id', '=', 'a.person_id')->where('p.active', true)->pluck('p.email') as $email) {
-                if (is_string($email)) {
-                    $emails[] = $email;
-                }
-            }
-        } catch (Throwable) {
-            // database non raggiungibile: restano gli indirizzi della configurazione
-        }
-
-        $clean = [];
-        foreach ($emails as $email) {
-            $email = mb_strtolower(trim($email));
-            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false && ! in_array($email, $clean, true)) {
-                $clean[] = $email;
-            }
-        }
-
-        return $clean;
     }
 }

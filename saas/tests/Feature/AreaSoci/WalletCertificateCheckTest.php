@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Console\CheckWalletCertificateCommand;
+use App\Modules\AreaSoci\Console\WalletRemindersCommand;
 use App\Modules\AreaSoci\Contracts\WalletCertificateHealth;
 use App\Modules\AreaSoci\Wallet\AppleCertificateNotice;
+use App\Modules\AreaSoci\Wallet\WalletReminderNotice;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -20,6 +23,8 @@ beforeEach(function (): void {
     }
     config(['saas.staff_issuer.super_admins' => 'admin@example.test']);
     Cache::forget(CheckWalletCertificateCommand::STATE_KEY);
+    Cache::forget(WalletRemindersCommand::STATE_PREFIX.'rinnovo');
+    Cache::forget(WalletRemindersCommand::STATE_PREFIX.'prova');
     Notification::fake();
     $this->wcFiles = [];
 });
@@ -145,4 +150,50 @@ it('saas:health avvisa se il certificato scade entro 30 giorni o non si legge, e
     expect(fn () => WalletCertificateHealth::check())->toThrow(RuntimeException::class, 'scade tra 20 giorni');
     config(['wallet.apple.p12_password' => 'sbagliata']);
     expect(fn () => WalletCertificateHealth::check())->toThrow(RuntimeException::class, '.p12');
+});
+
+it('promemoria: il rinnovo di Apple Developer a 60/30/14/7 giorni, poi ogni giorno da scaduto; senza data non parte', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 08:00:00', 'UTC')); // fuori dalla prima settimana del trimestre: la prova non c'entra
+    $on = static fn (int $days): string => CarbonImmutable::now('UTC')->addDays($days)->format('Y-m-d');
+    config(['wallet.reminders.developer_renews_on' => null, 'wallet.reminders.renewer' => 'Luca']);
+    $this->artisan('saas:wallet:reminders')->expectsOutputToContain('saltato')->assertSuccessful();
+    Notification::assertNothingSent();
+
+    config(['wallet.reminders.developer_renews_on' => $on(120)]);
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    Notification::assertNothingSent();
+
+    config(['wallet.reminders.developer_renews_on' => $on(50)]);
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    $this->artisan('saas:wallet:reminders')->assertSuccessful(); // stessa tappa: una sola email
+    Notification::assertSentOnDemandTimes(WalletReminderNotice::class, 1);
+    Notification::assertSentOnDemand(WalletReminderNotice::class, function (WalletReminderNotice $n, array $channels, object $notifiable): bool {
+        $text = implode(' ', $n->toMail($notifiable)->introLines);
+
+        return $n->kind === WalletReminderNotice::RENEWAL && $n->days === 50 && str_contains($text, 'Chi rinnova: Luca.');
+    });
+
+    config(['wallet.reminders.developer_renews_on' => $on(10)]);
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    Notification::assertSentOnDemandTimes(WalletReminderNotice::class, 2);
+
+    config(['wallet.reminders.developer_renews_on' => $on(-2)]);
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    Notification::assertSentOnDemand(WalletReminderNotice::class, fn (WalletReminderNotice $n): bool => $n->kind === WalletReminderNotice::OVERDUE);
+});
+
+it('promemoria: la prova trimestrale parte la prima settimana del trimestre, una volta', function (): void {
+    config(['wallet.reminders.developer_renews_on' => null]);
+    $this->travelTo(CarbonImmutable::parse('2027-01-05 08:00:00', 'UTC'));
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    Notification::assertSentOnDemandTimes(WalletReminderNotice::class, 1);
+    Notification::assertSentOnDemand(WalletReminderNotice::class, fn (WalletReminderNotice $n): bool => $n->kind === WalletReminderNotice::TEST);
+});
+
+it('promemoria: fuori dalla prima settimana del trimestre la prova non parte', function (): void {
+    config(['wallet.reminders.developer_renews_on' => null]);
+    $this->travelTo(CarbonImmutable::parse('2027-02-10 08:00:00', 'UTC'));
+    $this->artisan('saas:wallet:reminders')->assertSuccessful();
+    Notification::assertNothingSent();
 });
