@@ -25,6 +25,7 @@ beforeEach(function (): void {
     Cache::forget(CheckWalletCertificateCommand::STATE_KEY);
     Cache::forget(WalletRemindersCommand::STATE_PREFIX.'rinnovo');
     Cache::forget(WalletRemindersCommand::STATE_PREFIX.'prova');
+    $this->travelBack();
     Notification::fake();
     $this->wcFiles = [];
 });

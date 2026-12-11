@@ -275,6 +275,7 @@ it('il certificato della piattaforma si legge anche da certificato e chiave in P
 });
 
 it('la scadenza del certificato della piattaforma si legge dal certificato: giorni che mancano e data', function (): void {
+    $this->travelBack();
     wltPlatformApple(days: 40);
     $cert = new PlatformAppleCertificate(app('config'));
     expect($cert->daysLeft())->toBeGreaterThanOrEqual(39)->toBeLessThanOrEqual(40)
