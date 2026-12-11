@@ -51,6 +51,8 @@ final class DemoSchedule
         'saas:provisional:snapshots' => 'situazione di fine mese del rendiconto provvisorio: inutile su dati che si azzerano ogni notte',
         'saas:payments:requeue-webhooks' => 'pagamenti online: nessun Stripe',
         'saas:sumup:check-pending' => 'pagamenti online: nessun SumUp nella demo',
+        'saas:wallet:check' => 'Apple Wallet: nessun certificato nella demo, e l\'email allo staff parte solo in produzione',
+        'saas:wallet:reminders' => 'Apple Wallet: promemoria dello staff, solo in produzione',
         'saas:audit:prune' => 'potatura del registro',
         'saas:newsletter:sync' => 'newsletter: nessun fornitore esterno nella demo',
         'saas:einvoice:digest' => 'fattura elettronica: nella demo i dati si azzerano ogni notte, niente da conservare',

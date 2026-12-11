@@ -36,14 +36,14 @@ const choose = () => pick.post('/gestionale/comunicazioni/newsletter/lista');
             <p v-if="conf.errors.newsletter" role="alert" class="text-sm text-danger">{{ conf.errors.newsletter }}</p>
             <div>
                 <label for="prov" class="mb-1 block text-sm font-semibold">Fornitore</label>
-                <select id="prov" v-model="conf.provider" class="input w-full sm:w-1/2">
+                <select id="prov" v-model="conf.provider" class="field sm:w-1/2">
                     <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.label }}</option>
                 </select>
                 <p v-if="settings.provider && conf.provider !== settings.provider" class="mt-1 text-sm text-warn-ink">Cambiando fornitore ripartirai da una lista vuota: le persone entreranno nella nuova lista.</p>
             </div>
             <div v-for="(label, key) in fields" :key="key">
                 <label :for="key" class="mb-1 block text-sm font-semibold">{{ label }}</label>
-                <input :id="key" v-model="conf.keys[key]" type="password" autocomplete="off" class="input w-full" :placeholder="settings.keys[key] ? 'Già inserita: lascia vuoto per tenerla' : ''" />
+                <input :id="key" v-model="conf.keys[key]" type="password" autocomplete="off" class="field" :placeholder="settings.keys[key] ? 'Già inserita: lascia vuoto per tenerla' : ''" />
             </div>
             <p class="text-sm text-muted">Le chiavi si salvano cifrate e non tornano mai sullo schermo.</p>
             <div class="flex flex-wrap gap-3">
@@ -60,7 +60,7 @@ const choose = () => pick.post('/gestionale/comunicazioni/newsletter/lista');
             <p v-if="pick.errors.newsletter" role="alert" class="text-sm text-danger">{{ pick.errors.newsletter }}</p>
             <div v-if="lists.length">
                 <label for="list" class="mb-1 block text-sm font-semibold">Scegli la lista a cui iscrivere</label>
-                <select id="list" v-model="pick.list" class="input w-full sm:w-1/2">
+                <select id="list" v-model="pick.list" class="field sm:w-1/2">
                     <option value="">Scegli…</option>
                     <option v-for="l in lists" :key="l.id" :value="l.id">{{ l.name }}</option>
                 </select>
