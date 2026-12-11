@@ -39,7 +39,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             <p class="text-sm text-muted">Il tesseramento dei soci presso il CONI/RAS e gli enti di promozione: numero, tipo, stagione, scadenza e costo. Si tessera solo chi è socio attivo.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="add">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="add">
             <div class="sm:col-span-2">
                 <label for="card-person" class="mb-1 block text-sm font-semibold">Socio</label>
                 <PersonPicker id="card-person" v-model="form.person_id" />
