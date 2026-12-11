@@ -6,10 +6,12 @@
 #  - statistiche AWStats: ~/tmp/awstats[/ssl]/awstats<MMAAAA>.<dominio>.txt, cancellate quando il primo giorno del mese ha
 #    più di 90 giorni;
 #  - ~/logs/php.error.log e BASE/shared/storage/logs/cron.log, che crescono senza fine: ogni giorno il file si sposta in
-#    <file>-<DA>-<A>.gz (DA = giorno della riga più vecchia possibile) e quelli con DA oltre 90 giorni si cancellano.
+#    <file>-<DA>-<A>.gz (DA = giorno della riga più vecchia possibile) e quelli con DA oltre 90 giorni si cancellano;
+#  - ~/logs/supporto-queue.log (sì del titolare del 10/12/2026): stesse regole, ma copia e svuota invece di spostare,
+#    perché chi lo scrive lo tiene aperto (spostandolo continuerebbe a scrivere nel file ruotato).
 # Tocca SOLO file normali (mai link) di quelle tre cartelle, con quei nomi. «list» non cambia niente. «apply» lavora solo se
 # c'è il file BASE/shared/.pulizia-log-accesa (lo crea l'azione pulizia-log-esegui, dopo la prova). Nell'uscita solo nomi
-# di file e numeri, mai il contenuto. I log di altri programmi (supporto, demo, portale) non si toccano.
+# di file e numeri, mai il contenuto. Gli altri log di demo e portale non si toccano.
 set -euo pipefail
 MODE="${1:?list|apply}"
 BASE="${BASE:-$HOME/saas}"
@@ -68,8 +70,8 @@ for d in "$STATS" "$STATS/ssl"; do
 done
 
 # 3) log senza rotazione: si spostano una volta al giorno, poi valgono le stesse regole
-rotate() { # file cartella
-  local f="$1" dir="$2" n last from p mod
+rotate() { # file cartella [copia]
+  local f="$1" dir="$2" how="${3:-sposta}" n last from p mod
   n="$(basename "$f")"
   # L'ultima rotazione si legge prima di cancellare quelle vecchie: da lì parte la riga più vecchia del file attuale.
   last="$(ls -1 "$dir/$n"-*.gz 2>/dev/null | sed -nE 's#.*-([0-9]{8})\.gz$#\1#p' | sort | tail -1 || true)"
@@ -92,13 +94,20 @@ rotate() { # file cartella
   echo "ruota $n ($(stat -c %s "$f") byte) in $n-$from-${TODAY//-/}.gz"
   rotated=$((rotated + 1))
   if [ "$MODE" = apply ]; then
-    mv -- "$f" "$dir/$n-$from-${TODAY//-/}"
-    ( umask 077; : > "$f" )
+    if [ "$how" = copia ]; then
+      # Copia e svuota sul posto: il file resta lo stesso per chi lo ha aperto.
+      ( umask 077; cp -- "$f" "$dir/$n-$from-${TODAY//-/}" )
+      : > "$f"
+    else
+      mv -- "$f" "$dir/$n-$from-${TODAY//-/}"
+      ( umask 077; : > "$f" )
+    fi
     gzip -9 "$dir/$n-$from-${TODAY//-/}"
   fi
   return 0
 }
 [ -d "$LOGS" ] && rotate "$LOGS/php.error.log" "$LOGS"
+[ -d "$LOGS" ] && rotate "$LOGS/supporto-queue.log" "$LOGS" copia
 [ -d "$APPLOGS" ] && rotate "$APPLOGS/cron.log" "$APPLOGS"
 
 echo "RIEPILOGO ($MODE, limite $DAYS giorni, dal $CUTOFF): cancellati $removed file ($bytes byte); ruotati $rotated; tenuti $kept"

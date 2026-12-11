@@ -86,7 +86,7 @@
 .asemf-inline { display: inline-flex; gap: .4rem; align-items: center; margin: 0; flex-wrap: wrap; }
 .asemf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
 .asemf-fields label { display: grid; gap: .25rem; font-weight: 600; }
-.asemf input[type="text"], .asemf input[type="email"], .asemf input[type="password"], .asemf select {
+.asemf input[type="text"], .asemf input[type="email"], .asemf input[type="password"], .asemf input[type="tel"], .asemf input[type="number"], .asemf input[type="date"], .asemf input[type="search"], .asemf select, .asemf textarea {
 	width: 100%; font: inherit; color: inherit; padding: .45em .6em; border: 1px solid var(--asemf-line); border-radius: 6px; background: transparent;
 }
 .asemf-inline select { width: auto; }
@@ -253,10 +253,10 @@
 /* Pulsanti e campi */
 :where(body) .asemf .asemf-btn { min-height: 44px; padding: 0 1.1em; border-radius: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 :where(body) .asemf .asemf-btn.asemf-btn-ghost { color: var(--asemf-accent); }
-:where(body) .asemf input[type="text"], :where(body) .asemf input[type="email"], :where(body) .asemf input[type="password"], :where(body) .asemf select {
+:where(body) .asemf input[type="text"], :where(body) .asemf input[type="email"], :where(body) .asemf input[type="password"], :where(body) .asemf input[type="tel"], :where(body) .asemf input[type="number"], :where(body) .asemf input[type="date"], :where(body) .asemf input[type="search"], :where(body) .asemf select, :where(body) .asemf textarea {
 	min-height: 48px; padding: .5em .8em; border: 1px solid #8A8EA8; border-radius: 12px; background: #fff; color: var(--asemf-ink); font-size: 16px;
 }
-:where(body) .asemf input:focus, :where(body) .asemf select:focus { border-color: var(--asemf-accent); }
+:where(body) .asemf input:focus, :where(body) .asemf select:focus, :where(body) .asemf textarea:focus { border-color: var(--asemf-accent); }
 :where(body) .asemf-section a:not(.asemf-btn) { color: var(--asemf-accent); }
 
 /* Stati: fondo chiaro, testo scuro, sempre con la parola */
@@ -468,3 +468,8 @@
 .asemf-group legend { padding: 0 .4rem; font-weight: 600; }
 .asemf-for-me .asemf-inline { margin: .5rem .5rem 0 0; }
 .asemf-for-me .asemf-inline + .asemf-inline .asemf-btn { background: transparent; color: inherit; border: 1px solid currentColor; }
+
+/* Campi per caricare file (firma, ricevute dei rimborsi): il pulsante «Scegli file» con il colore d'accento, non quello grigio del browser */
+.asemf input[type=file] { max-width: 100%; font: inherit; }
+.asemf input[type=file]::file-selector-button { margin-right: .6em; padding: .45em 1em; border-radius: 6px; border: 1px solid var(--asemf-accent); background: transparent; color: var(--asemf-accent); font: inherit; cursor: pointer; }
+.asemf input[type=file]::file-selector-button:hover { background: var(--asemf-soft); }

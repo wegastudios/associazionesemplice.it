@@ -14,7 +14,7 @@ const form = useForm({
 const declarations = [
     { id: 'org_account', text: 'L\'account è intestato all\'associazione, non è quello personale di un volontario.' },
     { id: 'eu_data', text: 'Dichiaro che i dati nel nostro account Google o Microsoft saranno conservati nell\'Unione europea. Ne risponde l\'associazione.' },
-    { id: 'own_deletions', text: 'Ho capito che le copie non seguono le cancellazioni del gestionale: quando un file scade o viene cancellato qui, la copia resta nel nostro account e cancellarla spetta a noi, anche se lo chiede un socio.' },
+    { id: 'own_deletions', text: 'Ho capito che le copie non seguono le cancellazioni del gestionale: quando un file scade o viene cancellato qui, la copia resta nel nostro account e cancellarla spetta a noi, anche se lo chiede un socio. L\'associazione garantisce i tempi di conservazione previsti dalla legge.' },
 ];
 const ready = computed(() => form.provider !== '' && declarations.every((d) => form[d.id]));
 const connect = () => form.post('/gestionale/copia-nel-cloud/collega', { preserveScroll: true });

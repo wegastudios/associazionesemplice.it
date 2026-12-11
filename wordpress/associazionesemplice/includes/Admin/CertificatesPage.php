@@ -114,7 +114,8 @@ final class CertificatesPage {
 		}
 		$people = Plugin::people()->get_many( array_column( $list, 'person_id' ) );
 		echo '<div class="notice notice-info inline"><p><strong>' . esc_html( sprintf( 1 === count( $list ) ? Texts::t( '%d certificato si cancella entro 30 giorni' ) : Texts::t( '%d certificati si cancellano entro 30 giorni' ), count( $list ) ) ) . '</strong></p>'
-			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, %1$d giorni dopo che ne è iniziato uno più recente, oppure %2$d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::replaced_days(), CertificateRetention::months() ) ) . '</p>';
+			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, %1$d giorni dopo che ne è iniziato uno più recente, oppure %2$d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::replaced_days(), CertificateRetention::months() ) ) . '</p>'
+			. '<p>' . esc_html( Texts::t( 'Se l\'anno fiscale in cui il certificato non è più servito non è ancora chiuso, si aspetta comunque la chiusura dell\'anno oppure 12 mesi.' ) ) . '</p>';
 		echo '<table class="widefat striped asem-rows"><thead><tr><th>' . esc_html( Texts::t( 'Persona' ) ) . '</th><th>' . esc_html( Texts::t( 'Tipo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scaduto il' ) ) . '</th><th>' . esc_html( Texts::t( 'Perché' ) ) . '</th><th>' . esc_html( Texts::t( 'Si cancella il' ) ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $list as $c ) {
 			$p = $people[ $c['person_id'] ] ?? null;
@@ -178,7 +179,8 @@ final class CertificatesPage {
 		Ui::header( Texts::t( 'Elimina certificati scaduti o sostituiti' ) );
 		echo '<p><a href="' . esc_url( null === $chosen ? Ui::url( 'asem-medical' ) : $back ) . '">← ' . esc_html( null === $chosen ? Texts::t( 'Certificati medici' ) : Texts::t( 'Torna all\'elenco' ) ) . '</a></p>';
 		if ( null === $chosen ) {
-			echo '<p class="description">' . esc_html( Texts::t( 'Qui non ci sono i certificati di chi è iscritto o prenotato ad attività che lo chiedono, se non ne ha uno più recente, né quelli che hai scelto di tenere ancora.' ) ) . '</p>'
+			echo '<p class="description">' . esc_html( Texts::t( 'Qui compaiono i certificati che non servono più: subito se l\'anno fiscale in cui sono scaduti o sostituiti è chiuso, altrimenti 12 mesi dopo. Non ci sono quelli di chi è iscritto o prenotato ad attività che lo chiedono, se non ne ha uno più recente, né quelli che hai scelto di tenere ancora.' ) ) . '</p>'
+				. '<p class="description">' . esc_html( Texts::t( 'La documentazione su infortuni, risarcimenti e simili la conserva l\'ente, sotto la responsabilità di chi lo rappresenta.' ) ) . '</p>'
 				. '<form method="get" class="asem-filters"><input type="hidden" name="page" value="asem-medical"><input type="hidden" name="clean" value="1"><label>' . esc_html( Texts::t( 'Con scadenza prima del' ) ) . ' <input type="date" name="before" value="' . esc_attr( $before ) . '"></label> <button class="button">Filtra</button></form>';
 		}
 		if ( ! $list ) {
