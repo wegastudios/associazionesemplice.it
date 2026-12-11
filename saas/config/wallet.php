@@ -19,4 +19,11 @@ return [
         'key_path' => env('WALLET_APPLE_KEY_PATH'),
         'wwdr_path' => env('WALLET_APPLE_WWDR_PATH'),
     ],
+    // Promemoria per lo staff (docs/WALLET_APPLE.md): date e nomi, nessun segreto. Se mancano, quel promemoria non parte.
+    'reminders' => [
+        // Scadenza dell'iscrizione annuale ad Apple Developer Program (Y-m-d); si aggiorna ogni anno dopo il rinnovo.
+        'developer_renews_on' => env('WALLET_APPLE_DEVELOPER_RENEWS_ON'),
+        // Chi rinnova (nome o ruolo): compare negli avvisi.
+        'renewer' => env('WALLET_APPLE_RENEWER'),
+    ],
 ];

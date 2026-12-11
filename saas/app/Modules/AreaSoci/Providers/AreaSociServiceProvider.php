@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Console\CheckWalletCertificateCommand;
 use App\Modules\AreaSoci\Console\PruneMemberAccessCommand;
 use App\Modules\AreaSoci\Console\RequeueWebhookEventsCommand;
 use App\Modules\AreaSoci\Console\RevokeMemberAppCommand;
+use App\Modules\AreaSoci\Console\WalletRemindersCommand;
 use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Home\PaymentsHome;
 use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
@@ -87,7 +88,7 @@ final class AreaSociServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CheckSumUpPaymentsCommand::class, CheckWalletCertificateCommand::class, PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class, RevokeMemberAppCommand::class]);
+            $this->commands([CheckSumUpPaymentsCommand::class, CheckWalletCertificateCommand::class, WalletRemindersCommand::class, PruneMemberAccessCommand::class, RequeueWebhookEventsCommand::class, RevokeMemberAppCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Incassi online (H14): gli eventi del webhook rimasti in coda senza lavoro tornano in coda.
                 $schedule->command('saas:payments:requeue-webhooks')->everyFiveMinutes()->withoutOverlapping(10);
@@ -95,6 +96,8 @@ final class AreaSociServiceProvider extends ServiceProvider
                 $schedule->command('saas:sumup:check-pending')->everyFifteenMinutes()->withoutOverlapping(10);
                 // Certificato di Apple Wallet della piattaforma: email allo staff a 60, 30, 14 e 7 giorni dalla scadenza (e ogni giorno da scaduto).
                 $schedule->command('saas:wallet:check')->dailyAt('07:40')->withoutOverlapping(10);
+                // Promemoria dello staff: rinnovo annuale di Apple Developer e prova trimestrale della tessera nel telefono.
+                $schedule->command('saas:wallet:reminders')->dailyAt('07:45')->withoutOverlapping(10);
                 // Link, codici e sessioni scaduti da 30 giorni: la mattina presto, dopo i lavori della notte e prima
                 // che i soci entrino.
                 // Chi ha perso l'add-on «App dei soci»: dispositivi delle notifiche e chiavi VAPID cancellati subito.

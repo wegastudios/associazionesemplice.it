@@ -32,6 +32,14 @@ final class AppleCertificateNotice extends Notification
         return ['mail'];
     }
 
+    /** Chi rinnova, dalla configurazione (config/wallet.php); senza nome lo dice. */
+    private static function renewerLine(): string
+    {
+        $who = config('wallet.reminders.renewer');
+
+        return is_string($who) && trim($who) !== '' ? 'Chi rinnova: '.trim($who).'.' : 'Nessuno è indicato come responsabile del rinnovo (WALLET_APPLE_RENEWER): assegnalo.';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)->greeting('Ciao,');
@@ -52,6 +60,7 @@ final class AppleCertificateNotice extends Notification
 
         return $mail->subject("Associazione Semplice · Il certificato di Apple Wallet scade tra {$left} ".($left === 1 ? 'giorno' : 'giorni'))
             ->line("Il certificato di Apple Wallet scade il {$this->expires} (tra {$left} ".($left === 1 ? 'giorno' : 'giorni').'). Dopo, i nuovi soci non potranno più aggiungere la tessera ad Apple Wallet; quelle già nei telefoni restano.')
+            ->line(self::renewerLine())
             ->line('Rinnova il certificato «Pass Type ID» dal tuo account Apple Developer (Certificates, Identifiers & Profiles), mettilo sul server al posto del vecchio e lancia «php artisan saas:wallet:check» per controllare.')
             ->line('Gli avvisi arrivano a 60, 30, 14 e 7 giorni dalla scadenza. La procedura è in docs/WALLET_APPLE.md.');
     }
