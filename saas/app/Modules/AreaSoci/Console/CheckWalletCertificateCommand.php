@@ -8,6 +8,7 @@ use App\Modules\AreaSoci\Wallet\AppleCertificateNotice;
 use App\Modules\AreaSoci\Wallet\PlatformAppleCertificate;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\QueuedMail;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as Config;
@@ -42,7 +43,7 @@ final class CheckWalletCertificateCommand extends Command
             return self::SUCCESS;
         }
 
-        $today = gmdate('Y-m-d');
+        $today = CarbonImmutable::now('UTC')->format('Y-m-d');
         $problem = $cert->problem();
         $expires = (string) $cert->expires();
         $left = $cert->daysLeft();
