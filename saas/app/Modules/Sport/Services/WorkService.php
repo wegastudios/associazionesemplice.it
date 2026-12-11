@@ -36,12 +36,11 @@ final readonly class WorkService
     public function addContract(string $personId, array $input): Contract
     {
         $this->requirePerson($personId);
-        $clean = SportWorkRules::cleanContract($input);
-        $on = AffiliationService::today();
-        if (! $this->rules->bool(SportFiscalRules::kindKey($clean['kind']), $on)) {
+        $clean = SportWorkRules::cleanContract($input, array_keys($this->roleLabels()));
+        if (! isset($this->activeKinds()[$clean['kind']])) {
             throw new InvalidArgumentException('Questo tipo di rapporto non è attivo per la vostra associazione.');
         }
-        if (! $this->rules->bool(SportFiscalRules::roleKey($clean['role']), $on)) {
+        if (! isset($this->activeRoles()[$clean['role']])) {
             throw new InvalidArgumentException('Questa figura non è attiva per la vostra associazione.');
         }
 
@@ -61,15 +60,31 @@ final readonly class WorkService
     }
 
     /**
-     * Le figure che l'ente ha attive oggi.
+     * Le figure che l'ente ha attive oggi: quelle di legge accese e quelle aggiunte dall'ente e non spente.
      *
      * @return array<string, string>
      */
     public function activeRoles(): array
     {
         $on = AffiliationService::today();
+        $roles = array_filter(SportWorkRules::roles(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::roleKey($k), $on), ARRAY_FILTER_USE_KEY);
+        foreach ($this->rules->items(SportFiscalRules::FIGURES, $on) as $item) {
+            if ($item['active']) {
+                $roles[$item['key']] = $item['label'];
+            }
+        }
 
-        return array_filter(SportWorkRules::roles(), fn (string $k): bool => $this->rules->bool(SportFiscalRules::roleKey($k), $on), ARRAY_FILTER_USE_KEY);
+        return $roles;
+    }
+
+    /**
+     * Il nome di ogni figura, anche spenta: di legge e aggiunte dall'ente (per mostrare ed esportare i rapporti già registrati).
+     *
+     * @return array<string, string>
+     */
+    public function roleLabels(): array
+    {
+        return SportWorkRules::roles() + $this->rules->itemLabels(SportFiscalRules::FIGURES);
     }
 
     /** @throws InvalidArgumentException */
@@ -193,8 +208,9 @@ final readonly class WorkService
         $rows = Payment::query()->whereBetween('paid_on', ["{$year}-01-01", "{$year}-12-31"])->orderBy('paid_on')->orderBy('created_at')->get();
         $names = $this->names(array_map(static fn (Payment $p): string => $p->person_id, $rows->all()));
         $roles = [];
+        $labels = $this->roleLabels();
         foreach (Contract::query()->whereIn('id', array_map(static fn (Payment $p): string => $p->contract_id, $rows->all()))->get() as $c) {
-            $roles[$c->id] = SportWorkRules::roles()[$c->role] ?? $c->role;
+            $roles[$c->id] = $labels[$c->role] ?? $c->role;
         }
         $out = [];
         foreach ($rows as $p) {

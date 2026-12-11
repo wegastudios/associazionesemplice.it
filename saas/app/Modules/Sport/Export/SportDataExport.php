@@ -53,8 +53,9 @@ final readonly class SportDataExport implements DataExport
         }
 
         $rows = [];
+        $roleLabels = $this->work->roleLabels();
         foreach ($this->work->contracts(AffiliationService::today()) as $c) {
-            $rows[] = [$c['person'], SportWorkRules::kinds()[$c['kind']] ?? $c['kind'], SportWorkRules::roles()[$c['role']] ?? $c['role'], $c['role_detail'], Expiry::itDate($c['starts_on']),
+            $rows[] = [$c['person'], SportWorkRules::kinds()[$c['kind']] ?? $c['kind'], $roleLabels[$c['role']] ?? $c['role'], $c['role_detail'], Expiry::itDate($c['starts_on']),
                 $c['ends_on'] === null ? '' : Expiry::itDate($c['ends_on']), $c['communicated_on'] === null ? '' : Expiry::itDate($c['communicated_on']), $c['fee_note']];
         }
         if ($rows !== []) {
