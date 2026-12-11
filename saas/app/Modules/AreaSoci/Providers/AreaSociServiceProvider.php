@@ -6,10 +6,10 @@ namespace App\Modules\AreaSoci\Providers;
 
 use App\Modules\AreaSoci\Console\CheckSumUpPaymentsCommand;
 use App\Modules\AreaSoci\Console\CheckWalletCertificateCommand;
-use App\Modules\AreaSoci\Console\WalletRemindersCommand;
 use App\Modules\AreaSoci\Console\PruneMemberAccessCommand;
 use App\Modules\AreaSoci\Console\RequeueWebhookEventsCommand;
 use App\Modules\AreaSoci\Console\RevokeMemberAppCommand;
+use App\Modules\AreaSoci\Console\WalletRemindersCommand;
 use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Home\PaymentsHome;
 use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
