@@ -50,18 +50,18 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="prov" class="mb-1 block text-sm font-semibold">Fornitore</label>
-                    <select id="prov" v-model="conf.provider" class="input w-full">
+                    <select id="prov" v-model="conf.provider" class="field">
                         <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.label }}</option>
                     </select>
                 </div>
                 <div>
                     <label for="sender" class="mb-1 block text-sm font-semibold">Mittente (fino a 11 lettere o cifre, oppure un numero)</label>
-                    <input id="sender" v-model="conf.sender" class="input w-full" maxlength="40" />
+                    <input id="sender" v-model="conf.sender" class="field" maxlength="40" />
                 </div>
             </div>
             <div v-for="(label, key) in fields" :key="key">
                 <label :for="key" class="mb-1 block text-sm font-semibold">{{ label }}</label>
-                <input :id="key" v-model="conf.keys[key]" type="password" autocomplete="off" class="input w-full" :placeholder="settings.keys[key] ? 'Già inserita: lascia vuoto per tenerla' : ''" />
+                <input :id="key" v-model="conf.keys[key]" type="password" autocomplete="off" class="field" :placeholder="settings.keys[key] ? 'Già inserita: lascia vuoto per tenerla' : ''" />
             </div>
             <p class="text-sm text-muted">Le chiavi si salvano cifrate e non tornano mai sullo schermo.</p>
             <div class="flex flex-wrap gap-3">
@@ -77,26 +77,26 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             <p v-if="form.errors.sms" role="alert" class="text-sm text-danger">{{ form.errors.sms }}</p>
             <div>
                 <label for="aud" class="mb-1 block text-sm font-semibold">A chi</label>
-                <select id="aud" v-model="form.audience" class="input w-full">
+                <select id="aud" v-model="form.audience" class="field">
                     <option v-for="(label, key) in audiences" :key="key" :value="key">{{ label }}</option>
                 </select>
             </div>
             <div v-if="needsActivity" class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="act" class="mb-1 block text-sm font-semibold">{{ form.audience === 'enrolled' ? 'Corso' : 'Evento o lezione' }}</label>
-                    <select id="act" v-model="form.ref" class="input w-full">
+                    <select id="act" v-model="form.ref" class="field">
                         <option value="">Scegli…</option>
                         <option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }}</option>
                     </select>
                 </div>
                 <div v-if="form.audience === 'booked'">
                     <label for="day" class="mb-1 block text-sm font-semibold">Giorno (facoltativo)</label>
-                    <input id="day" v-model="form.date" type="date" class="input w-full" />
+                    <input id="day" v-model="form.date" type="date" class="field" />
                 </div>
             </div>
             <div>
                 <label for="body" class="mb-1 block text-sm font-semibold">Testo</label>
-                <textarea id="body" v-model="form.body" rows="4" class="input w-full" maxlength="480"></textarea>
+                <textarea id="body" v-model="form.body" rows="4" class="field" maxlength="480"></textarea>
                 <p class="mt-1 text-xs text-muted">{{ form.body.length }} / 480 caratteri. Oltre 160 caratteri (70 con accenti speciali o emoji) l’SMS conta come più pezzi.</p>
                 <p v-if="form.errors.body" class="mt-1 text-sm text-danger">{{ form.errors.body }}</p>
             </div>
