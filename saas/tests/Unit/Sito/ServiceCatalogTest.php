@@ -34,7 +34,7 @@ it('valida gli ID e rifiuta valori fuori formato', function (): void {
 
     expect($ga?->check(['id' => 'G-ABC123XYZ9'])['errors'])->toBe([])
         ->and($ga?->check(['id' => 'UA-1234-1'])['errors'])->toHaveKey('id')
-        ->and($ga?->check(['id' => "G-ABC123\"><script>"])['errors'])->toHaveKey('id')
+        ->and($ga?->check(['id' => 'G-ABC123"><script>'])['errors'])->toHaveKey('id')
         ->and($ga?->check([])['errors'])->toHaveKey('id')
         ->and($matomo?->check(['host' => 'stat.example.org', 'id' => '3'])['errors'])->toBe([])
         ->and($matomo?->check(['host' => 'https://stat.example.org', 'id' => '3'])['errors'])->toHaveKey('host')

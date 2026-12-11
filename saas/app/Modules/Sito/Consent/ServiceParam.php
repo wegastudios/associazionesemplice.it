@@ -17,6 +17,6 @@ final readonly class ServiceParam
 
     public function accepts(string $value): bool
     {
-        return preg_match('/^(?:'.$this->pattern.')$/D', $value) === 1;
+        return preg_match('#^(?:'.$this->pattern.')$#D', $value) === 1;
     }
 }
