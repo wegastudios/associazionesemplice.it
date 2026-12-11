@@ -102,6 +102,11 @@ final class DonatePage {
 		}
 
 		if ( Donations::enabled() ) {
+			wp_enqueue_style( 'asem-frontend', ASEM_URL . 'assets/frontend.css', array(), \AssociazioneSemplice\Plugin::asset_version( 'frontend.css' ) ); // l'anteprima con la grafica che vedono i visitatori, non i pulsanti grigi del browser
+			$vars = \AssociazioneSemplice\Frontend\Assets::inline_css();
+			if ( '' !== $vars ) {
+				wp_add_inline_style( 'asem-frontend', $vars );
+			}
 			echo wp_kses( '<h2>Anteprima della raccolta generale</h2>' . \AssociazioneSemplice\Frontend\Views::donate(), Html::allowed() );
 		}
 		Ui::footer();

@@ -296,6 +296,10 @@ final class Actions {
 	}
 
 	private static function delete_person( array $p ): array {
+		if ( \AssociazioneSemplice\PeopleService::deactivates( (int) $p['id'] ) ) {
+			Plugin::people()->delete( (int) $p['id'] );
+			return array( Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), 'Persona disattivata: è socia in un anno fiscale non ancora chiuso, quindi nome e riga del libro soci restano. Non entra più nell\'area soci e il suo utente del sito è cancellato. Dopo la chiusura dell\'anno potrai renderla anonima.' );
+		}
 		Plugin::people()->delete( (int) $p['id'] );
 		$more = (string) apply_filters( 'asem_person_deleted_note', '', (int) $p['id'] ); // un'estensione dice cosa ha cancellato con la persona
 		return array( Ui::url( 'asem-people' ), 'Persona eliminata: i dati personali sono cancellati, i movimenti restano senza il nome.' . $more . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) . \AssociazioneSemplice\Privacy::closed_descriptions_note( (int) $p['id'] ) );
