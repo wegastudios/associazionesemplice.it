@@ -106,7 +106,7 @@ final readonly class WalletController
         $on = Input::bool($data, 'enabled', false);
         $status = $this->wallet->status();
         if ($on && ! $status['apple']['ok'] && $status['google'] === null) {
-            return back()->withErrors(['wallet' => 'Apple Wallet non è ancora pronto e manca la chiave di Google: non c'è nulla da accendere.']);
+            return back()->withErrors(['wallet' => 'Apple Wallet non è ancora pronto e manca la chiave di Google: non c\'è nulla da accendere.']);
         }
         $this->wallet->setEnabled($on);
 
