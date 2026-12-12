@@ -69,7 +69,7 @@ final class ProBoot {
 		'funds'      => array( 'asem_save_group_cash', 'asem_save_transfer', 'asem_add_account', 'asem_update_account', 'asem_close_account', 'asem_reopen_account', 'asem_fund_create', 'asem_fund_deposit', 'asem_fund_release', 'asem_fund_settle', 'asem_fund_bring_to_zero' ),
 		'receipts'   => array( 'asem_receipt_email', 'asem_receipt_replace', 'asem_receipt_pdf_complete', 'asem_receipt_pdf_regen', 'asem_receipt_nodata_fix', 'asem_receipt_verify' ),
 		'door_sales' => array( 'asem_walk_in' ),
-		'broadcasts' => array( 'asem_broadcast_send', 'asem_broadcast_test', 'asem_broadcast_retry', 'asem_broadcast_clean' ),
+		'broadcasts' => array( 'asem_broadcast_send', 'asem_broadcast_test', 'asem_broadcast_retry', 'asem_broadcast_clean', 'asem_save_broadcast_keep' ),
 		'wallet'     => array( 'asem_save_wallet_apple', 'asem_save_wallet_google', 'asem_wallet_clear' ),
 		'medical'      => array( 'asem_cert_add', 'asem_cert_delete', 'asem_cert_keep', 'asem_save_cert_settings' ),
 		'affiliations' => array( 'asem_aff_save', 'asem_aff_delete', 'asem_card_add', 'asem_card_update', 'asem_card_delete', 'asem_card_bulk', 'asem_save_aff_settings' ),

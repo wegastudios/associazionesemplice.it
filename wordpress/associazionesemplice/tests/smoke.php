@@ -7542,6 +7542,16 @@ $pg_b = \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] );
 asem_ok( $pg_n >= 3 && 0 === $pg_count( 'vecchia' ) && 3 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: i destinatari si cancellano dopo 24 mesi dalla fine, non prima e non se l\'invio è in corso' );
 asem_ok( 3 === (int) $pg_b['total'] && 2 === (int) $pg_b['sent'] && 1 === (int) $pg_b['failed'], 'comunicazioni: i totali restano dopo la cancellazione dei destinatari' );
 asem_ok( 0 === \AssociazioneSemplice\Broadcasts::purge_recipients() && 0 === \AssociazioneSemplice\Broadcasts::retry_failed( $pg_ids['vecchia'] ) && 3 === (int) \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] )['total'], 'comunicazioni: rilanciare la pulizia non fa nulla e «riprova» su una vecchia non cambia i totali' );
+// durata impostata dall'ente: con 12 mesi la «recente» (23 mesi) si cancella; valori fuori misura tornano a 24
+asem_ok( 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: l\'elenco dei destinatari si conserva 24 mesi di partenza' );
+Settings::update( array( 'broadcast_keep_months' => 12 ) );
+$pg_n12 = \AssociazioneSemplice\Broadcasts::purge_recipients();
+asem_ok( 12 === \AssociazioneSemplice\Broadcasts::keep_months() && $pg_n12 >= 3 && 0 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: con 12 mesi impostati dall\'ente si cancella anche l\'elenco di 23 mesi, mai quello in corso' );
+Settings::update( array( 'broadcast_keep_months' => 500 ) );
+$pg_big = \AssociazioneSemplice\Broadcasts::keep_months();
+Settings::update( array( 'broadcast_keep_months' => 0 ) );
+asem_ok( 24 === $pg_big && 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: mesi fuori misura (0 o oltre 120) tornano a 24' );
+Settings::update( array( 'broadcast_keep_months' => 24 ) );
 foreach ( $pg_ids as $pg_id ) {
 	$wpdb->delete( Db::t( 'broadcast_rcpt' ), array( 'broadcast_id' => $pg_id ) );
 	$wpdb->delete( Db::t( 'broadcasts' ), array( 'id' => $pg_id ) );

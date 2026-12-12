@@ -65,6 +65,7 @@ final class ProBlockE {
 			'newsletter_list'     => '',
 			'newsletter_auto'     => 1,    // sincronizzazione giornaliera
 			'newsletter_extra'    => 0,    // tipo di socio e stato della tessera: spento di default
+			'broadcast_keep_months' => Broadcasts::KEEP_RECIPIENTS_MONTHS, // mesi in cui si conserva l'elenco di chi ha ricevuto una comunicazione
 		);
 		foreach ( array_merge( Sms::setting_keys(), Newsletter::setting_keys() ) as $k => $secret ) {
 			$d[ $k ] = $d[ $k ] ?? '';
@@ -80,6 +81,8 @@ final class ProBlockE {
 		$clean['newsletter_list']     = mb_substr( trim( (string) ( $clean['newsletter_list'] ?? '' ) ), 0, 60 );
 		$clean['newsletter_auto']     = empty( $clean['newsletter_auto'] ) ? 0 : 1;
 		$clean['newsletter_extra']    = empty( $clean['newsletter_extra'] ) ? 0 : 1;
+		$keep                          = (int) ( $clean['broadcast_keep_months'] ?? Broadcasts::KEEP_RECIPIENTS_MONTHS );
+		$clean['broadcast_keep_months'] = $keep >= 1 && $keep <= 120 ? $keep : Broadcasts::KEEP_RECIPIENTS_MONTHS;
 		foreach ( array_merge( Sms::setting_keys(), Newsletter::setting_keys() ) as $k => $secret ) {
 			if ( ! $secret ) {
 				$clean[ $k ] = mb_substr( trim( (string) ( $clean[ $k ] ?? '' ) ), 0, 200 );
