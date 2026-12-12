@@ -87,7 +87,7 @@ final class Refunds {
 			'asem_refund_p_' . $person_id,
 			function () use ( $person_id, $kind, $date, $cents, $km, $desc, $activity, $file, $user_id ) {
 				list( $day, $month ) = RefundRules::SELFCERT === $kind ? self::selfcert_totals( $person_id, $date ) : array( 0, 0 );
-				$err = RefundRules::amount_refusal( $kind, $cents, $day, $month );
+				$err = RefundRules::amount_refusal( $kind, $cents, $day, $month, RefundRules::limits( $date ) ); // limiti delle regole fiscali nel giorno della spesa
 				if ( $err ) {
 					throw new \InvalidArgumentException( $err ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 				}
@@ -209,7 +209,7 @@ final class Refunds {
 				if ( RefundRules::SELFCERT === $r['kind'] ) {
 					// I totali contano già questa richiesta: si ricontrollano senza di lei.
 					list( $day, $month ) = self::selfcert_totals( (int) $r['person_id'], (string) $r['expense_date'] );
-					$err = RefundRules::amount_refusal( RefundRules::SELFCERT, (int) $r['amount_cents'], $day - (int) $r['amount_cents'], $month - (int) $r['amount_cents'] );
+					$err = RefundRules::amount_refusal( RefundRules::SELFCERT, (int) $r['amount_cents'], $day - (int) $r['amount_cents'], $month - (int) $r['amount_cents'], RefundRules::limits( (string) $r['expense_date'] ) );
 					if ( $err ) {
 						throw new \InvalidArgumentException( $err ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 					}

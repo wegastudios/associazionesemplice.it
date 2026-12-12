@@ -159,3 +159,5 @@ Admin/AttestatiPanels.php
 Admin/SignatureActions.php
 AttestatiMail.php
 Admin/AttestatiPage.php
+FiscalRules.php
+Admin/FiscalRulesPage.php
