@@ -42,7 +42,7 @@ final class FivePmPage {
 		echo '<p><a class="button" href="' . esc_url( Ui::url( 'asem-messages', array( 'audience' => 'members_all', 'subject' => 'Il tuo 5 per mille', 'body' => $body, 'preview' => 1 ) ) ) . '">Prepara il promemoria per i soci</a> '
 			. '<span class="description">Apre le comunicazioni con il messaggio già scritto: controlli l\'elenco dei destinatari e lo invii.</span></p>';
 
-		echo '<h2>Contributi ricevuti</h2><p class="description">Registra l\'importo accreditato dall\'Agenzia delle Entrate: entro 12 mesi va redatto il rendiconto sull\'utilizzo (e la relazione illustrativa), da pubblicare.</p>';
+		echo '<h2>Contributi ricevuti</h2><p class="description">Registra l\'importo accreditato dall\'Agenzia delle Entrate: entro ' . esc_html( \AssociazioneSemplice\FiscalRules::show( \AssociazioneSemplice\FiscalRules::FPM_MONTHS, \AssociazioneSemplice\FiscalRules::int( \AssociazioneSemplice\FiscalRules::FPM_MONTHS ) ) ) . ' va redatto il rendiconto sull\'utilizzo (e la relazione illustrativa), da pubblicare.</p>';
 		$rows   = FivePerMille::all();
 		$labels = array( FivePerMille::OPEN => 'In corso', FivePerMille::DUE_SOON => 'Rendiconto in scadenza', FivePerMille::OVERDUE => 'Rendiconto scaduto', FivePerMille::REPORTED => 'Rendicontato' );
 		$cls    = array( FivePerMille::OPEN => '', FivePerMille::DUE_SOON => 'asem-warn', FivePerMille::OVERDUE => 'asem-neg', FivePerMille::REPORTED => '' );

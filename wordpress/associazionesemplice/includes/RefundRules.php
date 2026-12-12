@@ -31,9 +31,25 @@ final class RefundRules {
 	public static function kinds(): array {
 		return array(
 			self::DOCUMENTED => 'Spesa documentata (scontrino o fattura)',
-			self::SELFCERT   => 'Autocertificazione (fino a 10 € al giorno e 150 € al mese)',
+			self::SELFCERT   => 'Autocertificazione (fino a ' . self::euro( self::limits()[0] ) . ' al giorno e ' . self::euro( self::limits()[1] ) . ' al mese)',
 			self::KM         => 'Rimborso chilometrico',
 		);
+	}
+
+	/**
+	 * Limiti dell'autocertificazione (al giorno, al mese) in un giorno: quelli delle regole fiscali dell'ente, o quelli di legge dove le regole non ci sono
+	 * (prove senza WordPress). @return int[]
+	 */
+	public static function limits( string $date = '' ): array {
+		if ( function_exists( 'get_option' ) && class_exists( FiscalRules::class ) ) {
+			return array( FiscalRules::int( FiscalRules::REFUND_DAY, $date ), FiscalRules::int( FiscalRules::REFUND_MONTH, $date ) );
+		}
+		return array( self::DAY_LIMIT_CENTS, self::MONTH_LIMIT_CENTS );
+	}
+
+	/** Importo breve per i testi: «10 €», «12,50 €». */
+	public static function euro( int $cents ): string {
+		return ( 0 === $cents % 100 ? number_format( intdiv( $cents, 100 ), 0, ',', '.' ) : number_format( $cents / 100, 2, ',', '.' ) ) . ' €';
 	}
 
 	/** Tipi proposti: il chilometrico solo se l'ente ha indicato la tariffa. */
@@ -72,7 +88,8 @@ final class RefundRules {
 	 * @param int $day_total   autocertificazioni già chieste dalla stessa persona nello stesso giorno (stati non rifiutati)
 	 * @param int $month_total idem nello stesso mese
 	 */
-	public static function amount_refusal( string $kind, int $cents, int $day_total = 0, int $month_total = 0 ): string {
+	public static function amount_refusal( string $kind, int $cents, int $day_total = 0, int $month_total = 0, ?array $limits = null ): string {
+		list( $day_limit, $month_limit ) = $limits ?? self::limits();
 		if ( $cents <= 0 ) {
 			return 'Indica l\'importo.';
 		}
@@ -80,11 +97,11 @@ final class RefundRules {
 			return 'Importo troppo alto.';
 		}
 		if ( self::SELFCERT === $kind ) {
-			if ( $day_total + $cents > self::DAY_LIMIT_CENTS ) {
-				return 'L\'autocertificazione vale fino a 10 € al giorno per volontario: con questa richiesta si supera il limite.';
+			if ( $day_total + $cents > $day_limit ) {
+				return 'L\'autocertificazione vale fino a ' . self::euro( $day_limit ) . ' al giorno per volontario: con questa richiesta si supera il limite.';
 			}
-			if ( $month_total + $cents > self::MONTH_LIMIT_CENTS ) {
-				return 'L\'autocertificazione vale fino a 150 € al mese per volontario: con questa richiesta si supera il limite.';
+			if ( $month_total + $cents > $month_limit ) {
+				return 'L\'autocertificazione vale fino a ' . self::euro( $month_limit ) . ' al mese per volontario: con questa richiesta si supera il limite.';
 			}
 		}
 		return '';
