@@ -87,6 +87,18 @@ final readonly class PortalConfig
         return $out;
     }
 
+    /** Il nome verso cui puntare un CNAME, oppure null se il collegamento con CNAME è spento. */
+    public function cnameTarget(): ?string
+    {
+        if ($this->config->get('saas.domains.cname') !== true) {
+            return null;
+        }
+        $target = $this->config->get('saas.domains.cname_target');
+        $target = is_string($target) ? rtrim(strtolower(trim($target)), '.') : '';
+
+        return $target !== '' ? $target : null;
+    }
+
     public function delegationHours(): int
     {
         $hours = $this->config->get('saas.domains.delegation_hours', 72);
