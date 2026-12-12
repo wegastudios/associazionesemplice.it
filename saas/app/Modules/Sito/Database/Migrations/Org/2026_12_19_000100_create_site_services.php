@@ -48,6 +48,7 @@ return new class extends Migration
                 FOREIGN KEY (org_id, site_id) REFERENCES sites.sites(org_id, id) ON DELETE CASCADE
             )
         SQL);
+        DB::statement('CREATE INDEX site_service_log_site_idx ON sites.site_service_log (org_id, site_id)');
         OrgSchema::isolate('sites.site_service_log');
         OrgSchema::grant('sites.site_service_log', ['SELECT', 'INSERT']);
     }
