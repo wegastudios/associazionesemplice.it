@@ -105,7 +105,7 @@ final readonly class PortalOrgServices
     }
 
     /**
-     * @return array{ok: false, reason: string}|array{domain: string|null, state: string, dns: list<array{type: string, name: string, value: string}>, message: string}
+     * @return array{ok: false, reason: string}|array{domain: string|null, state: string, dns: list<array{type: string, name: string, value: string}>, message: string, registrars?: list<array{name: string, url: string, register_cents: int|null, renew_cents: int, checked_on: string}>}
      *
      * @throws UnknownOrg
      */
@@ -177,7 +177,7 @@ final readonly class PortalOrgServices
     /**
      * Stato e istruzioni DNS del dominio di un'associazione, o null se non ne ha.
      *
-     * @return array{domain: string, state: string, dns: list<array{type: string, name: string, value: string}>, message: string}|null
+     * @return array{domain: string, state: string, dns: list<array{type: string, name: string, value: string}>, message: string, registrars?: list<array{name: string, url: string, register_cents: int|null, renew_cents: int, checked_on: string}>}|null
      */
     public function domainState(string $orgId): ?array
     {
@@ -193,10 +193,14 @@ final readonly class PortalOrgServices
             $dns[] = ['type' => 'CNAME', 'name' => $name, 'value' => $target];
         }
 
+        $registrars = $this->config->registrars();
+
         return [
             'domain' => $row->domain,
             'state' => $row->state,
             'dns' => $dns,
+            // Solo con la funzione accesa e con almeno un registrar completo (prezzo di rinnovo compreso).
+            ...($registrars !== [] ? ['registrars' => $registrars] : []),
             'message' => is_string($row->message) && $row->message !== '' ? $row->message : match ($row->state) {
                 'active' => 'L\'indirizzo personalizzato è attivo.',
                 'error' => 'I nameserver dell\'indirizzo personalizzato non sono ancora quelli indicati.',

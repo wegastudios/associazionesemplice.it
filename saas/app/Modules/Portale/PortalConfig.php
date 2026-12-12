@@ -99,6 +99,37 @@ final readonly class PortalConfig
         return $target !== '' ? $target : null;
     }
 
+    /**
+     * I registrar da proporre al cliente, solo con la funzione accesa e solo quelli completi: nome, link https, prezzo di
+     * rinnovo e data del controllo (decisione dell'11/12/2026: il rinnovo si mostra sempre).
+     *
+     * @return list<array{name: string, url: string, register_cents: int|null, renew_cents: int, checked_on: string}>
+     */
+    public function registrars(): array
+    {
+        if ($this->config->get('saas.domains.registrars_enabled') !== true) {
+            return [];
+        }
+        $cents = static function (mixed $v): ?int {
+            return is_string($v) && preg_match('/^(\d{1,4})(?:[.,](\d{1,2}))?$/', trim($v), $m) === 1
+                ? (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0') : null;
+        };
+        $out = [];
+        $list = $this->config->get('saas.domains.registrars', []);
+        foreach (is_array($list) ? $list : [] as $r) {
+            $name = is_array($r) && is_string($r['name'] ?? null) ? trim($r['name']) : '';
+            $url = is_array($r) && is_string($r['url'] ?? null) ? trim($r['url']) : '';
+            $renew = is_array($r) ? $cents($r['renew_price'] ?? null) : null;
+            $checked = is_array($r) && is_string($r['checked_on'] ?? null) ? trim($r['checked_on']) : '';
+            if ($name === '' || ! str_starts_with($url, 'https://') || $renew === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $checked) !== 1) {
+                continue;
+            }
+            $out[] = ['name' => $name, 'url' => $url, 'register_cents' => $cents($r['register_price'] ?? null), 'renew_cents' => $renew, 'checked_on' => $checked];
+        }
+
+        return $out;
+    }
+
     public function delegationHours(): int
     {
         $hours = $this->config->get('saas.domains.delegation_hours', 72);

@@ -489,6 +489,10 @@ return [
         // Luca non dà il via scritto (decisione dell'11/12/2026): servono SAAS_DOMAIN_CNAME=true e il nome di destinazione.
         'cname' => (bool) env('SAAS_DOMAIN_CNAME', false),
         'cname_target' => (string) env('SAAS_DOMAIN_CNAME_TARGET', ''),
+        // Registrar consigliati ai clienti (nome, link, prezzi: Gestisci SaaS → Impostazioni). SPENTO finché Luca non dà il
+        // via scritto e non ci sono le iscrizioni ai programmi di affiliazione. Uno senza prezzo di rinnovo non si mostra mai.
+        'registrars_enabled' => (bool) env('SAAS_DOMAIN_REGISTRARS', false),
+        'registrars' => [],
     ],
 
     // API firmate (portale e staff): il limite scatta dopo il controllo della firma, con due secchi per indirizzo e per
