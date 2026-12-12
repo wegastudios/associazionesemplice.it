@@ -107,6 +107,9 @@ final class EInvoiceService
         if ($row->status !== 'issued') {
             throw new RuntimeException($row->status === 'draft' ? 'Prima emetti la fattura.' : 'La fattura è già stata inviata.');
         }
+        if ($row->xml === null) {
+            throw new RuntimeException('Il file della fattura è stato cancellato a fine conservazione: non si può inviare.');
+        }
         $year = (int) now('Europe/Rome')->format('Y');
         $this->quota->assertCanSend($year);
 

@@ -8,6 +8,7 @@ use App\Modules\Fatturazione\Models\EInvoice;
 use App\Modules\Fatturazione\Models\EInvoiceInbox;
 use App\Modules\Fatturazione\Retention\EInvoiceFilesRetention;
 use App\Modules\Fatturazione\Services\DigestService;
+use App\Modules\Fatturazione\Services\EInvoiceService;
 
 // File XML a fine conservazione: si toglie solo il contenuto, la riga resta con la traccia. Dati inventati.
 beforeEach(function (): void {
@@ -54,4 +55,17 @@ it('è registrato per la fine conservazione, il registro delle impronte salta i 
     });
 
     expect($count)->toBe(0);
+});
+
+it('dopo la cancellazione del file la pagina lo dice e la fattura non si invia più', function (): void {
+    $id = $this->orgContext()->run($this->alfa->id, function () {
+        $row = EInvoice::create(['year' => 2027, 'type' => 'TD01', 'seq' => 1, 'number' => '1/2027', 'issue_date' => '2027-03-01', 'status' => 'issued', 'total_cents' => 1000, 'invoice' => [], 'file_name' => 'F1.xml', 'xml' => '<x/>']);
+        app(EInvoiceFilesRetention::class)->forget(['emessa:'.$row->id]);
+
+        return $row->id;
+    });
+
+    $this->orgContext()->run($this->alfa->id, function () use ($id): void {
+        expect(fn () => app(EInvoiceService::class)->send($id))->toThrow(RuntimeException::class, 'fine conservazione');
+    });
 });
