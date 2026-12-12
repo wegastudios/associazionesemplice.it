@@ -7,6 +7,7 @@ namespace App\Modules\Sito\Services;
 use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Consent\ServiceCategory;
 use App\Modules\Sito\Contracts\SiteSupportTickets;
+use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
@@ -288,8 +289,12 @@ final readonly class SiteModules
         return is_string($value) ? $value : '';
     }
 
-    /** Il supporto che non risponde non ferma la richiesta: resta nella coda della moderazione. */
-    private function safely(callable $call): void
+    /**
+     * Il supporto che non risponde non ferma la richiesta: resta nella coda della moderazione.
+     *
+     * @param  Closure(): void  $call
+     */
+    private function safely(Closure $call): void
     {
         try {
             $call();
