@@ -299,6 +299,7 @@ questa richiesta dice solo se i dati rientrano nei limiti del piano più basso. 
   salva e restituisce lo stato `{"domain", "state": "pending"|"active"|"error", "dns": [{"type":"NS","name":"…","value":"ns…"}], "message": "…"}`.
   Il cliente delega il dominio ai nostri nameserver; il SaaS verifica la delega e il certificato (§10); lo stato si rilegge con `org_status` (§3.6). `slug.associazionesemplice.it` non si cambia da qui.
 - **CNAME in alternativa (dal 12/12/2026, SPENTO finché Luca non dà il via):** con `SAAS_DOMAIN_CNAME=true` e `SAAS_DOMAIN_CNAME_TARGET` impostati, per un sottodominio (es. `www.…`, mai il dominio nudo) `dns` contiene **dopo** i record `NS` anche `{"type":"CNAME","name":"www.…","value":"<destinazione>"}`. Basta **uno** dei due modi: il portale li mostra come alternative («oppure»), non come passi entrambi obbligatori. Spento, `dns` resta solo `NS` come prima.
+- **Registrar (dal 12/12/2026, SPENTO finché Luca non dà il via, `SAAS_DOMAIN_REGISTRARS`):** da acceso, la risposta ha anche `"registrars": [{"name", "url", "register_cents" (int o null), "renew_cents" (int), "checked_on": "AAAA-MM-GG"}]`, cioè dove l'associazione compra il dominio **a nome suo** (link affiliato). Nomi e prezzi li scrive lo staff in Gestisci SaaS → Impostazioni, IVA inclusa: il SaaS non chiama mai i registrar. Un registrar senza prezzo di rinnovo non compare mai; il portale mostra **sempre** il rinnovo accanto al prezzo del primo anno, con la data del controllo. Spento, il campo non c'è.
 
 ### 3.6 Stato per l'area clienti **[fatto]**
 

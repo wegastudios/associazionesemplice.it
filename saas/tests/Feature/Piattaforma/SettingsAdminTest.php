@@ -58,3 +58,20 @@ it('ha la stessa organizzazione di /wordpress/admin: schede su due livelli e cru
     $this->get('/saas/admin/catalogo/piani')->assertOk()->assertSee('class="tabs sub"', false)->assertSee('Promozioni')->assertSee('Pacchetti');
     $this->get('/saas/admin/impostazioni')->assertOk()->assertSee('class="tabs sub"', false)->assertSee('Registro');
 });
+
+it('salva i registrar con i prezzi e rifiuta prezzi e date non validi', function (): void {
+    $this->get('/saas/admin/impostazioni')->assertOk()->assertSee('Registrar 1: prezzo di rinnovo');
+
+    $this->post('/saas/admin/impostazioni', ['settings' => [
+        'domains_registrar1_name' => 'Registrar Uno', 'domains_registrar1_url' => 'https://registrar.example.test/?ref=as',
+        'domains_registrar1_register_price' => '9,99', 'domains_registrar1_renew_price' => '14,50', 'domains_registrar1_checked_on' => '2026-12-12',
+    ]])->assertRedirect('/saas/admin/impostazioni');
+
+    app(PlatformConfig::class)->apply();
+    expect(config('saas.domains.registrars'))->toBe([[
+        'name' => 'Registrar Uno', 'url' => 'https://registrar.example.test/?ref=as', 'register_price' => '9,99', 'renew_price' => '14,50', 'checked_on' => '2026-12-12',
+    ]]);
+
+    $this->post('/saas/admin/impostazioni', ['settings' => ['domains_registrar2_renew_price' => 'tanti', 'domains_registrar2_checked_on' => '2026-02-30']])
+        ->assertOk()->assertSee('importo in euro')->assertSee('AAAA-MM-GG');
+});

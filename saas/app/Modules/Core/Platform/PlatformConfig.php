@@ -104,6 +104,15 @@ final readonly class PlatformConfig
         if (isset($s['domains.delegation_hours'])) {
             $c->set('saas.domains.delegation_hours', (int) $s['domains.delegation_hours']);
         }
+        $registrars = [];
+        foreach ([1, 2] as $n) {
+            $p = "domains.registrar{$n}_";
+            if (isset($s[$p.'name'])) {
+                $registrars[] = ['name' => $s[$p.'name'], 'url' => $s[$p.'url'] ?? null, 'register_price' => $s[$p.'register_price'] ?? null,
+                    'renew_price' => $s[$p.'renew_price'] ?? null, 'checked_on' => $s[$p.'checked_on'] ?? null];
+            }
+        }
+        $c->set('saas.domains.registrars', $registrars);
 
         // Cache: lo stesso indirizzo vale per entrambe le connessioni Redis (generale e cache).
         foreach (['default', 'cache'] as $connection) {
