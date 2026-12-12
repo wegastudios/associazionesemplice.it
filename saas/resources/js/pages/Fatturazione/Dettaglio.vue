@@ -93,10 +93,11 @@ const waiting = computed(() => ['queued', 'sent', 'delivered'].includes(props.in
                 <button type="button" class="btn btn-secondary" @click="remove">Elimina la bozza</button>
             </template>
             <template v-if="invoice.status === 'issued'">
-                <button type="button" class="btn btn-primary" :disabled="!quota.active || quota.remaining < 1" @click="post('invia', 'Inviare la fattura allo SDI? Consuma una fattura dalla quota.')">Invia allo SDI</button>
+                <button type="button" class="btn btn-primary" :disabled="!invoice.has_xml || !quota.active || quota.remaining < 1" @click="post('invia', 'Inviare la fattura allo SDI? Consuma una fattura dalla quota.')">Invia allo SDI</button>
                 <span v-if="!quota.active" class="self-center text-sm text-muted">Invio non disponibile: la fatturazione elettronica non è attiva.</span>
                 <span v-if="quota.active && quota.remaining < 1" class="self-center text-sm text-danger">Quota esaurita: acquista una ricarica.</span>
             </template>
+            <p v-if="invoice.file_expired" class="self-center text-sm text-muted">Il file XML è stato cancellato a fine conservazione: restano i dati della fattura.</p>
             <button v-if="waiting" type="button" class="btn btn-secondary" @click="post('stato')">Aggiorna lo stato</button>
             <a v-if="invoice.has_xml" :href="`/gestionale/fatture/${invoice.id}/xml`" class="btn btn-secondary">Scarica il file XML</a>
             <a v-if="invoice.has_xml" :href="`/gestionale/fatture/${invoice.id}/pdf`" class="btn btn-secondary" title="Copia di cortesia: il documento valido è il file XML">Copia di cortesia (PDF)</a>

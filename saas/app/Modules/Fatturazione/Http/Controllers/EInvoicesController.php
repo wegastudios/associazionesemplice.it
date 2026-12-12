@@ -184,6 +184,7 @@ final readonly class EInvoicesController
                 'data' => $row->invoice,
                 'last_error' => $row->last_error,
                 'has_xml' => $row->xml !== null,
+                'file_expired' => $row->file_expired_at !== null,
                 'file_name' => $row->file_name,
             ],
             'problems' => $problems,
