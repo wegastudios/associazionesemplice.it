@@ -33,9 +33,19 @@ Il pannello dice cosa sistemare prima. Non si elimina chi ha:
 - beni in prestito;
 - prenotazioni future, anche fatte per altre persone.
 
+## Un socio di un anno non chiuso
+
+Se la persona ha una tessera in un anno fiscale non chiuso, **Elimina persona** la **disattiva** e non la anonimizza ancora:
+
+- registra la cessazione;
+- cancella l'utente del sito e gli accessi all'area soci;
+- nome, dati, certificati e riga del libro soci restano.
+
+Chiuso l'anno, **Anonimizza** torna disponibile e cancella anche certificati e firma. Gli anni prima del primo anno fiscale del programma contano come chiusi.
+
 ## Eliminare e anonimizzare
 
-Le due azioni ora sono la stessa cosa. Il pulsante **Anonimizza** in **Comunicazioni → Privacy** resta per chi la chiede esplicitamente: vedi [Anonimizzare un ex socio e scaricare i dati di una persona](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati).
+Per tutti gli altri le due azioni sono la stessa cosa. Il pulsante **Anonimizza** in **Comunicazioni → Privacy** resta per chi la chiede esplicitamente: vedi [Anonimizzare un ex socio e scaricare i dati di una persona](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati).
 
 ## Persone eliminate in passato
 
@@ -50,9 +60,13 @@ MD,
 
 I certificati medici che non servono più si cancellano da soli, con il loro file. Vale per il registro descritto in [Tenere i certificati medici sportivi dei soci](guida:certificati-medici-sportivi).
 
-- **Certificato sostituito.** Se la persona ne ha uno più recente, già iniziato, quello vecchio si cancella 30 giorni dopo l'inizio del nuovo.
-- **Certificato scaduto.** Si cancella dopo 12 mesi dalla scadenza, se la persona non è più iscritta ad attività che lo chiedono e non ha prenotazioni future. Chi è ancora iscritto lo tiene, e lo vedi «scaduto» come sempre.
-- **Persona eliminata o anonimizzata.** I certificati si cancellano subito.
+- **Certificato sostituito.** Se la persona ne ha uno più recente, già iniziato, quello vecchio si cancella 30 giorni dopo l'inizio del nuovo, ma non prima della chiusura dell'anno fiscale in cui ha smesso di servire (o, se l'anno non si chiude, 12 mesi).
+- **Certificato scaduto.** Si cancella dopo 12 mesi dalla scadenza, o dopo la durata che hai impostato, e non prima della chiusura dell'anno fiscale in cui ha smesso di servire (o 12 mesi). Vale la più lunga delle due attese. Si cancella solo se la persona non è più iscritta ad attività che lo chiedono e non ha prenotazioni future. Chi è ancora iscritto lo tiene, e lo vedi «scaduto» come sempre.
+- **Persona anonimizzata.** I certificati si cancellano subito. Per un socio di un anno non chiuso vedi [Eliminare una persona](guida:eliminare-una-persona).
+
+Gli anni prima del primo anno fiscale del programma contano come chiusi. I 30 giorni dei sostituiti valgono quindi solo negli anni chiusi.
+
+La documentazione su infortuni, risarcimenti e simili la conserva l'ente, sotto la responsabilità di chi lo rappresenta.
 
 ## Cambiare i 12 mesi
 

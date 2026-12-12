@@ -334,6 +334,8 @@ L'anonimizzazione toglie nome, contatti, codice fiscale, tessera e note, scolleg
 
 Non si può anonimizzare chi ha ospiti, iscrizioni a corsi, prenotazioni future o cariche, né un amministratore: prima risolvi queste situazioni.
 
+Chi ha una tessera in un anno fiscale non chiuso non è ancora un ex socio: non si anonimizza finché l'anno non è chiuso («potrai renderlo anonimo dopo la chiusura dell'anno»). Nel frattempo **Elimina persona** lo disattiva: vedi [Eliminare una persona](guida:eliminare-una-persona).
+
 ## Ex soci da anonimizzare
 
 L'elenco **Ex soci da anonimizzare** mostra chi è inattivo da più di N anni (5 di partenza, modificabile nelle impostazioni). La decisione è tua, caso per caso.
