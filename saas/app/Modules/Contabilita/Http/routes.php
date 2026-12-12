@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Http\Controllers\MissionReportController;
 use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
+use App\Modules\Contabilita\Http\Controllers\TransparencyController;
 use App\Modules\Contabilita\Http\Controllers\VatRegistersController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
@@ -80,6 +81,18 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
         Route::put('/legge-398/voci', [L398Controller::class, 'categories'])->name('l398.categories');
         Route::put('/legge-398/{year}/avviso', [L398Controller::class, 'dismiss'])->whereNumber('year')->name('l398.dismiss');
         Route::put('/legge-398/{year}/{quarter}/versamento', [L398Controller::class, 'paid'])->whereNumber('year')->where('quarter', '[1-4]')->name('l398.paid');
+    });
+});
+
+// Trasparenza dei contributi pubblici, L. 124/2017 (add-on Fiscale): voci dei contributi, totale dell'anno, pubblicazione.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:transparency'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/trasparenza', [TransparencyController::class, 'index'])->name('transparency');
+        Route::get('/trasparenza/{year}/esporta', [TransparencyController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('transparency.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/trasparenza/voci', [TransparencyController::class, 'categories'])->name('transparency.categories');
+        Route::put('/trasparenza/{year}/pubblicazione', [TransparencyController::class, 'published'])->whereNumber('year')->name('transparency.published');
     });
 });
 
