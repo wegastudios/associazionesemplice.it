@@ -35,8 +35,7 @@ final readonly class ConsentBundle
         $items = [];
         foreach ($active as $code => $params) {
             $service = ServiceCatalog::find($code);
-            // Mappe e video si mostrano dentro una sezione della pagina: finché non c'è, non si caricano e non si citano.
-            if ($service !== null && $service->category !== ServiceCategory::Media && $service->check($params)['errors'] === []) {
+            if ($service !== null && $service->check($params)['errors'] === []) {
                 $items[] = ['service' => $service, 'params' => $params];
             }
         }
@@ -150,9 +149,15 @@ final readonly class ConsentBundle
             return $base;
         }
         $hosts = [];
+        $frames = [];
         foreach ($this->items as $item) {
             foreach ($item['service']->hostsFor($item['params']) as $host) {
-                $hosts['https://'.$host] = true;
+                // Mappe e video sono riquadri: il loro host si apre solo per i riquadri, mai per gli script.
+                if ($item['service']->category === ServiceCategory::Media) {
+                    $frames['https://'.$host] = true;
+                } else {
+                    $hosts['https://'.$host] = true;
+                }
             }
         }
         foreach ($this->modules as $module) {
@@ -164,7 +169,31 @@ final readonly class ConsentBundle
         $policy = str_replace("script-src 'none'", "script-src 'self'".$list, $base);
         $policy = str_replace("img-src 'self' data:", "img-src 'self' data:".$list, $policy);
 
-        return $policy."; connect-src 'self'".$list;
+        return $policy."; connect-src 'self'".$list.($frames === [] ? '' : '; frame-src '.implode(' ', array_keys($frames)));
+    }
+
+    /**
+     * I riquadri delle mappe (`map`) o dei video (`video`): al posto del contenuto c'è un invito a caricarlo, che vale come
+     * consenso alla categoria «Mappe e video».
+     *
+     * @param  'map'|'video'  $kind
+     */
+    public function mediaHtml(string $kind): string
+    {
+        $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $out = '';
+        foreach ($this->items as $item) {
+            $s = $item['service'];
+            if ($s->category !== ServiceCategory::Media || ($s->code === 'google_maps') !== ($kind === 'map')) {
+                continue;
+            }
+            $title = $kind === 'map' ? 'Mappa' : 'Video';
+            $out .= '<section class="section"><div class="wrap"><h2>'.$title.'</h2><div class="cs-media" data-consent-media="'.$e($s->code).'">'
+                .'<p>Il contenuto è di '.$e($s->vendor).' e si carica solo se lo accetti. <a href="/cookie">Cookie e servizi</a></p>'
+                .'<button type="button" class="cs-btn" data-consent-media-load>'.($kind === 'map' ? 'Mostra la mappa' : 'Mostra il video').'</button></div></div></section>';
+        }
+
+        return $out;
     }
 
     /** Il paragrafo «Cookie e servizi di altri» dell'informativa. */

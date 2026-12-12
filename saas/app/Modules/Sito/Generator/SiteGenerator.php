@@ -56,10 +56,13 @@ final class SiteGenerator
             'assets/site.css' => SiteCss::base(),
             'assets/theme.css' => SiteCss::theme($palette, $font),
         ];
+        $mapSlug = self::contactSlug($pages);
         foreach ($pages as $page) {
             $slug = self::str($page, 'slug');
             $path = $slug === 'home' ? 'index.html' : $slug.'/index.html';
-            $files[$path] = $this->page($page, $site, $action, $nav, $identity, $content);
+            $media = ($slug === $mapSlug ? $this->consent->mediaHtml('map') : '').($slug === 'home' ? $this->consent->mediaHtml('video') : '');
+            $html = $this->page($page, $site, $action, $nav, $identity, $content);
+            $files[$path] = $media === '' ? $html : str_replace('</main>', $media.'</main>', $html);
         }
 
         foreach ($content->events as $event) {
@@ -80,6 +83,25 @@ final class SiteGenerator
         }
 
         return $files;
+    }
+
+    /**
+     * La pagina dove va la mappa: la prima con la sezione dei contatti, altrimenti la principale.
+     *
+     * @param  array<mixed>  $pages
+     */
+    private static function contactSlug(array $pages): string
+    {
+        foreach ($pages as $page) {
+            $sections = is_array($page) && is_array($page['sections'] ?? null) ? $page['sections'] : [];
+            foreach ($sections as $section) {
+                if (is_array($section) && ($section['type'] ?? null) === SectionType::Contact->value) {
+                    return self::str($page, 'slug');
+                }
+            }
+        }
+
+        return 'home';
     }
 
     /**
