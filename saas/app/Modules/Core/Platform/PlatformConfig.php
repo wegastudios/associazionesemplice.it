@@ -105,8 +105,8 @@ final readonly class PlatformConfig
             $c->set('saas.domains.delegation_hours', (int) $s['domains.delegation_hours']);
         }
         $registrars = [];
-        foreach ([1, 2] as $n) {
-            $p = "domains.registrar{$n}_";
+        foreach (['a', 'b'] as $n) {
+            $p = "domains.registrar_{$n}_";
             if (isset($s[$p.'name'])) {
                 $registrars[] = ['name' => $s[$p.'name'], 'url' => $s[$p.'url'] ?? null, 'register_price' => $s[$p.'register_price'] ?? null,
                     'renew_price' => $s[$p.'renew_price'] ?? null, 'checked_on' => $s[$p.'checked_on'] ?? null];

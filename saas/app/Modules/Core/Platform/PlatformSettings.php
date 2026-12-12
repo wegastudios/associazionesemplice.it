@@ -65,16 +65,16 @@ final readonly class PlatformSettings implements PlatformSettingsStore
         'domains.delegation_hours' => ['Ore di attesa della delega prima di segnalare un errore', false, 'hours'],
         // Dove l'associazione compra il dominio a nome suo (decisione dell'11/12/2026): link affiliato e prezzi scritti a
         // mano dallo staff, mai letti dai registrar. Ai clienti un registrar si mostra solo con il prezzo di rinnovo.
-        'domains.registrar1_name' => ['Registrar 1: nome', false, 'text'],
-        'domains.registrar1_url' => ['Registrar 1: link (affiliato) per comprare il dominio', false, 'https'],
-        'domains.registrar1_register_price' => ['Registrar 1: prezzo del primo anno (€, IVA inclusa)', false, 'price'],
-        'domains.registrar1_renew_price' => ['Registrar 1: prezzo di rinnovo all\'anno (€, IVA inclusa)', false, 'price'],
-        'domains.registrar1_checked_on' => ['Registrar 1: prezzi controllati il (AAAA-MM-GG)', false, 'date'],
-        'domains.registrar2_name' => ['Registrar 2: nome', false, 'text'],
-        'domains.registrar2_url' => ['Registrar 2: link (affiliato) per comprare il dominio', false, 'https'],
-        'domains.registrar2_register_price' => ['Registrar 2: prezzo del primo anno (€, IVA inclusa)', false, 'price'],
-        'domains.registrar2_renew_price' => ['Registrar 2: prezzo di rinnovo all\'anno (€, IVA inclusa)', false, 'price'],
-        'domains.registrar2_checked_on' => ['Registrar 2: prezzi controllati il (AAAA-MM-GG)', false, 'date'],
+        'domains.registrar_a_name' => ['Registrar 1: nome', false, 'text'],
+        'domains.registrar_a_url' => ['Registrar 1: link (affiliato) per comprare il dominio', false, 'https'],
+        'domains.registrar_a_register_price' => ['Registrar 1: prezzo del primo anno (€, IVA inclusa)', false, 'price'],
+        'domains.registrar_a_renew_price' => ['Registrar 1: prezzo di rinnovo all\'anno (€, IVA inclusa)', false, 'price'],
+        'domains.registrar_a_checked_on' => ['Registrar 1: prezzi controllati il (AAAA-MM-GG)', false, 'date'],
+        'domains.registrar_b_name' => ['Registrar 2: nome', false, 'text'],
+        'domains.registrar_b_url' => ['Registrar 2: link (affiliato) per comprare il dominio', false, 'https'],
+        'domains.registrar_b_register_price' => ['Registrar 2: prezzo del primo anno (€, IVA inclusa)', false, 'price'],
+        'domains.registrar_b_renew_price' => ['Registrar 2: prezzo di rinnovo all\'anno (€, IVA inclusa)', false, 'price'],
+        'domains.registrar_b_checked_on' => ['Registrar 2: prezzi controllati il (AAAA-MM-GG)', false, 'date'],
     ];
 
     private const CACHE_KEY = 'saas:platform-settings:v1';

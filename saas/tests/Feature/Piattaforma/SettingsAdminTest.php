@@ -63,8 +63,8 @@ it('salva i registrar con i prezzi e rifiuta prezzi e date non validi', function
     $this->get('/saas/admin/impostazioni')->assertOk()->assertSee('Registrar 1: prezzo di rinnovo');
 
     $this->post('/saas/admin/impostazioni', ['settings' => [
-        'domains_registrar1_name' => 'Registrar Uno', 'domains_registrar1_url' => 'https://registrar.example.test/?ref=as',
-        'domains_registrar1_register_price' => '9,99', 'domains_registrar1_renew_price' => '14,50', 'domains_registrar1_checked_on' => '2026-12-12',
+        'domains_registrar_a_name' => 'Registrar Uno', 'domains_registrar_a_url' => 'https://registrar.example.test/?ref=as',
+        'domains_registrar_a_register_price' => '9,99', 'domains_registrar_a_renew_price' => '14,50', 'domains_registrar_a_checked_on' => '2026-12-12',
     ]])->assertRedirect('/saas/admin/impostazioni');
 
     app(PlatformConfig::class)->apply();
@@ -72,6 +72,6 @@ it('salva i registrar con i prezzi e rifiuta prezzi e date non validi', function
         'name' => 'Registrar Uno', 'url' => 'https://registrar.example.test/?ref=as', 'register_price' => '9,99', 'renew_price' => '14,50', 'checked_on' => '2026-12-12',
     ]]);
 
-    $this->post('/saas/admin/impostazioni', ['settings' => ['domains_registrar2_renew_price' => 'tanti', 'domains_registrar2_checked_on' => '2026-02-30']])
+    $this->post('/saas/admin/impostazioni', ['settings' => ['domains_registrar_b_renew_price' => 'tanti', 'domains_registrar_b_checked_on' => '2026-02-30']])
         ->assertOk()->assertSee('importo in euro')->assertSee('AAAA-MM-GG');
 });
