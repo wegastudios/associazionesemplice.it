@@ -10,11 +10,13 @@ use App\Modules\Core\Contracts\SiteHosts;
 use App\Modules\Core\Contracts\SubdomainNameSource;
 use App\Modules\Sito\Console\PurgeSiteUsageCommand;
 use App\Modules\Sito\Contracts\SiteModeration;
+use App\Modules\Sito\Contracts\SiteSupportTickets;
 use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Http\Middleware\ServeSiteOnOwnDomain;
 use App\Modules\Sito\Menu\SitoMenu;
 use App\Modules\Sito\Services\CentralSiteModeration;
 use App\Modules\Sito\Services\FakeSiteWriter;
+use App\Modules\Sito\Services\NullSiteSupportTickets;
 use App\Modules\Sito\Services\PublishedSiteHosts;
 use App\Modules\Sito\Services\SiteAddOnData;
 use App\Modules\Sito\Services\SiteNames;
@@ -36,6 +38,7 @@ final class SitoServiceProvider extends ServiceProvider
         $this->app->bind(SiteWriter::class, FakeSiteWriter::class);
         // Moderazione dello staff: legge e sospende fuori dall'RLS delle associazioni.
         $this->app->bind(SiteModeration::class, CentralSiteModeration::class);
+        $this->app->bind(SiteSupportTickets::class, NullSiteSupportTickets::class);
         // Core lascia passare sui sottodomini solo i siti pubblicati (RestrictToAppHost).
         $this->app->bind(SiteHosts::class, PublishedSiteHosts::class);
         // Gli indirizzi dei siti contano nel controllo «nome libero» anche con l'add-on spento.
