@@ -312,3 +312,22 @@ it('con il CNAME spento non lo propone né lo accetta; acceso, vale per www e ma
     $this->artisan('saas:portal:verify-domains')->assertSuccessful();
     expect($row('state'))->toBe('pending')->and((string) $row('message'))->not->toContain('CNAME');
 });
+
+it('propone i registrar solo con la funzione accesa e mai senza il prezzo di rinnovo', function (): void {
+    $this->putJson("/api/portale/v2/orgs/{$this->orgId}/subscription", ['token' => portalToken($this->portal, 'subscription', servicesSubscription($this->orgId, 1, [['code' => 'custom_domain', 'qty' => 1]]))])->assertOk();
+    $set = fn () => ($this->call)("orgs/{$this->orgId}/domain/set", 'domain_set', ['ref' => 'sub_123', 'domain' => 'www.polisportivaalfa.it']);
+    config(['saas.domains.registrars' => [
+        ['name' => 'Registrar Uno', 'url' => 'https://uno.example.test/?ref=as', 'register_price' => '9,99', 'renew_price' => '14,5', 'checked_on' => '2026-12-12'],
+        ['name' => 'Senza rinnovo', 'url' => 'https://due.example.test/', 'register_price' => '1', 'renew_price' => null, 'checked_on' => '2026-12-12'],
+        ['name' => 'Link non sicuro', 'url' => 'http://tre.example.test/', 'register_price' => null, 'renew_price' => '10', 'checked_on' => '2026-12-12'],
+    ]]);
+
+    // Spento (la partenza): nessun registrar nella risposta.
+    $set()->assertOk()->assertJsonMissingPath('registrars');
+
+    // Acceso: solo quello completo, con il rinnovo in centesimi.
+    config(['saas.domains.registrars_enabled' => true]);
+    $set()->assertOk()->assertJsonPath('registrars', [
+        ['name' => 'Registrar Uno', 'url' => 'https://uno.example.test/?ref=as', 'register_cents' => 999, 'renew_cents' => 1450, 'checked_on' => '2026-12-12'],
+    ]);
+});
