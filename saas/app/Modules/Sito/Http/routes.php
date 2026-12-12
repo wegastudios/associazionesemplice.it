@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
 use App\Modules\Sito\Http\Controllers\SiteReportController;
-use App\Modules\Sito\Http\Controllers\SiteServicesController;
 use App\Modules\Sito\Http\Controllers\SitesController;
+use App\Modules\Sito\Http\Controllers\SiteServicesController;
 use App\Modules\Sito\Services\ReservedPaths;
 use Illuminate\Support\Facades\Route;
 
