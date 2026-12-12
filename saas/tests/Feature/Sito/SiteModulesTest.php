@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Contracts\SiteSupportTickets;
+use App\Modules\Sito\Mail\SiteModuleNotice;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteModules;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 
 // Moduli script: solo ciò che lo staff approva va sul sito; la modifica non toglie il modulo approvato finché non è decisa.
@@ -146,4 +149,39 @@ it('non si sostituisce da un sito il modulo di un altro sito dello stesso ente',
 
     expect(fn () => $this->modules->submit($this->alpha->id, (string) Str::uuid7(), 'Altro', 'marketing', 'b()', [], [], Responsibility::VERSION, $this->user, $id))
         ->toThrow(SiteError::class, 'non è più quello approvato');
+});
+
+it('avvisa titolare e amministratori a ogni cambio, non gli altri operatori né gli altri enti', function (): void {
+    Notification::fake();
+    foreach ([['titolare@example.com', OrgRole::Owner], ['admin@example.com', OrgRole::Admin], ['operatore@example.com', OrgRole::Operator]] as [$email, $role]) {
+        $this->addOperator($this->alpha, $this->createUser($email, twoFactor: true), $role);
+    }
+    $this->addOperator($this->beta, $this->createUser('altro@example.com', twoFactor: true), OrgRole::Owner);
+    $sent = function (): array {
+        $out = [];
+        Notification::assertSentOnDemand(SiteModuleNotice::class, function (SiteModuleNotice $n, array $channels, object $to) use (&$out): bool {
+            $out[] = $n->action.' '.$to->routes['mail'];
+
+            return true;
+        });
+        sort($out);
+
+        return $out;
+    };
+
+    $id = ($this->send)();
+    expect($sent())->toBe(['submitted admin@example.com', 'submitted titolare@example.com']);
+
+    $this->modules->approve($id, $this->staff);
+    $this->modules->setActive($this->alpha->id, $id, false, $this->user);
+    $this->modules->setActive($this->alpha->id, $id, true, $this->user);
+    $this->modules->disableAll($this->alpha->id, $this->site, $this->staff);
+    $second = ($this->send)('b()', name: 'Altro');
+    $this->modules->reject($second, $this->staff, 'Non va.');
+    $third = ($this->send)('c()', name: 'Terzo');
+    $this->modules->withdraw($this->alpha->id, $third, $this->user);
+
+    $actions = array_values(array_unique(array_map(static fn (string $line): string => explode(' ', $line)[0], $sent())));
+    expect($actions)->toBe(['approved', 'disabled', 'disabled_by_staff', 'enabled', 'rejected', 'submitted', 'withdrawn'])
+        ->and(implode(' ', $sent()))->not->toContain('operatore@')->not->toContain('altro@');
 });

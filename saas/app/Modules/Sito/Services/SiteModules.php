@@ -30,7 +30,7 @@ final readonly class SiteModules
 
     private const HOST = '#^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$#D';
 
-    public function __construct(private DatabaseManager $db, private SiteSupportTickets $tickets, private ExceptionHandler $errors) {}
+    public function __construct(private DatabaseManager $db, private SiteSupportTickets $tickets, private ExceptionHandler $errors, private SiteModuleNotices $notices) {}
 
     /**
      * @param  array<array-key, mixed>  $sources  indirizzi https di script esterni, caricati prima del codice
@@ -115,6 +115,7 @@ final readonly class SiteModules
         });
 
         $this->safely(fn () => $this->tickets->open($request, $orgId, $siteId, $id, $name));
+        $this->notify($orgId, 'submitted', $name);
 
         return $id;
     }
@@ -122,7 +123,7 @@ final readonly class SiteModules
     /** Lo staff approva: da adesso il modulo (e solo questo contenuto) è sul sito; l'eventuale versione di prima esce. */
     public function approve(string $id, string $staffId): void
     {
-        $request = $this->db()->transaction(function () use ($id, $staffId): string {
+        [$request, $orgId, $name] = $this->db()->transaction(function () use ($id, $staffId): array {
             $row = $this->pendingRow($id);
             $this->db()->table('core.site_modules')->where('id', $id)->update(['status' => 'approved', 'active' => true, 'decided_by' => $staffId, 'decided_at' => now()]);
             if (is_string($row->replaces_id)) {
@@ -130,9 +131,10 @@ final readonly class SiteModules
             }
             $this->log(self::str($row->org_id ?? null), self::str($row->site_id ?? null), $id, 'approved', self::str($row->hash ?? null), $staffId, true, null);
 
-            return self::str($row->request_uuid ?? null);
+            return [self::str($row->request_uuid ?? null), self::str($row->org_id ?? null), self::str($row->name ?? null)];
         });
         $this->safely(fn () => $this->tickets->close($request, 'Modulo approvato.'));
+        $this->notify($orgId, 'approved', $name);
     }
 
     /** @throws SiteError */
@@ -142,20 +144,21 @@ final readonly class SiteModules
         if ($reason === '' || mb_strlen($reason) > 500) {
             throw new SiteError('Scrivi il motivo del rifiuto (al massimo 500 caratteri).');
         }
-        $request = $this->db()->transaction(function () use ($id, $staffId, $reason): string {
+        [$request, $orgId, $name] = $this->db()->transaction(function () use ($id, $staffId, $reason): array {
             $row = $this->pendingRow($id);
             $this->db()->table('core.site_modules')->where('id', $id)->update(['status' => 'rejected', 'decided_by' => $staffId, 'decided_at' => now(), 'reason' => $reason]);
             $this->log(self::str($row->org_id ?? null), self::str($row->site_id ?? null), $id, 'rejected', self::str($row->hash ?? null), $staffId, true, null);
 
-            return self::str($row->request_uuid ?? null);
+            return [self::str($row->request_uuid ?? null), self::str($row->org_id ?? null), self::str($row->name ?? null)];
         });
         $this->safely(fn () => $this->tickets->close($request, 'Modulo rifiutato.'));
+        $this->notify($orgId, 'rejected', $name, $reason);
     }
 
     /** L'ente ritira una richiesta ancora in attesa. */
     public function withdraw(string $orgId, string $id, string $userId): void
     {
-        $request = $this->db()->transaction(function () use ($orgId, $id, $userId): ?string {
+        $withdrawn = $this->db()->transaction(function () use ($orgId, $id, $userId): ?array {
             $row = $this->row($orgId, $id, ['pending']);
             if ($row === null) {
                 return null;
@@ -163,38 +166,50 @@ final readonly class SiteModules
             $this->db()->table('core.site_modules')->where('id', $id)->update(['status' => 'withdrawn', 'decided_at' => now()]);
             $this->log($orgId, self::str($row->site_id ?? null), $id, 'withdrawn', self::str($row->hash ?? null), $userId, false, null);
 
-            return self::str($row->request_uuid ?? null);
+            return [self::str($row->request_uuid ?? null), self::str($row->name ?? null)];
         });
-        if ($request !== null) {
+        if ($withdrawn !== null) {
+            [$request, $name] = $withdrawn;
             $this->safely(fn () => $this->tickets->close($request, 'Richiesta ritirata dall\'associazione.'));
+            $this->notify($orgId, 'withdrawn', $name);
         }
     }
 
     /** Accende o spegne un modulo già approvato (spegnere non richiede lo staff). */
     public function setActive(string $orgId, string $id, bool $active, string $userId): void
     {
-        $this->db()->transaction(function () use ($orgId, $id, $active, $userId): void {
+        $name = $this->db()->transaction(function () use ($orgId, $id, $active, $userId): ?string {
             $row = $this->row($orgId, $id, ['approved']);
             if ($row === null || ($row->active === true) === $active) {
-                return;
+                return null;
             }
             $this->db()->table('core.site_modules')->where('id', $id)->update(['active' => $active]);
             $this->log($orgId, self::str($row->site_id ?? null), $id, $active ? 'enabled' : 'disabled', self::str($row->hash ?? null), $userId, false, null);
+
+            return self::str($row->name ?? null);
         });
+        if ($name !== null) {
+            $this->notify($orgId, $active ? 'enabled' : 'disabled', $name);
+        }
     }
 
     /** Lo staff spegne tutti i moduli di un sito. */
     public function disableAll(string $orgId, string $siteId, string $staffId): int
     {
-        return $this->db()->transaction(function () use ($orgId, $siteId, $staffId): int {
-            $rows = $this->db()->table('core.site_modules')->where('org_id', $orgId)->where('site_id', $siteId)->where('active', true)->lockForUpdate()->get(['id', 'hash']);
+        $names = $this->db()->transaction(function () use ($orgId, $siteId, $staffId): array {
+            $rows = $this->db()->table('core.site_modules')->where('org_id', $orgId)->where('site_id', $siteId)->where('active', true)->lockForUpdate()->get(['id', 'hash', 'name']);
             foreach ($rows as $row) {
                 $this->db()->table('core.site_modules')->where('id', $row->id)->update(['active' => false]);
                 $this->log($orgId, $siteId, self::str($row->id ?? null), 'disabled', self::str($row->hash ?? null), $staffId, true, null);
             }
 
-            return $rows->count();
+            return $rows->map(fn (stdClass $row): string => self::str($row->name ?? null))->values()->all();
         });
+        foreach ($names as $name) {
+            $this->notify($orgId, 'disabled_by_staff', $name);
+        }
+
+        return count($names);
     }
 
     /** I moduli che vanno sul sito: approvati e accesi.
@@ -310,6 +325,12 @@ final readonly class SiteModules
     private static function str(mixed $value): string
     {
         return is_string($value) ? $value : '';
+    }
+
+    /** L'avviso per email non ferma l'operazione. */
+    private function notify(string $orgId, string $action, string $name, ?string $reason = null): void
+    {
+        $this->safely(fn () => $this->notices->send($orgId, $action, $name, $reason));
     }
 
     /**
