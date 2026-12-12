@@ -8,10 +8,12 @@ use App\Modules\Comunicazioni\Console\CommunicationsStatusCommand;
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
 use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
+use App\Modules\Comunicazioni\Demo\DemoBroadcasts;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
 use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
 use App\Modules\Comunicazioni\Services\ForgetDeletedSubscriber;
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
@@ -28,6 +30,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     {
         $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
         $this->app->tag([ComunicazioniAddOnData::class], AddOnData::TAG);
+        $this->app->tag([DemoBroadcasts::class], DemoSeeder::TAG);
     }
 
     public function boot(): void
