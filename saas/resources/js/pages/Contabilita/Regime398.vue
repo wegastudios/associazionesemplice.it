@@ -7,7 +7,7 @@ import PageHeader from '../../components/ui/PageHeader.vue';
 const props = defineProps({
     eligible: Boolean, since: { type: String, default: null }, sinceLabel: { type: String, default: null }, year: Number, years: Array, kinds: Object,
     categories: Array, months: Array, quarters: Array, proceeds: String, cap: String, counter: String, percent: Number, endsFrom: { type: String, default: null },
-    previous: String, previousCounter: String, dismissed: Boolean, warnFrom: String, fixedFrom: String, canEdit: Boolean, canSettings: Boolean,
+    previous: String, previousCap: String, previousCounter: String, dismissed: Boolean, warnFrom: String, fixedFrom: String, canEdit: Boolean, canSettings: Boolean,
 });
 
 const field = 'field';
@@ -51,7 +51,7 @@ const print = () => window.print();
         </section>
 
         <template v-if="since">
-            <div v-if="previousCounter === 'over'" class="mt-4 rounded border border-danger/30 bg-danger-soft p-3 text-sm" role="note">Nel {{ year - 1 }} i proventi commerciali ({{ previous }}) hanno superato i {{ cap }}: chiedi al commercialista se il regime vale ancora.</div>
+            <div v-if="previousCounter === 'over'" class="mt-4 rounded border border-danger/30 bg-danger-soft p-3 text-sm" role="note">Nel {{ year - 1 }} i proventi commerciali ({{ previous }}) hanno superato i {{ previousCap }}: chiedi al commercialista se il regime vale ancora.</div>
             <div v-if="counter !== 'ok' && !(counter === 'near' && dismissed)" class="mt-4 rounded border p-3 text-sm" :class="counter === 'near' ? 'border-warn-ink/30 bg-warn-soft text-warn-ink' : 'border-danger/30 bg-danger-soft'" role="note">
                 <template v-if="counter === 'over'">I proventi commerciali del {{ year }} hanno superato i {{ cap }}: il regime cessa dal mese dopo ({{ endsFrom }}). Parlane subito con il commercialista.</template>
                 <template v-else-if="counter === 'close'">I proventi commerciali del {{ year }} hanno passato i {{ fixedFrom }}: il limite è {{ cap }}. Parlane con il commercialista. Questo avviso resta finché l'anno non finisce.</template>
