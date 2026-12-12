@@ -11,7 +11,7 @@
     @forelse ($requests as $r)
         <div class="card">
             <h2>{{ $r['name'] }} · {{ $r['category'] }}</h2>
-            <p><a href="{{ route('platform.orgs.show', ['org' => $r['org_id']]) }}">{{ $r['org_name'] }}</a>@if ($r['subdomain'] !== null) · sito {{ $r['subdomain'] }}@else · sito non ancora pubblicato@endif · inviato il {{ \Illuminate\Support\Carbon::parse($r['submitted_at'])->timezone('Europe/Rome')->format('d/m/Y H:i') }}</p>
+            <p><a href="{{ route('platform.orgs.show', ['org' => $r['org_id']]) }}">{{ $r['org_name'] }}</a> · {{ $r['subdomain'] !== null ? 'sito '.$r['subdomain'] : 'sito non ancora pubblicato' }} · inviato il {{ \Illuminate\Support\Carbon::parse($r['submitted_at'])->timezone('Europe/Rome')->format('d/m/Y H:i') }}</p>
             <p>Script esterni: {{ $r['sources'] === [] ? 'nessuno' : implode(', ', $r['sources']) }}<br>Siti contattati: {{ $r['hosts'] === [] ? 'nessuno' : implode(', ', $r['hosts']) }}</p>
             @if ($r['code'] !== '')<pre class="scroll">{{ $r['code'] }}</pre>@endif
             @if ($r['previous'] !== null)
