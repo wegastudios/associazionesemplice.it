@@ -7,7 +7,7 @@
     'use strict';
     var CONFIG = __CONFIG__;
     var COOKIE = 'consenso_sito';
-    var LABELS = { statistics: 'Statistiche', marketing: 'Marketing', media: 'Mappe e video' };
+    var LABELS = { statistics: 'Statistiche', marketing: 'Marketing', functional: 'Funzionali', media: 'Mappe e video' };
     var started = {};
 
     function read() {
@@ -30,6 +30,16 @@
         node.src = src;
         Object.keys(attributes || {}).forEach(function (key) { node.setAttribute(key, attributes[key]); });
         document.head.appendChild(node);
+    }
+
+    /* Gli script aggiunti dall'associazione (approvati): prima gli indirizzi esterni, poi il codice, nell'ordine. */
+    function module(item) {
+        (item.file ? item.sources.concat([item.file]) : item.sources).forEach(function (src) {
+            var node = document.createElement('script');
+            node.async = false;
+            node.src = src;
+            document.head.appendChild(node);
+        });
     }
 
     var LOADERS = {
@@ -70,6 +80,11 @@
             if (started[service.code] || (service.consent && categories.indexOf(service.category) === -1) || !LOADERS[service.code]) { return; }
             started[service.code] = true;
             LOADERS[service.code](service.params);
+        });
+        CONFIG.modules.forEach(function (item) {
+            if (started[item.code] || (item.consent && categories.indexOf(item.category) === -1)) { return; }
+            started[item.code] = true;
+            module(item);
         });
     }
 

@@ -70,3 +70,18 @@ it('il consenso chiesto per le statistiche nostre fa comparire il banner e ricon
         ->and($bundle->allows(null, ServiceCategory::Statistics))->toBeFalse()
         ->and($bundle->allows('non json', ServiceCategory::Statistics))->toBeFalse();
 });
+
+it('un modulo script approvato parte dopo il consenso, da un file nostro, con i soli host dichiarati', function () use ($base): void {
+    $module = ['name' => 'Chat <prova>', 'category' => 'marketing', 'code' => 'window.chat = 1;', 'sources' => ['https://cdn.example.org/chat.js'], 'hosts' => ['cdn.example.org', 'api.example.org'], 'hash' => str_repeat('a', 64)];
+    $bundle = new ConsentBundle([], false, [$module]);
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+
+    expect($bundle->categories())->toBe(['marketing'])
+        ->and($bundle->contentSecurityPolicy($base))->toContain("script-src 'self' https://cdn.example.org https://api.example.org;")->not->toContain('unsafe-inline')
+        ->and($files['assets/moduli/aaaaaaaaaaaaaaaa.js'])->toBe('window.chat = 1;')
+        ->and($files['assets/consenso.js'])->toContain('"consent":true')->not->toContain('window.chat')
+        ->and($files['index.html'])->not->toContain('cdn.example.org')
+        ->and($files['cookie/index.html'])->toContain('Chat &lt;prova&gt;')->toContain('cdn.example.org, api.example.org')
+        ->and($files['privacy/index.html'])->toContain('script aggiunto dall')
+        ->and($bundle->version())->not->toBe((new ConsentBundle([], false, [['hash' => str_repeat('b', 64)] + $module]))->version());
+});

@@ -15,6 +15,7 @@ use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteVersion;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
+use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use Illuminate\Database\DatabaseManager;
@@ -49,6 +50,7 @@ final readonly class PublicSiteController
         private SiteAssets $assets,
         private SiteStats $stats,
         private SiteServices $services,
+        private SiteModules $modules,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -91,7 +93,7 @@ final readonly class PublicSiteController
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
             return $this->media($siteId, $orgId, $m[1]);
         }
-        $consent = $this->context->run($orgId, fn (): ConsentBundle => $this->consent($siteId));
+        $consent = $this->context->run($orgId, fn (): ConsentBundle => $this->consent($siteId, $orgId));
         $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, $baseUrl, $site, $consent));
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
@@ -154,12 +156,12 @@ final readonly class PublicSiteController
         return str_contains(basename($path), '.') ? $path : $path.'/index.html';
     }
 
-    /** I servizi collegati al sito (catalogo chiuso): senza, il sito resta senza script. */
-    private function consent(string $siteId): ConsentBundle
+    /** I servizi del catalogo e i moduli script approvati: senza, il sito resta senza script. */
+    private function consent(string $siteId, string $orgId): ConsentBundle
     {
         $site = Site::query()->find($siteId);
 
-        return $site === null ? new ConsentBundle : new ConsentBundle($this->services->active($site), $site->stats_enabled && $site->stats_consent);
+        return $site === null ? new ConsentBundle : new ConsentBundle($this->services->active($site), $site->stats_enabled && $site->stats_consent, $this->modules->active($orgId, $siteId));
     }
 
     /** @return array<string, string>|null null se il sito non è in linea */

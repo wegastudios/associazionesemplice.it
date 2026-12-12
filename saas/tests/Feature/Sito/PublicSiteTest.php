@@ -15,6 +15,7 @@ use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\ReservedPaths;
 use App\Modules\Sito\Services\SiteEditor;
+use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Spec\Profile;
@@ -200,4 +201,23 @@ it('se l\'ente chiede il consenso per le statistiche, conta solo chi le ha accet
     $cookie = (string) json_encode(['v' => $bundle->version(), 'c' => ['statistics']]);
     $this->withUnencryptedCookie('consenso_sito', $cookie)->get($this->host.'/', ['User-Agent' => 'Mozilla/5.0'])->assertOk();
     expect($visits())->toBe(1);
+});
+
+it('va sul sito solo il modulo script approvato e acceso', function (): void {
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    $modules = app(SiteModules::class);
+    $user = (string) Str::uuid7();
+    $id = $modules->submit($this->alfa->id, $this->site->id, 'Chat', 'marketing', 'window.chat = 1;', [], ['api.example.org'], Responsibility::VERSION, $user);
+    $file = '/assets/moduli/'.substr($modules->pending()[0]['hash'], 0, 16).'.js';
+
+    $this->get($this->host.$file)->assertNotFound();
+    expect((string) $this->get($this->host.'/')->headers->get('Content-Security-Policy'))->toContain("script-src 'none'");
+
+    $modules->approve($id, (string) Str::uuid7());
+    $page = $this->get($this->host.'/')->assertOk();
+    expect((string) $page->headers->get('Content-Security-Policy'))->toContain("script-src 'self' https://api.example.org");
+    $this->get($this->host.$file)->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=UTF-8')->assertSee('window.chat = 1;', false);
+
+    $modules->setActive($this->alfa->id, $id, false, $user);
+    $this->get($this->host.$file)->assertNotFound();
 });
