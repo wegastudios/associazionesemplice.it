@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SiteService
 {
-    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names, private PublishedIndex $index, private SiteAssets $assets) {}
+    public function __construct(private OrgContext $context, private Entitlements $entitlements, private SiteNames $names, private PublishedIndex $index, private SiteAssets $assets, private SiteModules $modules) {}
 
     /** @throws SiteError */
     public function create(string $label, Profile $profile, string $name): Site
@@ -116,6 +116,7 @@ final readonly class SiteService
             $this->assets->purge($asset);
         }
         $this->index->remove($site->id);
+        $this->modules->purgeSite($site->org_id, $site->id);
         $site->delete();
         $this->names->release($name, $site->id);
     }
