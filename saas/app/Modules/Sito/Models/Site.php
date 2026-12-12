@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
  * lavorazione e versione pubblicata.
  *
  * @property string $id
+ * @property string $org_id
  * @property string $label
  * @property string $subdomain
  * @property CarbonImmutable|null $subdomain_changed_at
