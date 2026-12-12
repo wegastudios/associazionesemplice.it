@@ -84,12 +84,12 @@ const dropPhoto = () => router.post(`${base}/inventario/${editing.value}/foto/to
                 <label for="it-buy" class="mb-1 block text-sm font-semibold">Acquistato il</label>
                 <input id="it-buy" v-model="form.purchased_on" type="date" class="field w-full" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="it-notes" class="mb-1 block text-sm font-semibold">Note</label>
                 <textarea id="it-notes" v-model="form.notes" class="field w-full" rows="2" maxlength="3000"></textarea>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="flex gap-3 sm:col-span-2 lg:col-span-4">
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="flex gap-3 sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">{{ editing ? 'Salva' : 'Registra il bene' }}</button>
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Comunicazioni\Providers;
 
+use App\Modules\Comunicazioni\Console\CommunicationsStatusCommand;
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
 use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
@@ -37,7 +38,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [ForgetDeletedSubscriber::class, 'handle']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
+            $this->commands([CommunicationsStatusCommand::class, PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Testo e destinatari: 12 mesi dalla chiusura dell'anno, o 24 dall'invio se non è chiuso (BroadcastService::expiry); ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:broadcasts:purge')->dailyAt('04:47')->withoutOverlapping(60);

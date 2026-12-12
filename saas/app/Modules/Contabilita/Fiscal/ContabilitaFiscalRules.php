@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Fiscal;
 
 use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\FivePerMilleRules;
+use App\Modules\Contabilita\Rules\L398Rules;
 use App\Modules\Contabilita\Rules\RefundRules;
 use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRuleSet;
@@ -51,6 +52,12 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
 
     public const FUND_RELEASE_GAIN = 'ricavi';
 
+    public const L398_CAP = 'legge_398.limite';
+
+    public const L398_WARN = 'legge_398.avviso';
+
+    public const L398_FIXED = 'legge_398.avviso_fisso';
+
     public const ASSET_DISPOSAL_QUOTA = 'cespiti.quota_dismissione';
 
     public function rules(): array
@@ -95,6 +102,13 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
             new FiscalRule(self::FPM_SEND_DAYS, '5 per mille', 'Giorni dopo la scadenza del rendiconto per trasmetterlo', 'days', FivePerMilleRules::SEND_DAYS, $fpm.' c. 2', 0, 365),
             new FiscalRule(self::FPM_PUBLISH, '5 per mille', 'Pubblicare il rendiconto sul sito dell\'associazione (lo decide il commercialista)', 'bool', true, $fpm.' c. 5'),
             new FiscalRule(self::FPM_PUBLISH_DAYS, '5 per mille', 'Giorni dopo la scadenza della trasmissione per pubblicarlo', 'days', FivePerMilleRules::PUBLISH_DAYS, $fpm.' c. 5', 0, 365),
+            // L. 398 (titolare 9/12/2026: anche le soglie di legge sono dell'ente). Vale il valore al 31/12 dell'anno solare.
+            new FiscalRule(self::L398_CAP, 'Regime L.398', 'Limite dei proventi commerciali dell\'anno', 'cents', L398Rules::CAP,
+                'L. 398/1991 art. 1 c. 1. Superato il limite, il regime cessa dal mese dopo: lo valuta il commercialista', 0, 10_000_000_000),
+            new FiscalRule(self::L398_WARN, 'Regime L.398', 'Avviso che si può chiudere, dai proventi dell\'anno di', 'cents', L398Rules::WARN_FROM,
+                'Scelta del gestionale, non di legge (decisione del titolare 3/12/2026)', 0, 10_000_000_000),
+            new FiscalRule(self::L398_FIXED, 'Regime L.398', 'Avviso che resta fino a fine anno, dai proventi dell\'anno di', 'cents', L398Rules::FIXED_FROM,
+                'Scelta del gestionale, non di legge (decisione del titolare 3/12/2026)', 0, 10_000_000_000),
             // Titolare 9/12/2026: le scadenze IVA restano come promemoria, impostabili e senza rosso; la liquidazione la fa il commercialista.
             new FiscalRule(self::VAT_REMINDERS, 'IVA', 'Promemoria in Bacheca dei periodi IVA da chiudere e passare al commercialista', 'bool', true,
                 'Scadenze dei versamenti periodici: DPR 100/1998 art. 1 (mensili), DPR 542/1999 art. 7 (trimestrali); il promemoria è del gestionale'),

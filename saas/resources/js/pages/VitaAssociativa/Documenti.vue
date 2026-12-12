@@ -61,8 +61,8 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
                 <input id="dc-file" ref="fileInput" type="file" class="field w-full" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx,.odt,.xls,.xlsx,.ods" :required="!editing" @input="form.file = $event.target.files[0]" />
                 <span class="text-xs text-muted">PDF, foto, testi e fogli, fino a 10 MB.</span>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="flex gap-3 sm:col-span-2 lg:col-span-4">
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="flex gap-3 sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">{{ editing ? 'Salva' : 'Carica il documento' }}</button>
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>

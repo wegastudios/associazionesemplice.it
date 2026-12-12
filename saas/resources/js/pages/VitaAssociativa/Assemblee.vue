@@ -34,16 +34,16 @@ const when = (d) => (d ? d.replace('T', ' ').split(' ').map((p, i) => (i === 0 ?
                 <label for="as-place" class="mb-1 block text-sm font-semibold">Luogo</label>
                 <input id="as-place" v-model="form.place" class="field w-full" maxlength="190" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="as-title" class="mb-1 block text-sm font-semibold">Titolo</label>
                 <input id="as-title" v-model="form.title" class="field w-full" maxlength="190" required placeholder="Assemblea ordinaria dei soci" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="as-agenda" class="mb-1 block text-sm font-semibold">Ordine del giorno</label>
                 <textarea id="as-agenda" v-model="form.agenda" class="field w-full" rows="4" maxlength="5000"></textarea>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">Crea l'assemblea in bozza</button>
             </div>
         </form>
