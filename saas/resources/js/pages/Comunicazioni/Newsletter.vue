@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ settings: Object, providers: Array, lists: Array, listsError: String, canEdit: Boolean });
+const props = defineProps({ settings: Object, providers: Array, lists: Array, listsError: String, canEdit: Boolean, brevo: Object });
 
 const conf = useForm({ provider: props.settings.provider ?? props.providers[0]?.id ?? '', keys: {} });
 const fields = computed(() => props.providers.find((p) => p.id === conf.provider)?.fields ?? {});
@@ -40,6 +40,12 @@ const choose = () => pick.post('/gestionale/comunicazioni/newsletter/lista');
                     <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.label }}</option>
                 </select>
                 <p v-if="settings.provider && conf.provider !== settings.provider" class="mt-1 text-sm text-warn-ink">Cambiando fornitore ripartirai da una lista vuota: le persone entreranno nella nuova lista.</p>
+                <p v-if="conf.provider === 'brevo'" class="mt-2 text-sm text-muted">
+                    Non hai ancora un account?
+                    <a :href="brevo.url" class="font-semibold underline" target="_blank" :rel="brevo.affiliate ? 'sponsored noopener noreferrer' : 'noopener noreferrer'">Aprilo su Brevo</a>.
+                    L’account è tuo e paghi Brevo direttamente.
+                    <span v-if="brevo.affiliate">È un link affiliato: se apri l’account da qui, Brevo può riconoscerci una commissione.</span>
+                </p>
             </div>
             <div v-for="(label, key) in fields" :key="key">
                 <label :for="key" class="mb-1 block text-sm font-semibold">{{ label }}</label>
