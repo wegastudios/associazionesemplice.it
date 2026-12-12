@@ -20,6 +20,7 @@ use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +45,7 @@ final readonly class SitesController
         private ImageGeneration $imageAi,
         private CurrentOperator $operator,
         private OrgContext $context,
+        private SiteServices $services,
     ) {}
 
     public function index(): Response
@@ -97,6 +99,7 @@ final readonly class SitesController
             'imageAi' => $this->imageAi->available(),
             'ownDomain' => $this->sites->ownDomain(),
             'visits' => $this->stats->summary($model->id),
+            'services' => $this->services->panel($model),
         ]);
     }
 

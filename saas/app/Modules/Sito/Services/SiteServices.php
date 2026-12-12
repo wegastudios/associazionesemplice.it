@@ -6,6 +6,7 @@ namespace App\Modules\Sito\Services;
 
 use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Consent\ServiceCatalog;
+use App\Modules\Sito\Consent\ServiceCategory;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteServiceLog;
 use App\Modules\Sito\Models\SiteServiceSetting;
@@ -82,5 +83,32 @@ final readonly class SiteServices
     private function log(Site $site, string $code, string $action, array $params, string $userId, ?int $ackVersion): void
     {
         SiteServiceLog::query()->create(['site_id' => $site->id, 'code' => $code, 'action' => $action, 'params' => $params, 'user_id' => $userId, 'ack_version' => $ackVersion]);
+    }
+
+    /**
+     * I dati della scheda «Servizi e cookie». Mappe e video restano fuori finché il sito non ha la sezione che li mostra.
+     *
+     * @return array{version: int, text: string, items: list<array{code: string, name: string, vendor: string, category: string, consent: bool, purpose: string, active: bool, params: list<array{key: string, label: string, value: string}>}>}
+     */
+    public function panel(Site $site): array
+    {
+        $settings = SiteServiceSetting::query()->where('site_id', $site->id)->get()->keyBy('code');
+        $items = [];
+        foreach (ServiceCatalog::all() as $service) {
+            if ($service->category === ServiceCategory::Media) {
+                continue;
+            }
+            $setting = $settings->get($service->code);
+            $params = [];
+            foreach ($service->params as $param) {
+                $params[] = ['key' => $param->key, 'label' => $param->label, 'value' => $setting->params[$param->key] ?? $param->default ?? ''];
+            }
+            $items[] = [
+                'code' => $service->code, 'name' => $service->name, 'vendor' => $service->vendor, 'category' => $service->category->label(),
+                'consent' => $service->category->requiresConsent(), 'purpose' => $service->purpose, 'active' => $setting !== null && $setting->active, 'params' => $params,
+            ];
+        }
+
+        return ['version' => Responsibility::VERSION, 'text' => Responsibility::TEXT, 'items' => $items];
     }
 }
