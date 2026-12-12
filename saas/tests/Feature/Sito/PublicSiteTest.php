@@ -8,16 +8,19 @@ use App\Modules\Core\Contracts\FeatureSetting;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\ReservedPaths;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Il sito pubblicato sul sottodominio: servizio, sospensione, rotte esistenti intatte.
@@ -168,4 +171,15 @@ it('l\'host dell\'applicazione e del portale non è mai di un sito: la scelta de
     expect(ReservedPaths::isReservedLabel('app'))->toBeTrue()->and(ReservedPaths::isReservedLabel('portale'))->toBeTrue()
         ->and(ReservedPaths::isReservedLabel('alfa-pubblico'))->toBeFalse()
         ->and(ReservedPaths::isReserved('associazioni'))->toBeTrue();
+});
+
+it('con un servizio collegato la pagina pubblica apre solo il nostro script e i suoi host, e serve consenso.js', function (): void {
+    app(SiteServices::class)->enable($this->site, 'ga4', ['id' => 'G-ABC123XYZ9'], Responsibility::VERSION, (string) Str::uuid7());
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+
+    $home = $this->get($this->host.'/')->assertOk();
+    expect($home->headers->get('Content-Security-Policy'))->toContain("script-src 'self' https://www.googletagmanager.com")
+        ->and($home->getContent())->toContain('assets/consenso.js')->not->toContain('googletagmanager');
+    $this->get($this->host.'/assets/consenso.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=UTF-8')->assertSee('G-ABC123XYZ9', false);
+    $this->get($this->host.'/cookie')->assertOk()->assertSee('Google Analytics 4');
 });

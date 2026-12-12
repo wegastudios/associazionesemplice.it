@@ -1,0 +1,8 @@
+.cs-panel{position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:20;max-width:40rem;margin:0 auto;background:var(--bg);color:var(--text);border:1px solid #c5ced6;border-radius:.75rem;box-shadow:0 .5rem 2rem rgba(0,0,0,.18);padding:1rem 1.25rem}
+.cs-text{margin:0 0 .5rem}
+.cs-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.cs-actions .cs-btn{flex:1 1 8rem}
+.cs-btn{min-height:2.75rem;padding:.6rem 1rem;border:1px solid var(--primary);border-radius:.5rem;background:var(--primary);color:var(--on-primary);font:inherit;font-weight:700;cursor:pointer}
+.cs-choices{display:grid;gap:.5rem;margin-top:.75rem;justify-items:start}
+.cs-choices[hidden]{display:none}
+.cs-link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}

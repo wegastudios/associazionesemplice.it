@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Sito\Consent\ConsentBundle;
+use App\Modules\Sito\Generator\SiteGenerator;
+use App\Modules\Sito\Generator\SiteIdentity;
+
+$base = "default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'none'";
+
+it('senza servizi non aggiunge niente: nessuno script, nessuna pagina, politica invariata', function () use ($base): void {
+    $bundle = new ConsentBundle;
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+
+    expect($bundle->files())->toBe([])
+        ->and($bundle->contentSecurityPolicy($base))->toBe($base)
+        ->and($files)->not->toHaveKey('cookie/index.html')
+        ->and(implode('', $files))->not->toContain('<script src')->not->toContain('consenso');
+});
+
+it('con un servizio che traccia: banner, pagina cookie, informativa e politica solo per i suoi host', function () use ($base): void {
+    $bundle = new ConsentBundle(['ga4' => ['id' => 'G-ABC123XYZ9']]);
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+    $pages = implode('', array_filter($files, static fn (string $k): bool => str_ends_with($k, '.html'), ARRAY_FILTER_USE_KEY));
+    $policy = $bundle->contentSecurityPolicy($base);
+
+    // Nelle pagine c'è solo il nostro script: gli indirizzi di Google li apre lo script dopo il consenso.
+    expect($pages)->toContain('src="assets/consenso.js"')->not->toContain('googletagmanager.com')->not->toContain('G-ABC123XYZ9')
+        ->and($files['assets/consenso.js'])->toContain('G-ABC123XYZ9')->toContain('"categories":["statistics"]')->not->toContain('__CONFIG__')
+        ->and($files['privacy/index.html'])->toContain('Google Analytics 4')->toContain('art. 6, par. 1, lett. a')->not->toContain('non usa cookie')
+        ->and($files['cookie/index.html'])->toContain('consenso_sito')->toContain('_ga')
+        ->and($files['index.html'])->toContain('data-consent-open')
+        ->and($policy)->toContain("script-src 'self' https://www.googletagmanager.com")->toContain("connect-src 'self' https://")->toContain("form-action 'none'")
+        ->not->toContain('facebook')->not->toContain('unsafe');
+});
+
+it('le sole statistiche anonime non chiedono consenso', function (): void {
+    $bundle = new ConsentBundle(['plausible' => ['domain' => 'circolo.example.org']]);
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+
+    expect($bundle->needsBanner())->toBeFalse()
+        ->and($files['assets/consenso.js'])->toContain('"consent":false')->toContain('"categories":[]')
+        ->and($files['index.html'])->not->toContain('data-consent-open')
+        ->and($files['privacy/index.html'])->toContain('Non usano cookie')
+        ->and($files['cookie/index.html'])->toContain('Il sito non usa cookie');
+});
+
+it('ignora valori non validi, codici sconosciuti e, per ora, mappe e video', function (): void {
+    $bundle = new ConsentBundle(['ga4' => ['id' => '"></script>'], 'altro' => [], 'youtube' => ['video' => 'abcdefghijk']]);
+
+    expect($bundle->isEmpty())->toBeTrue();
+});

@@ -7,12 +7,14 @@ namespace App\Modules\Sito\Http\Controllers;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteVersion;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
+use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Response;
@@ -27,9 +29,9 @@ final readonly class PublicSiteController
 {
     public const CACHE_SECONDS = 120;
 
-    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8'];
+    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'js' => 'text/javascript; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8'];
 
-    /** Il sito vive accanto all'area soci: niente script, niente moduli, niente cornici, solo risorse sue. */
+    /** Il sito vive accanto all'area soci: niente script, niente moduli, niente cornici, solo risorse sue. Gli script compaiono solo se l'ente ha collegato un servizio (ConsentBundle). */
     private const SECURITY = [
         'X-Content-Type-Options' => 'nosniff',
         'X-Frame-Options' => 'DENY',
@@ -45,6 +47,7 @@ final readonly class PublicSiteController
         private AddOns $addOns,
         private SiteAssets $assets,
         private SiteStats $stats,
+        private SiteServices $services,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -87,7 +90,8 @@ final readonly class PublicSiteController
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
             return $this->media($siteId, $orgId, $m[1]);
         }
-        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, $baseUrl, $site));
+        $consent = $this->context->run($orgId, fn (): ConsentBundle => $this->consent($siteId));
+        $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, $baseUrl, $site, $consent));
         $key = $this->key($path);
         if ($files === null || ! isset($files[$key])) {
             abort(404);
@@ -98,11 +102,13 @@ final readonly class PublicSiteController
             $this->context->run($orgId, fn () => $this->stats->record($siteId, $page, $agent));
         }
         $ext = pathinfo($key, PATHINFO_EXTENSION);
+        $security = self::SECURITY;
+        $security['Content-Security-Policy'] = $consent->contentSecurityPolicy($security['Content-Security-Policy']);
 
         return new Response($files[$key], 200, [
             'Content-Type' => self::TYPES[$ext] ?? 'text/plain; charset=UTF-8',
             'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
-            ...self::SECURITY,
+            ...$security,
         ]);
     }
 
@@ -146,8 +152,16 @@ final readonly class PublicSiteController
         return str_contains(basename($path), '.') ? $path : $path.'/index.html';
     }
 
+    /** I servizi collegati al sito (catalogo chiuso): senza, il sito resta senza script. */
+    private function consent(string $siteId): ConsentBundle
+    {
+        $site = Site::query()->find($siteId);
+
+        return new ConsentBundle($site === null ? [] : $this->services->active($site));
+    }
+
     /** @return array<string, string>|null null se il sito non è in linea */
-    private function files(string $siteId, string $orgId, string $orgName, string $baseUrl, string $sub): ?array
+    private function files(string $siteId, string $orgId, string $orgName, string $baseUrl, string $sub, ConsentBundle $consent): ?array
     {
         $site = Site::query()->find($siteId);
         if ($site === null || $site->status !== 'published' || $site->published_version_id === null) {
@@ -157,13 +171,13 @@ final readonly class PublicSiteController
         $stats = $site->stats_enabled;
 
         /** @var array<string, string> */
-        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl).($stats ? ':s' : ''), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub, $stats): array {
+        return Cache::remember('site-files:'.$versionId.':'.hash('sha256', $baseUrl).($stats ? ':s' : '').':'.hash('sha256', (string) json_encode($consent->files())), self::CACHE_SECONDS, function () use ($versionId, $orgId, $orgName, $baseUrl, $sub, $stats, $consent): array {
             $version = SiteVersion::query()->findOrFail($versionId);
 
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
-            return (new SiteGenerator(null, $baseUrl, $report, $stats))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl, $report, $stats, $consent))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
         });
     }
 }
