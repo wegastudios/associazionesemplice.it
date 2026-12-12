@@ -37,6 +37,7 @@ enum Feature: string
     case VatRegisters = 'vat_registers';
     // Regime della L. 398/1991, a scelta dell'ente con la partita IVA: tipi di provento, prospetto mensile, scadenze dei versamenti, contatore dei 400.000 € (add-on Fiscale).
     case L398 = 'l398';
+    case Transparency = 'transparency';
     // Cassa e competenza (4/12/2026, come il Plugin Pro Fiscale): doppia vista del rendiconto, raccordo e «gestione per cassa pura» (add-on Fiscale).
     case AccountingViews = 'accounting_views';
     // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
@@ -92,6 +93,7 @@ enum Feature: string
             self::ProvisionalStatement => 'Rendiconto provvisorio',
             self::VatRegisters => 'Registri e liquidazione IVA',
             self::L398 => 'Regime L.398',
+            self::Transparency => 'Trasparenza dei contributi pubblici (L. 124/2017)',
             self::AccountingViews => 'Cassa e competenza: doppia vista, raccordo e gestione per cassa pura',
             self::DoubleEntry => 'Partita doppia e competenza',
             self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
@@ -144,7 +146,7 @@ enum Feature: string
             self::MemberApp => Package::MemberApp,
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
-            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::AccountingViews => Package::Fiscal,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::Transparency, self::AccountingViews => Package::Fiscal,
             self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual, self::MissionReport => Package::AdvancedAccounting,
             default => null,
         };
