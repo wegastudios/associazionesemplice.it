@@ -125,6 +125,16 @@ Come funziona:
 
 Anche questi valori di partenza sono da far controllare ai nostri consulenti: decidi con il tuo commercialista.
 
+## Regime L. 398: il limite e gli avvisi
+> Riguarda solo chi usa la pagina **Regime L.398**.
+
+Nella pagina Regole fiscali, area **Regime L.398**, ci sono tre importi:
+- **Limite dei proventi commerciali dell'anno**: di partenza 400.000 € (L. 398/1991 art. 1 c. 1). Superato il limite, il gestionale avvisa che il regime cessa dal mese dopo: la decisione resta del commercialista.
+- **Avviso che si può chiudere**: di partenza dai 300.000 €. È una scelta del gestionale, non di legge.
+- **Avviso che resta fino a fine anno**: di partenza dai 380.000 €. Anche questa è una scelta del gestionale.
+
+Per ogni anno solare vale la scelta in vigore al 31 dicembre: se cambi il limite a metà anno, conta per tutto quell'anno. L'anno prima resta con le sue soglie. Gli avvisi della Bacheca e la pagina Regime L.398 mostrano gli importi scelti.
+
 ## Un esempio: il promemoria dell'IVA
 Nell'area IVA trovi due regole sui [Registri IVA](guida:gestionale-registri-iva): il promemoria in Bacheca dei periodi da chiudere (Sì o No) e i giorni di anticipo con cui compare. Cambiale se il tuo commercialista preferisce un altro anticipo.
 MD,
