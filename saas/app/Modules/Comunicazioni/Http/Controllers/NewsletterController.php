@@ -37,9 +37,22 @@ final readonly class NewsletterController
         }
 
         return Inertia::render('Comunicazioni/Newsletter', [
-            'settings' => $settings, 'providers' => $providers, 'lists' => $lists, 'listsError' => $listsError,
+            'brevo' => self::brevoLink(), 'settings' => $settings, 'providers' => $providers, 'lists' => $lists, 'listsError' => $listsError,
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
+    }
+
+    /**
+     * Dove aprire un account Brevo: il link affiliato se configurato (config/partner.php, solo https), altrimenti il sito.
+     *
+     * @return array{url: string, affiliate: bool}
+     */
+    private static function brevoLink(): array
+    {
+        $url = config('partner.brevo_url');
+        $url = is_string($url) ? trim($url) : '';
+
+        return str_starts_with($url, 'https://') ? ['url' => $url, 'affiliate' => true] : ['url' => 'https://www.brevo.com/', 'affiliate' => false];
     }
 
     public function settings(Request $request): RedirectResponse
