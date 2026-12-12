@@ -30,6 +30,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Ticket di assistenza aperti dal gestionale (supporto/docs/SAAS_TICKETS.md). Senza il segreto non si apre niente.
+    'support_tickets' => [
+        'url' => env('SUPPORT_TICKETS_URL', 'https://supporto.associazionesemplice.it'),
+        'secret' => env('SUPPORT_SAAS_TICKETS_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
