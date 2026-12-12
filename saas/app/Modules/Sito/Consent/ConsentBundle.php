@@ -14,8 +14,11 @@ final readonly class ConsentBundle
     /** @var list<array{service: ConsentService, params: array<string, string>}> */
     private array $items;
 
-    /** @param  array<string, array<string, string>>  $active  codice => valori già controllati (SiteServices::active) */
-    public function __construct(array $active = [])
+    /**
+     * @param  array<string, array<string, string>>  $active  codice => valori già controllati (SiteServices::active)
+     * @param  bool  $ownStats  l'ente chiede il consenso anche per le statistiche senza cookie del sito
+     */
+    public function __construct(array $active = [], public bool $ownStats = false)
     {
         $items = [];
         foreach ($active as $code => $params) {
@@ -30,13 +33,13 @@ final readonly class ConsentBundle
 
     public function isEmpty(): bool
     {
-        return $this->items === [];
+        return $this->items === [] && ! $this->ownStats;
     }
 
     /** @return list<string> le categorie che chiedono il consenso, senza ripetizioni */
     public function categories(): array
     {
-        $categories = [];
+        $categories = $this->ownStats ? [ServiceCategory::Statistics->value => true] : [];
         foreach ($this->items as $item) {
             if ($item['service']->category->requiresConsent()) {
                 $categories[$item['service']->category->value] = true;
@@ -51,19 +54,40 @@ final readonly class ConsentBundle
         return $this->categories() !== [];
     }
 
+    /** @return list<array{code: string, category: string, consent: bool, params: array<string, string>}> */
+    private function services(): array
+    {
+        $services = [];
+        foreach ($this->items as $item) {
+            $category = $item['service']->category;
+            $services[] = ['code' => $item['service']->code, 'category' => $category->value, 'consent' => $category->requiresConsent(), 'params' => $item['params']];
+        }
+
+        return $services;
+    }
+
+    /** La versione cambia con i servizi o i valori: allora il banner richiede di nuovo la scelta. */
+    public function version(): string
+    {
+        return substr(hash('sha256', (string) json_encode([$this->services(), $this->ownStats])), 0, 12);
+    }
+
+    /** Il valore del cookie di scelta (già decodificato) accetta la categoria, per la versione di adesso. */
+    public function allows(mixed $cookie, ServiceCategory $category): bool
+    {
+        $value = is_string($cookie) ? json_decode($cookie, true) : null;
+
+        return is_array($value) && ($value['v'] ?? null) === $this->version() && is_array($value['c'] ?? null) && in_array($category->value, $value['c'], true);
+    }
+
     /** @return array<string, string> file da aggiungere al sito generato */
     public function files(): array
     {
         if ($this->isEmpty()) {
             return [];
         }
-        $services = [];
-        foreach ($this->items as $item) {
-            $category = $item['service']->category;
-            $services[] = ['code' => $item['service']->code, 'category' => $category->value, 'consent' => $category->requiresConsent(), 'params' => $item['params']];
-        }
-        // La versione cambia con i servizi o i valori: allora il banner richiede di nuovo la scelta.
-        $config = ['version' => substr(hash('sha256', (string) json_encode($services)), 0, 12), 'categories' => $this->categories(), 'services' => $services];
+        $services = $this->services();
+        $config = ['version' => $this->version(), 'categories' => $this->categories(), 'services' => $services];
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR;
 
         return [
@@ -87,17 +111,20 @@ final readonly class ConsentBundle
                 $hosts['https://'.$host] = true;
             }
         }
-        $list = implode(' ', array_keys($hosts));
-        $policy = str_replace("script-src 'none'", "script-src 'self' ".$list, $base);
-        $policy = str_replace("img-src 'self' data:", "img-src 'self' data: ".$list, $policy);
+        $list = $hosts === [] ? '' : ' '.implode(' ', array_keys($hosts));
+        $policy = str_replace("script-src 'none'", "script-src 'self'".$list, $base);
+        $policy = str_replace("img-src 'self' data:", "img-src 'self' data:".$list, $policy);
 
-        return $policy."; connect-src 'self' ".$list;
+        return $policy."; connect-src 'self'".$list;
     }
 
     /** Il paragrafo «Cookie e servizi di altri» dell'informativa. */
     public function privacyHtml(): string
     {
         $e = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if ($this->items === []) {
+            return '<p>Il sito non carica servizi di altri. Salva un cookie tecnico (6 mesi) per ricordare la tua scelta: le statistiche partono solo se le accetti, e puoi cambiare idea con «Gestisci cookie». Dettagli nella pagina <a href="/cookie">Cookie e servizi</a>.</p>';
+        }
         $out = '<p>Questo sito usa i servizi indicati qui sotto, scelti dall\'associazione, che ne è titolare del trattamento.'
             .($this->needsBanner() ? ' Quelli che usano cookie o identificativi partono solo se li accetti: la base giuridica è il tuo consenso (art. 6, par. 1, lett. a), che puoi ritirare quando vuoi con «Gestisci cookie».' : ' Non usano cookie né dati che identificano chi visita: base giuridica il legittimo interesse a conoscere l\'uso del sito.')
             .' I dettagli sono nella pagina <a href="/cookie">Cookie e servizi</a>.</p><ul>';
@@ -120,6 +147,9 @@ final readonly class ConsentBundle
             $out .= '<p>Il sito salva un solo cookie tecnico («consenso_sito», 6 mesi) per ricordare la tua scelta. Gli altri cookie arrivano solo se accetti il servizio. <button type="button" class="cs-link" data-consent-open>Gestisci cookie</button></p>';
         } else {
             $out .= '<p>Il sito non usa cookie.</p>';
+        }
+        if ($this->ownStats) {
+            $out .= '<h2>Statistiche del sito</h2><p>Contiamo quante volte è aperta ogni pagina, senza cookie e senza dati che identificano chi visita. Il conteggio parte solo se accetti le statistiche.</p>';
         }
         foreach ($this->items as $item) {
             $s = $item['service'];

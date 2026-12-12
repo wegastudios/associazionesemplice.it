@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Sito\Consent\ConsentBundle;
+use App\Modules\Sito\Consent\ServiceCategory;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Generator\SiteIdentity;
 
@@ -49,4 +50,23 @@ it('ignora valori non validi, codici sconosciuti e, per ora, mappe e video', fun
     $bundle = new ConsentBundle(['ga4' => ['id' => '"></script>'], 'altro' => [], 'youtube' => ['video' => 'abcdefghijk']]);
 
     expect($bundle->isEmpty())->toBeTrue();
+});
+
+it('il consenso chiesto per le statistiche nostre fa comparire il banner e riconosce la scelta', function () use ($base): void {
+    $bundle = new ConsentBundle([], true);
+    $files = (new SiteGenerator(null, null, null, true, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+
+    expect($bundle->needsBanner())->toBeTrue()
+        ->and($bundle->categories())->toBe(['statistics'])
+        ->and($bundle->contentSecurityPolicy($base))->toContain("script-src 'self';")->toContain("connect-src 'self'")
+        ->and($files['index.html'])->toContain('data-consent-open')
+        ->and($files['privacy/index.html'])->toContain('il conteggio parte solo se lo accetti')->not->toContain('non usa cookie')
+        ->and($files['cookie/index.html'])->toContain('Statistiche del sito');
+
+    $accept = (string) json_encode(['v' => $bundle->version(), 'c' => ['statistics']]);
+    expect($bundle->allows($accept, ServiceCategory::Statistics))->toBeTrue()
+        ->and($bundle->allows($accept, ServiceCategory::Marketing))->toBeFalse()
+        ->and($bundle->allows((string) json_encode(['v' => 'vecchia', 'c' => ['statistics']]), ServiceCategory::Statistics))->toBeFalse()
+        ->and($bundle->allows(null, ServiceCategory::Statistics))->toBeFalse()
+        ->and($bundle->allows('non json', ServiceCategory::Statistics))->toBeFalse();
 });

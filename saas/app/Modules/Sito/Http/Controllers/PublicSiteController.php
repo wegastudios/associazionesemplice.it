@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Consent\ConsentBundle;
+use App\Modules\Sito\Consent\ServiceCategory;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
@@ -96,7 +97,8 @@ final readonly class PublicSiteController
         if ($files === null || ! isset($files[$key])) {
             abort(404);
         }
-        if (request()->isMethod('GET') && ($key === 'index.html' || str_ends_with($key, '/index.html'))) {
+        $counts = ! $consent->ownStats || $consent->allows(request()->cookies->get('consenso_sito'), ServiceCategory::Statistics);
+        if ($counts && request()->isMethod('GET') && ($key === 'index.html' || str_ends_with($key, '/index.html'))) {
             $page = $key === 'index.html' ? '/' : '/'.substr($key, 0, -10);
             $agent = request()->userAgent();
             $this->context->run($orgId, fn () => $this->stats->record($siteId, $page, $agent));
@@ -157,7 +159,7 @@ final readonly class PublicSiteController
     {
         $site = Site::query()->find($siteId);
 
-        return new ConsentBundle($site === null ? [] : $this->services->active($site));
+        return $site === null ? new ConsentBundle : new ConsentBundle($this->services->active($site), $site->stats_enabled && $site->stats_consent);
     }
 
     /** @return array<string, string>|null null se il sito non è in linea */

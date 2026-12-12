@@ -118,7 +118,7 @@
         panel = element('section', 'cs-panel');
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', 'Scelta sui cookie e sui servizi di altri');
-        panel.appendChild(element('p', 'cs-text', 'Questo sito usa servizi di altri che partono solo se li accetti. Puoi cambiare idea quando vuoi con «Gestisci cookie» in fondo alla pagina.'));
+        panel.appendChild(element('p', 'cs-text', 'Alcune funzioni di questo sito (statistiche o servizi di altri) partono solo se le accetti. Puoi cambiare idea quando vuoi con «Gestisci cookie» in fondo alla pagina.'));
         var link = element('a', '', 'Quali servizi e cookie');
         link.href = '/cookie';
         panel.appendChild(link);

@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\FeatureSetting;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Models\Site;
@@ -19,6 +20,7 @@ use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -182,4 +184,20 @@ it('con un servizio collegato la pagina pubblica apre solo il nostro script e i 
         ->and($home->getContent())->toContain('assets/consenso.js')->not->toContain('googletagmanager');
     $this->get($this->host.'/assets/consenso.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=UTF-8')->assertSee('G-ABC123XYZ9', false);
     $this->get($this->host.'/cookie')->assertOk()->assertSee('Google Analytics 4');
+});
+
+it('se l\'ente chiede il consenso per le statistiche, conta solo chi le ha accettate', function (): void {
+    $this->site->stats_enabled = true;
+    $this->site->stats_consent = true;
+    $this->site->save();
+    app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    $bundle = new ConsentBundle([], true);
+    $visits = fn (): int => $this->orgContext()->run($this->alfa->id, fn (): int => (int) DB::table('sites.site_visits')->sum('hits'));
+
+    $this->get($this->host.'/', ['User-Agent' => 'Mozilla/5.0'])->assertOk();
+    expect($visits())->toBe(0);
+
+    $cookie = (string) json_encode(['v' => $bundle->version(), 'c' => ['statistics']]);
+    $this->withUnencryptedCookie('consenso_sito', $cookie)->get($this->host.'/', ['User-Agent' => 'Mozilla/5.0'])->assertOk();
+    expect($visits())->toBe(1);
 });
