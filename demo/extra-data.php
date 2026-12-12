@@ -912,3 +912,76 @@ extra_step( 'posta in uscita bloccata', function () {
 		throw new \RuntimeException( 'la posta della demo NON è bloccata: PHPMailer è stato chiamato ' . $calls . ' volte' );
 	}
 } );
+
+// Esempi per gli strumenti di pulizia: documenti di anni passati (alcuni protetti, come verbali e rendiconti, che la pulizia non cancella) e
+// comunicazioni finite da tempo con i loro destinatari. Tutto inventato; i file sono piccoli PDF di prova.
+function extra_pdf_file( string $title ): array {
+	$text = 'Documento di prova della demo: ' . preg_replace( '/[()\\\\]/', '', $title );
+	$body = "BT /F1 14 Tf 60 760 Td ({$text}) Tj ET";
+	$objs = array( '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', '<< /Length ' . strlen( $body ) . " >>\nstream\n{$body}\nendstream", '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>' );
+	$pdf  = "%PDF-1.4\n";
+	$off  = array();
+	foreach ( $objs as $i => $o ) {
+		$off[] = strlen( $pdf );
+		$pdf  .= ( $i + 1 ) . " 0 obj\n{$o}\nendobj\n";
+	}
+	$xref = strlen( $pdf );
+	$pdf .= "xref\n0 " . ( count( $objs ) + 1 ) . "\n0000000000 65535 f \n";
+	foreach ( $off as $o ) {
+		$pdf .= sprintf( "%010d 00000 n \n", $o );
+	}
+	$pdf .= 'trailer << /Size ' . ( count( $objs ) + 1 ) . " /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+	$tmp  = wp_tempnam( 'demo-doc' );
+	file_put_contents( $tmp, $pdf ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- file temporaneo della demo
+	return array( 'name' => sanitize_file_name( $title ) . '.pdf', 'tmp_name' => $tmp, 'size' => strlen( $pdf ), 'mime' => 'application/pdf' );
+}
+
+extra_step( 'documenti di esempio', function () {
+	$docs = array(
+		array( 'Volantino festa di primavera', 'Volantini', '2019-04-02', 'public' ),
+		array( 'Foto del laboratorio di ceramica', 'Foto', '2020-10-15', 'members' ),
+		array( 'Preventivo noleggio sala', 'Preventivi', '2021-02-08', 'staff' ),
+		array( 'Programma gita al lago', 'Volantini', '2021-05-20', 'members' ),
+		array( 'Modulo iscrizione centro estivo', 'Moduli', '2022-03-01', 'public' ),
+		array( 'Preventivo stampa magliette', 'Preventivi', '2023-01-12', 'staff' ),
+		array( 'Verbale assemblea ordinaria', 'Verbali', '2021-04-28', 'members' ),
+		array( 'Rendiconto per cassa', 'Rendiconti', '2022-04-30', 'members' ),
+		array( 'Regolamento interno', 'Statuto e regolamenti', '2024-09-10', 'members' ),
+	);
+	foreach ( $docs as $d ) {
+		$file = extra_pdf_file( $d[0] . ' ' . substr( $d[2], 0, 4 ) );
+		try {
+			\AssociazioneSemplice\Documents::save( 0, array( 'title' => $d[0] . ' ' . substr( $d[2], 0, 4 ), 'category' => $d[1], 'doc_date' => $d[2], 'visibility' => $d[3], 'description' => 'Documento inventato per la demo.' ), $file, get_current_user_id() );
+		} finally {
+			wp_delete_file( $file['tmp_name'] );
+		}
+	}
+} );
+
+extra_step( 'comunicazioni di esempio', function () {
+	global $wpdb;
+	$people = $wpdb->get_results( 'SELECT id, first_name, last_name FROM ' . \AssociazioneSemplice\Db::t( 'people' ) . ' WHERE anonymized_at IS NULL ORDER BY id LIMIT 40', ARRAY_A ) ?: array();
+	if ( count( $people ) < 10 ) {
+		throw new \RuntimeException( 'servono almeno 10 persone in demo' );
+	}
+	$comms = array(
+		array( 'Convocazione assemblea dei soci', 'Cari soci, siete convocati all\'assemblea ordinaria. Ordine del giorno: rendiconto e programma delle attività.', '-22 months', 40 ),
+		array( 'Iscrizioni ai corsi aperte', 'Da lunedì si aprono le iscrizioni ai corsi della nuova stagione.', '-18 months', 30 ),
+		array( 'Chiusura estiva della sede', 'La sede resta chiusa dal 10 al 25 agosto. Buone vacanze!', '-16 months', 25 ),
+		array( 'Gita sociale: ultimi posti', 'Restano pochi posti per la gita: prenota dalla tua area soci.', '-8 months', 20 ),
+		array( 'Rinnovo della tessera', 'È il momento di rinnovare la tessera: puoi pagare online o in sede.', '-3 months', 35 ),
+	);
+	foreach ( $comms as $c ) {
+		$when = gmdate( 'Y-m-d H:i:s', strtotime( $c[2] ) );
+		$list = array_slice( $people, 0, $c[3] );
+		$wpdb->insert( \AssociazioneSemplice\Db::t( 'broadcasts' ), array( 'subject' => $c[0], 'body' => $c[1], 'audience' => 'members_all', 'status' => 'done', 'total' => count( $list ), 'sent' => count( $list ) - 1, 'failed' => 1, 'created_at' => $when, 'finished_at' => $when ) );
+		$bid = (int) $wpdb->insert_id;
+		if ( ! $bid ) {
+			throw new \RuntimeException( 'comunicazione non salvata: ' . $wpdb->last_error );
+		}
+		foreach ( $list as $i => $p ) {
+			$name = trim( $p['first_name'] . ' ' . $p['last_name'] );
+			$wpdb->insert( \AssociazioneSemplice\Db::t( 'broadcast_rcpt' ), array( 'broadcast_id' => $bid, 'person_id' => (int) $p['id'], 'email' => sanitize_title( $name ) . '@example.com', 'name' => $name, 'status' => 0 === $i ? 'failed' : 'sent' ) );
+		}
+	}
+} );
