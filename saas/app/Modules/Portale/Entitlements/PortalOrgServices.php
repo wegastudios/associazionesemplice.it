@@ -10,6 +10,7 @@ use App\Modules\Piattaforma\Contracts\Catalog;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
 use App\Modules\Piattaforma\Contracts\UnknownAddon;
 use App\Modules\Piattaforma\Contracts\UnknownPlan;
+use App\Modules\Portale\Console\VerifyDomainsCommand;
 use App\Modules\Portale\PortalConfig;
 use App\Modules\Soci\Contracts\Members;
 use Illuminate\Database\DatabaseManager;
@@ -185,11 +186,17 @@ final readonly class PortalOrgServices
             return null;
         }
         $name = $row->domain;
+        $dns = array_map(static fn (string $ns): array => ['type' => 'NS', 'name' => $name, 'value' => $ns], $this->config->nameservers());
+        $target = $this->config->cnameTarget();
+        if ($target !== null && VerifyDomainsCommand::subdomain($name)) {
+            // In alternativa ai NS (basta uno dei due modi): compare solo con il collegamento con CNAME acceso.
+            $dns[] = ['type' => 'CNAME', 'name' => $name, 'value' => $target];
+        }
 
         return [
             'domain' => $row->domain,
             'state' => $row->state,
-            'dns' => array_map(static fn (string $ns): array => ['type' => 'NS', 'name' => $name, 'value' => $ns], $this->config->nameservers()),
+            'dns' => $dns,
             'message' => is_string($row->message) && $row->message !== '' ? $row->message : match ($row->state) {
                 'active' => 'L\'indirizzo personalizzato è attivo.',
                 'error' => 'I nameserver dell\'indirizzo personalizzato non sono ancora quelli indicati.',

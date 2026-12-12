@@ -485,6 +485,10 @@ return [
         'nameservers' => array_values(array_filter(array_map('trim', explode(',', (string) env('SAAS_DOMAIN_NAMESERVERS', ''))))),
         // Ore dopo le quali una delega non ancora visibile è segnalata come errore.
         'delegation_hours' => 72,
+        // In alternativa alla delega, un record CNAME (solo per un sottodominio come www) verso questo nome. SPENTO finché
+        // Luca non dà il via scritto (decisione dell'11/12/2026): servono SAAS_DOMAIN_CNAME=true e il nome di destinazione.
+        'cname' => (bool) env('SAAS_DOMAIN_CNAME', false),
+        'cname_target' => (string) env('SAAS_DOMAIN_CNAME_TARGET', ''),
     ],
 
     // API firmate (portale e staff): il limite scatta dopo il controllo della firma, con due secchi per indirizzo e per

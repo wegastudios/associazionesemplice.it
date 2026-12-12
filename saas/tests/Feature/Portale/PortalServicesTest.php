@@ -195,6 +195,11 @@ it('attiva il dominio quando il DNS è corretto e dice che cosa manca altrimenti
                 return $this->nameservers;
             }
 
+            public function cname(string $domain): ?string
+            {
+                return null;
+            }
+
             public function hasCertificate(string $domain): bool
             {
                 return $this->certificate;
@@ -251,6 +256,11 @@ it('un dominio attivo che non punta più a noi torna in attesa e l\'area soci si
             return ['ns1.altro.test'];
         }
 
+        public function cname(string $domain): ?string
+        {
+            return null;
+        }
+
         public function hasCertificate(string $domain): bool
         {
             return false;
@@ -260,4 +270,45 @@ it('un dominio attivo che non punta più a noi torna in attesa e l\'area soci si
     $this->artisan('saas:portal:verify-domains')->assertSuccessful();
 
     expect(DB::table('core.org_domains')->value('state'))->toBe('pending')->and((string) DB::table('core.org_domains')->value('message'))->toContain('non si apre');
+});
+
+it('con il CNAME spento non lo propone né lo accetta; acceso, vale per www e mai per il dominio nudo', function (): void {
+    $this->putJson("/api/portale/v2/orgs/{$this->orgId}/subscription", ['token' => portalToken($this->portal, 'subscription', servicesSubscription($this->orgId, 1, [['code' => 'custom_domain', 'qty' => 1]]))])->assertOk();
+    $set = fn (string $domain) => ($this->call)("orgs/{$this->orgId}/domain/set", 'domain_set', ['ref' => 'sub_123', 'domain' => $domain]);
+    $this->app->instance(DomainDns::class, new readonly class implements DomainDns
+    {
+        public function nameservers(string $domain): array
+        {
+            return [];
+        }
+
+        public function cname(string $domain): ?string
+        {
+            return 'siti.example.test';
+        }
+
+        public function hasCertificate(string $domain): bool
+        {
+            return true;
+        }
+    });
+    $row = fn (string $column) => DB::table('core.org_domains')->value($column);
+
+    // Spento (la partenza): solo NS, e il CNAME non attiva nulla.
+    config(['saas.domains.cname_target' => 'siti.example.test']);
+    $set('www.polisportivaalfa.it')->assertOk()->assertJsonCount(2, 'dns')->assertJsonMissing(['type' => 'CNAME']);
+    $this->artisan('saas:portal:verify-domains')->assertSuccessful();
+    expect($row('state'))->toBe('pending')->and((string) $row('message'))->not->toContain('CNAME');
+
+    // Acceso: il CNAME compare come alternativa e porta il dominio ad attivo.
+    config(['saas.domains.cname' => true]);
+    ($this->call)("orgs/{$this->orgId}/domain/set", 'domain_set', ['ref' => 'sub_123', 'domain' => 'www.polisportivaalfa.it'])->assertOk()
+        ->assertJsonPath('dns.2', ['type' => 'CNAME', 'name' => 'www.polisportivaalfa.it', 'value' => 'siti.example.test']);
+    $this->artisan('saas:portal:verify-domains')->assertSuccessful();
+    expect($row('state'))->toBe('active');
+
+    // Il dominio nudo non può avere un CNAME: si propone solo la delega.
+    $set('polisportivaalfa.it')->assertOk()->assertJsonCount(2, 'dns')->assertJsonMissing(['type' => 'CNAME']);
+    $this->artisan('saas:portal:verify-domains')->assertSuccessful();
+    expect($row('state'))->toBe('pending')->and((string) $row('message'))->not->toContain('CNAME');
 });

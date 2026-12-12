@@ -39,6 +39,41 @@ final readonly class ActivityParticipantsService implements ActivityParticipants
         return $this->ids($query->distinct()->pluck('b.person_id')->all());
     }
 
+    public function sportsByPerson(array $personIds): array
+    {
+        if ($personIds === []) {
+            return [];
+        }
+        $month = substr(now()->toDateString(), 0, 7);
+        $enrolled = $this->connection()->table('app.enrollments as e')
+            ->join('app.activities as a', 'a.id', '=', 'e.activity_id')
+            ->whereNull('a.archived_at')->whereNull('e.cancelled_at')->whereIn('e.person_id', $personIds)
+            ->where(fn (Builder $q): Builder => $q->whereNull('e.end_month')->orWhere('e.end_month', '>=', $month))
+            ->orderBy('a.name')->get(['e.person_id', 'a.sport', 'a.discipline'])->all();
+        $booked = $this->connection()->table('app.session_bookings as b')
+            ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')
+            ->join('app.activities as a', 'a.id', '=', 's.activity_id')
+            ->whereNull('a.archived_at')->whereNull('s.cancelled_at')->where('b.status', 'booked')->whereIn('b.person_id', $personIds)
+            ->orderBy('a.name')->get(['b.person_id', 'a.sport', 'a.discipline'])->all();
+
+        $found = [];
+        foreach ([...$enrolled, ...$booked] as $row) {
+            if (! is_string($row->person_id ?? null)) {
+                continue;
+            }
+            foreach (['sport' => $row->sport ?? null, 'discipline' => $row->discipline ?? null] as $key => $value) {
+                if (is_string($value) && $value !== '') {
+                    $found[$row->person_id][$key][$value] = true;
+                }
+            }
+        }
+
+        return array_map(static fn (array $x): array => [
+            'sport' => implode('; ', array_keys($x['sport'] ?? [])),
+            'discipline' => implode('; ', array_keys($x['discipline'] ?? [])),
+        ], $found);
+    }
+
     public function rosters(?string $date = null): array
     {
         $month = substr($date ?? now()->toDateString(), 0, 7);
