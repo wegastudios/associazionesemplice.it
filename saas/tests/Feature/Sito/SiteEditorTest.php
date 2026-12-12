@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
+use App\Modules\Sito\Consent\Responsibility;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
@@ -128,4 +129,24 @@ it('senza rigenerazioni rimaste mostra l\'errore sul pulsante', function (): voi
     $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera")->assertSessionHasNoErrors();
     $after = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($id));
     expect($after->regen_status)->toBe('failed')->and($after->regen_message)->toContain('rigenerazioni');
+});
+
+it('la scheda «Servizi e cookie» accende con la password e la presa visione, e spegne', function (): void {
+    $this->actingAs($this->anna)->post('/gestionale/sito', ['label' => 'S', 'profile' => 'aps', 'subdomain' => 'alfa-servizi-pagina']);
+    $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
+    $url = "/gestionale/sito/$id/servizi/ga4";
+    $data = ['params' => ['id' => 'G-ABC123XYZ9'], 'accepted' => Responsibility::VERSION];
+
+    // Senza la password confermata si va alla pagina di conferma e non si scrive niente.
+    $this->actingAs($this->anna)->put($url, $data)->assertRedirect(route('password.confirm'));
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+    $this->actingAs($this->anna)->put($url, ['params' => ['id' => 'G-ABC123XYZ9']])->assertSessionHasErrors('service');
+    $this->actingAs($this->anna)->put($url, $data)->assertSessionHasNoErrors();
+
+    $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page
+        ->where('services.items.0.code', 'ga4')->where('services.items.0.active', true)->where('services.items.0.params.0.value', 'G-ABC123XYZ9')
+        ->has('services.items', 6));
+
+    $this->actingAs($this->anna)->delete($url)->assertRedirect();
+    $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page->where('services.items.0.active', false));
 });

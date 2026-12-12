@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
 use App\Modules\Sito\Http\Controllers\SiteReportController;
 use App\Modules\Sito\Http\Controllers\SitesController;
+use App\Modules\Sito\Http\Controllers\SiteServicesController;
 use App\Modules\Sito\Services\ReservedPaths;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/pubblica', [SitesController::class, 'publish'])->whereUuid('site')->name('site.publish');
     Route::put('/sito/{site}/dominio', [SitesController::class, 'setDomain'])->whereUuid('site')->name('site.domain');
     Route::put('/sito/{site}/statistiche', [SitesController::class, 'setStats'])->whereUuid('site')->name('site.stats');
+    Route::put('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'update'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->middleware('password.confirm')->name('site.service');
+    Route::delete('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'destroy'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->name('site.service.off');
     Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
     Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
