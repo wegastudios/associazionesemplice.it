@@ -8,6 +8,7 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\ActivityKind;
 use App\Modules\Attivita\Contracts\Billing;
 use App\Modules\Attivita\Contracts\ResourceChangeConflict;
+use App\Modules\Attivita\Contracts\SportList;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\Enrollment;
 use App\Modules\Attivita\Rules\CancelPolicy;
@@ -658,6 +659,8 @@ final readonly class ActivitiesController
                 'occupy_on_booking' => $activity->occupy_on_booking,
                 'cancellable' => $activity->cancellable,
                 'ticket_qr' => $activity->ticket_qr,
+                'sport' => $activity->sport ?? '',
+                'discipline' => $activity->discipline ?? '',
                 'cancel_policy' => $activity->cancel_policy ?? '',
                 'block_on' => $activity->resource_block !== null,
                 'block_with' => $activity->resource_block ?? '',
@@ -728,6 +731,8 @@ final readonly class ActivitiesController
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
+            // Sport tra cui scegliere (add-on Sport), o null se l'add-on non è attivo.
+            'sports' => app(AddOns::class)->enabled(Feature::Sport) ? app(SportList::class)->sports() : null,
             'refunds' => $this->features->enabled(Feature::Refunds),
             // Moneta interna: il nome plurale per il campo del prezzo, o null se la funzione è spenta.
             'coins' => $this->credits->enabled() ? $this->credits->coinName()->plural : null,
@@ -776,6 +781,8 @@ final readonly class ActivitiesController
             'occupy_on_booking' => ['boolean'],
             'cancellable' => ['boolean'],
             'ticket_qr' => ['boolean'],
+            'sport' => ['nullable', 'string', 'max:60'],
+            'discipline' => ['nullable', 'string', 'max:120'],
             'cancel_policy' => ['nullable', Rule::in(array_keys(CancelPolicy::labels()))],
             'block_on' => ['boolean'],
             'block_with' => ['nullable', 'string', 'max:40'],
@@ -852,6 +859,11 @@ final readonly class ActivitiesController
             'occupy_on_booking' => (bool) ($data['occupy_on_booking'] ?? false),
             'cancellable' => Input::bool($data, 'cancellable', false),
             'ticket_qr' => Input::bool($data, 'ticket_qr', false),
+            // Sport e disciplina: si salvano solo con l'add-on Sport attivo, così spegnerlo non li cancella.
+            ...(app(AddOns::class)->enabled(Feature::Sport) ? [
+                'sport' => self::plain(Input::optionalString($data, 'sport')),
+                'discipline' => self::plain(Input::optionalString($data, 'discipline')),
+            ] : []),
             'cancel_policy' => Input::optionalString($data, 'cancel_policy'),
             'block_on' => Input::bool($data, 'block_on', false),
             'block_with' => Input::optionalString($data, 'block_with'),
@@ -901,6 +913,14 @@ final readonly class ActivitiesController
         }
 
         return ['fund_mode' => $mode, 'fund_value' => $value];
+    }
+
+    /** Un testo corto senza tag né spazi doppi; vuoto = null. */
+    private static function plain(?string $value): ?string
+    {
+        $value = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $value)));
+
+        return $value === '' ? null : $value;
     }
 
     private static function cents(?string $value, bool $optional, string $field = 'amount'): ?int

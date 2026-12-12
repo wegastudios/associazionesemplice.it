@@ -29,9 +29,9 @@ final readonly class AttivitaDataExport implements DataExport
         $rows = [];
         foreach (Activity::query()->orderBy('social_year')->orderBy('name')->get() as $a) {
             $rows[] = [$a->name, $a->kind->label(), $a->social_year, $a->billing->label(), Money::plain($a->fee_cents), $a->guest_fee_cents === null ? '' : Money::plain($a->guest_fee_cents),
-                $a->starts_on?->format('d/m/Y') ?? '', $a->ends_on?->format('d/m/Y') ?? '', (string) $a->location, $a->archived_at !== null ? 'sì' : ''];
+                $a->starts_on?->format('d/m/Y') ?? '', $a->ends_on?->format('d/m/Y') ?? '', (string) $a->location, $a->archived_at !== null ? 'sì' : '', (string) $a->sport, (string) $a->discipline];
         }
-        $files = ['attivita/attivita.csv' => Csv::build(['Attività', 'Tipo', 'Anno delle attività', 'Contributo', 'Importo', 'Importo ospiti', 'Inizio', 'Fine', 'Luogo', 'Archiviata'], $rows)];
+        $files = ['attivita/attivita.csv' => Csv::build(['Attività', 'Tipo', 'Anno delle attività', 'Contributo', 'Importo', 'Importo ospiti', 'Inizio', 'Fine', 'Luogo', 'Archiviata', 'Sport', 'Disciplina'], $rows)];
 
         $rows = [];
         $q = $this->db->connection($this->context->require()->connection)->table('app.enrollments as e')
