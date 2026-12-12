@@ -21,7 +21,7 @@ final class Broadcasts {
 	const MAX_TRIES   = 3;   // tentativi per ogni email: se il server la rifiuta resta in coda e si riprova all'ora dopo; al terzo rifiuto risulta non partita
 	const RETRY_MIN   = 50;  // minuti di attesa prima di un nuovo tentativo
 	const RETRY_MARK  = 'riprovo:'; // nel campo «error» di una email in attesa di un nuovo tentativo: quanti ne sono già andati male
-	const KEEP_RECIPIENTS_MONTHS = 24; // l'elenco di chi ha ricevuto una comunicazione si conserva 24 mesi dalla fine dell'invio, poi si cancella (i totali restano nella comunicazione); è una regola fissa, non un limite da cambiare
+	const KEEP_RECIPIENTS_MONTHS = 24; // valore di partenza: l'elenco di chi ha ricevuto una comunicazione si conserva 24 mesi dalla fine dell'invio, poi si cancella (i totali restano nella comunicazione); l'ente lo cambia con l'impostazione «broadcast_keep_months» (tra 1 e 120, vedi keep_months())
 	const PURGE_CHUNK            = 2000; // destinatari cancellati con una sola query
 	const PURGE_MAX_CHUNKS       = 25;   // al più 50.000 destinatari per passaggio giornaliero: il resto al giorno dopo
 
@@ -357,20 +357,31 @@ final class Broadcasts {
 		return self::db()->get_results( self::db()->prepare( 'SELECT * FROM ' . Db::t( 'broadcasts' ) . ' ORDER BY id DESC LIMIT %d', $limit ), ARRAY_A ) ?: array();
 	}
 
-	/** Data prima della quale l'invio di una comunicazione finita è abbastanza vecchio da cancellarne i destinatari (mai prima di {@see KEEP_RECIPIENTS_MONTHS} mesi). @param string $now data e ora attuali */
-	public static function recipients_cutoff( string $now ): string {
-		return gmdate( 'Y-m-d H:i:s', strtotime( '-' . self::KEEP_RECIPIENTS_MONTHS . ' months', strtotime( $now ) ) );
+	/** Mesi in cui si conserva l'elenco dei destinatari dopo la fine dell'invio: impostazione dell'ente «broadcast_keep_months», tra 1 e 120 (altrimenti il valore di partenza). */
+	public static function keep_months(): int {
+		$n = (int) Settings::get( 'broadcast_keep_months' );
+		return $n >= 1 && $n <= 120 ? $n : self::KEEP_RECIPIENTS_MONTHS;
 	}
 
 	/**
-	 * Lavoro giornaliero: cancella, a blocchi, i destinatari delle comunicazioni finite da oltre 24 mesi (email e nomi). Le comunicazioni restano con i loro
+	 * Data prima della quale l'invio di una comunicazione finita è abbastanza vecchio da cancellarne i destinatari.
+	 *
+	 * @param string $now    data e ora attuali
+	 * @param int    $months mesi di conservazione (di solito {@see keep_months()})
+	 */
+	public static function recipients_cutoff( string $now, int $months = self::KEEP_RECIPIENTS_MONTHS ): string {
+		return gmdate( 'Y-m-d H:i:s', strtotime( '-' . max( 1, $months ) . ' months', strtotime( $now ) ) );
+	}
+
+	/**
+	 * Lavoro giornaliero: cancella, a blocchi, i destinatari delle comunicazioni finite da più dei mesi impostati dall'ente (email e nomi). Le comunicazioni restano con i loro
 	 * totali (destinatari, inviate, non partite), che sono già salvati nella loro riga. Non tocca le comunicazioni ancora in corso.
 	 *
 	 * @return int destinatari cancellati
 	 */
 	public static function purge_recipients(): int {
 		$db      = self::db();
-		$cutoff  = self::recipients_cutoff( Db::now() );
+		$cutoff  = self::recipients_cutoff( Db::now(), self::keep_months() );
 		$started = microtime( true );
 		$total   = 0;
 		for ( $i = 0; $i < self::PURGE_MAX_CHUNKS && microtime( true ) - $started < 15; $i++ ) {
