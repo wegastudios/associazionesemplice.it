@@ -11,6 +11,7 @@ use App\Modules\Piattaforma\Http\Middleware\UsePlatformSession;
 use App\Modules\Piattaforma\Models\PlatformStaff;
 use App\Modules\Sito\Contracts\ModerationError;
 use App\Modules\Sito\Contracts\SiteModeration;
+use App\Modules\Sito\Contracts\SiteModuleReview;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ final readonly class AdminSiteModerationController
         private SiteModeration $moderation,
         private PlatformAudit $audit,
         private DatabaseManager $db,
+        private SiteModuleReview $modules,
     ) {}
 
     public function index(): View
@@ -41,6 +43,7 @@ final readonly class AdminSiteModerationController
         return view('admin.site-moderation', [
             'sites' => $this->moderation->sites(),
             'reports' => $this->moderation->reports(),
+            'scripts' => $this->modules->activeCounts(),
             'canWrite' => $staff->canWrite(),
         ]);
     }
