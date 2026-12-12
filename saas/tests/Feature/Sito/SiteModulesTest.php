@@ -139,3 +139,11 @@ it('un ente non vede, non carica, non modifica i moduli di un altro né lascia r
         ->and($log())->toBe($before)
         ->and(array_values(array_filter($before, fn (string $row): bool => ! str_starts_with($row, $this->alpha->id))))->toBe([]);
 });
+
+it('non si sostituisce da un sito il modulo di un altro sito dello stesso ente', function (): void {
+    $id = ($this->send)();
+    $this->modules->approve($id, $this->staff);
+
+    expect(fn () => $this->modules->submit($this->alpha->id, (string) Str::uuid7(), 'Altro', 'marketing', 'b()', [], [], Responsibility::VERSION, $this->user, $id))
+        ->toThrow(SiteError::class, 'non è più quello approvato');
+});
