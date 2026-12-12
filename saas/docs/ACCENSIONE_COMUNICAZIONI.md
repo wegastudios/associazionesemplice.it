@@ -67,3 +67,6 @@ Con Brevo o Mailchimp, account e lista dell'associazione. La disiscrizione la ge
 
 ## Per spegnere
 Si spegne l'interruttore (o si toglie la variabile e `php artisan optimize`): pagine e rotte spariscono. I dati restano; per gli add-on tolti vale la regola di [ADDON.md](ADDON.md) (12 mesi, poi cancellazione solo con `SAAS_ADDON_PURGE`).
+
+## Controllo veloce
+`php artisan saas:communications:status` dice per ogni funzione se è PRONTA, SPENTA o DA COMPLETARE (cosa manca) sugli interruttori globali; con `--org=indirizzo` per una sola associazione. È in sola lettura: non accende, non invia, non chiama i fornitori e non mostra chiavi.
