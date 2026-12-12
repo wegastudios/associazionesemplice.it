@@ -19,6 +19,7 @@ use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
+use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
@@ -46,6 +47,7 @@ final readonly class SitesController
         private CurrentOperator $operator,
         private OrgContext $context,
         private SiteServices $services,
+        private SiteModules $modules,
     ) {}
 
     public function index(): Response
@@ -100,6 +102,7 @@ final readonly class SitesController
             'ownDomain' => $this->sites->ownDomain(),
             'visits' => $this->stats->summary($model->id),
             'services' => $this->services->panel($model),
+            'modules' => $this->modules->panel($model->org_id, $model->id),
         ]);
     }
 

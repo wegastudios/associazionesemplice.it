@@ -96,7 +96,7 @@ final readonly class SiteModules
 
         $this->db()->transaction(function () use ($orgId, $siteId, $name, $type, $code, $urls, $allHosts, $hash, $request, $id, $userId, $replacesId): void {
             $this->db()->statement('SELECT pg_advisory_xact_lock(hashtext(?))', [$siteId]);
-            if ($replacesId !== null && $this->row($orgId, $replacesId, ['approved']) === null) {
+            if ($replacesId !== null && ($this->row($orgId, $replacesId, ['approved'])->site_id ?? null) !== $siteId) {
                 throw new SiteError('Il modulo da modificare non è più quello approvato.');
             }
             $open = $this->db()->table('core.site_modules')->where('org_id', $orgId)->where('site_id', $siteId)->whereIn('status', ['pending', 'approved'])->count();
@@ -214,6 +214,29 @@ final readonly class SiteModules
     public function forSite(string $orgId, string $siteId): array
     {
         return $this->list($this->db()->table('core.site_modules')->where('org_id', $orgId)->where('site_id', $siteId)->whereIn('status', ['pending', 'approved', 'rejected'])->orderByDesc('submitted_at')->limit(30)->get()->all());
+    }
+
+    /**
+     * I dati della scheda dell'ente.
+     *
+     * @return array{text: string, version: int, max: int, categories: list<array{value: string, label: string}>, items: list<array{id: string, name: string, category: string, label: string, code: string, sources: list<string>, hosts: list<string>, status: string, active: bool, replaces: string|null, reason: string|null}>}
+     */
+    public function panel(string $orgId, string $siteId): array
+    {
+        $items = [];
+        foreach ($this->forSite($orgId, $siteId) as $m) {
+            $items[] = [
+                'id' => $m['id'], 'name' => $m['name'], 'category' => $m['category'], 'label' => ServiceCategory::tryFrom($m['category'])?->label() ?? '',
+                'code' => $m['code'], 'sources' => $m['sources'], 'hosts' => $m['hosts'], 'status' => $m['status'], 'active' => $m['active'],
+                'replaces' => $m['replaces_id'], 'reason' => $m['reason'],
+            ];
+        }
+        $categories = [];
+        foreach ([ServiceCategory::Functional, ServiceCategory::Statistics, ServiceCategory::Marketing] as $c) {
+            $categories[] = ['value' => $c->value, 'label' => $c->label()];
+        }
+
+        return ['text' => Responsibility::TEXT, 'version' => Responsibility::VERSION, 'max' => self::MAX_PER_SITE, 'categories' => $categories, 'items' => $items];
     }
 
     /** @return list<Module> le richieste che aspettano lo staff, dalla più vecchia */

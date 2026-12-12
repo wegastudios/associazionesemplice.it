@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
+use App\Modules\Sito\Http\Controllers\SiteModulesController;
 use App\Modules\Sito\Http\Controllers\SiteReportController;
 use App\Modules\Sito\Http\Controllers\SitesController;
 use App\Modules\Sito\Http\Controllers\SiteServicesController;
@@ -29,6 +30,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/statistiche', [SitesController::class, 'setStats'])->whereUuid('site')->name('site.stats');
     Route::put('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'update'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->middleware('password.confirm')->name('site.service');
     Route::delete('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'destroy'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->name('site.service.off');
+    Route::post('/sito/{site}/moduli', [SiteModulesController::class, 'store'])->whereUuid('site')->middleware('password.confirm')->name('site.module');
+    Route::delete('/sito/{site}/moduli/{module}', [SiteModulesController::class, 'withdraw'])->whereUuid(['site', 'module'])->name('site.module.withdraw');
+    Route::put('/sito/{site}/moduli/{module}/accendi', [SiteModulesController::class, 'on'])->whereUuid(['site', 'module'])->middleware('password.confirm')->name('site.module.on');
+    Route::put('/sito/{site}/moduli/{module}/spegni', [SiteModulesController::class, 'off'])->whereUuid(['site', 'module'])->name('site.module.off');
     Route::put('/sito/{site}/ritira', [SitesController::class, 'unpublish'])->whereUuid('site')->name('site.unpublish');
     Route::put('/sito/{site}/versioni/{version}/ripristina', [SitesController::class, 'restore'])->whereUuid(['site', 'version'])->name('site.restore');
 });
