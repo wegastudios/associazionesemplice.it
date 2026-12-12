@@ -118,3 +118,24 @@ it('il registro si scrive e si legge soltanto, e la cancellazione del sito lo co
         ->and(DB::connection('pgsql')->table('core.site_module_log')->orderBy('at')->pluck('action')->sort()->values()->all())->toBe(['approved', 'submitted'])
         ->and(fn () => DB::connection('pgsql')->transaction(fn () => DB::connection('pgsql')->table('core.site_module_log')->delete()))->toThrow(QueryException::class);
 });
+
+// Le tabelle dei moduli sono centrali, senza RLS: l'isolamento tra associazioni sta nel filtro per org_id del codice.
+it('un ente non vede, non carica, non modifica i moduli di un altro né lascia righe nel suo registro', function (): void {
+    $id = ($this->send)();
+    $this->modules->approve($id, $this->staff);
+    $log = fn (): array => DB::connection('pgsql')->table('core.site_module_log')->orderBy('at')->get(['org_id', 'action'])->map(fn (object $r): string => $r->org_id.' '.$r->action)->sort()->values()->all();
+    $before = $log();
+
+    expect($this->modules->forSite($this->beta->id, $this->site))->toBe([])
+        ->and($this->modules->active($this->beta->id, $this->site))->toBe([])
+        ->and($this->modules->disableAll($this->beta->id, $this->site, $this->staff))->toBe(0)
+        ->and(fn () => $this->modules->submit($this->beta->id, $this->site, 'Copia', 'marketing', 'b()', [], [], Responsibility::VERSION, $this->user, $id))->toThrow(SiteError::class, 'non è più quello approvato');
+    $this->modules->setActive($this->beta->id, $id, false, $this->user);
+    $this->modules->withdraw($this->beta->id, $id, $this->user);
+    $this->modules->purgeSite($this->beta->id, $this->site);
+
+    expect($this->modules->forSite($this->alpha->id, $this->site))->toHaveCount(1)
+        ->and($this->modules->active($this->alpha->id, $this->site))->toHaveCount(1)
+        ->and($log())->toBe($before)
+        ->and(array_values(array_filter($before, fn (string $row): bool => ! str_starts_with($row, $this->alpha->id))))->toBe([]);
+});
