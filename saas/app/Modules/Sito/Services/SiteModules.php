@@ -127,9 +127,9 @@ final readonly class SiteModules
             if (is_string($row->replaces_id)) {
                 $this->db()->table('core.site_modules')->where('id', $row->replaces_id)->where('status', 'approved')->update(['status' => 'replaced', 'active' => false]);
             }
-            $this->log((string) $row->org_id, (string) $row->site_id, $id, 'approved', (string) $row->hash, $staffId, true, null);
+            $this->log(self::str($row->org_id ?? null), self::str($row->site_id ?? null), $id, 'approved', self::str($row->hash ?? null), $staffId, true, null);
 
-            return (string) $row->request_uuid;
+            return self::str($row->request_uuid ?? null);
         });
         $this->safely(fn () => $this->tickets->close($request, 'Modulo approvato.'));
     }
@@ -144,9 +144,9 @@ final readonly class SiteModules
         $request = $this->db()->transaction(function () use ($id, $staffId, $reason): string {
             $row = $this->pendingRow($id);
             $this->db()->table('core.site_modules')->where('id', $id)->update(['status' => 'rejected', 'decided_by' => $staffId, 'decided_at' => now(), 'reason' => $reason]);
-            $this->log((string) $row->org_id, (string) $row->site_id, $id, 'rejected', (string) $row->hash, $staffId, true, null);
+            $this->log(self::str($row->org_id ?? null), self::str($row->site_id ?? null), $id, 'rejected', self::str($row->hash ?? null), $staffId, true, null);
 
-            return (string) $row->request_uuid;
+            return self::str($row->request_uuid ?? null);
         });
         $this->safely(fn () => $this->tickets->close($request, 'Modulo rifiutato.'));
     }
@@ -160,9 +160,9 @@ final readonly class SiteModules
                 return null;
             }
             $this->db()->table('core.site_modules')->where('id', $id)->update(['status' => 'withdrawn', 'decided_at' => now()]);
-            $this->log($orgId, (string) $row->site_id, $id, 'withdrawn', (string) $row->hash, $userId, false, null);
+            $this->log($orgId, self::str($row->site_id ?? null), $id, 'withdrawn', self::str($row->hash ?? null), $userId, false, null);
 
-            return (string) $row->request_uuid;
+            return self::str($row->request_uuid ?? null);
         });
         if ($request !== null) {
             $this->safely(fn () => $this->tickets->close($request, 'Richiesta ritirata dall\'associazione.'));
@@ -174,11 +174,11 @@ final readonly class SiteModules
     {
         $this->db()->transaction(function () use ($orgId, $id, $active, $userId): void {
             $row = $this->row($orgId, $id, ['approved']);
-            if ($row === null || (bool) $row->active === $active) {
+            if ($row === null || ($row->active === true) === $active) {
                 return;
             }
             $this->db()->table('core.site_modules')->where('id', $id)->update(['active' => $active]);
-            $this->log($orgId, (string) $row->site_id, $id, $active ? 'enabled' : 'disabled', (string) $row->hash, $userId, false, null);
+            $this->log($orgId, self::str($row->site_id ?? null), $id, $active ? 'enabled' : 'disabled', self::str($row->hash ?? null), $userId, false, null);
         });
     }
 
@@ -189,7 +189,7 @@ final readonly class SiteModules
             $rows = $this->db()->table('core.site_modules')->where('org_id', $orgId)->where('site_id', $siteId)->where('active', true)->lockForUpdate()->get(['id', 'hash']);
             foreach ($rows as $row) {
                 $this->db()->table('core.site_modules')->where('id', $row->id)->update(['active' => false]);
-                $this->log($orgId, $siteId, (string) $row->id, 'disabled', (string) $row->hash, $staffId, true, null);
+                $this->log($orgId, $siteId, self::str($row->id ?? null), 'disabled', self::str($row->hash ?? null), $staffId, true, null);
             }
 
             return $rows->count();
