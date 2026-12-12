@@ -72,6 +72,7 @@ const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: 
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
 const useDomain = (use) => put(`/gestionale/sito/${props.site.id}/dominio`, { use });
 const setStats = (on) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on });
+const setStatsConsent = (consent) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on: true, consent });
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
 const imageAlt = ref('');
 const imageError = ref('');
@@ -154,6 +155,10 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                 <label class="flex items-center gap-2">
                     <input type="checkbox" :checked="site.stats" @change="setStats($event.target.checked)" />
                     Statistiche senza cookie: contano solo quante volte è aperta ogni pagina (niente indirizzi IP, niente dati dei visitatori).
+                </label>
+                <label v-if="site.stats" class="flex items-center gap-2">
+                    <input type="checkbox" :checked="site.statsConsent" @change="setStatsConsent($event.target.checked)" />
+                    Chiedi il consenso anche per queste statistiche: compare il banner e contiamo solo chi accetta.
                 </label>
                 <template v-if="site.stats">
                     <p>Ultimi {{ visits.days }} giorni: <strong>{{ visits.total }}</strong> visite.</p>
