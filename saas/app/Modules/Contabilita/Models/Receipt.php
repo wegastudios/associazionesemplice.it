@@ -18,6 +18,7 @@ use Carbon\CarbonImmutable;
  * @property int $total_cents
  * @property CarbonImmutable|null $voided_at
  * @property string|null $void_reason
+ * @property string|null $replaces_id ricevuta annullata che questa sostituisce
  */
 final class Receipt extends OrgModel
 {

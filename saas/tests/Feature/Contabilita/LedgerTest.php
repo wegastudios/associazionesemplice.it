@@ -103,7 +103,7 @@ it('rifiuta categorie, importi, conti e persone non validi', function (): void {
     expect(Transaction::query()->count())->toBe(0);
 });
 
-it('storna un giroconto intero e una ricevuta intera, senza riusare il numero', function (): void {
+it('storna un giroconto intero e una riga sola della ricevuta, che risulta annullata senza riusare il numero', function (): void {
     $year = (int) now()->format('Y');
     $receipt = $this->ledger->recordIncome(income($this->cash->id, [
         new IncomeLine(($this->cat)(CategoryKind::Membership), 3000),
@@ -111,14 +111,14 @@ it('storna un giroconto intero e una ricevuta intera, senza riusare il numero', 
     ]));
     $transfer = $this->ledger->recordTransfer($this->today, $this->bank->id, $this->cash->id, 1000);
 
-    expect($this->ledger->void($receipt['transactions'][1], 'Errore di battitura'))->toBe(2);
+    expect($this->ledger->void($receipt['transactions'][1], 'Errore di battitura'))->toBe(1);
     $leg = Transaction::query()->where('transfer_id', $transfer)->firstOrFail();
     expect($this->ledger->void($leg->id, ''))->toBe(2);
 
     expect(Receipt::query()->findOrFail($receipt['receipt_id'])->void_reason)->toBe('Errore di battitura')
-        ->and(Transaction::query()->whereNull('voided_at')->count())->toBe(0)
+        ->and(Transaction::query()->whereNull('voided_at')->pluck('id')->all())->toBe([$receipt['transactions'][0]])
         ->and(Transaction::query()->where('transfer_id', $transfer)->pluck('void_reason')->unique()->all())->toBe(['Annullato'])
-        ->and($this->ledger->balances())->toEqual([$this->cash->id => 0, $this->bank->id => 100000])
+        ->and($this->ledger->balances())->toEqual([$this->cash->id => 3000, $this->bank->id => 100000])
         ->and(fn () => $this->ledger->void($leg->id, 'di nuovo'))->toThrow(LedgerError::class, 'già annullato');
 
     $next = $this->ledger->recordIncome(income($this->cash->id, [new IncomeLine(($this->cat)(CategoryKind::Donation), 500)]));

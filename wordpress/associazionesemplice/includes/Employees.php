@@ -19,6 +19,8 @@ final class Employees {
 	const META_DENIED = 'asem_emp_denied'; // elenco dei permessi tolti
 	const META_FROM   = 'asem_emp_from';   // primo giorno di servizio (Y-m-d, facoltativo)
 	const META_TO     = 'asem_emp_to';     // ultimo giorno di servizio (Y-m-d, facoltativo)
+	const META_ROLE   = 'asem_emp_role';   // ruolo con nome ({@see EmployeeRoles}): se c'è, i permessi sono quelli del ruolo
+	const META_RO     = 'asem_emp_readonly'; // sola lettura scelta per la persona (vale anche senza ruolo)
 
 	/** @var array<int,string[]> permessi tolti, per utente, in questa richiesta */
 	private static $denied_cache = array();
@@ -61,9 +63,50 @@ final class Employees {
 		}
 		$denied = array();
 		if ( self::is_employee( $user_id ) && ! user_can( $user_id, Plugin::CAP ) ) {
-			$denied = EmployeeRules::sanitize_denied( get_user_meta( $user_id, self::META_DENIED, true ) );
+			$role   = self::role_of( $user_id );
+			$denied = $role ? $role['denied'] : EmployeeRules::sanitize_denied( get_user_meta( $user_id, self::META_DENIED, true ) );
 		}
 		return self::$denied_cache[ $user_id ] = $denied;
+	}
+
+	/** Il ruolo con nome di un dipendente, se ne ha uno che esiste ancora. */
+	public static function role_of( int $user_id ): ?array {
+		$id = (string) get_user_meta( $user_id, self::META_ROLE, true );
+		return '' === $id ? null : EmployeeRoles::get( $id );
+	}
+
+	/** Il dipendente (non amministratore) è in sola lettura: per il suo ruolo o per la scelta sulla sua scheda. */
+	public static function is_readonly( int $user_id ): bool {
+		if ( $user_id <= 0 || ! self::is_employee( $user_id ) || user_can( $user_id, Plugin::CAP ) ) {
+			return false;
+		}
+		$role = self::role_of( $user_id );
+		return $role ? ! empty( $role['readonly'] ) : '1' === (string) get_user_meta( $user_id, self::META_RO, true );
+	}
+
+	/** Assegna (o toglie, con '') un ruolo con nome e la sola lettura personale. */
+	public static function set_role( int $user_id, string $role, bool $readonly ): void {
+		self::assert_manager();
+		self::assert_employee( $user_id );
+		if ( '' !== $role && ! EmployeeRoles::get( $role ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Ruolo non trovato.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		$old_role = (string) get_user_meta( $user_id, self::META_ROLE, true );
+		$old_ro   = '1' === (string) get_user_meta( $user_id, self::META_RO, true );
+		if ( '' === $role ) {
+			delete_user_meta( $user_id, self::META_ROLE );
+		} else {
+			update_user_meta( $user_id, self::META_ROLE, $role );
+		}
+		if ( $readonly ) {
+			update_user_meta( $user_id, self::META_RO, '1' );
+		} else {
+			delete_user_meta( $user_id, self::META_RO );
+		}
+		unset( self::$denied_cache[ $user_id ] );
+		if ( $old_role !== $role || $old_ro !== $readonly ) {
+			Audit::log( 'employee.role_assigned', 'user', $user_id, array( 'role' => $role, 'readonly' => $readonly ) );
+		}
 	}
 
 	/** Dimentica i permessi letti in questa richiesta (dopo un cambio di ruolo o di permessi). */
@@ -200,11 +243,21 @@ final class Employees {
 	/** Controlla pagine, azioni, esportazioni e chiamate ajax del dipendente corrente. */
 	public static function gate(): void {
 		self::ensure_role();
+		global $pagenow;
+		if ( ( 'admin-post.php' === $pagenow || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) && self::is_readonly( get_current_user_id() ) ) {
+			$act = self::request_values()['action'];
+			if ( ! EmployeeRoles::read_only_allows( sanitize_key( (string) $act ) ) ) {
+				$msg = Texts::t( 'Accesso in sola lettura: puoi consultare e scaricare, ma non modificare. Se ti serve, chiedi a un amministratore.' );
+				if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+					wp_send_json_error( array( 'message' => $msg ), 403 );
+				}
+				wp_die( esc_html( $msg ), esc_html( Texts::t( 'Sola lettura' ) ), array( 'response' => 403, 'back_link' => true ) );
+			}
+		}
 		$denied = self::denied_for( get_current_user_id() );
 		if ( ! $denied ) {
 			return;
 		}
-		global $pagenow;
 		$need = null;
 		$req  = self::request_values();
 		if ( 'admin-post.php' === $pagenow || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) {

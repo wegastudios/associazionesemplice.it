@@ -345,6 +345,9 @@ final class CourseSlots {
 		if ( ! self::on( $a ) || self::WEEKLY !== self::mode( $a ) ) {
 			throw new \InvalidArgumentException( 'Il corso non ha turni da prenotare.' );
 		}
+		if ( ActivityService::is_archived( $a ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'L\'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
 			throw new \InvalidArgumentException( 'Scegli la lezione.' );
 		}
