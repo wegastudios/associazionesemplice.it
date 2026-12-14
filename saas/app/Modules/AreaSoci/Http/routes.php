@@ -57,21 +57,22 @@ $memberArea = function (): void {
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
         Route::get('/calendario.ics', [MemberAreaController::class, 'calendar'])->middleware('throttle:member-receipt')->name('member.calendar');
         Route::get('/prenotazioni/{booking}/biglietto', [MemberAreaController::class, 'ticket'])->whereUuid('booking')->middleware('throttle:member-receipt')->name('member.events.ticket');
-        Route::post('/eventi/{session}/prenota', [MemberAreaController::class, 'book'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.book');
-        Route::post('/eventi/{session}/attesa', [MemberAreaController::class, 'waitlist'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.waitlist');
+        Route::post('/eventi/{session}/prenota', [MemberAreaController::class, 'book'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.book')->middleware('member-rules');
+        Route::post('/eventi/{session}/attesa', [MemberAreaController::class, 'waitlist'])->whereUuid('session')->middleware('throttle:member-book')->name('member.events.waitlist')->middleware('member-rules');
         Route::post('/prenotazioni/{booking}/annulla', [MemberAreaController::class, 'cancel'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.events.cancel');
         Route::post('/prenotazioni/{booking}/sposta', [MemberAreaController::class, 'move'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.events.move');
         // Prenotazione per più persone (riepilogo, poi conferma) e prenotazioni fatte da altri soci o per altri soci.
-        Route::post('/eventi/{session}/gruppo', [GroupBookingController::class, 'preview'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.preview');
-        Route::post('/eventi/{session}/gruppo/conferma', [GroupBookingController::class, 'confirm'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.confirm');
+        Route::post('/eventi/{session}/gruppo', [GroupBookingController::class, 'preview'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.preview')->middleware('member-rules');
+        Route::post('/eventi/{session}/gruppo/conferma', [GroupBookingController::class, 'confirm'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.confirm')->middleware('member-rules');
         Route::post('/eventi/gruppo/annulla', [GroupBookingController::class, 'cancelDraft'])->middleware('throttle:member-cancel')->name('member.group.cancel');
         Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
         Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
         Route::post('/prenotazioni/{booking}/annulla-per-altri', [GroupBookingController::class, 'cancelForOther'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.cancel-other');
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
-        Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request');
-        Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot');
+        Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
+        Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');
         Route::post('/corsi/{activity}/ritirati', [CourseRequestController::class, 'withdraw'])->whereUuid('activity')->middleware('throttle:member-cancel')->name('member.courses.withdraw');
+        Route::post('/regolamento', [MemberAreaController::class, 'acceptRules'])->middleware('throttle:10,10')->name('member.rules.accept');
         Route::put('/profilo/prenotazioni-altri', [GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
         Route::post('/scheda/{person}', [AccessController::class, 'switch'])->whereUuid('person')->name('member.switch');
         Route::post('/esci', [AccessController::class, 'logout'])->name('member.logout');
