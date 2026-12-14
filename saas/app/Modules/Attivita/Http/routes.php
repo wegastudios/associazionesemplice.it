@@ -8,6 +8,7 @@ use App\Modules\Attivita\Http\Controllers\AttestatiController;
 use App\Modules\Attivita\Http\Controllers\CalendarFeedController;
 use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\EntryController;
+use App\Modules\Attivita\Http\Controllers\GuestInvitesController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::post('/calendario/collegamento/rigenera', [CalendarFeedController::class, 'regenerate'])->middleware('can:org.settings')->name('activities.ical.regenerate');
     // Termine predefinito per annullare o cambiare data negli eventi annullabili (impostazione dell'associazione).
     Route::put('/attivita/termine-annullamento', [ActivitiesController::class, 'saveCancelDefault'])->middleware('can:org.settings')->name('activities.cancel-default');
+    // Ospiti da invitare ad associarsi (dal plugin, GuestInvite): elenco, «Fatto» e soglia di ingressi.
+    Route::get('/attivita/ospiti-da-invitare', [GuestInvitesController::class, 'index'])->middleware('can:people.view')->name('activities.guest-invites');
+    Route::post('/attivita/ospiti-da-invitare/{person}/fatto', [GuestInvitesController::class, 'done'])->whereUuid('person')->middleware('can:people.edit')->name('activities.guest-invites.done');
+    Route::put('/attivita/ospiti-da-invitare/soglia', [GuestInvitesController::class, 'saveLimit'])->middleware('can:org.settings')->name('activities.guest-invites.limit');
     Route::put('/attivita/attestati/modello', [AttestatiController::class, 'saveTemplate'])->middleware('can:org.settings')->name('activities.attestati.template');
 
     Route::middleware(['can:people.edit', 'can:courses.manage'])->group(function (): void {

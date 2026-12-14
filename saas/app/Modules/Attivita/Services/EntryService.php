@@ -106,7 +106,7 @@ final readonly class EntryService
      * scelto e il suo ingresso è registrato. Tutto in un colpo solo: se i posti sono finiti o l'incasso non riesce non resta
      * scritto nulla. Solo nel giorno della data.
      *
-     * @return array{person: string, activity: string, paid: int, receipt: string|null}
+     * @return array{person: string, activity: string, activity_id: string, paid: int, receipt: string|null}
      *
      * @throws ActivityError
      */
@@ -130,7 +130,7 @@ final readonly class EntryService
             $this->attendance->markOne($s->activity_id, $today, $personId, true, $userId);
             $name = $this->sessions->participantLabel($b);
 
-            return ['person' => $name, 'activity' => $this->activities->find($s->activity_id)->name, 'paid' => $due, 'receipt' => $receipt];
+            return ['person' => $name, 'activity' => $this->activities->find($s->activity_id)->name, 'activity_id' => $s->activity_id, 'paid' => $due, 'receipt' => $receipt];
         });
     }
 
