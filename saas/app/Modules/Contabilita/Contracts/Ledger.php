@@ -41,6 +41,14 @@ interface Ledger
      */
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string;
 
+    /**
+     * Gli ultimi movimenti non stornati a nome della persona, dal più recente (dal plugin, rows_of_person): per gli «Ultimi
+     * movimenti» della scheda. Importi in centesimi, sempre positivi: «type» dice se è un'entrata o un'uscita.
+     *
+     * @return list<array{id: string, date: string, type: string, category: string, activity_id: string|null, activity: string|null, cents: int}>
+     */
+    public function personRows(string $personId, int $limit = 15): array;
+
     /** Storna il movimento e il suo gruppo (giroconto, ricevuta). @return int righe stornate */
     public function void(string $transactionId, string $reason): int;
 

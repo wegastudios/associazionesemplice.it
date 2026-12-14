@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Services;
 
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Jobs\SendReminderEmail;
@@ -34,6 +35,7 @@ final readonly class ReminderService
         private OrgContext $context,
         private OrgSettings $settings,
         private CertificateService $certificates,
+        private MemberNotifications $push,
     ) {}
 
     public function enabled(): bool
@@ -131,6 +133,8 @@ final readonly class ReminderService
 
         // Siamo già dentro un lavoro in coda: la posta parte subito, senza accodarla una seconda volta.
         Notification::route('mail', $to['email'])->notifyNow(new MemberNotification($subject, "Ciao {$to['name']},", $body, $this->orgName()));
+        // Stesso avviso sul telefono, se il socio ha le notifiche accese: l'email parte comunque.
+        rescue(fn (): int => $this->push->notify([$personId], $subject, ucfirst($body), '/area'));
     }
 
     /** Toglie la prenotazione di un promemoria non partito, così il giro successivo può riprovare. */
