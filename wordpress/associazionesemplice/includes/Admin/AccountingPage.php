@@ -34,6 +34,8 @@ final class AccountingPage {
 			$any = true;
 			$fp  = FivePerMille::alerts();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-fivepm' ) ) . '"><strong>5 per mille</strong></a><br><span class="description">' . ( $fp ? esc_html( count( $fp ) . ( 1 === count( $fp ) ? ' contributo da rendicontare.' : ' contributi da rendicontare.' ) ) : 'Nessuna scadenza in vista.' ) . '</span></p>';
+		} elseif ( \AssociazioneSemplice\Edition::has( 'fivepm' ) ) {
+			self::off_row( 'asem-fivepm', '5 per mille' );
 		}
 		if ( \AssociazioneSemplice\VatRegisters::enabled() ) {
 			$any = true;
@@ -43,10 +45,14 @@ final class AccountingPage {
 				echo '<br><span class="asem-warn">' . esc_html( $vra ) . '</span>';
 			}
 			echo $vr ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun promemoria.' ) ) . '</span></p>';
+		} elseif ( \AssociazioneSemplice\Edition::has( 'vat' ) ) {
+			self::off_row( 'asem-vat-registers', \AssociazioneSemplice\Texts::t( 'Registri IVA' ) );
 		}
 		if ( \AssociazioneSemplice\MissionReport::enabled() ) {
 			$any = true;
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-mission' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Relazione di missione' ) ) . '</strong></a><br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Mod. C: un testo per ogni punto, per anno fiscale.' ) ) . '</span></p>';
+		} elseif ( \AssociazioneSemplice\Edition::has( 'fiscal' ) ) {
+			self::off_row( 'asem-mission', \AssociazioneSemplice\Texts::t( 'Relazione di missione' ) );
 		}
 		if ( \AssociazioneSemplice\Regime398::enabled() ) {
 			$any = true;
@@ -56,11 +62,15 @@ final class AccountingPage {
 				echo '<br><span class="' . ( $l3a['danger'] ? 'asem-neg' : 'asem-warn' ) . '">' . esc_html( $l3a['text'] ) . '</span>';
 			}
 			echo $l3 ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun avviso.' ) ) . '</span></p>';
+		} elseif ( \AssociazioneSemplice\Edition::has( 'vat' ) ) {
+			self::off_row( 'asem-l398', \AssociazioneSemplice\Texts::t( 'Regime L. 398/1991' ) );
 		}
 		if ( \AssociazioneSemplice\Transparency::enabled() ) {
 			$any = true;
 			$tp  = \AssociazioneSemplice\Transparency::alert();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-transparency' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Trasparenza dei contributi pubblici' ) ) . '</strong></a><br><span class="' . ( $tp && $tp['late'] ? 'asem-neg' : 'description' ) . '">' . esc_html( $tp ? $tp['text'] : \AssociazioneSemplice\Texts::t( 'Nessuna pubblicazione da fare ora.' ) ) . '</span></p>';
+		} elseif ( \AssociazioneSemplice\Edition::has( 'fiscal' ) ) {
+			self::off_row( 'asem-transparency', \AssociazioneSemplice\Texts::t( 'Trasparenza dei contributi pubblici' ) );
 		}
 		if ( Fiscal::vat_applies() ) {
 			$any = true;
@@ -71,5 +81,13 @@ final class AccountingPage {
 		}
 		echo '</div></div>';
 		Ui::footer();
+	}
+
+	/** Funzione del piano ancora spenta: il collegamento alla sua pagina, dove si accende (solo a chi la può aprire). */
+	private static function off_row( string $page, string $title ): void {
+		if ( ! \AssociazioneSemplice\Employees::page_allowed( $page ) ) {
+			return;
+		}
+		echo '<p><a href="' . esc_url( Ui::url( $page ) ) . '"><strong>' . esc_html( $title ) . '</strong></a><br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Spenta: si accende dalla sua pagina.' ) ) . '</span></p>';
 	}
 }
