@@ -41,6 +41,16 @@ interface Ledger
      */
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string;
 
+    /**
+     * Verifica del saldo di un conto alla data (dal plugin): confronta il saldo reale con quello del gestionale e, con
+     * $adjust, registra la rettifica di cassa che li riallinea. Se c'è una differenza, la si vede sempre.
+     *
+     * @return int la differenza, saldo reale meno saldo del gestionale, in centesimi
+     *
+     * @throws LedgerError
+     */
+    public function recordCashCount(string $accountId, string $date, int $countedCents, bool $adjust, ?string $notes = null): int;
+
     /** Storna il movimento e il suo gruppo (giroconto, ricevuta). @return int righe stornate */
     public function void(string $transactionId, string $reason): int;
 
