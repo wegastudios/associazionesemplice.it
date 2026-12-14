@@ -3,7 +3,9 @@ import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ view: String, from: String, previous: String, next: String, days: Array });
+const props = defineProps({ view: String, from: String, previous: String, next: String, days: Array, feed: { type: Object, default: null } });
+const setFeed = (enabled) => router.post('/gestionale/calendario/collegamento', { enabled }, { preserveScroll: true });
+const regenerateFeed = () => { if (confirm('Rigenerare l\'indirizzo? Chi ha già collegato il calendario dovrà collegarlo di nuovo.')) router.post('/gestionale/calendario/collegamento/rigenera', {}, { preserveScroll: true }); };
 const views = [['giorno', 'Giorno'], ['settimana', 'Settimana'], ['mese', 'Mese']];
 const go = (d, view = props.view) => router.get('/gestionale/calendario', { dal: d, vista: view }, { preserveScroll: true });
 const period = computed(() => ({ giorno: 'del giorno', settimana: 'della settimana', mese: 'del mese' })[props.view]);
@@ -45,5 +47,19 @@ const nextLabel = computed(() => ({ giorno: 'Giorno dopo', settimana: 'Settimana
                 </ul>
             </section>
         </div>
+        <section v-if="feed" class="card mt-6 p-4 text-sm sm:p-5" aria-labelledby="feed-title">
+            <h2 id="feed-title" class="mb-2 text-lg font-bold">Collega a Google, Apple o Outlook</h2>
+            <p class="mb-3 text-muted">Un indirizzo segreto con le lezioni dei corsi e le date degli eventi, da 30 giorni fa a 13 mesi avanti: si aggiunge al calendario del telefono o del computer e si aggiorna da solo. Chi ha l'indirizzo vede il calendario: condividilo solo con chi serve.</p>
+            <template v-if="feed.enabled">
+                <p v-if="feed.url" class="mb-3 break-all"><code>{{ feed.url }}</code></p>
+                <p class="flex flex-wrap gap-3">
+                    <a v-if="feed.google" :href="feed.google" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Aggiungi a Google Calendar</a>
+                    <a v-if="feed.webcal" :href="feed.webcal" class="btn btn-secondary">Apri in Apple Calendar o Outlook</a>
+                    <button type="button" class="btn btn-secondary" @click="regenerateFeed">Rigenera l'indirizzo</button>
+                    <button type="button" class="btn btn-secondary" @click="setFeed(false)">Disattiva</button>
+                </p>
+            </template>
+            <button v-else type="button" class="btn btn-primary" @click="setFeed(true)">Attiva il collegamento</button>
+        </section>
     </AppLayout>
 </template>

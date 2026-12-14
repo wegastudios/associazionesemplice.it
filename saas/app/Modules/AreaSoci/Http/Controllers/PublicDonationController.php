@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Payments\OnlinePayments;
+use App\Modules\AreaSoci\Services\DonationCampaigns;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
@@ -41,13 +42,17 @@ final readonly class PublicDonationController
         private OrgDonations $donations,
         private OnlinePayments $payments,
         private Supporters $supporters,
+        private DonationCampaigns $campaigns,
     ) {}
 
-    public function show(string $slug): Response
+    public function show(Request $request, string $slug): Response
     {
         $org = $this->enter($slug);
+        $campaign = $this->campaigns->open($request->integer('raccolta'));
 
         return Inertia::render('AreaSoci/Dona', [
+            'campaign' => $campaign === null ? null : ['id' => $campaign['id'], 'name' => $campaign['name'], 'note' => $campaign['note'],
+                'amounts' => array_map(static fn (int $c): string => number_format($c / 100, 2, ',', ''), $campaign['amounts'])],
             'org' => ['name' => $org['name'], 'slug' => $slug],
             'amount' => number_format($this->donations->amountCents() / 100, 2, ',', ''),
             'providers' => $this->payments->providers(),
@@ -73,6 +78,7 @@ final readonly class PublicDonationController
             'amount' => ['required', 'string', 'max:12'],
             'provider' => ['required', Rule::in(['stripe', 'paypal', 'satispay', 'sumup'])],
             'privacy_ok' => ['accepted'],
+            'campaign' => ['nullable', 'integer'],
         ], [
             'first_name.required' => 'Scrivi nome e cognome.', 'last_name.required' => 'Scrivi nome e cognome.',
             'email.required' => 'Scrivi un indirizzo email valido: ci serve per mandarti la ricevuta.', 'email.email' => 'Scrivi un indirizzo email valido: ci serve per mandarti la ricevuta.',
@@ -93,9 +99,16 @@ final readonly class PublicDonationController
         }
         RateLimiter::hit($key, 3600);
 
+        $id = Input::raw($data, 'campaign');
+        $campaign = is_numeric($id) ? $this->campaigns->open((int) $id) : null;
+        if (is_numeric($id) && $campaign === null) {
+            throw ValidationException::withMessages(['amount' => 'Questa raccolta è chiusa: ricarica la pagina.']);
+        }
+        $for = $campaign === null ? '' : ($campaign['purpose'] !== '' ? $campaign['purpose'] : $campaign['name']);
+
         try {
             $person = $this->supporters->personFor(Input::string($data, 'first_name'), Input::string($data, 'last_name'), $email, Input::optionalString($data, 'tax_code'));
-            $url = $this->payments->checkout($person, [], [], Input::string($data, 'provider'), $email, $request->getSchemeAndHttpHost(), $org['name'], $cents, $slug);
+            $url = $this->payments->checkout($person, [], [], Input::string($data, 'provider'), $email, $request->getSchemeAndHttpHost(), $org['name'], $cents, $slug, $for);
         } catch (PeopleError $e) {
             throw ValidationException::withMessages(['tax_code' => 'Il codice fiscale non sembra corretto: controllalo oppure lascialo vuoto.']);
         } catch (MemberAccessError $e) {

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Modules\Soci\Http\Controllers\ApplicationsController;
+use App\Modules\Soci\Http\Controllers\IncompleteCardsController;
 use App\Modules\Soci\Http\Controllers\MemberBookController;
 use App\Modules\Soci\Http\Controllers\PeopleController;
 use App\Modules\Soci\Http\Controllers\PeopleTransferController;
+use App\Modules\Soci\Http\Controllers\PrivacyNoticeController;
 use App\Modules\Soci\Http\Controllers\PublicApplicationController;
 use App\Modules\Soci\Http\Controllers\RuntsController;
 use App\Modules\Soci\Http\Controllers\SociExtrasController;
@@ -14,7 +16,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:people.view')->group(function (): void {
         Route::get('/soci', [PeopleController::class, 'index'])->name('people');
+        Route::get('/soci/informativa', PrivacyNoticeController::class)->name('people.privacy-notice');
         Route::get('/soci/cerca', [PeopleController::class, 'lookup'])->name('people.lookup');
+        Route::get('/soci/da-completare', IncompleteCardsController::class)->name('people.incomplete');
         Route::get('/soci/livelli', [SociExtrasController::class, 'levels'])->name('levels');
         Route::get('/soci/libro', [MemberBookController::class, 'index'])->name('member-book');
         Route::get('/soci/runts', [RuntsController::class, 'index'])->name('runts');
@@ -54,6 +58,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/soci/esporta', [PeopleTransferController::class, 'export'])->middleware('db.long')->name('people.export');
         Route::get('/soci/libro.pdf', [MemberBookController::class, 'pdf'])->middleware('db.long')->name('member-book.pdf');
         Route::get('/soci/libro.csv', [MemberBookController::class, 'csv'])->middleware('db.long')->name('member-book.csv');
+        // Richiesta di accesso ai dati (art. 15 GDPR, come il plugin): il fascicolo JSON di una persona.
+        Route::get('/soci/{person}/dati-personali.json', [PeopleController::class, 'personalData'])->whereUuid('person')->name('people.personal-data');
     });
 
     // Dati sanitari: non per il commercialista.
