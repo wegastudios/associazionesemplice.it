@@ -381,6 +381,11 @@ return [
     'public_requests' => [
         'enabled' => filter_var(env('SAAS_PUBLIC_REQUESTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati vedono i prenotati e registrano gli ingressi
+    // dall'area soci, senza un accesso da operatore. Spento di partenza.
+    'event_staff' => [
+        'enabled' => filter_var(env('SAAS_EVENT_STAFF', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),

@@ -23,6 +23,8 @@ function demoExemptions(): array
     $off = [
         // Scelta sui promemoria per SMS: un'impostazione, niente si accumula; nella demo non si manda nulla.
         'gestionale/comunicazioni/sms/promemoria',
+        // Raccolte di donazioni: al massimo 20 per associazione.
+        'gestionale/pagamenti-online/raccolte',
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
@@ -68,6 +70,8 @@ function demoExemptions(): array
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta', 'gestionale/rimborsi/{refund}/annulla',
         'gestionale/risorse/{resource}/preventivo',
+        // Staff dell'evento: ingresso sul posto acceso o spento, socio tolto dallo staff.
+        'gestionale/attivita/{activity}/staff/{person}/cassa', 'gestionale/attivita/{activity}/staff/{person}/togli',
         // Spese ai fondi (E9b-E9c): annullare un'attribuzione, togliere un'approvazione.
         'gestionale/fondi/spese/{transaction}/annulla', 'gestionale/fondi/spese/approvazioni/{approval}/togli',
         'gestionale/soci/{person}/uscita', 'gestionale/soci/{person}/sospendi', 'gestionale/soci/{person}/riattiva', 'gestionale/soci/{person}/tessera-manuale', 'gestionale/tessere/{membership}/togli',
@@ -89,6 +93,8 @@ function demoExemptions(): array
         'gestionale/risorse/{resource}/attesa', 'gestionale/risorse/{resource}/attesa/{person}/esci',
         // Attestati: una riga per persona, attività e periodo, e solo a chi ha diritto (presenze registrate).
         'gestionale/attivita/{activity}/attestati/rilascia', 'gestionale/attivita/ingresso', 'gestionale/attivita/ingresso/sul-posto',
+        // Staff dell'evento: una riga per socio ed evento già esistenti, niente doppioni.
+        'gestionale/attivita/{activity}/staff',
         'gestionale/conti', 'gestionale/crediti/rettifica', 'gestionale/crediti/incasso', 'gestionale/crediti/scaduti/{entry}/riattiva',
         // Spese ai fondi (E9b-E9c): righe di attribuzione di una spesa già contata; approvazione di una discrepanza.
         'gestionale/fondi/spese/attribuisci', 'gestionale/fondi/spese/approvazioni',
