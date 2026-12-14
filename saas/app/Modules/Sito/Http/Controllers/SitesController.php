@@ -23,6 +23,7 @@ use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
+use App\Modules\Sito\Services\SiteTransparency;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,7 @@ final readonly class SitesController
         private OrgContext $context,
         private SiteServices $services,
         private SiteModules $modules,
+        private SiteTransparency $transparency,
     ) {}
 
     public function index(): Response
@@ -103,7 +105,28 @@ final readonly class SitesController
             'visits' => $this->stats->summary($model->id),
             'services' => $this->services->panel($model),
             'modules' => $this->modules->panel($model->org_id, $model->id),
+            'transparency' => $this->transparency->panel(),
         ]);
+    }
+
+    /** Precompila nella bozza la pagina «Trasparenza» con i contributi pubblici dell'anno. */
+    public function prepareTransparency(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['year' => ['required', 'integer', 'between:2000,2100']]);
+        try {
+            $left = $this->transparency->prepare(Site::query()->findOrFail($site), $this->orgName(), $request->integer('year'));
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['transparency' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $left > 0 ? "Bozza pronta, ma {$left} voci non ci stanno: aggiungile in un documento a parte." : 'Bozza pronta: controllala e pubblica il sito.');
+    }
+
+    public function removeTransparency(string $site): RedirectResponse
+    {
+        $this->editor->setTransparency(Site::query()->findOrFail($site), $this->orgName(), null);
+
+        return back();
     }
 
     public function setBrief(Request $request, string $site): RedirectResponse
