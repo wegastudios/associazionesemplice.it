@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
-use App\Modules\AreaSoci\Http\Controllers\DonationCampaignsController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
+use App\Modules\AreaSoci\Http\Controllers\DonationCampaignsController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
