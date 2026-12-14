@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Services\EntryService;
+use App\Modules\Attivita\Services\GuestInvites;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,7 @@ use Inertia\Response;
 /** Ingresso alle date con il biglietto QR: la segreteria legge il codice e registra l'ingresso. */
 final readonly class EntryController
 {
-    public function __construct(private EntryService $entries, private Ledger $ledger) {}
+    public function __construct(private EntryService $entries, private Ledger $ledger, private GuestInvites $invites) {}
 
     public function show(Request $request): Response
     {
@@ -53,7 +54,11 @@ final readonly class EntryController
             throw ValidationException::withMessages(['form' => $e->getMessage()]);
         }
 
-        return to_route('activities.entry', ['codice' => $code])->with('status', $request->boolean('togli') ? 'Ingresso tolto.' : 'Ingresso registrato per '.$t['person'].'.');
+        $back = to_route('activities.entry', ['codice' => $code])->with('status', $request->boolean('togli') ? 'Ingresso tolto.' : 'Ingresso registrato per '.$t['person'].'.');
+        // Ospite non socio da invitare ad associarsi: l'avviso a chi registra l'ingresso (dal plugin, GuestInvite).
+        $invite = $request->boolean('togli') ? null : $this->invites->onEntry($t['activity_id'], $t['person_id']);
+
+        return $invite === null ? $back : $back->with('warning', $invite);
     }
 
     /** Chi si presenta senza prenotare: prenotato se c'è posto, incassa sul conto scelto e registra l'ingresso. */
@@ -67,6 +72,9 @@ final readonly class EntryController
             throw ValidationException::withMessages(['form' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Ingresso sul posto registrato per '.$r['person'].'.'.($r['receipt'] === null ? '' : ' Ricevuta n. '.$r['receipt'].'.'));
+        $back = back()->with('status', 'Ingresso sul posto registrato per '.$r['person'].'.'.($r['receipt'] === null ? '' : ' Ricevuta n. '.$r['receipt'].'.'));
+        $invite = $this->invites->onEntry($r['activity_id'], Input::string($data, 'person_id'));
+
+        return $invite === null ? $back : $back->with('warning', $invite);
     }
 }

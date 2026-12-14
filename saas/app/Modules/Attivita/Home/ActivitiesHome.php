@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Home;
 
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\GuestInvites;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Core\Contracts\Ability;
@@ -36,6 +37,11 @@ final readonly class ActivitiesHome implements HomeWidget
         foreach (array_slice($this->trials->notEnrolled(now('Europe/Rome')->subDays(30)->toDateString()), 0, self::TRIALS_SHOWN) as $t) {
             $out[] = HomeItem::todo('Prova senza iscrizione: '.$t['name'], '/gestionale/attivita/'.$t['activity_id'], 'info',
                 $t['activity_name'].' · '.TrialService::daysText([$t['last_date']]).($t['count'] > 1 ? ' (prove: '.$t['count'].')' : ''), 70);
+        }
+        // Ospiti da invitare ad associarsi (dal plugin): restano tra i «Da fare» finché qualcuno non preme «Fatto».
+        $invites = app(GuestInvites::class)->count();
+        if ($invites > 0) {
+            $out[] = HomeItem::todo(($invites === 1 ? '1 ospite' : $invites.' ospiti').' da invitare ad associarsi', '/gestionale/attivita/ospiti-da-invitare', 'info', null, 60);
         }
         if ($this->features->enabled(Feature::LessonsBilling) && $operator->can(Ability::ManageCourses)) {
             $expired = count(app(LessonCreditService::class)->expiredOpen());
