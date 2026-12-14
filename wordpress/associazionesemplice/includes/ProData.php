@@ -367,6 +367,7 @@ final class ProData {
 			'asem_receipt_zip'  => 'Receipts',
 			'asem_export_texts' => 'TextsEngine',
 			'asem_wallet_apple' => 'Wallet',
+			'asem_l398_csv'     => 'Admin\\L398Page',
 		);
 	}
 

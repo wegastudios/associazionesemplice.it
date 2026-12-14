@@ -48,6 +48,7 @@ final class ProBoot {
 		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
+		'vat'        => array( 'asem-l398' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),
 		'broadcasts' => array( 'asem-messages' ),
 		'pwa'        => array( 'asem-app' ),
@@ -366,6 +367,11 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['l398_on']         = 0;       // prospetto L. 398 (L398): spento di partenza
+		$d['l398_since']      = '';      // data dell'opzione per il regime; vuoto = non in 398
+		$d['l398_categories'] = array(); // voce d'entrata => tipo di provento
+		$d['l398_paid']       = array(); // anno => trimestre => giorno del versamento
+		$d['l398_dismissed']  = array(); // anni in cui l'avviso del primo livello è chiuso
 		return $d;
 	}
 
@@ -373,6 +379,25 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['l398_on']    = empty( $clean['l398_on'] ) ? 0 : 1;
+		$clean['l398_since'] = LoanRules::is_date( (string) ( $clean['l398_since'] ?? '' ) ) ? (string) $clean['l398_since'] : '';
+		$l3_map              = array();
+		foreach ( (array) ( $clean['l398_categories'] ?? array() ) as $l3_id => $l3_k ) {
+			if ( (int) $l3_id > 0 && in_array( (string) $l3_k, array( L398::GENERAL, L398::SPONSORSHIP, L398::BROADCAST ), true ) ) {
+				$l3_map[ (int) $l3_id ] = (string) $l3_k;
+			}
+		}
+		$clean['l398_categories'] = $l3_map;
+		$l3_paid                  = array();
+		foreach ( (array) ( $clean['l398_paid'] ?? array() ) as $l3_y => $l3_qs ) {
+			foreach ( (array) $l3_qs as $l3_q => $l3_d ) {
+				if ( (int) $l3_y >= 2000 && (int) $l3_q >= 1 && (int) $l3_q <= 4 && LoanRules::is_date( (string) $l3_d ) ) {
+					$l3_paid[ (int) $l3_y ][ (int) $l3_q ] = (string) $l3_d;
+				}
+			}
+		}
+		$clean['l398_paid']      = $l3_paid;
+		$clean['l398_dismissed'] = array_values( array_filter( array_map( 'intval', (array) ( $clean['l398_dismissed'] ?? array() ) ) ) );
 		return $clean;
 	}
 

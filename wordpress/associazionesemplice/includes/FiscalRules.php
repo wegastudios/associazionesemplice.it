@@ -14,6 +14,9 @@ final class FiscalRules {
 	const REFUND_DAY   = 'rimborsi.autocertificazione_giorno';
 	const REFUND_MONTH = 'rimborsi.autocertificazione_mese';
 	const FPM_MONTHS   = 'cinque_per_mille.rendiconto_mesi';
+	const L398_CAP     = 'legge_398.limite';
+	const L398_WARN    = 'legge_398.avviso';
+	const L398_FIXED   = 'legge_398.avviso_fisso';
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
@@ -27,6 +30,10 @@ final class FiscalRules {
 			self::REFUND_DAY   => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al giorno per volontario', 'type' => 'cents', 'default' => 1000, 'min' => 0, 'max' => 100000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::REFUND_MONTH => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al mese per volontario', 'type' => 'cents', 'default' => 15000, 'min' => 0, 'max' => 1000000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::FPM_MONTHS   => array( 'section' => '5 per mille', 'label' => 'Mesi dall\'accredito per redigere il rendiconto', 'type' => 'months', 'default' => 12, 'min' => 1, 'max' => 36, 'source' => 'D.P.C.M. 23/7/2020 art. 16 c. 1', 'feature' => 'fivepm' ),
+			// Regime L. 398/1991: da far controllare ai consulenti; le due soglie degli avvisi sono una scelta del programma (titolare, 3/12/2026)
+			self::L398_CAP     => array( 'section' => 'Regime L.398', 'label' => 'Limite dei proventi commerciali dell\'anno', 'type' => 'cents', 'default' => 40000000, 'min' => 0, 'max' => 10000000000, 'source' => 'L. 398/1991 art. 1 c. 1. Superato il limite, il regime cessa dal mese dopo: lo valuta il commercialista', 'feature' => 'vat' ),
+			self::L398_WARN    => array( 'section' => 'Regime L.398', 'label' => 'Avviso che si può chiudere, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 30000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
+			self::L398_FIXED   => array( 'section' => 'Regime L.398', 'label' => 'Avviso che resta fino a fine anno, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 38000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
 		);
 	}
 
