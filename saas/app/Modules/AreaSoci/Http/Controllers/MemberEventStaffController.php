@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\EventStaffDenied;
 use App\Modules\Attivita\Contracts\EventStaffDesk;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,21 +49,36 @@ final readonly class MemberEventStaffController
         $r = $this->attempt(fn (): array => $this->desk->checkIn($this->current->require()['person'], $booking, $undo));
         $back = back()->with('status', $undo ? 'Ingresso tolto per '.$r['person'].'.' : 'Ingresso registrato per '.$r['person'].'.');
 
-        return $r['invite'] === null ? $back : $back->with('warning', $r['invite']);
+        $invite = $r['invite'] ?? null;
+
+        return is_string($invite) ? $back->with('warning', $invite) : $back;
     }
 
     public function walkIn(Request $request): RedirectResponse
     {
-        $data = Input::of($request->validate(['session_id' => ['required', 'uuid'], 'person_id' => ['required', 'uuid']], ['person_id.required' => 'Scegli il socio.']));
-        $r = $this->attempt(fn (): array => $this->desk->walkIn($this->current->require()['person'], Input::string($data, 'session_id'), Input::string($data, 'person_id')));
-        $back = back()->with('status', 'Ingresso sul posto registrato per '.$r['person'].': il contributo resta da incassare in segreteria.');
+        $data = Input::of($request->validate(['session_id' => ['required', 'uuid'], 'person_id' => ['required', 'uuid'], 'account_id' => ['nullable', 'uuid']], ['person_id.required' => 'Scegli il socio.']));
+        $account = Input::optionalString($data, 'account_id');
+        $r = $this->attempt(fn (): array => $this->desk->walkIn($this->current->require()['person'], Input::string($data, 'session_id'), Input::string($data, 'person_id'), null, $account));
+        $paid = is_int($r['paid'] ?? null) ? $r['paid'] : 0;
+        $back = back()->with('status', 'Ingresso sul posto registrato per '.$r['person'].($paid > 0 ? ': incassati '.Money::format($paid).'.' : ($account === null ? ': il contributo resta da incassare in segreteria.' : '.')));
+        $invite = $r['invite'] ?? null;
 
-        return $r['invite'] === null ? $back : $back->with('warning', $r['invite']);
+        return is_string($invite) ? $back->with('warning', $invite) : $back;
+    }
+
+    /** Incasso sul posto di quanto resta da pagare di una prenotazione (referente o staff che può incassare). */
+    public function collect(Request $request, string $booking): RedirectResponse
+    {
+        $data = Input::of($request->validate(['account_id' => ['required', 'uuid']], ['account_id.required' => 'Scegli il conto di cassa o POS.']));
+        $r = $this->attempt(fn (): array => $this->desk->collect($this->current->require()['person'], $booking, Input::string($data, 'account_id')));
+        $paid = is_int($r['paid'] ?? null) ? $r['paid'] : 0;
+
+        return back()->with('status', 'Incassati '.Money::format($paid).' da '.$r['person'].'.');
     }
 
     /**
-     * @param  callable(): array{person: string, invite: string|null}  $action
-     * @return array{person: string, invite: string|null}
+     * @param  callable(): array{person: string, invite?: string|null, paid?: int}  $action
+     * @return array{person: string, invite?: string|null, paid?: int}
      */
     private function attempt(callable $action): array
     {

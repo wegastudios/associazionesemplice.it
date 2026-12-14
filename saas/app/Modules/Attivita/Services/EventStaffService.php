@@ -11,7 +11,9 @@ use App\Modules\Attivita\Contracts\EventStaffDenied;
 use App\Modules\Attivita\Contracts\EventStaffDesk;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
@@ -48,6 +50,7 @@ final readonly class EventStaffService implements EventStaffDesk
         private GuestInvites $invites,
         private Members $members,
         private Suspensions $suspensions,
+        private Ledger $ledger,
     ) {}
 
     public function enabled(): bool
@@ -140,7 +143,7 @@ final readonly class EventStaffService implements EventStaffDesk
             $next = $c->table('app.activity_sessions')->whereIn('activity_id', array_keys($managed))->whereNull('cancelled_at')
                 ->where('session_date', '>', $today)->min('session_date');
             if (! is_string($next)) {
-                return ['day' => null, 'today' => false, 'sessions' => [], 'walk_in_people' => []];
+                return ['day' => null, 'today' => false, 'sessions' => [], 'walk_in_people' => [], 'accounts' => []];
             }
             $day = substr($next, 0, 10);
         }
@@ -158,7 +161,7 @@ final readonly class EventStaffService implements EventStaffDesk
         }
         $walkIn = array_filter($sessions, static fn (array $s): bool => $s['can_walk_in']) !== [];
 
-        return ['day' => $day, 'today' => $isToday, 'sessions' => $sessions, 'walk_in_people' => $walkIn ? $this->walkInPeople($today) : []];
+        return ['day' => $day, 'today' => $isToday, 'sessions' => $sessions, 'walk_in_people' => $walkIn ? $this->walkInPeople($today) : [], 'accounts' => $walkIn ? $this->ledger->cashAccounts() : []];
     }
 
     public function checkIn(string $personId, string $bookingId, bool $undo, ?DateTimeImmutable $now = null): array
@@ -202,20 +205,77 @@ final readonly class EventStaffService implements EventStaffDesk
             throw new ActivityError('La tessera di '.trim(self::str($p->first_name ?? null).' '.self::str($p->last_name ?? null)).' non è valida: rinnova la quota dalla scheda del socio, poi riprova a prenotare.');
         }
 
-        $this->connection()->transaction(function () use ($s, $guestId, $today): void {
-            $booked = SessionBooking::query()->where('session_id', $s->id)->where('person_id', $guestId)->where('status', 'booked')->exists();
-            if (! $booked) {
-                $this->sessions->book($s->id, $guestId); // se i posti sono finiti si ferma qui: non resta scritto nulla
-            }
+        $method = null;
+        if ($accountId !== null) {
+            $method = $this->cashMethod($accountId) ?? throw new ActivityError('Scegli un conto di cassa o POS.');
+        }
+        $paid = $this->connection()->transaction(function () use ($s, $guestId, $today, $accountId, $method): int {
+            $booking = SessionBooking::query()->where('session_id', $s->id)->where('person_id', $guestId)->where('status', 'booked')->first()
+                ?? $this->sessions->book($s->id, $guestId); // se i posti sono finiti si ferma qui: non resta scritto nulla
             $this->attendance->markOne($s->activity_id, $today, $guestId, true, null);
+
+            return $accountId === null || $method === null ? 0 : $this->collectDue($booking->id, $accountId, $method, $today);
         });
         $this->audit->record('event_staff.walk_in', 'app.activities', $s->activity_id, ['session' => $s->id, 'person_id' => $guestId]);
 
         // Come l'ingresso con il biglietto: cognome e nome.
-        return ['person' => trim(self::str($p->last_name ?? null).' '.self::str($p->first_name ?? null)), 'invite' => $this->invites->onEntry($s->activity_id, $guestId)];
+        return ['person' => trim(self::str($p->last_name ?? null).' '.self::str($p->first_name ?? null)), 'invite' => $this->invites->onEntry($s->activity_id, $guestId), 'paid' => $paid];
+    }
+
+    public function collect(string $personId, string $bookingId, string $accountId, ?DateTimeImmutable $now = null): array
+    {
+        $managed = $this->allowed($personId);
+        $row = Str::isUuid($bookingId) ? $this->connection()->table('app.session_bookings as b')->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')
+            ->where('b.id', $bookingId)->first(['s.activity_id', 's.session_date', 's.end_date', 's.cancelled_at', 'b.status']) : null;
+        $activityId = $row === null ? '' : self::str($row->activity_id ?? null);
+        if ($row === null || ($managed[$activityId] ?? false) !== true) {
+            throw new EventStaffDenied; // solo il referente e lo staff che può incassare
+        }
+        $today = ($now ?? now('Europe/Rome')->toDateTimeImmutable())->format('Y-m-d');
+        $first = substr(self::str($row->session_date ?? null), 0, 10);
+        $last = is_string($row->end_date ?? null) ? substr($row->end_date, 0, 10) : $first;
+        if (($row->status ?? null) !== 'booked' || ($row->cancelled_at ?? null) !== null) {
+            throw new ActivityError('La prenotazione o la data è annullata.');
+        }
+        if ($today < $first || $today > $last) {
+            throw new ActivityError('Sul posto si incassa nel giorno dell\'evento.');
+        }
+        $method = $this->cashMethod($accountId) ?? throw new ActivityError('Scegli un conto di cassa o POS.');
+        $paid = $this->connection()->transaction(fn (): int => $this->collectDue($bookingId, $accountId, $method, $today));
+        if ($paid === 0) {
+            throw new ActivityError('Per questa prenotazione non c\'è nulla da incassare.');
+        }
+
+        return ['person' => $this->sessions->participantLabel($this->sessions->booking($bookingId)), 'paid' => $paid];
     }
 
     // ---------- Interni ----------
+
+    /** Il metodo di pagamento di un conto di cassa (contanti) o POS; null se il conto non è tra quelli aperti. */
+    private function cashMethod(string $accountId): ?PaymentMethod
+    {
+        foreach ($this->ledger->cashAccounts() as $a) {
+            if ($a['id'] === $accountId) {
+                return $a['kind'] === 'pos' ? PaymentMethod::Pos : PaymentMethod::Cash;
+            }
+        }
+
+        return null;
+    }
+
+    /** Incassa quanto resta da pagare della prenotazione; 0 se non resta nulla. Nel registro né importi né dati personali. */
+    private function collectDue(string $bookingId, string $accountId, PaymentMethod $method, string $today): int
+    {
+        $b = $this->sessions->booking($bookingId);
+        $left = max(0, $b->fee_due_cents - ($this->sessions->paid([$b->id])[$b->id] ?? 0));
+        if ($left === 0) {
+            return 0;
+        }
+        $this->sessions->collect($b->id, $accountId, $today, $left, $method);
+        $this->audit->record('event_staff.collected', 'app.session_bookings', $b->id, ['method' => $method->value]);
+
+        return $left;
+    }
 
     /**
      * Gli eventi che la persona gestisce, con il permesso dell'ingresso sul posto; se non ne gestisce nessuno (o la
