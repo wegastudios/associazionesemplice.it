@@ -26,6 +26,7 @@ use App\Modules\Contabilita\Console\ProvisionalSnapshotsCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
 use App\Modules\Contabilita\Console\VerifyBalancesCommand;
 use App\Modules\Contabilita\Console\VerifyReceiptsCommand;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\AttachmentsAdded;
 use App\Modules\Contabilita\Contracts\BalanceCheck;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
@@ -44,6 +45,7 @@ use App\Modules\Contabilita\Demo\DemoLedger;
 use App\Modules\Contabilita\Demo\DemoVolunteerRefunds;
 use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
+use App\Modules\Contabilita\Export\ContabilitaPersonData;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Export\FivePerMilleDataExport;
 use App\Modules\Contabilita\Export\L398DataExport;
@@ -80,6 +82,7 @@ use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
 use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
+use App\Modules\Contabilita\Receipts\AnnualStatementService;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Retention\FiscalYearDates;
@@ -105,6 +108,7 @@ use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgCreated;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Core\Contracts\PersonDataExport;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
@@ -124,6 +128,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class, ReverseChargeYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
+        $this->app->tag([ContabilitaPersonData::class], PersonDataExport::TAG);
         $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, TransparencyDataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
         $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, TransparencyAddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
@@ -146,6 +151,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Copia nel cloud dell'associazione (docs/COPIA_CLOUD.md), spenta di partenza.
         $this->app->tag([LedgerAttachmentsCopy::class, VolunteerRefundsCopy::class, ReceiptFilesCopy::class, YearArchivesCopy::class], CopyableDocuments::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
+        $this->app->bind(AnnualStatements::class, AnnualStatementService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }
 

@@ -11,6 +11,8 @@ use App\Modules\Cifratura\Contracts\EncryptedFiles;
 use App\Modules\Cifratura\Contracts\StorageFull;
 use App\Modules\Cifratura\Contracts\StorageQuota;
 use App\Modules\Cifratura\Contracts\StoredFile;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use DateTimeInterface;
 use Illuminate\Database\ConnectionInterface;
@@ -41,6 +43,7 @@ final readonly class PublicActivityService implements PublicActivities
         private EncryptedFiles $files,
         private StorageQuota $quota,
         private AuditLog $audit,
+        private Features $features,
     ) {}
 
     public function all(): array
@@ -104,22 +107,35 @@ final readonly class PublicActivityService implements PublicActivities
         return array_values(array_filter($ids, is_string(...)));
     }
 
-    /** «Sul sito» e descrizione pubblica, dalla scheda dell'attività. */
-    public function update(string $activityId, bool $onSite, ?string $description): void
+    /**
+     * «Sul sito» e descrizione pubblica, dalla scheda dell'attività. Con l'interruttore delle richieste dal sito acceso anche
+     * le due scelte per i non soci ($requests: possono chiedere un posto; $approval: la richiesta va approvata); null = non cambiano.
+     */
+    public function update(string $activityId, bool $onSite, ?string $description, ?bool $requests = null, ?bool $approval = null): void
     {
         $description = $description === null ? null : trim($description);
         if ($description !== null && mb_strlen($description) > 3000) {
             throw new ActivityError('La descrizione per il sito può avere al massimo 3.000 caratteri.');
         }
-        $updated = $this->connection()->table('app.activities')->where('id', $this->id($activityId))->update([
+        $values = [
             'on_site' => $onSite,
             'public_description' => $description === '' ? null : $description,
             'site_updated_at' => now(),
-        ]);
+        ];
+        $details = ['on_site' => $onSite];
+        if ($this->features->enabled(Feature::PublicRequests)) {
+            if ($requests !== null) {
+                $values['site_requests'] = $details['site_requests'] = $requests;
+            }
+            if ($approval !== null) {
+                $values['site_approval'] = $details['site_approval'] = $approval;
+            }
+        }
+        $updated = $this->connection()->table('app.activities')->where('id', $this->id($activityId))->update($values);
         if ($updated === 0) {
             throw new ActivityError('Attività non trovata.');
         }
-        $this->audit->record('activity.site_updated', 'app.activities', $activityId, ['on_site' => $onSite]);
+        $this->audit->record('activity.site_updated', 'app.activities', $activityId, $details);
     }
 
     /** Mette o sostituisce la locandina: un'immagine, nello spazio dell'associazione. */
@@ -175,15 +191,26 @@ final readonly class PublicActivityService implements PublicActivities
         $this->audit->record('activity.poster_removed', 'app.activities', $activityId);
     }
 
-    /** @return array{on_site: bool, description: string|null, has_poster: bool} */
+    /**
+     * Le scelte per il sito; `requests` è null con l'interruttore delle richieste dal sito spento (le spunte non si mostrano).
+     *
+     * @return array{on_site: bool, description: string|null, has_poster: bool, requests: array{enabled: bool, approval: bool, events: bool}|null}
+     */
     public function settings(string $activityId): array
     {
-        $r = $this->connection()->table('app.activities')->where('id', $this->id($activityId))->first(['on_site', 'public_description', 'poster_path']);
+        $r = $this->connection()->table('app.activities')->where('id', $this->id($activityId))
+            ->first(['on_site', 'public_description', 'poster_path', 'site_requests', 'site_approval', 'kind']);
 
         return [
             'on_site' => $r instanceof stdClass && ($r->on_site ?? false) === true,
             'description' => $r instanceof stdClass ? self::str($r->public_description ?? null) : null,
             'has_poster' => $r instanceof stdClass && is_string($r->poster_path ?? null),
+            'requests' => $this->features->enabled(Feature::PublicRequests) ? [
+                'enabled' => $r instanceof stdClass && ($r->site_requests ?? false) === true,
+                'approval' => $r instanceof stdClass && ($r->site_approval ?? false) === true,
+                // Fase 1: solo gli eventi con prenotazioni (date) accettano le richieste dal sito.
+                'events' => $r instanceof stdClass && ($r->kind ?? null) === 'recurring',
+            ] : null,
         ];
     }
 

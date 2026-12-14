@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Attivita\Services;
 
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Attivita\Jobs\SendActivityReminder;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Models\CourseSlot;
@@ -37,6 +38,7 @@ final readonly class ActivityReminders
         private Features $features,
         private SessionService $sessions,
         private CourseSlotService $slots,
+        private MemberNotifications $push,
     ) {}
 
     public function enabled(): bool
@@ -66,6 +68,11 @@ final readonly class ActivityReminders
     /** Manda il promemoria (dal lavoro in coda), se la prenotazione c'è ancora. */
     public function sendQueued(string $personId, string $kind, string $ref, string $today): void
     {
+        if ($kind === CourseDueReminders::KIND) {
+            app(CourseDueReminders::class)->send($personId, $ref);
+
+            return;
+        }
         $to = $this->recipient($personId);
         $text = $kind === 'event' ? $this->eventText($personId, $ref, self::tomorrow($today)) : $this->lessonText($personId, $ref, self::tomorrow($today));
         if ($to === null || $text === null) {
@@ -76,6 +83,7 @@ final readonly class ActivityReminders
         ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
         // Siamo già dentro un lavoro in coda: la posta parte subito.
         Notification::route('mail', $to['email'])->notifyNow(new GroupBookingNotification($subject, 'Ciao '.$to['first_name'].',', [str_replace('{who}', $who, $line)], $area, $org));
+        rescue(fn (): int => $this->push->notify([$personId], $subject, str_replace('{who}', $who, $line), '/area/eventi'));
     }
 
     /** Toglie la prenotazione di un promemoria non partito, così il giro successivo può riprovare. */

@@ -1,7 +1,9 @@
 <?php
 namespace AssociazioneSemplice\Admin;
 
+use AssociazioneSemplice\EmployeeRoles;
 use AssociazioneSemplice\EmployeeRules;
+use AssociazioneSemplice\Texts;
 use AssociazioneSemplice\Employees;
 use AssociazioneSemplice\Html;
 use AssociazioneSemplice\Plugin;
@@ -19,6 +21,8 @@ final class EmployeesPage {
 		Actions::add_handler( 'asem_employee_create', array( __CLASS__, 'create' ), false );
 		Actions::add_handler( 'asem_employee_save', array( __CLASS__, 'save' ), false );
 		Actions::add_handler( 'asem_employee_invite', array( __CLASS__, 'invite' ), false );
+		Actions::add_handler( 'asem_employee_role_save', array( __CLASS__, 'role_save' ), false );
+		Actions::add_handler( 'asem_employee_role_delete', array( __CLASS__, 'role_delete' ), false );
 	}
 
 	public static function create( array $p ): array {
@@ -46,7 +50,25 @@ final class EmployeesPage {
 			}
 		}
 		Employees::set_denied( $uid, array_values( $denied ) );
+		Employees::set_role( $uid, sanitize_key( (string) ( $p['role'] ?? '' ) ), ! empty( $p['readonly'] ) );
 		return array( Ui::url( 'asem-employees' ), 'Dipendente aggiornato.' );
+	}
+
+	/** Crea o cambia un ruolo con nome (presidente, vicepresidente, amministratori). */
+	public static function role_save( array $p ): array {
+		if ( ! Employees::can_manage( get_current_user_id() ) ) {
+			throw new \InvalidArgumentException( 'Solo il presidente, il vicepresidente e gli amministratori del sito possono gestire i dipendenti.' );
+		}
+		EmployeeRoles::save( sanitize_key( (string) ( $p['role_id'] ?? '' ) ), (string) ( $p['name'] ?? '' ), (array) ( $p['perm'] ?? array() ), ! empty( $p['readonly'] ) );
+		return array( Ui::url( 'asem-employees' ) . '#asem-ruoli', Texts::t( 'Ruolo salvato: vale subito per i dipendenti che lo hanno.' ) );
+	}
+
+	public static function role_delete( array $p ): array {
+		if ( ! Employees::can_manage( get_current_user_id() ) ) {
+			throw new \InvalidArgumentException( 'Solo il presidente, il vicepresidente e gli amministratori del sito possono gestire i dipendenti.' );
+		}
+		EmployeeRoles::delete( sanitize_key( (string) ( $p['role_id'] ?? '' ) ) );
+		return array( Ui::url( 'asem-employees' ) . '#asem-ruoli', Texts::t( 'Ruolo tolto: chi lo aveva torna ai permessi della sua scheda.' ) );
 	}
 
 	public static function invite( array $p ): array {
@@ -75,6 +97,7 @@ final class EmployeesPage {
 		}
 		self::list_table();
 		self::create_form();
+		self::roles_section();
 		Ui::footer();
 	}
 
@@ -95,6 +118,15 @@ final class EmployeesPage {
 			echo '<p><label>Primo giorno di servizio <input type="date" name="from" value="' . esc_attr( (string) $e['from'] ) . '"></label> '
 				. '<label>Ultimo giorno <input type="date" name="to" value="' . esc_attr( (string) $e['to'] ) . '"></label> '
 				. '<span class="description">Facoltativi: senza date è in servizio. Fuori dal periodo non può usare il gestionale e non conta tra i lavoratori del RUNTS.</span></p>';
+			$role_id = (string) get_user_meta( (int) $u->ID, Employees::META_ROLE, true );
+			$roles   = array( '' => Texts::t( 'Nessun ruolo: valgono i permessi qui sotto' ) );
+			foreach ( EmployeeRoles::all() as $rid => $r ) {
+				$roles[ $rid ] = $r['name'];
+			}
+			echo wp_kses( '<p><label><strong>' . esc_html( Texts::t( 'Ruolo' ) ) . '</strong> <select name="role">' . Ui::options( $roles, $role_id ) . '</select></label> '
+				. '<label><input type="checkbox" name="readonly" value="1"' . checked( '1' === (string) get_user_meta( (int) $u->ID, Employees::META_RO, true ), true, false ) . '> ' . esc_html( Texts::t( 'Sola lettura' ) ) . '</label>'
+				. ( Employees::is_readonly( (int) $u->ID ) ? ' ' . Ui::state( 'warn', Texts::t( 'In sola lettura' ) ) : '' )
+				. '<br><span class="description">' . esc_html( Texts::t( 'Con un ruolo, aree e sola lettura sono quelle del ruolo (le caselle qui sotto non contano). In sola lettura il dipendente apre e scarica, ma non salva niente.' ) ) . '</span></p>', Html::allowed() );
 			echo '<fieldset><legend><strong>Permessi</strong> <span class="description">(togli la spunta alle aree che non gli servono)</span></legend>';
 			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Chi ha l\'area Corsi o Eventi vede i certificati degli iscritti alle attività di cui è referente e a quelle senza referente.' ) ) . '</p>';
 			echo '<p class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'I dipendenti nuovi partono senza il permesso «Vedere dati riservati ed esportare»: va dato apposta a chi ne ha bisogno. Quelli già presenti restano come sono.' ) ) . '</p>';
@@ -107,6 +139,34 @@ final class EmployeesPage {
 			Ui::form_close();
 			echo wp_kses( Ui::confirm_button( 'asem_employee_invite', Ui::url( 'asem-employees' ), array( 'user_id' => (int) $u->ID ), 'Rimanda l\'invito', 'Mandare di nuovo a ' . $u->user_email . ' il link per scegliere la password?' ), Html::allowed() );
 			echo wp_kses( TwoFactorPage::user_panel( $u, Ui::url( 'asem-employees' ) ), Html::allowed() ); // verifica in due passaggi: l'amministratore la può spegnere
+			echo '</div>';
+		}
+	}
+
+	/** Ruoli con nome dell'associazione: il ruolo pronto per commercialista o revisore e quelli creati qui. */
+	private static function roles_section(): void {
+		echo '<h2 id="asem-ruoli">' . esc_html( Texts::t( 'Ruoli dell\'associazione' ) ) . '</h2>';
+		echo '<p class="description">' . esc_html( Texts::t( 'Un ruolo raccoglie aree e sola lettura sotto un nome (per esempio «Istruttore» o «Tesoriere aggiunto»): lo scegli sulla scheda del dipendente e, se lo cambi qui, cambia per tutti quelli che lo hanno.' ) ) . '</p>';
+		foreach ( EmployeeRoles::all() + array( '' => null ) as $rid => $r ) {
+			$builtin = $r && ! empty( $r['builtin'] );
+			echo '<div class="asem-card">';
+			Ui::form_open( 'asem_employee_role_save', Ui::url( 'asem-employees' ) . '#asem-ruoli' );
+			echo '<input type="hidden" name="role_id" value="' . esc_attr( (string) $rid ) . '">';
+			echo '<h3>' . esc_html( $r ? $r['name'] : Texts::t( 'Nuovo ruolo' ) ) . '</h3>';
+			if ( $builtin ) {
+				echo '<p class="description">' . esc_html( Texts::t( 'Ruolo pronto, non si cambia: sola lettura su soci, dati riservati, incassi, spese, rimborsi, fondi, documenti, assemblee e esportazioni.' ) ) . '</p></form></div>';
+				continue;
+			}
+			echo '<p><label>' . esc_html( Texts::t( 'Nome' ) ) . ' <input type="text" name="name" maxlength="80" required value="' . esc_attr( $r ? $r['name'] : '' ) . '"></label> '
+				. '<label><input type="checkbox" name="readonly" value="1"' . checked( $r && ! empty( $r['readonly'] ), true, false ) . '> ' . esc_html( Texts::t( 'Sola lettura' ) ) . '</label></p>';
+			foreach ( EmployeeRules::labels() as $key => $label ) {
+				echo '<label style="display:inline-block;margin:2px 12px 2px 0"><input type="checkbox" name="perm[]" value="' . esc_attr( $key ) . '"' . checked( ! $r || ! in_array( $key, $r['denied'], true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+			}
+			echo '<p><button class="button button-primary">' . esc_html( $r ? Texts::t( 'Salva il ruolo' ) : Texts::t( 'Crea il ruolo' ) ) . '</button></p>';
+			Ui::form_close();
+			if ( $r ) {
+				echo wp_kses( Ui::confirm_button( 'asem_employee_role_delete', Ui::url( 'asem-employees' ) . '#asem-ruoli', array( 'role_id' => (string) $rid ), Texts::t( 'Togli il ruolo' ), Texts::t( 'Togliere il ruolo? Chi lo ha torna ai permessi della sua scheda.' ) ), Html::allowed() );
+			}
 			echo '</div>';
 		}
 	}

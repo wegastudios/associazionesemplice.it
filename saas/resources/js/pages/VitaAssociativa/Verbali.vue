@@ -1,6 +1,6 @@
 <script setup>
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const props = defineProps({ rows: Array, kinds: Array, years: Array, filters: Object, canEdit: Boolean });
@@ -23,6 +23,22 @@ const save = () => (editing.value
 const remove = (r) => {
     if (window.confirm(`Togliere dal libro il verbale ${r.number} «${r.title}»? Il numero non verrà riusato.`)) {
         router.post(`/gestionale/vita-associativa/verbali/${r.id}/togli`, {}, { preserveScroll: true });
+    }
+};
+const openedId = ref(null);
+const opened = computed(() => props.rows.find((r) => r.id === openedId.value));
+const signedForm = useForm({ signed: null });
+const showSigned = (r) => { openedId.value = openedId.value === r.id ? null : r.id; signedForm.reset(); signedForm.clearErrors(); };
+const signedKey = ref(0);
+const upload = (r) => signedForm.post(`/gestionale/vita-associativa/verbali/${r.id}/firmato`, {
+    preserveScroll: true,
+    forceFormData: true,
+    onSuccess: () => { signedForm.reset(); signedKey.value += 1; },
+});
+const removeSigned = (r) => {
+    if (window.confirm('Togliere il file firmato? Il verbale tornerà da firmare.')) {
+        signedForm.clearErrors();
+        router.post(`/gestionale/vita-associativa/verbali/${r.id}/firmato/togli`, {}, { preserveScroll: true, onError: (e) => signedForm.setError(e) });
     }
 };
 const date = (d) => (d ? d.split('-').reverse().join('/') : '');
@@ -85,19 +101,49 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
             </select>
         </div>
 
+        <section v-if="opened" class="card mb-6 space-y-3 p-4 text-sm" aria-labelledby="firmato-titolo">
+            <h2 id="firmato-titolo" class="text-lg font-bold">Verbale firmato — n. {{ opened.number }} «{{ opened.title }}»</h2>
+            <p class="font-semibold">{{ opened.signed_label }}</p>
+            <p><a class="btn btn-secondary" :href="`/gestionale/vita-associativa/verbali/${opened.id}/stampa.pdf`" target="_blank" rel="noopener">Stampa il PDF</a></p>
+            <template v-if="opened.signed_kind">
+                <p class="flex flex-wrap items-center gap-3">
+                    <a class="btn btn-secondary" :href="`/gestionale/vita-associativa/verbali/${opened.id}/firmato`" target="_blank" rel="noopener">Apri il verbale firmato</a>
+                    <span class="text-muted">{{ opened.signed_name }} · caricato il {{ opened.signed_at }}</span>
+                </p>
+                <p class="break-all text-muted">Impronta SHA-256: <code>{{ opened.signed_sha256 }}</code></p>
+                <template v-if="opened.signed_kind === 'digital'">
+                    <p>Firma digitale trovata nel PDF: {{ opened.signed_info || 'nome e data non leggibili' }}</p>
+                    <p class="text-muted">Nome e data sono letti come scritti nel file: la validità legale della firma non viene controllata. Per quella apri il file con un servizio di verifica delle firme digitali (per esempio quello di AgID o del tuo fornitore di firma).</p>
+                </template>
+            </template>
+            <p v-else class="text-muted">Stampa il PDF, fallo firmare a presidente e segretario con lo strumento che avete (firma digitale, carta d'identità elettronica, oppure a penna e poi scansione) e ricaricalo qui.</p>
+            <p v-if="opened.signed_kind && opened.year_closed" class="text-muted">Il verbale è di un anno fiscale chiuso: il file firmato già caricato non si cambia e non si toglie.</p>
+            <form v-else-if="canEdit" class="space-y-2" @submit.prevent="upload(opened)">
+                <label for="min-signed" class="block font-semibold">{{ opened.signed_kind ? 'Sostituisci con un altro file' : 'Carica il verbale firmato' }}</label>
+                <input id="min-signed" :key="`${opened.id}-${signedKey}`" type="file" class="field w-full" accept=".pdf,.jpg,.jpeg,.png" required @input="signedForm.signed = $event.target.files[0]" />
+                <p class="text-muted">PDF firmato digitalmente, oppure la scansione o la foto (PDF, JPG, PNG) del verbale firmato a penna, fino a 10 MB.<template v-if="opened.year_closed"> L'anno fiscale è chiuso: una volta caricato, il file non si potrà più cambiare.</template></p>
+                <div class="flex flex-wrap gap-3">
+                    <button type="submit" class="btn btn-primary" :disabled="signedForm.processing">Carica</button>
+                    <button v-if="opened.signed_kind" type="button" class="btn btn-danger" @click="removeSigned(opened)">Togli il file firmato</button>
+                </div>
+            </form>
+            <p v-if="signedForm.errors.form" class="text-danger" role="alert">{{ signedForm.errors.form }}</p>
+        </section>
+
         <div class="card overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="text-left text-muted">
-                    <tr><th class="px-4 py-3 font-semibold">N.</th><th class="px-4 py-3 font-semibold">Data</th><th class="px-4 py-3 font-semibold">Riunione</th><th class="px-4 py-3 font-semibold">Titolo</th><th class="px-4 py-3 font-semibold">Approvato</th><th v-if="canEdit" class="px-4 py-3"></th></tr>
+                    <tr><th class="px-4 py-3 font-semibold">N.</th><th class="px-4 py-3 font-semibold">Data</th><th class="px-4 py-3 font-semibold">Riunione</th><th class="px-4 py-3 font-semibold">Titolo</th><th class="px-4 py-3 font-semibold">Approvato</th><th class="px-4 py-3 font-semibold">Firma</th><th v-if="canEdit" class="px-4 py-3"></th></tr>
                 </thead>
                 <tbody>
-                    <tr v-if="!rows.length"><td colspan="6" class="px-4 py-6 text-center text-muted">Nessun verbale nel libro.</td></tr>
+                    <tr v-if="!rows.length"><td colspan="7" class="px-4 py-6 text-center text-muted">Nessun verbale nel libro.</td></tr>
                     <tr v-for="r in rows" :key="r.id" class="border-t border-line">
                         <td class="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">{{ r.number }}</td>
                         <td class="whitespace-nowrap px-4 py-3">{{ date(r.meeting_date) }}</td>
                         <td class="px-4 py-3">{{ r.kind_label }}</td>
                         <td class="px-4 py-3 font-semibold">{{ r.title }}<span v-if="r.place" class="block text-xs font-normal text-muted">{{ r.place }}</span></td>
                         <td class="whitespace-nowrap px-4 py-3">{{ date(r.approved_on) || '—' }}</td>
+                        <td class="px-4 py-3"><button type="button" class="text-left text-accent hover:underline" :aria-expanded="openedId === r.id" @click="showSigned(r)">{{ r.signed_label }}</button></td>
                         <td v-if="canEdit" class="whitespace-nowrap px-4 py-3 text-right">
                             <button type="button" class="text-accent hover:underline" @click="edit(r)">Modifica</button>
                             <button type="button" class="ml-3 text-accent hover:underline" @click="remove(r)">Togli</button>

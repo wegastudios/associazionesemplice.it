@@ -5,9 +5,9 @@ import FormField from '../../components/FormField.vue';
 import TextInput from '../../components/TextInput.vue';
 import PrimaryButton from '../../components/PrimaryButton.vue';
 
-const props = defineProps({ org: Object, amount: String, providers: Array, deductible: Boolean, privacyUrl: String, contacts: Object });
+const props = defineProps({ org: Object, amount: String, providers: Array, deductible: Boolean, privacyUrl: String, contacts: Object, campaign: Object });
 const page = usePage();
-const form = useForm({ first_name: '', last_name: '', email: '', tax_code: '', amount: props.amount, provider: props.providers[0] ?? '', privacy_ok: false, website: '' });
+const form = useForm({ first_name: '', last_name: '', email: '', tax_code: '', amount: props.campaign?.amounts[0] ?? props.amount, campaign: props.campaign?.id ?? null, provider: props.providers[0] ?? '', privacy_ok: false, website: '' });
 const status = computed(() => page.props.flash?.status ?? page.props.status ?? null);
 const submit = () => form.post(`/dona/${props.org.slug}`, { preserveScroll: true });
 </script>
@@ -17,6 +17,10 @@ const submit = () => form.post(`/dona/${props.org.slug}`, { preserveScroll: true
     <main class="mx-auto max-w-xl px-4 py-10">
         <h1 class="text-2xl font-bold">Fai una donazione</h1>
         <p class="mb-6 text-muted">{{ org.name }}</p>
+        <section v-if="campaign" class="mb-4">
+            <h2 class="text-lg font-bold">{{ campaign.name }}</h2>
+            <p v-if="campaign.note" class="mt-1 whitespace-pre-line text-sm">{{ campaign.note }}</p>
+        </section>
         <p v-if="status" class="mb-4 rounded-lg bg-surface p-3 text-sm" role="status">{{ status }}</p>
 
         <form class="space-y-6 card p-5 sm:p-6" novalidate @submit.prevent="submit">
@@ -32,6 +36,9 @@ const submit = () => form.post(`/dona/${props.org.slug}`, { preserveScroll: true
 
             <fieldset class="space-y-3">
                 <legend class="mb-2 font-bold">Donazione</legend>
+                <div v-if="campaign?.amounts.length" class="flex flex-wrap gap-2">
+                    <button v-for="a in campaign.amounts" :key="a" type="button" class="btn" :class="form.amount === a ? 'btn-primary' : 'btn-secondary'" :aria-pressed="form.amount === a" @click="form.amount = a">{{ a }} €</button>
+                </div>
                 <FormField id="amount" label="Importo (€)" :error="form.errors.amount"><TextInput id="amount" v-model="form.amount" inputmode="decimal" required /></FormField>
                 <p class="caption">Da 1 € a 1.000 €. Non paghi commissioni in più.</p>
                 <p v-if="deductible" class="text-sm">È anche detraibile.</p>
