@@ -144,7 +144,7 @@ final readonly class ReminderService
         $this->connection()->table('app.reminders')->where('person_id', $personId)->where('kind', $kind)->where('ref', $until)->delete();
     }
 
-    /** @return@return array{email: string, id: string, name: string, about: string}|null */
+    /** @return array{email: string, id: string, name: string, about: string}|null */
     private function recipient(Person $person, string $today): ?array
     {
         if ($person->anonymized_at !== null || $person->left_on !== null) {
