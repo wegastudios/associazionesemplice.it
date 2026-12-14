@@ -144,27 +144,54 @@ MD,
         'body' => <<<'MD'
 > Disponibile in: {piano_contabile}, {piano_fiscale}
 
-In **Impostazioni → Contabilità → Regole fiscali** l'**amministratore** vede i limiti che il programma usa, e può cambiarli. I valori di partenza sono quelli di legge: **chiedi al commercialista** prima di cambiarli.
+In **Impostazioni → Contabilità → Regole fiscali** l'**amministratore** vede i limiti che il programma usa, ed è l'unico che può cambiarli. In cima alla pagina c'è l'avviso: «I valori di partenza sono quelli di legge alla data indicata nella fonte. Prima di cambiarli, chiedi al commercialista dell'associazione.»
 
 ## Le regole
+La pagina ha le sezioni **Rimborsi ai volontari** e **5 per mille**. Le sezioni seguono le funzioni che hai: il 5 per mille c'è con {piano_fiscale}.
 
-| Regola | Valore di partenza | Fonte | Quale data conta |
+| Scheda | Valore di partenza | Fonte | Quale data conta |
 |---|---|---|---|
-| Autocertificazione dei rimborsi ai volontari: massimo al giorno | 10 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
-| Autocertificazione dei rimborsi ai volontari: massimo al mese | 150 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
-| 5 per mille (con {piano_fiscale}): mesi dall'accredito per redigere il rendiconto | 12 | D.P.C.M. 23/7/2020, art. 16 c. 1 | la data dell'accredito |
+| **Autocertificazione: massimo al giorno per volontario** | 10 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
+| **Autocertificazione: massimo al mese per volontario** | 150 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
+| **Mesi dall'accredito per redigere il rendiconto** | 12 | D.P.C.M. 23/7/2020, art. 16 c. 1 | la data dell'accredito |
 
-## Cosa vedi per ogni regola
-- il valore di oggi;
-- il valore di legge con la sua fonte;
-- lo **storico** dei cambi;
-- il campo per il **nuovo valore**, con **«valido dal»**;
-- **«Torna al valore di legge da oggi»**, quando il valore è stato cambiato.
+## Cosa vedi in ogni scheda
+- **«Oggi vale: …»**, con «(valore di legge)» oppure «cambiato dall'associazione: da far controllare al commercialista»;
+- **«Valore di legge: … Fonte: …»**;
+- lo **storico**, con le colonne «Valido dal», «Valore» e «Salvato il»;
+- **«Nuovo valore»** con «valido dal» e il pulsante **Salva**;
+- il pulsante **«Torna al valore di legge da oggi»**.
 
 ## Da sapere
 - I giorni degli **anni fiscali chiusi** non si possono scegliere.
 - Ogni cambio finisce nel **registro delle azioni**.
 - L'autocertificazione dei [rimborsi ai volontari](guida:rimborsi-ai-volontari) mostra i limiti che hai scelto, e la pagina del [5 per mille](guida:cinque-per-mille) mostra i mesi scelti.
+MD,
+    ],
+    [
+        'topic' => 'altro', 'section' => 'Registri', 'slug' => 'verbale-firmato',
+        'title' => 'Il verbale firmato: caricarlo e conservarlo',
+        'body' => <<<'MD'
+> Disponibile in: Free, {piano_contabile}, {piano_fiscale}
+
+In **Registri → Verbali**, nella scheda di un verbale, il riquadro **«Verbale firmato»** tiene la copia firmata. Serve il permesso **«Assemblee, verbali e votazioni»**.
+
+## Lo stato
+Il verbale è **«Da firmare»**, **«Firmato digitalmente»** oppure **«Firmato a mano (scansione)»**. Nell'elenco dei verbali c'è la colonna **«Firma»**.
+
+## Come si fa
+1. Stampa il PDF del verbale.
+2. Il presidente e il segretario lo firmano con quello che hanno: firma digitale, CIE oppure penna e poi scansione.
+3. Premi **«Carica il verbale firmato»** (PDF, JPG o PNG). Se serve c'è **«Sostituisci con un altro file»**.
+4. Con **«Apri il verbale firmato»** rivedi il file; accanto c'è la sua **«Impronta SHA-256»**.
+
+Con **«Togli il file firmato»** il verbale torna da firmare.
+
+## La firma digitale
+Se il PDF ha una firma digitale compare **«Firma digitale trovata nel PDF:»** con nome e data. **Il programma non controlla la validità legale della firma**: per verificarla usa un servizio di verifica delle firme.
+
+## Anni chiusi
+Negli **anni fiscali chiusi** il file si carica **una volta sola**: poi non si cambia e non si toglie.
 MD,
     ],
 ];
