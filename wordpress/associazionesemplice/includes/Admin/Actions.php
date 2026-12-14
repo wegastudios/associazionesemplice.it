@@ -77,6 +77,7 @@ final class Actions {
 			'asem_save_card'          => 'save_card',
 			'asem_save_activity'      => 'save_activity',
 			'asem_duplicate_activity' => 'duplicate_activity',
+			'asem_archive_activity'   => 'archive_activity',
 			'asem_publish_pages'      => 'publish_pages',
 			'asem_lesson_exception'   => 'lesson_exception',
 			'asem_sports'             => 'sports',
@@ -832,6 +833,14 @@ final class Actions {
 	}
 
 	/** Riproporre un evento o un corso già fatto in una nuova data o in un nuovo anno sociale. */
+	/** Archivia o riporta attiva un'attività (resta consultabile, non accetta iscrizioni né prenotazioni). */
+	private static function archive_activity( array $p ): array {
+		$id = (int) ( $p['id'] ?? 0 );
+		$on = ! empty( $p['archived'] ) && '0' !== (string) $p['archived'];
+		Plugin::activities()->archive( $id, $on );
+		return array( Ui::url( 'asem-activity', array( 'id' => $id ) ), $on ? \AssociazioneSemplice\Texts::t( 'Attività archiviata: resta consultabile, ma non accetta più iscrizioni né prenotazioni.' ) : \AssociazioneSemplice\Texts::t( 'Attività riportata attiva.' ) );
+	}
+
 	private static function duplicate_activity( array $p ): array {
 		$new = \AssociazioneSemplice\ActivityCopy::duplicate(
 			(int) ( $p['id'] ?? 0 ),

@@ -23,6 +23,29 @@ class ActivityService {
 		return $row ?: null;
 	}
 
+	/**
+	 * Archivia (o riporta attiva) un'attività: resta consultabile con iscrizioni, prenotazioni e incassi, ma non accetta nuove iscrizioni né
+	 * prenotazioni e non compare nelle pagine pubbliche, nel calendario e nei promemoria (come nel gestionale).
+	 */
+	public function archive( int $id, bool $archived ): void {
+		if ( ! $this->get( $id ) ) {
+			throw new \InvalidArgumentException( 'Attività non trovata.' );
+		}
+		$this->db()->update( Db::t( 'activities' ), array( 'archived_at' => $archived ? Db::now() : null ), array( 'id' => $id ) );
+		Audit::log( $archived ? 'activity.archived' : 'activity.unarchived', 'activity', $id, array() );
+	}
+
+	public static function is_archived( array $a ): bool {
+		return ! empty( $a['archived_at'] );
+	}
+
+	/** @throws \InvalidArgumentException se l'attività è archiviata */
+	private static function assert_not_archived( array $a ): void {
+		if ( self::is_archived( $a ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'L\'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+	}
+
 	/** Attività di un anno sociale (etichetta "2025/2026"), con nome del referente. */
 	public function for_year( string $label ): array {
 		// Con l'anno sociale a gennaio («2026») le attività create prima, con l'etichetta «2025/2026», non spariscono: compaiono negli anni solari che toccano.
@@ -32,7 +55,7 @@ class ActivityService {
 			$this->db()->prepare(
 				'SELECT a.*, CONCAT(i.first_name, " ", i.last_name) AS instructor_name FROM ' . Db::t( 'activities' ) . ' a '
 				. 'LEFT JOIN ' . Db::t( 'people' ) . ' i ON i.id = a.instructor_person_id '
-				. 'WHERE (a.social_year = %s OR (%s <> \'\' AND (a.social_year LIKE %s OR a.social_year LIKE %s))) AND a.deleted_at IS NULL ORDER BY a.name',
+				. 'WHERE (a.social_year = %s OR (%s <> \'\' AND (a.social_year LIKE %s OR a.social_year LIKE %s))) AND a.deleted_at IS NULL ORDER BY a.archived_at IS NOT NULL, a.name', // le archiviate in fondo
 				$label,
 				$old,
 				'' === $old ? '-' : $old,
@@ -1014,6 +1037,7 @@ class ActivityService {
 		if ( ! $a || ! $person ) {
 			throw new \InvalidArgumentException( 'Attività o persona non trovata.' );
 		}
+		self::assert_not_archived( $a );
 		if ( empty( $opt['approved'] ) && ! current_user_can( Plugin::CAP ) && ! current_user_can( Plugin::CAP_OPS ) && PublicEvents::options( (int) $a['id'] )['approval'] ) { // evento su richiesta: la prenotazione diretta è della segreteria, oppure dopo l'approvazione
 			throw new \InvalidArgumentException( 'Questo evento è su richiesta: chiedi di partecipare dalla pagina dell\'evento e la segreteria ti risponde.' );
 		}
@@ -1076,6 +1100,9 @@ class ActivityService {
 		$a = $this->get( (int) $s['activity_id'] );
 		if ( ! $a ) {
 			throw new BookingFailure( 'Attività non trovata.', BookingFailure::GONE );
+		}
+		if ( self::is_archived( $a ) ) {
+			throw new BookingFailure( Texts::t( 'L\'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda.' ), BookingFailure::GONE );
 		}
 		$opt = PublicEvents::options( (int) $a['id'] );
 		if ( ! current_user_can( Plugin::CAP ) && ! current_user_can( Plugin::CAP_OPS ) && $opt['approval'] ) {
@@ -2272,6 +2299,7 @@ class ActivityService {
 		if ( ActivityKind::COURSE !== $a['kind'] ) {
 			throw new \InvalidArgumentException( 'Agli eventi ci si prenota a una data: usa la prenotazione.' );
 		}
+		self::assert_not_archived( $a );
 		$enrollee = Plugin::people()->get( $person_id );
 		if ( ! $enrollee ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
