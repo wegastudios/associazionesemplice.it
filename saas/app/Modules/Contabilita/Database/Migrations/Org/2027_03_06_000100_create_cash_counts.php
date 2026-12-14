@@ -34,6 +34,7 @@ return new class extends Migration
             )
         SQL);
         DB::statement('CREATE INDEX cash_counts_account ON app.cash_counts (org_id, account_id, count_date)');
+        DB::statement('CREATE INDEX cash_counts_adjustment ON app.cash_counts (org_id, adjustment_tx_id) WHERE adjustment_tx_id IS NOT NULL');
         OrgSchema::isolate('app.cash_counts');
         OrgSchema::grant('app.cash_counts', ['SELECT', 'INSERT']);
     }
