@@ -225,6 +225,7 @@ final class Plugin {
 		'asem_privacy_export'  => 'Privacy',
 		'asem_doc'             => 'Docs',
 		'asem_document'        => 'Documents',
+		'asem_year_archive'    => 'YearArchive',
 		'asem_minute_signed'   => 'MinuteSignatures',
 		'asem_item_file'       => 'Inventory',
 	);
