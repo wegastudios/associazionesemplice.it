@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberLifeController;
+use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
@@ -72,6 +73,8 @@ $memberArea = function (): void {
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
         Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');
         Route::post('/corsi/{activity}/ritirati', [CourseRequestController::class, 'withdraw'])->whereUuid('activity')->middleware('throttle:member-cancel')->name('member.courses.withdraw');
+        Route::get('/avvisi', [MemberNoticesController::class, 'index'])->name('member.notices');
+        Route::post('/avvisi', [MemberNoticesController::class, 'send'])->middleware('throttle:10,10')->name('member.notices.send');
         Route::post('/regolamento', [MemberAreaController::class, 'acceptRules'])->middleware('throttle:10,10')->name('member.rules.accept');
         Route::put('/profilo/prenotazioni-altri', [GroupBookingController::class, 'othersOption'])->middleware('throttle:member-profile')->name('member.group.option');
         Route::post('/scheda/{person}', [AccessController::class, 'switch'])->whereUuid('person')->name('member.switch');
