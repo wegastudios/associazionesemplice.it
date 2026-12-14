@@ -37,9 +37,10 @@ final class AreaSociReadiness
         $walletOn = $app;
         $walletMissing = $appleMissing;
         $walletNote = 'Google Wallet: chiave di ogni associazione';
-        $sumupOn = false;
+        $sumup = $orgId === null ? $this->features->globalDefault(Feature::SumUp) : $this->addOns->enabled(Feature::SumUp, $orgId);
+        $sumupOn = $sumup;
         $sumupMissing = [];
-        $sumupNote = 'nessun interruttore di rilascio: si attiva quando l\'associazione inserisce le sue chiavi';
+        $sumupNote = 'chiavi di ogni associazione';
         if ($orgId !== null) {
             $wallet = app(MemberWallet::class);
             $walletOn = $app && $wallet->setting();
@@ -49,8 +50,12 @@ final class AreaSociReadiness
 
             $p = PaymentSettings::query()->first();
             $hasPackage = $this->entitlements->for($orgId)->has(Package::MemberArea);
-            $sumupOn = $hasPackage && $p !== null && $p->sumup_enabled;
-            $sumupNote = $hasPackage ? null : 'senza il pacchetto area soci';
+            $sumupOn = $sumup && $hasPackage && $p !== null && $p->sumup_enabled;
+            $sumupNote = match (true) {
+                ! $sumup => 'interruttore spento',
+                ! $hasPackage => 'senza il pacchetto area soci',
+                default => null,
+            };
             if ($sumupOn) {
                 $raw = $p->getAttributes();
                 if (($raw['sumup_api_key_enc'] ?? null) === null) {
