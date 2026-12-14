@@ -38,13 +38,8 @@ final class TransparencyRules
     /** @return array<string, string> i mesi per la scelta della scadenza */
     public static function months(): array
     {
-        $names = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-        $out = [];
-        foreach ($names as $i => $name) {
-            $out[sprintf('%02d', $i + 1)] = ucfirst($name);
-        }
-
-        return $out;
+        return ['01' => 'Gennaio', '02' => 'Febbraio', '03' => 'Marzo', '04' => 'Aprile', '05' => 'Maggio', '06' => 'Giugno',
+            '07' => 'Luglio', '08' => 'Agosto', '09' => 'Settembre', '10' => 'Ottobre', '11' => 'Novembre', '12' => 'Dicembre'];
     }
 
     /** La scadenza della pubblicazione dei contributi di $year: nell'anno dopo, il giorno oltre la fine del mese diventa l'ultimo. */
