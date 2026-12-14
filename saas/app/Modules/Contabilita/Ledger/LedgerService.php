@@ -122,8 +122,17 @@ final readonly class LedgerService implements Ledger
                     ReceiptHold::note($id);
                 }
             }
-            if ($income->activityId !== null) {
-                $this->accrueFunds($income->activityId, $ids, $lines, $income->date);
+            // Fondi: per attività di ogni riga (quella della riga o quella dell'incasso), con gli indici delle righe.
+            $byActivity = [];
+            foreach ($lines as $i => $line) {
+                $activity = $line->activityId ?? $income->activityId;
+                if ($activity !== null) {
+                    $byActivity[$activity]['ids'][] = $ids[$i];
+                    $byActivity[$activity]['lines'][] = $line;
+                }
+            }
+            foreach ($byActivity as $activity => $part) {
+                $this->accrueFunds($activity, $part['ids'], $part['lines'], $income->date);
             }
             $this->audit->record('ledger.income', 'app.transactions', $ids[0], [
                 'lines' => count($ids),
@@ -329,6 +338,8 @@ final readonly class LedgerService implements Ledger
                 throw new LedgerError("Riga {$n}:aliquota IVA non valida.");
             }
             $this->assertVat($line->vatRate, "Riga {$n}:");
+            $this->assertPerson($line->personId, $known);
+            $this->assertActivity($line->activityId, $known);
             $lines[] = $line;
         }
 
@@ -377,8 +388,8 @@ final readonly class LedgerService implements Ledger
             'account_id' => $income->accountId,
             'method' => $method->value,
             'category_id' => $line->categoryId,
-            'person_id' => $income->personId,
-            'activity_id' => $income->activityId,
+            'person_id' => $line->personId ?? $income->personId,
+            'activity_id' => $line->activityId ?? $income->activityId,
             'receipt_id' => $receiptId,
             'competence_month' => $line->competenceMonth,
             'description' => self::text(self::withDiscount($line), 255),
@@ -387,7 +398,8 @@ final readonly class LedgerService implements Ledger
             'vat_cents' => $line->vatRate === null ? 0 : Vat::split($line->amountCents, $line->vatRate, true)['vat'],
         ]
             // Chi paga per un'altra persona: la colonna c'è solo quando serve, così le righe importate insieme restano uguali.
-            + ($income->payerId !== null && $income->payerId !== $income->personId ? ['payer_person_id' => $income->payerId] : [])
+            // Con la persona sulla riga, chi paga è quello dell'incasso.
+            + (($payer = $income->payerId ?? ($line->personId !== null ? $income->personId : null)) !== null && $payer !== ($line->personId ?? $income->personId) ? ['payer_person_id' => $payer] : [])
             + ($line->discountCents > 0 ? ['discount_cents' => $line->discountCents] : []);
     }
 
