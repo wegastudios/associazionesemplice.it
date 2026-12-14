@@ -54,7 +54,7 @@ final readonly class BookingHolds
             ->where('b.status', 'booked')->where('b.fee_due_cents', '>', 0)
             ->whereNull('s.cancelled_at')->whereNotNull('s.capacity')->where('s.session_date', '>=', $today)
             ->whereNotNull('a.hold_hours')
-            ->whereRaw('b.created_at <= now() - make_interval(hours => a.hold_hours)')
+            ->whereRaw('b.created_at <= ?::timestamptz - make_interval(hours => a.hold_hours)', [now()->toIso8601String()])
             ->orderBy('b.created_at')
             ->get(['b.id', 'b.person_id', 'b.booked_by', 'b.session_id', 's.session_date', 's.activity_id', 'a.name', 'a.hold_hours']);
         $ids = array_values(array_filter($rows->pluck('id')->all(), 'is_string'));
@@ -80,7 +80,7 @@ final readonly class BookingHolds
                 continue;
             }
             $hours = is_numeric($r->hold_hours ?? null) ? (int) $r->hold_hours : 0;
-            $this->audit->record('booking.released', 'app.activities', $activityId, ['session' => $r->session_id, 'person_id' => $personId, 'hours' => $hours]);
+            $this->audit->record('booking.released', 'app.activities', $activityId, ['session' => is_string($r->session_id ?? null) ? $r->session_id : '', 'person_id' => $personId, 'hours' => $hours]);
             $payer = is_string($r->booked_by ?? null) && $r->booked_by !== $personId ? $r->booked_by : null;
             $this->mail($personId, $payer, is_string($r->name ?? null) ? $r->name : '', $date, $hours);
         }
