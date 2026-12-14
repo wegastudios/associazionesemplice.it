@@ -6,7 +6,7 @@ import SitoModuli from '../../components/SitoModuli.vue';
 import SitoServizi from '../../components/SitoServizi.vue';
 import SitoTrasparenza from '../../components/SitoTrasparenza.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -84,6 +84,7 @@ const put = (url, data = {}) => {
 const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
 const useDomain = (use) => put(`/gestionale/sito/${props.site.id}/dominio`, { use });
+const setWhatsapp = (on) => router.put(`/gestionale/sito/${props.site.id}/whatsapp`, { on }, { preserveScroll: true, onSuccess: () => { previewKey.value += 1; } });
 const setStats = (on) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on });
 const setStatsConsent = (consent) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on: true, consent });
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
@@ -191,6 +192,10 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
 
         <SitoServizi :site-id="site.id" :services="services" />
         <SitoModuli :site-id="site.id" :modules="modules" />
+        <label class="card mb-4 flex items-start gap-2 p-4 text-sm">
+            <input type="checkbox" :checked="whatsapp.on" :disabled="!whatsapp.number" @change="setWhatsapp($event.target.checked)" />
+            <span>Pulsante WhatsApp fisso su tutte le pagine{{ whatsapp.number ? `, verso il telefono della segreteria (+${whatsapp.number})` : ': manca un telefono valido nei dati dell’ente' }}.</span>
+        </label>
         <SitoTrasparenza v-if="transparency" :site-id="site.id" :years="transparency" :present="pages.some((p) => p.sections.some((s) => s.type === 'transparency'))" @changed="previewKey += 1" />
 
         <details class="card mb-4 p-4">
