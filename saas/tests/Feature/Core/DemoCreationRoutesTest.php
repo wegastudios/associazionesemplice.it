@@ -40,6 +40,8 @@ function demoExemptions(): array
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
         // Tessera nel telefono (chiave di Google, add-on a parte): chiusa nella demo, la chiave è dell'associazione. Il certificato di Apple è della piattaforma.
         'gestionale/area-soci/wallet/google',
+        // Aspetto della tessera e nuovo codice QR di un socio: nella demo non si caricano immagini; una sola riga di impostazioni, niente si accumula.
+        'gestionale/area-soci/tessera', 'gestionale/soci/{person}/tessera/rigenera',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // Regole fiscali (9/12/2026): non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto.
         'gestionale/regole-fiscali',

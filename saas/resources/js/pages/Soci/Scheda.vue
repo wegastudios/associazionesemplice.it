@@ -64,6 +64,22 @@ const memberPost = async (what) => {
 };
 const copyLink = () => navigator.clipboard?.writeText(accessLink.value);
 const confirmTwoFactorOff = () => window.confirm('Spegnere la verifica in due passaggi dell\'area soci di questa persona? Fallo solo se ha perso il telefono e i codici di riserva e sei sicuro che sia lei a chiederlo.') && memberPost('verifica-spegni');
+
+// Tessera e codice QR del socio, per la segreteria.
+const memberCard = ref(null);
+const cardMessage = ref('');
+const showCard = async () => {
+    const res = await fetch(`/gestionale/soci/${props.person.id}/tessera`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    memberCard.value = res.ok ? await res.json().catch(() => null) : null;
+    cardMessage.value = memberCard.value ? '' : 'Questa persona non ha la tessera digitale.';
+};
+const regenerateCard = async () => {
+    if (!window.confirm('Rigenerare il codice QR? Quello attuale smette subito di valere, anche sulla tessera stampata e nel telefono del socio.')) return;
+    const res = await fetch(`/gestionale/soci/${props.person.id}/tessera/rigenera`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() } });
+    if (!res.ok) { cardMessage.value = 'Operazione non riuscita: riprova.'; return; }
+    await showCard();
+    cardMessage.value = 'Codice rigenerato: quello vecchio non vale più.';
+};
 // Senza il permesso sui dati riservati la scheda non li riceve: non si rimandano al salvataggio, così restano come sono.
 const hidden = props.person?.sensitive === false;
 const save = () => (props.person ? form.transform((d) => { if (!hidden) return d; const { tax_code, iban, notes, ...rest } = d; return rest; }).put(`/gestionale/soci/${props.person.id}`, { preserveScroll: true }) : form.post('/gestionale/soci'));
@@ -211,6 +227,22 @@ const label = 'space-y-1 text-sm';
                     <label :class="label" class="min-w-64 flex-1"><span class="font-semibold">Tessera senza incasso: motivo</span><input v-model="grant.reason" required placeholder="es. socio onorario" :class="field" /></label>
                     <button type="submit" class="btn btn-secondary">Registra la tessera {{ grant.social_year }}</button>
                 </form>
+            </section>
+
+            <section v-if="memberArea && !isGuest && person.type !== 'guardian'" v-show="tab === 'tessera'" class="mt-4 card p-4 sm:p-5">
+                <h2 class="mb-2 text-lg font-bold">Tessera digitale e codice QR</h2>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-secondary" @click="showCard">Mostra il codice QR</button>
+                    <a class="btn btn-secondary" :href="`/gestionale/soci/${person.id}/tessera/pdf`" target="_blank" rel="noopener">Stampa la tessera (PDF)</a>
+                    <button v-if="canEdit" type="button" class="btn btn-ghost" @click="regenerateCard">Rigenera il codice</button>
+                    <Link v-if="(page.props.org?.can ?? []).includes('org.settings')" class="btn btn-ghost" href="/gestionale/area-soci/tessera">Cambia l'aspetto</Link>
+                </div>
+                <p v-if="cardMessage" class="mt-2 text-sm font-semibold" role="status">{{ cardMessage }}</p>
+                <template v-if="memberCard">
+                    <p class="mt-3 text-sm">{{ memberCard.active ? 'Tessera in regola' : 'Tessera non in regola' }}<template v-if="memberCard.valid_to">, fino al {{ memberCard.valid_to }}</template>.</p>
+                    <!-- SVG generato dal server con QrCode::svg: nessun testo dell'utente dentro, l'etichetta è fissa. -->
+                    <div class="mt-2 w-48 rounded-xl bg-white p-2" v-html="memberCard.qr" />
+                </template>
             </section>
 
             <section v-if="person.certificates" v-show="tab === 'salute'" class="card p-4 sm:p-5">
