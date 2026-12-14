@@ -13,6 +13,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\PersonDataFile;
 use App\Modules\Soci\Contracts\CertificateKind;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
@@ -34,6 +35,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -120,6 +122,27 @@ final readonly class PeopleController
     public function show(Request $request, string $person): Response
     {
         return $this->form(Person::query()->findOrFail($person), $request);
+    }
+
+    /**
+     * Il fascicolo JSON dei dati di una persona per la richiesta di accesso (art. 15 GDPR; dal Privacy::export del plugin).
+     * I certificati medici solo per chi vede i dati sanitari. Ogni scarico va nel registro delle azioni.
+     */
+    public function personalData(Request $request, string $person, PersonDataFile $file): HttpResponse
+    {
+        $p = Person::query()->findOrFail($person);
+        $data = $file->export($p->id);
+        if ($request->user()?->can('health.view') !== true) {
+            unset($data['certificati_medici']);
+        }
+        $this->audit->record('privacy.exported', 'app.people', $p->id, []);
+
+        return new HttpResponse(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 200, [
+            'Content-Type' => 'application/json; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="dati-personali-'.now()->format('Y-m-d').'.json"',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
