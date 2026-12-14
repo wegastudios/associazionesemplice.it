@@ -69,6 +69,8 @@ it('il referente scrive agli iscritti, senza indirizzi né IBAN, e l\'iscritto l
 it('con le comunicazioni spente la pagina non esiste', function (): void {
     $coach = ntcCookie($this, $this->coach);
     config(['saas.communications.enabled' => false]);
+    $fake = app(Entitlements::class);
     app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, $fake);
     $this->withUnencryptedCookie('as_socio', $coach)->get($this->host.'/area/avvisi')->assertNotFound();
 });
