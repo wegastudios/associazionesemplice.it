@@ -128,6 +128,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
 
         <form v-if="canSettings" class="mb-6 card space-y-3 p-4 text-sm sm:p-5" novalidate @submit.prevent="saveGive">
             <h2 class="text-lg font-bold">Donazioni</h2>
+            <p><a class="font-semibold text-accent hover:underline" href="/gestionale/pagamenti-online/raccolte">Raccolte di donazioni: più scopi, ognuna con il suo collegamento</a></p>
             <label class="flex items-start gap-2"><input v-model="give.checkout" type="checkbox" class="mt-1" />
                 <span>Al pagamento online proponi «Aggiungi X € per una donazione a {{ '{associazione}' }}»</span></label>
             <label class="block max-w-xs space-y-1"><span class="font-semibold">Importo proposto (€)</span>
