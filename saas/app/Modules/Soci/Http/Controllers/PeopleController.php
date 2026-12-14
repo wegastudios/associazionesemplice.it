@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Attivita\Contracts\PersonActivities;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
@@ -51,6 +53,8 @@ final readonly class PeopleController
         private MemberLimit $limit,
         private AuditLog $audit,
         private PersonDeletion $deletion,
+        private PersonActivities $history,
+        private MemberReceipts $receipts,
     ) {}
 
     /** @return array{state: string, message: string}|null avviso sul limite di soci, solo da quando serve */
@@ -343,6 +347,9 @@ final readonly class PeopleController
                 'consents' => $this->consents->current($person->id),
                 // I dati sanitari si aprono (e si annotano nel registro) solo per chi li può vedere.
                 'certificates' => $request->user()?->can('health.view') === true ? $this->certificates->forPerson($person->id) : null,
+                // Storico (come la scheda del plugin): corsi con i mesi, date prenotate; le ricevute solo a chi vede la contabilità.
+                'history' => $this->history->history($person->id),
+                'receipts' => $request->user()?->can('accounting.view') === true ? array_slice($this->receipts->forPeople([$person->id]), 0, 30) : null,
             ],
             // Per una scheda nuova subito; per una esistente solo quando si preme «Primo libero» ({@see self::firstFreeCard()}).
             'firstFreeCard' => $person === null ? $this->people->firstFreeCard() : null,

@@ -28,6 +28,7 @@ const useFirstFree = async () => {
     }
     if (firstFree.value) form.card_number = firstFree.value;
 };
+const euro = (c) => (c / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 const tab = ref('dati');
 const tabs = computed(() => {
     const p = props.person;
@@ -36,6 +37,7 @@ const tabs = computed(() => {
     if (!isGuest.value && p.type !== 'guardian') list.push({ key: 'tessera', label: 'Tessera' });
     if (p.certificates) list.push({ key: 'salute', label: 'Certificato' });
     if (p.minor || p.guardians.length || p.dependents.length) list.push({ key: 'famiglia', label: 'Famiglia' });
+    list.push({ key: 'storico', label: 'Storico' });
     list.push({ key: 'consensi', label: 'Consensi' });
     if ((props.canEdit && memberArea.value) || (props.canEdit && !p.left_on) || props.canDelete) list.push({ key: 'altro', label: 'Altro' });
     return list;
@@ -252,6 +254,50 @@ const label = 'space-y-1 text-sm';
                     <div class="min-w-64 flex-1 space-y-1 text-sm"><label for="guardian" class="font-semibold">Collega un genitore o tutore</label><PersonPicker id="guardian" v-model="guardianForm.guardian_id" /></div>
                     <button type="submit" class="btn btn-secondary" :disabled="!guardianForm.guardian_id">Collega</button>
                 </form>
+            </section>
+
+            <section v-show="tab === 'storico'" class="card space-y-5 p-4 sm:p-5" aria-labelledby="history-title">
+                <h2 id="history-title" class="text-lg font-bold">Attività e pagamenti</h2>
+                <p v-if="!person.history.courses.length" class="text-sm text-muted">Non è iscritto a nessun corso o evento. Si iscrive dalla scheda dell'attività.</p>
+                <details v-for="c in person.history.courses" :key="c.activity_id" class="rounded border border-line p-3">
+                    <summary class="cursor-pointer text-sm">
+                        <Link :href="`/gestionale/attivita/${c.activity_id}`" class="font-semibold text-accent hover:underline">{{ c.name }}</Link>
+                        <span class="text-muted"> · {{ c.kind }} · {{ c.year }}</span>
+                        <span :class="c.regular ? 'text-success' : 'font-semibold text-danger'"> — {{ c.regular ? 'in regola' : `da versare ${euro(c.due - c.paid)}` }}</span>
+                    </summary>
+                    <p class="mt-2 text-sm text-muted">{{ c.to ? `Disdetto (ultimo mese dovuto: ${c.to})` : `Iscritto da ${c.from}` }}<span v-if="c.archived"> · attività archiviata</span></p>
+                    <table v-if="c.months.length" class="mt-2 w-full text-sm">
+                        <thead><tr class="text-left text-muted"><th class="py-1">Mese</th><th>Dovuto</th><th>Versato</th><th>Stato</th></tr></thead>
+                        <tbody>
+                            <tr v-for="m in c.months" :key="m.month" class="border-t border-line"><td class="py-1">{{ m.month }}</td><td>{{ euro(m.due) }}</td><td>{{ euro(m.paid) }}</td><td>{{ m.state }}</td></tr>
+                        </tbody>
+                    </table>
+                </details>
+
+                <template v-if="person.history.bookings.length">
+                    <h3 class="font-bold">Eventi e prenotazioni</h3>
+                    <table class="w-full text-sm">
+                        <thead><tr class="text-left text-muted"><th class="py-1">Data</th><th>Evento</th><th>Contributo</th><th>Stato</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(b, i) in person.history.bookings" :key="i" class="border-t border-line">
+                                <td class="py-1">{{ b.date }}<span v-if="b.start"> {{ b.start }}</span></td>
+                                <td><Link :href="`/gestionale/attivita/${b.activity_id}`" class="text-accent hover:underline">{{ b.name }}</Link></td>
+                                <td>{{ euro(b.fee) }}</td>
+                                <td>{{ b.state }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </template>
+
+                <template v-if="person.receipts && person.receipts.length">
+                    <h3 class="font-bold">Ricevute</h3>
+                    <ul class="space-y-1 text-sm">
+                        <li v-for="r in person.receipts" :key="r.id">
+                            <a :href="`/gestionale/ricevute/${r.id}.pdf`" class="text-accent hover:underline">Ricevuta {{ r.number }}</a>
+                            <span class="text-muted"> · {{ r.date }} · {{ euro(r.total) }} · {{ r.description }}</span>
+                        </li>
+                    </ul>
+                </template>
             </section>
 
             <section v-show="tab === 'consensi'" class="card p-4 sm:p-5" aria-labelledby="consents-title">
