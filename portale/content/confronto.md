@@ -236,7 +236,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Verifica in due passaggi :: Accesso con un'app di autenticazione e codici di riserva; l'associazione può renderla obbligatoria per dipendenti e soci | ✓ | ✓ | ✓ |
 | Registro azioni con spazio occupato, «Libera spazio» e pulizia automatica | ✓ | ✓ | ✓ |
 | Copia leggibile per anno (ZIP) | ✓ | ✓ | ✓ |
-| Domande sui dati con l'intelligenza artificiale :: Con la propria chiave | — | ✓ | ✓ |
+| Domande sui dati con l'intelligenza artificiale :: Con la propria chiave | — | — | ✓ |
 
 ## Licenza e prezzo
 
