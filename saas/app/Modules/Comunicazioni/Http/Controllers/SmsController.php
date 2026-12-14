@@ -6,12 +6,15 @@ namespace App\Modules\Comunicazioni\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
+use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Comunicazioni\Models\Broadcast;
 use App\Modules\Comunicazioni\Rules\SmsRules;
 use App\Modules\Comunicazioni\Services\BroadcastService;
+use App\Modules\Comunicazioni\Services\ReminderSmsService;
 use App\Modules\Comunicazioni\Services\SmsService;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContacts;
+use App\Modules\Core\Contracts\OrgSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,7 +23,7 @@ use Inertia\Response;
 /** SMS ai soci: impostazioni del fornitore, invio a un gruppo, storico e consumo del mese. */
 final readonly class SmsController
 {
-    public function __construct(private SmsService $service, private Activities $activities, private OrgContacts $contacts) {}
+    public function __construct(private SmsService $service, private Activities $activities, private OrgContacts $contacts, private OrgSettings $orgSettings) {}
 
     public function index(Request $request): Response
     {
@@ -31,9 +34,10 @@ final readonly class SmsController
 
         return Inertia::render('Comunicazioni/Sms', [
             'settings' => $this->service->settingsView(),
+            'reminders' => $this->orgSettings->get(ReminderSms::SETTING) === true,
             'providers' => $providers,
             'broadcasts' => Broadcast::query()->where('channel', 'sms')->orderByDesc('created_at')->limit(30)->get()->map(fn (Broadcast $b): array => [
-                'id' => $b->id, 'audience' => BroadcastService::audienceLabels()[$b->audience] ?? $b->audience, 'status' => $b->status,
+                'id' => $b->id, 'audience' => $b->audience === ReminderSmsService::AUDIENCE ? ReminderSmsService::LABEL : (BroadcastService::audienceLabels()[$b->audience] ?? $b->audience), 'status' => $b->status,
                 'total' => $b->total, 'sent' => $b->sent, 'failed' => $b->failed, 'parts' => $b->parts, 'created_at' => $b->created_at->toIso8601String(),
             ])->values()->all(),
             'audiences' => BroadcastService::audienceLabels(),
@@ -67,6 +71,15 @@ final readonly class SmsController
         }
 
         return back()->with('status', 'Impostazioni degli SMS salvate.');
+    }
+
+    /** Anche i promemoria della tessera per SMS, a chi ha dato il consenso: ogni SMS costa. */
+    public function reminders(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['reminders' => ['required', 'boolean']]));
+        $this->orgSettings->set(ReminderSms::SETTING, Input::bool($data, 'reminders', false));
+
+        return back()->with('status', 'Scelta sui promemoria per SMS salvata.');
     }
 
     /** Toglie fornitore e chiavi degli SMS: da noi non resta nulla (lo storico degli invii sì). */

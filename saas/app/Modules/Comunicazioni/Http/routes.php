@@ -24,6 +24,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:communication
         Route::post('/comunicazioni/sms/impostazioni', [SmsController::class, 'settings'])->middleware('password.confirm')->name('comunicazioni.sms.settings');
         Route::delete('/comunicazioni/sms/impostazioni', [SmsController::class, 'clear'])->middleware('password.confirm')->name('comunicazioni.sms.clear');
         Route::post('/comunicazioni/sms/collegamento', [SmsController::class, 'check'])->name('comunicazioni.sms.check');
+        Route::post('/comunicazioni/sms/promemoria', [SmsController::class, 'reminders'])->middleware('can:org.settings')->name('comunicazioni.sms.reminders');
         Route::post('/comunicazioni/newsletter/impostazioni', [NewsletterController::class, 'settings'])->middleware('password.confirm')->name('comunicazioni.newsletter.settings');
         Route::delete('/comunicazioni/newsletter/impostazioni', [NewsletterController::class, 'clear'])->middleware('password.confirm')->name('comunicazioni.newsletter.clear');
         Route::post('/comunicazioni/newsletter/lista', [NewsletterController::class, 'list'])->name('comunicazioni.newsletter.list');
