@@ -12,6 +12,7 @@ use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -36,7 +37,7 @@ final readonly class BoardService
     /** @return list<BoardRow> presidente, vicepresidente, poi i consiglieri per cognome */
     public function roster(): array
     {
-        $rows = $this->connection()->table('app.board_roles as b')->join('app.people as p', function ($join): void {
+        $rows = $this->connection()->table('app.board_roles as b')->join('app.people as p', function (JoinClause $join): void {
             $join->on('p.id', '=', 'b.person_id')->on('p.org_id', '=', 'b.org_id');
         })->whereNull('p.deleted_at')->whereNull('p.anonymized_at')->orderBy('p.last_name')->orderBy('p.first_name')->get(['b.person_id', 'b.role', 'p.first_name', 'p.last_name']);
 
