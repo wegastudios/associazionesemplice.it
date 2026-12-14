@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Attivita\Http\Controllers\ActivitiesController;
 use App\Modules\Attivita\Http\Controllers\ActivitySiteController;
 use App\Modules\Attivita\Http\Controllers\AttestatiController;
+use App\Modules\Attivita\Http\Controllers\CalendarFeedController;
 use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\EntryController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
@@ -24,6 +25,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
 
     // Giorni senza lezioni dell'associazione (patrono e chiusure): impostazione dell'associazione.
     Route::put('/attivita/giorni-senza-lezioni', [ActivitiesController::class, 'saveRedDays'])->middleware('can:org.settings')->name('activities.red-days');
+    Route::post('/calendario/collegamento', [CalendarFeedController::class, 'toggle'])->middleware('can:org.settings')->name('activities.ical.toggle');
+    Route::post('/calendario/collegamento/rigenera', [CalendarFeedController::class, 'regenerate'])->middleware('can:org.settings')->name('activities.ical.regenerate');
     // Termine predefinito per annullare o cambiare data negli eventi annullabili (impostazione dell'associazione).
     Route::put('/attivita/termine-annullamento', [ActivitiesController::class, 'saveCancelDefault'])->middleware('can:org.settings')->name('activities.cancel-default');
     Route::put('/attivita/attestati/modello', [AttestatiController::class, 'saveTemplate'])->middleware('can:org.settings')->name('activities.attestati.template');
@@ -93,3 +96,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/attivita/{activity}/sito/locandina', [ActivitySiteController::class, 'poster'])->whereUuid('activity')->name('activities.site.poster');
     });
 });
+
+// Calendario abbonabile (Google, Apple, Outlook): senza accesso né sessione, solo con il codice segreto; poche richieste per indirizzo.
+Route::get('/calendario/{slug}/{token}.ics', [CalendarFeedController::class, 'feed'])
+    ->where(['slug' => '[a-z0-9-]{1,63}', 'token' => '[a-f0-9]{32}'])->middleware('throttle:60,1')->name('activities.ical');
