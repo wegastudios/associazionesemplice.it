@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import CashChange from '../../components/CashChange.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
@@ -31,6 +32,16 @@ const props = defineProps({
 
 const today = new Date().toISOString().slice(0, 10);
 const openAccounts = computed(() => props.accounts.filter((a) => a.open));
+// Calcolo del resto: solo per un conto di cassa, sul totale da pagare (con l'IVA se i prezzi sono senza).
+const incomeCash = computed(() => props.accounts.find((a) => a.id === income.account_id)?.cash === true);
+const incomeTotal = computed(() => income.lines.reduce((sum, line) => {
+    const n = Number(String(line.amount ?? '').replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return sum;
+    const cents = Math.round(n * 100);
+    const r = Number(line.vat_rate);
+    const vat = props.fiscal?.hasVat && !props.fiscal.includesVat && Number.isFinite(r) && r > 0 && line.vat_rate !== '' ? Math.round(cents * r / 100) : 0;
+    return sum + cents + vat;
+}, 0));
 const incomeCategories = computed(() => props.categories.filter((c) => c.income && !c.adjustment));
 const expenseCategories = computed(() => props.categories.filter((c) => c.expense && !c.adjustment));
 
@@ -344,6 +355,7 @@ const label = 'block space-y-1.5 text-sm';
                     <p v-if="income.errors[`lines.${i}.amount`]" class="text-sm font-semibold text-danger">{{ income.errors[`lines.${i}.amount`] }}</p>
                 </fieldset>
                 <button type="button" class="btn btn-ghost btn-sm" @click="addLine">Aggiungi un'altra riga</button>
+                <CashChange v-if="incomeCash" :total="incomeTotal" />
                 <details class="rounded-xl border border-line px-4 py-3 text-sm">
                     <summary class="cursor-pointer font-semibold">Altre opzioni</summary>
                     <div class="mt-3 space-y-4">

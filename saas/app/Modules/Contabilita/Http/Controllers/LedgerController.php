@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\Activities;
+use App\Modules\Contabilita\Contracts\AccountType;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
@@ -95,7 +96,7 @@ final readonly class LedgerController
             'activity' => $activity,
             'category' => $category,
             'activities' => fn (): array => $this->activities->options(),
-            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null])->values()->all(),
+            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null, 'cash' => $a->type === AccountType::Cash->value])->values()->all(),
             'categories' => fn (): array => $categories->map(fn (Category $c): array => [
                 'id' => $c->id, 'name' => $c->name, 'income' => $c->kind->isIncome(), 'expense' => $c->kind->isExpense(), 'adjustment' => $c->kind->value === 'adjustment',
             ])->values()->all(),
