@@ -1151,7 +1151,18 @@ final readonly class SessionService
      *
      * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string, vat_rate: int|null}
      */
- = $this->incomeParts($b, $s, $activity);
+    public function dueLine(string $bookingId, int $cents, int $discountCents): array
+    {
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
+            throw new ActivityError('Indica l\'importo.');
+        }
+        $b = $this->booking($bookingId);
+        if ($b->status !== 'booked') {
+            throw new ActivityError('La prenotazione è annullata.');
+        }
+        $s = $this->session($b->session_id);
+        $activity = $this->activities->find($s->activity_id);
+        ['category' => $category, 'donation' => $donation, 'description' => $description] = $this->incomeParts($b, $s, $activity);
         $this->assertWithinDue($b->id, $cents + $discountCents, false);
 
         return ['category_id' => $category, 'person_id' => $b->debtor(), 'activity_id' => $activity->id, 'competence_month' => $s->session_date->format('Y-m'), 'description' => $description, 'vat_rate' => $donation ? null : $this->vat->rate($activity)];
