@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Jobs\SendReceiptMail;
 use App\Modules\Contabilita\Receipts\ReceiptFileProblem;
@@ -42,6 +43,18 @@ final readonly class ReceiptsController
             'Content-Disposition' => 'inline; filename="'.$r['filename'].'"',
             'Cache-Control' => 'no-store, private',
         ]);
+    }
+
+    /** Ricevuta sostitutiva per le righe rimaste di una ricevuta annullata (come il plugin). */
+    public function replace(Ledger $ledger, string $receipt): RedirectResponse
+    {
+        try {
+            $label = $ledger->issueReplacementReceipt($receipt);
+        } catch (LedgerError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Ricevuta sostitutiva n. '.$label.' emessa.');
     }
 
     public function send(string $receipt): RedirectResponse

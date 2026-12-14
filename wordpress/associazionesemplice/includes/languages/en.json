@@ -3432,6 +3432,22 @@
   "Sola lettura" : "Read only",
   "Togli il ruolo" : "Remove the role",
   "Togliere il ruolo? Chi lo ha torna ai permessi della sua scheda." : "Remove the role? Whoever has it goes back to the permissions on their page.",
-  "Un ruolo raccoglie aree e sola lettura sotto un nome (per esempio «Istruttore» o «Tesoriere aggiunto»): lo scegli sulla scheda del dipendente e, se lo cambi qui, cambia per tutti quelli che lo hanno." : "A role groups areas and read-only access under a name (for example «Instructor» or «Assistant treasurer»): you choose it on the employee's page and, if you change it here, it changes for everyone who has it."
+  "Un ruolo raccoglie aree e sola lettura sotto un nome (per esempio «Istruttore» o «Tesoriere aggiunto»): lo scegli sulla scheda del dipendente e, se lo cambi qui, cambia per tutti quelli che lo hanno." : "A role groups areas and read-only access under a name (for example «Instructor» or «Assistant treasurer»): you choose it on the employee's page and, if you change it here, it changes for everyone who has it.",
+  "Sospensione automatica accesa: ogni notte si sospendono i soci con la tessera scaduta da più di {n} mesi." : "Automatic suspension is on: every night members whose card expired more than {n} months ago are suspended.",
+  "Archivia" : "Archive",
+  "Archivia l'attività" : "Archive the activity",
+  "Archiviata il {date}: si consulta ancora, ma non accetta iscrizioni né prenotazioni e non compare nelle pagine pubbliche, nel calendario e nei promemoria." : "Archived on {date}: it can still be viewed, but does not accept enrolments or bookings and does not appear on public pages, in the calendar or in reminders.",
+  "Attività archiviata: resta consultabile, ma non accetta più iscrizioni né prenotazioni." : "Activity archived: it can still be viewed, but no longer accepts enrolments or bookings.",
+  "Attività riportata attiva." : "Activity made active again.",
+  "Iscrizioni e prenotazioni chiuse." : "Enrolments and bookings are closed.",
+  "L'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda." : "The activity is archived: to enrol or book, make it active again from its page.",
+  "Riporta attiva" : "Make active again",
+  "Un'attività finita si archivia: resta consultabile con iscritti, prenotazioni e incassi, ma non accetta più iscrizioni né prenotazioni." : "A finished activity can be archived: it stays viewable with enrolments, bookings and payments, but no longer accepts enrolments or bookings.",
+  "archiviata" : "archived",
+  "Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano, senza incasso: il motivo è obbligatorio e va nel registro delle azioni." : "Collecting the membership fee activates the card automatically. Here you activate it by hand, without a payment: the reason is required and goes into the action log.",
+  "Indica perché la tessera non passa da un incasso." : "Say why the membership card does not come from a payment.",
+  "Motivo (per attivarla senza incasso)" : "Reason (to activate it without a payment)",
+  "Passaggio da ospite a socio" : "From guest to member",
+  "per esempio: quota pagata in contanti l'anno scorso, socio onorario" : "for example: fee paid in cash last year, honorary member"
  }
 }

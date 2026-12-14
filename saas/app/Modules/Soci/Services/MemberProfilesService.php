@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Services;
 
+use App\Modules\Soci\Contracts\ConsentChannel;
+use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Models\Person;
@@ -12,7 +14,11 @@ use Illuminate\Support\Str;
 /** Le persone viste dall'area soci (vedi il contratto). */
 final readonly class MemberProfilesService implements MemberProfiles
 {
+    /** Privacy e regolamento non si accendono da qui. */
+    private const OWN_CONSENTS = [ConsentChannel::Newsletter, ConsentChannel::Sms, ConsentChannel::Images];
+
     public function __construct(
+        private ConsentService $consents,
         private MembershipService $memberships,
         private GuardianService $guardians,
         private PeopleService $people,
@@ -91,11 +97,35 @@ final readonly class MemberProfilesService implements MemberProfiles
         ];
     }
 
-    public function updateContacts(string $personId, ?string $phone, ?string $address): void
+    public function updateContacts(string $personId, ?string $phone, ?string $address, ?string $taxCode = null): void
     {
         $this->find($personId) ?? throw new PeopleError(['Persona non trovata.']);
         $address = $address === null || trim($address) === '' ? null : ['text' => mb_substr(trim($address), 0, 255)];
-        $this->people->update($personId, ['phone' => $phone, 'address' => $address]);
+        $values = ['phone' => $phone, 'address' => $address];
+        if ($taxCode !== null) {
+            $values['tax_code'] = trim($taxCode) === '' ? null : trim($taxCode);
+        }
+        $this->people->update($personId, $values);
+    }
+
+    public function consents(string $personId, string $association): array
+    {
+        $this->find($personId) ?? throw new PeopleError(['Persona non trovata.']);
+        $current = $this->consents->current($personId);
+
+        return array_map(static fn (ConsentChannel $c): array => [
+            'channel' => $c->value, 'label' => $c->label(), 'notice' => $c->notice($association), 'granted' => $current[$c->value]['granted'] ?? false,
+        ], self::OWN_CONSENTS);
+    }
+
+    public function setConsent(string $personId, string $channel, bool $granted, string $givenBy): void
+    {
+        $this->find($personId) ?? throw new PeopleError(['Persona non trovata.']);
+        $c = ConsentChannel::tryFrom($channel);
+        if ($c === null || ! in_array($c, self::OWN_CONSENTS, true)) {
+            throw new PeopleError(['Consenso non valido.']);
+        }
+        $this->consents->set($personId, $c, $granted, ConsentSource::Web, $givenBy);
     }
 
     /**
