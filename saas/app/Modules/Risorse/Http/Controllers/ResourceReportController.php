@@ -24,9 +24,8 @@ final readonly class ResourceReportController
         if ($to < $from) {
             [$from, $to] = [$to, $from];
         }
-        if ((int) ((strtotime($to) - strtotime($from)) / 86400) >= ResourceReport::MAX_DAYS) {
-            $to = date('Y-m-d', (int) strtotime($from.' +'.(ResourceReport::MAX_DAYS - 1).' days'));
-        }
+        $max = date('Y-m-d', (int) strtotime($from.' +1 year -1 day')); // al massimo un anno
+        $to = min($to, $max);
         $money = $request->user()?->can('accounting.view') ?? false;
 
         return Inertia::render('Risorse/Occupazione', [

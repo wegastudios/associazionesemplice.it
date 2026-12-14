@@ -19,8 +19,6 @@ use App\Modules\Risorse\Models\Resource;
  */
 final readonly class ResourceReport
 {
-    public const MAX_DAYS = 366;
-
     public function __construct(
         private ReservationService $reservations,
         private ActivityOccupancy $occupancy,
