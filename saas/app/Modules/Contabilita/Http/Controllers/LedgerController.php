@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\Activities;
+use App\Modules\Contabilita\Contracts\AccountType;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
@@ -91,7 +92,9 @@ final readonly class LedgerController
         $categories = Category::query()->orderBy('sort_order')->get(['id', 'name', 'kind']);
         $receipts = Receipt::query()
             ->whereIn('id', collect($page->items())->pluck('receipt_id')->filter()->unique()->values())
-            ->get(['id', 'number', 'year'])->keyBy('id');
+            ->get(['id', 'number', 'year', 'voided_at'])->keyBy('id');
+        // Ricevute annullate con righe ancora valide: per quelle si offre la ricevuta sostitutiva.
+        $replaced = Receipt::query()->whereIn('replaces_id', $receipts->keys())->pluck('replaces_id')->flip();
         $activityNames = $this->activities->names(array_values(array_filter(collect($page->items())->pluck('activity_id')->unique()->all(), is_string(...))));
         // Allegati (E9a): solo con l'interruttore acceso, in una query per la pagina.
         $attachmentsOn = $this->attachments->enabled();
@@ -107,7 +110,7 @@ final readonly class LedgerController
             'person' => $person,
             'personName' => $personCard === null ? '' : trim($personCard['first_name'].' '.$personCard['last_name']),
             'activities' => fn (): array => $this->activities->options(),
-            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null])->values()->all(),
+            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null, 'cash' => $a->type === AccountType::Cash->value])->values()->all(),
             'categories' => fn (): array => $categories->map(fn (Category $c): array => [
                 'id' => $c->id, 'name' => $c->name, 'income' => $c->kind->isIncome(), 'expense' => $c->kind->isExpense(), 'adjustment' => $c->kind->value === 'adjustment',
             ])->values()->all(),
@@ -125,6 +128,8 @@ final readonly class LedgerController
                 'description' => $t->description,
                 'receipt' => $t->receipt_id !== null && isset($receipts[$t->receipt_id]) ? $receipts[$t->receipt_id]->label() : null,
                 'receipt_id' => $t->receipt_id,
+                'receipt_voided' => $t->receipt_id !== null && isset($receipts[$t->receipt_id]) && $receipts[$t->receipt_id]->voided_at !== null,
+                'receipt_replaceable' => $t->voided_at === null && $t->receipt_id !== null && isset($receipts[$t->receipt_id]) && $receipts[$t->receipt_id]->voided_at !== null && ! isset($replaced[$t->receipt_id]),
                 'voided' => $t->voided_at !== null,
                 'void_reason' => $t->void_reason === 'Stornato' ? 'Annullato' : $t->void_reason, // i motivi salvati prima del cambio di nome si leggono con il nome nuovo
                 'activity_id' => $t->activity_id,
@@ -169,6 +174,8 @@ final readonly class LedgerController
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.competence_month' => ['nullable', 'date_format:Y-m'],
             'lines.*.vat_rate' => ['nullable'],
+            'lines.*.discount' => ['nullable', 'string', 'max:20'],
+            'lines.*.discount_note' => ['nullable', 'string', 'max:80'],
             'submission' => ['nullable', 'uuid'],
         ]));
 
@@ -176,12 +183,15 @@ final readonly class LedgerController
             $lines = [];
             foreach (Input::rows($data, 'lines') as $i => $line) {
                 $rate = Vat::cleanRate(Input::raw($line, 'vat_rate'));
+                $discount = Input::optionalString($line, 'discount') === null ? 0 : self::cents(Input::raw($line, 'discount'), "lines.{$i}.discount");
                 $lines[] = new IncomeLine(
                     Input::string($line, 'category_id'),
-                    $this->gross(self::cents(Input::raw($line, 'amount'), "lines.{$i}.amount"), $rate),
+                    $this->gross(self::cents(Input::raw($line, 'amount'), "lines.{$i}.amount", $discount > 0), $rate),
                     Input::optionalString($line, 'description') ?? '',
                     Input::optionalString($line, 'competence_month'),
                     $rate,
+                    $discount,
+                    Input::optionalString($line, 'discount_note') ?? '',
                 );
             }
             $method = Input::optionalString($data, 'method');
@@ -370,10 +380,11 @@ final readonly class LedgerController
         return $cents + (int) round($cents * $rate / 100);
     }
 
-    private static function cents(mixed $value, string $field): int
+    /** @param  bool  $zero  zero ammesso (la voce gratis, con lo sconto) */
+    private static function cents(mixed $value, string $field, bool $zero = false): int
     {
         $cents = Money::parse(is_string($value) ? $value : null);
-        if ($cents === null || $cents <= 0) {
+        if ($cents === null || $cents < 0 || ($cents === 0 && ! $zero)) {
             throw ValidationException::withMessages([$field => 'Importo non valido.']);
         }
 

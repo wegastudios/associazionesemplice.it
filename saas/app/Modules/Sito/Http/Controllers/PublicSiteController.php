@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Http\Controllers;
 
+use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Consent\ServiceCategory;
+use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
@@ -184,6 +186,24 @@ final readonly class PublicSiteController
         return $site === null ? new ConsentBundle : new ConsentBundle($this->services->active($site), $site->stats_enabled && $site->stats_consent, $this->modules->active($orgId, $siteId));
     }
 
+    /** I collegamenti al modulo per i non soci, solo per le attività che lo accettano (e solo se Attività lo offre). */
+    private function withBooking(SiteContent $content, string $sub): SiteContent
+    {
+        if (! app()->bound(PublicRequests::class)) {
+            return $content;
+        }
+        $requests = app(PublicRequests::class);
+        $appUrl = config('app.url');
+        $booking = [];
+        foreach ([...$content->events, ...$content->courses] as $activity) {
+            if ($requests->open($activity->id)['open']) {
+                $booking[$activity->id] = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/prenota/'.$sub.'/'.$activity->id;
+            }
+        }
+
+        return new SiteContent($content->events, $content->courses, $content->memberAreaUrl, $content->documents, $content->conventions, $booking);
+    }
+
     /** @return array<string, string>|null null se il sito non è in linea */
     private function files(string $siteId, string $orgId, string $orgName, string $baseUrl, string $sub, ConsentBundle $consent): ?array
     {
@@ -201,7 +221,7 @@ final readonly class PublicSiteController
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
-            return (new SiteGenerator(null, $baseUrl, $report, $stats, $consent))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl, $report, $stats, $consent))->generate($version->spec, $this->editor->identity($orgName), $this->withBooking($this->editor->content($orgId), $sub));
         });
     }
 }

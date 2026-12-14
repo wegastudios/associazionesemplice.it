@@ -34,10 +34,11 @@ final readonly class PeopleService
      * @param  array<string, mixed>  $data
      * @param  bool  $limitChecked  il limite del piano l'ha già controllato chi chiama (gli import, con MemberLimit::allowance)
      * @param  string|null  $importId  l'importazione che crea la scheda (people.import_id): da lì si risale al registro
+     * @param  bool  $viaSite  ospite registrato dal sito (richiesta di posto di un non socio): non serve il socio ospitante
      */
-    public function create(array $data, bool $limitChecked = false, ?string $importId = null): Person
+    public function create(array $data, bool $limitChecked = false, ?string $importId = null, bool $viaSite = false): Person
     {
-        $clean = $this->clean($data, null);
+        $clean = $this->clean($data, null, $viaSite);
         // Oltre il limite del piano (e la tolleranza) non si aggiungono nuovi soci; chi c'è già resta com'è.
         $type = MemberType::tryFrom(is_string($clean['type'] ?? null) ? $clean['type'] : '');
         if (! $limitChecked && $type?->isMember() === true && ($blocked = $this->limit->blockMessage()) !== null) {
@@ -46,6 +47,9 @@ final readonly class PeopleService
         $person = new Person($clean);
         if ($importId !== null) {
             $person->setAttribute('import_id', $importId);
+        }
+        if ($viaSite) {
+            $person->setAttribute('via_site', true);
         }
 
         return $this->save($person);
@@ -135,7 +139,7 @@ final readonly class PeopleService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function clean(array $data, ?Person $current): array
+    private function clean(array $data, ?Person $current, bool $viaSite = false): array
     {
         $values = [];
         foreach (self::FIELDS as $field) {
@@ -170,6 +174,8 @@ final readonly class PeopleService
             'first_name' => $current->first_name,
             'last_name' => $current->last_name,
         ]);
+        // Ospite registrato dal sito: resta valido senza socio ospitante anche quando la segreteria salva la scheda.
+        $check['via_site'] = $viaSite || $current?->via_site === true;
         $errors = PersonRules::validate($check, $hostType);
 
         if (is_string($values['level_id'] ?? null)) {

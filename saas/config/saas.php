@@ -353,6 +353,10 @@ return [
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Informativa privacy generata dai dati dell'ente (dal plugin, PrivacyNotice): sola consultazione, modello da verificare. Spenta di partenza.
+    'privacy_notice' => [
+        'enabled' => filter_var(env('SAAS_PRIVACY_NOTICE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
     // Pagamenti con SumUp (14/12/2026): spento di partenza; acceso vale per le associazioni con il pacchetto area soci che mettono le loro chiavi.
     'sumup' => [
@@ -364,9 +368,23 @@ return [
         'google' => ['client_id' => env('SAAS_CLOUD_GOOGLE_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_GOOGLE_CLIENT_SECRET')],
         'microsoft' => ['client_id' => env('SAAS_CLOUD_MICROSOFT_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_MICROSOFT_CLIENT_SECRET')],
     ],
+    // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, Holds). Spento di partenza.
+    'booking_holds' => [
+        'enabled' => filter_var(env('SAAS_BOOKING_HOLDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Email delle risorse: promemoria della prenotazione e «si è liberata» alla lista d'attesa (dal plugin). Spento di partenza.
     'resource_mails' => [
         'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests): conferma dell'email, coda della segreteria,
+    // posto liberato se il contributo non arriva. Spento di partenza.
+    'public_requests' => [
+        'enabled' => filter_var(env('SAAS_PUBLIC_REQUESTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati vedono i prenotati e registrano gli ingressi
+    // dall'area soci, senza un accesso da operatore. Spento di partenza.
+    'event_staff' => [
+        'enabled' => filter_var(env('SAAS_EVENT_STAFF', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
@@ -416,6 +434,7 @@ return [
             'resources_extra' => 20,
             'funds_extra' => 60,
             'refunds_extra' => 60,
+            'cash_counts_extra' => 60,
             'einvoices_extra' => 30, // bozze di fattura elettronica
             'storage_mb' => 300,
         ],

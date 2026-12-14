@@ -115,6 +115,8 @@ final readonly class ResourceService
             'services' => $typology === Typology::Seasonal ? [] : ResourceRules::parseServices(self::str($in['services'] ?? '')),
             'category_id' => $incomeCategory === '' ? null : $incomeCategory,
             'vat_rate' => is_int($in['vat_rate'] ?? null) ? $in['vat_rate'] : null,
+            // Ingresso con il QR: solo per le prenotazioni a fasce o a giornata, non per le assegnazioni stagionali (come il plugin).
+            'entry_qr' => $typology !== Typology::Seasonal && ($in['entry_qr'] ?? false) === true,
         ]);
         if ($resource->name === '') {
             throw new ResourceError('Indica il nome della risorsa.');

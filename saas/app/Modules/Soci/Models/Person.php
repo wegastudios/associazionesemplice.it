@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $matricola
  * @property string|null $host_person_id
  * @property string|null $family_head_id
+ * @property bool $via_site ospite registrato dal sito (richiesta di posto di un non socio), senza socio ospitante
  * @property CarbonImmutable|null $joined_on
  * @property CarbonImmutable|null $left_on
  * @property string|null $left_reason
@@ -84,6 +85,7 @@ final class Person extends OrgModel
             'type' => MemberType::class,
             'is_entity' => 'boolean',
             'entity_same_section' => 'boolean',
+            'via_site' => 'boolean',
             'joined_on' => 'immutable_date',
             'left_on' => 'immutable_date',
             'suspended_at' => 'immutable_datetime',

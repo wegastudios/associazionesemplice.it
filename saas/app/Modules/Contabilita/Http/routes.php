@@ -139,12 +139,14 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/prima-nota/incassi', [LedgerController::class, 'income'])->middleware('can:accounting.income')->name('ledger.income');
         Route::post('/prima-nota/spese', [LedgerController::class, 'expense'])->middleware('can:accounting.expense')->name('ledger.expense');
         Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
+        Route::post('/ricevute/{receipt}/sostitutiva', [ReceiptsController::class, 'replace'])->whereUuid('receipt')->middleware('can:accounting.income')->name('receipts.replace');
         Route::post('/ricevute/{receipt}/invia', [ReceiptsController::class, 'send'])->whereUuid('receipt')->middleware('throttle:20,1')->name('receipts.send');
         Route::post('/prima-nota/{transaction}/attivita', [LedgerController::class, 'activity'])->whereUuid('transaction')->name('ledger.activity');
         Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');
         Route::post('/prima-nota/{transaction}/allegati', [LedgerAttachmentsController::class, 'store'])->whereUuid('transaction')->middleware('throttle:30,1')->name('ledger.attachments.store');
         Route::post('/prima-nota/allegati/{attachment}/togli', [LedgerAttachmentsController::class, 'remove'])->whereUuid('attachment')->name('ledger.attachments.remove');
         Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
+        Route::post('/conti/{account}/verifica', [AccountsController::class, 'count'])->whereUuid('account')->name('accounts.count');
         // Fondi per i rimborsi (E3): accantona, libera, nuovo fondo; liquidare chiede anche rimborsi e spese.
         Route::middleware('can:accounting.funds')->group(function (): void {
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');

@@ -121,6 +121,27 @@ final readonly class MemberResourcesController
         return back()->with('status', 'Sei uscito dalla lista d\'attesa.');
     }
 
+    /** Il QR d'ingresso di una prenotazione (risorse con l'ingresso con il QR), sulla stessa pagina del biglietto degli eventi. */
+    public function ticket(string $reservation): Response
+    {
+        try {
+            $t = $this->resources->ticket($reservation, $this->current->active());
+        } catch (ResourceError) {
+            abort(404);
+        }
+        $start = (int) strtotime($t['starts_at']);
+        $end = $t['ends_at'] === null ? null : (int) strtotime($t['ends_at']);
+
+        return Inertia::render('AreaSoci/Biglietto', [
+            'member' => $this->memberPage->props(),
+            'back' => ['href' => '/area/risorse', 'label' => 'Risorse'],
+            'ticket' => [
+                'activity' => $t['resource'], 'label' => date('d/m/Y', $start), 'start' => date('H:i', $start),
+                'end' => $end !== null && date('Y-m-d', $end) === date('Y-m-d', $start) ? date('H:i', $end) : null, 'location' => null, 'code' => $t['code'], 'svg' => $t['svg'],
+            ],
+        ]);
+    }
+
     public function cancel(string $reservation): RedirectResponse
     {
         try {

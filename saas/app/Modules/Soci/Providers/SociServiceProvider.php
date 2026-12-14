@@ -26,6 +26,8 @@ use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
 use App\Modules\Soci\Contracts\MembershipRealignment;
 use App\Modules\Soci\Contracts\People;
+use App\Modules\Soci\Contracts\Regulation;
+use App\Modules\Soci\Contracts\SiteGuests;
 use App\Modules\Soci\Contracts\Supporters;
 use App\Modules\Soci\Contracts\Suspensions;
 use App\Modules\Soci\Contracts\VotingMembers;
@@ -46,6 +48,8 @@ use App\Modules\Soci\Services\MembershipRealigner;
 use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleDirectory;
 use App\Modules\Soci\Services\PersonDeleteFeatureData;
+use App\Modules\Soci\Services\RegulationService;
+use App\Modules\Soci\Services\SiteGuestService;
 use App\Modules\Soci\Services\SupporterService;
 use App\Modules\Soci\Services\SuspensionService;
 use App\Modules\Soci\Services\VotingMembersService;
@@ -73,6 +77,7 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->tag([DemoMembers::class], DemoSeeder::TAG);
         $this->app->tag([SocialYearStep::class, MembershipStep::class, ApplicationsStep::class], SetupStep::TAG);
         $this->app->bind(Members::class, MembershipService::class);
+        $this->app->bind(Regulation::class, RegulationService::class);
         $this->app->bind(DuesReceivables::class, DuesReceivablesService::class);
         $this->app->bind(Suspensions::class, SuspensionService::class);
         $this->app->bind(MembershipRealignment::class, MembershipRealigner::class);
@@ -82,6 +87,7 @@ final class SociServiceProvider extends ServiceProvider
         $this->app->bind(VotingMembers::class, VotingMembersService::class);
         $this->app->bind(MemberProfiles::class, MemberProfilesService::class);
         $this->app->bind(Supporters::class, SupporterService::class);
+        $this->app->bind(SiteGuests::class, SiteGuestService::class);
     }
 
     public function boot(): void
