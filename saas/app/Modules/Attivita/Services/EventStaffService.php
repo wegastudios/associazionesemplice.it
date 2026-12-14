@@ -179,7 +179,7 @@ final readonly class EventStaffService implements EventStaffDesk
         return ['person' => $t['person'], 'invite' => $undo ? null : $this->invites->onEntry($t['activity_id'], $t['person_id'])];
     }
 
-    public function walkIn(string $personId, string $sessionId, string $guestId, ?DateTimeImmutable $now = null): array
+    public function walkIn(string $personId, string $sessionId, string $guestId, ?DateTimeImmutable $now = null, ?string $accountId = null): array
     {
         $managed = $this->allowed($personId);
         try {
