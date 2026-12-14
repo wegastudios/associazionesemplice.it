@@ -11,8 +11,6 @@ use App\Modules\Comunicazioni\Services\SmsService;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
-use App\Modules\Portale\Contracts\Entitlements;
-use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Models\Person;
