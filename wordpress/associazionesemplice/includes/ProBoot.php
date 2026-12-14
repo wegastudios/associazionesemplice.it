@@ -366,6 +366,10 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['ai_on']        = 0;  // domande sui dati con l'AI (AiQuestions): spente di partenza
+		$d['ai_provider']  = 'anthropic';
+		$d['ai_model']     = '';
+		$d['ai_key']       = ''; // chiave dell'ente presso il fornitore di AI (cifrata)
 		return $d;
 	}
 
@@ -373,12 +377,16 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['ai_on']        = empty( $clean['ai_on'] ) ? 0 : 1;
+		$clean['ai_provider']  = isset( AiQuestions::PROVIDERS[ (string) ( $clean['ai_provider'] ?? '' ) ] ) ? (string) $clean['ai_provider'] : 'anthropic';
+		$clean['ai_model']     = mb_substr( preg_replace( '/[^A-Za-z0-9._:-]/', '', (string) ( $clean['ai_model'] ?? '' ) ), 0, 80 );
 		return $clean;
 	}
 
 	public static function secret_keys( $keys ) {
 		$keys   = (array) $keys;
 		$keys[] = 'license_key';
+		$keys[] = 'ai_key';
 		return $keys;
 	}
 

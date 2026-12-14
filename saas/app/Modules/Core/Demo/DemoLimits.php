@@ -43,15 +43,18 @@ final class DemoLimits
         'people' => ['tables' => ['app.people'], 'paths' => ['gestionale/soci', 'gestionale/domande/*/accogli', 'area/eventi/*/gruppo/conferma', 'area/corsi/*/richiesta']],
         'applications' => ['tables' => ['app.applications'], 'paths' => ['adesione/*']],
         'movements' => ['tables' => ['app.transactions'], 'paths' => [
-            'gestionale/prima-nota/incassi', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
+            'gestionale/prima-nota/incassi', 'gestionale/prima-nota/cassa', 'gestionale/prima-nota/spese', 'gestionale/prima-nota/giroconti',
             'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
             'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
             'gestionale/attivita/*/a-favore/*/restituisci', 'gestionale/fondi/*/liquida', 'gestionale/rimborsi/*/paga',
-            'gestionale/fatture/*/prima-nota', 'gestionale/fatture-ricevute/*/prima-nota',
+            'gestionale/fatture/*/prima-nota', 'gestionale/fatture-ricevute/*/prima-nota', 'gestionale/conti/*/verifica',
         ]],
+        // Verifiche del saldo dei conti (con o senza rettifica).
+        'cash_counts' => ['tables' => ['app.cash_counts'], 'paths' => ['gestionale/conti/*/verifica']],
         'receipts' => ['tables' => ['app.receipts'], 'paths' => [
-            'gestionale/prima-nota/incassi', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
+            'gestionale/prima-nota/incassi', 'gestionale/prima-nota/cassa', 'gestionale/attivita/*/incassi', 'gestionale/attivita/prenotazioni/*/incassa', 'gestionale/attivita/*/iscrizioni',
             'gestionale/attivita/*/spese', 'gestionale/prenotazioni/*/incassa', 'gestionale/soci/*/tessera', 'gestionale/crediti/vendita',
+            'gestionale/ricevute/*/sostitutiva',
         ]],
         'bookings' => ['tables' => ['app.reservations', 'app.session_bookings', 'app.enrollment_requests'], 'paths' => [
             'gestionale/risorse/*/prenotazioni', 'gestionale/risorse/*/blocchi', 'gestionale/attivita/date/*/prenota',

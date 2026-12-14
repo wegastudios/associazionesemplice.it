@@ -115,9 +115,15 @@ final readonly class ResourceService
             'services' => $typology === Typology::Seasonal ? [] : ResourceRules::parseServices(self::str($in['services'] ?? '')),
             'category_id' => $incomeCategory === '' ? null : $incomeCategory,
             'vat_rate' => is_int($in['vat_rate'] ?? null) ? $in['vat_rate'] : null,
+            // Ingresso con il QR: solo per le prenotazioni a fasce o a giornata, non per le assegnazioni stagionali (come il plugin).
+            'entry_qr' => $typology !== Typology::Seasonal && ($in['entry_qr'] ?? false) === true,
         ]);
         if ($resource->name === '') {
             throw new ResourceError('Indica il nome della risorsa.');
+        }
+        if (array_key_exists('remind_hours', $in)) { // il campo c'è solo con le email delle risorse accese: senza, non si tocca
+            $h = is_numeric($in['remind_hours']) ? (int) $in['remind_hours'] : 0;
+            $resource->remind_hours = $typology === Typology::Seasonal || $h < 1 ? null : max(2, min(48, $h));
         }
         if (array_key_exists('fund_mode', $in)) { // il campo c'è solo con i fondi accesi: senza, non si tocca ciò che c'è
             $this->fillFund($resource, $in);

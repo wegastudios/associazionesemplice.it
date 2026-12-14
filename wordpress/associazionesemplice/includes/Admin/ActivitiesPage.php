@@ -260,7 +260,7 @@ final class ActivitiesPage {
 		foreach ( $report['activities'] as $s ) {
 			$a = $s['activity'];
 			echo '<div class="asem-card">' . ( $can_bulk ? '<label class="asem-bulk-pick"><input type="checkbox" class="asem-bulk-item" name="ids[]" value="' . (int) $a['id'] . '" aria-label="' . esc_attr( 'Seleziona ' . $a['name'] ) . '"></label>' : '' ) . '<p class="description" style="margin-bottom:0">' . esc_html( ActivityKind::short_label( $a['kind'] ) ) . '</p>';
-			echo '<h2 style="margin-top:2px"><a href="' . esc_url( Ui::url( 'asem-activity', array( 'id' => $a['id'] ) ) ) . '">' . esc_html( $a['name'] ) . '</a></h2>';
+			echo '<h2 style="margin-top:2px"><a href="' . esc_url( Ui::url( 'asem-activity', array( 'id' => $a['id'] ) ) ) . '">' . esc_html( $a['name'] ) . '</a>' . ( ActivityService::is_archived( $a ) ? ' <span class="description">(' . esc_html( Texts::t( 'archiviata' ) ) . ')</span>' : '' ) . '</h2>';
 			echo '<p class="description">' . esc_html( self::fee_text( $a ) ) . '<br>' . (int) $s['participants'] . ( 1 === (int) $s['participants'] ? ' partecipante' : ' partecipanti' ) . ' · '
 				. ( $a['instructor_name'] ? 'tenuta da ' . esc_html( $a['instructor_name'] ) : 'senza referente' ) . '</p>';
 			if ( ActivityKind::uses_sessions( $a['kind'] ) ) {
@@ -373,6 +373,7 @@ final class ActivitiesPage {
 		self::notices_card( $activity, $back );
 		self::participants_card( $activity );
 		self::copy_card( $activity );
+		self::archive_card( $activity );
 		self::delete_card( $activity );
 		echo '</div></div>';
 		Ui::footer();
@@ -660,6 +661,17 @@ final class ActivitiesPage {
 
 	private static function participants_card( array $activity ): void {
 		echo wp_kses( '<div class="asem-card"><h2>Partecipanti attesi</h2>' . self::participants_html( $activity ) . '<p class="description">Il collegamento WhatsApp compare solo per chi ha lasciato un cellulare.</p></div>', Html::allowed() );
+	}
+
+	/** Archiviare: l'attività resta consultabile ma non accetta iscrizioni né prenotazioni (e sparisce da pagine pubbliche, calendario e promemoria). */
+	private static function archive_card( array $activity ): void {
+		$id  = (int) $activity['id'];
+		$arc = \AssociazioneSemplice\ActivityService::is_archived( $activity );
+		echo '<div class="asem-card" id="asem-archivia"><h2>' . esc_html( Texts::t( 'Archivia' ) ) . '</h2><p class="description">' . esc_html( $arc ? Texts::t( 'Archiviata il {date}: si consulta ancora, ma non accetta iscrizioni né prenotazioni e non compare nelle pagine pubbliche, nel calendario e nei promemoria.', array( 'date' => mysql2date( 'd/m/Y', (string) $activity['archived_at'] ) ) ) : Texts::t( 'Un\'attività finita si archivia: resta consultabile con iscritti, prenotazioni e incassi, ma non accetta più iscrizioni né prenotazioni.' ) ) . '</p>';
+		Ui::form_open( 'asem_archive_activity', Ui::url( 'asem-activity', array( 'id' => $id ) ) );
+		echo wp_kses( Ui::hidden( 'id', $id ) . Ui::hidden( 'archived', $arc ? '0' : '1' ) . '<p><button class="button">' . esc_html( $arc ? Texts::t( 'Riporta attiva' ) : Texts::t( 'Archivia l\'attività' ) ) . '</button></p>', Html::allowed() );
+		Ui::form_close();
+		echo '</div>';
 	}
 
 	/** Riproporre l'attività in una nuova data (eventi) o in un nuovo anno sociale (corsi), senza rifare tutto. */

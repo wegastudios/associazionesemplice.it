@@ -153,6 +153,7 @@ final class EmployeeRules {
 			'asem-exports'    => array( 'all' => array( self::TOOLS ) ),
 			'asem-import'     => array( 'all' => array( self::TOOLS, self::PEOPLE, self::FUNDS ) ),
 			'asem-tec'        => array( 'all' => array( self::TOOLS, self::COURSES, self::EVENTS ) ),
+			'asem-ai'         => array( 'any' => array( self::PEOPLE, self::FUNDS, self::COURSES ) ),
 		);
 		return $map[ $slug ] ?? null;
 	}
@@ -160,7 +161,7 @@ final class EmployeeRules {
 	/** Azioni di admin-post o di admin-ajax che modificano o mostrano attività, tutte da controllare in base al tipo (corso o evento). @return string[] */
 	public static function activity_actions(): array {
 		return array(
-			'asem_save_activity', 'asem_duplicate_activity', 'asem_lesson_exception', 'asem_lesson_restore', 'asem_enroll', 'asem_trial_add', 'asem_trial_remove', 'asem_course_month_recalc', 'asem_course_credit', 'asem_enroll_variant', 'asem_course_slot', 'asem_cancel_enrollment',
+			'asem_save_activity', 'asem_duplicate_activity', 'asem_archive_activity', 'asem_lesson_exception', 'asem_lesson_restore', 'asem_enroll', 'asem_trial_add', 'asem_trial_remove', 'asem_course_month_recalc', 'asem_course_credit', 'asem_enroll_variant', 'asem_course_slot', 'asem_cancel_enrollment',
 			'asem_stop_renewal', 'asem_add_session', 'asem_update_session', 'asem_change_sessions_time', 'asem_split_future_dates', 'asem_change_course_time', 'asem_generate_sessions', 'asem_add_dates', 'asem_cancel_session', 'asem_book',
 			'asem_event_staff_add', 'asem_event_staff_remove', 'asem_event_staff_cash', 'asem_checkin', 'asem_send_notice', 'asem_transfer_booking', 'asem_move_booking',
 			'asem_cancel_booking', 'asem_waitlist_remove', 'asem_quick_enroll', 'asem_delete_activity', 'asem_delete_activities', 'asem_delete_booking',
@@ -228,6 +229,7 @@ final class EmployeeRules {
 			$add( array( 'asem_convention_announce' ), array( 'all' => array( self::CONVENTIONS, self::COMMS ) ) );
 			$add( array( 'asem_import_apply', 'asem_import_continue', 'asem_import_preview', 'asem_import_stop', 'asem_import_undo' ), array( 'all' => array( self::TOOLS, self::PEOPLE, self::FUNDS ) ) );
 			$add( array( 'asem_tec_import' ), array( 'all' => array( self::TOOLS, self::COURSES, self::EVENTS ) ) );
+			$add( array( 'asem_ai_ask', 'asem_ai_clear' ), array( 'any' => array( self::PEOPLE, self::FUNDS, self::COURSES ) ) ); // domande sui dati: si risponde solo con le metriche delle aree che si hanno
 			foreach ( array_keys( $map ) as $a ) { // ogni esportazione in CSV: serve anche «Vedere dati riservati ed esportare»
 				if ( '_csv' === substr( $a, -4 ) ) {
 					$map[ $a ]['all'] = array_values( array_unique( array_merge( (array) ( $map[ $a ]['all'] ?? array() ), array( self::SENSITIVE ) ) ) );

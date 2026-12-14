@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Attivita\Contracts\PersonActivities;
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\PersonDataFile;
 use App\Modules\Soci\Contracts\CertificateKind;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
@@ -32,6 +36,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -51,6 +56,9 @@ final readonly class PeopleController
         private MemberLimit $limit,
         private AuditLog $audit,
         private PersonDeletion $deletion,
+        private PersonActivities $history,
+        private MemberReceipts $receipts,
+        private AnnualStatements $statements,
     ) {}
 
     /** @return array{state: string, message: string}|null avviso sul limite di soci, solo da quando serve */
@@ -116,6 +124,27 @@ final readonly class PeopleController
     public function show(Request $request, string $person): Response
     {
         return $this->form(Person::query()->findOrFail($person), $request);
+    }
+
+    /**
+     * Il fascicolo JSON dei dati di una persona per la richiesta di accesso (art. 15 GDPR; dal Privacy::export del plugin).
+     * I certificati medici solo per chi vede i dati sanitari. Ogni scarico va nel registro delle azioni.
+     */
+    public function personalData(Request $request, string $person, PersonDataFile $file): HttpResponse
+    {
+        $p = Person::query()->findOrFail($person);
+        $data = $file->export($p->id);
+        if ($request->user()?->can('health.view') !== true) {
+            unset($data['certificati_medici']);
+        }
+        $this->audit->record('privacy.exported', 'app.people', $p->id, []);
+
+        return new HttpResponse(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 200, [
+            'Content-Type' => 'application/json; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="dati-personali-'.now()->format('Y-m-d').'.json"',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -282,6 +311,7 @@ final readonly class PeopleController
         $data = Input::of($request->validate([
             'start_month' => ['required', 'integer', 'between:1,12'],
             'fee' => ['nullable', 'string', 'max:20'],
+            'family_discount_pct' => ['nullable', 'integer', 'between:0,100'],
             'warn_days' => ['nullable', 'integer', 'between:1,365'],
             'keep_months' => ['nullable', 'integer', 'between:1,120'],
         ]));
@@ -292,6 +322,7 @@ final readonly class PeopleController
         }
         $this->settings->set(MembershipService::START_MONTH, (int) $request->integer('start_month'));
         $this->settings->set(MembershipService::DEFAULT_FEE, $cents);
+        $this->settings->set(MembershipService::FAMILY_DISCOUNT, $request->integer('family_discount_pct', 0));
         $this->settings->set(CertificateService::WARN_DAYS, $request->integer('warn_days', 30));
         // «Certificati scaduti»: mesi dopo la scadenza in cui si cancellano (solo con la conservazione accesa).
         if ($this->deletion->enabled() && $request->filled('keep_months')) {
@@ -329,6 +360,9 @@ final readonly class PeopleController
                 'iban' => $sensitive ? $person->iban : null,
                 'notes' => $sensitive ? $person->notes : null,
                 'level_id' => $person->level_id,
+                'family_head_id' => $person->family_head_id,
+                'family_head_name' => $person->family_head_id === null ? null : Person::query()->find($person->family_head_id)?->fullName(),
+                'family' => Person::query()->where('family_head_id', $person->id)->orderBy('last_name')->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'is_entity'])->map(static fn (Person $f): array => ['id' => $f->id, 'name' => $f->fullName()])->values()->all(),
                 'joined_on' => $person->joined_on?->format('Y-m-d'),
                 'left_on' => $person->left_on?->format('d/m/Y'),
                 'left_reason' => $person->left_reason,
@@ -343,6 +377,13 @@ final readonly class PeopleController
                 'consents' => $this->consents->current($person->id),
                 // I dati sanitari si aprono (e si annotano nel registro) solo per chi li può vedere.
                 'certificates' => $request->user()?->can('health.view') === true ? $this->certificates->forPerson($person->id) : null,
+                // Storico (come la scheda del plugin): corsi con i mesi, date prenotate; le ricevute solo a chi vede la contabilità.
+                'history' => $this->history->history($person->id),
+                'receipts' => $request->user()?->can('accounting.view') === true ? array_slice($this->receipts->forPeople([$person->id]), 0, 30) : null,
+                // Attestazione annuale dei versamenti in PDF (dal plugin): gli anni con almeno un versamento.
+                'statement_years' => $request->user()?->can('accounting.view') === true ? $this->statements->years($person->id) : [],
+                // Ultimi movimenti a nome della persona (dal plugin, rows_of_person), con il collegamento alla prima nota filtrata.
+                'movements' => $request->user()?->can('accounting.view') === true ? $this->ledger->personRows($person->id, 15) : null,
             ],
             // Per una scheda nuova subito; per una esistente solo quando si preme «Primo libero» ({@see self::firstFreeCard()}).
             'firstFreeCard' => $person === null ? $this->people->firstFreeCard() : null,
@@ -356,6 +397,7 @@ final readonly class PeopleController
             'settings' => [
                 'start_month' => $this->memberships->activityStartMonth(),
                 'fee' => Money::plain($this->settings->int(MembershipService::DEFAULT_FEE, 0)),
+                'family_discount_pct' => $this->memberships->familyDiscount(),
                 'warn_days' => $this->certificates->warnDays(),
                 'keep_months' => $this->deletion->enabled() ? $this->certificates->keepMonths() : null,
             ],
@@ -387,6 +429,7 @@ final readonly class PeopleController
             'iban' => ['nullable', 'string', 'max:42'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'level_id' => ['nullable', 'uuid'],
+            'family_head_id' => ['nullable', 'uuid'],
             'host_person_id' => ['nullable', 'uuid'],
             'joined_on' => ['nullable', 'string', 'max:10'],
         ]));
