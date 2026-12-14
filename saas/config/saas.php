@@ -353,6 +353,10 @@ return [
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Informativa privacy generata dai dati dell'ente (dal plugin, PrivacyNotice): sola consultazione, modello da verificare. Spenta di partenza.
+    'privacy_notice' => [
+        'enabled' => filter_var(env('SAAS_PRIVACY_NOTICE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
     // Pagamenti con SumUp (14/12/2026): spento di partenza; acceso vale per le associazioni con il pacchetto area soci che mettono le loro chiavi.
     'sumup' => [
