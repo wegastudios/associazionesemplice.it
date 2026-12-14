@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
+use App\Modules\Contabilita\Http\Controllers\AnnualStatementController;
 use App\Modules\Contabilita\Http\Controllers\BudgetController;
 use App\Modules\Contabilita\Http\Controllers\DoubleEntryController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
@@ -126,6 +127,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/rimborsi/{refund}', [VolunteerRefundsController::class, 'show'])->whereUuid('refund')->name('refunds.show');
         Route::get('/rimborsi/{refund}/file', [VolunteerRefundsController::class, 'file'])->whereUuid('refund')->name('refunds.file');
         Route::get('/ricevute/{receipt}.pdf', [ReceiptsController::class, 'pdf'])->whereUuid('receipt')->name('receipts.pdf');
+        Route::get('/persone/{person}/attestazione/{year}.pdf', [AnnualStatementController::class, 'pdf'])->whereUuid('person')->whereNumber('year')->middleware('throttle:30,1')->name('receipts.annual');
         Route::get('/rendiconto/{year?}', [YearsController::class, 'statement'])->whereNumber('year')->middleware('db.long')->name('statement');
     });
 

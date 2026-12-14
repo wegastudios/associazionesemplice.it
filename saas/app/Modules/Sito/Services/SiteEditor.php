@@ -17,6 +17,7 @@ use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\ProfileTemplates;
 use App\Modules\Sito\Spec\SectionType;
 use App\Modules\Sito\Spec\SpecValidator;
+use App\Modules\VitaAssociativa\Contracts\PublicLife;
 
 /**
  * Lavorazione della bozza di un sito (saas/docs/SITI.md §2): testi modificati dal cliente, che diventano «bloccati» (le
@@ -29,6 +30,7 @@ final readonly class SiteEditor
         private ActivityContent $activities,
         private OrgSettings $settings,
         private Entitlements $entitlements,
+        private PublicLife $publicLife,
     ) {}
 
     /**
@@ -260,6 +262,23 @@ final readonly class SiteEditor
         $this->save($site, $spec);
     }
 
+    public function hasWhatsapp(Site $site, string $orgName): bool
+    {
+        $data = $this->draft($site, $orgName)['site'] ?? null;
+
+        return is_array($data) && ($data['whatsapp'] ?? false) === true;
+    }
+
+    /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */
+    public function setWhatsapp(Site $site, string $orgName, bool $on): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
+        $data['whatsapp'] = $on;
+        $spec['site'] = $data;
+        $this->save($site, $spec);
+    }
+
     /**
      * Sblocca una sezione (o la blocca): la prossima rigenerazione con l'AI potrà riscrivere solo le sbloccate.
      *
@@ -348,7 +367,7 @@ final readonly class SiteEditor
     {
         $base = $this->activities->forSite();
 
-        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null);
+        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null, $this->publicLife->documents(), $this->publicLife->conventions());
     }
 
     /**

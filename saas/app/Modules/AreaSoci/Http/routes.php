@@ -92,6 +92,8 @@ $memberArea = function (): void {
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
+        Route::post('/risorse/{resource}/lista-attesa', [MemberResourcesController::class, 'waitlistJoin'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.wait');
+        Route::post('/risorse/{resource}/lista-attesa/esci', [MemberResourcesController::class, 'waitlistLeave'])->whereUuid('resource')->middleware('throttle:member-cancel')->name('member.resources.unwait');
         // Rimborsi spese dei volontari (E8b): spenti con SAAS_VOLUNTEER_REFUNDS (404).
         Route::get('/rimborsi', [MemberRefundsController::class, 'index'])->name('member.refunds');
         Route::post('/rimborsi', [MemberRefundsController::class, 'store'])->middleware('throttle:member-book')->name('member.refunds.store');
