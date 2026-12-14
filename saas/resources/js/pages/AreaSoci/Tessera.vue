@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 import { ChevronRight, CreditCard } from '../../components/ui/icons.js';
 
-defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null }, wallet: { type: Object, default: null } });
+defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null }, wallet: { type: Object, default: null }, notices: { type: Boolean, default: false } });
 
 const regenerate = () => window.confirm('Rigenerare il codice della tessera? Quello attuale smette subito di valere, anche sulla tessera stampata: se ne hai una, chiedi alla segreteria di ristamparla.') && router.post('/area/tessera/rigenera', {}, { preserveScroll: true });
 </script>
@@ -16,6 +16,7 @@ const regenerate = () => window.confirm('Rigenerare il codice della tessera? Que
             <span class="min-w-0 flex-1"><span class="block font-semibold">{{ due.count === 1 ? 'Hai 1 pagamento da fare' : `Hai ${due.count} pagamenti da fare` }}</span><span class="block text-sm">Totale {{ due.total }}</span></span>
             <ChevronRight class="size-5 shrink-0" aria-hidden="true" />
         </Link>
+        <p v-if="notices" class="mb-4 text-center"><Link href="/area/avvisi" class="btn btn-secondary">Avvisi di corsi ed eventi</Link></p>
 
         <!-- La tessera: sempre su fondo indaco con testo bianco e QR su pannello bianco, leggibile anche con poca luce. -->
         <section class="mx-auto max-w-sm overflow-hidden rounded-3xl bg-indaco p-6 text-white" aria-labelledby="name">
