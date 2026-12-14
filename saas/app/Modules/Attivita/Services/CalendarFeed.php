@@ -82,7 +82,8 @@ final readonly class CalendarFeed
     {
         return Cache::remember($this->cacheKey(), self::TTL, function () use ($orgName): string {
             $today = now('Europe/Rome');
-            $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+            $appUrl = config('app.url');
+            $host = parse_url(is_string($appUrl) ? $appUrl : '', PHP_URL_HOST);
             $events = [];
             foreach ($this->attendance->calendar($today->subDays(30)->toDateString(), $today->addMonths(13)->toDateString()) as $o) {
                 $events[] = [
