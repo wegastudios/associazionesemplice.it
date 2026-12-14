@@ -28,7 +28,7 @@ final class TransparencyRules
     public const THRESHOLD_CENTS = 1_000_000;
 
     /** Mese e giorno della scadenza, dell'anno dopo (DL 34/2019 art. 35). */
-    public const DUE_MONTH = '06';
+    public const DUE_MONTH = 'giugno';
 
     public const DUE_DAY = 30;
 
@@ -38,14 +38,15 @@ final class TransparencyRules
     /** @return array<string, string> i mesi per la scelta della scadenza */
     public static function months(): array
     {
-        return ['01' => 'Gennaio', '02' => 'Febbraio', '03' => 'Marzo', '04' => 'Aprile', '05' => 'Maggio', '06' => 'Giugno',
-            '07' => 'Luglio', '08' => 'Agosto', '09' => 'Settembre', '10' => 'Ottobre', '11' => 'Novembre', '12' => 'Dicembre'];
+        return ['gennaio' => 'Gennaio', 'febbraio' => 'Febbraio', 'marzo' => 'Marzo', 'aprile' => 'Aprile', 'maggio' => 'Maggio', 'giugno' => 'Giugno',
+            'luglio' => 'Luglio', 'agosto' => 'Agosto', 'settembre' => 'Settembre', 'ottobre' => 'Ottobre', 'novembre' => 'Novembre', 'dicembre' => 'Dicembre'];
     }
 
     /** La scadenza della pubblicazione dei contributi di $year: nell'anno dopo, il giorno oltre la fine del mese diventa l'ultimo. */
     public static function due(int $year, string $month, int $day): string
     {
-        $first = new DateTimeImmutable(sprintf('%04d-%s-01', $year + 1, $month));
+        $n = array_search($month, array_keys(self::months()), true);
+        $first = new DateTimeImmutable(sprintf('%04d-%02d-01', $year + 1, ($n === false ? 5 : $n) + 1));
         $last = (int) $first->format('t');
 
         return $first->format('Y-m-').sprintf('%02d', max(1, min($day, $last)));

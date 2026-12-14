@@ -80,7 +80,7 @@ it('soglia e scadenza sono regole fiscali dell\'ente', function (): void {
         expect($t->year(2027)['must_publish'])->toBeFalse()->and($t->alerts('2028-05-10'))->toBe([]);
 
         $rules->set(ContabilitaFiscalRules::TRANSPARENCY_THRESHOLD, 500_000, '2027-06-01');
-        $rules->set(ContabilitaFiscalRules::TRANSPARENCY_DUE_MONTH, '02', '2028-01-01');
+        $rules->set(ContabilitaFiscalRules::TRANSPARENCY_DUE_MONTH, 'febbraio', '2028-01-01');
         $rules->set(ContabilitaFiscalRules::TRANSPARENCY_DUE_DAY, 31, '2028-01-01');
         $y = $t->year(2027);
         expect($y['must_publish'])->toBeTrue()->and($y['due'])->toBe('2028-02-29')->and($t->alerts('2028-05-10')[0]['danger'])->toBeTrue();
