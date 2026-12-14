@@ -42,6 +42,7 @@ const regenerate = () => window.confirm('Rigenerare il codice della tessera? Que
             <a v-if="wallet.apple" href="/area/wallet/apple" class="btn btn-ghost">Aggiungi ad Apple Wallet</a>
             <a v-if="wallet.google" href="/area/wallet/google" class="btn btn-ghost">Salva su Google Wallet</a>
         </div>
+        <p v-if="card.member" class="mt-4 text-center"><a href="/area/tessera/pdf" target="_blank" rel="noopener" class="btn btn-ghost">Stampa la tessera (PDF)</a></p>
         <p v-if="card.member && qr" class="mt-4 text-center text-sm">
             Hai perso il telefono o hai condiviso il codice?
             <button type="button" class="font-semibold text-accent hover:underline" @click="regenerate">Rigenera il codice</button>

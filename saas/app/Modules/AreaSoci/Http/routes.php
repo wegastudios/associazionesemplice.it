@@ -16,6 +16,7 @@ use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
 use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
+use App\Modules\AreaSoci\Http\Controllers\StaffCardController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
 use App\Modules\AreaSoci\Http\Controllers\WalletController;
@@ -49,6 +50,7 @@ $memberArea = function (): void {
 
     Route::middleware('member')->group(function (): void {
         Route::get('/', [MemberAreaController::class, 'card'])->name('member.home');
+        Route::get('/tessera/pdf', [MemberAreaController::class, 'cardPdf'])->middleware('throttle:member-receipt')->name('member.card.pdf');
         Route::get('/profilo', [MemberAreaController::class, 'profile'])->name('member.profile');
         Route::post('/tessera/rigenera', [MemberAreaController::class, 'regenerateCard'])->middleware('throttle:10,10')->name('member.card.regenerate');
         Route::put('/profilo', [MemberAreaController::class, 'updateProfile'])->middleware('throttle:member-profile')->name('member.profile.update');
@@ -144,6 +146,13 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::post('/soci/{person}/area-soci/link', [StaffLinkController::class, 'create'])->whereUuid('person')->name('member.staff.link');
     Route::post('/soci/{person}/area-soci/esci', [StaffLinkController::class, 'logoutAll'])->whereUuid('person')->name('member.staff.logout');
     Route::post('/soci/{person}/area-soci/verifica-spegni', [StaffLinkController::class, 'twoFactorOff'])->whereUuid('person')->middleware('throttle:10,1')->name('member.staff.tfa-off');
+});
+
+// Gestionale: tessera e codice QR di un socio.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:people.view'])->prefix('gestionale')->group(function (): void {
+    Route::get('/soci/{person}/tessera', [StaffCardController::class, 'show'])->whereUuid('person')->name('member.staff.card');
+    Route::get('/soci/{person}/tessera/pdf', [StaffCardController::class, 'pdf'])->whereUuid('person')->middleware('throttle:60,1')->name('member.staff.card.pdf');
+    Route::post('/soci/{person}/tessera/rigenera', [StaffCardController::class, 'regenerate'])->whereUuid('person')->middleware(['can:people.edit', 'throttle:10,1'])->name('member.staff.card.regenerate');
 });
 
 // Gestionale: pagamenti online (impostazioni per chi gestisce l'associazione, elenco per la contabilità).

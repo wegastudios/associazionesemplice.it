@@ -152,6 +152,17 @@ final class Pdf
         $this->cur .= sprintf("%.2F g %.2F %.2F %.2F %.2F re f 0 g\n", $gray, $x, $this->height - $y - $h, $w, $h);
     }
 
+    /** Rettangolo pieno di un colore (#rrggbb). */
+    public function fillRect(float $x, float $y, float $w, float $h, string $hex): void
+    {
+        $c = ltrim($hex, '#');
+        if (strlen($c) !== 6 || ! ctype_xdigit($c)) {
+            return;
+        }
+        $this->cur .= sprintf("%.3F %.3F %.3F rg %.2F %.2F %.2F %.2F re f 0 g\n", hexdec(substr($c, 0, 2)) / 255, hexdec(substr($c, 2, 2)) / 255, hexdec(substr($c, 4, 2)) / 255, $x, $this->height - $y - $h, $w, $h);
+        $this->dirty = false;
+    }
+
     /** Il documento completo (byte del file PDF). */
     public function output(): string
     {

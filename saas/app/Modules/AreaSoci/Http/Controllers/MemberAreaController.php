@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Payments\OnlinePayments;
+use App\Modules\AreaSoci\Services\CardPdf;
 use App\Modules\AreaSoci\Services\CurrentMember;
+use App\Modules\AreaSoci\Services\MemberCardLink;
 use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Attivita\Contracts\ActivityError;
@@ -38,6 +40,7 @@ final readonly class MemberAreaController
     private const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
     public function __construct(
+        private CardPdf $cardPdf,
         private CurrentMember $current,
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
@@ -54,11 +57,7 @@ final readonly class MemberAreaController
     public function card(Request $request): Response
     {
         $card = $this->profiles->card($this->current->active()) ?? abort(404);
-        // Il link del codice della tessera resta sullo stesso indirizzo da cui il socio è entrato (anche il dominio proprio).
-        $custom = str_starts_with((string) $request->route()?->getName(), 'custom.');
-        $verify = $card['member'] ? ($custom
-            ? URL::signedRoute('custom.member.verify', ['host' => $request->getHost(), 'person' => $card['id'], 'v' => $card['qr_version']])
-            : URL::signedRoute('member.verify', ['org' => $this->current->require()['org_slug'], 'person' => $card['id'], 'v' => $card['qr_version']])) : null;
+        $verify = $card['member'] ? $this->verifyUrl($request, $card['id'], $card['qr_version']) : null;
 
         $dues = $this->payments->dues($this->current->ids());
 
@@ -69,6 +68,26 @@ final readonly class MemberAreaController
             // Tessera nel telefono: i due pulsanti solo se l'associazione li ha accesi e il socio è in regola.
             'wallet' => ! $card['member'] || $card['left'] || $card['suspended'] ? null : ['apple' => $this->wallet->appleReady(), 'google' => $this->wallet->googleReady()],
         ]);
+    }
+
+    /** La tessera della scheda aperta, da stampare. */
+    public function cardPdf(Request $request): HttpResponse
+    {
+        $card = $this->profiles->card($this->current->active()) ?? abort(404);
+        abort_unless($card['member'], 404);
+        $verify = $this->verifyUrl($request, $card['id'], $card['qr_version']);
+
+        return response($this->cardPdf->render($this->current->require()['org_name'], $card, $verify), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="tessera.pdf"', 'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /** Il link del codice della tessera resta sullo stesso indirizzo da cui il socio è entrato (anche il dominio proprio). */
+    private function verifyUrl(Request $request, string $personId, int $version): string
+    {
+        return str_starts_with((string) $request->route()?->getName(), 'custom.')
+            ? URL::signedRoute('custom.member.verify', ['host' => $request->getHost(), 'person' => $personId, 'v' => $version])
+            : MemberCardLink::verify($this->current->require()['org_slug'], $personId, $version);
     }
 
     public function profile(Request $request, TwoFactorController $twoFactor): Response
