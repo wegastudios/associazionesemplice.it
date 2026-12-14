@@ -56,17 +56,17 @@ final readonly class DuesCollection
                 $discount = $item['discount_cents'] ?? 0;
                 $note = $item['note'] ?? '';
                 try {
-                    $l = $owner->line($item['key'], $item['cents'], $discount, $note);
+                    $l = $owner->line($item['key'], $item['cents'], $discount, $note, $date);
                 } catch (InvalidArgumentException $e) {
                     throw new LedgerError('Voce '.($n + 1).': '.$e->getMessage(), 0, $e);
                 }
-                $lines[] = new IncomeLine($l['category_id'], $item['cents'], $l['description'], $l['competence_month'], null, $discount, $note, $l['person_id'], $l['activity_id']);
+                $lines[] = new IncomeLine($l['category_id'], $item['cents'], $l['description'], $l['competence_month'], $l['vat_rate'] ?? null, $discount, $note, $l['person_id'], $l['activity_id']);
                 $owners[] = $owner;
             }
             $result = $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $payerId, $receipt));
             foreach ($items as $n => $item) {
                 try {
-                    $owners[$n]->attach($item['key'], $result['transactions'][$n]);
+                    $owners[$n]->attach($item['key'], $result['transactions'][$n], $date);
                 } catch (InvalidArgumentException $e) {
                     throw new LedgerError('Voce '.($n + 1).': '.$e->getMessage(), 0, $e);
                 }
