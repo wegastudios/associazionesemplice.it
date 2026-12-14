@@ -42,10 +42,9 @@ final class MailLog
             }
             $write = static fn (): mixed => Cache::lock('mail-log:'.$org, 10)->block(3, static function () use ($to, $subject, $ok): void {
                 $settings = app(OrgSettings::class);
-                $rows = $settings->get(self::SETTING);
-                $rows = is_array($rows) ? $rows : [];
+                $rows = self::decode($settings->get(self::SETTING));
                 array_unshift($rows, ['at' => now()->toIso8601String(), 'to' => self::mask($to), 'subject' => mb_substr(trim($subject), 0, 80), 'ok' => $ok]);
-                $settings->set(self::SETTING, array_slice(array_values($rows), 0, self::KEEP));
+                $settings->set(self::SETTING, json_encode(array_slice($rows, 0, self::KEEP), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
             });
             $context->current()?->id === $org ? $write() : $context->run($org, $write);
         });
@@ -54,15 +53,23 @@ final class MailLog
     /** @return list<array{at: string, to: string, subject: string, ok: bool}> dal più recente */
     public static function recent(): array
     {
-        $rows = app(OrgSettings::class)->get(self::SETTING);
+        $rows = self::decode(app(OrgSettings::class)->get(self::SETTING));
         $out = [];
-        foreach (is_array($rows) ? $rows : [] as $r) {
+        foreach ($rows as $r) {
             if (is_array($r) && is_string($r['at'] ?? null) && is_string($r['to'] ?? null) && is_string($r['subject'] ?? null)) {
                 $out[] = ['at' => $r['at'], 'to' => $r['to'], 'subject' => $r['subject'], 'ok' => ($r['ok'] ?? false) === true];
             }
         }
 
         return $out;
+    }
+
+    /** @return list<mixed> le righe salvate: le impostazioni tengono solo valori semplici, quindi sono in un testo */
+    private static function decode(mixed $raw): array
+    {
+        $rows = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($rows) ? array_values($rows) : [];
     }
 
     /** «mario.rossi@example.com» → «ma…@example.com». */
