@@ -45,7 +45,7 @@ final class ProBoot {
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
 		'reports'    => array( 'asem-reports' ),
-		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
+		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),
@@ -366,6 +366,9 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['transparency_on']         = 0;       // trasparenza dei contributi pubblici (Transparency): spenta di partenza
+		$d['transparency_categories'] = array(); // voci d'entrata dei contributi pubblici
+		$d['transparency_published']  = array(); // anno => giorno della pubblicazione
 		$d['ai_on']        = 0;  // domande sui dati con l'AI (AiQuestions): spente di partenza
 		$d['ai_provider']  = 'anthropic';
 		$d['ai_model']     = '';
@@ -377,6 +380,15 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['transparency_on']         = empty( $clean['transparency_on'] ) ? 0 : 1;
+		$clean['transparency_categories'] = array_values( array_filter( array_map( 'intval', (array) ( $clean['transparency_categories'] ?? array() ) ) ) );
+		$tp_pub                           = array();
+		foreach ( (array) ( $clean['transparency_published'] ?? array() ) as $tp_y => $tp_d ) {
+			if ( (int) $tp_y >= 2000 && LoanRules::is_date( (string) $tp_d ) ) {
+				$tp_pub[ (int) $tp_y ] = (string) $tp_d;
+			}
+		}
+		$clean['transparency_published'] = $tp_pub;
 		$clean['ai_on']        = empty( $clean['ai_on'] ) ? 0 : 1;
 		$clean['ai_provider']  = isset( AiQuestions::PROVIDERS[ (string) ( $clean['ai_provider'] ?? '' ) ] ) ? (string) $clean['ai_provider'] : 'anthropic';
 		$clean['ai_model']     = mb_substr( preg_replace( '/[^A-Za-z0-9._:-]/', '', (string) ( $clean['ai_model'] ?? '' ) ), 0, 80 );

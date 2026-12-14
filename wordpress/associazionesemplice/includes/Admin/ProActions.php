@@ -63,6 +63,8 @@ final class ProActions {
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
 		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
 		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
+		'asem_transparency_settings' => array( 'transparency_settings', 'fiscal', true ),
+		'asem_transparency_published' => array( 'transparency_published', 'fiscal', false ),
 		'asem_ai_settings' => array( 'ai_settings', 'reports', true ),
 		'asem_ai_ask' => array( 'ai_ask', 'reports', false ),
 		'asem_ai_clear' => array( 'ai_clear', 'reports', false ),
@@ -313,6 +315,19 @@ final class ProActions {
 			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
 		}
 		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
+	}
+
+	/** Trasparenza dei contributi pubblici: accensione e voci d'entrata (solo amministratori). */
+	public static function transparency_settings( array $p ): array {
+		\AssociazioneSemplice\Transparency::save_categories( array_map( 'intval', (array) ( $p['categories'] ?? array() ) ) );
+		Settings::update( array( 'transparency_on' => ! empty( $p['transparency_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-transparency' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function transparency_published( array $p ): array {
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\Transparency::published( $year, (string) ( $p['published_on'] ?? '' ) );
+		return array( Ui::url( 'asem-transparency', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Pubblicazione salvata.' ) );
 	}
 
 	/** Domande sui dati: accensione, fornitore, modello e chiave dell'ente (solo amministratori). */

@@ -53,7 +53,7 @@ final class FiscalRulesPage {
 		$value = 'cents' === $rule['type'] ? Money::plain( $now ) : (string) $now;
 		Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ) );
 		echo Ui::hidden( 'key', $key ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . ( 'cents' === $rule['type'] ? '€' : esc_html( Texts::t( 'mesi' ) ) ) . '</label> '
+		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . ( 'cents' === $rule['type'] ? '€' : esc_html( 'months' === $rule['type'] ? Texts::t( 'mesi' ) : ( 'month' === $rule['type'] ? Texts::t( 'mese (1-12)' ) : Texts::t( 'giorno del mese' ) ) ) ) . '</label> '
 			. '<label>' . esc_html( Texts::t( 'valido dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( Db::today() ) . '" required></label> '
 			. '<button class="button button-primary">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 		Ui::form_close();
