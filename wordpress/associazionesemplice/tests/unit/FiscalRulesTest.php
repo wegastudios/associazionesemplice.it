@@ -25,7 +25,9 @@ final class FiscalRulesTest extends TestCase {
 
 	public function test_catalog_matches_the_saas_keys_and_legal_values(): void {
 		$c = FiscalRules::catalog();
-		$this->assertSame( array( 'rimborsi.autocertificazione_giorno', 'rimborsi.autocertificazione_mese', 'cinque_per_mille.rendiconto_mesi' ), array_keys( $c ) );
+		$this->assertSame( array( 'rimborsi.autocertificazione_giorno', 'rimborsi.autocertificazione_mese', 'cinque_per_mille.rendiconto_mesi', 'trasparenza.soglia', 'trasparenza.scadenza_mese', 'trasparenza.scadenza_giorno' ), array_keys( $c ) );
+		$this->assertSame( 1000000, $c[ FiscalRules::TRANSP_THRESHOLD ]['default'] );
+		$this->assertSame( array( 6, 30 ), array( $c[ FiscalRules::TRANSP_MONTH ]['default'], $c[ FiscalRules::TRANSP_DAY ]['default'] ) );
 		$this->assertSame( RefundRules::DAY_LIMIT_CENTS, $c[ FiscalRules::REFUND_DAY ]['default'] );
 		$this->assertSame( RefundRules::MONTH_LIMIT_CENTS, $c[ FiscalRules::REFUND_MONTH ]['default'] );
 		$this->assertSame( 12, $c[ FiscalRules::FPM_MONTHS ]['default'] );

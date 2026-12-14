@@ -14879,6 +14879,7 @@ require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_trasparenza.php'; // trasparenza dei contributi pubblici: spenta di partenza, soglia e scadenza dalle regole fiscali
 require __DIR__ . '/smoke_domande_ai.php'; // domande sui dati con l'AI: spente di partenza, solo catalogo all'AI, numeri del programma
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
