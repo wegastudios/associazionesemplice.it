@@ -30,7 +30,7 @@ final readonly class ReservationDues implements PayableDues
         if ($rows->isEmpty()) {
             return [];
         }
-        $paid = $this->reservations->paid(array_values($rows->map(static fn (Reservation $r): string => $r->id)->all()));
+        $paid = $this->reservations->settled(array_values($rows->map(static fn (Reservation $r): string => $r->id)->all()));
         $names = Resource::query()->whereIn('id', $rows->pluck('resource_id'))->get()->keyBy('id');
         $out = [];
         foreach ($rows as $r) {
@@ -51,15 +51,33 @@ final readonly class ReservationDues implements PayableDues
         return str_starts_with($key, 'r:');
     }
 
-    /** Provvisorio: l'incasso dalla cassa della segreteria arriva con la PR del Gestionale (14/12/2026). */
+    /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, mese e descrizione di ReservationService::collect(). */
     public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        try {
+            return $this->reservations->dueLine(self::id($key), $cents, $discountCents, $date);
+        } catch (ResourceError|LedgerError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 
+    /** Lega il movimento alla prenotazione, con la parte del fondo della risorsa, come collect(). */
     public function attach(string $key, string $transactionId, string $date): void
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        try {
+            $this->reservations->attachPayment(self::id($key), $transactionId, $date);
+        } catch (ResourceError|LedgerError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+    }
+
+    private static function id(string $key): string
+    {
+        if (preg_match('/^r:([0-9a-f-]{36})$/', $key, $m) !== 1) {
+            throw new InvalidArgumentException('Voce non valida.');
+        }
+
+        return $m[1];
     }
 
     public function notEnrolled(string $key): ?string

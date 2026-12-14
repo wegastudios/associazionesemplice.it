@@ -58,7 +58,7 @@ final readonly class BookingHolds
             ->orderBy('b.created_at')
             ->get(['b.id', 'b.person_id', 'b.booked_by', 'b.session_id', 's.session_date', 's.activity_id', 'a.name', 'a.hold_hours']);
         $ids = array_values(array_filter($rows->pluck('id')->all(), 'is_string'));
-        $paid = $this->sessions->paid($ids);
+        $paid = $this->sessions->settled($ids);
         $n = 0;
         foreach ($rows as $r) {
             $id = is_string($r->id ?? null) ? $r->id : '';

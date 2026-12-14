@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
@@ -222,14 +223,81 @@ final readonly class MembershipService implements Members
                 $method,
                 $person->id,
             ));
-            $id = $this->insert($person->id, $year, 'payment', $income['transactions'][0]);
-            if ($free !== null) {
-                $freeId = $this->insert($person->id, $free, 'manual', null);
-                $this->audit->record('membership.manual', 'app.memberships', $freeId, ['social_year' => $free->label(), 'reason' => 'In omaggio: iscrizione negli ultimi giorni dell\'anno fiscale']);
-            }
+            $id = $this->insertPaid($person->id, $year, $free, $income['transactions'][0]);
 
             return ['membership_id' => $id, 'receipt' => $income['receipt'], 'social_year' => $year->label()];
         });
+    }
+
+    /**
+     * La riga d'incasso della quota per la cassa della segreteria (PayableDues::line): gli stessi controlli di
+     * renewWithPayment() per l'anno della voce, che dev'essere quello da rinnovare oggi, senza registrare niente. «Non oltre
+     * il dovuto» conta anche lo sconto: incassato più sconto non supera la quota del socio. La cassa non dice la data qui:
+     * il mese di competenza si decide rispetto a oggi.
+     *
+     * @return array{category_id: string, person_id: string, activity_id: null, competence_month: string|null, description: string}
+     *
+     * @throws PeopleError
+     */
+    public function paymentLine(string $personId, string $socialYear, int $cents, int $discountCents): array
+    {
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
+            throw new PeopleError(['Indica l\'importo della quota (o imposta la quota associativa).']);
+        }
+        $person = $this->member($personId);
+        if ($person->suspended_at !== null && app(Suspensions::class)->isSuspended($person->id)) {
+            throw new PeopleError(['Il socio è sospeso: riattivalo dalla sua scheda prima di incassare la quota.']);
+        }
+        $year = $this->paidYear($person->id, $socialYear);
+        $this->assertNoMembership($person->id, $year->label());
+        $fee = $this->feeFor($person);
+        if ($fee > 0 && $cents + $discountCents > $fee) {
+            throw new PeopleError(['L\'importo supera la quota associativa ('.Money::format($fee).').']);
+        }
+        $category = $this->ledger->categoryFor(CategoryKind::Membership) ?? throw new PeopleError(['Manca la voce «Quota associativa» in prima nota.']);
+
+        return ['category_id' => $category, 'person_id' => $person->id, 'activity_id' => null, 'competence_month' => self::competence($year, null), 'description' => 'Quota associativa '.$year->label()];
+    }
+
+    /**
+     * La tessera dell'anno pagata con un movimento già registrato dalla cassa (nella stessa transazione), come in
+     * renewWithPayment(): con l'eventuale anno successivo in omaggio. Nessun secondo movimento.
+     *
+     * @return string l'id della tessera
+     *
+     * @throws PeopleError
+     */
+    public function attachPayment(string $personId, string $socialYear, string $transactionId): string
+    {
+        $person = $this->member($personId);
+        $year = $this->paidYear($person->id, $socialYear);
+        $this->assertNoMembership($person->id, $year->label());
+        $plan = $this->renewalPlan($person->id);
+        $free = $plan['free'] === null || $this->holds($person->id, $plan['free']) ? null : SocialYear::fromLabel($plan['free'], $this->startMonth());
+
+        return $this->insertPaid($person->id, $year, $free, $transactionId);
+    }
+
+    /** L'anno della voce, se è proprio quello da rinnovare oggi (come sceglie renewWithPayment()). */
+    private function paidYear(string $personId, string $socialYear): SocialYear
+    {
+        if ($this->renewalPlan($personId)['year'] !== $socialYear) {
+            throw new PeopleError(['La quota '.$socialYear.' non è quella da rinnovare ora: ricarica le voci da incassare.']);
+        }
+
+        return SocialYear::fromLabel($socialYear, $this->startMonth());
+    }
+
+    /** La tessera pagata con il movimento e, se c'è, quella dell'anno dopo in omaggio (ultimi giorni dell'anno fiscale). */
+    private function insertPaid(string $personId, SocialYear $year, ?SocialYear $free, string $transactionId): string
+    {
+        $id = $this->insert($personId, $year, 'payment', $transactionId);
+        if ($free !== null) {
+            $freeId = $this->insert($personId, $free, 'manual', null);
+            $this->audit->record('membership.manual', 'app.memberships', $freeId, ['social_year' => $free->label(), 'reason' => 'In omaggio: iscrizione negli ultimi giorni dell\'anno fiscale']);
+        }
+
+        return $id;
     }
 
     /** Tessera senza incasso (socio onorario, quota pagata altrove…): resta traccia nel registro. */

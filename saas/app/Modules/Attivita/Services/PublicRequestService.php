@@ -324,7 +324,7 @@ final readonly class PublicRequestService implements PublicRequests
     private function release(bool $dry): int
     {
         $due = PublicRequest::query()->where('status', 'booked')->whereNotNull('deadline')->where('deadline', '<=', now())->orderBy('deadline')->get();
-        $paid = $this->sessions->paid(array_values(array_filter($due->pluck('booking_id')->all(), is_string(...))));
+        $paid = $this->sessions->settled(array_values(array_filter($due->pluck('booking_id')->all(), is_string(...))));
         $n = 0;
         foreach ($due as $r) {
             if ($r->booking_id === null || ($paid[$r->booking_id] ?? 0) > 0) {
