@@ -24,7 +24,8 @@ final readonly class DonationCampaigns
     public function all(): array
     {
         $out = [];
-        $stored = $this->settings->get(self::SETTING);
+        $raw = $this->settings->get(self::SETTING);
+        $stored = is_string($raw) ? json_decode($raw, true) : null; // le impostazioni tengono solo valori semplici
         foreach (is_array($stored) ? $stored : [] as $c) {
             if (! is_array($c) || ! is_int($c['id'] ?? null) || ! is_string($c['name'] ?? null)) {
                 continue;
@@ -68,7 +69,7 @@ final readonly class DonationCampaigns
         }
         $all[$id] = ['id' => $id, 'name' => $name, 'purpose' => mb_substr(trim($purpose), 0, 120), 'amounts' => self::parseAmounts($amounts),
             'note' => mb_substr(trim($note), 0, 400), 'active' => $active];
-        $this->settings->set(self::SETTING, array_values($all));
+        $this->settings->set(self::SETTING, json_encode(array_values($all), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 
         return $id;
     }
@@ -77,7 +78,7 @@ final readonly class DonationCampaigns
     {
         $all = $this->all();
         unset($all[$id]);
-        $this->settings->set(self::SETTING, array_values($all));
+        $this->settings->set(self::SETTING, json_encode(array_values($all), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     }
 
     /** @return list<int> centesimi: al massimo sei importi validi, separati da punto e virgola o spazio */
