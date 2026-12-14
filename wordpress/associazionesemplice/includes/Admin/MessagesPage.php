@@ -144,9 +144,21 @@ final class MessagesPage {
 			if ( self::can_clean() ) {
 				echo '<h2>' . esc_html( Texts::t( 'Cancella i destinatari delle comunicazioni finite' ) ) . '</h2><p class="description">' . esc_html( Texts::t( 'Cancella nomi, email e numeri di chi ha ricevuto le comunicazioni finite prima della data che scegli. Il testo e i totali restano. Prima di cancellare vedi l\'elenco e confermi.' ) ) . '</p>'
 					. '<form method="get"><input type="hidden" name="page" value="asem-messages"><input type="hidden" name="clean" value="1"><label>' . esc_html( Texts::t( 'Finite prima del' ) ) . ' <input type="date" name="before" max="' . esc_attr( \AssociazioneSemplice\Db::today() ) . '" required></label> <button class="button">' . esc_html( Texts::t( 'Mostra l\'elenco' ) ) . '</button></form>';
+				self::keep_form();
 			}
 		}
 		Ui::footer();
+	}
+
+	/** Durata dell'elenco dei destinatari (solo amministratori): dopo questi mesi dalla fine dell'invio il lavoro notturno lo cancella. */
+	private static function keep_form(): void {
+		echo '<h2>' . esc_html( Texts::t( 'Quanto si conserva l\'elenco dei destinatari' ) ) . '</h2>';
+		Ui::form_open( 'asem_save_broadcast_keep', Ui::url( 'asem-messages' ) );
+		echo '<p><input type="number" name="broadcast_keep_months" min="1" max="120" style="width:80px" value="' . (int) Broadcasts::keep_months() . '" aria-label="' . esc_attr( Texts::t( 'Mesi' ) ) . '"> '
+			. esc_html( Texts::t( 'mesi dopo la fine dell\'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano.' ) ) . '</p>'
+			. '<p class="description">' . esc_html( Texts::t( 'Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi.' ) ) . ' ' . esc_html( Texts::t( 'Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.' ) ) . '</p>'
+			. '<p><button class="button button-primary">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+		Ui::form_close();
 	}
 
 	/** Pulizia manuale: solo amministratori (la conferma comune sta nel plugin di base: con una versione che non l'ha ancora, la funzione non compare). */
@@ -243,7 +255,7 @@ final class MessagesPage {
 		echo '<div class="asem-card" style="white-space:pre-wrap">' . esc_html( $b['body'] ) . '</div>';
 		$rcpt = Broadcasts::recipients_of( $id );
 		if ( ! $rcpt && (int) $b['total'] > 0 && 'done' === $b['status'] ) {
-			echo '<p class="description">L\'elenco di chi l\'ha ricevuta si cancella dopo ' . (int) Broadcasts::KEEP_RECIPIENTS_MONTHS . ' mesi, o prima se lo cancella un amministratore: restano i totali qui sopra.</p>';
+			echo '<p class="description">' . esc_html( Texts::t( 'L\'elenco di chi l\'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra.', array( 'n' => (int) Broadcasts::keep_months() ) ) ) . '</p>';
 		}
 		if ( (int) $b['failed'] > 0 && $rcpt ) {
 			Ui::form_open( 'asem_broadcast_retry', Ui::url( 'asem-messages', array( 'view' => $id ) ), false, 'asem-inline' );
