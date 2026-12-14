@@ -76,6 +76,8 @@ enum Feature: string
     case CloudCopy = 'cloud_copy';
     // Email delle risorse (dal plugin, confronto del 14/12/2026): promemoria della prenotazione e «si è liberata» alla lista d'attesa. Spento di partenza.
     case ResourceMails = 'resource_mails';
+    // Promemoria della mensilità dei corsi non pagata (dal Reminders::dues del plugin, confronto del 14/12/2026). Nella base.
+    case CourseDues = 'course_dues';
 
     public function label(): string
     {
@@ -114,6 +116,7 @@ enum Feature: string
             self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
             self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
             self::ResourceMails => 'Email delle risorse: promemoria e lista d\'attesa',
+            self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
         };
     }
 

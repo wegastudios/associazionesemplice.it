@@ -246,6 +246,11 @@ return [
         'enabled' => filter_var(env('SAAS_MISSION_REPORT', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Promemoria della mensilità dei corsi non pagata (come il plugin): spento finché non si prova.
+    'course_dues' => [
+        'enabled' => filter_var(env('SAAS_COURSE_DUES', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'shifts' => [
         'enabled' => filter_var(env('SAAS_SHIFTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
