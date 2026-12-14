@@ -107,7 +107,7 @@ final readonly class SitesController
             'services' => $this->services->panel($model),
             'modules' => $this->modules->panel($model->org_id, $model->id),
             'transparency' => $this->transparency->panel(),
-            'whatsapp' => ['on' => ($this->editor->draft($model, $this->orgName())['site']['whatsapp'] ?? false) === true, 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
+            'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
     }
 
