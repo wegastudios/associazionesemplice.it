@@ -53,7 +53,7 @@ final class FiscalRulesPage {
 		$value = 'cents' === $rule['type'] ? Money::plain( $now ) : ( 'percent' === $rule['type'] ? \AssociazioneSemplice\FiscalRules::percent( $now ) : (string) $now );
 		Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ) );
 		echo Ui::hidden( 'key', $key ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . self::unit( $rule['type'] ) . '</label> '
+		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . esc_html( self::unit( $rule['type'] ) ) . '</label> '
 			. '<label>' . esc_html( Texts::t( 'valido dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( Db::today() ) . '" required></label> '
 			. '<button class="button button-primary">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 		Ui::form_close();
@@ -69,6 +69,6 @@ final class FiscalRulesPage {
 	/** L'unità accanto al campo del nuovo valore. */
 	private static function unit( string $type ): string {
 		$units = array( 'cents' => '€', 'percent' => '%', 'months' => Texts::t( 'mesi' ), 'day' => Texts::t( 'del mese' ) );
-		return esc_html( $units[ $type ] ?? '' );
+		return $units[ $type ] ?? '';
 	}
 }

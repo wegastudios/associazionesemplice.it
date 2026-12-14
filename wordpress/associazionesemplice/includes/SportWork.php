@@ -121,6 +121,7 @@ final class SportWork {
 				'created_at'  => Db::now(),
 			)
 		);
+		self::$has_rows = true;
 		$id = (int) Db::db()->insert_id;
 		Audit::log( 'sport.contract_added', 'person', $person_id, array( 'kind' => $kind, 'role' => $role ) );
 		return $id;
@@ -223,6 +224,7 @@ final class SportWork {
 		} else {
 			Db::db()->insert( $t, $row + array( 'person_id' => $person_id, 'year' => $year ) );
 		}
+		self::$has_rows = true;
 		Audit::log( 'sport.other_income_declared', 'person', $person_id, array( 'year' => $year, 'cents' => $cents ) );
 	}
 
@@ -282,7 +284,16 @@ final class SportWork {
 	}
 
 	/** Persona eliminata o resa anonima: rapporti, compensi e dichiarazioni si cancellano. @param int|string $person_id */
+	/** C'è almeno un rapporto o una dichiarazione? Si chiede una volta per richiesta: senza dati l'eliminazione di una persona non costa query. @var bool|null */
+	private static $has_rows = null;
+
 	public static function person_deleted( $person_id ): void {
+		if ( null === self::$has_rows ) {
+			self::$has_rows = (bool) Db::db()->get_var( 'SELECT 1 FROM ' . Db::t( 'sport_contracts' ) . ' LIMIT 1' ) || (bool) Db::db()->get_var( 'SELECT 1 FROM ' . Db::t( 'sport_other_income' ) . ' LIMIT 1' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery -- nomi di tabella interni
+		}
+		if ( ! self::$has_rows ) {
+			return;
+		}
 		foreach ( array( 'sport_payments', 'sport_contracts', 'sport_other_income' ) as $t ) {
 			Db::db()->delete( Db::t( $t ), array( 'person_id' => (int) $person_id ) );
 		}
