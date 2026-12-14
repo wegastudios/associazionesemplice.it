@@ -45,7 +45,7 @@ Finché manca qualche dato dell'ente, in cima a ogni pagina c'è una banda fissa
 
 ## Dove trovi le cose
 
-Il menu è diviso in quattro gruppi: **Persone** (Soci, Domande di adesione), **Corsi, eventi e risorse** (Corsi ed eventi, Calendario, Risorse), **Cassa e conti** (Prima nota, Conti, Rendiconto, Pagamenti online) e **Gestione** (Abbonamento e pacchetti, Operatori e ruoli, Aspetto fiscale, Verifica delle ricevute, Copie di sicurezza, Configurazione guidata). Sul telefono trovi tutti i gruppi in **Altro**. Il pulsante **Nuovo** crea una scheda socio, un incasso, una spesa, un corso o evento o una risorsa. Alcune voci compaiono solo se il tuo piano le include o se il tuo ruolo lo permette.
+I gruppi principali del menu sono **Persone** (Soci, Domande di adesione), **Corsi, eventi e risorse** (Corsi ed eventi, Calendario, Risorse), **Cassa e conti** (Prima nota, Conti, Rendiconto, Pagamenti online) e **Gestione** (Abbonamento e pacchetti, Operatori e ruoli, Aspetto fiscale, Verifica delle ricevute, Copie di sicurezza, Configurazione guidata). Sul telefono trovi tutti i gruppi in **Altro**. Il pulsante **Nuovo** crea una scheda socio, un incasso, una spesa, un corso o evento o una risorsa. Alcune voci compaiono solo se il tuo piano le include, se il tuo ruolo lo permette o se la funzione è accesa: per esempio in **Cassa e conti** la moneta interna (col nome che le hai dato) e **Rimborsi ai volontari**, oppure altri gruppi come le fatture o le comunicazioni.
 MD,
     ],
     [
@@ -147,10 +147,12 @@ Se il socio sbaglia o chiede troppi link, vede «Troppi tentativi: riprova tra q
 Il menu in basso (o in alto sul computer) ha queste voci:
 
 - **Tessera**: il nome e un codice da mostrare all'ingresso; chi lo legge vede se la tessera è valida. Se la scheda non ha la tessera, il gestionale dice «Questa scheda non ha la tessera: qui trovi eventi, quote e ricevute.»; se è uscita dall'associazione, «Risulti uscito dall'associazione.».
-- **Eventi**: gli eventi dei prossimi due mesi, con **Prenota**. Se l'evento è pieno compare **Lista d'attesa**: quando si libera un posto entra il primo in lista e, se ha un'email, viene avvisato (per un minore, il genitore o tutore). La prenotazione vale anche senza email: il socio la trova in **Eventi**. Il socio annulla da solo fino al giorno prima, se la prenotazione non è già pagata e non fa parte di un pacchetto o di un listino; altrimenti scrive alla segreteria.
+- **Eventi**: gli eventi dei prossimi due mesi, con **Prenota**. Se l'evento è pieno compare **Lista d'attesa**: quando si libera un posto entra il primo in lista e, se ha un'email, viene avvisato (per un minore, il genitore o tutore). La prenotazione vale anche senza email: il socio la trova in **Eventi**. Annullare e cambiare data: una prenotazione **gratuita** si annulla fino all'inizio; una **a pagamento**, anche già pagata, solo se l'evento lo permette ed entro il termine scelto dall'associazione (24 ore, **48 ore** di partenza, oppure una settimana prima). Pacchetti e listini si annullano sempre tramite la segreteria. Un contributo già pagato non viene rimborsato in automatico. Con **Iscriviti ai corsi** il socio chiede anche l'iscrizione ai corsi: vedi [I corsi dall'area soci](guida:gestionale-corsi-dall-area-soci).
 - **Prenota** (solo se l'associazione ha il pacchetto **Risorse**, con la prenotazione dall'area soci attiva, e almeno una risorsa a ore o a giornata): il socio sceglie il giorno e tocca una fascia libera. Le risorse stagionali non compaiono: le assegna la segreteria. Vedi [Creare le risorse e gestire le prenotazioni di spazi](guida:gestionale-risorse-e-prenotazioni).
 - **Quote**: corsi ed eventi con **«Dovuto finora … · versato …»** e **«in regola»** oppure **«da versare …»**, il pulsante **«Paga online»** (se l'associazione ha attivato i pagamenti online: vedi [Pagamenti online dei soci](guida:gestionale-pagamenti-online-dei-soci)) e le ricevute da scaricare in PDF. Le ricevute annullate non compaiono.
 - **Profilo**: i suoi dati (nome, email e codice fiscale non si cambiano da qui: «Per correggere nome, email o codice fiscale scrivi alla segreteria.»), telefono e indirizzo che può correggere da solo, le tessere degli anni e il pulsante **«Esci da tutti i dispositivi»**.
+
+Compaiono anche **Rimborsi**, per il socio abilitato ai rimborsi ai volontari (se la funzione è accesa), e **Vita**, se la vita associativa è attiva.
 
 ## I minori
 
@@ -381,7 +383,7 @@ Se il socio ha già la tessera di quell'anno, il gestionale non registra la quot
 
 Se il socio paga online una voce già pagata (una quota, un mese di corso o una prenotazione a un evento), oppure un mese di corso con l'iscrizione terminata, il gestionale registra comunque l'incasso in prima nota e segna il pagamento «da controllare», con il motivo. Al ritorno dal pagamento il socio legge «Pagamento ricevuto: la segreteria lo sta controllando.».
 
-La ricevuta nasce, e la conferma al socio parte, solo quando premi **Segna come controllato**. Se il pagamento viene rimborsato, la conferma non parte mai. I soldi sono arrivati sul conto Stripe o PayPal dell'associazione. Cosa fare:
+La ricevuta nasce, e la conferma al socio parte, solo quando premi **Segna come controllato**. Se il pagamento viene rimborsato, la conferma non parte mai. I soldi sono arrivati sul conto del gestore (Stripe, PayPal, Satispay o SumUp) dell'associazione. Per Satispay e SumUp il rimborso si fa dal loro pannello. Cosa fare:
 
 1. Apri **Pagamenti online**, sezione **«Pagamenti dei soci»**, e leggi il motivo, scritto in rosso sotto il nome nella colonna Voci.
 2. Se è una voce già pagata, premi **rimborsa** e scrivi quanto restituire: tutto o una parte (minimo 0,50 €), anche in più volte.
@@ -846,15 +848,15 @@ MD,
     ],
     [
         'topic' => 'gestionale', 'section' => 'Pagamenti', 'slug' => 'gestionale-pagamenti-online-dei-soci',
-        'title' => 'Pagamenti online dei soci con Stripe o PayPal',
+        'title' => 'Pagamenti online dei soci: carta, PayPal, Satispay e SumUp',
         'body' => <<<'MD'
 > Vale per il gestionale online. Disponibile in: {piano_media}, {piano_grande}
 
-I soci pagano dall'area soci con il conto Stripe o PayPal dell'associazione: i soldi arrivano direttamente all'associazione. Ogni pagamento va da solo in prima nota con la ricevuta.
+I soci pagano dall'area soci con il conto Stripe, PayPal, Satispay o SumUp dell'associazione: i soldi arrivano direttamente all'associazione. Ogni pagamento va da solo in prima nota con la ricevuta.
 
 1. Apri **Pagamenti online**.
 2. Scegli il conto della prima nota per gli incassi online: di solito un conto «Stripe» o «PayPal» di tipo banca: quando i soldi arrivano sul conto corrente, registri un giroconto.
-3. Collega Stripe o PayPal, o tutti e due: i passi sono scritti nella pagina, sotto i titoli **Stripe (carte)** e **PayPal**.
+3. Collega Stripe o PayPal, o tutti e due: i passi sono scritti nella pagina, sotto i titoli **Stripe (carte)** e **PayPal**. Per **Satispay** usa **«Collega Satispay»**; per **SumUp** servono il **«Codice commerciante»** e la **«Chiave API»**. I rimborsi dal gestionale funzionano solo con **Stripe e PayPal**: per Satispay e SumUp il rimborso si fa dall'app o dal pannello del gestore, poi lo registri a mano in prima nota.
 4. Premi **Salva**: la pagina prova subito la connessione e ti dice se funziona.
 
 ## Collegare Stripe

@@ -272,6 +272,10 @@ return [
     'l398' => [
         'enabled' => filter_var(env('SAAS_L398', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Trasparenza dei contributi pubblici, L. 124/2017 (add-on Fiscale): da far controllare ai consulenti prima di accenderla.
+    'transparency' => [
+        'enabled' => filter_var(env('SAAS_TRANSPARENCY', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Partita doppia e competenza (add-on Contabilità avanzata): da far controllare ai consulenti prima di accenderla.
     'double_entry' => [
         'enabled' => filter_var(env('SAAS_DOUBLE_ENTRY', false), FILTER_VALIDATE_BOOLEAN),
