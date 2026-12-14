@@ -265,7 +265,7 @@ final class SiteGenerator
             .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
             .'<nav class="nav" aria-label="Menu principale">'.$menu.'</nav></div></header>'
             .'<main id="contenuto">'.$body.'</main>'
-            .$this->footer($identity).$actionHtml.'</body></html>'."\n";
+            .$this->footer($identity).$actionHtml.self::whatsapp($site, $identity).'</body></html>'."\n";
     }
 
     /** @param  array<mixed>  $section */
@@ -478,6 +478,22 @@ final class SiteGenerator
         }
 
         return $out;
+    }
+
+    /**
+     * Pulsante WhatsApp fisso verso la segreteria: un semplice collegamento (nessuno script, nulla parte finché non si tocca).
+     *
+     * @param  array<mixed>  $site
+     */
+    private static function whatsapp(array $site, SiteIdentity $identity): string
+    {
+        $number = ($site['whatsapp'] ?? false) === true ? WhatsappNumber::from($identity->phone) : null;
+        if ($number === null) {
+            return '';
+        }
+
+        return '<a class="wa-float" href="https://wa.me/'.$number.'?text='.rawurlencode('Ciao, vorrei informazioni su '.$identity->name)
+            .'" target="_blank" rel="noopener noreferrer" aria-label="Scrivi alla segreteria su WhatsApp">Scrivici su WhatsApp</a>';
     }
 
     private function footer(SiteIdentity $i): string

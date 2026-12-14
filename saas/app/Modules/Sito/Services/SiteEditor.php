@@ -260,6 +260,16 @@ final readonly class SiteEditor
         $this->save($site, $spec);
     }
 
+    /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */
+    public function setWhatsapp(Site $site, string $orgName, bool $on): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
+        $data['whatsapp'] = $on;
+        $spec['site'] = $data;
+        $this->save($site, $spec);
+    }
+
     /**
      * Sblocca una sezione (o la blocca): la prossima rigenerazione con l'AI potrà riscrivere solo le sbloccate.
      *

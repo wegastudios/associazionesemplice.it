@@ -8,6 +8,7 @@ use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Generator\PrivacyText;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Generator\SiteIdentity;
+use App\Modules\Sito\Generator\WhatsappNumber;
 use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\SpecValidator;
 
@@ -224,4 +225,18 @@ it('l\'informativa estesa indica titolare, basi giuridiche, responsabile art. 28
         ->toContain('non usa cookie')
         ->not->toContain('Statistiche anonime');
     expect((new SiteGenerator(null, null, null, true))->generate(sitoSpec(), $identity)['privacy/index.html'])->toContain('Statistiche anonime');
+});
+
+it('pulsante WhatsApp fisso: solo se acceso e con un telefono valido, ed è un semplice collegamento', function (): void {
+    $identity = new SiteIdentity('Circolo', phone: '333 123 4567');
+    $on = sitoSpec();
+    $on['site']['whatsapp'] = true;
+
+    expect(SpecValidator::validate($on))->toBe([])
+        ->and((new SiteGenerator)->generate($on, $identity)['index.html'])->toContain('href="https://wa.me/393331234567?text=')
+        ->and((new SiteGenerator)->generate(sitoSpec(), $identity)['index.html'])->not->toContain('wa.me')
+        ->and((new SiteGenerator)->generate($on, new SiteIdentity('Circolo'))['index.html'])->not->toContain('wa.me')
+        ->and(WhatsappNumber::from('+44 20 7946 0958'))->toBe('442079460958')
+        ->and(WhatsappNumber::from('0039 06 1234567'))->toBe('39061234567')
+        ->and(WhatsappNumber::from('12'))->toBeNull();
 });
