@@ -270,7 +270,10 @@ it('con l\'interruttore spento SumUp non si offre e non si configura, ma un paga
     supConnect($this);
     $switch = function (bool $on): void {
         config(['saas.sumup.enabled' => $on]);
+        // Il pacchetto finto di prova è un'istanza «per richiesta»: si rimette dopo aver dimenticato le altre.
+        $fake = app(Entitlements::class);
         app()->forgetScopedInstances();
+        app()->instance(Entitlements::class, $fake);
     };
 
     // La parte del gestionale si controlla prima delle richieste del socio, che cambiano sottodominio.
