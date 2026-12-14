@@ -137,6 +137,7 @@ Qui chiedi il 5 per mille ai soci, registri i contributi ricevuti e tieni d'occh
 1. Nel registro dei **contributi ricevuti** inserisci anno di imposta, importo, scelte e data di accredito.
 2. Il plugin calcola la scadenza del **rendiconto sull'utilizzo**, a 12 mesi dall'accredito (valore di legge e di partenza, modificabile dalle [Regole fiscali](guida:plugin-regole-fiscali)), e ti avvisa in Bacheca quando sta per scadere (60 giorni prima) o è scaduto.
 3. Quando lo prepari, registra il rendiconto con data e descrizione dell'uso.
+4. Dopo il rendiconto segni la data di **trasmissione**, la data di **pubblicazione** e l'**indirizzo della pagina pubblicata**.
 MD,
     ],
     [
