@@ -348,6 +348,10 @@ return [
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Informativa privacy generata dai dati dell'ente (dal plugin, PrivacyNotice): sola consultazione, modello da verificare. Spenta di partenza.
+    'privacy_notice' => [
+        'enabled' => filter_var(env('SAAS_PRIVACY_NOTICE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
     'cloud_copy' => [
         'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),

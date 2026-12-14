@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Soci\Http\Controllers\ApplicationsController;
 use App\Modules\Soci\Http\Controllers\MemberBookController;
 use App\Modules\Soci\Http\Controllers\PeopleController;
+use App\Modules\Soci\Http\Controllers\PrivacyNoticeController;
 use App\Modules\Soci\Http\Controllers\PeopleTransferController;
 use App\Modules\Soci\Http\Controllers\PublicApplicationController;
 use App\Modules\Soci\Http\Controllers\RuntsController;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:people.view')->group(function (): void {
         Route::get('/soci', [PeopleController::class, 'index'])->name('people');
+        Route::get('/soci/informativa', PrivacyNoticeController::class)->name('people.privacy-notice');
         Route::get('/soci/cerca', [PeopleController::class, 'lookup'])->name('people.lookup');
         Route::get('/soci/livelli', [SociExtrasController::class, 'levels'])->name('levels');
         Route::get('/soci/libro', [MemberBookController::class, 'index'])->name('member-book');
