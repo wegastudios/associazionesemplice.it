@@ -11,6 +11,7 @@ namespace App\Modules\Risorse\Contracts;
  *
  * @phpstan-type MemberResource array{id: string, name: string, typology: string, typology_label: string, description: string|null, fee: int, nonmember_fee: int|null, max_slots: int, guests_max: int, credit_cost: int}
  * @phpstan-type MemberSlot array{start: string, end: string, free: bool, past: bool, price: int}
+ * @phpstan-type MemberSeasonal array{id: string, name: string, description: string|null, fee: int, free: bool, holds: bool, position: int|null}
  * @phpstan-type MemberReservation array{id: string, resource: string, starts_at: string, ends_at: string|null, fee: int, paid: int, credits_paid: int, cancellable: bool}
  */
 interface MemberResources
@@ -42,4 +43,17 @@ interface MemberResources
      * prenotazione si annulla. Restituisce le unità spese. Errori come ResourceError.
      */
     public function payNewWithCredits(string $reservationId, string $personId): int;
+
+    /**
+     * Le risorse assegnate a stagione (posto barca, armadietto) del pacchetto in versione Web, per il socio: se ora è libera,
+     * se la ha già, la sua posizione in lista d'attesa (dal plugin, ResourcesFront::do_wait).
+     *
+     * @return list<MemberSeasonal>
+     */
+    public function seasonal(string $personId): array;
+
+    /** Il socio chiede la risorsa stagionale: entra in lista d'attesa (la segreteria assegna). Restituisce il messaggio da mostrare. */
+    public function waitlistJoin(string $resourceId, string $personId): string;
+
+    public function waitlistLeave(string $resourceId, string $personId): void;
 }

@@ -128,6 +128,73 @@ final readonly class MemberResourcesService implements MemberResources
         }
     }
 
+    public function seasonal(string $personId): array
+    {
+        if (! $this->seasonalWeb()) {
+            return [];
+        }
+        $now = ReservationService::now();
+        $out = [];
+        foreach (Resource::query()->whereNull('archived_at')->where('typology', Typology::Seasonal->value)->orderBy('name')->get() as $r) {
+            $current = Reservation::query()->where('resource_id', $r->id)->where('status', 'booked')->where('starts_at', '<=', $now)
+                ->where(static fn ($w) => $w->whereNull('ends_at')->orWhere('ends_at', '>', $now))->get(['person_id']);
+            $position = null;
+            foreach ($this->reservations->waitlist($r->id) as $i => $w) {
+                if ($w['person_id'] === $personId) {
+                    $position = $i + 1;
+                }
+            }
+            $out[] = [
+                'id' => $r->id, 'name' => $r->name, 'description' => $r->description, 'fee' => $this->vat->gross($r, $r->fee_cents),
+                'free' => $current->isEmpty(), 'holds' => $current->contains('person_id', $personId), 'position' => $position,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function waitlistJoin(string $resourceId, string $personId): string
+    {
+        $this->seasonalResource($resourceId);
+        $mine = null;
+        foreach ($this->seasonal($personId) as $s) {
+            if ($s['id'] === $resourceId) {
+                $mine = $s;
+            }
+        }
+        if ($mine !== null && $mine['holds']) {
+            throw new ResourceError('Hai già questa risorsa.');
+        }
+        if ($mine !== null && $mine['position'] !== null) {
+            throw new ResourceError('Sei già in lista d\'attesa.');
+        }
+        $this->reservations->waitlistJoin($resourceId, $personId, null);
+
+        return $mine !== null && $mine['free'] ? 'Richiesta inviata: la segreteria la valuta e ti avvisa.' : 'Sei in lista d\'attesa: la segreteria ti avvisa quando si libera.';
+    }
+
+    public function waitlistLeave(string $resourceId, string $personId): void
+    {
+        $this->seasonalResource($resourceId);
+        $this->reservations->waitlistLeave($resourceId, $personId);
+    }
+
+    /** Le risorse stagionali si vedono in area soci solo se il pacchetto le ha in versione Web. */
+    private function seasonalWeb(): bool
+    {
+        return $this->entitlements->for($this->context->require()->id)->limit(Package::Resources, Typology::Seasonal->value.'.web') === true;
+    }
+
+    private function seasonalResource(string $id): Resource
+    {
+        $r = Str::isUuid($id) ? Resource::query()->find($id) : null;
+        if (! $this->seasonalWeb() || $r === null || $r->archived_at !== null || $r->typology !== Typology::Seasonal) {
+            throw new ResourceError('Risorsa non disponibile.');
+        }
+
+        return $r;
+    }
+
     /**
      * Il limite di chi prenota da solo (la segreteria non lo ha): un tetto di prenotazioni ancora da usare per persona,
      * in `config/saas.php` (`resources`). L'anticipo massimo è solo quello della risorsa (a zero: nessun limite).
