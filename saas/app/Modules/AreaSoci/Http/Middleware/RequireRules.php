@@ -18,6 +18,7 @@ final readonly class RequireRules
 
     public function __construct(private CurrentMember $current, private Regulation $regulation) {}
 
+    /** @param  Closure(Request): Response  $next */
     public function handle(Request $request, Closure $next): Response
     {
         if (($this->regulation->pending($this->current->active())['blocks'] ?? false) === true) {
