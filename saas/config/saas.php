@@ -355,6 +355,10 @@ return [
         'google' => ['client_id' => env('SAAS_CLOUD_GOOGLE_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_GOOGLE_CLIENT_SECRET')],
         'microsoft' => ['client_id' => env('SAAS_CLOUD_MICROSOFT_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_MICROSOFT_CLIENT_SECRET')],
     ],
+    // Email delle risorse: promemoria della prenotazione e «si è liberata» alla lista d'attesa (dal plugin). Spento di partenza.
+    'resource_mails' => [
+        'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),
