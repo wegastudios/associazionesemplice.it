@@ -250,7 +250,7 @@ final class Catalog {
 
 	/**
 	 * Condizioni di vendita del catalogo (`terms`, contratto §2.2), con i valori di partenza dove mancano: IVA standard (prezzi IVA esclusa),
-	 * commissioni 0% (Stripe/PayPal propri) e 3% (incassiamo noi), prova senza esportazioni né commercialista.
+	 * commissioni 0% (Stripe/PayPal propri; nessuna commissione nostra, decisione dell'11/12/2026), prova senza esportazioni né commercialista.
 	 * Le commissioni NON si scrivono nelle pagine di vendita finché la titolare non lo decide: qui si leggono soltanto.
 	 * @return array{vat_mode:string,vat_note:string,own_gateway_percent:int,collected_by_us_percent:int,trial_exports:bool,trial_accountant_access:bool}
 	 */
@@ -273,7 +273,7 @@ final class Catalog {
 		};
 		return array(
 			'vat_mode' => $exempt ? 'exempt' : 'standard', 'vat_note' => $exempt ? $note : '',
-			'own_gateway_percent' => $pct( $pay['own_gateway_percent'] ?? null, 0 ), 'collected_by_us_percent' => $pct( $pay['collected_by_us_percent'] ?? null, 3 ),
+			'own_gateway_percent' => $pct( $pay['own_gateway_percent'] ?? null, 0 ), 'collected_by_us_percent' => $pct( $pay['collected_by_us_percent'] ?? null, 0 ),
 			'trial_exports' => true === ( $try['exports'] ?? false ), 'trial_accountant_access' => true === ( $try['accountant_access'] ?? false ),
 			// Fine prova senza piano: sconto proposto nell'email di offerta (0 = niente offerta).
 			'trial_end_discount_percent' => is_int( $try['end_discount_percent'] ?? null ) && $try['end_discount_percent'] >= 0 && $try['end_discount_percent'] <= 100 ? $try['end_discount_percent'] : 0,

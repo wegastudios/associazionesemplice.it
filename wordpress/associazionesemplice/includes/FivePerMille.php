@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * 5 per mille: il messaggio per chiedere la firma ai soci (con il codice fiscale dell'associazione) e il registro dei contributi ricevuti,
- * con la scadenza del rendiconto sull'utilizzo (entro 12 mesi dall'accredito).
+ * con la scadenza del rendiconto sull'utilizzo (entro 12 mesi dall'accredito, o i mesi delle regole fiscali dell'ente).
  */
 final class FivePerMille {
 
@@ -84,6 +84,41 @@ final class FivePerMille {
 		Audit::log( 'fivepm.reported', 'fivepm', $id, array() );
 	}
 
+	/**
+	 * Segna la trasmissione del rendiconto al Ministero e la pubblicazione sul sito (con l'indirizzo della pagina). Data vuota = non ancora.
+	 * Servono il rendiconto registrato e, per la pubblicazione, l'indirizzo.
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public static function mark( int $id, string $sent_on, string $published_on, string $url ): void {
+		$row = self::get( $id );
+		if ( ! $row ) {
+			throw new \InvalidArgumentException( Texts::t( '5 per mille non trovato.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		if ( empty( $row['reported_on'] ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Prima registra il rendiconto.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		$sent = '' === trim( $sent_on ) ? null : self::date( $sent_on );
+		$pub  = '' === trim( $published_on ) ? null : self::date( $published_on );
+		if ( ( '' !== trim( $sent_on ) && ! $sent ) || ( '' !== trim( $published_on ) && ! $pub ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Data non valida.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		foreach ( array( $sent, $pub ) as $d ) {
+			if ( $d && ( $d < (string) $row['reported_on'] || $d > Db::today() ) ) {
+				throw new \InvalidArgumentException( Texts::t( 'Le date vanno tra il rendiconto e oggi.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+			}
+		}
+		$url = trim( $url );
+		if ( '' !== $url && ( ! wp_http_validate_url( $url ) || ! preg_match( '#^https?://#i', $url ) ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Indirizzo della pagina non valido: scrivilo intero, con https://.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		if ( $pub && '' === $url ) {
+			throw new \InvalidArgumentException( Texts::t( 'Indica l\'indirizzo della pagina dove è pubblicato il rendiconto.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		self::db()->update( Db::t( 'fivepm' ), array( 'sent_on' => $sent, 'published_on' => $pub, 'published_url' => '' === $url ? null : esc_url_raw( mb_substr( $url, 0, 255 ) ) ), array( 'id' => $id ) );
+		Audit::log( 'fivepm.marked', 'fivepm', $id, array_filter( array( 'sent_on' => $sent, 'published_on' => $pub ) ) );
+	}
+
 	public static function delete( int $id ): void {
 		if ( ! self::get( $id ) ) {
 			throw new \InvalidArgumentException( '5 per mille non trovato.' );
@@ -102,9 +137,10 @@ final class FivePerMille {
 		return self::db()->get_results( 'SELECT * FROM ' . Db::t( 'fivepm' ) . ' ORDER BY year DESC', ARRAY_A ) ?: array();
 	}
 
-	/** Entro quando va fatto il rendiconto: 12 mesi dall'accredito. */
+	/** Entro quando va fatto il rendiconto: i mesi delle regole fiscali (12 di legge) dall'accredito, con la regola che vale nel giorno dell'accredito. */
 	public static function due_date( array $row ): string {
-		return ( new \DateTimeImmutable( (string) $row['received_on'] ) )->modify( '+12 months' )->format( 'Y-m-d' );
+		$received = (string) $row['received_on'];
+		return ( new \DateTimeImmutable( $received ) )->modify( '+' . FiscalRules::int( FiscalRules::FPM_MONTHS, $received ) . ' months' )->format( 'Y-m-d' );
 	}
 
 	public static function status( array $row, ?string $today = null ): string {

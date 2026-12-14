@@ -157,8 +157,8 @@ final class Certificates {
 		return $id;
 	}
 
-	/** @throws \InvalidArgumentException */
-	public static function delete( int $id ): void {
+	/** @param bool $log falso nella pulizia in blocco, che scrive una riga sola con il numero @throws \InvalidArgumentException */
+	public static function delete( int $id, bool $log = true ): void {
 		$c = self::get( $id );
 		if ( ! $c ) {
 			throw new \InvalidArgumentException( 'Certificato non trovato.' );
@@ -166,7 +166,9 @@ final class Certificates {
 		self::db()->delete( Db::t( 'medical_certs' ), array( 'id' => $id ) ); // dato sanitario: si cancella davvero, non resta nulla nel database
 		Attachments::delete_stored( (string) $c['file_stored'] ); // il file non resta sul disco (né nelle copie di sicurezza)
 		self::flush_counts();
-		Audit::log( 'medical.deleted', 'medical_cert', $id );
+		if ( $log ) {
+			Audit::log( 'medical.deleted', 'medical_cert', $id );
+		}
 	}
 
 	public static function get( int $id ): ?array {

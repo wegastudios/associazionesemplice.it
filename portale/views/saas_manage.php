@@ -55,7 +55,7 @@ $stateName = array( 'pending' => 'In verifica', 'active' => 'Attivo', 'error' =>
 		<form method="post" action="<?php echo $base; ?>/piano" class="domain-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
 			<input type="hidden" name="csrf" value="<?php echo e( $csrf ); ?>">
 			<div style="flex:1;min-width:220px"><label for="to-plan" style="margin-top:0">Piano</label>
-			<select id="to-plan" name="to_plan"><?php foreach ( $plans as $code => $p ) : ?><option value="<?php echo e( $code ); ?>"><?php echo e( $p['name'] ); ?></option><?php endforeach; ?></select></div>
+			<select class="field" id="to-plan" name="to_plan"><?php foreach ( $plans as $code => $p ) : ?><option value="<?php echo e( $code ); ?>"><?php echo e( $p['name'] ); ?></option><?php endforeach; ?></select></div>
 			<button class="btn alt" type="submit">Controlla</button>
 		</form>
 		<?php if ( $check ) : ?>

@@ -131,12 +131,51 @@ if [ "$(basename "$BASE")" = "saas-demo" ] && [ -f "$RELEASE/deploy/demo-reset.s
     install -m 755 "$RELEASE/deploy/demo-reset.sh" "$BASE/reset.sh"
 fi
 
+# Crontab (11/12/2026): il 10/12 «( crontab -l; echo RIGA ) | crontab -» ha cancellato tutte le altre righe dell'account
+# (portale compreso), perché sul server la lettura nella stessa pipeline può risultare vuota. Ora: si legge PRIMA in un
+# file, si rifiuta di scrivere se la lettura fallisce o è vuota quando non dovrebbe, si fa una copia (600), si scrive da
+# file e si rilegge per controllare; se non torna, si rimette la copia. Si aggiunge solo la propria riga, mai altro.
+cron_ensure() { # marcatore riga
+    local marker="$1" line="$2" dir="$BASE/shared/crontab" ts cur new check releases
+    command -v crontab >/dev/null || { echo "Attenzione: crontab non disponibile, configura a mano: $line" >&2; return 0; }
+    ts="$(date +%Y%m%d%H%M%S)"; ( umask 077; mkdir -p "$dir" )
+    cur="$dir/prima-$ts.txt"; new="$dir/nuovo-$ts.txt"; check="$dir/verifica-$ts.txt"
+    if ! ( umask 077; crontab -l > "$cur" 2> "$cur.err" ); then
+        if grep -qi "no crontab" "$cur.err"; then : > "$cur"; else
+            echo "Attenzione: lettura del crontab non riuscita, non lo tocco (aggiungi a mano: $line)" >&2; rm -f "$cur.err"; return 0
+        fi
+    fi
+    rm -f "$cur.err"; chmod 600 "$cur"
+    if grep -Fq -- "$marker" "$cur"; then rm -f "$cur"; return 0; fi
+    releases="$(ls -1d "$BASE"/releases/*/ 2>/dev/null | wc -l)"
+    if [ ! -s "$cur" ] && [ "$releases" -gt 1 ]; then
+        echo "Attenzione: crontab letto vuoto su un'installazione già avviata: non lo tocco (aggiungi a mano: $line)" >&2
+        return 0
+    fi
+    ( umask 077; cat "$cur"; printf '%s\n' "$line" ) > "$new"
+    crontab "$new" || { echo "Attenzione: scrittura del crontab non riuscita (aggiungi a mano: $line)" >&2; rm -f "$new"; return 0; }
+    ( umask 077; crontab -l > "$check" 2>/dev/null ) || true
+    if cmp -s "$new" "$check"; then
+        echo "Crontab: aggiunta una riga ($(grep -c . "$new") in tutto; copia di prima in $cur)."
+    else
+        echo "Attenzione: il crontab riletto non è quello scritto: rimetto la copia di prima." >&2
+        crontab "$cur" || echo "Attenzione: copia di prima NON rimessa: è in $cur" >&2
+    fi
+    rm -f "$new" "$check"
+    # Si tengono le ultime 20 copie.
+    ls -1t "$dir"/prima-*.txt 2>/dev/null | tail -n +21 | while read -r old; do rm -f -- "$old"; done
+    return 0
+}
+
 # Cron: un'unica riga, lo scheduler di Laravel fa il resto (code, backup, registro, portale).
-LINE="* * * * * cd $BASE/current && $PHP artisan schedule:run >> $BASE/shared/storage/logs/cron.log 2>&1"
-if command -v crontab >/dev/null; then
-    ( crontab -l 2>/dev/null | grep -Fq "$BASE/current && $PHP artisan schedule:run" ) || ( crontab -l 2>/dev/null; echo "$LINE" ) | crontab -
-else
-    echo "Attenzione: crontab non disponibile, configura lo scheduler a mano (vedi docs/RILASCIO.md)." >&2
+cron_ensure "$BASE/current && $PHP artisan schedule:run" \
+    "* * * * * cd $BASE/current && $PHP artisan schedule:run >> $BASE/shared/storage/logs/cron.log 2>&1"
+
+# Solo la produzione: ogni notte la pulizia dei log del server oltre 90 giorni (deploy/log-cleanup.sh). Lavora solo dopo
+# l'azione pulizia-log-esegui, che crea shared/.pulizia-log-accesa; l'esito dell'ultima notte in shared/pulizia-log-ultima.txt.
+if [ "$(basename "$BASE")" = "saas" ]; then
+    cron_ensure "$BASE/current/deploy/log-cleanup.sh" \
+        "17 4 * * * BASE=$BASE bash $BASE/current/deploy/log-cleanup.sh apply > $BASE/shared/pulizia-log-ultima.txt 2>&1"
 fi
 
 # Si tengono le ultime versioni, mai quella in uso.

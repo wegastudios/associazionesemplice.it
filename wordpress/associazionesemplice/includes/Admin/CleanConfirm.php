@@ -8,7 +8,7 @@ use AssociazioneSemplice\Texts;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Conferma comune degli strumenti di pulizia manuale (documenti, destinatari delle comunicazioni): solo amministratori, invito a scaricare una copia
+ * Conferma comune degli strumenti di pulizia manuale (documenti, destinatari delle comunicazioni, certificati medici, ex soci): solo amministratori, invito a scaricare una copia
  * di sicurezza, avviso sulle copie già scaricate e parola da scrivere. L'elenco di ciò che si cancella lo mostra la pagina, prima di questi campi.
  */
 final class CleanConfirm {
@@ -27,7 +27,7 @@ final class CleanConfirm {
 		} else {
 			echo esc_html( Texts::t( 'Prima scarica una copia di sicurezza:' ) ) . ' <a href="' . esc_url( Ui::url( 'asem-backup' ) ) . '" target="_blank">' . esc_html( Texts::t( 'apri la pagina della copia' ) ) . '</a>.';
 		}
-		echo '</p><p>' . esc_html( Texts::t( 'Le copie di sicurezza già fatte o scaricate contengono ancora questi dati: se non devono più esistere, elimina anche quelle.' ) ) . '</p></div>';
+		echo '</p><p>' . esc_html( Texts::t( 'Le copie di sicurezza già fatte o scaricate contengono ancora questi dati: se non devono più esistere, elimina anche quelle.' ) ) . '</p><p>' . esc_html( Texts::t( 'Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.' ) ) . '</p></div>';
 		echo '<p><label>' . esc_html( Texts::t( 'Per confermare scrivi {word}', array( 'word' => self::WORD ) ) ) . '<br><input type="text" name="typed" class="regular-text" autocomplete="off" required pattern="\s*' . esc_attr( self::WORD ) . '\s*" title="' . esc_attr( self::WORD ) . '"></label></p>';
 		echo '<p><button class="button button-primary" style="background:#b32d2e;border-color:#b32d2e">' . esc_html( $button ) . '</button> <a class="button" href="' . esc_url( $cancel_url ) . '">' . esc_html( Texts::t( 'Annulla' ) ) . '</a></p>';
 	}

@@ -15,7 +15,7 @@
     </form>
 
     @if ($people !== null)
-        <div class="card">
+        <div class="card tablewrap">
             <table>
                 <thead><tr><th>Nome</th><th>Email</th><th>Livello</th><th>Stato</th><th></th></tr></thead>
                 <tbody>

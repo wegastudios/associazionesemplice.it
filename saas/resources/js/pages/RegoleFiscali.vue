@@ -65,9 +65,13 @@ const field = 'field';
                             </div>
                             <button type="button" class="btn btn-secondary btn-sm" :disabled="form(r).items.length >= 50" @click="addItem(r)">Aggiungi una voce</button>
                         </fieldset>
+                        <!-- Le scelte hanno nomi lunghi: in un elenco vanno a capo e si leggono interi anche sul telefono. -->
+                        <fieldset v-else-if="r.type === 'choice'" class="w-full space-y-2 text-sm">
+                            <legend class="font-semibold">Nuovo valore</legend>
+                            <label v-for="(label, v) in r.choices" :key="v" class="flex items-start gap-2"><input v-model="form(r).value" type="radio" :name="`scelta-${r.key}`" :value="v" class="mt-0.5" /><span>{{ label }}</span></label>
+                        </fieldset>
                         <label v-else class="space-y-1 text-sm"><span class="font-semibold">Nuovo valore</span>
                             <select v-if="r.type === 'bool'" v-model="form(r).value" :class="field"><option value="1">Sì</option><option value="0">No</option></select>
-                            <select v-else-if="r.type === 'choice'" v-model="form(r).value" :class="field"><option v-for="(label, v) in r.choices" :key="v" :value="v">{{ label }}</option></select>
                             <span v-else class="flex items-center gap-1"><input v-model="form(r).value" type="text" inputmode="decimal" maxlength="20" required class="w-32" :class="field" /><span class="text-muted">{{ unit(r.type) }}</span></span>
                         </label>
                         <label class="space-y-1 text-sm"><span class="font-semibold">Valido dal</span><input v-model="form(r).valid_from" type="date" required :class="field" /></label>

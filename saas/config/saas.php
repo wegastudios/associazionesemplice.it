@@ -246,6 +246,11 @@ return [
         'enabled' => filter_var(env('SAAS_MISSION_REPORT', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // Promemoria della mensilità dei corsi non pagata (come il plugin): spento finché non si prova.
+    'course_dues' => [
+        'enabled' => filter_var(env('SAAS_COURSE_DUES', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'shifts' => [
         'enabled' => filter_var(env('SAAS_SHIFTS', false), FILTER_VALIDATE_BOOLEAN),
     ],
@@ -271,6 +276,10 @@ return [
     // Regime L.398 per le ASD (add-on Fiscale): da far controllare ai consulenti prima di accenderlo.
     'l398' => [
         'enabled' => filter_var(env('SAAS_L398', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Trasparenza dei contributi pubblici, L. 124/2017 (add-on Fiscale): da far controllare ai consulenti prima di accenderla.
+    'transparency' => [
+        'enabled' => filter_var(env('SAAS_TRANSPARENCY', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Partita doppia e competenza (add-on Contabilità avanzata): da far controllare ai consulenti prima di accenderla.
     'double_entry' => [
@@ -344,12 +353,38 @@ return [
     'einvoice_archive' => [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Informativa privacy generata dai dati dell'ente (dal plugin, PrivacyNotice): sola consultazione, modello da verificare. Spenta di partenza.
+    'privacy_notice' => [
+        'enabled' => filter_var(env('SAAS_PRIVACY_NOTICE', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
+    // Pagamenti con SumUp (14/12/2026): spento di partenza; acceso vale per le associazioni con il pacchetto area soci che mettono le loro chiavi.
+    'sumup' => [
+        'enabled' => filter_var(env('SAAS_SUMUP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'cloud_copy' => [
         'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
         // App registrate dal titolare presso Google e Microsoft. Senza, quel servizio non si può collegare.
         'google' => ['client_id' => env('SAAS_CLOUD_GOOGLE_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_GOOGLE_CLIENT_SECRET')],
         'microsoft' => ['client_id' => env('SAAS_CLOUD_MICROSOFT_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_MICROSOFT_CLIENT_SECRET')],
+    ],
+    // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, Holds). Spento di partenza.
+    'booking_holds' => [
+        'enabled' => filter_var(env('SAAS_BOOKING_HOLDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Email delle risorse: promemoria della prenotazione e «si è liberata» alla lista d'attesa (dal plugin). Spento di partenza.
+    'resource_mails' => [
+        'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests): conferma dell'email, coda della segreteria,
+    // posto liberato se il contributo non arriva. Spento di partenza.
+    'public_requests' => [
+        'enabled' => filter_var(env('SAAS_PUBLIC_REQUESTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati vedono i prenotati e registrano gli ingressi
+    // dall'area soci, senza un accesso da operatore. Spento di partenza.
+    'event_staff' => [
+        'enabled' => filter_var(env('SAAS_EVENT_STAFF', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
@@ -399,6 +434,7 @@ return [
             'resources_extra' => 20,
             'funds_extra' => 60,
             'refunds_extra' => 60,
+            'cash_counts_extra' => 60,
             'einvoices_extra' => 30, // bozze di fattura elettronica
             'storage_mb' => 300,
         ],
@@ -485,6 +521,14 @@ return [
         'nameservers' => array_values(array_filter(array_map('trim', explode(',', (string) env('SAAS_DOMAIN_NAMESERVERS', ''))))),
         // Ore dopo le quali una delega non ancora visibile è segnalata come errore.
         'delegation_hours' => 72,
+        // In alternativa alla delega, un record CNAME (solo per un sottodominio come www) verso questo nome. SPENTO finché
+        // Luca non dà il via scritto (decisione dell'11/12/2026): servono SAAS_DOMAIN_CNAME=true e il nome di destinazione.
+        'cname' => (bool) env('SAAS_DOMAIN_CNAME', false),
+        'cname_target' => (string) env('SAAS_DOMAIN_CNAME_TARGET', ''),
+        // Registrar consigliati ai clienti (nome, link, prezzi: Gestisci SaaS → Impostazioni). SPENTO finché Luca non dà il
+        // via scritto e non ci sono le iscrizioni ai programmi di affiliazione. Uno senza prezzo di rinnovo non si mostra mai.
+        'registrars_enabled' => (bool) env('SAAS_DOMAIN_REGISTRARS', false),
+        'registrars' => [],
     ],
 
     // API firmate (portale e staff): il limite scatta dopo il controllo della firma, con due secchi per indirizzo e per

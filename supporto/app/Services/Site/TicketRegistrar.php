@@ -48,7 +48,10 @@ class TicketRegistrar
             }
         }
 
-        Mail::to($ticket->customer_email)->send(new TicketReceived($ticket));
+        // I ticket aperti dal gestionale hanno come cliente l'ente: nessuna conferma per email, lo staff e avvisato qui sotto
+        if (empty($ticket->portal_context['saas'])) {
+            Mail::to($ticket->customer_email)->send(new TicketReceived($ticket));
+        }
 
         $staff = User::query()->whereNotNull('email')->pluck('email')->all();
         if ($staff !== []) {

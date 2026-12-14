@@ -36,6 +36,8 @@ final class RegenerateSite implements OrgScopedJob, ShouldQueue
         public readonly string $siteId,
         public readonly string $orgName,
         public readonly ?string $instruction,
+        /** @var array{page: string, section: string}|null */
+        public readonly ?array $only = null,
     ) {
         $this->onQueue(JobQueues::LONG);
     }
@@ -58,7 +60,7 @@ final class RegenerateSite implements OrgScopedJob, ShouldQueue
             return;
         }
         try {
-            $composer->regenerate($site, $this->orgName, $site->brief, $this->instruction);
+            $composer->regenerate($site, $this->orgName, $site->brief, $this->instruction, $this->only);
             $this->finish($site, 'idle', null);
         } catch (SiteError $e) {
             $this->finish($site, 'failed', $e->getMessage());

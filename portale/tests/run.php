@@ -2407,6 +2407,55 @@ $uin( 'u-ria', 'o-ria' ); $uout( 'o-ria', 'cancelled', '2026-01-01', '2026-01-01
 $udel = Portale\Usage::purgeEnded( $cdb, $unow );
 $ureft = array_column( $cdb->all( 'SELECT ref FROM saas_usage' ), 'ref' );
 check( 'consumi: cancellati solo dopo 12 mesi dalla fine del servizio (attivo, recente e riattivato restano)', 3 === $udel && in_array( 'u-att', $ureft, true ) && in_array( 'u-rec', $ureft, true ) && in_array( 'u-ria', $ureft, true ) && ! in_array( 'u-old', $ureft, true ) && ! in_array( 'u-lim', $ureft, true ) && ! in_array( 'u-nou', $ureft, true ) );
+
+// --- Registri: righe oltre 90 giorni ---------------------------------------------------------------------------------------
+$lnow = strtotime( '2027-02-01 UTC' );
+$ltxt = "Content-type: text/html\n[17-Oct-2026 12:16:53 Europe/Rome] PHP Fatal error: x\nStack trace:\n[20-Nov-2026 10:00:00 Europe/Rome] ok\n2026-10-30T10:00:00+01:00 lavoro vecchio\n2026-12-01T10:00:00+01:00 lavoro\n  seguito\n";
+list( $lkeep, $lcuts ) = Portale\LogPrune::filter( $ltxt, $lnow );
+check( 'registri: tolte le righe oltre 90 giorni (con quelle senza data), tenute le altre', 4 === $lcuts && "[20-Nov-2026 10:00:00 Europe/Rome] ok\n2026-12-01T10:00:00+01:00 lavoro\n  seguito\n" === $lkeep );
+list( $lk2, $lc2 ) = Portale\LogPrune::filter( "senza date\naltro\n", $lnow );
+check( 'registri: un file senza nessuna data non si tocca', 0 === $lc2 && "senza date\naltro\n" === $lk2 );
+$lf = sys_get_temp_dir() . '/portale-log-' . bin2hex( random_bytes( 4 ) ) . '.log';
+file_put_contents( $lf, $ltxt );
+$lprova = Portale\LogPrune::file( $lf, $lnow, false );
+$lintatto = $ltxt === file_get_contents( $lf );
+$lreale = Portale\LogPrune::file( $lf, $lnow, true );
+check( 'registri: in prova non scrive; con --apply riscrive il file', 4 === $lprova && $lintatto && 4 === $lreale && $lkeep === file_get_contents( $lf ) && 0 === Portale\LogPrune::file( $lf . '.manca', $lnow, true ) );
+@unlink( $lf );
+
+// --- crontab-ensure.sh: mai perdere le altre righe (prova con un crontab finto) ----------------------------------------------
+if ( 'Windows' !== PHP_OS_FAMILY && is_executable( '/bin/bash' ) ) {
+	$cd = sys_get_temp_dir() . '/portale-cron-' . bin2hex( random_bytes( 4 ) );
+	mkdir( $cd . '/bin', 0777, true );
+	mkdir( $cd . '/home/logs', 0777, true );
+	file_put_contents( $cd . '/bin/crontab', "#!/bin/bash\nF=\"\$FAKE_CRON\"\nif [ \"\$1\" = -l ]; then\n[ -n \"\$FAKE_CRON_FAIL\" ] && { echo 'crontab: errore di sistema' >&2; exit 1; }\n[ -f \"\$F\" ] || { echo 'no crontab for x' >&2; exit 1; }\ncat \"\$F\"; exit 0\nfi\nif [ \"\$1\" = - ]; then cat > \"\$F\"; else cp \"\$1\" \"\$F\"; fi\n" );
+	chmod( $cd . '/bin/crontab', 0755 );
+	$cron = function ( array $env, string $mark, string $line, string $old = '' ) use ( $cd ) {
+		$pre = '';
+		foreach ( $env + array( 'HOME' => $cd . '/home', 'FAKE_CRON' => $cd . '/tab', 'PATH' => $cd . '/bin:' . getenv( 'PATH' ) ) as $k => $v ) {
+			$pre .= $k . '=' . escapeshellarg( (string) $v ) . ' ';
+		}
+		exec( $pre . '/bin/bash ' . escapeshellarg( dirname( __DIR__ ) . '/bin/crontab-ensure.sh' ) . ' ' . escapeshellarg( $mark ) . ' ' . escapeshellarg( $line ) . ( '' !== $old ? ' ' . escapeshellarg( $old ) : '' ) . ' 2>&1', $o, $rc );
+		return $rc;
+	};
+	file_put_contents( $cd . '/tab', "17 4 * * * altro lavoro\n" );
+	$c1 = $cron( array(), 'portale/bin/mail-outbox.php', '*/5 * * * * php /x/portale/bin/mail-outbox.php' );
+	$c2 = $cron( array(), 'portale/bin/mail-outbox.php', '*/5 * * * * php /x/portale/bin/mail-outbox.php' );
+	check( 'crontab: aggiunge la riga mantenendo le altre, e una seconda volta non cambia nulla', 0 === $c1 && 0 === $c2 && "17 4 * * * altro lavoro\n*/5 * * * * php /x/portale/bin/mail-outbox.php\n" === file_get_contents( $cd . '/tab' ) && count( glob( $cd . '/home/crontab-copie/*' ) ) >= 1 );
+	$before = file_get_contents( $cd . '/tab' );
+	$c3 = $cron( array( 'FAKE_CRON_FAIL' => '1' ), 'x', '* * * * * y' );
+	check( 'crontab: se la lettura fallisce non scrive nulla', 1 === $c3 && $before === file_get_contents( $cd . '/tab' ) );
+	file_put_contents( $cd . '/home/logs/portale-cron.log', "x\n" );
+	file_put_contents( $cd . '/tab', '' );
+	$c4 = $cron( array(), 'portale/bin/cron.php', '47 10 * * * php /x/portale/bin/cron.php' );
+	check( 'crontab: lettura vuota su un\'installazione già avviata → rifiuta e non scrive', 1 === $c4 && '' === file_get_contents( $cd . '/tab' ) );
+	$c5 = $cron( array( 'CRONTAB_ALLOW_EMPTY' => '1' ), 'portale/bin/cron.php', '47 10 * * * php /x/portale/bin/cron.php' );
+	check( 'crontab: con CRONTAB_ALLOW_EMPTY scrive anche da vuoto', 0 === $c5 && "47 10 * * * php /x/portale/bin/cron.php\n" === file_get_contents( $cd . '/tab' ) );
+	file_put_contents( $cd . '/tab', "17 4 * * * altro lavoro\n8 8 * * * php /x/portale/bin/cron.php\n" );
+	$c6 = $cron( array(), '^47 10 .*portale/bin/cron.php', '47 10 * * * php /x/portale/bin/cron.php', 'portale/bin/cron.php' );
+	check( 'crontab: una riga vecchia a un\'altra ora si sostituisce, le altre restano', 0 === $c6 && "17 4 * * * altro lavoro\n47 10 * * * php /x/portale/bin/cron.php\n" === file_get_contents( $cd . '/tab' ) );
+	exec( 'rm -rf ' . escapeshellarg( $cd ) );
+}
 $cdb->run( 'INSERT INTO saas_orgs (ref, customer_id, org_id, name, slug, rev, created_at) VALUES (?,?,?,?,?,?,?)', array( 'ref-fine', 'cu1', 'org-fine', 'Fine', 'fine', 1, Db::now() ) );
 $uout( 'org-fine', 'suspended', '2025-01-01', '2025-01-01 10:00:00', 9 );
 $uf = $usign( array( 'orgs' => array( array( 'org_id' => 'org-fine', 'ref' => 'ref-fine', 'members' => 4, 'operators' => 1, 'einvoices_year' => 0 ) ) ) );
@@ -2600,13 +2649,13 @@ $qf = Quote::build( $qdoc, 'gestionale', 'month', 150, array(), array( 'code' =>
 check( 'preventivo: sconto a importo mai oltre il totale', 0 === $qf['net'] && 0 === $qf['total'] );
 // Condizioni di vendita del catalogo (`terms`): partenza, regime forfettario, valori non validi
 $tdef = Portale\Catalog::terms( $qdoc );
-check( 'condizioni: senza `terms` valgono i valori di partenza (IVA standard, 0%/3%, prova senza esportazioni né commercialista)', 'standard' === $tdef['vat_mode'] && 0 === $tdef['own_gateway_percent'] && 3 === $tdef['collected_by_us_percent'] && false === $tdef['trial_exports'] && false === $tdef['trial_accountant_access'] && 'standard' === $q150['vat_mode'] );
+check( 'condizioni: senza `terms` valgono i valori di partenza (IVA standard, 0%/0%, prova senza esportazioni né commercialista)', 'standard' === $tdef['vat_mode'] && 0 === $tdef['own_gateway_percent'] && 0 === $tdef['collected_by_us_percent'] && false === $tdef['trial_exports'] && false === $tdef['trial_accountant_access'] && 'standard' === $q150['vat_mode'] );
 $xdoc = $qdoc;
 $xdoc['terms'] = array( 'vat' => array( 'mode' => 'exempt', 'note' => 'Operazione senza IVA.' ), 'payments' => array( 'own_gateway_percent' => 1, 'collected_by_us_percent' => 99 ), 'trial' => array( 'exports' => true ) );
 $qx = Quote::build( $xdoc, 'gestionale', 'month', 150, array( 'operators_extra' => 2 ) );
 check( 'condizioni: regime forfettario = nessuna IVA, totale = importo dei prezzi, dicitura nell\'istantanea (vat_percent del catalogo ignorato)', 3900 === $qx['total'] && 0 === $qx['vat'] && 0 === $qx['vat_percent'] && 'exempt' === $qx['vat_mode'] && 'Operazione senza IVA.' === $qx['vat_note'] );
 $tx = Portale\Catalog::terms( $xdoc );
-check( 'condizioni: commissione fuori da 0–30 torna al valore di partenza, prova con esportazioni', 1 === $tx['own_gateway_percent'] && 3 === $tx['collected_by_us_percent'] && true === $tx['trial_exports'] );
+check( 'condizioni: commissione fuori da 0–30 torna al valore di partenza, prova con esportazioni', 1 === $tx['own_gateway_percent'] && 0 === $tx['collected_by_us_percent'] && true === $tx['trial_exports'] );
 $xdoc['terms']['vat']['note'] = '';
 check( 'condizioni: «exempt» senza dicitura non si applica (resta l\'IVA)', 'standard' === Portale\Catalog::terms( $xdoc )['vat_mode'] && 4026 + 732 === Quote::build( $xdoc, 'gestionale', 'month', 150, array( 'operators_extra' => 2 ) )['total'] );
 check( 'condizioni: frase sulla prova dalle regole del catalogo', 'tutto tranne le copie di sicurezza e l\'accesso del commercialista' === Portale\Catalog::trialLimits( $qdoc ) );

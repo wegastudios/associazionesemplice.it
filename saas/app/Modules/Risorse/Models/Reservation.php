@@ -30,6 +30,8 @@ use Carbon\CarbonImmutable;
  * @property string|null $series_id
  * @property string|null $created_by
  * @property CarbonImmutable|null $cancelled_at
+ * @property CarbonImmutable|null $checked_in_at ingresso registrato con il QR
+ * @property string|null $checked_in_by chi l'ha registrato
  * @property CarbonImmutable $created_at
  */
 final class Reservation extends OrgModel
@@ -54,6 +56,7 @@ final class Reservation extends OrgModel
             'fee_due_cents' => 'integer',
             'credits_paid' => 'integer',
             'cancelled_at' => 'immutable_datetime',
+            'checked_in_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }

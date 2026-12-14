@@ -33,6 +33,10 @@ final class CertificatesPage {
 		if ( ! Certificates::can_manage() ) {
 			wp_die( 'Non hai il permesso per questa operazione: chiedilo a un amministratore.', 403 );
 		}
+		if ( '1' === Ui::get_str( 'clean' ) && self::can_clean() ) {
+			self::render_clean();
+			return;
+		}
 		$filter = Ui::get_str( 'filter' );
 		$filter = in_array( $filter, array( ExpiryRules::VALID, ExpiryRules::EXPIRING, ExpiryRules::EXPIRED, ExpiryRules::NONE ), true ) ? $filter : '';
 		$act    = Ui::get_int( 'activity' );
@@ -110,7 +114,8 @@ final class CertificatesPage {
 		}
 		$people = Plugin::people()->get_many( array_column( $list, 'person_id' ) );
 		echo '<div class="notice notice-info inline"><p><strong>' . esc_html( sprintf( 1 === count( $list ) ? Texts::t( '%d certificato si cancella entro 30 giorni' ) : Texts::t( '%d certificati si cancellano entro 30 giorni' ), count( $list ) ) ) . '</strong></p>'
-			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, 30 giorni dopo che ne è iniziato uno più recente, oppure %d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::months() ) ) . '</p>';
+			. '<p>' . esc_html( sprintf( Texts::t( 'Un certificato si cancella da solo, con il suo file, %1$d giorni dopo che ne è iniziato uno più recente, oppure %2$d mesi dopo la scadenza se la persona non è più iscritta ad attività che lo chiedono. Se ti serve ancora, premi «Tienilo ancora 12 mesi».' ), CertificateRetention::replaced_days(), CertificateRetention::months() ) ) . '</p>'
+			. '<p>' . esc_html( Texts::t( 'Se l\'anno fiscale in cui il certificato non è più servito non è ancora chiuso, si aspetta comunque la chiusura dell\'anno oppure 12 mesi.' ) ) . '</p>';
 		echo '<table class="widefat striped asem-rows"><thead><tr><th>' . esc_html( Texts::t( 'Persona' ) ) . '</th><th>' . esc_html( Texts::t( 'Tipo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scaduto il' ) ) . '</th><th>' . esc_html( Texts::t( 'Perché' ) ) . '</th><th>' . esc_html( Texts::t( 'Si cancella il' ) ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $list as $c ) {
 			$p = $people[ $c['person_id'] ] ?? null;
@@ -137,10 +142,82 @@ final class CertificatesPage {
 			. '<tr><th>Area soci</th><td><label><input type="checkbox" name="cert_show_member" value="1"' . checked( ! empty( Settings::get( 'cert_show_member' ) ), true, false ) . '> il socio vede nella sua area la scadenza del proprio certificato</label>'
 			. '<p class="description">Mostra solo tipo e scadenza, mai il file né il medico.</p></td></tr>'
 			. '<tr><th>Certificati scaduti</th><td><input type="number" name="cert_keep_months" min="1" max="120" style="width:80px" value="' . (int) CertificateRetention::months() . '"> mesi dopo la scadenza un certificato si cancella, con il suo file, se la persona non è più iscritta ad attività che lo chiedono.'
-			. '<p class="description">Un certificato sostituito da uno più recente si cancella 30 giorni dopo l\'inizio del nuovo. Trenta giorni prima compaiono in cima a questa pagina, dove puoi tenerli ancora 12 mesi.</p></td></tr></table>'
+			. '<p class="description">Trenta giorni prima compaiono in cima a questa pagina, dove puoi tenerli ancora 12 mesi.</p></td></tr>'
+			. '<tr><th>' . esc_html( Texts::t( 'Certificati sostituiti' ) ) . '</th><td><input type="number" name="cert_replaced_days" min="1" max="3650" style="width:80px" value="' . (int) CertificateRetention::replaced_days() . '"> ' . esc_html( Texts::t( 'giorni dopo l\'inizio di un certificato più recente, quello vecchio si cancella con il suo file.' ) )
+			. '<p class="description">' . esc_html( Texts::t( 'Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.' ) ) . '</p></td></tr></table>'
 			. '<p><button class="button button-primary">Salva</button></p>';
 		Ui::form_close();
+		if ( self::can_clean() ) {
+			echo '<p><a class="button" href="' . esc_url( Ui::url( 'asem-medical', array( 'clean' => 1 ) ) ) . '">' . esc_html( Texts::t( 'Elimina certificati scaduti o sostituiti…' ) ) . '</a></p>';
+		}
 		echo '</div>';
+	}
+
+	/** Certificati mostrati insieme nella pulizia manuale: gli altri compaiono dopo aver eliminato i primi o cambiando la data. */
+	const CLEAN_ROWS = 300;
+
+	/** Pulizia manuale: solo amministratori (la conferma comune sta nel plugin di base: con una versione che non l'ha ancora, la funzione non compare). */
+	private static function can_clean(): bool {
+		return class_exists( CleanConfirm::class ) && CleanConfirm::allowed();
+	}
+
+	/** Pulizia manuale: prima l'elenco con le caselle (nessuna già spuntata), poi riepilogo e conferma scritta. */
+	private static function render_clean(): void {
+		$back   = Ui::url( 'asem-medical', array( 'clean' => 1 ) );
+		$before = Ui::get_str( 'before' );
+		$before = \AssociazioneSemplice\LoanRules::is_date( $before ) ? $before : '';
+		$chosen = null;
+		if ( isset( $_POST['ids'] ) ) {
+			check_admin_referer( 'asem_certs_clean' );
+			$chosen = array_flip( array_map( 'absint', (array) wp_unslash( $_POST['ids'] ) ) );
+		}
+		$list = CertificateRetention::cleanable( null === $chosen ? $before : '' );
+		if ( null !== $chosen ) {
+			$list = array_intersect_key( $list, $chosen );
+		}
+		$total = count( $list );
+		Ui::header( Texts::t( 'Elimina certificati scaduti o sostituiti' ) );
+		echo '<p><a href="' . esc_url( null === $chosen ? Ui::url( 'asem-medical' ) : $back ) . '">← ' . esc_html( null === $chosen ? Texts::t( 'Certificati medici' ) : Texts::t( 'Torna all\'elenco' ) ) . '</a></p>';
+		if ( null === $chosen ) {
+			echo '<p class="description">' . esc_html( Texts::t( 'Qui compaiono i certificati che non servono più: subito se l\'anno fiscale in cui sono scaduti o sostituiti è chiuso, altrimenti 12 mesi dopo. Non ci sono quelli di chi è iscritto o prenotato ad attività che lo chiedono, se non ne ha uno più recente, né quelli che hai scelto di tenere ancora.' ) ) . '</p>'
+				. '<p class="description">' . esc_html( Texts::t( 'La documentazione su infortuni, risarcimenti e simili la conserva l\'ente, sotto la responsabilità di chi lo rappresenta.' ) ) . '</p>'
+				. '<form method="get" class="asem-filters"><input type="hidden" name="page" value="asem-medical"><input type="hidden" name="clean" value="1"><label>' . esc_html( Texts::t( 'Con scadenza prima del' ) ) . ' <input type="date" name="before" value="' . esc_attr( $before ) . '"></label> <button class="button">Filtra</button></form>';
+		}
+		if ( ! $list ) {
+			echo '<p>' . esc_html( Texts::t( 'Nessun certificato da eliminare.' ) ) . '</p>';
+			Ui::footer();
+			return;
+		}
+		if ( null === $chosen ) {
+			$list = array_slice( $list, 0, self::CLEAN_ROWS, true );
+			if ( $total > count( $list ) ) {
+				echo '<p>' . esc_html( Texts::t( 'Certificati trovati: {total}. Qui sotto i primi {n}.', array( 'total' => $total, 'n' => count( $list ) ) ) ) . '</p>';
+			}
+			echo '<form method="post" action="' . esc_url( $back ) . '">';
+			wp_nonce_field( 'asem_certs_clean' );
+		} else {
+			echo '<p><strong>' . esc_html( Texts::n( $total, 'Stai per eliminare 1 certificato, con il suo file:', 'Stai per eliminare {n} certificati, con i loro file:' ) ) . '</strong></p>';
+		}
+		$people = Plugin::people()->get_many( array_column( $list, 'person_id' ) );
+		echo '<table class="widefat striped asem-rows"><thead><tr>' . ( null === $chosen ? '<th style="width:28px"><input type="checkbox" data-asem-check-all="asem-cert-item" aria-label="' . esc_attr( Texts::t( 'Seleziona tutti i certificati dell\'elenco' ) ) . '"></th>' : '' ) . '<th>' . esc_html( Texts::t( 'Persona' ) ) . '</th><th>' . esc_html( Texts::t( 'Tipo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scadenza' ) ) . '</th><th>' . esc_html( Texts::t( 'Perché' ) ) . '</th></tr></thead><tbody>';
+		foreach ( $list as $c ) {
+			$p    = $people[ $c['person_id'] ] ?? null;
+			$name = $p ? trim( $p['last_name'] . ' ' . $p['first_name'] ) : '—';
+			echo '<tr>' . ( null === $chosen ? '<td><input type="checkbox" class="asem-cert-item" name="ids[]" value="' . (int) $c['id'] . '" aria-label="' . esc_attr( $name ) . '"></td>' : '' ) . '<td>' . esc_html( $name ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Tipo' ) ) . '">' . esc_html( CertificateRules::kinds()[ $c['kind'] ] ?? $c['kind'] ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Scadenza' ) ) . '">' . esc_html( ExpiryRules::it_date( $c['expires_on'] ) ) . '</td>'
+				. '<td data-label="' . esc_attr( Texts::t( 'Perché' ) ) . '">' . esc_html( CertificateRetention::REPLACED === $c['reason'] ? Texts::t( 'C\'è un certificato più recente' ) : Texts::t( 'Scaduto e non più richiesto' ) ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
+		if ( null === $chosen ) {
+			echo '<p><button class="button">' . esc_html( Texts::t( 'Elimina i certificati scelti…' ) ) . '</button></p></form>';
+		} else {
+			Ui::form_open( 'asem_certs_clean', $back );
+			echo '<input type="hidden" name="ids" value="' . esc_attr( implode( ',', array_keys( $list ) ) ) . '">';
+			CleanConfirm::fields( Texts::n( $total, 'Elimina 1 certificato', 'Elimina {n} certificati' ), $back );
+			Ui::form_close();
+		}
+		Ui::footer();
 	}
 
 	/** Scheda nella pagina di una persona: stato, certificati, nuovo certificato. */

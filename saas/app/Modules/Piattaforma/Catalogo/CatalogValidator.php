@@ -84,7 +84,7 @@ final class CatalogValidator
             'vat' => ['mode' => $exempt ? 'exempt' : 'standard', 'note' => $exempt ? self::text($vat['note'] ?? null, 'terms.vat.note', 300) : ''],
             'payments' => [
                 'own_gateway_percent' => self::int($payments['own_gateway_percent'] ?? 0, 'terms.payments.own_gateway_percent', 0, 30),
-                'collected_by_us_percent' => self::int($payments['collected_by_us_percent'] ?? 3, 'terms.payments.collected_by_us_percent', 0, 30),
+                'collected_by_us_percent' => self::int($payments['collected_by_us_percent'] ?? 0, 'terms.payments.collected_by_us_percent', 0, 30),
             ],
             'trial' => [
                 'exports' => self::bool($trial['exports'] ?? false, 'terms.trial.exports'),

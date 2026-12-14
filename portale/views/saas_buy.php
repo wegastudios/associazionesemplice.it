@@ -29,7 +29,7 @@ $labels = array( 'stripe' => 'Carta (Stripe)', 'paypal' => 'PayPal' );
 			<input type="hidden" name="csrf" value="<?php echo e( Portale\App::csrf() ); ?>">
 			<?php if ( ! empty( $convert ) ) : ?><input type="hidden" name="convert" value="<?php echo e( $convert ); ?>"><?php endif; ?>
 			<label for="plan">Piano</label>
-			<select id="plan" name="plan">
+			<select class="field" id="plan" name="plan">
 				<?php foreach ( $plans as $p ) : ?><option value="<?php echo e( $p['code'] ); ?>"<?php echo $v['plan'] === $p['code'] ? ' selected' : ''; ?>><?php echo e( $p['name'] ?? $p['code'] ); ?></option><?php endforeach; ?>
 			</select>
 			<label>Rinnovo</label>

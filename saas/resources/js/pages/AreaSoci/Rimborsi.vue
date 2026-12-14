@@ -54,8 +54,8 @@ const badge = { requested: 'bg-giallo/25', approved: 'bg-giallo/25', paid: 'bg-s
                     <label v-if="kmRate && form.kind === 'km'" class="space-y-1"><span class="block font-semibold">Chilometri (solo rimborso chilometrico: {{ kmRate }} al km)</span>
                         <input v-model="form.km" type="number" min="1" class="field w-28" /></label>
                     <label class="space-y-1 sm:col-span-2"><span class="block font-semibold">Scontrino o fattura (PDF o foto; obbligatorio per le spese documentate)</span>
-                        <input ref="fileInput" type="file" accept="image/*,application/pdf" :disabled="uploadsOff" @input="form.file = $event.target.files[0] ?? null" />
-                        <span v-if="uploadsOff" class="block font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</span></label>
+                        <input ref="fileInput" type="file" accept="image/*,application/pdf" class="field" :disabled="uploadsOff" @input="form.file = $event.target.files[0] ?? null" />
+                        <span v-if="uploadsOff" class="block font-semibold text-warn-ink">Nella demo il caricamento dei file è spento.</span></label>
                     <p v-if="Object.keys(form.errors).length" class="font-semibold text-danger sm:col-span-2" role="alert">{{ Object.values(form.errors)[0] }}</p>
                     <div class="sm:col-span-2"><button type="submit" class="btn btn-primary" :disabled="form.processing">Invia la richiesta</button></div>
                 </form>

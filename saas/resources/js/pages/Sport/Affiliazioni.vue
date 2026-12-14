@@ -42,7 +42,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             </label>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div>
                 <label for="aff-body" class="mb-1 block text-sm font-semibold">Ente</label>
                 <select id="aff-body" v-model="form.body" class="field w-full"><option v-for="b in bodies" :key="b.value" :value="b.value">{{ b.label }}</option></select>

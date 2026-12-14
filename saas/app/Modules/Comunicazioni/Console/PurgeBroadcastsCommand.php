@@ -12,13 +12,13 @@ use Illuminate\Console\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-/** Comunicazioni finite: cancella testo e destinatari dopo 12 mesi (i totali restano). Un'associazione in errore non ferma le altre. */
+/** Comunicazioni finite: cancella testo e destinatari a fine conservazione (i totali restano). Un'associazione in errore non ferma le altre. */
 #[AsCommand(name: 'saas:broadcasts:purge')]
 final class PurgeBroadcastsCommand extends Command
 {
     protected $signature = 'saas:broadcasts:purge';
 
-    protected $description = 'Comunicazioni a gruppi finite: cancella testo e destinatari dopo 12 mesi';
+    protected $description = 'Comunicazioni a gruppi finite: cancella testo e destinatari a fine conservazione';
 
     public function handle(OrgDirectory $directory, OrgContext $context, OrgBatch $pace): int
     {

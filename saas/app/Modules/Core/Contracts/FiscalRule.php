@@ -29,6 +29,8 @@ final readonly class FiscalRule
     /**
      * @param  int|bool|string|list<Item>  $default  il valore di legge di partenza
      * @param  array<string, string>  $choices  valore => etichetta, solo per «choice»
+     * @param  array<string, int|bool|string>  $byKind  tipologia dell'ente («ente.kind»: aps, odv, asd, ets…) => valore di
+     *                                                  partenza, dove è diverso da $default; non per gli elenchi
      */
     public function __construct(
         public string $key,
@@ -40,6 +42,7 @@ final readonly class FiscalRule
         public ?int $min = null,
         public ?int $max = null,
         public array $choices = [],
+        public array $byKind = [],
     ) {
         if (preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/', $key) !== 1) {
             throw new InvalidArgumentException('Chiave di regola fiscale non valida: '.$key);
@@ -50,6 +53,21 @@ final readonly class FiscalRule
         if (! $this->accepts($default)) {
             throw new InvalidArgumentException('Valore di partenza non valido per '.$key);
         }
+        foreach ($byKind as $kind => $value) {
+            if ($type === 'list' || ! $this->accepts($value)) {
+                throw new InvalidArgumentException('Valore di partenza non valido per '.$key.' ('.$kind.')');
+            }
+        }
+    }
+
+    /**
+     * Il valore di partenza per la tipologia dell'ente (titolare 10/12/2026).
+     *
+     * @return int|bool|string|list<Item>
+     */
+    public function defaultFor(?string $kind): int|bool|string|array
+    {
+        return $kind === null ? $this->default : ($this->byKind[$kind] ?? $this->default);
     }
 
     /** Il valore va bene per questa regola (tipo, minimo, massimo, scelte)? */

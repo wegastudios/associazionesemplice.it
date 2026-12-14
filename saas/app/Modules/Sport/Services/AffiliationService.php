@@ -245,14 +245,18 @@ final readonly class AffiliationService
             $disciplines[$a['body'].'|'.$a['season']] = $a['disciplines'];
         }
         $out = [AffiliationRules::csvHeader()];
-        foreach ($this->cards($f, $today) as $c) {
+        $cards = $this->cards($f, $today);
+        $practised = $this->participants->sportsByPerson(array_values(array_unique(array_column($cards, 'person_id'))));
+        foreach ($cards as $c) {
             $card = $this->people->card($c['person_id']);
             if ($card === null) {
                 continue;
             }
             $details = $this->profiles->details($c['person_id']);
+            $mine = $practised[$c['person_id']] ?? ['sport' => '', 'discipline' => ''];
+            // Sport e disciplina delle attività della persona; senza disciplina, quelle dell'affiliazione.
             $out[] = AffiliationRules::csvRow($card + ['address' => $details['address'] ?? null, 'phone' => $details['phone'] ?? null], $c['card_type'],
-                ['discipline' => $disciplines[$c['body'].'|'.$c['season']] ?? '']);
+                ['sport' => $mine['sport'], 'discipline' => $mine['discipline'] !== '' ? $mine['discipline'] : ($disciplines[$c['body'].'|'.$c['season']] ?? '')]);
         }
 
         return $out;

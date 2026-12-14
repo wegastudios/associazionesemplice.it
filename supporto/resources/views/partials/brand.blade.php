@@ -63,7 +63,10 @@
     label { display:block; font-weight:500; margin:12px 0 4px; }
     input, select, textarea { width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:12px; background:var(--bg); color:var(--ink); font:inherit; }\n    input:focus, select:focus, textarea:focus { border-color:var(--brand); outline:none; box-shadow:0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
     input[readonly] { background:var(--surface-2); color:var(--muted); cursor:not-allowed; border-style:dashed; }
-    input[type=checkbox], input[type=radio] { width:auto; margin-right:6px; }
+    input[type=checkbox], input[type=radio] { width:auto; margin-right:6px; accent-color:var(--brand); }
+    input:disabled, select:disabled, textarea:disabled { background:var(--surface-2); color:var(--muted); cursor:not-allowed; border-style:dashed; }
+    button:disabled, .btn[aria-disabled=true] { background:var(--surface-2); border-color:var(--line); color:var(--muted); cursor:not-allowed; }
+    button.secondary:disabled { background:transparent; }
     .row { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); }
     .hint { color:var(--muted); font-size:.92rem; margin:4px 0 0; }
     button, .btn { display:inline-flex; align-items:center; justify-content:center; padding:12px 22px; border:1px solid var(--brand); border-radius:12px; background:var(--brand); color:var(--brand-ink); font:inherit; font-weight:700; cursor:pointer; text-decoration:none; }

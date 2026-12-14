@@ -6,6 +6,8 @@ use AssociazioneSemplice\Docs;
 use AssociazioneSemplice\FiscalYears;
 use AssociazioneSemplice\MemberBook;
 use AssociazioneSemplice\Minutes;
+use AssociazioneSemplice\MinuteSignRules;
+use AssociazioneSemplice\Texts;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Plugin;
 use AssociazioneSemplice\Html;
@@ -168,13 +170,13 @@ final class RegistersPage {
 			. '</select> <select name="year">' . Ui::options( $years, $year ?: null, 'Tutti gli anni' ) . '</select> <button class="button">Filtra</button></form>', Html::allowed() );
 		$rows  = Minutes::all( $kind ?: null, $year ?: null );
 		$kinds = Minutes::kinds();
-		echo '<table class="widefat striped"><thead><tr><th>N.</th><th>Data</th><th>Tipo</th><th>Titolo</th><th>Approvato</th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>N.</th><th>Data</th><th>Tipo</th><th>Titolo</th><th>Approvato</th><th>' . esc_html( Texts::t( 'Firma' ) ) . '</th></tr></thead><tbody>';
 		if ( ! $rows ) {
-			echo '<tr><td colspan="5">Nessun verbale.</td></tr>';
+			echo '<tr><td colspan="6">Nessun verbale.</td></tr>';
 		}
 		foreach ( $rows as $m ) {
 			echo wp_kses( '<tr><td>' . esc_html( $m['number'] ) . '</td><td>' . self::date( $m['meeting_date'] ) . '</td><td>' . esc_html( $kinds[ $m['kind'] ] )
-				. '</td><td><a href="' . esc_url( Ui::url( 'asem-minutes', array( 'view' => (int) $m['id'] ) ) ) . '">' . esc_html( $m['title'] ) . '</a></td><td>' . ( $m['approved_on'] ? self::date( $m['approved_on'] ) : '—' ) . '</td></tr>', Html::allowed() );
+				. '</td><td><a href="' . esc_url( Ui::url( 'asem-minutes', array( 'view' => (int) $m['id'] ) ) ) . '">' . esc_html( $m['title'] ) . '</a></td><td>' . ( $m['approved_on'] ? self::date( $m['approved_on'] ) : '—' ) . '</td><td>' . esc_html( Texts::t( MinuteSignRules::label( $m['signed_kind'] ?? '' ) ) ) . '</td></tr>', Html::allowed() );
 		}
 		echo '</tbody></table>';
 		Ui::footer();
@@ -193,6 +195,7 @@ final class RegistersPage {
 		};
 		if ( $m ) {
 			echo '<p><a class="button" target="_blank" href="' . esc_url( Docs::url( 'minute', array( 'id' => $id ) ) ) . '">Stampa il PDF</a></p>';
+			self::signed_box( $m );
 		}
 		Ui::form_open( 'asem_minute_save', Ui::url( 'asem-minutes', $m ? array( 'view' => $id ) : array( 'new' => 1 ) ) );
 		echo wp_kses( Ui::hidden( 'id', $id ), Html::allowed() );
@@ -214,6 +217,40 @@ final class RegistersPage {
 			Ui::form_close();
 		}
 		Ui::footer();
+	}
+
+	/** Verbale firmato: stato, file ricaricato con impronta e firma digitale letta dal PDF, caricamento e ritiro. */
+	private static function signed_box( array $m ): void {
+		$id     = (int) $m['id'];
+		$kind   = (string) ( $m['signed_kind'] ?? '' );
+		$closed = \AssociazioneSemplice\YearLock::is_closed_date( (string) $m['meeting_date'] );
+		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Verbale firmato' ) ) . '</h2>';
+		echo '<p><strong>' . esc_html( Texts::t( 'Stato:' ) ) . '</strong> ' . esc_html( Texts::t( MinuteSignRules::label( $kind ) ) ) . '</p>';
+		if ( '' === $kind ) {
+			echo '<p class="description">' . esc_html( Texts::t( 'Stampa il PDF, fallo firmare a presidente e segretario con lo strumento che avete (firma digitale, firma con la carta d\'identità elettronica, oppure a penna e poi scansione) e ricaricalo qui. Il programma lo conserva con la sua impronta.' ) ) . '</p>';
+		} else {
+			echo '<p><a class="button" target="_blank" href="' . esc_url( \AssociazioneSemplice\MinuteSignatures::url( $id ) ) . '">' . esc_html( Texts::t( 'Apri il verbale firmato' ) ) . '</a> <span class="description">' . esc_html( (string) $m['signed_name'] ) . ' · ' . esc_html( Texts::t( 'caricato il {date}', array( 'date' => mysql2date( 'd/m/Y H:i', (string) $m['signed_at'] ) ) ) ) . '</span></p>';
+			echo '<p class="description">' . esc_html( Texts::t( 'Impronta SHA-256:' ) ) . ' <code>' . esc_html( (string) $m['signed_sha256'] ) . '</code></p>';
+			if ( MinuteSignRules::DIGITAL === $kind ) {
+				echo '<p>' . esc_html( Texts::t( 'Firma digitale trovata nel PDF:' ) ) . ' ' . esc_html( '' !== (string) $m['signed_info'] ? (string) $m['signed_info'] : Texts::t( 'nome e data non leggibili' ) ) . '</p>';
+				echo '<p class="description">' . esc_html( Texts::t( 'Il programma legge nome e data come scritti nel file, ma non controlla la validità legale della firma: per quella apri il file con un servizio di verifica delle firme digitali (per esempio quello di AgID o del tuo fornitore di firma).' ) ) . '</p>';
+			}
+		}
+		if ( '' !== $kind && $closed ) {
+			echo '<p class="description">' . esc_html( Texts::t( 'Il verbale è di un anno fiscale chiuso: il file firmato già caricato non si cambia e non si toglie.' ) ) . '</p></div>';
+			return;
+		}
+		Ui::form_open( 'asem_minute_signed_upload', Ui::url( 'asem-minutes', array( 'view' => $id ) ), true );
+		echo wp_kses( Ui::hidden( 'id', $id ), Html::allowed() );
+		echo '<p><label>' . esc_html( '' === $kind ? Texts::t( 'Carica il verbale firmato' ) : Texts::t( 'Sostituisci con un altro file' ) ) . ' <input type="file" name="signed" accept=".pdf,.jpg,.jpeg,.png" required></label> <button class="button button-primary">' . esc_html( Texts::t( 'Carica' ) ) . '</button></p>';
+		echo '<p class="description">' . esc_html( Texts::t( 'PDF firmato digitalmente, oppure la scansione in PDF o la foto (JPG, PNG) del verbale firmato a penna.' ) ) . ( $closed ? ' ' . esc_html( Texts::t( 'L\'anno fiscale è chiuso: una volta caricato, il file non si potrà più cambiare.' ) ) : '' ) . '</p>';
+		Ui::form_close();
+		if ( '' !== $kind ) {
+			Ui::form_open( 'asem_minute_signed_remove', Ui::url( 'asem-minutes', array( 'view' => $id ) ), false, 'asem-confirm' );
+			echo wp_kses( Ui::hidden( 'id', $id ) . '<button class="button button-link-delete" data-confirm="' . esc_attr( Texts::t( 'Togliere il file firmato? Il verbale tornerà da firmare.' ) ) . '">' . esc_html( Texts::t( 'Togli il file firmato' ) ) . '</button>', Html::allowed() );
+			Ui::form_close();
+		}
+		echo '</div>';
 	}
 
 }

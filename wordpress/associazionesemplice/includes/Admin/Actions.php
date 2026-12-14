@@ -23,7 +23,7 @@ final class Actions {
 	const ADMIN_ONLY = array(
 
 		'asem_sports', 'asem_create_year', 'asem_close_year', 'asem_reopen_year', 'asem_snapshot_past_years', 'asem_save_settings', 'asem_save_card', 'asem_regen_qr',
-		'asem_save_look', 'asem_save_donate', 'asem_save_campaign', 'asem_delete_campaign', 'asem_create_privacy_page', 'asem_save_ical', 'asem_regen_ical', 'asem_create_pages', 'asem_save_wpai', 'asem_wpai_process', 'asem_wpai_retry', 'asem_wpai_clear', 'asem_privacy_anonymize', 'asem_save_comms',
+		'asem_save_look', 'asem_save_donate', 'asem_save_campaign', 'asem_delete_campaign', 'asem_create_privacy_page', 'asem_save_ical', 'asem_regen_ical', 'asem_create_pages', 'asem_save_wpai', 'asem_wpai_process', 'asem_wpai_retry', 'asem_wpai_clear', 'asem_privacy_anonymize', 'asem_privacy_anonymize_many', 'asem_save_comms',
 		
 		'asem_delete_activity', 'asem_delete_activities', 'asem_delete_booking', 'asem_purge_enrollments', 'asem_set_treasurer', 'asem_set_secretary', 'asem_release_wp_user', 'asem_set_board_role', 'asem_backup_restore', 
 	);
@@ -68,6 +68,7 @@ final class Actions {
 			'asem_guardian_consent_resend' => 'guardian_consent_resend',
 			'asem_regen_person_qr'    => 'regen_person_qr',
 			'asem_privacy_anonymize'  => 'privacy_anonymize',
+			'asem_privacy_anonymize_many' => 'privacy_anonymize_many',
 			'asem_save_comms'         => 'save_comms',
 			'asem_create_privacy_page' => 'create_privacy_page',
 			'asem_reminders_run'      => 'reminders_run',
@@ -76,6 +77,7 @@ final class Actions {
 			'asem_save_card'          => 'save_card',
 			'asem_save_activity'      => 'save_activity',
 			'asem_duplicate_activity' => 'duplicate_activity',
+			'asem_archive_activity'   => 'archive_activity',
 			'asem_publish_pages'      => 'publish_pages',
 			'asem_lesson_exception'   => 'lesson_exception',
 			'asem_sports'             => 'sports',
@@ -295,13 +297,21 @@ final class Actions {
 	}
 
 	private static function delete_person( array $p ): array {
+		if ( \AssociazioneSemplice\PeopleService::deactivates( (int) $p['id'] ) ) {
+			Plugin::people()->delete( (int) $p['id'] );
+			return array( Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), 'Persona disattivata: è socia in un anno fiscale non ancora chiuso, quindi nome e riga del libro soci restano. Non entra più nell\'area soci e il suo utente del sito è cancellato. Dopo la chiusura dell\'anno potrai renderla anonima.' );
+		}
 		Plugin::people()->delete( (int) $p['id'] );
 		$more = (string) apply_filters( 'asem_person_deleted_note', '', (int) $p['id'] ); // un'estensione dice cosa ha cancellato con la persona
 		return array( Ui::url( 'asem-people' ), 'Persona eliminata: i dati personali sono cancellati, i movimenti restano senza il nome.' . $more . \AssociazioneSemplice\Privacy::closed_books_note( (int) $p['id'] ) . \AssociazioneSemplice\Privacy::closed_descriptions_note( (int) $p['id'] ) );
 	}
 
 	private static function set_membership( array $p ): array {
-		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ) );
+		$reason = trim( (string) ( $p['reason'] ?? '' ) );
+		if ( ! empty( $p['enabled'] ) && '' === $reason ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Indica perché la tessera non passa da un incasso.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ), 'manual', null, $reason );
 		return array( Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), 'Tessera aggiornata.' );
 	}
 
@@ -354,6 +364,20 @@ final class Actions {
 		$id = (int) ( $p['id'] ?? 0 );
 		\AssociazioneSemplice\Privacy::anonymize( $id );
 		return array( Ui::url( 'asem-comms' ), 'Persona anonimizzata: i dati personali sono stati rimossi, i movimenti contabili restano registrati.' . \AssociazioneSemplice\Privacy::closed_books_note( $id ) . \AssociazioneSemplice\Privacy::closed_descriptions_note( $id ) );
+	}
+
+	/** Anonimizzazione in blocco degli ex soci scelti, dopo la conferma scritta. */
+	private static function privacy_anonymize_many( array $p ): array {
+		CleanConfirm::check( $p );
+		$r = \AssociazioneSemplice\Privacy::anonymize_many( array_map( 'intval', explode( ',', (string) ( $p['ids'] ?? '' ) ) ) );
+		if ( 0 === $r['done'] ) {
+			throw new \InvalidArgumentException( 'Nessuna persona è stata resa anonima: controlla l\'elenco e riprova.' );
+		}
+		return array(
+			Ui::url( 'asem-comms' ),
+			\AssociazioneSemplice\Texts::t( 'Persone rese anonime: {n}. I movimenti contabili e i libri soci degli anni chiusi restano.', array( 'n' => $r['done'] ) )
+				. ( $r['left'] > 0 ? ' ' . \AssociazioneSemplice\Texts::t( 'Ne restano {left}: sceglile di nuovo dall\'elenco per continuare.', array( 'left' => $r['left'] ) ) : '' ),
+		);
 	}
 
 	private static function save_comms( array $p ): array {
@@ -813,6 +837,14 @@ final class Actions {
 	}
 
 	/** Riproporre un evento o un corso già fatto in una nuova data o in un nuovo anno sociale. */
+	/** Archivia o riporta attiva un'attività (resta consultabile, non accetta iscrizioni né prenotazioni). */
+	private static function archive_activity( array $p ): array {
+		$id = (int) ( $p['id'] ?? 0 );
+		$on = ! empty( $p['archived'] ) && '0' !== (string) $p['archived'];
+		Plugin::activities()->archive( $id, $on );
+		return array( Ui::url( 'asem-activity', array( 'id' => $id ) ), $on ? \AssociazioneSemplice\Texts::t( 'Attività archiviata: resta consultabile, ma non accetta più iscrizioni né prenotazioni.' ) : \AssociazioneSemplice\Texts::t( 'Attività riportata attiva.' ) );
+	}
+
 	private static function duplicate_activity( array $p ): array {
 		$new = \AssociazioneSemplice\ActivityCopy::duplicate(
 			(int) ( $p['id'] ?? 0 ),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Core\Console;
 
 use App\Modules\AreaSoci\Contracts\PaymentWebhookHealth;
+use App\Modules\AreaSoci\Contracts\WalletCertificateHealth;
 use App\Modules\Backup\Contracts\BackupCompression;
 use App\Modules\Backup\Contracts\ExternalCopy;
 use App\Modules\Cifratura\Contracts\KeyVault;
@@ -107,6 +108,7 @@ final class HealthCommand extends Command
             'ripiego della posta' => $this->mailFallback(...),
             'lavori non riusciti' => fn () => $this->jobsFailed($db),
             'incassi online in coda' => PaymentWebhookHealth::check(...),
+            'certificato di Apple Wallet' => WalletCertificateHealth::check(...),
             'invio dei consumi al portale' => $this->usageSent(...),
             'controllo notturno dei saldi' => fn () => $this->balancesRun($balances),
             'copia dei dati' => function () use ($compression): void {

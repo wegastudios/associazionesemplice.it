@@ -804,7 +804,7 @@ class PeopleService {
 			)
 		);
 		if ( ! empty( $in['membership'] ) ) {
-			$this->set_membership( $id, Settings::membership_year()->label(), true, 'manual' );
+			$this->set_membership( $id, Settings::membership_year()->label(), true, 'manual', null, Texts::t( 'Passaggio da ospite a socio' ) );
 		}
 		Audit::log( 'person.promoted', 'person', $id, array( 'from' => 'guest', 'to' => $type ) );
 		GuestInvite::forget_person( $id ); // è diventato socio: l'avviso «da invitare ad associarsi» non serve più
@@ -1053,7 +1053,11 @@ class PeopleService {
 		if ( Plugin::activities()->has_future_for_others( $id ) ) {
 			throw new \InvalidArgumentException( 'Ha prenotato per altre persone a date future: annulla prima quelle prenotazioni.' );
 		}
-		Privacy::anonymize( $id ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
+		if ( empty( $p['anonymized_at'] ) && Privacy::member_in_open_year( $id ) ) {
+			$this->deactivate( $p );
+			return;
+		}
+		Privacy::anonymize( $id, true ); // con i suoi controlli: carica nel direttivo, corsi aperti, prestiti, prenotazioni future
 		$this->db()->update(
 			Db::t( 'people' ),
 			array( 'deleted_at' => Db::now(), 'card_number' => null, 'wp_user_id' => null ),
@@ -1064,6 +1068,43 @@ class PeopleService {
 		Frontend\Actions::forget_group_draft( $id );
 		Audit::log( 'person.deleted', 'person', $id, array( 'type' => $p['type'] ) );
 		do_action( 'asem_person_deleted', $id, $p ); // le estensioni cancellano i dati che non servono più (per esempio dati sanitari e firme)
+	}
+
+	/**
+	 * «Elimina persona» per chi è socio in un anno fiscale non chiuso (decisione del titolare del 10/12/2026) non anonimizza: disattiva.
+	 * Si registra la cessazione (sospeso), si cancellano utente WordPress (se era solo socio), sessioni, accessi e legami di tutela; nome, dati,
+	 * certificati e riga del libro soci restano. Dopo la chiusura dell'anno «Anonimizza» torna disponibile.
+	 */
+	public static function deactivates( int $id ): bool {
+		$p = Plugin::people()->get( $id );
+		return $p && empty( $p['deleted_at'] ) && empty( $p['anonymized_at'] ) && Privacy::member_in_open_year( $id );
+	}
+
+	/** @throws \InvalidArgumentException */
+	private function deactivate( array $p ): void {
+		$id  = (int) $p['id'];
+		$why = Privacy::blocker( $id, false ); // gli stessi controlli dell'anonimizzazione: carica, ospiti, corsi aperti, prestiti, prenotazioni future
+		if ( '' !== $why ) {
+			throw new \InvalidArgumentException( $why ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		if ( MemberType::is_member( (string) $p['type'] ) && empty( $p['left_on'] ) ) {
+			MemberBook::set_left( $id, max( Db::today(), (string) $p['joined_on'] ) ); // cessazione: sospeso, niente prenotazioni, promemoria e comunicazioni ai soci
+		} elseif ( empty( $p['suspended_at'] ) ) {
+			$this->db()->update( Db::t( 'people' ), array( 'suspended_at' => Db::now() ), array( 'id' => $id ) );
+		}
+		$uid = (int) ( $p['wp_user_id'] ?? 0 );
+		$this->db()->update( Db::t( 'people' ), array( 'wp_user_id' => null, 'updated_at' => Db::now() ), array( 'id' => $id ) );
+		Guardians::forget( $id );
+		MemberSession::forget_person( $id ); // sessioni, password e codici di accesso proprio
+		Frontend\Actions::forget_group_draft( $id );
+		if ( $uid > 0 ) {
+			$user = get_userdata( $uid );
+			if ( $user && Gatekeeper::is_member_only( (array) $user->roles ) ) {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+				wp_delete_user( $uid );
+			}
+		}
+		Audit::log( 'person.deactivated', 'person', $id, array( 'type' => $p['type'] ) ); // senza il nome
 	}
 
 	// ---------- Utenti WordPress ----------
@@ -1198,7 +1239,12 @@ class PeopleService {
 	}
 
 	/** Iscrive o toglie l'iscrizione per un anno sociale (es. "2025/2026"). Non vale per fondatori e ospiti. */
-	public function set_membership( int $person_id, string $year_label, bool $enabled, string $source = 'manual', ?int $tx_id = null ): void {
+	/**
+	 * Attiva o toglie la tessera di un anno. Il motivo di un'attivazione a mano (senza incasso) va nel registro delle azioni: dalla scheda del socio è obbligatorio ({@see Admin\Actions}), come nel gestionale.
+	 *
+	 * @param string $reason perché la tessera non passa da un incasso (per l'attivazione a mano)
+	 */
+	public function set_membership( int $person_id, string $year_label, bool $enabled, string $source = 'manual', ?int $tx_id = null, string $reason = '' ): void {
 		$p = $this->get( $person_id );
 		if ( ! $p ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
@@ -1209,6 +1255,7 @@ class PeopleService {
 		if ( MemberType::is_auto_renewed( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Il socio fondatore ha la tessera sempre valida: non c\'è nulla da rinnovare o togliere.' );
 		}
+		$reason = mb_substr( trim( $reason ), 0, 200 );
 		list( $label, $from, $to ) = $this->membership_span( $person_id, $year_label );
 		YearLock::assert_range_open( $from, $to ); // una tessera che cade interamente in anni fiscali chiusi non si aggiunge né si toglie: l'anno fiscale va riaperto
 		if ( $enabled ) {
@@ -1216,7 +1263,7 @@ class PeopleService {
 		} else {
 			$this->db()->update( Db::t( 'memberships' ), array( 'deleted_at' => Db::now() ), array( 'person_id' => $person_id, 'social_year' => $label ) );
 		}
-		Audit::log( $enabled ? 'membership.set' : 'membership.removed', 'person', $person_id, array( 'social_year' => $label, 'source' => $source ) );
+		Audit::log( $enabled ? 'membership.set' : 'membership.removed', 'person', $person_id, array_filter( array( 'social_year' => $label, 'source' => $source, 'reason' => $reason ), 'strlen' ) );
 	}
 
 	/**

@@ -24,7 +24,7 @@ final class Plugin {
 	 * Versione dello schema del database (la storia dei cambi è accanto a {@see Install::DB_VERSION}, che vale questa).
 	 * Sta qui perché il confronto con quella salvata si fa a ogni richiesta: così la classe Install, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const DB_VERSION = '89';
+	const DB_VERSION = '91';
 
 	/** Opzione con la versione dello schema salvata (la stessa di {@see Install::DB_VERSION_OPTION}). */
 	const DB_VERSION_OPTION = 'asem_db_version';
@@ -190,6 +190,7 @@ final class Plugin {
 			'asem_release_holds'          => array( 'hourly', 900, 'Holds', 'release_expired', '' ),
 			'asem_event_requests'         => array( 'hourly', 1500, 'EventRequests', 'run', '' ),
 			'asem_send_reminders'         => array( 'daily', 600, 'Reminders', 'run', '' ),
+			'asem_auto_suspend'           => array( 'daily', 3900, 'AutoSuspend', 'run', '' ), // sospensione automatica dei soci che non rinnovano (solo se l'ente la accende)
 			'asem_purge_backups'          => array( 'hourly', 1200, 'Backup', 'purge_old', '' ),
 			'asem_purge_counters'         => array( 'hourly', 1100, 'Counters', 'purge', '' ), // contatori dei tentativi scaduti
 			'asem_private_folder_check'   => array( 'daily', 3000, 'PrivateFolder', 'cron', '' ),
@@ -224,6 +225,8 @@ final class Plugin {
 		'asem_privacy_export'  => 'Privacy',
 		'asem_doc'             => 'Docs',
 		'asem_document'        => 'Documents',
+		'asem_year_archive'    => 'YearArchive',
+		'asem_minute_signed'   => 'MinuteSignatures',
 		'asem_item_file'       => 'Inventory',
 	);
 

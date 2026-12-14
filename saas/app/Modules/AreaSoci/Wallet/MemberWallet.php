@@ -13,8 +13,9 @@ use InvalidArgumentException;
 use SensitiveParameter;
 
 /**
- * Tessera nel telefono (Apple Wallet e Google Wallet): spenta di default, per associazione. Ogni associazione usa i propri
- * certificati (Apple Developer, Google Cloud); le chiavi private stanno cifrate, mai nei log. Nessuna chiamata verso Apple o Google.
+ * Tessera nel telefono (Apple Wallet e Google Wallet): spenta di default, per associazione. Apple: un solo certificato della
+ * piattaforma (PlatformAppleCertificate, file sul server); Google: la chiave dell'ente (cifrata, mai nei log). Nessuna chiamata
+ * verso Apple o Google.
  *
  * @phpstan-import-type Card from ApplePass
  */
@@ -25,7 +26,7 @@ final readonly class MemberWallet
     /** Colore della tessera nel telefono (blu scuro, leggibile con testo bianco). */
     public const COLOR = '#1f4e79';
 
-    public function __construct(private OrgSettings $settings, private AuditLog $audit, private AddOns $addOns) {}
+    public function __construct(private OrgSettings $settings, private AuditLog $audit, private AddOns $addOns, private PlatformAppleCertificate $apple) {}
 
     public function setting(): bool
     {
@@ -39,9 +40,7 @@ final readonly class MemberWallet
 
     public function appleReady(): bool
     {
-        $s = WalletSettings::query()->first();
-
-        return $this->enabled() && $s !== null && $s->apple_key !== null && $s->apple_cert_pem !== null && $s->apple_wwdr_pem !== null && ! $this->expired($s->apple_expires);
+        return $this->enabled() && $this->apple->ready();
     }
 
     public function googleReady(): bool
@@ -51,21 +50,14 @@ final readonly class MemberWallet
         return $this->enabled() && $s !== null && $s->google_key !== null && $s->google_email !== null && $s->google_issuer !== null;
     }
 
-    private function expired(?string $date): bool
-    {
-        return $date !== null && $date < gmdate('Y-m-d');
-    }
-
-    /** @return array{enabled: bool, supported: bool, apple: array{ok: bool, pass_type: string, team: string, expires: string}|null, google: array{ok: bool, issuer: string, email: string}|null} (mai le chiavi) */
+    /** @return array{enabled: bool, supported: bool, apple: array{ok: bool}, google: array{ok: bool, issuer: string, email: string}|null} (mai le chiavi; Apple è della piattaforma: «ok» = pronto a firmare) */
     public function status(): array
     {
         $s = WalletSettings::query()->first();
-        $apple = $s !== null && $s->apple_key !== null && $s->apple_cert_pem !== null && $s->apple_wwdr_pem !== null
-            ? ['ok' => ! $this->expired($s->apple_expires), 'pass_type' => (string) $s->apple_pass_type, 'team' => (string) $s->apple_team, 'expires' => (string) $s->apple_expires] : null;
         $google = $s !== null && $s->google_key !== null && $s->google_email !== null
             ? ['ok' => true, 'issuer' => (string) $s->google_issuer, 'email' => (string) $s->google_email] : null;
 
-        return ['enabled' => $this->setting(), 'supported' => WalletCredentials::supported(), 'apple' => $apple, 'google' => $google];
+        return ['enabled' => $this->setting(), 'supported' => WalletCredentials::supported(), 'apple' => ['ok' => $this->apple->ready()], 'google' => $google];
     }
 
     public function setEnabled(bool $on): void
@@ -77,54 +69,6 @@ final readonly class MemberWallet
     private function row(): WalletSettings
     {
         return WalletSettings::query()->first() ?? WalletSettings::query()->create([]);
-    }
-
-    /**
-     * @throws InvalidArgumentException
-     */
-    public function saveApple(string $p12, #[SensitiveParameter] string $password, string $wwdr): void
-    {
-        $this->storeApple(WalletCredentials::fromP12($p12, $password), $wwdr);
-    }
-
-    /**
-     * Certificato e chiave privata in PEM (in alternativa al .p12, che con OpenSSL 3 non si apre se è cifrato con algoritmi
-     * vecchi, come li esporta Accesso Portachiavi). La chiave si cifra come per il .p12 e non tocca il disco.
-     *
-     * @throws InvalidArgumentException
-     */
-    public function saveApplePem(string $cert, #[SensitiveParameter] string $key, string $wwdr): void
-    {
-        $this->storeApple(WalletCredentials::fromPem($cert, $key), $wwdr);
-    }
-
-    /**
-     * @param  array{cert: string, key: string}  $pair
-     *
-     * @throws InvalidArgumentException
-     */
-    private function storeApple(#[SensitiveParameter] array $pair, string $wwdr): void
-    {
-        if (! WalletCredentials::supported()) {
-            throw new InvalidArgumentException('Questo server non può creare le tessere per Apple Wallet (servono le estensioni zip e openssl di PHP).');
-        }
-        WalletCredentials::checkPair($pair['cert'], $pair['key']);
-        $info = WalletCredentials::certInfo($pair['cert']);
-        if ($info['pass_type'] === '' || $info['team'] === '') {
-            throw new InvalidArgumentException('Questo non è un certificato «Pass Type ID» di Apple: non contiene l\'identificativo del pass.');
-        }
-        if ($info['expires'] !== '' && $info['expires'] < gmdate('Y-m-d')) {
-            throw new InvalidArgumentException('Il certificato è scaduto: scaricane uno nuovo dal tuo account Apple Developer.');
-        }
-        $wwdrPem = WalletCredentials::toPem($wwdr);
-        if (@openssl_x509_read($wwdrPem) === false) {
-            throw new InvalidArgumentException('Il certificato intermedio WWDR non è valido.');
-        }
-        $this->row()->update([
-            'apple_pass_type' => $info['pass_type'], 'apple_team' => $info['team'], 'apple_cert_pem' => $pair['cert'], 'apple_wwdr_pem' => $wwdrPem,
-            'apple_expires' => $info['expires'] === '' ? null : $info['expires'], 'apple_key' => $pair['key'],
-        ]);
-        $this->audit->record('wallet.apple_saved', 'app.wallet_settings', null, ['pass_type' => $info['pass_type'], 'expires' => $info['expires']]);
     }
 
     /** @throws InvalidArgumentException */
@@ -139,7 +83,7 @@ final readonly class MemberWallet
         $this->audit->record('wallet.google_saved', 'app.wallet_settings', null, ['issuer' => $issuer]);
     }
 
-    /** Toglie i certificati e le chiavi e spegne la funzione. */
+    /** Toglie la chiave di Google dell'ente e spegne la funzione (il certificato di Apple è della piattaforma e non si tocca). */
     public function clear(): void
     {
         WalletSettings::query()->delete();
@@ -154,12 +98,12 @@ final readonly class MemberWallet
      */
     public function applePass(array $card): string
     {
-        $s = WalletSettings::query()->first();
-        if (! $this->appleReady() || $s === null) {
+        $loaded = $this->appleReady() ? $this->apple->load() : null;
+        if ($loaded === null) {
             throw new InvalidArgumentException('Apple Wallet non è configurato.');
         }
 
-        return ApplePass::build(['pass_type' => (string) $s->apple_pass_type, 'team' => (string) $s->apple_team, 'cert' => (string) $s->apple_cert_pem, 'key' => (string) $s->apple_key, 'wwdr' => (string) $s->apple_wwdr_pem], $card);
+        return ApplePass::build(['pass_type' => $loaded['pass_type'], 'team' => $loaded['team'], 'cert' => $loaded['cert'], 'key' => $loaded['key'], 'wwdr' => $loaded['wwdr']], $card);
     }
 
     /**

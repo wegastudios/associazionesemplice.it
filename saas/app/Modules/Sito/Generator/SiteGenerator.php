@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Generator;
 
+use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Contracts\PublicCourse;
 use App\Modules\Sito\Contracts\PublicEvent;
 use App\Modules\Sito\Contracts\SiteContent;
@@ -27,7 +28,7 @@ final class SiteGenerator
      * @param  string|null  $reportUrl  pagina pubblica di segnalazione: se c'è, il piè di pagina ha il link «Segnala questo sito»
      * @param  bool  $stats  statistiche anonime accese: la pagina privacy lo dice
      */
-    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false) {}
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false, private readonly ConsentBundle $consent = new ConsentBundle) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -50,31 +51,170 @@ final class SiteGenerator
         foreach ($pages as $page) {
             $nav[] = ['slug' => self::str($page, 'slug'), 'title' => self::str($page, 'title')];
         }
+        // Le pagine degli elenchi pubblici ci sono solo se c'è qualcosa; una pagina del sito con lo stesso nome ha la precedenza.
+        $lists = [];
+        foreach (['eventi' => ['Calendario', self::calendarBody($content->events)], 'documenti' => ['Documenti', self::documentsBody($content->documents)], 'convenzioni' => ['Convenzioni', self::conventionsBody($content->conventions)]] as $slug => [$title, $body]) {
+            if ($body !== '' && ! in_array($slug, array_column($nav, 'slug'), true)) {
+                $lists[$slug] = [$title, $body];
+                $nav[] = ['slug' => $slug, 'title' => $title];
+            }
+        }
 
         $files = [
             'assets/site.css' => SiteCss::base(),
             'assets/theme.css' => SiteCss::theme($palette, $font),
         ];
+        $mapSlug = self::contactSlug($pages);
         foreach ($pages as $page) {
             $slug = self::str($page, 'slug');
             $path = $slug === 'home' ? 'index.html' : $slug.'/index.html';
-            $files[$path] = $this->page($page, $site, $action, $nav, $identity, $content);
+            $media = ($slug === $mapSlug ? $this->consent->mediaHtml('map') : '').($slug === 'home' ? $this->consent->mediaHtml('video') : '');
+            $html = $this->page($page, $site, $action, $nav, $identity, $content);
+            $files[$path] = $media === '' ? $html : str_replace('</main>', $media.'</main>', $html);
         }
 
         foreach ($content->events as $event) {
-            $files['eventi/'.self::slugFor($event->name, $event->id).'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity);
+            $slug = 'eventi/'.self::slugFor($event->name, $event->id);
+            $files[$slug.'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity, $content->booking[$event->id] ?? null);
+            $files[$slug.'/evento.ics'] = EventIcs::from($event, $identity->name);
         }
         foreach ($content->courses as $course) {
-            $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
+            $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity, $content->booking[$course->id] ?? null);
+        }
+
+        foreach ($lists as $slug => [$title, $body]) {
+            $full = $title.' — '.self::str($site, 'name');
+            $files[$slug.'/index.html'] = $this->shell($full, $full, '../', $slug, $body, $site, $action, $nav, $identity, $this->seo('/'.$slug, $full, $full));
         }
 
         // Privacy e note legali: sempre presenti, compilate con i dati dell'ente (saas/docs/SITI.md §5).
-        $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity);
+        $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity, $content->booking !== []);
+        if (! $this->consent->isEmpty()) {
+            $files += $this->consent->files();
+            $files['cookie/index.html'] = $this->shell('Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.', '../', 'cookie', $this->consent->cookiePageHtml(), $site, $action, $nav, $identity, $this->seo('/cookie', 'Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.'));
+        }
         if ($this->baseUrl !== null) {
             $files['sitemap.xml'] = $this->sitemap(array_keys($files));
         }
 
         return $files;
+    }
+
+    /** @param  list<array{id: string, title: string, category: string, date: string|null, description: string, extension: string, size: int}>  $documents */
+    private static function documentsBody(array $documents): string
+    {
+        if ($documents === []) {
+            return '';
+        }
+        $groups = [];
+        foreach ($documents as $d) {
+            $meta = array_filter([$d['date'] !== null ? self::day($d['date']) : null, strtoupper($d['extension']).', '.max(1, (int) round($d['size'] / 1024)).' KB']);
+            $groups[$d['category']][] = '<li><a href="/documenti/'.self::e($d['id']).'/file" rel="nofollow">'.self::e($d['title']).'</a> <span class="meta">('.self::e(implode(' · ', $meta)).')</span>'
+                .($d['description'] !== '' ? '<br>'.self::e($d['description']) : '').'</li>';
+        }
+        $out = '';
+        foreach ($groups as $category => $items) {
+            $out .= ($category !== '' ? '<h2>'.self::e((string) $category).'</h2>' : '').'<ul>'.implode('', $items).'</ul>';
+        }
+
+        return '<section class="section"><div class="wrap"><h1>Documenti</h1>'.$out.'</div></section>';
+    }
+
+    /** @param  list<array{name: string, category: string, benefit: string, terms: string, address: string, phone: string, email: string, website: string, valid_to: string|null}>  $conventions */
+    private static function conventionsBody(array $conventions): string
+    {
+        if ($conventions === []) {
+            return '';
+        }
+        $out = '';
+        foreach ($conventions as $c) {
+            $contacts = array_filter([$c['address'], $c['phone'], $c['email']]);
+            $web = preg_match('#^https?://#i', $c['website']) === 1 ? '<p><a href="'.self::e($c['website']).'" rel="noopener nofollow" target="_blank">Sito web</a></p>' : '';
+            $out .= '<article><h2>'.self::e($c['name']).'</h2>'.($c['category'] !== '' ? '<p class="meta">'.self::e($c['category']).'</p>' : '')
+                .'<p><strong>'.self::e($c['benefit']).'</strong></p>'.self::paragraphs($c['terms'])
+                .($contacts !== [] ? '<p>'.self::e(implode(' · ', $contacts)).'</p>' : '').$web
+                .($c['valid_to'] !== null ? '<p class="meta">Fino al '.self::e(self::day($c['valid_to'])).'</p>' : '').'</article>';
+        }
+
+        return '<section class="section"><div class="wrap"><h1>Convenzioni</h1><p>Sconti e vantaggi per i soci.</p>'.$out.'</div></section>';
+    }
+
+    private static function day(string $iso): string
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $iso, $m) === 1 ? $m[3].'/'.$m[2].'/'.$m[1] : $iso;
+    }
+
+    /** Mappa, calendario personale, condivisione e contatti: solo collegamenti, nessuno script e nulla di terzi nella pagina. */
+    private function eventExtras(PublicEvent $e, SiteIdentity $identity): string
+    {
+        $links = ['<a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'/evento.ics">Aggiungi al calendario</a>'];
+        if ($e->place !== null && $e->place !== '') {
+            $links[] = self::external('https://www.google.com/maps/search/?api=1&query='.rawurlencode($e->place), 'Apri la mappa');
+        }
+        $out = '<p class="links">'.implode(' · ', $links).'</p>';
+        if ($this->baseUrl !== null) {
+            $url = $this->baseUrl.'/eventi/'.self::slugFor($e->name, $e->id);
+            $out .= '<p class="links">Condividi: '.implode(' · ', [
+                self::external('https://wa.me/?text='.rawurlencode($e->name.' '.$url), 'WhatsApp'),
+                self::external('https://www.facebook.com/sharer/sharer.php?u='.rawurlencode($url), 'Facebook'),
+                '<a href="mailto:?subject='.rawurlencode($e->name).'&amp;body='.rawurlencode($url).'">Email</a>',
+            ]).'</p>';
+        }
+        $contacts = [];
+        if ($identity->email !== null && $identity->email !== '') {
+            $contacts[] = '<a href="mailto:'.self::e($identity->email).'">'.self::e($identity->email).'</a>';
+        }
+        if ($identity->phone !== null && $identity->phone !== '') {
+            $contacts[] = self::e($identity->phone);
+        }
+
+        return $contacts === [] ? $out : $out.'<p>Per informazioni: '.implode(' · ', $contacts).'</p>';
+    }
+
+    private static function external(string $url, string $label): string
+    {
+        return '<a href="'.self::e($url).'" target="_blank" rel="noopener noreferrer nofollow">'.self::e($label).'</a>';
+    }
+
+    /**
+     * Gli eventi futuri mese per mese (arrivano già in ordine di data).
+     *
+     * @param  list<PublicEvent>  $events
+     */
+    private static function calendarBody(array $events): string
+    {
+        $names = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+        $months = [];
+        foreach ($events as $e) {
+            $key = preg_match('/^(\d{4})-(\d{2})/', $e->startsAt, $m) === 1 ? ($names[(int) $m[2] - 1] ?? '').' '.$m[1] : '';
+            $months[$key][] = '<li><a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'">'.self::e($e->name).'</a> <span class="meta">'
+                .self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</span></li>';
+        }
+        $out = '';
+        foreach ($months as $month => $items) {
+            $out .= '<h2>'.self::e((string) $month).'</h2><ul>'.implode('', $items).'</ul>';
+        }
+
+        return $out === '' ? '' : '<section class="section"><div class="wrap"><h1>Calendario</h1>'.$out.'</div></section>';
+    }
+
+    /**
+     * La pagina dove va la mappa: la prima con la sezione dei contatti, altrimenti la principale.
+     *
+     * @param  array<mixed>  $pages
+     */
+    private static function contactSlug(array $pages): string
+    {
+        foreach ($pages as $page) {
+            $sections = is_array($page) && is_array($page['sections'] ?? null) ? $page['sections'] : [];
+            foreach ($sections as $section) {
+                if (is_array($section) && ($section['type'] ?? null) === SectionType::Contact->value) {
+                    return self::str($page, 'slug');
+                }
+            }
+        }
+
+        return 'home';
     }
 
     /**
@@ -131,18 +271,10 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i): string
+    private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i, bool $booking = false): string
     {
         $contact = array_values(array_filter([$i->email !== null && $i->email !== '' ? 'email '.$i->email : null, $i->phone !== null && $i->phone !== '' ? 'telefono '.$i->phone : null]));
-        $owner = self::e($i->name).($i->address !== null && $i->address !== '' ? ', '.self::e($i->address) : '').($i->taxCode !== null && $i->taxCode !== '' ? ', codice fiscale '.self::e($i->taxCode) : '');
-        $body = '<article class="section"><div class="wrap"><h1>Privacy e note legali</h1>'
-            .'<h2>Chi gestisce il sito</h2><p>'.$owner.'.</p>'
-            .'<h2>Cosa raccoglie questo sito</h2><p>Questo sito non usa cookie, non ti profila e non carica script o servizi di altri. Non ha moduli che raccolgono i tuoi dati: se vuoi metterti in contatto usi i recapiti indicati, e i dati che ci invii (per esempio il tuo indirizzo email) li usiamo solo per risponderti.</p>'
-            .($this->stats ? '<p>Per sapere quante persone visitano le pagine contiamo le visite in forma anonima: per ogni pagina e giorno conserviamo solo un numero, senza cookie e senza dati che identificano chi visita.</p>' : '')
-            .'<p>Il server che ospita il sito registra per brevi periodi i dati tecnici di ogni visita (indirizzo di rete, pagina richiesta, data e ora), necessari alla sicurezza e al funzionamento del servizio.</p>'
-            .'<h2>I tuoi diritti</h2><p>Puoi chiedere di accedere ai dati che ti riguardano, correggerli, cancellarli o limitarne l\'uso, e opporti al trattamento (artt. 15-22 del Regolamento UE 2016/679)'
-            .($contact !== [] ? ': scrivi o chiama a '.self::e(implode(', ', $contact)) : '').'. Puoi anche presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>'
-            .'</div></article>';
+        $body = PrivacyText::body($i, $contact, $this->stats, $this->consent, $booking);
 
         return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
@@ -152,13 +284,15 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function eventPage(PublicEvent $e, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    private function eventPage(PublicEvent $e, array $site, ?array $action, array $nav, SiteIdentity $identity, ?string $booking = null): string
     {
         $body = '<article class="section"><div class="wrap"><h1>'.self::e($e->name).'</h1>'
             .'<p class="lead">'.self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</p>'
             .'<p>'.self::e(self::price($e->feeCents)).($e->seatsFree !== null ? ' · '.self::e(self::seats($e->seatsFree)) : '').'</p>'
             .self::paragraphs($e->description)
             .($e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'">' : '')
+            .($booking !== null ? '<p><a class="btn" href="'.self::e($booking).'" rel="nofollow">Prenota (non soci)</a></p>' : '')
+            .$this->eventExtras($e, $identity)
             .'</div></article>';
         $ld = [
             '@context' => 'https://schema.org', '@type' => 'Event', 'name' => $e->name, 'description' => $e->description,
@@ -181,13 +315,14 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function coursePage(PublicCourse $c, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    private function coursePage(PublicCourse $c, array $site, ?array $action, array $nav, SiteIdentity $identity, ?string $booking = null): string
     {
         $body = '<article class="section"><div class="wrap"><h1>'.self::e($c->name).'</h1>'
             .'<p class="lead">'.self::e(self::schedule($c->schedule)).($c->place !== null && $c->place !== '' ? ' · '.self::e($c->place) : '').'</p>'
             .'<p>'.self::e(self::price($c->feeCents)).($c->seatsFree !== null ? ' · '.self::e(self::seats($c->seatsFree)) : '').'</p>'
             .self::paragraphs($c->description)
             .($c->posterUrl !== null ? '<img src="'.self::e($c->posterUrl).'" alt="Locandina: '.self::e($c->name).'">' : '')
+            .($booking !== null ? '<p><a class="btn" href="'.self::e($booking).'" rel="nofollow">Iscriviti (non soci)</a></p>' : '')
             .'</div></article>';
 
         return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity, $this->seo('/corsi/'.self::slugFor($c->name, $c->id), $c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, 'article'));
@@ -240,12 +375,13 @@ final class SiteGenerator
             .'<title>'.self::e($fullTitle).'</title>'
             .'<meta name="description" content="'.self::e($description).'">'
             .'<link rel="stylesheet" href="'.$depth.'assets/theme.css"><link rel="stylesheet" href="'.$depth.'assets/site.css">'
+            .($this->consent->isEmpty() ? '' : '<link rel="stylesheet" href="'.$depth.'assets/consenso.css"><script src="'.$depth.'assets/consenso.js" defer></script>')
             .$head
             .'</head><body><a class="skip" href="#contenuto">Vai al contenuto</a>'
             .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
             .'<nav class="nav" aria-label="Menu principale">'.$menu.'</nav></div></header>'
             .'<main id="contenuto">'.$body.'</main>'
-            .$this->footer($identity).$actionHtml.'</body></html>'."\n";
+            .$this->footer($identity).$actionHtml.self::whatsapp($site, $identity).'</body></html>'."\n";
     }
 
     /** @param  array<mixed>  $section */
@@ -460,6 +596,22 @@ final class SiteGenerator
         return $out;
     }
 
+    /**
+     * Pulsante WhatsApp fisso verso la segreteria: un semplice collegamento (nessuno script, nulla parte finché non si tocca).
+     *
+     * @param  array<mixed>  $site
+     */
+    private static function whatsapp(array $site, SiteIdentity $identity): string
+    {
+        $number = ($site['whatsapp'] ?? false) === true ? WhatsappNumber::from($identity->phone) : null;
+        if ($number === null) {
+            return '';
+        }
+
+        return '<a class="wa-float" href="https://wa.me/'.$number.'?text='.rawurlencode('Ciao, vorrei informazioni su '.$identity->name)
+            .'" target="_blank" rel="noopener noreferrer" aria-label="Scrivi alla segreteria su WhatsApp">Scrivici su WhatsApp</a>';
+    }
+
     private function footer(SiteIdentity $i): string
     {
         $rows = ['<p><strong>'.self::e($i->name).'</strong></p>'];
@@ -480,6 +632,9 @@ final class SiteGenerator
         }
 
         $rows[] = '<p><a href="/privacy">Privacy e note legali</a></p>';
+        if (! $this->consent->isEmpty()) {
+            $rows[] = '<p><a href="/cookie">Cookie e servizi</a>'.($this->consent->needsBanner() ? ' · <button type="button" class="cs-link" data-consent-open>Gestisci cookie</button>' : '').'</p>';
+        }
         if ($this->reportUrl !== null) {
             $rows[] = '<p><a href="'.self::e($this->reportUrl).'" rel="nofollow">Segnala questo sito</a></p>';
         }

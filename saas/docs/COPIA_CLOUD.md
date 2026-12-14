@@ -28,10 +28,22 @@ suo cloud. **Spenta** (`SAAS_CLOUD_COPY`, funzione `cloud_copy`), senza pacchett
 - Errori: file rifiutato, si riprova dopo 1, 2, 4… fino a 24 ore; servizio che non risponde, al giro dopo; spazio finito,
   una volta al giorno; permesso scaduto, fermo finché l'associazione non ricollega.
 
+## Pagina «Copia nel cloud»
+
+- `/gestionale/copia-nel-cloud`, per titolare e amministratore; collegare e scollegare chiedono la password. Si vedono solo i
+  servizi con l'app registrata.
+- Tre dichiarazioni obbligatorie (titolare 10/12/2026): account intestato all'associazione; dati nell'Unione europea, ne risponde
+  l'associazione; le copie non seguono le nostre cancellazioni e l'associazione garantisce i tempi di conservazione di legge. Nel registro azioni `cloud.declarations_accepted`, con data,
+  utente e versione del testo: se il testo cambia si alza `CloudConnector::DECLARATIONS_VERSION`.
+- Permesso con `state` e PKCE, validi una volta e per 15 minuti, per la stessa sessione e la stessa associazione. Indirizzi di
+  ritorno da registrare, con `APP_URL` davanti: `/gestionale/copia-nel-cloud/ritorno/google` e `…/ritorno/microsoft`.
+- Ricollegare crea una riga nuova e svuota il registro delle copie, perché l'account può essere un altro: le copie già
+  presenti si riconoscono e non si caricano di nuovo, quelle che l'associazione ha cancellato tornano.
+- Scollegare cancella permesso e registro, non i file.
+
 ## Da fare
 
-1. Pagina «Collega» per titolare e amministratore: l'ente sceglie Google Drive o OneDrive (titolare 10/12/2026), e scollega.
-2. Prova con account veri: cartelle create da sole da OneDrive, file grandi, account di Microsoft 365. Dropbox, SharePoint e
+1. Prova con account veri: cartelle create da sole da OneDrive, file grandi, account di Microsoft 365. Dropbox, SharePoint e
    WebDAV più avanti.
-3. Avviso per email e in Home quando il collegamento è da rifare o lo spazio è finito.
-4. Documenti della vita associativa e fatture: li offrono i rispettivi moduli.
+2. Avviso per email (in Home c'è già) quando il collegamento è da rifare o lo spazio è finito.
+3. Documenti della vita associativa e fatture: li offrono i rispettivi moduli.

@@ -149,3 +149,17 @@ it('tessera gli iscritti a una singola attività che sono soci attivi', function
         ->assertSessionHas('status', 'Tessere create: 1 (2 saltati: avevano già la tessera o non sono soci attivi).');
     $this->actingAs($this->anna)->post('/gestionale/sport/tessere/attivita', ['activity_id' => (string) Str::uuid7()] + $card)->assertSessionHasErrors('form');
 });
+
+it('sport e disciplina dell\'attività finiscono nel file per gli enti', function (): void {
+    $year = now()->format('Y');
+    $this->actingAs($this->anna)->post('/gestionale/attivita', ['name' => 'Scuola nuoto', 'kind' => 'course', 'social_year' => $year, 'billing' => 'monthly', 'fee' => '30,00', 'weekdays' => [2], 'resource' => 'none', 'sport' => 'Nuoto', 'discipline' => '  Stile   libero '])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        $activity = DB::table('app.activities')->where('name', 'Scuola nuoto')->first(['id', 'sport', 'discipline']);
+        expect($activity?->sport)->toBe('Nuoto')->and($activity?->discipline)->toBe('Stile libero');
+        DB::table('app.enrollments')->insert(['org_id' => $this->alfa->id, 'id' => (string) Str::uuid7(), 'activity_id' => $activity?->id, 'person_id' => $this->person, 'start_month' => now()->format('Y-m'), 'end_month' => null, 'cancelled_at' => null]);
+    });
+    $this->actingAs($this->anna)->post('/gestionale/sport/tessere', ['person_id' => $this->person, 'body' => 'coni', 'season' => '2025/26', 'expires_on' => '2099-12-31'])->assertRedirect();
+    $csv = $this->actingAs($this->anna)->get('/gestionale/sport/tessere/portali.csv')->assertOk()->getContent();
+    expect($csv)->toContain('Nuoto')->toContain('Stile libero');
+});

@@ -110,7 +110,7 @@ it('sospende e riattiva con il motivo obbligatorio, nel registro e con l\'email 
         fn (SiteModerationNotice $n, array $channels, AnonymousNotifiable $to): bool => $n->suspended && $to->routes['mail'] === 'titolare@example.com' && $n->reason === 'Foto protetta da copyright');
 
     $this->post($base.'/sospendi', ['reason' => 'Di nuovo'])->assertSessionHasErrors('reason');
-    $this->get('/saas/admin/moderazione-siti')->assertSee('Sospeso dal')->assertSee('Riattiva');
+    $this->get('/saas/admin/moderazione-siti')->assertSee('Sospeso dal')->assertSee('Riattiva')->assertSee('class="primary"', false);
 
     $this->post($base.'/riattiva', ['reason' => 'Foto tolta'])->assertRedirect('/saas/admin/moderazione-siti');
     expect($this->fake->calls[1])->toBe(['resume', $this->org->id, $this->site])

@@ -28,6 +28,7 @@ final class PrivateFiles {
 		$s = array(
 			array( 'key' => 'attachments', 'table' => 'attachments', 'stored' => 'stored_name', 'sha' => 'sha256', 'enc' => 'enc_ver', 'prio' => 20, 'fields' => array() ),
 			array( 'key' => 'documents', 'table' => 'documents', 'stored' => 'file_stored', 'sha' => 'file_sha256', 'enc' => 'enc_ver', 'prio' => 30, 'fields' => array() ),
+			array( 'key' => 'minutes', 'table' => 'minutes', 'stored' => 'signed_stored', 'sha' => 'signed_sha256', 'enc' => 'signed_enc', 'prio' => 35, 'fields' => array() ), // verbali firmati e ricaricati
 			array( 'key' => 'items', 'table' => 'items', 'stored' => 'file_stored', 'sha' => 'file_sha256', 'enc' => 'enc_ver', 'prio' => 40, 'fields' => array() ),
 		);
 		$s   = (array) apply_filters( 'asem_file_sources', $s );

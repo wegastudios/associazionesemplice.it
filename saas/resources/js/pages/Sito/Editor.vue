@@ -2,8 +2,11 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import SitoModuli from '../../components/SitoModuli.vue';
+import SitoServizi from '../../components/SitoServizi.vue';
+import SitoTrasparenza from '../../components/SitoTrasparenza.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -61,6 +64,17 @@ const regenerate = () => {
         onError: () => { sending.value = false; },
     });
 };
+const sectionHint = ref({});
+// Riscrive con l'AI la sola sezione (costa una rigenerazione, come il sito intero).
+const regenerateSection = (page, id) => {
+    genError.value = '';
+    sending.value = true;
+    router.post(`/gestionale/sito/${props.site.id}/rigenera`, { instruction: sectionHint.value[id] ?? '', page, section: id }, {
+        preserveScroll: true,
+        onError: (e) => { genError.value = e.regenerate ?? 'Non è stato possibile riscrivere la sezione.'; },
+        onFinish: () => { sending.value = false; },
+    });
+};
 const note = ref('');
 const pubError = ref('');
 const put = (url, data = {}) => {
@@ -70,7 +84,9 @@ const put = (url, data = {}) => {
 const publish = () => put(`/gestionale/sito/${props.site.id}/pubblica`, { note: note.value });
 const unpublish = () => put(`/gestionale/sito/${props.site.id}/ritira`);
 const useDomain = (use) => put(`/gestionale/sito/${props.site.id}/dominio`, { use });
+const setWhatsapp = (on) => router.put(`/gestionale/sito/${props.site.id}/whatsapp`, { on }, { preserveScroll: true, onSuccess: () => { previewKey.value += 1; } });
 const setStats = (on) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on });
+const setStatsConsent = (consent) => put(`/gestionale/sito/${props.site.id}/statistiche`, { on: true, consent });
 const restore = (id) => put(`/gestionale/sito/${props.site.id}/versioni/${id}/ripristina`);
 const imageAlt = ref('');
 const imageError = ref('');
@@ -154,6 +170,10 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                     <input type="checkbox" :checked="site.stats" @change="setStats($event.target.checked)" />
                     Statistiche senza cookie: contano solo quante volte è aperta ogni pagina (niente indirizzi IP, niente dati dei visitatori).
                 </label>
+                <label v-if="site.stats" class="flex items-center gap-2">
+                    <input type="checkbox" :checked="site.statsConsent" @change="setStatsConsent($event.target.checked)" />
+                    Chiedi il consenso anche per queste statistiche: compare il banner e contiamo solo chi accetta.
+                </label>
                 <template v-if="site.stats">
                     <p>Ultimi {{ visits.days }} giorni: <strong>{{ visits.total }}</strong> visite.</p>
                     <ul v-if="visits.pages.length" class="list-disc pl-5">
@@ -169,6 +189,14 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                 </li>
             </ul>
         </section>
+
+        <SitoServizi :site-id="site.id" :services="services" />
+        <SitoModuli :site-id="site.id" :modules="modules" />
+        <label class="card mb-4 flex items-start gap-2 p-4 text-sm">
+            <input type="checkbox" :checked="whatsapp.on" :disabled="!whatsapp.number" @change="setWhatsapp($event.target.checked)" />
+            <span>Pulsante WhatsApp fisso su tutte le pagine{{ whatsapp.number ? `, verso il telefono della segreteria (+${whatsapp.number})` : ': manca un telefono valido nei dati dell’ente' }}.</span>
+        </label>
+        <SitoTrasparenza v-if="transparency" :site-id="site.id" :years="transparency" :present="pages.some((p) => p.sections.some((s) => s.type === 'transparency'))" @changed="previewKey += 1" />
 
         <details class="card mb-4 p-4">
             <summary class="cursor-pointer font-semibold">Immagini del sito ({{ assets.length }})</summary>
@@ -221,7 +249,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
 
         <p v-if="error" class="mb-3 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid gap-6 xl:grid-cols-2">
             <div class="space-y-4">
                 <p class="text-sm text-muted">Modifica i testi: l’anteprima si aggiorna. Un testo che hai scritto tu resta com’è anche quando il sito viene rigenerato.</p>
                 <section v-if="pageSlots.length" class="card space-y-3 p-4">
@@ -244,6 +272,15 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                             Non riscrivere con l’AI
                         </label>
                     </div>
+                    <details v-if="!s.locked" class="text-sm">
+                        <summary class="cursor-pointer text-muted">Riscrivi solo questa sezione con l’AI</summary>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <label :for="`ai-${s.id}`" class="sr-only">Cosa cambiare in questa sezione (facoltativo)</label>
+                            <input :id="`ai-${s.id}`" v-model="sectionHint[s.id]" class="field max-w-xl flex-1" type="text" maxlength="800" placeholder="Cosa cambiare (facoltativo)" />
+                            <button type="button" class="btn btn-secondary" :disabled="busy" @click="regenerateSection(shown.page, s.id)">{{ busy ? 'Sto scrivendo…' : 'Riscrivi' }}</button>
+                        </div>
+                        <p v-if="genError" class="mt-2 font-semibold text-danger" role="alert">{{ genError }}</p>
+                    </details>
                     <div v-for="f in s.fields" :key="f.path" class="space-y-1">
                         <label :for="`${s.id}-${f.path}`" class="block text-sm font-semibold">{{ f.label }}</label>
                         <textarea v-if="f.long" :id="`${s.id}-${f.path}`" class="field" rows="4" :value="f.value" @change="saveText(shown.page, s.id, f, $event.target.value)"></textarea>

@@ -45,6 +45,7 @@ final class EInvoice extends OrgModel
     {
         return [
             'year' => 'integer',
+            'file_expired_at' => 'immutable_datetime',
             'seq' => 'integer',
             'total_cents' => 'integer',
             'invoice' => 'array',

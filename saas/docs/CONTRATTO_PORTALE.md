@@ -146,8 +146,8 @@ Il portale lo legge dal catalogo come il resto e **applica** le regole, non le r
 |---|---|---|
 | `terms.vat.mode` | `standard` o `exempt` | `standard`: i prezzi sono IVA esclusa e si aggiunge `vat_percent` di ogni prezzo. `exempt` (regime forfettario): nessuna IVA, il totale è l'importo di `prices[]` e al pagamento e in fattura compare `terms.vat.note`. |
 | `terms.vat.note` | testo, obbligatorio se `exempt` | La dicitura da mostrare. |
-| `terms.payments.own_gateway_percent` | intero 0–30 (partenza 0) | Commissione sui pagamenti online dei soci se l'associazione usa il proprio Stripe o PayPal. |
-| `terms.payments.collected_by_us_percent` | intero 0–30 (partenza 3) | Commissione se incassiamo noi e giriamo all'associazione (oltre al costo del circuito). |
+| `terms.payments.own_gateway_percent` | intero 0–30 (partenza 0; **resta 0**) | Commissione sui pagamenti online dei soci se l'associazione usa il proprio Stripe o PayPal. Decisione dell'11/12/2026: nessuna commissione nostra. |
+| `terms.payments.collected_by_us_percent` | intero 0–30 (**0**; il catalogo pubblicato ha 0) | Commissione se incassiamo noi e giriamo all'associazione. Non si usa: l'11/12/2026 Luca ha deciso «nessuna commissione nostra», e non incassiamo per conto delle associazioni. |
 | `terms.trial.exports` | bool (partenza `false`) | Con `false` durante la prova sono vietate le esportazioni (dati, contabilità, libro soci). |
 | `terms.trial.accountant_access` | bool (partenza `false`) | Con `false` durante la prova non si può collegare un commercialista. |
 | `terms.trial.end_discount_percent` | intero 0–100 (partenza 0) | Sconto proposto nelle email di fine prova a chi non ha ancora scelto un piano. Con 0 non si propone nulla. Lo imposta la titolare. |
@@ -298,6 +298,8 @@ questa richiesta dice solo se i dati rientrano nei limiti del piano più basso. 
 - `POST /api/portale/v2/orgs/{org_id}/domain/set` — `typ: "domain_set"` — claim `ref`, `domain` (o `null` per toglierlo):
   salva e restituisce lo stato `{"domain", "state": "pending"|"active"|"error", "dns": [{"type":"NS","name":"…","value":"ns…"}], "message": "…"}`.
   Il cliente delega il dominio ai nostri nameserver; il SaaS verifica la delega e il certificato (§10); lo stato si rilegge con `org_status` (§3.6). `slug.associazionesemplice.it` non si cambia da qui.
+- **CNAME in alternativa (dal 12/12/2026, SPENTO finché Luca non dà il via):** con `SAAS_DOMAIN_CNAME=true` e `SAAS_DOMAIN_CNAME_TARGET` impostati, per un sottodominio (es. `www.…`, mai il dominio nudo) `dns` contiene **dopo** i record `NS` anche `{"type":"CNAME","name":"www.…","value":"<destinazione>"}`. Basta **uno** dei due modi: il portale li mostra come alternative («oppure»), non come passi entrambi obbligatori. Spento, `dns` resta solo `NS` come prima.
+- **Registrar (dal 12/12/2026, SPENTO finché Luca non dà il via, `SAAS_DOMAIN_REGISTRARS`):** da acceso, la risposta ha anche `"registrars": [{"name", "url", "register_cents" (int o null), "renew_cents" (int), "checked_on": "AAAA-MM-GG"}]`, cioè dove l'associazione compra il dominio **a nome suo** (link affiliato). Nomi e prezzi li scrive lo staff in Gestisci SaaS → Impostazioni, IVA inclusa: il SaaS non chiama mai i registrar. Un registrar senza prezzo di rinnovo non compare mai; il portale mostra **sempre** il rinnovo accanto al prezzo del primo anno, con la data del controllo. Spento, il campo non c'è.
 
 ### 3.6 Stato per l'area clienti **[fatto]**
 

@@ -308,7 +308,7 @@ Plugin::people()->delete( asem_ready_to_delete( $dp_q ) );
 $dp_rq = $dp_raw( $dp_q );
 asem_ok( null === $dp_rq['tfa_secret'] && null === $dp_rq['tfa_backup'] && null === $dp_rq['tfa_on_at'], 'due passaggi: con la cancellazione della persona segreto e codici spariscono' );
 $dp_out();
-\AssociazioneSemplice\Privacy::anonymize( $dp_p );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $dp_p ) );
 $dp_r = $dp_raw( $dp_p );
 asem_ok( null === $dp_r['tfa_secret'] && null === $dp_r['tfa_backup'] && null === $dp_r['tfa_on_at'] && 0 === (int) $dp_r['tfa_last_step'], 'due passaggi: con l\'anonimizzazione segreto e codici spariscono' );
 

@@ -37,6 +37,7 @@ enum Feature: string
     case VatRegisters = 'vat_registers';
     // Regime della L. 398/1991, a scelta dell'ente con la partita IVA: tipi di provento, prospetto mensile, scadenze dei versamenti, contatore dei 400.000 € (add-on Fiscale).
     case L398 = 'l398';
+    case Transparency = 'transparency';
     // Cassa e competenza (4/12/2026, come il Plugin Pro Fiscale): doppia vista del rendiconto, raccordo e «gestione per cassa pura» (add-on Fiscale).
     case AccountingViews = 'accounting_views';
     // Partita doppia e competenza: piano dei conti, scritture dalla prima nota, libro giornale, mastrini, bilancio di verifica (add-on Contabilità avanzata).
@@ -71,8 +72,22 @@ enum Feature: string
     // Archivio documenti (nome dal 9/12/2026, prima «Archivio di legge»): spazio cloud dove i documenti restano fino a 10 anni, non conservazione a norma; oggi richiede ancora la Fattura elettronica.
     // Strada A: conservazione a norma col servizio gratuito dell'Agenzia delle Entrate; qui registro delle impronte e pacchetto con indice (modulo Fatturazione).
     case EInvoiceArchive = 'einvoice_archive';
+    // Informativa privacy generata dai dati dell'ente (dal plugin, PrivacyNotice; Audit 14/12/2026): sola consultazione, modello da verificare. Spenta.
+    case PrivacyNotice = 'privacy_notice';
     // Copia dei documenti nel cloud dell'associazione (titolare 9/12/2026, docs/COPIA_CLOUD.md): solo in uscita, sul suo account. Senza pacchetto finché il titolare non decide; spenta.
     case CloudCopy = 'cloud_copy';
+    // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, confronto del 14/12/2026). Spento di partenza.
+    case BookingHolds = 'booking_holds';
+    // Email delle risorse (dal plugin, confronto del 14/12/2026): promemoria della prenotazione e «si è liberata» alla lista d'attesa. Spento di partenza.
+    case ResourceMails = 'resource_mails';
+    // Promemoria della mensilità dei corsi non pagata (dal Reminders::dues del plugin, confronto del 14/12/2026). Nella base.
+    case CourseDues = 'course_dues';
+    // Pagamenti con SumUp (titolare 14/12/2026): interruttore di rilascio come le altre funzioni, spento finché non lo dice lui. Nessun pacchetto suo (sta nell'area soci).
+    case SumUp = 'sumup';
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests; fase 1: eventi con date, una persona). Spento di partenza.
+    case PublicRequests = 'public_requests';
+    // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati gestiscono prenotati e ingressi dall'area soci. Spento di partenza.
+    case EventStaff = 'event_staff';
 
     public function label(): string
     {
@@ -92,6 +107,7 @@ enum Feature: string
             self::ProvisionalStatement => 'Rendiconto provvisorio',
             self::VatRegisters => 'Registri e liquidazione IVA',
             self::L398 => 'Regime L.398',
+            self::Transparency => 'Trasparenza dei contributi pubblici (L. 124/2017)',
             self::AccountingViews => 'Cassa e competenza: doppia vista, raccordo e gestione per cassa pura',
             self::DoubleEntry => 'Partita doppia e competenza',
             self::RefundAccrual => 'Rimborsi spese per competenza nella partita doppia',
@@ -108,7 +124,14 @@ enum Feature: string
             self::AiQuestions => 'Domande sui dati con l\'AI',
             self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
             self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
+            self::PrivacyNotice => 'Informativa privacy generata dai dati dell\'ente (modello da verificare)',
             self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
+            self::BookingHolds => 'Posto liberato se il contributo non arriva in tempo',
+            self::ResourceMails => 'Email delle risorse: promemoria e lista d\'attesa',
+            self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
+            self::SumUp => 'Pagamenti online con SumUp',
+            self::PublicRequests => 'Richieste di posto dal sito per chi non è socio',
+            self::EventStaff => 'Staff dell\'evento: prenotati e ingressi dall\'area soci',
         };
     }
 
@@ -144,7 +167,7 @@ enum Feature: string
             self::MemberApp => Package::MemberApp,
             self::EInvoiceArchive => Package::EInvoiceArchive,
             self::Funds, self::FundRule, self::VolunteerRefunds, self::Budget => Package::Treasury,
-            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::AccountingViews => Package::Fiscal,
+            self::FundWatch, self::FivePerMille, self::ProvisionalStatement, self::VatRegisters, self::L398, self::Transparency, self::AccountingViews => Package::Fiscal,
             self::DoubleEntry, self::RefundAccrual, self::IncomeAccrual, self::MissionReport => Package::AdvancedAccounting,
             default => null,
         };

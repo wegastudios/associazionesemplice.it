@@ -10,6 +10,7 @@ use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Sito\Generator\WhatsappNumber;
 use App\Modules\Sito\Jobs\RegenerateSite;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteAsset;
@@ -19,8 +20,11 @@ use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
+use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
+use App\Modules\Sito\Services\SiteTransparency;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,6 +48,9 @@ final readonly class SitesController
         private ImageGeneration $imageAi,
         private CurrentOperator $operator,
         private OrgContext $context,
+        private SiteServices $services,
+        private SiteModules $modules,
+        private SiteTransparency $transparency,
     ) {}
 
     public function index(): Response
@@ -85,7 +92,7 @@ final readonly class SitesController
         $spec = $this->editor->draft($model, $this->orgName());
 
         return Inertia::render('Sito/Editor', [
-            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled, 'regen' => self::regenState($model)],
+            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled, 'statsConsent' => $model->stats_consent, 'regen' => self::regenState($model)],
             'pages' => $this->editor->editable($spec),
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
@@ -97,7 +104,31 @@ final readonly class SitesController
             'imageAi' => $this->imageAi->available(),
             'ownDomain' => $this->sites->ownDomain(),
             'visits' => $this->stats->summary($model->id),
+            'services' => $this->services->panel($model),
+            'modules' => $this->modules->panel($model->org_id, $model->id),
+            'transparency' => $this->transparency->panel(),
+            'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
+    }
+
+    /** Precompila nella bozza la pagina «Trasparenza» con i contributi pubblici dell'anno. */
+    public function prepareTransparency(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['year' => ['required', 'integer', 'between:2000,2100']]);
+        try {
+            $left = $this->transparency->prepare(Site::query()->findOrFail($site), $this->orgName(), $request->integer('year'));
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['transparency' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $left > 0 ? "Bozza pronta, ma {$left} voci non ci stanno: aggiungile in un documento a parte." : 'Bozza pronta: controllala e pubblica il sito.');
+    }
+
+    public function removeTransparency(string $site): RedirectResponse
+    {
+        $this->editor->setTransparency(Site::query()->findOrFail($site), $this->orgName(), null);
+
+        return back();
     }
 
     public function setBrief(Request $request, string $site): RedirectResponse
@@ -113,7 +144,10 @@ final readonly class SitesController
     /** Mette in coda la riscrittura della bozza con l'AI (le risposte del questionario si leggono dal sito) e subito risponde. */
     public function regenerate(Request $request, string $site): RedirectResponse
     {
-        $request->validate(['instruction' => ['nullable', 'string', 'max:1000']]);
+        $request->validate([
+            'instruction' => ['nullable', 'string', 'max:1000'],
+            'page' => ['nullable', 'string', 'max:60', 'required_with:section'], 'section' => ['nullable', 'string', 'max:40', 'required_with:page'],
+        ]);
         $model = Site::query()->findOrFail($site);
         if (self::regenRunning($model)) {
             throw ValidationException::withMessages(['regenerate' => 'La riscrittura è già in corso: ci vuole qualche minuto.']);
@@ -124,7 +158,10 @@ final readonly class SitesController
         $model->regen_message = null;
         $model->regen_started_at = now()->toImmutable();
         $model->save();
-        RegenerateSite::dispatch($this->context->require()->id, $model->id, $this->orgName(), $instruction !== '' ? $instruction : null);
+        $page = $request->input('page');
+        $section = $request->input('section');
+        $only = is_string($page) && is_string($section) ? ['page' => $page, 'section' => $section] : null;
+        RegenerateSite::dispatch($this->context->require()->id, $model->id, $this->orgName(), $instruction !== '' ? $instruction : null, $only);
 
         return back();
     }
@@ -281,12 +318,23 @@ final readonly class SitesController
         return back();
     }
 
+    public function setWhatsapp(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['on' => ['required', 'boolean']]);
+        $this->editor->setWhatsapp(Site::query()->findOrFail($site), $this->orgName(), $request->boolean('on'));
+
+        return back();
+    }
+
     /** Accende o spegne le statistiche senza cookie del sito. */
     public function setStats(Request $request, string $site): RedirectResponse
     {
-        $request->validate(['on' => ['required', 'boolean']]);
+        $request->validate(['on' => ['required', 'boolean'], 'consent' => ['sometimes', 'boolean']]);
         $model = Site::query()->findOrFail($site);
         $model->stats_enabled = $request->boolean('on');
+        if ($request->has('consent')) {
+            $model->stats_consent = $request->boolean('consent');
+        }
         $model->save();
 
         return back();

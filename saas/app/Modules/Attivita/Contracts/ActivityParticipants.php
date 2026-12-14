@@ -27,6 +27,13 @@ interface ActivityParticipants
     public function booked(string $activityId, ?string $date = null): array;
 
     /**
+     * Le attività non archiviate di cui la persona è il referente.
+     *
+     * @return list<array{id: string, name: string, kind: string}>
+     */
+    public function ledBy(string $personId): array;
+
+    /**
      * Le attività non archiviate con gli iscritti attivi nel mese della data (stessa regola di enrolled()), per chi
      * lavora per attività (es. il tesseramento sportivo degli iscritti a una singola attività). Solo identificativi:
      * nomi e recapiti da Soci. Righe dell'associazione corrente (RLS); il permesso lo controlla chi chiama.
@@ -42,4 +49,14 @@ interface ActivityParticipants
      * @return list<string>
      */
     public function presentIds(string $from, string $to): array;
+
+    /**
+     * Sport e discipline delle attività non archiviate a cui ogni persona partecipa (iscrizioni ai corsi ancora in corso e
+     * prenotazioni), per il file delle tessere degli enti (come il plugin). Più valori sono uniti con «; »; chi non ne ha
+     * non compare.
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, array{sport: string, discipline: string}>
+     */
+    public function sportsByPerson(array $personIds): array;
 }

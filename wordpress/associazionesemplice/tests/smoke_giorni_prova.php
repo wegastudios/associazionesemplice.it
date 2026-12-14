@@ -256,7 +256,7 @@ $pr_ids = function (): array {
 asem_ok( in_array( $pr_k, $pr_ids(), true ), 'prova: un ospite fermo da anni è tra i candidati alla cancellazione' );
 Trials::add( $pr_c6, $pr_k, $pr_today );
 asem_ok( ! in_array( $pr_k, $pr_ids(), true ), 'prova: dopo una prova recente non lo è più' );
-\AssociazioneSemplice\Privacy::anonymize( $pr_k );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pr_k ) );
 asem_ok( 1 === count( Trials::dates( $pr_c6, $pr_k ) ) && array() === array_filter( Trials::not_enrolled( $pr_today ), function ( $r ) use ( $pr_k ) { return (int) $r['person_id'] === $pr_k; } ), 'prova: resa anonima la persona, la prova resta senza nome e non compare in Bacheca' );
 asem_ok( in_array( 'asem_trials', \AssociazioneSemplice\Reset::tables( \AssociazioneSemplice\Reset::DATA ), true ) && in_array( 'asem_trials', \AssociazioneSemplice\Backup::tables(), true ), 'prova: la tabella è nella copia di sicurezza e nell\'azzeramento' );
 $pr_tn = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) );
@@ -271,7 +271,7 @@ update_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION, '77' );
 $wpdb->update( Db::t( 'fiscal_years' ), array( 'status' => $pr_fy['status'] ), array( 'year' => $pr_fyn ) );
 \AssociazioneSemplice\RequestMemo::forget();
 wp_cache_flush();
-asem_ok( '89' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::table_exists( Db::t( 'trials' ) ) && $pr_tn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) . ' WHERE trial_from IS NULL' ) && 0 === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(trial_days),0) FROM ' . Db::t( 'activities' ) ) && $pr_sumtx === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) ), 'prova: aggiornamento 77 → 78 con dati e un anno chiuso, iscrizioni e prima nota intatte, campi nuovi vuoti' );
+asem_ok( '91' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::table_exists( Db::t( 'trials' ) ) && $pr_tn === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'enrollments' ) . ' WHERE trial_from IS NULL' ) && 0 === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(trial_days),0) FROM ' . Db::t( 'activities' ) ) && $pr_sumtx === (int) $wpdb->get_var( 'SELECT COALESCE(SUM(amount_cents),0) FROM ' . Db::t( 'transactions' ) ), 'prova: aggiornamento 77 → 78 con dati e un anno chiuso, iscrizioni e prima nota intatte, campi nuovi vuoti' );
 
 // Una copia di prima delle prove (senza la tabella): dopo il ripristino non restano prove che rimandano a persone o corsi di prima
 $pr_acts->update( $pr_c6, array( 'trial_days' => 1 ) ); // l'aggiornamento simulato ha ricreato la colonna, a zero

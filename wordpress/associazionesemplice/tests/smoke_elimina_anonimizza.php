@@ -21,7 +21,7 @@ $ea_mk = function ( string $first ) use ( $ea_peo ): int {
 
 // 1. Elimina = anonimizza
 $ea_a = $ea_mk( 'Elsa' );
-$ea_peo->delete( $ea_a );
+$ea_peo->delete( asem_ready_to_delete( $ea_a ) );
 $ea_r = $ea_raw( $ea_a );
 asem_ok( ! empty( $ea_r['deleted_at'] ) && ! empty( $ea_r['anonymized_at'] ) && 'Persona' === $ea_r['first_name'] && null === $ea_r['email'] && null === $ea_r['phone'] && null === $ea_r['notes'], 'elimina: nome, contatti e note cancellati, la scheda esce dagli elenchi' );
 asem_ok( null === $ea_peo->get( $ea_a ) && 'È già stata resa anonima.' === Privacy::blocker( $ea_a ), 'elimina: la persona eliminata si vede ancora dall\'anonimizzazione (già anonima)' );
@@ -30,9 +30,9 @@ asem_ok( null === $ea_peo->get( $ea_a ) && 'È già stata resa anonima.' === Pri
 $ea_b = $ea_mk( 'Bruno' );
 $ea_peo->set_membership( $ea_b, \AssociazioneSemplice\Settings::membership_year()->label(), true ); // una carica vuole la tessera valida
 $ea_peo->set_board_role( $ea_b, 'councillor' );
-asem_ok( false !== strpos( (string) asem_throws( function () use ( $ea_peo, $ea_b ) { $ea_peo->delete( $ea_b ); } ), 'carica' ) && null !== $ea_peo->get( $ea_b ) && 'Bruno' === $ea_raw( $ea_b )['first_name'], 'elimina: con una carica si ferma e dice perché, nulla cambia' );
+asem_ok( false !== strpos( (string) asem_throws( function () use ( $ea_peo, $ea_b ) { $ea_peo->delete( asem_ready_to_delete( $ea_b ) ); } ), 'carica' ) && null !== $ea_peo->get( $ea_b ) && 'Bruno' === $ea_raw( $ea_b )['first_name'], 'elimina: con una carica si ferma e dice perché, nulla cambia' );
 $ea_peo->set_board_role( $ea_b, null );
-$ea_peo->delete( $ea_b );
+$ea_peo->delete( asem_ready_to_delete( $ea_b ) );
 
 // 3. Eliminata prima di questa versione (dati ancora presenti): si anonimizza, anche dal lavoro notturno
 $ea_c = $ea_mk( 'Carlo' );
@@ -55,7 +55,7 @@ $ea_g    = $ea_mk( 'Gina' );
 $ea_led  = Plugin::ledger();
 $ea_cash = $ea_led->default_account_for( 'cash' );
 $ea_led->record_receipt( array( 'date' => Db::today(), 'account_id' => (int) $ea_cash['id'], 'method' => 'cash', 'person_id' => $ea_g, 'lines' => array( array( 'category_id' => $ea_led->category_id_of_kind( 'other_income' ), 'amount_cents' => 700, 'description' => '[Iscrizione cancellata: Fabio Cancellanda] prova' ), array( 'category_id' => $ea_led->category_id_of_kind( 'other_income' ), 'amount_cents' => 300, 'description' => 'Quota Cancellanda Fabio' ) ) ) );
-$ea_peo->delete( $ea_f );
+$ea_peo->delete( asem_ready_to_delete( $ea_f ) );
 $ea_left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE person_id = %d AND ( description LIKE %s OR description LIKE %s )', $ea_g, '%Fabio Cancellanda%', '%Cancellanda Fabio%' ) );
 $ea_anon = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . ' WHERE person_id = %d AND description LIKE %s', $ea_g, '%[anonimizzato]%' ) );
 asem_ok( 0 === $ea_left && 2 === $ea_anon, 'elimina: il nome si toglie anche dai movimenti di un\'altra persona e scritto «Cognome Nome» (anno aperto)' );

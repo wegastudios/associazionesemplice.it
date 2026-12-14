@@ -85,12 +85,10 @@ oggi, nel codice, dopo 12 mesi dal ritiro di `einvoice` si cancellano bozze, eme
 restano le fatture). **Regola più larga di Luca, 9/12/2026** (vale per tutti i documenti del gestionale, non solo le fatture): senza
 l'Archivio attivo e pagato i documenti si scaricano per 12 mesi dalla chiusura dell'anno fiscale a cui appartengono, poi si cancellano;
 alla disdetta dell'Archivio, per i documenti senza data di chiusura, i 12 mesi partono dall'emissione/caricamento, quindi i più vecchi di
-12 mesi si cancellano al primo controllo programmato (non 12 mesi dopo la disdetta), e va spiegato molto chiaramente. L'orologio per
-documento (anno fiscale chiuso o emissione) lo adegua il piano generale del Gestionale, che per ora tiene spento `SAAS_ADDON_PURGE`: qui
-è scritta la regola, non ancora applicata dal motore (oggi per pacchetto e dal ritiro). Una fattura richiamata da una nota
+12 mesi si cancellano al primo controllo programmato (non 12 mesi dopo la disdetta), e va spiegato molto chiaramente. Per i **file XML** la regola la applica il motore del Portale (`DocumentRetention`, sotto; `SAAS_ADDON_PURGE` acceso dal 9/12/2026). La pulizia per pacchetto di `EInvoiceAddOnData` (righe, dal ritiro) resta com.è. Una fattura richiamata da una nota
 di credito che resta non si cancella. La conservazione degli obblighi di legge è dell'associazione: lo diciamo chiaro. Nessun pulsante
 di conferma: gli avvisi (Portale, `AddOnDataNotice`) indicano l'esportazione. Le impronte e la prima nota non si toccano. La cancellazione
-parte solo con `SAAS_ADDON_PURGE` (spento). Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
+parte solo con `SAAS_ADDON_PURGE`. Nelle pagine delle fatture, senza l'Archivio, un avviso fisso ricorda la conservazione.
 
 ## Registro delle impronte (Archivio documenti, strada A)
 
@@ -113,4 +111,4 @@ fatture emesse e ricevute: `documents()` li elenca (id «emessa:UUID» o «ricev
 toglie solo il contenuto (`xml` = NULL) e scrive `file_expired_at` come traccia. Restano la riga con i dati, le ricevute SDI, le
 impronte e la prima nota; pagine, esportazione e registro delle impronte saltano i file tolti. Le regole (10 anni con l'Archivio
 documenti; senza, 12 mesi dopo la chiusura dell'anno fiscale; avvisi a 60, 30 e 7 giorni) le applica il motore del Portale, non questo modulo.
-Tutto spento con `SAAS_ADDON_PURGE` finché non c'è la prova a vuoto.
+`SAAS_ADDON_PURGE` è acceso dal 9/12/2026 (dopo la prova a vuoto). Dopo la cancellazione le pagine lo dicono e una fattura senza file non si può inviare.

@@ -91,7 +91,7 @@ const field = 'field';
         <form v-if="canEdit" class="mt-8 card space-y-3 p-4 sm:p-5" @submit.prevent="submitAdd">
             <h2 class="text-lg font-bold">Registra un contributo</h2>
             <p class="text-sm text-muted">L’incasso va registrato anche in prima nota, come entrata.</p>
-            <div class="grid gap-3 sm:grid-cols-4">
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <label class="space-y-1 text-sm"><span class="font-semibold">Anno di imposta</span><input v-model.number="add.tax_year" type="number" min="2006" required :class="field" /></label>
                 <label class="space-y-1 text-sm"><span class="font-semibold">Importo €</span><input v-model="add.amount" inputmode="decimal" required :class="field" /></label>
                 <label class="space-y-1 text-sm"><span class="font-semibold">Scelte</span><input v-model.number="add.choices" type="number" min="0" :class="field" /></label>

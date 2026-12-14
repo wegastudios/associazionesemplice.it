@@ -26,6 +26,7 @@ use App\Modules\Contabilita\Console\ProvisionalSnapshotsCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
 use App\Modules\Contabilita\Console\VerifyBalancesCommand;
 use App\Modules\Contabilita\Console\VerifyReceiptsCommand;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\AttachmentsAdded;
 use App\Modules\Contabilita\Contracts\BalanceCheck;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
@@ -33,6 +34,7 @@ use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
+use App\Modules\Contabilita\Contracts\PublicContributions;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\VolunteerRefunds;
@@ -43,6 +45,7 @@ use App\Modules\Contabilita\Demo\DemoLedger;
 use App\Modules\Contabilita\Demo\DemoVolunteerRefunds;
 use App\Modules\Contabilita\Export\BudgetDataExport;
 use App\Modules\Contabilita\Export\ContabilitaDataExport;
+use App\Modules\Contabilita\Export\ContabilitaPersonData;
 use App\Modules\Contabilita\Export\ContabilitaReadableExport;
 use App\Modules\Contabilita\Export\FivePerMilleDataExport;
 use App\Modules\Contabilita\Export\L398DataExport;
@@ -57,6 +60,10 @@ use App\Modules\Contabilita\Fiscal\L398Home;
 use App\Modules\Contabilita\Fiscal\ProvisionalAddOnData;
 use App\Modules\Contabilita\Fiscal\ProvisionalHome;
 use App\Modules\Contabilita\Fiscal\ReverseChargeYearClose;
+use App\Modules\Contabilita\Fiscal\TransparencyAddOnData;
+use App\Modules\Contabilita\Fiscal\TransparencyDataExport;
+use App\Modules\Contabilita\Fiscal\TransparencyHome;
+use App\Modules\Contabilita\Fiscal\TransparencyService;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
 use App\Modules\Contabilita\Fiscal\VatHome;
 use App\Modules\Contabilita\Home\AccountingHome;
@@ -75,6 +82,7 @@ use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
 use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
+use App\Modules\Contabilita\Receipts\AnnualStatementService;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Retention\FiscalYearDates;
@@ -100,6 +108,7 @@ use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgCreated;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Core\Contracts\PersonDataExport;
 use App\Modules\Core\Contracts\ReadableExport;
 use App\Modules\Core\Contracts\SetupStep;
 use App\Modules\Core\Contracts\YearArchives;
@@ -115,12 +124,13 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class, TransparencyHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class, ReverseChargeYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaPersonData::class], PersonDataExport::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, TransparencyDataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, TransparencyAddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([ContabilitaFiscalRules::class], FiscalRuleSet::TAG);
         $this->app->tag([AccountingMetricSource::class], MetricSource::TAG);
@@ -131,6 +141,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->bind(Ledger::class, LedgerService::class);
         $this->app->bind(Funds::class, FundService::class);
         $this->app->bind(VolunteerRefunds::class, VolunteerRefundService::class);
+        $this->app->bind(PublicContributions::class, TransparencyService::class);
         $this->app->scoped(ArchivedReceipts::class);
         $this->app->scoped(OverdraftNotices::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);
@@ -140,6 +151,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Copia nel cloud dell'associazione (docs/COPIA_CLOUD.md), spenta di partenza.
         $this->app->tag([LedgerAttachmentsCopy::class, VolunteerRefundsCopy::class, ReceiptFilesCopy::class, YearArchivesCopy::class], CopyableDocuments::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
+        $this->app->bind(AnnualStatements::class, AnnualStatementService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }
 

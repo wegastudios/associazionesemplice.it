@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Providers;
 
+use App\Modules\Attivita\Contracts\SportList;
 use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\FiscalRuleSet;
 use App\Modules\Core\Contracts\HomeWidget;
@@ -16,6 +17,8 @@ use App\Modules\Sport\Menu\SportMenu;
 use App\Modules\Sport\Rules\SportFiscalRules;
 use App\Modules\Sport\Services\AffiliationService;
 use App\Modules\Sport\Services\InsuranceService;
+use App\Modules\Sport\Services\ReimbursementService;
+use App\Modules\Sport\Services\SportCatalogService;
 use App\Modules\Sport\Services\WorkService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
@@ -34,6 +37,8 @@ final class SportServiceProvider extends ServiceProvider
         $this->app->tag([SportDataExport::class], DataExport::TAG);
         // Soglie, ritenuta e termini del lavoro sportivo: l'ente li può cambiare (regole fiscali).
         $this->app->tag([SportFiscalRules::class], FiscalRuleSet::TAG);
+        // Gli sport tra cui scegliere nelle attività.
+        $this->app->bind(SportList::class, SportCatalogService::class);
     }
 
     public function boot(): void
@@ -50,5 +55,6 @@ final class SportServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [AffiliationService::class, 'onPersonDeleted']);
         Event::listen(PersonDeleted::class, [InsuranceService::class, 'onPersonDeleted']);
         Event::listen(PersonDeleted::class, [WorkService::class, 'onPersonDeleted']);
+        Event::listen(PersonDeleted::class, [ReimbursementService::class, 'onPersonDeleted']);
     }
 }

@@ -17,6 +17,7 @@ use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\ProfileTemplates;
 use App\Modules\Sito\Spec\SectionType;
 use App\Modules\Sito\Spec\SpecValidator;
+use App\Modules\VitaAssociativa\Contracts\PublicLife;
 
 /**
  * Lavorazione della bozza di un sito (saas/docs/SITI.md §2): testi modificati dal cliente, che diventano «bloccati» (le
@@ -29,6 +30,7 @@ final readonly class SiteEditor
         private ActivityContent $activities,
         private OrgSettings $settings,
         private Entitlements $entitlements,
+        private PublicLife $publicLife,
     ) {}
 
     /**
@@ -215,6 +217,69 @@ final readonly class SiteEditor
     }
 
     /**
+     * Scrive la sezione «Trasparenza» nella bozza: aggiorna quella che c'è, altrimenti la mette in una pagina sua. Con
+     * $props nullo la toglie. La sezione resta bloccata, così l'AI non la riscrive.
+     *
+     * @param  array<string, mixed>|null  $props
+     *
+     * @throws SiteError
+     */
+    public function setTransparency(Site $site, string $orgName, ?array $props): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $section = ['id' => 'trasparenza', 'type' => SectionType::Transparency->value, 'variant' => 1, 'locked' => true, 'props' => $props];
+        $pages = [];
+        $found = false;
+        foreach ($this->list($spec['pages'] ?? []) as $page) {
+            $sections = [];
+            foreach ($this->list($page['sections'] ?? []) as $current) {
+                if (($current['type'] ?? null) !== SectionType::Transparency->value) {
+                    $sections[] = $current;
+
+                    continue;
+                }
+                if ($props !== null && ! $found) {
+                    $sections[] = ['id' => $current['id'] ?? 'trasparenza'] + $section;
+                    $found = true;
+                }
+            }
+            // Una pagina che conteneva solo la Trasparenza se ne va con lei.
+            if ($sections === []) {
+                continue;
+            }
+            $page['sections'] = $sections;
+            $pages[] = $page;
+        }
+        if ($props !== null && ! $found) {
+            $slugs = array_column($pages, 'slug');
+            $slug = 'trasparenza';
+            for ($n = 2; in_array($slug, $slugs, true); $n++) {
+                $slug = 'trasparenza-'.$n;
+            }
+            $pages[] = ['slug' => $slug, 'title' => 'Trasparenza', 'sections' => [$section]];
+        }
+        $spec['pages'] = $pages;
+        $this->save($site, $spec);
+    }
+
+    public function hasWhatsapp(Site $site, string $orgName): bool
+    {
+        $data = $this->draft($site, $orgName)['site'] ?? null;
+
+        return is_array($data) && ($data['whatsapp'] ?? false) === true;
+    }
+
+    /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */
+    public function setWhatsapp(Site $site, string $orgName, bool $on): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
+        $data['whatsapp'] = $on;
+        $spec['site'] = $data;
+        $this->save($site, $spec);
+    }
+
+    /**
      * Sblocca una sezione (o la blocca): la prossima rigenerazione con l'AI potrà riscrivere solo le sbloccate.
      *
      * @throws SiteError
@@ -302,7 +367,7 @@ final readonly class SiteEditor
     {
         $base = $this->activities->forSite();
 
-        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null);
+        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null, $this->publicLife->documents(), $this->publicLife->conventions());
     }
 
     /**

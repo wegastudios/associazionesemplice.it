@@ -13,6 +13,7 @@
 #   revoca-gruppo     prova (saas:db:revoke-group --dry-run, nessuna scrittura); revoca-gruppo-esegui la esegue davvero, ma solo con SAAS_DB_REVOKE_GROUP acceso; uscita solo su file, nel log «salvato in»
 #   copia-permessi    sola lettura: copia di tutti i permessi (saas:db:grants-copy) in shared/copia-permessi-<data>.sql (600, ultimi 5), prima di una revoca;
 #                     ripristina-copia-permessi rimette i permessi dall ultima copia (con la connessione del proprietario). Nel log solo «salvato in» o i conteggi
+#   pulizia-log       prova della pulizia dei log del server oltre 90 giorni (deploy/log-cleanup.sh list); pulizia-log-esegui la accende e la fa
 #   copie-env         sola lettura: elenca cosa cancellerebbe la rotazione delle copie shared/.env.bak-<data> (massimo 2, nessuna oltre 7 giorni)
 #   pulisci-copie-env applica la rotazione una volta e accende quella automatica; cancella SOLO .env.bak-<14 cifre>, mai il .env
 #   percorso-pgdump   imposta SAAS_PG_DUMP e SAAS_PG_RESTORE nella cartella indicata, solo se è la versione 16
@@ -574,6 +575,15 @@ case "$ACTION" in
     prune_files segreto-proxy
     echo "SAAS_PROXY_SECRET impostata. File temporaneo cancellato."
     echo "imposta-segreto-proxy: salvato in $F"
+    ;;
+  pulizia-log|pulizia-log-esegui)
+    # Log del server oltre 90 giorni (titolare 10/12/2026, deploy/log-cleanup.sh). «pulizia-log» = prova, nessuna modifica;
+    # «pulizia-log-esegui» accende la pulizia notturna e la fa subito. Elenco dei file su file 600, nel log solo i numeri.
+    F="$(newfile pulizia-log)"
+    if [ "$ACTION" = pulizia-log-esegui ]; then ( umask 077; : > "$BASE/shared/.pulizia-log-accesa" ); M=apply; else M=list; fi
+    BASE="$BASE" bash "$BASE/current/deploy/log-cleanup.sh" "$M" > "$F" 2>&1
+    prune_files pulizia-log
+    echo "pulizia-log: salvato in $F"; grep "^RIEPILOGO" "$F"
     ;;
   copie-env)
     # Sola lettura: nessuna cancellazione. Mostra cosa farebbe la rotazione (solo nomi, niente contenuti).

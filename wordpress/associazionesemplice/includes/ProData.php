@@ -17,6 +17,11 @@ final class ProData {
 		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
 		add_action( 'asem_person_anonymized', array( __CLASS__, 'person_deleted' ), 1, 1 ); // per primo: certificati, firma e firmatario, contati per il messaggio
 		add_action( 'asem_person_deleted', array( __CLASS__, 'person_deleted' ), 10, 1 ); // persona eliminata: certificati medici e firma si cancellano subito
+		add_action( 'asem_person_deleted', array( SportWork::class, 'person_deleted' ), 10, 1 ); // e rapporti e compensi del lavoro sportivo
+		add_action( 'asem_person_anonymized', array( SportWork::class, 'person_deleted' ), 20, 1 );
+		add_action( 'asem_person_deleted', array( SportFlatRefunds::class, 'person_deleted' ), 10, 1 ); // e i rimborsi forfettari sportivi
+		add_action( 'asem_person_anonymized', array( SportFlatRefunds::class, 'person_deleted' ), 20, 1 );
+		add_filter( 'asem_privacy_export', array( SportFlatRefunds::class, 'privacy_export' ), 30, 2 );
 		add_filter( 'asem_person_deleted_note', array( __CLASS__, 'person_deleted_note' ), 10, 2 );
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
 		add_filter( 'asem_activity_delete_blockers', array( __CLASS__, 'delete_blockers' ), 10, 2 );
@@ -353,7 +358,7 @@ final class ProData {
 			'asem_resource_reminders'     => array( 'hourly', 1500, 'Resources', 'reminders_job', 'resources' ),
 			'asem_broadcast_batch'        => array( '', 0, 'Broadcasts', 'process_all', 'broadcasts' ),
 			'asem_check_pending_payments' => array( 'hourly', 300, 'PaymentService', 'check_pending_job', 'payments' ),
-			'asem_purge_broadcast_rcpt'   => array( 'daily', 3900, 'Broadcasts', 'purge_recipients', 'broadcasts' ), // destinatari delle comunicazioni finite da oltre 24 mesi
+			'asem_purge_broadcast_rcpt'   => array( 'daily', 3900, 'Broadcasts', 'purge_recipients', 'broadcasts' ), // destinatari delle comunicazioni finite da più dei mesi impostati (24 di partenza)
 			'asem_purge_deleted_people'   => array( 'daily', 4200, 'ProData', 'purge_deleted_job', '' ), // certificati medici e firme delle persone eliminate
 			'asem_coin_expiry'            => array( 'daily', 500, 'CoinExpiry', 'job', 'credits' ), // moneta a fine anno sociale: avviso un mese prima e scadenza (se l'associazione lo sceglie)
 		);
@@ -367,6 +372,8 @@ final class ProData {
 			'asem_receipt_zip'  => 'Receipts',
 			'asem_export_texts' => 'TextsEngine',
 			'asem_wallet_apple' => 'Wallet',
+			'asem_vat_registers_csv' => 'Admin\\VatRegistersPage',
+			'asem_l398_csv'     => 'Admin\\Regime398Page',
 		);
 	}
 

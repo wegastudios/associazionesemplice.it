@@ -25,3 +25,11 @@ it('tipi di rapporto e figure sono accesi di partenza', function (): void {
         ->and($rules->bool(R::roleKey('referee')))->toBeTrue()
         ->and(array_keys($rules->all()))->toContain('sport.kind.self_employed', 'sport.role.other');
 });
+
+it('le figure dell\'ente sono un elenco, vuoto di partenza', function (): void {
+    $rules = app(FiscalRules::class);
+
+    expect($rules->all()[R::FIGURES]->type)->toBe('list')
+        ->and($rules->items(R::FIGURES))->toBe([])
+        ->and($rules->itemLabels(R::FIGURES))->toBe([]);
+});

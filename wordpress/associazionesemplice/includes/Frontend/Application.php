@@ -193,7 +193,7 @@ final class Application {
 		CardVerify::send_headers();
 		$body = '<p>' . esc_html( $text ) . '</p>';
 		if ( '' !== $button_url ) {
-			$body .= '<form method="post" action="' . esc_url( $button_url ) . '"><p><button type="submit" style="padding:.7em 1.4em;font-size:1em;cursor:pointer">Conferma la domanda</button></p></form>';
+			$body .= '<form method="post" action="' . esc_url( $button_url ) . '"><p><button type="submit" style="width:100%;padding:14px;font-size:18px;border:0;border-radius:10px;cursor:pointer;background:' . esc_attr( Assets::accent( '#2271b1' ) ) . ';color:#fff">Conferma la domanda</button></p></form>';
 		} elseif ( $again ) {
 			$body .= '<p><a href="' . esc_url( self::back_url() ) . '">Compila il modulo</a></p>';
 		} else {

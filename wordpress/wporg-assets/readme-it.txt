@@ -12,11 +12,11 @@ Libro soci, tessere, eventi, corsi e prima nota per le piccole associazioni ital
 
 == Description ==
 
-**Associazione Semplice** tiene in ordine soci, attività e conti direttamente dal sito della tua associazione, senza gestionali esterni e senza abbonamenti. È pensato per le **piccole associazioni italiane** (APS, ETS, ASD e altri enti del terzo settore) e segue le regole italiane: libro soci, registri, anni fiscali, privacy.
+**Associazione Semplice** tiene in ordine soci, attività e conti direttamente dal sito della tua associazione, senza gestionali esterni e senza abbonamenti. È pensato per le **piccole associazioni italiane** (APS, ETS, ASD e altri enti del terzo settore) e segue le regole italiane: libro soci, anni fiscali, privacy.
 
 Le funzioni facoltative restano spente all'inizio: una **procedura guidata** fa poche domande e accende solo ciò che serve. Niente configurazioni complicate, niente da imparare prima di cominciare.
 
-👉 **[Prova subito la demo](https://associazionesemplice.it/prova)**: un sito WordPress vero, con dati inventati, dove puoi cliccare e inserire senza rompere niente.
+👉 **[Prova subito la demo](https://associazionesemplice.it/prova)**: un sito WordPress vero, con dati inventati, dove puoi fare clic e scrivere senza rompere niente.
 
 Un giro di un minuto e mezzo (in italiano, come il plugin):
 
@@ -47,7 +47,7 @@ I dati dei soci sono dati personali: il plugin è scritto con questo in mente.
 * **Controlli sui dati inseriti.** I dati inviati sono controllati e ripuliti, i testi mostrati sono protetti, le azioni richiedono il permesso giusto e un codice di sicurezza (nonce).
 * **Anni fiscali chiusi, immodificabili.** Chiusure e riaperture lasciano una traccia permanente.
 * **Tessere sicure.** Il codice QR si rigenera in un clic; quello vecchio smette subito di valere.
-* **Privacy per legge.** Informativa, consensi registrati, anonimizzazione e download dei dati personali.
+* **Privacy fin dalla progettazione.** Informativa, consensi registrati, anonimizzazione e download dei dati personali.
 
 = Vuoi di più? C'è Associazione Semplice Pro =
 
@@ -58,7 +58,7 @@ Il plugin gratuito è completo per gestire soci, attività e prima nota, e resta
 * **Conti multipli, fondi accantonati e report di gestione.**
 * **Ricevute in PDF** numerate per anno fiscale e attestazione annuale.
 * **Comunicazioni ai soci**: email, SMS, newsletter (Brevo, Mailchimp, MailPoet).
-* **App installabile** sul telefono, con notifiche, e tessera in Apple Wallet e Google Wallet.
+* **App installabile** sul telefono, con notifiche, e tessere in Apple Wallet e Google Wallet.
 * **Risorse prenotabili**: campi, sale, posti auto, armadietti e posti barca.
 * **Assicurazioni e presenze**, testi personalizzabili e altre lingue.
 * Con **Pro Fiscale** anche **IVA, 5 per mille e rendiconto per cassa**.

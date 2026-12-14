@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Http\Controllers\AccountsController;
+use App\Modules\Contabilita\Http\Controllers\AnnualStatementController;
 use App\Modules\Contabilita\Http\Controllers\BudgetController;
+use App\Modules\Contabilita\Http\Controllers\CashDuesController;
 use App\Modules\Contabilita\Http\Controllers\DoubleEntryController;
 use App\Modules\Contabilita\Http\Controllers\FiscalSettingsController;
 use App\Modules\Contabilita\Http\Controllers\FivePerMilleController;
@@ -17,6 +19,7 @@ use App\Modules\Contabilita\Http\Controllers\MissionReportController;
 use App\Modules\Contabilita\Http\Controllers\ProvisionalController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptCheckController;
 use App\Modules\Contabilita\Http\Controllers\ReceiptsController;
+use App\Modules\Contabilita\Http\Controllers\TransparencyController;
 use App\Modules\Contabilita\Http\Controllers\VatRegistersController;
 use App\Modules\Contabilita\Http\Controllers\VolunteerRefundsController;
 use App\Modules\Contabilita\Http\Controllers\YearsController;
@@ -83,6 +86,18 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
     });
 });
 
+// Trasparenza dei contributi pubblici, L. 124/2017 (add-on Fiscale): voci dei contributi, totale dell'anno, pubblicazione.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:transparency'])->prefix('gestionale')->group(function (): void {
+    Route::middleware('can:accounting.view')->group(function (): void {
+        Route::get('/trasparenza', [TransparencyController::class, 'index'])->name('transparency');
+        Route::get('/trasparenza/{year}/esporta', [TransparencyController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('transparency.export');
+    });
+    Route::middleware('can:accounting.edit')->group(function (): void {
+        Route::put('/trasparenza/voci', [TransparencyController::class, 'categories'])->name('transparency.categories');
+        Route::put('/trasparenza/{year}/pubblicazione', [TransparencyController::class, 'published'])->whereNumber('year')->name('transparency.published');
+    });
+});
+
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
     Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
     Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
@@ -113,6 +128,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/rimborsi/{refund}', [VolunteerRefundsController::class, 'show'])->whereUuid('refund')->name('refunds.show');
         Route::get('/rimborsi/{refund}/file', [VolunteerRefundsController::class, 'file'])->whereUuid('refund')->name('refunds.file');
         Route::get('/ricevute/{receipt}.pdf', [ReceiptsController::class, 'pdf'])->whereUuid('receipt')->name('receipts.pdf');
+        Route::get('/persone/{person}/attestazione/{year}.pdf', [AnnualStatementController::class, 'pdf'])->whereUuid('person')->whereNumber('year')->middleware('throttle:30,1')->name('receipts.annual');
         Route::get('/rendiconto/{year?}', [YearsController::class, 'statement'])->whereNumber('year')->middleware('db.long')->name('statement');
     });
 
@@ -121,15 +137,20 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/prima-nota/importa', [LedgerTransferController::class, 'import'])->middleware('db.long')->name('ledger.import.run');
         Route::post('/prima-nota/importa/{import}/annulla', [LedgerTransferController::class, 'cancel'])->whereUuid('import')->name('ledger.import.cancel');
         Route::post('/prima-nota/importa/{import}/riprendi', [LedgerTransferController::class, 'resume'])->whereUuid('import')->name('ledger.import.resume');
+        // Cassa dal dovuto (dal plugin): voci dovute di una o più persone, un incasso e una ricevuta.
+        Route::get('/prima-nota/cassa', [CashDuesController::class, 'show'])->middleware('can:accounting.income')->name('ledger.cash');
+        Route::post('/prima-nota/cassa', [CashDuesController::class, 'collect'])->middleware('can:accounting.income')->name('ledger.cash.collect');
         Route::post('/prima-nota/incassi', [LedgerController::class, 'income'])->middleware('can:accounting.income')->name('ledger.income');
         Route::post('/prima-nota/spese', [LedgerController::class, 'expense'])->middleware('can:accounting.expense')->name('ledger.expense');
         Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
+        Route::post('/ricevute/{receipt}/sostitutiva', [ReceiptsController::class, 'replace'])->whereUuid('receipt')->middleware('can:accounting.income')->name('receipts.replace');
         Route::post('/ricevute/{receipt}/invia', [ReceiptsController::class, 'send'])->whereUuid('receipt')->middleware('throttle:20,1')->name('receipts.send');
         Route::post('/prima-nota/{transaction}/attivita', [LedgerController::class, 'activity'])->whereUuid('transaction')->name('ledger.activity');
         Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');
         Route::post('/prima-nota/{transaction}/allegati', [LedgerAttachmentsController::class, 'store'])->whereUuid('transaction')->middleware('throttle:30,1')->name('ledger.attachments.store');
         Route::post('/prima-nota/allegati/{attachment}/togli', [LedgerAttachmentsController::class, 'remove'])->whereUuid('attachment')->name('ledger.attachments.remove');
         Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
+        Route::post('/conti/{account}/verifica', [AccountsController::class, 'count'])->whereUuid('account')->name('accounts.count');
         // Fondi per i rimborsi (E3): accantona, libera, nuovo fondo; liquidare chiede anche rimborsi e spese.
         Route::middleware('can:accounting.funds')->group(function (): void {
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');

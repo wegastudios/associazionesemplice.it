@@ -303,3 +303,62 @@ it('D23: il conto dei fondi lo sceglie l\'ente; il saldo si sposta a inizio anno
             ->and($net(2027, ChartRules::DEFERRED_INCOME))->toBe(0)->and($net(2027, ChartRules::OTHER_DEBTS))->toBe(0)->and($balanced(2027))->toBeTrue();
     });
 });
+
+it('D23: costo e parte liberata dei fondi li sceglie l\'ente; il risultato e il fondo non cambiano', function (): void {
+    config(['saas.double_entry.enabled' => true, 'saas.fiscal_rules.enabled' => true]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $category = static fn (CategoryKind $kind): string => Category::query()->where('kind', $kind)->firstOrFail()->id;
+        $income = static fn (CategoryKind $kind, int $cents): string => app(Ledger::class)
+            ->recordIncome(new Income('2026-03-10', $cash, [new IncomeLine($category($kind), $cents)], null, null, false))['transactions'][0];
+        $id = $funds->create('Rimborso — Corso', null, null, 0, null);
+        $funds->shareToFund($id, 1200, '2026-03-10', $income(CategoryKind::Donation, 5000), 'Parte del pagamento');
+        $funds->shareToFund($id, 600, '2026-03-10', $income(CategoryKind::OtherIncome, 3000), 'Parte del pagamento');
+        $funds->deposit($id, 300, '2026-03-10');
+        $funds->release($id, 900, '2026-03-10');
+
+        $de = app(DoubleEntry::class);
+        $rules = app(OrgFiscalRules::class);
+        // Dare meno avere di A.6, erogazioni liberali (A.4) e altri ricavi (A.10); fondo, risultato e quadratura sempre uguali.
+        $read = static function () use ($de): array {
+            $t = $de->trialBalance(2026);
+            $net = collect($t['rows'])->mapWithKeys(static fn (array $r): array => [$r['code'] => $r['debit'] - $r['credit']]);
+            expect($t['balanced'])->toBeTrue()->and($t['result'])->toBe(6800)->and($net[ChartRules::FUNDS])->toBe(-1200);
+
+            return [$net[ChartRules::ACCRUALS] ?? 0, $net['RG.A.R4'], $net['RG.A.R10']];
+        };
+
+        expect($read())->toBe([1200, -5000, -3000])
+            ->and(collect($de->journal(2026))->firstWhere('id', 'fondi-2026')['lines'])->toHaveCount(2);
+
+        // Liberato tra gli altri ricavi: in A.6 resta tutto l'accantonato.
+        $rules->set(ContabilitaFiscalRules::FUND_RELEASE, 'ricavi', '2026-01-01');
+        expect($read())->toBe([2100, -5000, -3900]);
+
+        // Anche il costo in meno dai proventi: in A.6 solo la somma messa da parte a mano.
+        $rules->set(ContabilitaFiscalRules::FUND_COST, 'proventi', '2026-01-01');
+        expect($read())->toBe([300, -3800, -3300]);
+
+        // Liberato in meno dalla stessa voce: 600 (900 meno i 300 a mano) tornano ai due proventi in proporzione.
+        $rules->set(ContabilitaFiscalRules::FUND_RELEASE, 'riduzione', '2026-01-01');
+        expect($read())->toBe([0, -4200, -2600]);
+
+        // L'anno chiuso resta com'era; una scelta che parte dopo la fine dell'anno non lo tocca.
+        app(FiscalYearService::class)->close(2026, true);
+        $rules->set(ContabilitaFiscalRules::FUND_COST, 'accantonamento', '2026-01-01');
+        expect($read())->toBe([0, -4200, -2600]);
+    });
+});
+
+it('D23: una scelta valida dall\'anno dopo non cambia le voci dell\'anno', function (): void {
+    config(['saas.double_entry.enabled' => true, 'saas.fiscal_rules.enabled' => true]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $funds = app(FundService::class);
+        $funds->deposit($funds->create('Rimborso — Corso', null, null, 0, null), 500, '2026-03-10');
+        $before = app(DoubleEntry::class)->journal(2026);
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::FUND_COST, 'proventi', '2027-01-01');
+        app(OrgFiscalRules::class)->set(ContabilitaFiscalRules::FUND_RELEASE, 'ricavi', '2027-01-01');
+        expect($before)->not->toBe([])->and(app(DoubleEntry::class)->journal(2026))->toBe($before);
+    });
+});

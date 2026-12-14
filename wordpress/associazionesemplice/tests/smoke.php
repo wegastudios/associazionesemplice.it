@@ -115,6 +115,8 @@ function asem_ready_to_delete( int $id ): int {
 	global $wpdb;
 	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'enrollments' ) . ' SET end_month = %s WHERE person_id = %d AND end_month IS NULL', gmdate( 'Y-m' ), $id ) );
 	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'bookings' ) . ' b JOIN ' . \AssociazioneSemplice\Db::t( 'sessions' ) . " s ON s.id = b.session_id SET b.status = 'cancelled' WHERE b.person_id = %d AND b.status = 'booked' AND s.session_date >= %s", $id, current_time( 'Y-m-d' ) ) );
+	// decisione del 10/12/2026: chi è socio in un anno fiscale non chiuso non si anonimizza né si elimina; per le prove la tessera di quegli anni si toglie
+	$wpdb->query( $wpdb->prepare( 'UPDATE ' . \AssociazioneSemplice\Db::t( 'memberships' ) . ' SET deleted_at = %s WHERE person_id = %d AND deleted_at IS NULL AND NOT (' . \AssociazioneSemplice\YearLock::in_closed_sql( 'valid_from' ) . ' AND ' . \AssociazioneSemplice\YearLock::in_closed_sql( 'valid_to' ) . ')', \AssociazioneSemplice\Db::now(), $id ) ); // phpcs:ignore
 	return $id;
 }
 
@@ -5750,7 +5752,7 @@ asem_ok( 'Fotografia di prova non riuscita.' === $mb_msg && \AssociazioneSemplic
 $mb_matE = $mb_mat( $mb_e );
 $wpdb->update( Db::t( 'people' ), array( 'last_name' => 'Rinominata' ), array( 'id' => $mb_a ) );
 $people->delete( asem_ready_to_delete( $mb_e ) );
-\AssociazioneSemplice\Privacy::anonymize( $mb_d );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $mb_d ) );
 $mb_after = \AssociazioneSemplice\MemberBook::rows( '', $mb_y );
 $mb_names = array_column( $mb_after, 'name' );
 asem_ok( array_column( $mb_pre, 'name' ) === $mb_names && in_array( 'Cancellata Elena', $mb_names, true ) && in_array( 'Cessato Dario', $mb_names, true ) && in_array( 'Cavallo Anna', $mb_names, true ), 'libro chiuso: un socio cancellato, uno anonimizzato e uno rinominato dopo la chiusura restano come erano nella fotografia' );
@@ -5913,7 +5915,7 @@ $rs_p  = $people->create( array( 'type' => 'ordinary', 'first_name' => 'Ottavia'
 $rs_nm = $people->full_name( $people->get( $rs_p ) );
 $wpdb->update( Db::t( 'transactions' ), array( 'person_id' => $rs_p, 'description' => 'Offerta di ' . $rs_nm ), array( 'id' => $rs_tx1 ) );
 $wpdb->update( Db::t( 'transactions' ), array( 'person_id' => $rs_p, 'description' => 'Offerta di ' . $rs_nm ), array( 'id' => $rs_tx4 ) );
-\AssociazioneSemplice\Privacy::anonymize( $rs_p );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $rs_p ) );
 $rs_d1 = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT description FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $rs_tx1 ) );
 $rs_d4 = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT description FROM ' . Db::t( 'transactions' ) . ' WHERE id = %d', $rs_tx4 ) );
 asem_ok( false !== strpos( $rs_d1, $rs_nm ) && false === strpos( $rs_d4, $rs_nm ) && false !== strpos( $rs_d4, '[anonimizzato]' ), 'anonimizzazione: la descrizione di un movimento di un esercizio chiuso non si riscrive, quella di un movimento aperto sì' );
@@ -6837,10 +6839,10 @@ $ex = \AssociazioneSemplice\Privacy::export( $pv );
 asem_ok( \AssociazioneSemplice\Privacy::has_consent( $people->get( $pv ) ) && 'gianni.privacy@example.com' === $ex['anagrafica']['email'] && 1 === count( $ex['pagamenti'] ) && 'paper' === $people->get( $pv )['privacy_consent_source'], 'privacy: consenso registrato e dati esportati' );
 asem_ok( \AssociazioneSemplice\Privacy::can_export( $pv ) && ! \AssociazioneSemplice\Privacy::can_export( 0 ), 'privacy: l\'amministratore può scaricare i dati' );
 $pv_g = $people->create( array( 'type' => 'guest', 'first_name' => 'Ospite', 'last_name' => 'Dipv', 'phone' => '333 4440003', 'host_person_id' => $pv ) );
-asem_ok( false !== strpos( \AssociazioneSemplice\Privacy::blocker( $pv ), 'ospiti' ) && null !== asem_throws( function () use ( $pv ) { \AssociazioneSemplice\Privacy::anonymize( $pv ); } ), 'privacy: con ospiti collegati non si anonimizza' );
+asem_ok( false !== strpos( \AssociazioneSemplice\Privacy::blocker( $pv ), 'ospiti' ) && null !== asem_throws( function () use ( $pv ) { \AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pv ) ); } ), 'privacy: con ospiti collegati non si anonimizza' );
 $people->delete( asem_ready_to_delete( $pv_g ) );
 $tx_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) . " WHERE person_id = $pv" );
-\AssociazioneSemplice\Privacy::anonymize( $pv );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $pv ) );
 $pv_row = $wpdb->get_row( 'SELECT * FROM ' . Db::t( 'people' ) . " WHERE id = $pv", ARRAY_A );
 $pv_desc = (string) $wpdb->get_var( 'SELECT description FROM ' . Db::t( 'transactions' ) . " WHERE person_id = $pv LIMIT 1" );
 asem_ok( 'Persona' === $pv_row['first_name'] && null === $pv_row['email'] && null === $pv_row['phone'] && null === $pv_row['tax_code'] && ! empty( $pv_row['anonymized_at'] ) && false === get_user_by( 'id', $pv_uid ), 'privacy: anonimizzazione toglie dati personali e utente del sito' );
@@ -7540,6 +7542,16 @@ $pg_b = \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] );
 asem_ok( $pg_n >= 3 && 0 === $pg_count( 'vecchia' ) && 3 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: i destinatari si cancellano dopo 24 mesi dalla fine, non prima e non se l\'invio è in corso' );
 asem_ok( 3 === (int) $pg_b['total'] && 2 === (int) $pg_b['sent'] && 1 === (int) $pg_b['failed'], 'comunicazioni: i totali restano dopo la cancellazione dei destinatari' );
 asem_ok( 0 === \AssociazioneSemplice\Broadcasts::purge_recipients() && 0 === \AssociazioneSemplice\Broadcasts::retry_failed( $pg_ids['vecchia'] ) && 3 === (int) \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] )['total'], 'comunicazioni: rilanciare la pulizia non fa nulla e «riprova» su una vecchia non cambia i totali' );
+// durata impostata dall'ente: con 12 mesi la «recente» (23 mesi) si cancella; valori fuori misura tornano a 24
+asem_ok( 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: l\'elenco dei destinatari si conserva 24 mesi di partenza' );
+Settings::update( array( 'broadcast_keep_months' => 12 ) );
+$pg_n12 = \AssociazioneSemplice\Broadcasts::purge_recipients();
+asem_ok( 12 === \AssociazioneSemplice\Broadcasts::keep_months() && $pg_n12 >= 3 && 0 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: con 12 mesi impostati dall\'ente si cancella anche l\'elenco di 23 mesi, mai quello in corso' );
+Settings::update( array( 'broadcast_keep_months' => 500 ) );
+$pg_big = \AssociazioneSemplice\Broadcasts::keep_months();
+Settings::update( array( 'broadcast_keep_months' => 0 ) );
+asem_ok( 24 === $pg_big && 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: mesi fuori misura (0 o oltre 120) tornano a 24' );
+Settings::update( array( 'broadcast_keep_months' => 24 ) );
 foreach ( $pg_ids as $pg_id ) {
 	$wpdb->delete( Db::t( 'broadcast_rcpt' ), array( 'broadcast_id' => $pg_id ) );
 	$wpdb->delete( Db::t( 'broadcasts' ), array( 'id' => $pg_id ) );
@@ -8086,6 +8098,17 @@ asem_ok( null !== asem_throws( function () { \AssociazioneSemplice\FivePerMille:
 asem_ok( 'reported' === \AssociazioneSemplice\FivePerMille::status( \AssociazioneSemplice\FivePerMille::get( $fp_2 ) ) && 0 === count( \AssociazioneSemplice\FivePerMille::alerts() ) && null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::report( $fp_1, $today, '' ); } ), '5 per mille: il rendiconto chiude l\'avviso (e non può essere vuoto)' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Prepara il promemoria per i soci' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Contributi ricevuti' );
+// trasmissione e pubblicazione del rendiconto: date tra il rendiconto e oggi, indirizzo obbligatorio per la pubblicazione
+asem_ok( null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_1, $today, '', '' ); } ), '5 per mille: senza rendiconto non si segna la trasmissione' );
+asem_ok( null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, '' ); } ) && null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, 'javascript:alert(1)' ); } ), '5 per mille: la pubblicazione vuole un indirizzo web valido' );
+asem_ok( null !== asem_throws( function () use ( $fp_2 ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '2099-01-01', '', '' ); } ), '5 per mille: niente date future' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, $today, $today, 'https://esempio.it/5-per-mille' );
+$fp_m = \AssociazioneSemplice\FivePerMille::get( $fp_2 );
+asem_ok( $today === $fp_m['sent_on'] && $today === $fp_m['published_on'] && 'https://esempio.it/5-per-mille' === $fp_m['published_url'], '5 per mille: trasmesso e pubblicato con la pagina' );
+asem_render( array( Admin\FivePmPage::class, 'render' ), 'esempio.it/5-per-mille' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, '', '', '' );
+asem_ok( null === \AssociazioneSemplice\FivePerMille::get( $fp_2 )['sent_on'], '5 per mille: le date si tolgono lasciandole vuote' );
+unset( $fp_m );
 \AssociazioneSemplice\FivePerMille::delete( $fp_1 );
 asem_ok( 1 === count( \AssociazioneSemplice\FivePerMille::all() ), '5 per mille: si elimina un contributo' );
 Settings::update( array( 'fivepm_enabled' => 0, 'fivepm_text' => '', 'tax_code' => $fp_cf ) );
@@ -8637,7 +8660,7 @@ $wpdb->insert( Db::t( 'payments' ), array( 'public_id' => 'anon-test-' . $sx_p, 
 $sx_fund = \AssociazioneSemplice\Plugin::funds()->create( 'Rimborso Ada Daanonimizzare — gita', 0, $sx_p );
 $wpdb->insert( Db::t( 'notices' ), array( 'activity_id' => $at_c, 'author_user_id' => $sx_uid, 'author_name' => 'Ada Daanonimizzare', 'subject' => 'Prova', 'body' => 'Prova', 'created_at' => Db::now() ) );
 $wpdb->insert( Db::t( 'import_batches' ), array( 'created_at' => Db::now(), 'source' => 'prova-anonimizzazione', 'summary' => '{}', 'data' => wp_json_encode( array( 'people_updated' => array( $sx_p => array( 'first_name' => 'Ada', 'email' => 'ada.vecchia@example.com' ) ) ) ) ) );
-\AssociazioneSemplice\Privacy::anonymize( $sx_p );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $sx_p ) );
 asem_ok(
 	false === strpos( (string) $wpdb->get_var( 'SELECT items FROM ' . Db::t( 'payments' ) . " WHERE public_id = 'anon-test-$sx_p'" ), 'Daanonimizzare' )
 	&& false === strpos( (string) $wpdb->get_var( 'SELECT name FROM ' . Db::t( 'funds' ) . ' WHERE id = ' . (int) $sx_fund ), 'Daanonimizzare' )
@@ -12001,7 +12024,7 @@ asem_ok( 0 === \AssociazioneSemplice\Newsletter::sync()['added'] && ! array_filt
 \AssociazioneSemplice\Consents::set( $be_anna, 'newsletter', true, 'web' );
 asem_ok( 1 === \AssociazioneSemplice\Newsletter::sync()['added'], 'newsletter: se rinnova il consenso torna in lista' );
 $be_nl_log = array();
-\AssociazioneSemplice\Privacy::anonymize( $be_anna );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $be_anna ) );
 $be_patch = array_values( array_filter( $be_nl_log, function ( $c ) { return 'PATCH' === $c['method']; } ) );
 asem_ok( 1 === count( $be_patch ) && 'unsubscribed' === $be_patch[0]['body']['status'] && 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AssociazioneSemplice\Db::t( 'newsletter_sync' ) . ' WHERE person_id = ' . (int) $be_anna ) && null === \AssociazioneSemplice\Consents::get( $be_anna, 'newsletter' ), 'newsletter: la persona anonimizzata è tolta dalla lista e i suoi consensi cancellati' );
 $be_page = asem_render( array( \AssociazioneSemplice\Admin\BlockEPanels::class, 'integrations' ), 'Newsletter' );
@@ -12037,7 +12060,7 @@ Settings::update( array( 'newsletter_provider' => '', 'newsletter_list' => '', '
 Settings::clear_secret( 'newsletter_mailchimp_key' );
 Settings::clear_secret( 'sms_brevo_key' );
 // anonimizzazione: spariscono coda SMS e consensi
-\AssociazioneSemplice\Privacy::anonymize( $be_sara );
+\AssociazioneSemplice\Privacy::anonymize( asem_ready_to_delete( $be_sara ) );
 asem_ok( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AssociazioneSemplice\Db::t( 'sms_queue' ) . ' WHERE person_id = ' . (int) $be_sara ) && null === \AssociazioneSemplice\Consents::get( $be_sara, 'sms' ), 'privacy: l\'anonimizzazione cancella SMS in coda e consensi' );
 asem_ok( 'Persona' === $people->get( $be_sara )['first_name'] && ! isset( \AssociazioneSemplice\Consents::privacy_export( array(), $be_tino )['consensi_sms_newsletter'][0] ), 'privacy: l\'esportazione dei dati include i consensi (vuota se non ce ne sono)' );
 wp_set_current_user( 1 );
@@ -14754,7 +14777,7 @@ foreach ( array( 'Admin\\BlockDExports', 'Admin\\WatchExports', 'Admin\\BlockCEx
 asem_ok( 0 === strpos( \AssociazioneSemplice\TextsEngine::export_csv(), "\xEF\xBB\xBF" ) && 0 === strpos( \AssociazioneSemplice\Docs::csv( array( 'a' ), array() ), "\xEF\xBB\xBF" ), 'CSV: testi e documenti hanno già il BOM (non duplicato dall\'invio)' );
 
 // Indici delle ricerche frequenti: dopo l'installazione ci sono tutti; mancandone uno l'aggiornamento dallo schema 67 lo ricrea senza toccare i dati; rilanciare non fa nulla.
-asem_ok( '89' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 89' );
+asem_ok( '91' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 91' );
 $ix_all = true;
 foreach ( \AssociazioneSemplice\Install::INDEXES as $ix_t => $ix_list ) {
 	if ( ! \AssociazioneSemplice\Install::table_exists( Db::t( $ix_t ) ) ) {
@@ -14774,7 +14797,7 @@ $wpdb->query( 'ALTER TABLE ' . Db::t( 'transactions' ) . ' DROP INDEX account_da
 asem_ok( ! \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ), 'indici: prova pronta, l\'indice per cognome e nome manca' );
 update_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION, '67' );
 \AssociazioneSemplice\Install::maybe_upgrade();
-asem_ok( '89' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
+asem_ok( '91' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
 asem_ok( $ix_people_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ) && $ix_tx_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) ), 'indici: nessun dato cambiato' );
 // Voce degli incassi di corsi ed eventi: «Contributo attività / corso»; dove si chiama ancora «Quota attività / corso» (installazioni vecchie) l'aggiornamento la rinomina una volta, altrimenti non tocca nulla.
 $af_t  = Db::t( 'categories' );
@@ -14849,6 +14872,21 @@ require __DIR__ . '/smoke_storno_entrate.php'; // restituzione = storno dell'ent
 require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: scadenza scelta dall'ente, avviso unico, riattivazione
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
+require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
+require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
+require __DIR__ . '/smoke_copia_anno.php'; // copia completa leggibile di un anno fiscale in un solo ZIP
+require __DIR__ . '/smoke_ruoli_sola_lettura.php'; // dipendenti: commercialista in sola lettura e ruoli con nome dell'ente
+require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica dei soci: spenta di partenza, lavoro notturno con i mesi impostati
+require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
+require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
+require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
+require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
+require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti
+require __DIR__ . '/smoke_lavoro_sportivo.php'; // lavoro sportivo: soglie, ritenuta, comunicazione, spento di partenza
+require __DIR__ . '/smoke_rimborsi_forfettari.php'; // rimborsi forfettari ai volontari sportivi: spento di partenza, totale del mese contro il tetto
+require __DIR__ . '/smoke_trasparenza.php'; // trasparenza dei contributi pubblici: spenta di partenza, soglia e scadenza dalle regole fiscali
+require __DIR__ . '/smoke_domande_ai.php'; // domande sui dati con l'AI: spente di partenza, solo catalogo all'AI, numeri del programma
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

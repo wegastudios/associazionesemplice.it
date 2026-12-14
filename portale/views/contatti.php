@@ -16,7 +16,7 @@ $val = static function ( string $k ) use ( $old ) {
 			<input type="hidden" name="csrf" value="<?php echo e( Portale\App::csrf() ); ?>">
 			<input type="hidden" name="t" value="<?php echo e( Portale\Contact::stamp() ); ?>">
 			<label for="motivo">Di cosa si tratta</label>
-			<select id="motivo" name="motivo" required>
+			<select class="field" id="motivo" name="motivo" required>
 				<?php foreach ( Portale\Contact::REASONS as $k => $label ) : ?>
 					<option value="<?php echo e( $k ); ?>"<?php echo ( $old['motivo'] ?? '' ) === $k ? ' selected' : ''; ?>><?php echo e( $label ); ?></option>
 				<?php endforeach; ?>
