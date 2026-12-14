@@ -102,6 +102,12 @@ final readonly class BankTransferController
         return back()->with('status', 'Ti abbiamo mandato le coordinate per email.');
     }
 
+    /** @param  list<string>  $list */
+    private static function masked(array $list): string
+    {
+        return $list === [] ? 'nessuna' : implode(', ', array_map(Iban::mask(...), $list));
+    }
+
     /**
      * Un cambio degli IBAN si registra (mascherato) e si segnala a titolari e amministratori: un accesso rubato non
      * può cambiare il conto in silenzio.
@@ -114,15 +120,13 @@ final readonly class BankTransferController
         if ($old === $new) {
             return;
         }
-        /** @param  list<string>  $list */
-        $mask = static fn (array $list): string => $list === [] ? 'nessuna' : implode(', ', array_map(Iban::mask(...), $list));
-        $this->audit->record('bank.changed', 'app.settings', null, ['prima' => $mask($old), 'dopo' => $mask($new)]);
+        $this->audit->record('bank.changed', 'app.settings', null, ['prima' => self::masked($old), 'dopo' => self::masked($new)]);
         $org = $this->context->require()->id;
         $db = $this->db->connection('pgsql');
         $name = $db->table('core.orgs')->where('id', $org)->value('name');
         $emails = $db->table('core.org_users as m')->join('core.users as u', 'u.id', '=', 'm.user_id')
             ->where('m.org_id', $org)->whereIn('m.role', [OrgRole::Owner->value, OrgRole::Admin->value])->pluck('u.email')->all();
-        $body = 'Le coordinate bancarie mostrate ai soci sono state modificate'.($who === null ? '' : ' da '.$who).".\n\nPrima: ".$mask($old)."\nDopo: ".$mask($new)
+        $body = 'Le coordinate bancarie mostrate ai soci sono state modificate'.($who === null ? '' : ' da '.$who).".\n\nPrima: ".self::masked($old)."\nDopo: ".self::masked($new)
             ."\n\nSe nessuno di voi l'ha fatto, cambiate subito le password e controllate le impostazioni dei pagamenti.";
         foreach ($emails as $email) {
             if (is_string($email)) {
