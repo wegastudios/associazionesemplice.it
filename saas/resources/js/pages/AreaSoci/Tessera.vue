@@ -3,8 +3,9 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 import { ChevronRight, CreditCard } from '../../components/ui/icons.js';
 
-defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null }, wallet: { type: Object, default: null } });
+defineProps({ card: Object, qr: String, member: Object, due: { type: Object, default: null }, wallet: { type: Object, default: null }, notices: { type: Boolean, default: false }, rules: { type: Object, default: null } });
 
+const acceptRules = () => router.post('/area/regolamento', {}, { preserveScroll: true });
 const regenerate = () => window.confirm('Rigenerare il codice della tessera? Quello attuale smette subito di valere, anche sulla tessera stampata: se ne hai una, chiedi alla segreteria di ristamparla.') && router.post('/area/tessera/rigenera', {}, { preserveScroll: true });
 </script>
 
@@ -16,6 +17,14 @@ const regenerate = () => window.confirm('Rigenerare il codice della tessera? Que
             <span class="min-w-0 flex-1"><span class="block font-semibold">{{ due.count === 1 ? 'Hai 1 pagamento da fare' : `Hai ${due.count} pagamenti da fare` }}</span><span class="block text-sm">Totale {{ due.total }}</span></span>
             <ChevronRight class="size-5 shrink-0" aria-hidden="true" />
         </Link>
+        <section v-if="rules" class="card mb-4 border-warn-ink/30 p-4 text-sm" aria-labelledby="rules-title">
+            <h2 id="rules-title" class="mb-2 text-lg font-bold">Regolamento<template v-if="rules.version"> (versione {{ rules.version }})</template></h2>
+            <p v-if="rules.text" class="mb-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg border border-line p-3">{{ rules.text }}</p>
+            <p v-if="rules.url" class="mb-2"><a :href="rules.url" target="_blank" rel="noopener" class="font-semibold text-accent hover:underline">Apri il regolamento</a></p>
+            <p v-if="rules.blocks" class="mb-2 font-semibold">Per prenotare devi prima accettarlo.</p>
+            <button type="button" class="btn btn-primary" @click="acceptRules">Ho letto e accetto il regolamento</button>
+        </section>
+        <p v-if="notices" class="mb-4 text-center"><Link href="/area/avvisi" class="btn btn-secondary">Avvisi di corsi ed eventi</Link></p>
 
         <!-- La tessera: sempre su fondo indaco con testo bianco e QR su pannello bianco, leggibile anche con poca luce. -->
         <section class="mx-auto max-w-sm overflow-hidden rounded-3xl bg-indaco p-6 text-white" aria-labelledby="name">

@@ -31,7 +31,7 @@ final readonly class MemberPage
     {
         $m = $this->current->require();
 
-        return ['org' => $m['org_name'], 'active' => $m['active'], 'profiles' => $m['profiles'], 'resources' => $this->resources->available() !== [],
+        return ['org' => $m['org_name'], 'active' => $m['active'], 'profiles' => $m['profiles'], 'resources' => $this->resources->available() !== [] || $this->resources->seasonal($m['active']) !== [],
             // Rimborsi spese (E8b): solo per la scheda di un volontario e con l'interruttore acceso.
             'refunds' => $this->refunds->availableTo($m['active']),
             // Vita associativa: assemblee, votazioni, convenzioni e documenti, solo con l'add-on acceso.

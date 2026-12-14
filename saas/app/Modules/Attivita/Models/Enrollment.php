@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @property string $start_month
  * @property string|null $end_month
  * @property string|null $fee_note
+ * @property string|null $price_list
  * @property string|null $trial_from
  * @property int|null $trial_left
  * @property int|null $trial_total
@@ -37,7 +38,7 @@ final class Enrollment extends OrgModel
     protected $table = 'app.enrollments';
 
     /** @var list<string> */
-    protected $fillable = ['activity_id', 'person_id', 'start_month', 'end_month', 'fee_note', 'trial_from', 'trial_left', 'trial_total', 'paid_by', 'paid_by_until'];
+    protected $fillable = ['activity_id', 'person_id', 'start_month', 'end_month', 'fee_note', 'price_list', 'trial_from', 'trial_left', 'trial_total', 'paid_by', 'paid_by_until'];
 
     /** Le iscrizioni cancellate (passo R2) restano nel database ma per il resto del gestionale non ci sono più. */
     public const NOT_CANCELLED = 'not_cancelled';

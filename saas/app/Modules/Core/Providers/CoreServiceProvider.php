@@ -35,6 +35,7 @@ use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgPurger;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\OwnerExports;
+use App\Modules\Core\Contracts\PersonDataFile;
 use App\Modules\Core\Contracts\PlatformSettingsStore;
 use App\Modules\Core\Contracts\StaffCount;
 use App\Modules\Core\Database\DatabaseRegistry;
@@ -42,6 +43,7 @@ use App\Modules\Core\Demo\DemoMailGuard;
 use App\Modules\Core\Demo\DemoSchedule;
 use App\Modules\Core\Export\CoreDataExport;
 use App\Modules\Core\Export\FullExports;
+use App\Modules\Core\Export\PersonDataExporter;
 use App\Modules\Core\Http\Middleware\ResolveProxyClient;
 use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
@@ -82,6 +84,7 @@ final class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([CoreDataExport::class], DataExport::TAG);
+        $this->app->bind(PersonDataFile::class, PersonDataExporter::class);
         $this->app->singleton(DatabaseRegistry::class);
         $this->app->singleton(DatabaseNames::class, DatabaseRegistry::class);
         $this->app->singleton(OrgDirectory::class, DatabaseOrgDirectory::class);
