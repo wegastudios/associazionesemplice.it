@@ -810,6 +810,9 @@ final class PublicEvents {
 
 	/** Date e modulo per prenotarsi (eventi) o richiesta di iscrizione (corsi). */
 	private static function booking_html( array $a, \WP_Post $post ): string {
+		if ( ActivityService::is_archived( $a ) ) {
+			return '<p class="asemf-notice" role="status">' . esc_html( Texts::t( 'Iscrizioni e prenotazioni chiuse.' ) ) . '</p>';
+		}
 		if ( ! ActivityKind::uses_sessions( (string) $a['kind'] ) ) {
 			return Frontend\Views::course_request( $a ); // iscrizione al corso: richiesta del socio o modulo per chi non lo è
 		}

@@ -53,7 +53,7 @@ final readonly class ResourceMails
                 ->whereRaw("created_at <= (starts_at AT TIME ZONE 'Europe/Rome') - make_interval(hours => ?)", [$hours])
                 ->orderBy('starts_at')->get(['id', 'person_id', 'starts_at', 'ends_at', 'guests', 'fee_due_cents']);
             $ids = array_values(array_filter($rows->pluck('id')->all(), 'is_string'));
-            $paid = $this->reservations->paid($ids);
+            $paid = $this->reservations->settled($ids);
             foreach ($rows as $r) {
                 $id = is_string($r->id ?? null) ? $r->id : '';
                 $personId = is_string($r->person_id ?? null) ? $r->person_id : '';

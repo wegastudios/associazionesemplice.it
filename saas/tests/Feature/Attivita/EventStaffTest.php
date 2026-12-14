@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\SessionService;
+use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
@@ -202,4 +203,29 @@ it('con l\'interruttore spento non c\'è niente', function (): void {
     $this->actingAs($this->owner)->post("/gestionale/attivita/{$this->ids['cena']}/staff", ['person_id' => $this->ids['paolo']])->assertNotFound();
     $this->actingAs($this->owner)->post("/gestionale/attivita/{$this->ids['cena']}/staff/{$this->ids['sara']}/cassa", ['can_cash' => 1])->assertNotFound();
     $this->actingAs($this->owner)->post("/gestionale/attivita/{$this->ids['cena']}/staff/{$this->ids['sara']}/togli")->assertNotFound();
+});
+
+it('il referente incassa sul posto su un conto di cassa; senza «può incassare» no', function (): void {
+    $account = $this->orgContext()->run($this->org->id, function (): string {
+        DB::table('app.session_bookings')->where('id', $this->ids['cenaBooking'])->update(['fee_due_cents' => 1500]);
+
+        return app(Ledger::class)->cashAccounts()[0]['id'];
+    });
+    eventStaffAddSara($this);
+    $sara = eventStaffCookie($this, $this->ids['sara']);
+    $rita = eventStaffCookie($this, $this->ids['rita']);
+    $url = $this->host."/area/eventi-gestiti/prenotazioni/{$this->ids['cenaBooking']}/incassa";
+
+    $this->withUnencryptedCookie('as_socio', $sara)->post($url, ['account_id' => $account])->assertNotFound();
+    $this->withUnencryptedCookie('as_socio', $rita)->get($this->host.'/area/eventi-gestiti')->assertInertia(fn (Assert $p) => $p->where('desk.accounts.0.id', $account));
+    $this->withUnencryptedCookie('as_socio', $rita)->post($url, ['account_id' => $account])
+        ->assertSessionHasNoErrors()->assertSessionHas('status', fn (string $s): bool => str_starts_with($s, 'Incassati '));
+    $this->withUnencryptedCookie('as_socio', $rita)->post($url, ['account_id' => $account])
+        ->assertSessionHasErrors(['staff' => 'Per questa prenotazione non c\'è nulla da incassare.']);
+
+    $this->orgContext()->run($this->org->id, function (): void {
+        expect(app(SessionService::class)->paid([$this->ids['cenaBooking']])[$this->ids['cenaBooking']] ?? 0)->toBe(1500);
+        $log = json_encode(DB::table('audit.log')->where('action', 'event_staff.collected')->pluck('details')->all(), JSON_THROW_ON_ERROR);
+        expect($log)->toContain('method')->not->toContain('1500')->not->toContain('Gialli');
+    });
 });
