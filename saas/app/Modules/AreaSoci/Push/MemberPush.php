@@ -136,10 +136,12 @@ final readonly class MemberPush implements MemberNotifications
         if (! $this->enabled()) {
             return 0;
         }
-        $personIds = array_values(array_unique($personIds));
         if ($personIds === []) {
             return 0;
         }
+        // Per un minore la notifica arriva anche al genitore o tutore che usa l'area soci al suo posto.
+        $guardians = PushSubscription::query()->getConnection()->table('app.guardians')->whereIn('person_id', $personIds)->where('is_operative', true)->pluck('guardian_person_id')->all();
+        $personIds = array_values(array_unique([...$personIds, ...array_filter($guardians, 'is_string')]));
         $subs = PushSubscription::query()->whereIn('person_id', $personIds)->orderBy('id')->limit(self::MAX_SEND)->get();
         if ($subs->isEmpty()) {
             return 0;

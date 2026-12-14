@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Services;
 
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
@@ -36,6 +37,7 @@ final readonly class ReminderService
         private OrgSettings $settings,
         private CertificateService $certificates,
         private ReminderSms $sms,
+        private MemberNotifications $push,
     ) {}
 
     public function enabled(): bool
@@ -136,6 +138,8 @@ final readonly class ReminderService
         if (str_starts_with($kind, 'membership_')) {
             rescue(fn (): bool => $this->sms->send($to['id'], 'Ciao {nome}, '.$body.' {associazione}'));
         }
+        // Stesso avviso sul telefono, se il socio ha le notifiche accese: l'email parte comunque.
+        rescue(fn (): int => $this->push->notify([$personId], $subject, ucfirst($body), '/area'));
     }
 
     /** Toglie la prenotazione di un promemoria non partito, così il giro successivo può riprovare. */

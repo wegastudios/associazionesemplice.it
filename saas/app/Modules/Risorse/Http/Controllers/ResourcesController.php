@@ -9,6 +9,8 @@ use App\Modules\Contabilita\Contracts\FundShare;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Crediti\Contracts\Credits;
@@ -160,6 +162,8 @@ final readonly class ResourcesController
                 'fund_value' => $r->fund_value === null ? '' : ($r->fund_mode === FundShare::PERCENT ? rtrim(rtrim(number_format($r->fund_value / 100, 2, ',', ''), '0'), ',') : Money::plain($r->fund_value)),
                 'fund_closed' => $r->fund_id !== null && ! $this->funds->isOpen($r->fund_id),
                 'with_vat' => $r->vat_rate !== null, 'vat_rate' => $r->vat_rate ?? 0, 'vat_warning' => self::vatWarning($r->vat_rate, $this->fiscal),
+                'remind_hours' => $r->remind_hours ?? '',
+                'entry_qr' => $r->entry_qr,
                 'upcoming' => array_map(fn (array $b): array => $this->row($b, $r), $this->reservations->upcoming($r->id)),
                 'waitlist' => $r->typology === Typology::Seasonal ? $this->reservations->waitlist($r->id) : [],
             ],
@@ -176,6 +180,7 @@ final readonly class ResourcesController
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'fiscal' => ['hasVat' => $this->fiscal->hasVat(), 'includesVat' => $this->fiscal->includesVat(), 'rates' => $this->fiscal->rates()],
             'today' => substr(ReservationService::now(), 0, 10),
+            'mails' => app(Features::class)->enabled(Feature::ResourceMails),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
         ]);
@@ -224,9 +229,11 @@ final readonly class ResourcesController
             'rates' => ['nullable', 'string', 'max:2000'],
             'services' => ['nullable', 'string', 'max:2000'],
             'category_id' => ['nullable', 'uuid'],
+            'entry_qr' => ['boolean'],
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
             'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
+            'remind_hours' => ['nullable', 'integer', 'min:0', 'max:48'],
             'fund_value' => ['nullable', 'string', 'max:20'],
             'fund_id' => ['nullable', 'string', 'max:40'],
         ]));
@@ -261,7 +268,9 @@ final readonly class ResourcesController
             'rates' => Input::optionalString($data, 'rates') ?? '',
             'services' => Input::optionalString($data, 'services') ?? '',
             'category_id' => Input::optionalString($data, 'category_id'),
+            'entry_qr' => Input::bool($data, 'entry_qr', false),
             ...($this->funds->enabled() ? self::fundFields($data) : []),
+            ...(app(Features::class)->enabled(Feature::ResourceMails) ? ['remind_hours' => Input::raw($data, 'remind_hours')] : []),
         ];
     }
 

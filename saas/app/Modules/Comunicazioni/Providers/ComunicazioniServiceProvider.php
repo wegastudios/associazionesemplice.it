@@ -8,11 +8,13 @@ use App\Modules\Comunicazioni\Console\CommunicationsStatusCommand;
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
 use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
+use App\Modules\Comunicazioni\Contracts\MemberNotices;
 use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Comunicazioni\Demo\DemoBroadcasts;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
 use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
 use App\Modules\Comunicazioni\Services\ForgetDeletedSubscriber;
+use App\Modules\Comunicazioni\Services\MemberNoticesService;
 use App\Modules\Comunicazioni\Services\ReminderSmsService;
 use App\Modules\Core\Contracts\AddOnData;
 use App\Modules\Core\Contracts\DemoSeeder;
@@ -31,6 +33,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ReminderSms::class, ReminderSmsService::class);
+        $this->app->bind(MemberNotices::class, MemberNoticesService::class);
         $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
         $this->app->tag([ComunicazioniAddOnData::class], AddOnData::TAG);
         $this->app->tag([DemoBroadcasts::class], DemoSeeder::TAG);
