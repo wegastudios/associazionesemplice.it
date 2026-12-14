@@ -22,6 +22,9 @@ final class FiscalRules {
 	const SPORT_TAX         = 'sport.tax_threshold_cents';
 	const SPORT_WITHHOLDING = 'sport.withholding_bp';
 	const SPORT_RASD_DAY    = 'sport.rasd_day';
+	const L398_CAP          = 'legge_398.limite';
+	const L398_WARN         = 'legge_398.avviso';
+	const L398_FIXED        = 'legge_398.avviso_fisso';
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
@@ -44,6 +47,10 @@ final class FiscalRules {
 			self::SPORT_TAX         => array( 'section' => 'Lavoro sportivo', 'label' => 'Compensi annui fino a cui non c\'è reddito imponibile', 'type' => 'cents', 'default' => 1500000, 'min' => 0, 'max' => 100000000, 'source' => 'D.Lgs. 36/2021 artt. 35-36; interpello AdE 14/2025. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 			self::SPORT_WITHHOLDING => array( 'section' => 'Lavoro sportivo', 'label' => 'Ritenuta sulla parte oltre la soglia imponibile', 'type' => 'percent', 'default' => 2000, 'min' => 0, 'max' => 10000, 'source' => 'D.Lgs. 36/2021 artt. 35-36; interpello AdE 14/2025. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 			self::SPORT_RASD_DAY    => array( 'section' => 'Lavoro sportivo', 'label' => 'Giorno del mese successivo entro cui comunicare un rapporto (RASD / UNILAV-Sport)', 'type' => 'day', 'default' => 30, 'min' => 1, 'max' => 31, 'source' => 'FAQ del Dipartimento per lo Sport, 19 marzo 2024. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
+			// Regime L. 398/1991: da far controllare ai consulenti; le due soglie degli avvisi sono una scelta del programma (titolare, 3/12/2026)
+			self::L398_CAP          => array( 'section' => 'Regime L.398', 'label' => 'Limite dei proventi commerciali dell\'anno', 'type' => 'cents', 'default' => 40000000, 'min' => 0, 'max' => 10000000000, 'source' => 'L. 398/1991 art. 1 c. 1. Superato il limite, il regime cessa dal mese dopo: lo valuta il commercialista', 'feature' => 'vat' ),
+			self::L398_WARN         => array( 'section' => 'Regime L.398', 'label' => 'Avviso che si può chiudere, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 30000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
+			self::L398_FIXED        => array( 'section' => 'Regime L.398', 'label' => 'Avviso che resta fino a fine anno, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 38000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
 		);
 	}
 
