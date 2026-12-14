@@ -97,3 +97,28 @@ it('mappe e video: un invito nella pagina, il riquadro solo dopo il consenso, l\
         ->and($files['index.html'])->toContain('Mostra il video')
         ->and($files['assets/consenso.js'])->toContain('youtube-nocookie.com/embed/');
 });
+
+it('prima del consenso nessuna pagina chiede niente a terzi: con tutto acceso i file caricati sono solo nostri', function (): void {
+    $module = ['name' => 'Chat', 'category' => 'marketing', 'code' => 'window.chat = 1;', 'sources' => ['https://cdn.example.org/chat.js'], 'hosts' => ['cdn.example.org'], 'hash' => str_repeat('c', 64)];
+    $bundle = new ConsentBundle([
+        'ga4' => ['id' => 'G-ABC123XYZ9'], 'meta_pixel' => ['id' => '123456789012'], 'gtm' => ['id' => 'GTM-ABC1234'],
+        'google_maps' => ['embed' => 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3'], 'youtube' => ['video' => 'abcdefghijk'], 'vimeo' => ['video' => '123456789'],
+    ], false, [$module]);
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+
+    $loaded = [];
+    foreach ($files as $path => $content) {
+        if (str_ends_with($path, '.html')) {
+            // Ciò che il browser scarica da sé: script, riquadri, immagini, fogli di stile. I collegamenti (<a>) non contano.
+            preg_match_all('#<(?:script|iframe|img|source|video|audio|embed|object)\b[^>]*?\s(?:src|data)="([^"]*)"|<link\b(?=[^>]*rel="(?:stylesheet|preload|preconnect|dns-prefetch)")[^>]*?href="([^"]*)"#i', $content, $found);
+            $loaded = array_merge($loaded, array_filter(array_merge($found[1], $found[2])));
+        }
+        if (str_ends_with($path, '.css')) {
+            expect($content)->not->toContain('@import')->not->toContain('url(http');
+        }
+    }
+
+    expect($loaded)->not->toBeEmpty()
+        ->and(array_values(array_filter($loaded, static fn (string $url): bool => preg_match('#^(?:https?:)?//#i', $url) === 1)))->toBe([])
+        ->and($bundle->categories())->toContain('statistics', 'marketing', 'media');
+});
