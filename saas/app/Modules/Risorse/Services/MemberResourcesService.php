@@ -9,6 +9,7 @@ use App\Modules\Crediti\Contracts\Credits;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\Package;
 use App\Modules\Risorse\Contracts\MemberResources;
+use App\Modules\Risorse\Contracts\ReservationTickets;
 use App\Modules\Risorse\Contracts\ResourceError;
 use App\Modules\Risorse\Contracts\Typology;
 use App\Modules\Risorse\Models\Reservation;
@@ -94,11 +95,30 @@ final readonly class MemberResourcesService implements MemberResources
             ->where(static fn ($w) => $w->whereNull('ends_at')->orWhere('ends_at', '>', $now))->orderBy('starts_at')->limit(100)->get();
         $paid = $this->reservations->paid(array_values($rows->map(static fn (Reservation $x): string => $x->id)->all()));
         $names = Resource::query()->whereIn('id', $rows->pluck('resource_id'))->pluck('name', 'id')->all();
+        $withQr = Resource::query()->whereIn('id', $rows->pluck('resource_id'))->where('entry_qr', true)->pluck('id')->all();
 
         return array_values($rows->map(static fn (Reservation $x): array => [
             'id' => $x->id, 'resource' => is_string($names[$x->resource_id] ?? null) ? $names[$x->resource_id] : '', 'starts_at' => $x->starts_at, 'ends_at' => $x->ends_at,
             'fee' => $x->fee_due_cents, 'paid' => $paid[$x->id] ?? 0, 'credits_paid' => $x->credits_paid, 'cancellable' => $x->starts_at > $now && ! isset($paid[$x->id]) && $x->ends_at !== null,
+            'ticket' => in_array($x->resource_id, $withQr, true),
         ])->all());
+    }
+
+    public function ticket(string $reservationId, string $personId): array
+    {
+        $r = Reservation::query()->find($reservationId);
+        $res = $r instanceof Reservation ? Resource::query()->find($r->resource_id) : null;
+        if (! $r instanceof Reservation || ! $res instanceof Resource || $r->person_id !== $personId || $r->kind !== 'booking' || $r->status !== 'booked') {
+            throw new ResourceError('Prenotazione non trovata.');
+        }
+        if (! $res->entry_qr) {
+            throw new ResourceError('Per questa risorsa non c\'è il QR d\'ingresso.');
+        }
+        if (($r->ends_at ?? substr($r->starts_at, 0, 10).' 23:59:59') < ReservationService::now()) {
+            throw new ResourceError('La prenotazione è finita.');
+        }
+
+        return ['resource' => $res->name, 'starts_at' => $r->starts_at, 'ends_at' => $r->ends_at, 'code' => ReservationTickets::code($r->id), 'svg' => ReservationTickets::svg($r->id)];
     }
 
     public function cancel(string $reservationId, string $personId): void

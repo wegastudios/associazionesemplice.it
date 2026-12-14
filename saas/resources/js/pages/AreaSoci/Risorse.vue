@@ -83,6 +83,7 @@ const field = 'field w-auto';
                     <span class="font-semibold">{{ x.resource }}</span><span>{{ x.when }}</span><span class="text-muted">{{ x.fee_label }}</span>
                     <span v-if="x.credits_label" class="text-xs text-muted">{{ x.credits_label }}</span>
                     <span v-else-if="x.due > 0" class="text-xs text-danger">da pagare</span>
+                    <a v-if="x.ticket" :href="`/area/risorse/prenotazioni/${x.id}/qr`" class="font-semibold text-accent hover:underline">Mostra il QR</a>
                     <button v-if="x.cancellable" type="button" class="ml-auto text-danger hover:underline" @click="cancel(x)">Annulla prenotazione</button>
                 </li>
             </ul>

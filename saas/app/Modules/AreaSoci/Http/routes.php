@@ -91,6 +91,7 @@ $memberArea = function (): void {
         Route::get('/wallet/google', [WalletController::class, 'google'])->middleware('throttle:member-profile')->name('member.wallet.google');
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
+        Route::get('/risorse/prenotazioni/{reservation}/qr', [MemberResourcesController::class, 'ticket'])->whereUuid('reservation')->middleware('throttle:member-receipt')->name('member.resources.ticket');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
         Route::post('/risorse/{resource}/lista-attesa', [MemberResourcesController::class, 'waitlistJoin'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.wait');
         Route::post('/risorse/{resource}/lista-attesa/esci', [MemberResourcesController::class, 'waitlistLeave'])->whereUuid('resource')->middleware('throttle:member-cancel')->name('member.resources.unwait');
