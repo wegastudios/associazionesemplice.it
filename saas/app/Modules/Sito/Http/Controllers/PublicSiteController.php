@@ -142,7 +142,7 @@ final readonly class PublicSiteController
         }
 
         return new Response($found['bytes'], 200, [
-            'Content-Type' => $found['mime'], 'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $found['name'], (string) preg_replace('/[^\x20-\x7E]|[%\/\\]/', '-', $found['name'])),
+            'Content-Type' => $found['mime'], 'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $found['name'], str_replace(['%', '/', '\\'], '-', (string) preg_replace('/[^\x20-\x7E]/', '-', $found['name']))),
             'Cache-Control' => 'no-store', ...self::SECURITY,
         ]);
     }
