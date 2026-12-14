@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\AreaSoci\Contracts\MemberNotifications;
+use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Jobs\SendReminderEmail;
@@ -35,6 +36,7 @@ final readonly class ReminderService
         private OrgContext $context,
         private OrgSettings $settings,
         private CertificateService $certificates,
+        private ReminderSms $sms,
         private MemberNotifications $push,
     ) {}
 
@@ -133,6 +135,9 @@ final readonly class ReminderService
 
         // Siamo già dentro un lavoro in coda: la posta parte subito, senza accodarla una seconda volta.
         Notification::route('mail', $to['email'])->notifyNow(new MemberNotification($subject, "Ciao {$to['name']},", $body, $this->orgName()));
+        if (str_starts_with($kind, 'membership_')) {
+            rescue(fn (): bool => $this->sms->send($to['id'], 'Ciao {nome}, '.$body.' {associazione}'));
+        }
         // Stesso avviso sul telefono, se il socio ha le notifiche accese: l'email parte comunque.
         rescue(fn (): int => $this->push->notify([$personId], $subject, ucfirst($body), '/area'));
     }
@@ -143,7 +148,7 @@ final readonly class ReminderService
         $this->connection()->table('app.reminders')->where('person_id', $personId)->where('kind', $kind)->where('ref', $until)->delete();
     }
 
-    /** @return array{email: string, name: string, about: string}|null */
+    /** @return array{email: string, id: string, name: string, about: string}|null */
     private function recipient(Person $person, string $today): ?array
     {
         if ($person->anonymized_at !== null || $person->left_on !== null) {
@@ -154,12 +159,12 @@ final readonly class ReminderService
             $guardian = is_string($guardianId) ? Person::query()->find($guardianId) : null;
 
             return $guardian !== null && is_string($guardian->email) && $guardian->email !== ''
-                ? ['email' => $guardian->email, 'name' => $guardian->first_name, 'about' => $person->first_name]
+                ? ['email' => $guardian->email, 'id' => $guardian->id, 'name' => $guardian->first_name, 'about' => $person->first_name]
                 : null;
         }
 
         return is_string($person->email) && filter_var($person->email, FILTER_VALIDATE_EMAIL) !== false
-            ? ['email' => $person->email, 'name' => $person->first_name, 'about' => '']
+            ? ['email' => $person->email, 'name' => $person->first_name, 'id' => $person->id, 'about' => '']
             : null;
     }
 

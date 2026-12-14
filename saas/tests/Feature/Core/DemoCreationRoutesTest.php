@@ -21,6 +21,8 @@ const DEMO_FILES = 'carica file: nella demo lo ferma DemoFileBarrier (DemoScale:
 function demoExemptions(): array
 {
     $off = [
+        // Scelta sui promemoria per SMS: un'impostazione, niente si accumula; nella demo non si manda nulla.
+        'gestionale/comunicazioni/sms/promemoria',
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
