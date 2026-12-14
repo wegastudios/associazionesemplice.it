@@ -86,6 +86,8 @@ enum Feature: string
     case SumUp = 'sumup';
     // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests; fase 1: eventi con date, una persona). Spento di partenza.
     case PublicRequests = 'public_requests';
+    // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati gestiscono prenotati e ingressi dall'area soci. Spento di partenza.
+    case EventStaff = 'event_staff';
 
     public function label(): string
     {
@@ -129,6 +131,7 @@ enum Feature: string
             self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
             self::SumUp => 'Pagamenti online con SumUp',
             self::PublicRequests => 'Richieste di posto dal sito per chi non è socio',
+            self::EventStaff => 'Staff dell\'evento: prenotati e ingressi dall\'area soci',
         };
     }
 
