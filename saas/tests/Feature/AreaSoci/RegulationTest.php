@@ -52,6 +52,8 @@ it('il socio accetta il regolamento, senza non prenota, e a una versione nuova l
         'applications_enabled' => false, 'applications_rules' => false, 'reminders_enabled' => false, 'reminders_days' => 30,
         'rules_text' => 'Si rispettano gli orari.', 'rules_version' => '2', 'rules_block' => false,
     ])->assertSessionHas('status');
+    $fake = app(Entitlements::class);
     app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, $fake);
     $me()->get($this->host.'/area')->assertInertia(fn (Assert $p) => $p->where('rules.version', '2')->where('rules.blocks', false));
 });
