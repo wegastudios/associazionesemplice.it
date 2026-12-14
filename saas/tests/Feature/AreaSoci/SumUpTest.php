@@ -275,7 +275,9 @@ it('con l\'interruttore spento SumUp non si offre e non si configura, ma un paga
     app()->forgetScopedInstances();
 
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
-    supStaff($this)->get('/gestionale/pagamenti-online')->assertInertia(fn (Assert $p) => $p->where('sumupOn', false)->where('settings.ready', []));
+    // Indirizzo completo: dopo le richieste del socio, quello relativo resterebbe sul sottodominio dell'associazione.
+    $gestionale = rtrim((string) config('app.url'), '/').'/gestionale/pagamenti-online';
+    supStaff($this)->get($gestionale)->assertOk()->assertInertia(fn (Assert $p) => $p->where('sumupOn', false)->where('settings.ready', []));
     supStaff($this)->post('/gestionale/pagamenti-online/prova/sumup')->assertNotFound();
     $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
     $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'sumup'])->assertSessionHasErrors('ledger');
