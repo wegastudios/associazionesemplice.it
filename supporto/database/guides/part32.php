@@ -1,7 +1,7 @@
 <?php
 
 // BOZZA (esce col plugin): funzioni del plugin prese dal gestionale (PR plugin 1935-1954), testi verificati sul codice di main il 14/12/2026.
-// Da completare: il percorso di menu di trasparenza, relazione di missione, L. 398, registri IVA e delle due pagine sportive (oggi non raggiungibili da menu).
+// I percorsi di menu di queste sei pagine arrivano con la PR 1970 del plugin.
 return [
     [
         'topic' => 'soci-e-tessere', 'section' => 'Soci', 'slug' => 'plugin-tessera-senza-incasso-e-sospensione',
@@ -83,6 +83,8 @@ MD,
 
 > **Funzione spenta di partenza, da far controllare.** La accende l'amministratore. Prima di usarla chiedi al commercialista o al consulente che segue la tua associazione.
 
+Si apre da **Contabilità → Riepilogo**, riquadro **«Adempimenti»**: da spenta c'è la scritta «Spenta: si accende dalla sua pagina.»; clicca il nome, e nella pagina metti la spunta. Il collegamento lo vedono amministratori e dipendenti con l'area Fondi.
+
 1. Spunta **«Accendi il promemoria della trasparenza»**.
 2. Scegli le **«Voci d'entrata dei contributi pubblici»** e salva.
 
@@ -99,6 +101,8 @@ MD,
 
 > **Funzione spenta di partenza, da far controllare.** La accende l'amministratore. Prima di usarla chiedi al commercialista o al consulente che segue la tua associazione.
 
+Si apre da **Contabilità → Riepilogo**, riquadro **«Adempimenti»**: da spenta c'è la scritta «Spenta: si accende dalla sua pagina.»; clicca il nome, e nella pagina metti la spunta. Il collegamento lo vedono amministratori e dipendenti con l'area Fondi.
+
 Serve agli enti del Terzo settore con bilancio per competenza. Spunta **«Usa la relazione di missione»**: trovi i **24 punti del Mod. C**, con un testo per ogni punto e per ogni anno fiscale. Salva con **«Salva la relazione»**. La relazione di un anno chiuso non si modifica. Non c'è esportazione né PDF.
 MD,
     ],
@@ -109,6 +113,8 @@ MD,
 > Disponibile in: {piano_fiscale}
 
 > **Funzione spenta di partenza, da far controllare.** La accende l'amministratore. Prima di usarla chiedi al commercialista o al consulente che segue la tua associazione.
+
+Si apre da **Contabilità → Riepilogo**, riquadro **«Adempimenti»**: da spenta c'è la scritta «Spenta: si accende dalla sua pagina.»; clicca il nome, e nella pagina metti la spunta. Il collegamento lo vedono amministratori e dipendenti con l'area Fondi.
 
 1. Spunta **«Accendi il prospetto della L. 398»** e indica **«In regime dal»** (serve la partita IVA).
 2. Scegli il **Tipo di provento** di ogni voce d'entrata (commerciale, sponsorizzazione, diritti radio-TV): **senza, il totale resta zero**.
@@ -126,7 +132,9 @@ MD,
 
 > **Funzione spenta di partenza, da far controllare.** La accende l'amministratore. Prima di usarla chiedi al commercialista o al consulente che segue la tua associazione.
 
-Serve la partita IVA. Spunta **«Usa i registri IVA»** e imposta **Periodicità**, **credito di partenza** e **pro-rata**.
+Si apre da **Contabilità → Riepilogo**, riquadro **«Adempimenti»**: da spenta c'è la scritta «Spenta: si accende dalla sua pagina.»; clicca il nome, e nella pagina metti la spunta. Il collegamento lo vedono amministratori e dipendenti con l'area Fondi.
+
+Servono a chi ha la partita IVA (va indicata nelle impostazioni). Spunta **«Usa i registri IVA»** e imposta **Periodicità**, **credito di partenza** e **pro-rata**.
 
 - Si leggono solo i movimenti con un'aliquota.
 - Un incasso è **fattura emessa** se il riferimento del documento comincia con «FE» o «Fatt»; gli altri sono corrispettivi. Una spesa che comincia con «FE» è una nota di credito.
@@ -144,6 +152,8 @@ MD,
 
 > **Funzione spenta di partenza, da far controllare.** La accende l'amministratore. Prima di usarla chiedi al commercialista o al consulente che segue la tua associazione.
 
+La pagina si apre da **Affiliazioni**, con il collegamento in cima. Lo vedono amministratori e dipendenti con l'area Rimborsi.
+
 Spunta **«Usa il registro dei rimborsi forfettari»**. Serve il permesso sui rimborsi. Per ogni rimborso l'**evento è obbligatorio**, la delibera è facoltativa. Quando il totale del mese di una persona supera il tetto (di partenza **400 €**) il programma **avvisa, ma non blocca**.
 
 Questi rimborsi **non entrano in prima nota**. Se elimini o anonimizzi la persona, si cancellano. Le soglie si cambiano in [Regole fiscali](guida:plugin-regole-fiscali).
@@ -156,6 +166,8 @@ MD,
 > Disponibile in: {piano_contabile}, {piano_fiscale}
 
 > **Funzione spenta di partenza, da far controllare** dal consulente del lavoro e dal commercialista. La accende l'amministratore con **«Usa il lavoro sportivo»**. Serve il permesso sui rimborsi.
+
+La pagina si apre da **Affiliazioni**, con il collegamento in cima. Lo vedono amministratori e dipendenti con l'area Rimborsi.
 
 - I **rapporti**, con la comunicazione al **RASD** entro il 30 del mese successivo (o l'ultimo giorno, se il mese è più corto): poi premi **«Segna fatta»**.
 - I **compensi**, con la base contributiva oltre i **5.000 €** e la **ritenuta del 20% solo sulla parte oltre i 15.000 €**, con il netto.
