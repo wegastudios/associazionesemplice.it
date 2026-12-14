@@ -16,7 +16,7 @@ const form = useForm({
     type: p.type ?? 'ordinary', is_entity: p.is_entity ?? false, entity_same_section: p.entity_same_section ?? null, first_name: p.first_name ?? '', last_name: p.last_name ?? '', email: p.email ?? '',
     phone: p.phone ?? '', card_number: p.card_number ?? '', tax_code: p.tax_code ?? '', birth_date: p.birth_date ?? '',
     birth_place: p.birth_place ?? '', address: p.address ?? '', iban: p.iban ?? '', notes: p.notes ?? '',
-    level_id: p.level_id ?? '', host_person_id: '', joined_on: p.joined_on ?? '',
+    level_id: p.level_id ?? '', family_head_id: p.family_head_id ?? '', host_person_id: '', joined_on: p.joined_on ?? '',
 });
 const isGuest = computed(() => form.type === 'guest');
 // Primo numero di tessera libero: arriva con la scheda nuova; per una scheda esistente si chiede quando serve.
@@ -77,7 +77,7 @@ const suspend = () => window.confirm(`Sospendere ${props.person.first_name} ${pr
 const reactivate = () => router.post(`/gestionale/soci/${props.person.id}/riattiva`, {}, { preserveScroll: true });
 const leave = useForm({ date: today, reason: '' });
 const submitLeave = () => window.confirm(`Registrare l'uscita di ${props.person.first_name} ${props.person.last_name} dall'associazione? Da quel momento non risulta più tra i soci attivi; la scheda e lo storico restano.`) && leave.post(`/gestionale/soci/${props.person.id}/uscita`, { preserveScroll: true });
-const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
+const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, family_discount_pct: props.settings.family_discount_pct, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
 // «Elimina» = anonimizza (testo di conferma del plugin): i blocchi li dice il server.
 const destroyForm = useForm({});
 const submitDestroy = () => window.confirm('Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.') && destroyForm.post(`/gestionale/soci/${props.person.id}/elimina`);
@@ -153,6 +153,14 @@ const label = 'space-y-1 text-sm';
                 </div>
                 <label v-if="levels.length && !isGuest" :class="label"><span class="font-semibold">Livello</span>
                     <select v-model="form.level_id" :class="field"><option value="">Nessuno</option><option v-for="l in levels" :key="l.id" :value="l.id">{{ l.name }}</option></select></label>
+                <div v-if="!isGuest && form.type !== 'guardian' && !(person && person.family.length)" class="space-y-1 text-sm sm:col-span-2">
+                    <span class="font-semibold">Nucleo familiare</span>
+                    <p v-if="person && form.family_head_id && form.family_head_id === person.family_head_id">Capofamiglia: <strong>{{ person.family_head_name }}</strong>
+                        <button v-if="canEdit" type="button" class="ml-2 font-semibold text-accent" @click="form.family_head_id = ''">Togli dal nucleo</button></p>
+                    <PersonPicker v-else id="family" v-model="form.family_head_id" placeholder="Capofamiglia: cerca per nome o tessera" />
+                    <span class="block text-muted">Scegli il capofamiglia se questo socio fa parte del suo nucleo familiare: {{ settings.family_discount_pct > 0 ? `la quota è ridotta del ${settings.family_discount_pct}%.` : 'lo sconto familiare si imposta qui sotto, nelle impostazioni (ora è 0%).' }}</span>
+                </div>
+                <p v-if="person && person.family.length" class="text-sm sm:col-span-2"><span class="font-semibold">Capofamiglia di:</span> {{ person.family.map((f) => f.name).join(', ') }}</p>
                 <label :class="label"><span class="font-semibold">Data di ingresso</span><input v-model="form.joined_on" type="date" :class="field" /></label>
             </fieldset>
 
@@ -339,6 +347,7 @@ const label = 'space-y-1 text-sm';
                 <label :class="label"><span class="font-semibold">Da che mese iniziano corsi ed eventi (anno delle attività)?</span>
                     <select v-model="settingsForm.start_month" :class="field"><option v-for="(m, i) in months" :key="m" :value="i + 1">{{ m }}</option></select><span class="block text-sm text-muted">La tessera, le quote e gli incassi seguono invece l'anno fiscale.</span></label>
                 <label :class="label"><span class="font-semibold">Quota associativa</span><input v-model="settingsForm.fee" inputmode="decimal" :class="field" /></label>
+                <label :class="label"><span class="font-semibold">Sconto nucleo familiare (%)</span><input v-model="settingsForm.family_discount_pct" type="number" min="0" max="100" :class="field" /></label>
                 <label :class="label"><span class="font-semibold">Preavviso certificati (giorni)</span><input v-model="settingsForm.warn_days" type="number" min="1" max="365" :class="field" /></label>
                 <label v-if="settings.keep_months !== null" :class="label"><span class="font-semibold">Certificati scaduti (mesi)</span><input v-model="settingsForm.keep_months" type="number" min="1" max="120" :class="field" />
                     <span class="block max-w-md text-sm text-muted">Mesi dopo la scadenza in cui un certificato si cancella, con il suo file. Uno sostituito da uno più recente si cancella 30 giorni dopo l'inizio del nuovo. Trenta giorni prima compaiono in cima alla pagina dei certificati, dove puoi tenerli ancora 12 mesi.</span></label>
