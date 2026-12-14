@@ -315,7 +315,8 @@ final readonly class LedgerService implements Ledger
             if ($kind === null || ! $kind->isIncome() || $kind === CategoryKind::Adjustment) {
                 throw new LedgerError("Riga {$n}: voce non valida per un incasso.");
             }
-            if ($line->amountCents <= 0) {
+            // Voce gratis (come il plugin): importo zero solo con uno sconto.
+            if ($line->amountCents < 0 || ($line->amountCents === 0 && $line->discountCents <= 0)) {
                 throw new LedgerError("Riga {$n}:importo non valido.");
             }
             if ($line->discountCents < 0 || $line->discountCents > 100_000_000_000) {
