@@ -32,11 +32,16 @@ final readonly class ActivitySiteController
             'description' => ['nullable', 'string', 'max:3000'],
             'poster' => ['nullable', 'file'],
             'remove_poster' => ['nullable', 'boolean'],
+            'site_requests' => ['nullable', 'boolean'],
+            'site_approval' => ['nullable', 'boolean'],
         ]);
         $description = $request->input('description');
+        // Le due scelte per i non soci cambiano solo se arrivano (con l'interruttore spento la pagina non le manda).
+        $requests = $request->has('site_requests') ? $request->boolean('site_requests') : null;
+        $approval = $request->has('site_approval') ? $request->boolean('site_approval') : null;
 
         try {
-            $this->site->update($activity, $request->boolean('on_site'), is_string($description) ? $description : null);
+            $this->site->update($activity, $request->boolean('on_site'), is_string($description) ? $description : null, $requests, $approval);
             $poster = $request->file('poster');
             if ($poster instanceof UploadedFile) {
                 $this->site->setPoster($activity, $poster);

@@ -110,6 +110,17 @@ final readonly class ActivityDues implements PayableDues
         return preg_match('/^[meb]:/', $key) === 1;
     }
 
+    /** Provvisorio: l'incasso dalla cassa della segreteria arriva con la PR del Gestionale (14/12/2026). */
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
+    {
+        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+    }
+
+    public function attach(string $key, string $transactionId, string $date): void
+    {
+        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+    }
+
     public function notEnrolled(string $key): ?string
     {
         if (preg_match('/^m:([0-9a-f-]{36}):([0-9a-f-]{36}):\d{4}-\d{2}$/', $key, $m) !== 1) {

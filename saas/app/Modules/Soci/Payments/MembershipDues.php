@@ -43,6 +43,17 @@ final readonly class MembershipDues implements PayableDues
         return str_starts_with($key, 'q:');
     }
 
+    /** Provvisorio: l'incasso dalla cassa della segreteria arriva con la PR del Gestionale (14/12/2026). */
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
+    {
+        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+    }
+
+    public function attach(string $key, string $transactionId, string $date): void
+    {
+        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+    }
+
     public function notEnrolled(string $key): ?string
     {
         return null;

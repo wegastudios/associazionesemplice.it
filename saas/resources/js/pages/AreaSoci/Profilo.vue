@@ -4,9 +4,10 @@ import { computed } from 'vue';
 import PushNotifications from '../../components/PushNotifications.vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ card: Object, details: Object, member: Object, twoFactor: Object, bookableByOthers: { type: Boolean, default: true } });
+const props = defineProps({ card: Object, details: Object, member: Object, twoFactor: Object, bookableByOthers: { type: Boolean, default: true }, consents: { type: Array, default: () => [] } });
+const setConsent = (channel, granted) => router.put('/area/profilo/consensi', { channel, granted }, { preserveScroll: true });
 const setOthers = (on) => router.put('/area/profilo/prenotazioni-altri', { allowed: on }, { preserveScroll: true });
-const form = useForm({ phone: props.details.phone ?? '', address: props.details.address ?? '' });
+const form = useForm({ phone: props.details.phone ?? '', address: props.details.address ?? '', tax_code: props.details.tax_code ?? '' });
 const own = props.member.profiles.find((p) => p.id === props.member.active)?.own ?? true;
 const field = 'field';
 
@@ -93,16 +94,22 @@ const tfaError = computed(() => usePage().props.errors?.tfa ?? null);
                 <div><dt class="text-muted">Socio dal</dt><dd>{{ card.joined_on ?? '—' }}</dd></div>
                 <div v-if="details.guardians.length" class="sm:col-span-2"><dt class="text-muted">Genitori o tutori</dt><dd>{{ details.guardians.join(', ') }}</dd></div>
             </dl>
-            <p class="mt-3 text-xs text-muted">Per correggere nome, email o codice fiscale scrivi alla segreteria.</p>
+            <p class="mt-3 text-xs text-muted">Per correggere nome o email scrivi alla segreteria.</p>
         </section>
         <form class="mb-6 card p-4 sm:p-5" @submit.prevent="form.put('/area/profilo', { preserveScroll: true })">
-            <h2 class="mb-3 text-lg font-bold">Recapiti</h2>
+            <h2 class="mb-3 text-lg font-bold">I miei dati</h2>
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="space-y-1 text-sm"><span class="font-semibold">Telefono</span><input v-model="form.phone" type="tel" autocomplete="tel" maxlength="40" :class="field" /></label>
+                <label class="space-y-1 text-sm"><span class="font-semibold">Codice fiscale</span><input v-model="form.tax_code" autocomplete="off" maxlength="16" :class="field" /></label>
                 <label class="space-y-1 text-sm sm:col-span-2"><span class="font-semibold">Indirizzo</span><input v-model="form.address" autocomplete="street-address" maxlength="255" :class="field" /></label>
             </div>
             <button type="submit" class="mt-4 btn btn-primary" :disabled="form.processing">Salva</button>
         </form>
+        <section v-if="consents.length" class="mb-6 card p-4 sm:p-5 text-sm" aria-labelledby="consents-title">
+            <h2 id="consents-title" class="mb-2 text-lg font-bold">Consensi</h2>
+            <label v-for="c in consents" :key="c.channel" class="flex items-start gap-2 py-1"><input type="checkbox" class="mt-1" :checked="c.granted" @change="setConsent(c.channel, $event.target.checked)" />
+                <span><span class="font-semibold">{{ c.label }}</span><span class="block text-muted">{{ c.notice }}</span></span></label>
+        </section>
         <section v-if="details.memberships.length" class="mb-6 card p-4 sm:p-5" aria-labelledby="m">
             <h2 id="m" class="mb-3 text-lg font-bold">Tessere</h2>
             <ul class="divide-y divide-line text-sm">

@@ -3413,6 +3413,21 @@
   "mesi dopo la fine dell'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano." : "months after sending ends, the names, emails and numbers of those who received a message are deleted. The text and totals stay.",
   "Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi." : "If you reduce the months, the lists that are already older are also deleted the following night.",
   "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay.",
-  "Sospensione automatica accesa: ogni notte si sospendono i soci con la tessera scaduta da più di {n} mesi." : "Automatic suspension is on: every night members whose card expired more than {n} months ago are suspended."
+  "Sospensione automatica accesa: ogni notte si sospendono i soci con la tessera scaduta da più di {n} mesi." : "Automatic suspension is on: every night members whose card expired more than {n} months ago are suspended.",
+  "Archivia" : "Archive",
+  "Archivia l'attività" : "Archive the activity",
+  "Archiviata il {date}: si consulta ancora, ma non accetta iscrizioni né prenotazioni e non compare nelle pagine pubbliche, nel calendario e nei promemoria." : "Archived on {date}: it can still be viewed, but does not accept enrolments or bookings and does not appear on public pages, in the calendar or in reminders.",
+  "Attività archiviata: resta consultabile, ma non accetta più iscrizioni né prenotazioni." : "Activity archived: it can still be viewed, but no longer accepts enrolments or bookings.",
+  "Attività riportata attiva." : "Activity made active again.",
+  "Iscrizioni e prenotazioni chiuse." : "Enrolments and bookings are closed.",
+  "L'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda." : "The activity is archived: to enrol or book, make it active again from its page.",
+  "Riporta attiva" : "Make active again",
+  "Un'attività finita si archivia: resta consultabile con iscritti, prenotazioni e incassi, ma non accetta più iscrizioni né prenotazioni." : "A finished activity can be archived: it stays viewable with enrolments, bookings and payments, but no longer accepts enrolments or bookings.",
+  "archiviata" : "archived",
+  "Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano, senza incasso: il motivo è obbligatorio e va nel registro delle azioni." : "Collecting the membership fee activates the card automatically. Here you activate it by hand, without a payment: the reason is required and goes into the action log.",
+  "Indica perché la tessera non passa da un incasso." : "Say why the membership card does not come from a payment.",
+  "Motivo (per attivarla senza incasso)" : "Reason (to activate it without a payment)",
+  "Passaggio da ospite a socio" : "From guest to member",
+  "per esempio: quota pagata in contanti l'anno scorso, socio onorario" : "for example: fee paid in cash last year, honorary member"
  }
 }

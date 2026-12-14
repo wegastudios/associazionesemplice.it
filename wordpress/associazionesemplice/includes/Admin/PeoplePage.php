@@ -414,10 +414,10 @@ final class PeoplePage {
 		);
 		Ui::form_open( 'asem_set_membership', Ui::url( 'asem-person', array( 'id' => $p['id'] ) ) );
 		echo wp_kses( Ui::hidden( 'id', $p['id'] ), Html::allowed() );
-		echo wp_kses( '<p>Anno della tessera: <select name="social_year">' . Ui::options( $opts, $cur->label() ) . '</select> ', Html::allowed() );
+		echo wp_kses( '<p>Anno della tessera: <select name="social_year">' . Ui::options( $opts, $cur->label() ) . '</select></p><p><label>' . esc_html( Texts::t( 'Motivo (per attivarla senza incasso)' ) ) . ' <input type="text" name="reason" maxlength="200" class="regular-text" placeholder="' . esc_attr( Texts::t( 'per esempio: quota pagata in contanti l\'anno scorso, socio onorario' ) ) . '"></label></p><p>', Html::allowed() );
 		echo '<button class="button" name="enabled" value="1">Attiva la tessera</button> <button class="button" name="enabled" value="0">Togli la tessera</button></p>';
 		Ui::form_close();
-		echo '<p class="description">Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano per chi ha già pagato.</p>';
+		echo '<p class="description">' . esc_html( Texts::t( 'Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano, senza incasso: il motivo è obbligatorio e va nel registro delle azioni.' ) ) . '</p>';
 		if ( ! empty( $p['suspended_at'] ) ) {
 			Ui::form_open( 'asem_reactivate_member', Ui::url( 'asem-person', array( 'id' => $p['id'] ) ), false, 'asem-inline' );
 			echo wp_kses( '<p><strong class="asem-warn">Socio sospeso dal ' . esc_html( mysql2date( 'd/m/Y', $p['suspended_at'] ) ) . ' (inattivo).</strong> ' . Ui::hidden( 'id', $p['id'] ) . '<button class="button">Riattiva il socio</button> <span class="description">Va riattivato a mano prima di poter incassare la quota o prenotare.</span></p>', Html::allowed() );
