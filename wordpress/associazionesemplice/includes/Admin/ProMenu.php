@@ -49,6 +49,7 @@ final class ProMenu {
 		array( 'asem-app', 'App e notifiche', array( AppPage::class, 'render' ) ),
 		array( 'asem-acct', 'Opzioni contabili', array( ProRegisters::class, 'render_accounting' ) ),
 		array( 'asem-fiscal-rules', 'Regole fiscali', array( FiscalRulesPage::class, 'render' ) ),
+		array( 'asem-sport-flat', 'Rimborsi forfettari sportivi', array( SportFlatRefundsPage::class, 'render' ) ),
 		array( 'asem-transparency', 'Trasparenza', array( TransparencyPage::class, 'render' ) ),
 		array( 'asem-ai', 'Domande sui dati', array( AiQuestionsPage::class, 'render' ) ),
 		array( 'asem-fivepm', '5 per mille', array( FivePmPage::class, 'render' ) ),
