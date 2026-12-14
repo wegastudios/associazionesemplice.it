@@ -545,6 +545,14 @@ final readonly class ActivitiesController
         return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->activities->unenroll($activity, $person, Input::optionalString($data, 'last_month')), 'Iscrizione chiusa.'));
     }
 
+    // Variante del contributo e nota di un iscritto (come il plugin).
+    public function enrollmentPrice(Request $request, string $activity, string $person): RedirectResponse
+    {
+        $data = Input::of($request->validate(['price_list' => ['nullable', 'string', 'max:40'], 'fee_note' => ['nullable', 'string', 'max:190']]));
+
+        return $this->attempt(fn (): RedirectResponse => $this->done(fn () => $this->activities->setEnrollmentPrice($activity, $person, Input::optionalString($data, 'price_list'), Input::optionalString($data, 'fee_note')), 'Contributo dell\'iscritto salvato.'));
+    }
+
     public function collect(Request $request, string $activity): RedirectResponse
     {
         $data = Input::of($request->validate([
@@ -656,6 +664,7 @@ final readonly class ActivitiesController
                 'archived' => $activity->archived_at !== null,
                 'bookable' => $activity->kind->usesSessions(),
                 'price_lists' => SessionRules::priceListsText($activity->price_lists),
+                'variants' => $activity->kind === ActivityKind::Course ? array_map(static fn (array $l): array => ['key' => $l['key'], 'label' => $l['label'].' ('.Money::format($l['cents']).')'], $activity->price_lists) : [],
                 'resource' => $activity->no_resource ? 'none' : ($activity->resource_id ?? ''),
                 'occupy_on_booking' => $activity->occupy_on_booking,
                 'cancellable' => $activity->cancellable,
@@ -696,6 +705,9 @@ final readonly class ActivitiesController
                     'to' => $s['end_month'] === null ? null : ActivityService::monthLabel($s['end_month']),
                     'active' => $s['active'],
                     'fee' => Money::plain($s['fee']),
+                    'price_list' => $s['price_list'] ?? '',
+                    'variant' => $s['variant'],
+                    'fee_note' => $s['fee_note'] ?? '',
                     'due' => Money::format($s['summary']['total_due']),
                     'paid' => Money::format($s['summary']['total_paid']),
                     'balance' => $s['summary']['balance'],

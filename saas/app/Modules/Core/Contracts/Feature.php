@@ -76,6 +76,8 @@ enum Feature: string
     case CloudCopy = 'cloud_copy';
     // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, confronto del 14/12/2026). Spento di partenza.
     case BookingHolds = 'booking_holds';
+    // Promemoria della mensilità dei corsi non pagata (dal Reminders::dues del plugin, confronto del 14/12/2026). Nella base.
+    case CourseDues = 'course_dues';
 
     public function label(): string
     {
@@ -114,6 +116,7 @@ enum Feature: string
             self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
             self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
             self::BookingHolds => 'Posto liberato se il contributo non arriva in tempo',
+            self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
         };
     }
 
