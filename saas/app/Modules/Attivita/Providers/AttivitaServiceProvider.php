@@ -13,6 +13,7 @@ use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\Attivita\Contracts\CourseRequests;
 use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Contracts\MemberActivities;
+use App\Modules\Attivita\Contracts\PersonActivities;
 use App\Modules\Attivita\Contracts\PublicActivities;
 use App\Modules\Attivita\Demo\DemoActivities;
 use App\Modules\Attivita\Demo\DemoLessonsAndFunds;
@@ -32,6 +33,7 @@ use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonCreditYear;
 use App\Modules\Attivita\Services\LessonsFeatureData;
 use App\Modules\Attivita\Services\MemberActivitiesService;
+use App\Modules\Attivita\Services\PersonActivityHistory;
 use App\Modules\Attivita\Services\PersonDeletionBlocks;
 use App\Modules\Attivita\Services\PublicActivityService;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
@@ -67,6 +69,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->bind(ActivityParticipants::class, ActivityParticipantsService::class);
         $this->app->bind(PublicActivities::class, PublicActivityService::class);
         $this->app->bind(MemberActivities::class, MemberActivitiesService::class);
+        $this->app->bind(PersonActivities::class, PersonActivityHistory::class);
         $this->app->bind(GroupBookings::class, GroupBookingService::class);
         $this->app->bind(CourseRequests::class, CourseRequestService::class);
     }
