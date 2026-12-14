@@ -5,8 +5,9 @@ declare(strict_types=1);
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Mail\BankMail;
 use App\Modules\Core\Contracts\BankTransfer;
-use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Portale\Contracts\Entitlements;
+use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -14,6 +15,13 @@ use Inertia\Testing\AssertableInertia as Assert;
 // Il bonifico dell'area soci (dal plugin): IBAN inventato di prova.
 
 beforeEach(function (): void {
+    app()->instance(Entitlements::class, new class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['member_area' => [], 'treasury' => [], 'fiscal' => []], null);
+        }
+    });
     $this->org = $this->createOrg('Circolo Bonifico');
     $this->owner = $this->createUser('own@example.com', twoFactor: true);
     $this->addOperator($this->org, $this->owner, OrgRole::Owner);
@@ -37,7 +45,9 @@ it('salva solo IBAN validi, di partenza è spento e un cambio avvisa gli amminis
     bankSave($this, ['enabled' => true, 'in_reminders' => true, 'accounts' => [['iban' => 'it60 x054 2811 1010 0000 0123 456', 'holder' => 'Circolo <b>Bonifico</b>']]])
         ->assertSessionHas('status');
     $this->orgContext()->run($this->org->id, function (): void {
+        $fake = app(Entitlements::class);
         app()->forgetScopedInstances();
+        app()->instance(Entitlements::class, $fake);
         $bank = app(BankTransfer::class);
         expect($bank->enabled())->toBeTrue()->and($bank->inReminders())->toBeTrue()
             ->and($bank->accounts()[0]['iban'])->toBe('IT60X0542811101000000123456')->and($bank->accounts()[0]['holder'])->toBe('Circolo Bonifico')
