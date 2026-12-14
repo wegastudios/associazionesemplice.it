@@ -18,7 +18,7 @@ use LogicException;
 /**
  * Documenti dell'archivio della vita associativa a fine conservazione (9/12/2026): l'anno è quello della data del
  * documento (senza data, il caricamento). Si cancella il file cifrato; la riga resta tolta dall'elenco (deleted_at) con
- * file_expired_at come traccia. I verbali non hanno file allegati: il loro testo non scade mai.
+ * file_expired_at come traccia. I verbali firmati hanno la loro fonte (SignedMinutesRetention); il testo dei verbali non scade mai.
  */
 final readonly class DocumentsRetention implements DocumentRetention
 {

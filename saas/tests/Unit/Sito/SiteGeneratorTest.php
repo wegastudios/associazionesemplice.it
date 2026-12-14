@@ -8,6 +8,7 @@ use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Generator\PrivacyText;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Generator\SiteIdentity;
+use App\Modules\Sito\Generator\WhatsappNumber;
 use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\SpecValidator;
 
@@ -224,4 +225,30 @@ it('l\'informativa estesa indica titolare, basi giuridiche, responsabile art. 28
         ->toContain('non usa cookie')
         ->not->toContain('Statistiche anonime');
     expect((new SiteGenerator(null, null, null, true))->generate(sitoSpec(), $identity)['privacy/index.html'])->toContain('Statistiche anonime');
+});
+
+it('pulsante WhatsApp fisso: solo se acceso e con un telefono valido, ed è un semplice collegamento', function (): void {
+    $identity = new SiteIdentity('Circolo', phone: '333 123 4567');
+    $on = sitoSpec();
+    $on['site']['whatsapp'] = true;
+
+    expect(SpecValidator::validate($on))->toBe([])
+        ->and((new SiteGenerator)->generate($on, $identity)['index.html'])->toContain('href="https://wa.me/393331234567?text=')
+        ->and((new SiteGenerator)->generate(sitoSpec(), $identity)['index.html'])->not->toContain('wa.me')
+        ->and((new SiteGenerator)->generate($on, new SiteIdentity('Circolo'))['index.html'])->not->toContain('wa.me')
+        ->and(WhatsappNumber::from('+44 20 7946 0958'))->toBe('442079460958')
+        ->and(WhatsappNumber::from('0039 06 1234567'))->toBe('39061234567')
+        ->and(WhatsappNumber::from('12'))->toBeNull();
+});
+
+it('gli eventi hanno il calendario per mese, il file .ics, la mappa, la condivisione e i contatti, senza script', function (): void {
+    $event = new PublicEvent('0f0e0d0c-0000-4000-8000-000000000001', 'Festa; d\'estate, in piazza', 'Musica.', '2027-06-12 18:30', '2027-06-12 22:00', 'Piazza Roma 1', 0, null, null, '2027-01-01 10:00:00');
+    $files = (new SiteGenerator(null, 'https://circolo.example.org'))->generate(sitoSpec(), new SiteIdentity('Circolo', email: 'info@example.org'), new SiteContent([$event]));
+    $slug = array_values(array_filter(array_keys($files), static fn (string $p): bool => str_ends_with($p, '/evento.ics')))[0];
+    $page = $files[str_replace('evento.ics', 'index.html', $slug)];
+
+    expect($files['eventi/index.html'])->toContain('Giugno 2027')
+        ->and($files[$slug])->toContain("DTSTART:20270612T183000\r\n")->toContain('SUMMARY:Festa\; d\'estate\, in piazza')
+        ->and($page)->toContain('evento.ics')->toContain('google.com/maps/search')->toContain('wa.me/?text=')->toContain('info@example.org')->not->toContain('<script src')
+        ->and((new SiteGenerator)->generate(sitoSpec(), new SiteIdentity('Circolo')))->not->toHaveKey('eventi/index.html');
 });

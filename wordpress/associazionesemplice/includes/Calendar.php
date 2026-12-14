@@ -38,7 +38,7 @@ final class Calendar {
 		// Le lezioni vengono solo dai corsi: gli eventi non si leggono, e nemmeno i corsi già finiti prima di $from che non hanno date proprie o ripetizioni con una fine esplicita.
 		$acts = $db->get_results(
 			$db->prepare(
-				'SELECT * FROM ' . Db::t( 'activities' ) . " WHERE deleted_at IS NULL AND kind = %s AND NOT ( ends_on IS NOT NULL AND ends_on < %s AND ( lesson_slots IS NULL OR ( lesson_slots NOT LIKE '%%single%%' AND lesson_slots NOT LIKE '%%until\":\"%%' AND lesson_slots NOT LIKE '%%until\": \"%%' ) ) )", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnsupportedPlaceholder -- nome tabella interno
+				'SELECT * FROM ' . Db::t( 'activities' ) . " WHERE deleted_at IS NULL AND archived_at IS NULL AND kind = %s AND NOT ( ends_on IS NOT NULL AND ends_on < %s AND ( lesson_slots IS NULL OR ( lesson_slots NOT LIKE '%%single%%' AND lesson_slots NOT LIKE '%%until\":\"%%' AND lesson_slots NOT LIKE '%%until\": \"%%' ) ) )", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnsupportedPlaceholder -- nome tabella interno
 				ActivityKind::COURSE,
 				$from
 			),
@@ -112,7 +112,7 @@ final class Calendar {
 		}
 		$rows = $db->get_results(
 			$db->prepare(
-				'SELECT s.*, a.name, a.kind FROM ' . Db::t( 'sessions' ) . ' s JOIN ' . Db::t( 'activities' ) . ' a ON a.id = s.activity_id AND a.deleted_at IS NULL '
+				'SELECT s.*, a.name, a.kind FROM ' . Db::t( 'sessions' ) . ' s JOIN ' . Db::t( 'activities' ) . ' a ON a.id = s.activity_id AND a.deleted_at IS NULL AND a.archived_at IS NULL '
 				. 'WHERE s.cancelled_at IS NULL AND s.session_date <= %s AND COALESCE(s.end_date, s.session_date) >= %s',
 				$to,
 				$from

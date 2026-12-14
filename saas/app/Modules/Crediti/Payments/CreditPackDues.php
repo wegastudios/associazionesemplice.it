@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\PayableChoices;
 use App\Modules\Core\Contracts\PayableDues;
 use App\Modules\Crediti\Contracts\CreditError;
 use App\Modules\Crediti\Services\CreditService;
+use Illuminate\Contracts\Auth\Factory as Auth;
 use InvalidArgumentException;
 
 /**
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  */
 final readonly class CreditPackDues implements PayableChoices, PayableDues
 {
-    public function __construct(private CreditService $credits) {}
+    public function __construct(private CreditService $credits, private Auth $auth) {}
 
     public function choices(array $personIds): array
     {
@@ -51,6 +52,29 @@ final readonly class CreditPackDues implements PayableChoices, PayableDues
         return str_starts_with($key, 'c:');
     }
 
+    /** Riga d'incasso per la cassa della segreteria: come la vendita del pacchetto in segreteria (CreditService::sell()). */
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
+    {
+        [$personId, $credits] = self::parse($key);
+        try {
+            return $this->credits->packLine($personId, $credits, $cents, $discountCents);
+        } catch (CreditError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+    }
+
+    /** Le unità sul saldo del socio, legate al movimento, come la vendita in segreteria. */
+    public function attach(string $key, string $transactionId, string $date): void
+    {
+        [$personId, $credits] = self::parse($key);
+        $user = $this->auth->guard()->id();
+        try {
+            $this->credits->attachSale($personId, $credits, $transactionId, is_string($user) ? $user : null);
+        } catch (CreditError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+    }
+
     public function notEnrolled(string $key): ?string
     {
         return null;
@@ -67,5 +91,15 @@ final readonly class CreditPackDues implements PayableChoices, PayableDues
         } catch (CreditError $e) {
             throw new InvalidArgumentException($e->getMessage(), 0, $e);
         }
+    }
+
+    /** @return array{0: string, 1: int} persona e quantità del pacchetto */
+    private static function parse(string $key): array
+    {
+        if (preg_match('/^c:([0-9a-f-]{36}):(\d{1,6})$/', $key, $m) !== 1) {
+            throw new InvalidArgumentException('Voce non valida.');
+        }
+
+        return [$m[1], (int) $m[2]];
     }
 }

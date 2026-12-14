@@ -92,7 +92,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '21';
+	const SCHEMA_VERSION = '22';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';
@@ -369,6 +369,10 @@ final class ProBoot {
 		$d['transparency_on']         = 0;       // trasparenza dei contributi pubblici (Transparency): spenta di partenza
 		$d['transparency_categories'] = array(); // voci d'entrata dei contributi pubblici
 		$d['transparency_published']  = array(); // anno => giorno della pubblicazione
+		$d['ai_on']        = 0;  // domande sui dati con l'AI (AiQuestions): spente di partenza
+		$d['ai_provider']  = 'anthropic';
+		$d['ai_model']     = '';
+		$d['ai_key']       = ''; // chiave dell'ente presso il fornitore di AI (cifrata)
 		return $d;
 	}
 
@@ -385,12 +389,16 @@ final class ProBoot {
 			}
 		}
 		$clean['transparency_published'] = $tp_pub;
+		$clean['ai_on']        = empty( $clean['ai_on'] ) ? 0 : 1;
+		$clean['ai_provider']  = isset( AiQuestions::PROVIDERS[ (string) ( $clean['ai_provider'] ?? '' ) ] ) ? (string) $clean['ai_provider'] : 'anthropic';
+		$clean['ai_model']     = mb_substr( preg_replace( '/[^A-Za-z0-9._:-]/', '', (string) ( $clean['ai_model'] ?? '' ) ), 0, 80 );
 		return $clean;
 	}
 
 	public static function secret_keys( $keys ) {
 		$keys   = (array) $keys;
 		$keys[] = 'license_key';
+		$keys[] = 'ai_key';
 		return $keys;
 	}
 

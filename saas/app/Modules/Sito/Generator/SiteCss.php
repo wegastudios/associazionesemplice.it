@@ -62,6 +62,8 @@ details{border-bottom:1px solid #d9e0e6;padding:.75rem 0}summary{cursor:pointer;
 .site-footer{background:var(--text);color:#fff;padding:2.5rem 0;font-size:.95rem}.site-footer a{color:#fff}
 .site-footer p{margin:0 0 .35rem}
 .fixed-action{position:fixed;right:1rem;bottom:1rem;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.wa-float{position:fixed;left:1rem;bottom:1rem;padding:.75rem 1rem;border-radius:999px;background:#0b6b3a;color:#fff;font-weight:600;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}.wa-float:hover,.wa-float:focus{color:#fff;background:#08532d}
+@media (max-width:30rem){.wa-float{font-size:.85rem;padding:.6rem .8rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 CSS;
     }

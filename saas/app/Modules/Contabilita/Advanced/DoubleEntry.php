@@ -354,7 +354,8 @@ final readonly class DoubleEntry
             JOIN app.categories c ON c.org_id = t.org_id AND c.id = t.category_id
             LEFT JOIN app.transactions o ON t.reversal AND o.org_id = t.org_id AND o.id = t.refund_of
             LEFT JOIN app.vat_years y ON y.org_id = t.org_id AND y.year = extract(year FROM t.tx_date)::int
-            WHERE t.fiscal_year = ? AND t.voided_at IS NULL
+            -- Le voci gratis (0 €, con lo sconto) non spostano denaro: in partita doppia non scrivono nulla.
+            WHERE t.fiscal_year = ? AND t.voided_at IS NULL AND t.amount_cents > 0
             ORDER BY t.tx_date, t.created_at, t.id
         SQL, [$year]) as $r) {
             if (! is_object($r)) {

@@ -39,6 +39,9 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
 
     private ?string $featureOrg = null;
 
+    /** L'associazione per il registro della posta in uscita. */
+    private ?string $org = null;
+
     /**
      * @param  list<string>|string|null  $to
      * @param  array{subject: string, body: string}|null  $raw
@@ -50,7 +53,9 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
         private readonly ?object $notifiable = null,
         private readonly ?Notification $notification = null,
         private readonly ?array $raw = null,
-    ) {}
+    ) {
+        $this->org = app(OrgContext::class)->current()?->id;
+    }
 
     /** @param  list<string>|string  $to */
     public static function mailable(array|string $to, Mailable $mailable, string $queue, DateTimeInterface $until): self
@@ -104,6 +109,22 @@ final class QueuedMail implements ShouldBeEncrypted, ShouldQueue
         if ($this->feature !== null && $this->featureOrg !== null && ! app(AddOns::class)->enabled($this->feature, $this->featureOrg)) {
             return;
         }
+        MailLog::sendingFor($this->org, function (): void {
+            $this->deliver();
+        });
+    }
+
+    /** Il lavoro si è arreso: nel registro resta che il messaggio non è partito. */
+    public function failed(): void
+    {
+        $to = is_array($this->to) ? ($this->to[0] ?? '') : ($this->to ?? '');
+        if ($this->org !== null && $to !== '') {
+            MailLog::record($to, $this->raw['subject'] ?? 'Messaggio non consegnato', false, $this->org);
+        }
+    }
+
+    private function deliver(): void
+    {
         if ($this->mailable !== null && $this->to !== null) {
             Mail::to($this->to)->send($this->mailable);
         } elseif ($this->notifiable !== null && $this->notification !== null) {
