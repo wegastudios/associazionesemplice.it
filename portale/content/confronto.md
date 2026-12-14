@@ -152,6 +152,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Report di gestione :: Report di gestione (conti e liquidità, anno fiscale) | — | ✓ | ✓ |
 | Bilancio preventivo :: Per categoria, con il confronto con il consuntivo della prima nota | — | ✓ | ✓ |
 | Rimborsi ai volontari :: Richiesta, approvazione, pagamento e registrazione in prima nota | — | ✓ | ✓ |
+| Limiti dell'autocertificazione dei rimborsi impostabili dall'ente :: Con il valore di legge di partenza, la fonte e la data «valido dal» | — | ✓ | ✓ |
 
 ## Parte fiscale
 
@@ -159,6 +160,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 |---|---|---|---|
 | IVA :: Su quote, attività, incassi e spese | — | — | ✓ |
 | 5 per mille :: Con il rendiconto sull'utilizzo | — | — | ✓ |
+| Mesi del rendiconto del 5 per mille impostabili dall'ente :: Con il valore di legge di partenza, la fonte e la data «valido dal» | — | — | ✓ |
 | Rendiconto per competenza e per cassa :: La gestione dell'associazione per competenza, il Mod. D per cassa pronto per il commercialista, con il raccordo tra i due e l'opzione «gestione per cassa pura» | — | — | ✓ |
 | Anno fiscale con verifiche :: Verifiche prima della chiusura dell'anno fiscale del rendiconto per cassa | — | — | ✓ |
 | Rendiconto definitivo :: Alla chiusura dell'anno fiscale il rendiconto diventa definitivo, con un PDF numerato (n. 1/2026) che non cambia più; prima è una bozza | — | — | ✓ |
@@ -200,6 +202,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Tetto orario delle email di comunicazioni e promemoria; nuovi tentativi automatici per le email singole rifiutate dal server di posta (dopo 5, 20 e 60 minuti) | ✓ | ✓ | ✓ |
 | Comunicazioni a gruppi di soci :: Con lo storico degli invii | — | ✓ | ✓ |
 | Cancellazione dei destinatari delle comunicazioni finite prima di una data :: Il testo e i totali restano | — | ✓ | ✓ |
+| Durata dell'elenco dei destinatari delle comunicazioni impostabile :: Da 1 a 120 mesi | — | ✓ | ✓ |
 
 ## Personalizzazione e sicurezza dei dati
 
