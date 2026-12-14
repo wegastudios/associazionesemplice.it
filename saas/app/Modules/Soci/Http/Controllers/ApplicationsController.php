@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
@@ -41,6 +43,8 @@ final readonly class ApplicationsController
             'decided' => $this->applications->decided(),
             'firstFreeCard' => $this->people->firstFreeCard(),
             'formUrl' => is_string($slug) ? url('/adesione/'.$slug) : null,
+            // Informativa generata dai dati dell'ente (dal plugin): solo il collegamento, con l'interruttore acceso.
+            'privacyNotice' => app(Features::class)->enabled(Feature::PrivacyNotice),
             'settings' => [
                 'applications_enabled' => $this->applications->enabled(),
                 'applications_rules' => $this->applications->needsRules(),

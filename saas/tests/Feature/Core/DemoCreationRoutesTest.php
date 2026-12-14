@@ -61,7 +61,7 @@ function demoExemptions(): array
     ];
     $actions = [
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
-        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/date/dividi-in-turni', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi', 'gestionale/attivita/ospiti-da-invitare/{person}/fatto', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno/lezione',
+        'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/date/dividi-in-turni', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi', 'gestionale/attivita/ospiti-da-invitare/{person}/fatto', 'gestionale/calendario/collegamento', 'gestionale/calendario/collegamento/rigenera', 'gestionale/attivita/{activity}/iscrizioni/{person}/contributo', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno/lezione',
         'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/attivita/prenotazioni/{booking}/sposta', 'gestionale/prenotazioni/{reservation}/annulla',
         'gestionale/prima-nota/{transaction}/attivita', 'gestionale/prima-nota/{transaction}/storno', 'gestionale/prima-nota/allegati/{attachment}/togli',
         'gestionale/rimborsi/{refund}/approva', 'gestionale/rimborsi/{refund}/rifiuta', 'gestionale/rimborsi/{refund}/annulla',

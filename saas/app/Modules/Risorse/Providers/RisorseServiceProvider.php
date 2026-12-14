@@ -8,6 +8,7 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Risorse\Console\SendResourceRemindersCommand;
 use App\Modules\Risorse\Contracts\MemberResources;
 use App\Modules\Risorse\Contracts\ResourceBookings;
 use App\Modules\Risorse\Demo\DemoResources;
@@ -18,6 +19,7 @@ use App\Modules\Risorse\Services\MemberResourcesService;
 use App\Modules\Risorse\Services\ReservationDeletionBlocks;
 use App\Modules\Risorse\Services\ResourceBookingsService;
 use App\Modules\Soci\Contracts\PersonDeletionCheck;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 
 final class RisorseServiceProvider extends ServiceProvider
@@ -36,5 +38,12 @@ final class RisorseServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendResourceRemindersCommand::class]);
+            // Promemoria delle prenotazioni: ogni ora (come il cron del plugin), solo dove le email delle risorse sono accese.
+            $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+                $schedule->command('saas:resource-reminders:send')->hourlyAt(41)->withoutOverlapping(30);
+            });
+        }
     }
 }
