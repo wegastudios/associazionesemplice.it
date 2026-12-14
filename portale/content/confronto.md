@@ -180,6 +180,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Dati dell'ente obbligatori :: Forma dell'ente, codice fiscale, sede, email e telefono della segreteria; partita IVA, numero RUNTS e PEC o la spunta «non ce l'ha»; finché manca qualcosa compare una banda gialla in alto | ✓ | ✓ | ✓ |
 | Dati per il RUNTS :: Registri → «Dati per il RUNTS»: numeri al 31 dicembre, soci che sono enti, avviso se si scende sotto il minimo di soci per ODV e APS e promemoria del 30 giugno | ✓ | ✓ | ✓ |
 | Assemblee dei soci :: Convocazione per email, presenze, deleghe tra soci, numero legale e verbale già compilato | — | ✓ | ✓ |
+| Verbali: ricarica del verbale firmato :: Firma digitale, CIE o scansione, con impronta e firma digitale letta dal PDF | ✓ | ✓ | ✓ |
 | Inventario dei beni con prestiti a soci e volontari, rientri, storico e promemoria | ✓ | ✓ | ✓ |
 | Archivio documenti (statuto, regolamenti, moduli) per segreteria, soci o pubblico | ✓ | ✓ | ✓ |
 | Convenzioni per i soci: sconti dei partner con codice, validità, destinatari per tipo di socio, elenco pubblico, avviso per email e CSV | ✓ | ✓ | ✓ |
