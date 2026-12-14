@@ -1102,7 +1102,7 @@ class ActivityService {
 			throw new BookingFailure( 'Attività non trovata.', BookingFailure::GONE );
 		}
 		if ( self::is_archived( $a ) ) {
-			throw new BookingFailure( Texts::t( 'L\'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda.' ), BookingFailure::GONE );
+			throw new BookingFailure( Texts::t( 'L\'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda.' ), BookingFailure::GONE ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		$opt = PublicEvents::options( (int) $a['id'] );
 		if ( ! current_user_can( Plugin::CAP ) && ! current_user_can( Plugin::CAP_OPS ) && $opt['approval'] ) {
