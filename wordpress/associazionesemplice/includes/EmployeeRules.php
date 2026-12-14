@@ -218,7 +218,7 @@ final class EmployeeRules {
 			$add(
 				array(
 					'asem_assembly_attendance', 'asem_assembly_cancel', 'asem_assembly_csv', 'asem_assembly_delete', 'asem_assembly_draft', 'asem_assembly_hold', 'asem_assembly_minutes',
-					'asem_assembly_proxy_add', 'asem_assembly_proxy_revoke', 'asem_assembly_save', 'asem_minute_delete', 'asem_minute_save', 'asem_poll_delete', 'asem_poll_save',
+					'asem_assembly_proxy_add', 'asem_assembly_proxy_revoke', 'asem_assembly_save', 'asem_minute_delete', 'asem_minute_save', 'asem_minute_signed', 'asem_minute_signed_remove', 'asem_minute_signed_upload', 'asem_poll_delete', 'asem_poll_save',
 				),
 				array( 'all' => array( self::ASSEMBLIES ) )
 			);

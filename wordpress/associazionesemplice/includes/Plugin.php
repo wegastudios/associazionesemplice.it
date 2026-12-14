@@ -24,7 +24,7 @@ final class Plugin {
 	 * Versione dello schema del database (la storia dei cambi è accanto a {@see Install::DB_VERSION}, che vale questa).
 	 * Sta qui perché il confronto con quella salvata si fa a ogni richiesta: così la classe Install, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const DB_VERSION = '89';
+	const DB_VERSION = '90';
 
 	/** Opzione con la versione dello schema salvata (la stessa di {@see Install::DB_VERSION_OPTION}). */
 	const DB_VERSION_OPTION = 'asem_db_version';
@@ -224,6 +224,7 @@ final class Plugin {
 		'asem_privacy_export'  => 'Privacy',
 		'asem_doc'             => 'Docs',
 		'asem_document'        => 'Documents',
+		'asem_minute_signed'   => 'MinuteSignatures',
 		'asem_item_file'       => 'Inventory',
 	);
 
