@@ -8,6 +8,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\CategoryKind;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Contabilita\Contracts\PublicContributions;
 use App\Modules\Contabilita\Rules\TransparencyRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
@@ -28,7 +29,7 @@ use Illuminate\Database\DatabaseManager;
  * @phpstan-type Row array{date: string, description: string, amount: int}
  * @phpstan-type Year array{year: int, rows: list<Row>, total: int, threshold: int, must_publish: bool, due: string, published_on: string|null}
  */
-final readonly class TransparencyService
+final readonly class TransparencyService implements PublicContributions
 {
     public function __construct(
         private DatabaseManager $db,
