@@ -51,6 +51,14 @@ final class SiteGenerator
         foreach ($pages as $page) {
             $nav[] = ['slug' => self::str($page, 'slug'), 'title' => self::str($page, 'title')];
         }
+        // Le pagine degli elenchi pubblici ci sono solo se c'è qualcosa; una pagina del sito con lo stesso nome ha la precedenza.
+        $lists = [];
+        foreach (['documenti' => ['Documenti', self::documentsBody($content->documents)], 'convenzioni' => ['Convenzioni', self::conventionsBody($content->conventions)]] as $slug => [$title, $body]) {
+            if ($body !== '' && ! in_array($slug, array_column($nav, 'slug'), true)) {
+                $lists[$slug] = [$title, $body];
+                $nav[] = ['slug' => $slug, 'title' => $title];
+            }
+        }
 
         $files = [
             'assets/site.css' => SiteCss::base(),
@@ -72,6 +80,11 @@ final class SiteGenerator
             $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
         }
 
+        foreach ($lists as $slug => [$title, $body]) {
+            $full = $title.' — '.self::str($site, 'name');
+            $files[$slug.'/index.html'] = $this->shell($full, $full, '../', $slug, $body, $site, $action, $nav, $identity, $this->seo('/'.$slug, $full, $full));
+        }
+
         // Privacy e note legali: sempre presenti, compilate con i dati dell'ente (saas/docs/SITI.md §5).
         $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity);
         if (! $this->consent->isEmpty()) {
@@ -83,6 +96,50 @@ final class SiteGenerator
         }
 
         return $files;
+    }
+
+    /** @param  list<array{id: string, title: string, category: string, date: string|null, description: string, extension: string, size: int}>  $documents */
+    private static function documentsBody(array $documents): string
+    {
+        if ($documents === []) {
+            return '';
+        }
+        $groups = [];
+        foreach ($documents as $d) {
+            $meta = array_filter([$d['date'] !== null ? self::day($d['date']) : null, strtoupper($d['extension']).', '.max(1, (int) round($d['size'] / 1024)).' KB']);
+            $groups[$d['category']][] = '<li><a href="/documenti/'.self::e($d['id']).'/file" rel="nofollow">'.self::e($d['title']).'</a> <span class="meta">('.self::e(implode(' · ', $meta)).')</span>'
+                .($d['description'] !== '' ? '<br>'.self::e($d['description']) : '').'</li>';
+        }
+        $out = '';
+        foreach ($groups as $category => $items) {
+            $out .= ($category !== '' ? '<h2>'.self::e((string) $category).'</h2>' : '').'<ul>'.implode('', $items).'</ul>';
+        }
+
+        return '<section class="section"><div class="wrap"><h1>Documenti</h1>'.$out.'</div></section>';
+    }
+
+    /** @param  list<array{name: string, category: string, benefit: string, terms: string, address: string, phone: string, email: string, website: string, valid_to: string|null}>  $conventions */
+    private static function conventionsBody(array $conventions): string
+    {
+        if ($conventions === []) {
+            return '';
+        }
+        $out = '';
+        foreach ($conventions as $c) {
+            $contacts = array_filter([$c['address'], $c['phone'], $c['email']]);
+            $web = preg_match('#^https?://#i', $c['website']) === 1 ? '<p><a href="'.self::e($c['website']).'" rel="noopener nofollow" target="_blank">Sito web</a></p>' : '';
+            $out .= '<article><h2>'.self::e($c['name']).'</h2>'.($c['category'] !== '' ? '<p class="meta">'.self::e($c['category']).'</p>' : '')
+                .'<p><strong>'.self::e($c['benefit']).'</strong></p>'.self::paragraphs($c['terms'])
+                .($contacts !== [] ? '<p>'.self::e(implode(' · ', $contacts)).'</p>' : '').$web
+                .($c['valid_to'] !== null ? '<p class="meta">Fino al '.self::e(self::day($c['valid_to'])).'</p>' : '').'</article>';
+        }
+
+        return '<section class="section"><div class="wrap"><h1>Convenzioni</h1><p>Sconti e vantaggi per i soci.</p>'.$out.'</div></section>';
+    }
+
+    private static function day(string $iso): string
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $iso, $m) === 1 ? $m[3].'/'.$m[2].'/'.$m[1] : $iso;
     }
 
     /**
@@ -265,7 +322,7 @@ final class SiteGenerator
             .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
             .'<nav class="nav" aria-label="Menu principale">'.$menu.'</nav></div></header>'
             .'<main id="contenuto">'.$body.'</main>'
-            .$this->footer($identity).$actionHtml.'</body></html>'."\n";
+            .$this->footer($identity).$actionHtml.self::whatsapp($site, $identity).'</body></html>'."\n";
     }
 
     /** @param  array<mixed>  $section */
@@ -478,6 +535,22 @@ final class SiteGenerator
         }
 
         return $out;
+    }
+
+    /**
+     * Pulsante WhatsApp fisso verso la segreteria: un semplice collegamento (nessuno script, nulla parte finché non si tocca).
+     *
+     * @param  array<mixed>  $site
+     */
+    private static function whatsapp(array $site, SiteIdentity $identity): string
+    {
+        $number = ($site['whatsapp'] ?? false) === true ? WhatsappNumber::from($identity->phone) : null;
+        if ($number === null) {
+            return '';
+        }
+
+        return '<a class="wa-float" href="https://wa.me/'.$number.'?text='.rawurlencode('Ciao, vorrei informazioni su '.$identity->name)
+            .'" target="_blank" rel="noopener noreferrer" aria-label="Scrivi alla segreteria su WhatsApp">Scrivici su WhatsApp</a>';
     }
 
     private function footer(SiteIdentity $i): string

@@ -25,7 +25,7 @@ final readonly class PeopleService
     /** Campi che l'operatore può scrivere. */
     private const FIELDS = [
         'type', 'is_entity', 'entity_same_section', 'first_name', 'last_name', 'email', 'phone', 'card_number', 'tax_code', 'birth_date', 'birth_place',
-        'address', 'iban', 'notes', 'level_id', 'host_person_id', 'joined_on',
+        'address', 'iban', 'notes', 'level_id', 'host_person_id', 'family_head_id', 'joined_on',
     ];
 
     public function __construct(private MemberLimit $limit) {}
@@ -181,6 +181,13 @@ final readonly class PeopleService
                 $errors[] = 'Livello di socio non valido.';
             }
         }
+        $isMember = MemberType::tryFrom(is_string($values['type']) ? $values['type'] : '')?->isMember() === true;
+        if (! $isMember && array_key_exists('family_head_id', $values)) {
+            $values['family_head_id'] = null; // ospiti e tutori non hanno nucleo familiare
+        }
+        if ($isMember && is_string($values['family_head_id'] ?? null)) {
+            $errors = [...$errors, ...$this->familyErrors($values['family_head_id'], $current)];
+        }
         if ($errors !== []) {
             throw new PeopleError($errors);
         }
@@ -199,6 +206,31 @@ final readonly class PeopleService
         }
 
         return $values;
+    }
+
+    /**
+     * Il capofamiglia scelto va bene? Come il plugin: è un socio, non è la persona stessa, non è a sua volta familiare di
+     * qualcuno, e la persona non è già capofamiglia di altri.
+     *
+     * @return list<string>
+     */
+    private function familyErrors(string $headId, ?Person $current): array
+    {
+        $head = Str::isUuid($headId) ? Person::query()->find($headId) : null;
+        if ($head === null || ! $head->type->isMember()) {
+            return ['Il capofamiglia deve essere un socio.'];
+        }
+        if ($current !== null && $head->id === $current->id) {
+            return ['Una persona non può essere capofamiglia di se stessa.'];
+        }
+        if ($head->family_head_id !== null) {
+            return ['Il capofamiglia scelto è a sua volta familiare di qualcun altro: scegli il capofamiglia del nucleo.'];
+        }
+        if ($current !== null && Person::query()->where('family_head_id', $current->id)->exists()) {
+            return ['Questo socio è già capofamiglia di altri soci: togli prima loro dal nucleo.'];
+        }
+
+        return [];
     }
 
     private function save(Person $person): Person

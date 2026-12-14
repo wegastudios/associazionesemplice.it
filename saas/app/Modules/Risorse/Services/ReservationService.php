@@ -203,6 +203,8 @@ final readonly class ReservationService
         $this->audit->record($n > 1 ? 'reservation.series_cancelled' : 'reservation.cancelled', 'app.resources', $r->resource_id, [
             'reservation' => $r->id, 'kind' => $r->kind, 'count' => $n,
         ]);
+        // Risorsa stagionale liberata: avviso al primo della lista d'attesa (solo con le email delle risorse accese).
+        app(ResourceMails::class)->notifyWaitlist($r->resource_id);
 
         return $n;
     }
