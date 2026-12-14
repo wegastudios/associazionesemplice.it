@@ -10,6 +10,7 @@ use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\MemberActivities;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
@@ -38,6 +39,7 @@ final readonly class MemberAreaController
     private const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
     public function __construct(
+        private AnnualStatements $statements,
         private CurrentMember $current,
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
@@ -116,6 +118,7 @@ final readonly class MemberAreaController
             'enrollments' => array_map(static fn (array $e): array => $e + ['due_label' => Money::format($e['due']), 'paid_label' => Money::format($e['paid']),
                 'missing' => Money::format(max(0, $e['due'] - $e['paid']))], $this->activities->enrollments($ids)),
             'receipts' => array_map(static fn (array $r): array => $r + ['total_label' => Money::format($r['total'])], $this->receipts->forPeople($ids)),
+            'statementYears' => $this->statements->years($this->current->active()),
             'coins' => $this->coins(),
         ]);
     }
