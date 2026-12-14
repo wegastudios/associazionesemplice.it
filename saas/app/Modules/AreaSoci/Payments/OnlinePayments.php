@@ -943,14 +943,16 @@ final readonly class OnlinePayments
             if ($receipt === null || ($receipt->voided_at ?? null) !== null || ! is_string($receipt->id ?? null)) {
                 continue;
             }
-            $tx = $this->connection()->table('app.transactions')->where('receipt_id', $receipt->id)->whereNull('voided_at')->value('id');
-            if (! is_string($tx)) {
-                continue;
-            }
-            try {
-                $this->ledger->void($tx, mb_substr('Rimborso del pagamento online: '.$reason, 0, 255));
-            } catch (LedgerError $e) {
-                throw new MemberAccessError('Non si può annullare la ricevuta '.$label.': '.$e->getMessage().' Il rimborso non è stato fatto.');
+            // Si annulla ogni riga: annullarne una sola non tocca più le altre righe della stessa ricevuta.
+            foreach ($this->connection()->table('app.transactions')->where('receipt_id', $receipt->id)->whereNull('voided_at')->pluck('id') as $tx) {
+                if (! is_string($tx)) {
+                    continue;
+                }
+                try {
+                    $this->ledger->void($tx, mb_substr('Rimborso del pagamento online: '.$reason, 0, 255));
+                } catch (LedgerError $e) {
+                    throw new MemberAccessError('Non si può annullare la ricevuta '.$label.': '.$e->getMessage().' Il rimborso non è stato fatto.');
+                }
             }
         }
     }

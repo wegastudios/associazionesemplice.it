@@ -78,6 +78,9 @@ final readonly class ReceiptPdf
         }
 
         $number = self::str($receipt->number ?? '').'/'.self::str($receipt->year ?? '');
+        // Ricevuta sostitutiva: sul foglio il riferimento a quella annullata (come il plugin).
+        $old = is_string($receipt->replaces_id ?? null) ? $this->connection()->table('app.receipts')->where('id', $receipt->replaces_id)->first(['number', 'year', 'voided_at']) : null;
+        $replaces = $old === null ? null : ['number' => self::str($old->number ?? '').'/'.self::str($old->year ?? ''), 'voided_on' => substr(self::str($old->voided_at ?? ''), 0, 10)];
         $date = self::str($receipt->issued_on ?? '');
         $method = self::str($first->method ?? 'other');
         $methodLabel = PaymentMethod::tryFrom($method)?->label() ?? $method;
@@ -115,6 +118,7 @@ final readonly class ReceiptPdf
             'ward' => $ward,
             'minor' => $minor,
             'lines' => $lines,
+            'replaces' => $replaces,
         ];
     }
 
@@ -141,6 +145,12 @@ final readonly class ReceiptPdf
         $pdf->text($w - 50, $y, 'N. '.self::str($d['number'] ?? ''), 14, true, 'R');
         $y += 20;
         $pdf->text(50, $y, 'Data: '.(new DateTimeImmutable(self::str($d['date'] ?? '')))->format('d/m/Y'), 11);
+        $replaces = is_array($d['replaces'] ?? null) ? self::arr($d['replaces']) : null;
+        if ($replaces !== null) {
+            $y += 15;
+            $on = self::str($replaces['voided_on'] ?? '');
+            $pdf->text(50, $y, 'Sostituisce la ricevuta n. '.self::str($replaces['number'] ?? '').' annullata'.($on !== '' ? ' il '.(new DateTimeImmutable($on))->format('d/m/Y') : ''), 10);
+        }
         $y += 30;
         $pdf->text(50, $y, 'Ricevuto da', 9);
         $y += 15;

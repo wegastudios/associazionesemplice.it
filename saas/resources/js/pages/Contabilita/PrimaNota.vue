@@ -156,6 +156,8 @@ const submitAttach = (id) => attach.post(`/gestionale/prima-nota/${id}/allegati`
 const removeAttachment = (a) => window.confirm(`Togliere «${a.name}» dall'elenco? Resta nel registro delle azioni.`)
     && router.post(`/gestionale/prima-nota/allegati/${a.id}/togli`, {}, { preserveScroll: true });
 
+const replaceReceipt = (r) => window.confirm("Emettere la ricevuta sostitutiva della " + r.receipt + " annullata?")
+    && router.post("/gestionale/ricevute/" + r.receipt_id + "/sostitutiva", {}, { preserveScroll: true, onSuccess: () => { detailId.value = null; } });
 const voidReason = ref('');
 const confirmVoid = ref(false);
 const submitVoid = (id) =>
@@ -292,7 +294,11 @@ const label = 'block space-y-1.5 text-sm';
                     <template v-if="detail.activity"><dt class="text-muted">Corso o evento</dt><dd class="font-semibold">{{ detail.activity }}</dd></template>
                     <template v-if="detail.voided"><dt class="text-muted">Motivo dell'annullamento</dt><dd class="font-semibold">{{ detail.void_reason }}</dd></template>
                 </dl>
-                <div v-if="detail.receipt && !detail.voided" class="mb-4 flex flex-wrap gap-2">
+                <div v-if="detail.receipt_replaceable" class="mb-4 space-y-2 rounded-xl border border-line p-3 text-sm">
+                    <p>La ricevuta {{ detail.receipt }} è annullata perché un'altra voce dello stesso incasso è stata annullata. Per le voci rimaste puoi emettere la ricevuta sostitutiva: numero nuovo, data di oggi, con il riferimento a quella annullata.</p>
+                    <button v-if="canEdit" type="button" class="btn btn-secondary" @click="replaceReceipt(detail)">Emetti la ricevuta sostitutiva</button>
+                </div>
+                <div v-if="detail.receipt && !detail.voided && !detail.receipt_voided" class="mb-4 flex flex-wrap gap-2">
                     <a :href="`/gestionale/ricevute/${detail.receipt_id}.pdf`" target="_blank" class="btn btn-secondary flex-1"><FileText class="size-5" aria-hidden="true" />Ricevuta {{ detail.receipt }}</a>
                     <button v-if="canEdit" type="button" class="btn btn-secondary flex-1" @click="sendReceipt(detail)">Invia per email</button>
                 </div>

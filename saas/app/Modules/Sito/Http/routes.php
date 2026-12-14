@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Sito\Http\Controllers\PublicSiteController;
+use App\Modules\Sito\Http\Controllers\SiteBookingController;
 use App\Modules\Sito\Http\Controllers\SiteModulesController;
 use App\Modules\Sito\Http\Controllers\SiteReportController;
 use App\Modules\Sito\Http\Controllers\SitesController;
@@ -52,4 +53,9 @@ Route::domain('{site}.'.(is_string($domain) ? $domain : 'associazionesemplice.it
 Route::middleware(['web', 'cookie-session'])->group(static function (): void {
     Route::get('/segnala/{site}', [SiteReportController::class, 'show'])->where('site', '[a-z0-9-]{3,63}')->name('site.report');
     Route::post('/segnala/{site}', [SiteReportController::class, 'store'])->where('site', '[a-z0-9-]{3,63}')->middleware('throttle:5,60')->name('site.report.send');
+    // Prenotazione o iscrizione dal sito di chi non è socio (solo se Attività la offre).
+    Route::get('/prenota/{site}/conferma/{token}', [SiteBookingController::class, 'confirmForm'])->where(['site' => '[a-z0-9-]{3,63}', 'token' => '[A-Za-z0-9_-]{16,200}'])->middleware('throttle:30,60')->name('site.booking.confirm');
+    Route::post('/prenota/{site}/conferma/{token}', [SiteBookingController::class, 'confirm'])->where(['site' => '[a-z0-9-]{3,63}', 'token' => '[A-Za-z0-9_-]{16,200}'])->middleware('throttle:10,60');
+    Route::get('/prenota/{site}/{activity}', [SiteBookingController::class, 'show'])->where('site', '[a-z0-9-]{3,63}')->whereUuid('activity')->middleware('throttle:60,60')->name('site.booking');
+    Route::post('/prenota/{site}/{activity}', [SiteBookingController::class, 'store'])->where('site', '[a-z0-9-]{3,63}')->whereUuid('activity')->middleware('throttle:10,60');
 });
