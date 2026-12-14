@@ -65,6 +65,32 @@ final readonly class AccountsController
         return $this->attempt(fn () => $this->accounts->create(Input::string($data, 'name'), AccountType::from(Input::string($data, 'type')), $opening), 'Conto creato.');
     }
 
+    /** Verifica del saldo (dal plugin): saldo reale di oggi, con o senza la rettifica che riallinea il gestionale. */
+    public function count(Request $request, string $account): RedirectResponse
+    {
+        $data = Input::of($request->validate([
+            'counted' => ['required', 'string', 'max:20'],
+            'adjust' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]));
+        $raw = trim(Input::string($data, 'counted'));
+        $negative = str_starts_with($raw, '-');
+        $counted = Money::parse(ltrim($raw, '-'));
+        if ($counted === null) {
+            throw ValidationException::withMessages(['counted' => 'Inserisci il saldo reale.']);
+        }
+        $counted = $negative ? -$counted : $counted;
+        $adjust = (bool) Input::raw($data, 'adjust');
+        $today = now('Europe/Rome')->toDateString();
+        try {
+            $diff = $this->ledger->recordCashCount($account, $today, $counted, $adjust, Input::optionalString($data, 'notes'));
+        } catch (LedgerError $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', $diff === 0 ? 'Verifica registrata: il saldo coincide.' : 'Verifica registrata: differenza '.Money::format($diff).($adjust ? ' (rettificata).' : '.'));
+    }
+
     /** Commissione di incasso del conto: quota fissa in euro e percentuale (es. «0,50» e «1,5»). */
     public function fee(Request $request, string $account): RedirectResponse
     {

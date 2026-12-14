@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property int $fee_cents
  * @property int|null $guest_fee_cents
  * @property int|null $vat_rate
+ * @property int|null $hold_hours
  * @property string|null $instructor_person_id
  * @property list<int> $weekdays
  * @property CarbonImmutable|null $starts_on
@@ -62,7 +63,7 @@ final class Activity extends OrgModel
     /** @var list<string> */
     protected $fillable = [
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
-        'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
+        'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate', 'hold_hours',
         'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods', 'fund_mode', 'fund_value',
         'schedule', 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats', 'cancellable', 'cancel_policy', 'ticket_qr', 'sport', 'discipline',
     ];
@@ -76,6 +77,7 @@ final class Activity extends OrgModel
             'fee_cents' => 'integer',
             'guest_fee_cents' => 'integer',
             'vat_rate' => 'integer',
+            'hold_hours' => 'integer',
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
             'archived_at' => 'immutable_datetime',

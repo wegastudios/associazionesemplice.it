@@ -90,7 +90,7 @@ final readonly class MemberActivitiesService implements MemberActivities
             }
         }
         $mine = SessionBooking::query()->whereIn('session_id', $ids)->where('person_id', $personId)->where('status', 'booked')->get()->keyBy('session_id');
-        $paid = $this->sessions->paid(array_values($mine->map(static fn (SessionBooking $b): string => $b->id)->all()));
+        $paid = $this->sessions->settled(array_values($mine->map(static fn (SessionBooking $b): string => $b->id)->all()));
         $waiting = $c->table('app.session_waitlist')->whereIn('session_id', $ids)->where('person_id', $personId)->where('status', 'waiting')->pluck('session_id')->all();
 
         $out = [];

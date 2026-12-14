@@ -63,6 +63,13 @@ final readonly class SiteComposer
                 throw new SiteError($own !== null ? $e->getMessage().' Non è stata consumata nessuna rigenerazione.' : 'Non è stato possibile scrivere il sito adesso. Non è stata consumata nessuna rigenerazione: riprova tra poco.');
             }
             $spec = $only === null ? $this->keepLocked($current, $spec) : $this->onlySection($current, $spec, $only['page'], $only['section']);
+            // Il pulsante WhatsApp è una scelta dell'ente, non dell'AI: resta com'era.
+            $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
+            unset($data['whatsapp']);
+            if (is_array($current['site'] ?? null) && isset($current['site']['whatsapp'])) {
+                $data['whatsapp'] = $current['site']['whatsapp'];
+            }
+            $spec['site'] = $data;
             $errors = SpecValidator::validate($spec);
             if ($errors !== []) {
                 throw new SiteError('La proposta non era valida e non è stata applicata. Non è stata consumata nessuna rigenerazione: riprova.');

@@ -93,7 +93,10 @@ final class SpecValidator
 
             return;
         }
-        self::onlyKeys($site, ['name', 'tagline'], 'site', $errors);
+        self::onlyKeys($site, ['name', 'tagline', 'whatsapp'], 'site', $errors);
+        if (array_key_exists('whatsapp', $site) && ! is_bool($site['whatsapp'])) {
+            $errors[] = 'site.whatsapp: sì o no.';
+        }
         self::text($site['name'] ?? null, 120, true, 'site.name', $errors);
         self::text($site['tagline'] ?? null, 160, false, 'site.tagline', $errors);
     }

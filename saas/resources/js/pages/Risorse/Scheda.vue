@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 
 const props = defineProps({
     resource: Object, date: String, grid: Array, categories: Array, typologies: Array, incomeCategories: Array, accounts: Array, methods: Array,
-    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, funds: { type: Array, default: null },
+    today: String, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, funds: { type: Array, default: null }, mails: Boolean,
 });
 
 const r = props.resource ?? {};
@@ -14,7 +14,7 @@ const form = useForm({
     name: r.name ?? '', category: r.category ?? 'court', typology: r.typology ?? 'hourly', description: r.description ?? '',
     open_time: r.open_time ?? '08:00', close_time: r.close_time ?? '22:00', slot_minutes: r.slot_minutes ?? 60, min_slots: r.min_slots ?? 1,
     max_slots: r.max_slots ?? 2, advance_days: r.advance_days ?? 14, fee: r.fee ?? '', nonmember_fee: r.nonmember_fee ?? '',
-    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', credit_cost: r.credit_cost ?? 0, fund_mode: r.fund_mode ?? '', fund_value: r.fund_value ?? '', fund_id: r.fund_id ?? '', with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
+    guests_max: r.guests_max ?? 0, guest_fee: r.guest_fee ?? '', rates: r.rates ?? '', services: r.services ?? '', category_id: r.category_id ?? '', credit_cost: r.credit_cost ?? 0, remind_hours: r.remind_hours ?? '', entry_qr: r.entry_qr ?? false, fund_mode: r.fund_mode ?? '', fund_value: r.fund_value ?? '', fund_id: r.fund_id ?? '', with_vat: r.with_vat ?? false, vat_rate: r.vat_rate ?? 0,
 });
 const clean = (d) => ({ ...d, category_id: d.category_id || null, vat_rate: d.with_vat ? d.vat_rate : null });
 const save = () => (props.resource
@@ -245,6 +245,10 @@ const label = 'space-y-1 text-sm';
                 </template>
                 <label v-if="coins" :class="label"><span class="font-semibold">{{ coins }} {{ hourly ? 'per fascia' : 'per periodo' }}</span><input v-model.number="form.credit_cost" type="number" min="0" max="100000" :class="field" />
                     <span class="text-muted">0 = non si paga in {{ coins }}. Con un costo il socio può pagare subito dal suo saldo, oltre alle vie scelte sopra; annullando la prenotazione il saldo torna com'era. Vale anche per gli ospiti ammessi: nessun supplemento.</span></label>
+                <label v-if="mails && !seasonal" :class="label"><span class="font-semibold">Promemoria al socio (ore prima)</span><input v-model="form.remind_hours" type="number" min="0" max="48" :class="field" placeholder="nessuno" />
+                    <span class="text-muted">Da 2 a 48 ore prima della prenotazione il socio riceve un'email di promemoria (una volta sola; non se ha prenotato dentro quelle ore). Vuoto o 0 = nessun promemoria.</span></label>
+                <label v-if="!seasonal" :class="label"><span class="flex items-center gap-2"><input v-model="form.entry_qr" type="checkbox" /> <span class="font-semibold">Ingresso con il QR</span></span>
+                    <span class="text-muted">Il socio trova nella sua area un QR per ogni prenotazione; all'ingresso la segreteria lo legge dalla pagina «Ingresso» delle attività, dalla mezz'ora prima dell'inizio alla fine, una volta sola.</span></label>
                 <div v-if="funds" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Parte per un fondo</span>
                     <div class="flex flex-wrap items-center gap-2">
                         <select v-model="form.fund_mode" :class="field" class="w-auto" aria-label="Parte per un fondo">

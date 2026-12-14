@@ -28,6 +28,11 @@ final readonly class YearLock
         }
     }
 
+    public function isClosed(string $date): bool
+    {
+        return $this->connection()->table('app.fiscal_years')->where('status', 'closed')->where('starts_on', '<=', $date)->where('ends_on', '>=', $date)->exists();
+    }
+
     /** L'anno fiscale che contiene la data; senza esercizio registrato, l'anno solare. */
     public function yearOf(string $date): int
     {
