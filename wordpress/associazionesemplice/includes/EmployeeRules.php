@@ -153,6 +153,7 @@ final class EmployeeRules {
 			'asem-exports'    => array( 'all' => array( self::TOOLS ) ),
 			'asem-import'     => array( 'all' => array( self::TOOLS, self::PEOPLE, self::FUNDS ) ),
 			'asem-tec'        => array( 'all' => array( self::TOOLS, self::COURSES, self::EVENTS ) ),
+			'asem-ai'         => array( 'any' => array( self::PEOPLE, self::FUNDS, self::COURSES ) ),
 		);
 		return $map[ $slug ] ?? null;
 	}
@@ -228,6 +229,7 @@ final class EmployeeRules {
 			$add( array( 'asem_convention_announce' ), array( 'all' => array( self::CONVENTIONS, self::COMMS ) ) );
 			$add( array( 'asem_import_apply', 'asem_import_continue', 'asem_import_preview', 'asem_import_stop', 'asem_import_undo' ), array( 'all' => array( self::TOOLS, self::PEOPLE, self::FUNDS ) ) );
 			$add( array( 'asem_tec_import' ), array( 'all' => array( self::TOOLS, self::COURSES, self::EVENTS ) ) );
+			$add( array( 'asem_ai_ask', 'asem_ai_clear' ), array( 'any' => array( self::PEOPLE, self::FUNDS, self::COURSES ) ) ); // domande sui dati: si risponde solo con le metriche delle aree che si hanno
 			foreach ( array_keys( $map ) as $a ) { // ogni esportazione in CSV: serve anche «Vedere dati riservati ed esportare»
 				if ( '_csv' === substr( $a, -4 ) ) {
 					$map[ $a ]['all'] = array_values( array_unique( array_merge( (array) ( $map[ $a ]['all'] ?? array() ), array( self::SENSITIVE ) ) ) );
