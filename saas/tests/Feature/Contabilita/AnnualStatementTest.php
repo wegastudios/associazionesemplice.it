@@ -33,7 +33,7 @@ function statementLedger(): array
     $l->recordIncome(new Income('2026-03-01', $cash, [new IncomeLine($cat(CategoryKind::ActivityFee), 12000, 'Corso di nuoto')], personId: $kid, receipt: false, payerId: $mum));
     $l->recordIncome(new Income('2026-12-20', $cash, [new IncomeLine($cat(CategoryKind::Donation), 5000, 'Erogazione liberale')], personId: $mum, receipt: false));
     $void = $l->recordIncome(new Income('2026-05-01', $cash, [new IncomeLine($cat(CategoryKind::ActivityFee), 9900, 'Annullato')], personId: $mum, receipt: false))['transactions'][0];
-    DB::table('app.transactions')->where('id', $void)->update(['voided_at' => now(), 'void_reason' => 'Prova']);
+    $l->void($void, 'Prova');
     $l->recordIncome(new Income('2027-01-10', $cash, [new IncomeLine($cat(CategoryKind::Membership), 3000, 'Quota 2027')], personId: $mum, receipt: false));
 
     return ['mum' => $mum, 'kid' => $kid];
