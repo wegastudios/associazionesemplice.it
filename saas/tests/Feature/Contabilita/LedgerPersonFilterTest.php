@@ -30,6 +30,13 @@ it('filtra i movimenti della persona, anche quelli pagati per altri; un id scono
         $l->recordIncome(new Income('2027-01-11', $cash, [new IncomeLine($fee, 2000, 'Leo pagato da Anna')], personId: $kid, receipt: false, payerId: $mum));
         $l->recordIncome(new Income('2027-01-12', $cash, [new IncomeLine($fee, 3000, 'Ugo')], personId: $other, receipt: false));
 
+        // Gli ultimi movimenti per la scheda: solo quelli a suo nome, dal più recente, senza gli stornati.
+        $rows = $l->personRows($mum);
+        expect($rows)->toHaveCount(1)->and($rows[0]['cents'])->toBe(1000)->and($rows[0]['type'])->toBe('income')->and($rows[0]['date'])->toBe('2027-01-10')
+            ->and($l->personRows('non-uuid'))->toBe([]);
+        $l->void($rows[0]['id'], 'Prova');
+        expect($l->personRows($mum))->toBe([]);
+
         return ['mum' => $mum, 'kid' => $kid];
     });
 
