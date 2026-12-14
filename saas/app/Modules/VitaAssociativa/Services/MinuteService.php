@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\VitaAssociativa\Services;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Cifratura\Contracts\EncryptedFiles;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\VitaAssociativa\Models\Minute;
+use App\Modules\VitaAssociativa\Rules\MinuteSignRules;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -19,7 +21,7 @@ use InvalidArgumentException;
  * l'anno fiscale della data della riunione. Un verbale con la data in un esercizio chiuso non si crea, non si
  * modifica e non si cancella.
  *
- * @phpstan-type MinuteRow array{id: string, kind: string, kind_label: string, number: string, meeting_date: string, place: string, title: string, attendees: string, agenda: string, body: string, approved_on: string|null}
+ * @phpstan-type MinuteRow array{id: string, kind: string, kind_label: string, number: string, meeting_date: string, place: string, title: string, attendees: string, agenda: string, body: string, approved_on: string|null, signed_kind: string, signed_label: string, signed_name: string, signed_sha256: string, signed_info: string, signed_at: string, year_closed: bool}
  */
 final readonly class MinuteService
 {
@@ -27,7 +29,7 @@ final readonly class MinuteService
 
     public const KINDS = ['assembly' => 'Assemblea dei soci', 'board' => 'Consiglio direttivo'];
 
-    public function __construct(private OrgContext $context, private DatabaseManager $db, private YearLock $lock, private AuditLog $audit) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db, private YearLock $lock, private AuditLog $audit, private EncryptedFiles $files) {}
 
     /**
      * @param  array<string, mixed>  $in
@@ -72,8 +74,12 @@ final readonly class MinuteService
             throw new InvalidArgumentException('Verbale non trovato.');
         }
         $this->lock->assertOpen($old->meeting_date->format('Y-m-d'));
-        $old->update(['deleted_at' => now()]);
+        $signed = MinuteSignatureService::stored($old);
+        $old->update(['deleted_at' => now(), 'signed_kind' => null, 'signed_path' => null, 'signed_name' => null, 'signed_mime' => null, 'signed_size' => null, 'signed_sha256' => null, 'signed_info' => null, 'signed_at' => null, 'signed_by' => null]);
         $this->audit->record('minutes.deleted', 'app.minutes', $old->id);
+        if ($signed !== null) {
+            $this->files->delete($this->context->require()->id, $signed); // il verbale tolto non lascia file sul disco
+        }
     }
 
     /**
@@ -91,7 +97,7 @@ final readonly class MinuteService
             $q->where('number_year', $year);
         }
 
-        return array_values($q->get()->map(static fn (Minute $m): array => self::row($m))->all());
+        return array_values($q->get()->map(fn (Minute $m): array => $this->row($m))->all());
     }
 
     /** @return list<int> gli anni dei numeri presenti, dal più recente */
@@ -108,13 +114,17 @@ final readonly class MinuteService
     }
 
     /** @return MinuteRow */
-    public static function row(Minute $m): array
+    public function row(Minute $m): array
     {
         return [
             'id' => $m->id, 'kind' => $m->kind, 'kind_label' => self::KINDS[$m->kind] ?? $m->kind, 'number' => $m->number(),
             'meeting_date' => $m->meeting_date->format('Y-m-d'), 'place' => (string) $m->place, 'title' => $m->title,
             'attendees' => (string) $m->attendees, 'agenda' => (string) $m->agenda, 'body' => $m->body,
             'approved_on' => $m->approved_on?->format('Y-m-d'),
+            'signed_kind' => (string) $m->signed_kind, 'signed_label' => MinuteSignRules::label($m->signed_kind), 'signed_name' => (string) $m->signed_name,
+            'signed_sha256' => (string) $m->signed_sha256, 'signed_info' => (string) $m->signed_info,
+            'signed_at' => $m->signed_at?->setTimezone('Europe/Rome')->format('d/m/Y H:i') ?? '',
+            'year_closed' => $this->lock->isClosed($m->meeting_date->format('Y-m-d')),
         ];
     }
 

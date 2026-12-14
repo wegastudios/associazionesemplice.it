@@ -73,6 +73,7 @@ final class YearsPage {
 			} else {
 				echo '<span class="description">Non riapribile: si riapre solo l\'ultimo anno fiscale chiuso (' . esc_html( FiscalYears::label( (int) $last ) ) . ').</span>';
 			}
+			echo ' <a class="button button-small" href="' . esc_url( \AssociazioneSemplice\YearArchive::url( $year ) ) . '" title="' . esc_attr( \AssociazioneSemplice\Texts::t( 'Prima nota, allegati, documenti e verbali dell\'anno (con rendiconto e ricevute, se installati) in un solo ZIP leggibile' ) ) . '">' . esc_html( \AssociazioneSemplice\Texts::t( 'Copia completa (ZIP)' ) ) . '</a>';
 			echo '</td></tr>';
 		}
 		echo '</tbody></table>';

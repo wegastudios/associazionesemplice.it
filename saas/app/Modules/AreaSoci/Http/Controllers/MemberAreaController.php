@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Payments\OnlinePayments;
+use App\Modules\AreaSoci\Services\CardDesign;
+use App\Modules\AreaSoci\Services\CardPdf;
 use App\Modules\AreaSoci\Services\CurrentMember;
+use App\Modules\AreaSoci\Services\MemberCardLink;
 use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\MemberActivities;
+use App\Modules\Comunicazioni\Contracts\MemberNotices;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
@@ -22,6 +26,7 @@ use App\Modules\Documenti\Contracts\QrCode;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\PeopleError;
+use App\Modules\Soci\Contracts\Regulation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -38,6 +43,10 @@ final readonly class MemberAreaController
     private const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
     public function __construct(
+        private CardPdf $cardPdf,
+        private CardDesign $cardDesign,
+        private MemberNotices $notices,
+        private Regulation $regulation,
         private CurrentMember $current,
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
@@ -54,21 +63,44 @@ final readonly class MemberAreaController
     public function card(Request $request): Response
     {
         $card = $this->profiles->card($this->current->active()) ?? abort(404);
-        // Il link del codice della tessera resta sullo stesso indirizzo da cui il socio è entrato (anche il dominio proprio).
-        $custom = str_starts_with((string) $request->route()?->getName(), 'custom.');
-        $verify = $card['member'] ? ($custom
-            ? URL::signedRoute('custom.member.verify', ['host' => $request->getHost(), 'person' => $card['id'], 'v' => $card['qr_version']])
-            : URL::signedRoute('member.verify', ['org' => $this->current->require()['org_slug'], 'person' => $card['id'], 'v' => $card['qr_version']])) : null;
+        $verify = $card['member'] ? $this->verifyUrl($request, $card['id'], $card['qr_version']) : null;
 
         $dues = $this->payments->dues($this->current->ids());
 
         return $this->page('AreaSoci/Tessera', [
             'card' => $card,
+            // Il collegamento agli avvisi: solo se ce n'è da leggere o da scrivere.
+            'notices' => $this->notices->board($this->current->ids(), 1) !== [] || $this->notices->leading($this->current->require()['person']) !== [],
+            'rules' => $this->regulation->pending($card['id']),
             'due' => $dues === [] ? null : ['count' => count($dues), 'total' => Money::format((int) array_sum(array_column($dues, 'amount_cents')))],
             'qr' => $verify === null ? null : QrCode::svg($verify, 4, 'Codice QR della tessera'),
             // Tessera nel telefono: i due pulsanti solo se l'associazione li ha accesi e il socio è in regola.
             'wallet' => ! $card['member'] || $card['left'] || $card['suspended'] ? null : ['apple' => $this->wallet->appleReady(), 'google' => $this->wallet->googleReady()],
         ]);
+    }
+
+    /** La tessera della scheda aperta, da stampare. */
+    public function cardPdf(Request $request): HttpResponse
+    {
+        $card = $this->profiles->card($this->current->active()) ?? abort(404);
+        abort_unless($card['member'], 404);
+        $verify = $this->verifyUrl($request, $card['id'], $card['qr_version']);
+
+        $color = $this->cardDesign->color();
+        $pdf = $this->cardPdf->render($this->current->require()['org_name'], $card, $verify, $color,
+            $this->cardDesign->jpeg('logo', $color), $this->cardDesign->jpeg('background', '#ffffff', CardPdf::BACKGROUND_RATIO));
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="tessera.pdf"', 'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /** Il link del codice della tessera resta sullo stesso indirizzo da cui il socio è entrato (anche il dominio proprio). */
+    private function verifyUrl(Request $request, string $personId, int $version): string
+    {
+        return str_starts_with((string) $request->route()?->getName(), 'custom.')
+            ? URL::signedRoute('custom.member.verify', ['host' => $request->getHost(), 'person' => $personId, 'v' => $version])
+            : MemberCardLink::verify($this->current->require()['org_slug'], $personId, $version);
     }
 
     public function profile(Request $request, TwoFactorController $twoFactor): Response
@@ -77,6 +109,7 @@ final readonly class MemberAreaController
 
         return $this->page('AreaSoci/Profilo', [
             'card' => $this->profiles->card($id) ?? abort(404),
+            'consents' => $this->profiles->consents($id, $this->current->require()['org_name']),
             'details' => $this->profiles->details($id) ?? abort(404),
             // Verifica in due passaggi: della scheda di chi è entrato (non di un minore aperto da un tutore).
             'twoFactor' => $twoFactor->profileData($request, AccessController::org($request)['name']),
@@ -86,14 +119,35 @@ final readonly class MemberAreaController
 
     public function updateProfile(Request $request): RedirectResponse
     {
-        $data = Input::of($request->validate(['phone' => ['nullable', 'string', 'max:40'], 'address' => ['nullable', 'string', 'max:255']], [], ['phone' => 'telefono']));
+        $data = Input::of($request->validate(['phone' => ['nullable', 'string', 'max:40'], 'address' => ['nullable', 'string', 'max:255'], 'tax_code' => ['nullable', 'string', 'max:32']], [], ['phone' => 'telefono', 'tax_code' => 'codice fiscale']));
         try {
-            $this->profiles->updateContacts($this->current->active(), Input::optionalString($data, 'phone'), Input::optionalString($data, 'address'));
+            $this->profiles->updateContacts($this->current->active(), Input::optionalString($data, 'phone'), Input::optionalString($data, 'address'),
+                $request->has('tax_code') ? (Input::optionalString($data, 'tax_code') ?? '') : null);
         } catch (PeopleError $e) {
             throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Recapiti aggiornati.');
+        return back()->with('status', 'Dati aggiornati.');
+    }
+
+    public function consent(Request $request): RedirectResponse
+    {
+        $data = Input::of($request->validate(['channel' => ['required', 'string', 'max:20'], 'granted' => ['required', 'boolean']]));
+        try {
+            $this->profiles->setConsent($this->current->active(), (string) Input::optionalString($data, 'channel'), Input::bool($data, 'granted', false), $this->current->require()['person']);
+        } catch (PeopleError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Consenso aggiornato.');
+    }
+
+    /** Il regolamento della scheda aperta: lo accetta il socio, o il genitore per il minore. */
+    public function acceptRules(): RedirectResponse
+    {
+        $this->regulation->accept($this->current->active(), $this->current->require()['person']);
+
+        return back()->with('status', 'Regolamento accettato.');
     }
 
     public function regenerateCard(): RedirectResponse

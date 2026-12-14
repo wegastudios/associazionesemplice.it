@@ -2,7 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ poll: Object, options: Array, results: Object, voters: Array, kinds: Array, audiences: Array, activities: Array, locked: Boolean, canEdit: Boolean });
+const props = defineProps({ poll: Object, options: Array, results: Object, voters: Array, hidden: Boolean, kinds: Array, audiences: Array, activities: Array, locked: Boolean, canEdit: Boolean });
 
 const form = useForm({
     kind: props.poll.kind, title: props.poll.title, question: props.poll.question, opens_at: props.poll.opens_at, closes_at: props.poll.closes_at,
@@ -27,6 +27,11 @@ const remove = () => {
         <section class="card mb-6 p-4">
             <h2 class="mb-2 text-lg font-semibold">Risultati</h2>
             <p class="mb-3 text-sm">Hanno votato <strong>{{ results.voters }}</strong> su <strong>{{ results.eligible }}</strong> con diritto di voto.</p>
+            <p v-if="hidden" class="text-sm text-muted">Voto segreto: i risultati e chi ha votato si vedono a votazione chiusa.</p>
+            <p v-else class="mb-3 flex flex-wrap gap-3">
+                <a class="btn btn-secondary" :href="`/gestionale/vita-associativa/votazioni/${poll.id}/risultati.pdf`">Verbale dei risultati (PDF)</a>
+                <a class="btn btn-secondary" :href="`/gestionale/vita-associativa/votazioni/${poll.id}/risultati.csv`">Risultati (CSV)</a>
+            </p>
             <ul class="space-y-2 text-sm">
                 <li v-for="o in results.options" :key="o.id">
                     <div class="flex justify-between"><span :class="results.winners.includes(o.id) ? 'font-semibold' : ''">{{ o.label }}</span><span class="tabular-nums">{{ o.count }} ({{ o.percent }}%)</span></div>

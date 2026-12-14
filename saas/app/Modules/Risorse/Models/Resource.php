@@ -32,6 +32,8 @@ use Carbon\CarbonImmutable;
  * @property list<array{name: string, fee_cents: int}> $services
  * @property string|null $category_id
  * @property int|null $vat_rate
+ * @property int|null $remind_hours ore prima del promemoria della prenotazione (2–48); null = nessuno
+ * @property bool $entry_qr ingresso con il QR delle prenotazioni (spento di partenza)
  * @property int $credit_cost costo di una fascia (o di un periodo) nella moneta interna; 0 = non si paga in moneta
  * @property string|null $fund_mode parte per un fondo (passo E7): fixed (centesimi) o percent (centesimi di punto); null = nessuna
  * @property int|null $fund_value
@@ -48,7 +50,7 @@ final class Resource extends OrgModel
     protected $fillable = [
         'name', 'category', 'typology', 'description', 'open_time', 'close_time', 'slot_minutes', 'min_slots', 'max_slots',
         'advance_days', 'fee_cents', 'nonmember_fee_cents', 'guests_max', 'guest_fee_cents', 'rates', 'services', 'category_id', 'vat_rate',
-        'credit_cost', 'fund_mode', 'fund_value', 'fund_id',
+        'credit_cost', 'fund_mode', 'fund_value', 'fund_id', 'remind_hours', 'entry_qr',
     ];
 
     /** @return array<string, string> */
@@ -65,6 +67,8 @@ final class Resource extends OrgModel
             'guests_max' => 'integer',
             'guest_fee_cents' => 'integer',
             'vat_rate' => 'integer',
+            'remind_hours' => 'integer',
+            'entry_qr' => 'boolean',
             'credit_cost' => 'integer',
             'fund_value' => 'integer',
             'rates' => 'array',

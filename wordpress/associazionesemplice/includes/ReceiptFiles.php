@@ -845,6 +845,50 @@ final class ReceiptFiles {
 	}
 
 	/**
+	 * Filtro `asem_year_archive_files`: nella copia completa dell'anno fiscale il rendiconto in PDF e le ricevute fissate (decifrate in file temporanei).
+	 *
+	 * @param mixed $parts files e missing raccolti finora
+	 * @return array{files:array,missing:array}
+	 */
+	public static function year_archive_files( $parts, int $year ): array {
+		$parts = is_array( $parts ) ? $parts : array();
+		$files = (array) ( $parts['files'] ?? array() );
+		$miss  = (array) ( $parts['missing'] ?? array() );
+		if ( Edition::has( 'fiscal' ) ) {
+			try {
+				$files[] = array( 'name' => 'rendiconto-' . $year . '.pdf', 'body' => (string) DocsPro::statement( $year )['body'] );
+			} catch ( \Throwable $e ) {
+				$miss[] = 'rendiconto-' . $year . '.pdf';
+			}
+		}
+		if ( Edition::has( 'receipts' ) ) {
+			$db   = self::db();
+			$last = 0;
+			do {
+				$rows = $db->get_results( $db->prepare( 'SELECT id, year, number, pdf_path, pdf_sha256, pdf_enc_ver, void_pdf_path, void_pdf_sha256, void_pdf_enc_ver FROM ' . Db::t( 'receipts' ) . ' WHERE year = %d AND id > %d AND ( pdf_path IS NOT NULL OR void_pdf_path IS NOT NULL ) ORDER BY id LIMIT 500', $year, $last ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella interno
+				foreach ( $rows as $r ) {
+					$last = (int) $r['id'];
+					foreach ( self::kinds() as $kind ) {
+						$c = self::columns( $kind );
+						if ( empty( $r[ $c[0] ] ) ) {
+							continue;
+						}
+						$temp = array();
+						$src  = self::zip_source( $r, $kind, $temp );
+						$name = sprintf( 'ricevute/ricevuta-%d-%d%s.pdf', (int) $r['number'], (int) $r['year'], self::VOID === $kind ? '-annullata' : '' );
+						if ( '' === $src ) {
+							$miss[] = $name;
+							continue;
+						}
+						$files[] = array( 'name' => $name, 'path' => $src, 'temp' => in_array( $src, $temp, true ) );
+					}
+				}
+			} while ( count( $rows ) >= 500 );
+		}
+		return array( 'files' => $files, 'missing' => $miss );
+	}
+
+	/**
 	 * Il file da mettere nell'archivio per un PDF fissato, controllato una volta sola: stesso esito di {@see state()} seguito da {@see read()}, ma senza
 	 * aprire due volte il file cifrato. Un PDF cifrato si decifra in un file temporaneo e la sua impronta si calcola MENTRE si scrive (la decifratura
 	 * stessa la dà), poi si confronta con quella del database; uno in chiaro si controlla con l'impronta del file.

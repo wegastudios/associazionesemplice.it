@@ -36,6 +36,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $level_id
  * @property int|null $matricola
  * @property string|null $host_person_id
+ * @property string|null $family_head_id
+ * @property bool $via_site ospite registrato dal sito (richiesta di posto di un non socio), senza socio ospitante
  * @property CarbonImmutable|null $joined_on
  * @property CarbonImmutable|null $left_on
  * @property string|null $left_reason
@@ -59,7 +61,7 @@ final class Person extends OrgModel
     protected $fillable = [
         'first_name', 'last_name', 'email', 'card_number', 'user_id',
         'tax_code', 'birth_date', 'birth_place', 'address', 'phone', 'iban', 'notes',
-        'is_entity', 'entity_same_section', 'type', 'level_id', 'host_person_id', 'joined_on', 'left_on', 'left_reason',
+        'is_entity', 'entity_same_section', 'type', 'level_id', 'host_person_id', 'family_head_id', 'joined_on', 'left_on', 'left_reason',
     ];
 
     /** @var list<string> */
@@ -83,6 +85,7 @@ final class Person extends OrgModel
             'type' => MemberType::class,
             'is_entity' => 'boolean',
             'entity_same_section' => 'boolean',
+            'via_site' => 'boolean',
             'joined_on' => 'immutable_date',
             'left_on' => 'immutable_date',
             'suspended_at' => 'immutable_datetime',

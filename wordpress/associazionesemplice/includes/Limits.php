@@ -381,8 +381,14 @@ final class Limits {
 			'Spento: il tutore continua a gestire il ragazzo anche dopo i 18 anni, finché un amministratore non toglie il collegamento (come nelle versioni precedenti). Così il tutore vede e può esportare i dati di un adulto senza il suo consenso.'
 		);
 		$add(
+			'suspend_auto', 'soci', 'Sospendere da soli, ogni notte, i soci che non rinnovano', 'flag', 0, 0, 1,
+			'Ogni notte il programma sospende i soci con la tessera scaduta da più dei mesi indicati qui sotto, come farebbe il pulsante della Rubrica. I fondatori non si toccano; un socio sospeso si riattiva a mano dalla sua scheda.',
+			'Acceso: non serve ricordarsi di sospendere chi non rinnova, e le liste restano pulite.',
+			'Spento: si sospende a mano con il pulsante della Rubrica (come nelle versioni precedenti).'
+		);
+		$add(
 			'suspend_after_months', 'soci', 'Mesi di tessera scaduta prima di proporre la sospensione', 'mesi', 8, 1, 60,
-			'Dopo quanti mesi dalla scadenza compare il pulsante per sospendere in blocco i soci che non hanno rinnovato.',
+			'Dopo quanti mesi dalla scadenza compare il pulsante per sospendere in blocco i soci che non hanno rinnovato (e dopo quanti li sospende da solo, se la sospensione automatica è accesa).',
 			'I soci che non rinnovano restano «attivi» più a lungo nelle liste e nei conteggi.',
 			'Si rischia di sospendere soci che stanno solo ritardando il rinnovo.'
 		);
