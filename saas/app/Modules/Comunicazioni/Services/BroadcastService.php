@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comunicazioni\Services;
 
 use App\Modules\Attivita\Contracts\ActivityParticipants;
+use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
 use App\Modules\Comunicazioni\Jobs\SendBroadcastEmail;
@@ -68,6 +69,7 @@ final class BroadcastService
         private readonly OrgContacts $contacts,
         private readonly AuditLog $audit,
         private readonly FiscalYearCalendar $calendar,
+        private readonly MemberNotifications $push,
     ) {}
 
     /**
@@ -224,6 +226,7 @@ final class BroadcastService
         Mail::to($email)->send($this->mail($broadcast->subject, $this->personalize($broadcast->body, $person['first_name'])));
         $this->connection()->table('app.broadcast_recipients')->where('broadcast_id', $broadcastId)->where('person_id', $personId)
             ->update(['status' => 'sent', 'sent_at' => now(), 'error' => null]);
+        rescue(fn (): int => $this->push->notify([$personId], $broadcast->subject, $this->personalize($broadcast->body, $person['first_name']), '/area'));
         $this->refresh($broadcastId);
     }
 
