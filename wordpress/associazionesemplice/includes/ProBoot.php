@@ -141,6 +141,7 @@ final class ProBoot {
 			20 // dopo l'aggiornamento dello schema (priorità 12)
 		);
 		add_action( 'asem_receipt_pdfs_batch', array( ReceiptFiles::class, 'cron_batch' ), 10, 2 );
+		add_filter( 'asem_year_archive_files', array( ReceiptFiles::class, 'year_archive_files' ), 10, 2 ); // rendiconto e ricevute nella copia completa dell'anno
 		add_filter( 'asem_file_sources', array( ReceiptFiles::class, 'file_sources' ) ); // i PDF si cifrano come gli altri file riservati
 		add_filter( 'asem_backup_documents', array( ReceiptFiles::class, 'backup_documents' ) );
 		add_filter( 'asem_backup_restore_documents', array( ReceiptFiles::class, 'restore_documents' ), 10, 4 );

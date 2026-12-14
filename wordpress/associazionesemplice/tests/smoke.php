@@ -14874,6 +14874,7 @@ require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della monet
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
 require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
+require __DIR__ . '/smoke_copia_anno.php'; // copia completa leggibile di un anno fiscale in un solo ZIP
 require __DIR__ . '/smoke_ruoli_sola_lettura.php'; // dipendenti: commercialista in sola lettura e ruoli con nome dell'ente
 require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica dei soci: spenta di partenza, lavoro notturno con i mesi impostati
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
