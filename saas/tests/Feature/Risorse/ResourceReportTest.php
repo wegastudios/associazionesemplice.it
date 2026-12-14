@@ -32,7 +32,7 @@ it('conta ore aperte, prenotate e bloccate, la percentuale e chi ha le stagional
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi']);
         $s = app(ReservationService::class);
         $s->book($court->id, ['person_id' => $anna->id, 'date' => '2026-05-05', 'start' => '10:00', 'units' => 2], null);
-        $s->block($court->id, '2026-05-06 08:00:00', '2026-05-06 13:00:00', 'Manutenzione', null);
+        $s->block($court->id, '2026-05-06 08:00', '2026-05-06 13:00', 'Manutenzione', null);
         $s->book($berth->id, ['person_id' => $anna->id, 'date' => '2026-05-01', 'to' => '2026-09-30'], null);
 
         $rows = collect(app(ResourceReport::class)->occupancy('2026-05-05', '2026-05-06'))->keyBy('name');
