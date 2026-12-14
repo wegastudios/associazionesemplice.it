@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null }, holds: Boolean,
 });
 
 const a = props.activity ?? {};
@@ -14,7 +14,7 @@ const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
     fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || (a.kind === 'course' ? 'single' : 'seats'), slot_seats: a.slot_seats ?? 1, slot_book: a.slot_book || 'fixed',
-    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', sport: a.sport ?? '', discipline: a.discipline ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
+    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', sport: a.sport ?? '', discipline: a.discipline ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '', hold_hours: a.hold_hours ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, cancellable: a.cancellable ?? false, ticket_qr: a.ticket_qr ?? false, cancel_policy: a.cancel_policy ?? '', move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
@@ -286,6 +286,10 @@ const label = 'space-y-1 text-sm';
                     <label class="flex items-center gap-2"><input v-model="form.ticket_qr" type="checkbox" /> <span class="font-semibold">Biglietto QR per ogni prenotazione</span></label>
                     <span class="block text-muted">Il socio vede il QR nella sua area; la segreteria lo legge da «Ingresso con il biglietto» e registra l'ingresso come presenza.</span>
                 </div>
+                <label v-if="holds && form.kind !== 'course'" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Ore per pagare, poi il posto si libera</span>
+                    <input v-model="form.hold_hours" type="number" min="0" max="720" :class="field" placeholder="mai" />
+                    <span class="text-muted">Per le date con i posti limitati e un contributo: chi prenota e non versa nulla entro queste ore perde il posto, che passa al primo della lista d'attesa (gli scrive un'email). Non si libera mai un posto già pagato anche in parte, con un pagamento online in corso, con l'ingresso registrato o per una data passata. Vuoto o 0 = mai.</span>
+                    <span v-if="form.errors.hold_hours" class="text-danger">{{ form.errors.hold_hours }}</span></label>
                 <div v-if="isBookable" :class="[label, 'sm:col-span-3']">
                     <label class="flex items-center gap-2"><input v-model="form.cancellable" type="checkbox" /> <span class="font-semibold">Il socio può annullare o cambiare data da solo anche se è a pagamento</span></label>
                     <span class="block text-muted">Le prenotazioni gratuite si annullano sempre fino all'inizio. Senza questa scelta, per quelle a pagamento il socio scrive alla segreteria.</span>
