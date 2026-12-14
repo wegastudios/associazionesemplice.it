@@ -53,7 +53,7 @@ final class SiteGenerator
         }
         // Le pagine degli elenchi pubblici ci sono solo se c'è qualcosa; una pagina del sito con lo stesso nome ha la precedenza.
         $lists = [];
-        foreach (['documenti' => ['Documenti', self::documentsBody($content->documents)], 'convenzioni' => ['Convenzioni', self::conventionsBody($content->conventions)]] as $slug => [$title, $body]) {
+        foreach (['eventi' => ['Calendario', self::calendarBody($content->events)], 'documenti' => ['Documenti', self::documentsBody($content->documents)], 'convenzioni' => ['Convenzioni', self::conventionsBody($content->conventions)]] as $slug => [$title, $body]) {
             if ($body !== '' && ! in_array($slug, array_column($nav, 'slug'), true)) {
                 $lists[$slug] = [$title, $body];
                 $nav[] = ['slug' => $slug, 'title' => $title];
@@ -74,7 +74,9 @@ final class SiteGenerator
         }
 
         foreach ($content->events as $event) {
-            $files['eventi/'.self::slugFor($event->name, $event->id).'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity);
+            $slug = 'eventi/'.self::slugFor($event->name, $event->id);
+            $files[$slug.'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity);
+            $files[$slug.'/evento.ics'] = EventIcs::from($event, $identity->name);
         }
         foreach ($content->courses as $course) {
             $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
@@ -140,6 +142,60 @@ final class SiteGenerator
     private static function day(string $iso): string
     {
         return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $iso, $m) === 1 ? $m[3].'/'.$m[2].'/'.$m[1] : $iso;
+    }
+
+    /** Mappa, calendario personale, condivisione e contatti: solo collegamenti, nessuno script e nulla di terzi nella pagina. */
+    private function eventExtras(PublicEvent $e, SiteIdentity $identity): string
+    {
+        $links = ['<a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'/evento.ics">Aggiungi al calendario</a>'];
+        if ($e->place !== null && $e->place !== '') {
+            $links[] = self::external('https://www.google.com/maps/search/?api=1&query='.rawurlencode($e->place), 'Apri la mappa');
+        }
+        $out = '<p class="links">'.implode(' · ', $links).'</p>';
+        if ($this->baseUrl !== null) {
+            $url = $this->baseUrl.'/eventi/'.self::slugFor($e->name, $e->id);
+            $out .= '<p class="links">Condividi: '.implode(' · ', [
+                self::external('https://wa.me/?text='.rawurlencode($e->name.' '.$url), 'WhatsApp'),
+                self::external('https://www.facebook.com/sharer/sharer.php?u='.rawurlencode($url), 'Facebook'),
+                '<a href="mailto:?subject='.rawurlencode($e->name).'&amp;body='.rawurlencode($url).'">Email</a>',
+            ]).'</p>';
+        }
+        $contacts = [];
+        if ($identity->email !== null && $identity->email !== '') {
+            $contacts[] = '<a href="mailto:'.self::e($identity->email).'">'.self::e($identity->email).'</a>';
+        }
+        if ($identity->phone !== null && $identity->phone !== '') {
+            $contacts[] = self::e($identity->phone);
+        }
+
+        return $contacts === [] ? $out : $out.'<p>Per informazioni: '.implode(' · ', $contacts).'</p>';
+    }
+
+    private static function external(string $url, string $label): string
+    {
+        return '<a href="'.self::e($url).'" target="_blank" rel="noopener noreferrer nofollow">'.self::e($label).'</a>';
+    }
+
+    /**
+     * Gli eventi futuri mese per mese (arrivano già in ordine di data).
+     *
+     * @param  list<PublicEvent>  $events
+     */
+    private static function calendarBody(array $events): string
+    {
+        $names = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+        $months = [];
+        foreach ($events as $e) {
+            $key = preg_match('/^(\d{4})-(\d{2})/', $e->startsAt, $m) === 1 ? ($names[(int) $m[2] - 1] ?? '').' '.$m[1] : '';
+            $months[$key][] = '<li><a href="/eventi/'.self::e(self::slugFor($e->name, $e->id)).'">'.self::e($e->name).'</a> <span class="meta">'
+                .self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</span></li>';
+        }
+        $out = '';
+        foreach ($months as $month => $items) {
+            $out .= '<h2>'.self::e((string) $month).'</h2><ul>'.implode('', $items).'</ul>';
+        }
+
+        return $out === '' ? '' : '<section class="section"><div class="wrap"><h1>Calendario</h1>'.$out.'</div></section>';
     }
 
     /**
@@ -235,6 +291,7 @@ final class SiteGenerator
             .'<p>'.self::e(self::price($e->feeCents)).($e->seatsFree !== null ? ' · '.self::e(self::seats($e->seatsFree)) : '').'</p>'
             .self::paragraphs($e->description)
             .($e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'">' : '')
+            .$this->eventExtras($e, $identity)
             .'</div></article>';
         $ld = [
             '@context' => 'https://schema.org', '@type' => 'Event', 'name' => $e->name, 'description' => $e->description,

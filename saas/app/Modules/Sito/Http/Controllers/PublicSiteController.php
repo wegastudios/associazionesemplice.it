@@ -33,7 +33,7 @@ final readonly class PublicSiteController
 {
     public const CACHE_SECONDS = 120;
 
-    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'js' => 'text/javascript; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8'];
+    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'js' => 'text/javascript; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8', 'ics' => 'text/calendar; charset=UTF-8'];
 
     /** Il sito vive accanto all'area soci: niente script, niente moduli, niente cornici, solo risorse sue. Gli script compaiono solo se l'ente ha collegato un servizio (ConsentBundle). */
     private const SECURITY = [
