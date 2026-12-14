@@ -15,6 +15,8 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptHold;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDonations;
@@ -79,6 +81,7 @@ final readonly class OnlinePayments
         private Ledger $ledger,
         private MemberProfiles $profiles,
         private OrgDonations $donations,
+        private AddOns $addOns,
     ) {}
 
     /** Il nome del metodo: per il socio la carta è «Carta», in gestionale «Stripe». */
@@ -101,7 +104,20 @@ final readonly class OnlinePayments
     /** @return list<string> */
     public function providers(): array
     {
-        return $this->settings()?->providers() ?? [];
+        return $this->offered($this->settings());
+    }
+
+    /**
+     * I metodi pronti che si possono offrire: SumUp solo con il suo interruttore acceso. I pagamenti già avviati si
+     * confermano comunque (avviso e passata di SumUp non guardano l'interruttore).
+     *
+     * @return list<string>
+     */
+    private function offered(?PaymentSettings $settings): array
+    {
+        $providers = $settings?->providers() ?? [];
+
+        return $this->addOns->enabled(Feature::SumUp) ? $providers : array_values(array_diff($providers, ['sumup']));
     }
 
     /**
@@ -147,7 +163,7 @@ final readonly class OnlinePayments
     public function checkout(string $payerId, array $personIds, array $keys, string $provider, ?string $email, string $baseUrl, string $brand, int $donationCents = 0, ?string $publicSlug = null): string
     {
         $settings = $this->settings();
-        if ($settings === null || ! in_array($provider, $settings->providers(), true)) {
+        if ($settings === null || ! in_array($provider, $this->offered($settings), true)) {
             throw new MemberAccessError('Questo metodo di pagamento non è attivo.');
         }
         if ($provider === 'satispay') {

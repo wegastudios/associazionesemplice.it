@@ -253,3 +253,18 @@ it('il tocco sulla notifica porta solo dentro l\'area soci', function (): void {
         expect($areaPath->invoke(null, $bad))->toBe('/area');
     }
 });
+
+it('la notifica per un minore arriva al genitore che usa l\'area soci, e un promemoria della tessera parte anche sul telefono', function (): void {
+    pshTurnOn($this);
+    $cookie = pshCookie($this);
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/notifiche', pshDevice('mamma'))->assertSessionHas('status');
+    pshFake(['https://fcm.googleapis.com/fcm/send/mamma' => Http::response('', 201)]);
+
+    $sent = $this->orgContext()->run($this->org->id, function (): int {
+        $child = Person::create(['first_name' => 'Luca', 'last_name' => 'Verdi', 'birth_date' => '2018-01-01']);
+        DB::table('app.guardians')->insert(['org_id' => $this->org->id, 'person_id' => $child->id, 'guardian_person_id' => $this->anna->id, 'is_operative' => true]);
+
+        return app(MemberPush::class)->notify([$child->id], 'Circolo Zeta', 'La tessera sta per scadere');
+    });
+    expect($sent)->toBe(1);
+});

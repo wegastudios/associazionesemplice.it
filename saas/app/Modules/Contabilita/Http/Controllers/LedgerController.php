@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\Activities;
+use App\Modules\Contabilita\Contracts\AccountType;
 use App\Modules\Contabilita\Contracts\Expense;
 use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
@@ -25,6 +26,7 @@ use App\Modules\Contabilita\Watch\ExpenseFundService;
 use App\Modules\Contabilita\Watch\WatchSettings;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgFiscal;
+use App\Modules\Soci\Contracts\People;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,6 +49,7 @@ final readonly class LedgerController
         private ExpenseFundService $expenseFunds,
         private WatchSettings $watchSettings,
         private VolunteerRefundService $refunds,
+        private People $people,
     ) {}
 
     public function index(Request $request): Response
@@ -75,6 +78,14 @@ final readonly class LedgerController
         if ($category !== '' && Str::isUuid($category)) {
             $query->where('category_id', $category);
         }
+        // Per persona (dal plugin): i movimenti a suo nome e quelli che ha pagato lei, per esempio per un figlio.
+        $person = $request->string('persona')->toString();
+        $personCard = $person !== '' && Str::isUuid($person) ? $this->people->card($person) : null;
+        if ($personCard !== null) {
+            $query->where(static fn ($q) => $q->where('person_id', $person)->orWhere('payer_person_id', $person));
+        } else {
+            $person = '';
+        }
         $page = $query->cursorPaginate(50)->withQueryString();
 
         $accounts = Account::query()->orderBy('sort_order')->get(['id', 'name', 'type', 'closed_at']);
@@ -96,8 +107,10 @@ final readonly class LedgerController
             'account' => $account,
             'activity' => $activity,
             'category' => $category,
+            'person' => $person,
+            'personName' => $personCard === null ? '' : trim($personCard['first_name'].' '.$personCard['last_name']),
             'activities' => fn (): array => $this->activities->options(),
-            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null])->values()->all(),
+            'accounts' => fn (): array => $accounts->map(fn (Account $a): array => ['id' => $a->id, 'name' => $a->name, 'open' => $a->closed_at === null, 'cash' => $a->type === AccountType::Cash->value])->values()->all(),
             'categories' => fn (): array => $categories->map(fn (Category $c): array => [
                 'id' => $c->id, 'name' => $c->name, 'income' => $c->kind->isIncome(), 'expense' => $c->kind->isExpense(), 'adjustment' => $c->kind->value === 'adjustment',
             ])->values()->all(),

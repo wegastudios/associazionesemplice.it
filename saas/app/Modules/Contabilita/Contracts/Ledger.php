@@ -42,6 +42,24 @@ interface Ledger
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string;
 
     /**
+     * Verifica del saldo di un conto alla data (dal plugin): confronta il saldo reale con quello del gestionale e, con
+     * $adjust, registra la rettifica di cassa che li riallinea. Se c'è una differenza, la si vede sempre.
+     *
+     * @return int la differenza, saldo reale meno saldo del gestionale, in centesimi
+     *
+     * @throws LedgerError
+     */
+    public function recordCashCount(string $accountId, string $date, int $countedCents, bool $adjust, ?string $notes = null): int;
+
+    /**
+     * Gli ultimi movimenti non stornati a nome della persona, dal più recente (dal plugin, rows_of_person): per gli «Ultimi
+     * movimenti» della scheda. Importi in centesimi, sempre positivi: «type» dice se è un'entrata o un'uscita.
+     *
+     * @return list<array{id: string, date: string, type: string, category: string, activity_id: string|null, activity: string|null, cents: int}>
+     */
+    public function personRows(string $personId, int $limit = 15): array;
+
+    /**
      * Perché non si può emettere la ricevuta sostitutiva di una ricevuta (stringa vuota = si può). Come il plugin: la ricevuta
      * dev'essere annullata e senza sostitutiva, devono restare righe non annullate, e le righe e la data di oggi devono stare in
      * anni fiscali aperti.

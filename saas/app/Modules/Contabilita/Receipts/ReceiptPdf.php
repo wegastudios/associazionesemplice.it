@@ -104,16 +104,11 @@ final readonly class ReceiptPdf
             ];
         }
 
-        $s = fn (string $k): string => is_string($v = $this->settings->get('ente.'.$k)) ? $v : '';
-        $name = $this->connection()->table('app.orgs')->value('name');
         $holder = $minor['holder'];
         $who = $holder === null ? 'ricevuta' : (string) preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($holder['last_name'])));
 
         return [
-            'org' => [
-                'name' => is_string($name) && $name !== '' ? $name : 'Associazione',
-                'tax_code' => $s('tax_code'), 'vat' => $s('vat'), 'zip' => $s('zip'), 'city' => $s('city'), 'province' => $s('province'), 'address' => $s('address'),
-            ],
+            'org' => $this->org(),
             'number' => $number,
             'filename' => 'ricevuta-'.self::str($receipt->number ?? '').'-'.self::str($receipt->year ?? '').'-'.$who.'.pdf',
             'date' => $date,
@@ -263,11 +258,25 @@ final readonly class ReceiptPdf
     }
 
     /**
+     * I dati dell'ente per l'intestazione, come sono oggi.
+     *
+     * @return array<string, string>
+     */
+    public function org(): array
+    {
+        $s = fn (string $k): string => is_string($v = $this->settings->get('ente.'.$k)) ? $v : '';
+        $name = $this->connection()->table('app.orgs')->value('name');
+
+        return ['name' => is_string($name) && $name !== '' ? $name : 'Associazione',
+            'tax_code' => $s('tax_code'), 'vat' => $s('vat'), 'zip' => $s('zip'), 'city' => $s('city'), 'province' => $s('province'), 'address' => $s('address')];
+    }
+
+    /**
      * Intestazione con i dati dell'ente: nome, codice fiscale e partita IVA, sede.
      *
      * @param  array<string, mixed>  $org
      */
-    private function header(Pdf $pdf, array $org): float
+    public function header(Pdf $pdf, array $org): float
     {
         $s = static fn (string $k): string => self::str($org[$k] ?? '');
         $name = $s('name');

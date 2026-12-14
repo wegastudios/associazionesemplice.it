@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import CashChange from '../../components/CashChange.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
@@ -15,6 +16,8 @@ const props = defineProps({
     account: String,
     activity: String,
     category: { type: String, default: '' },
+    person: { type: String, default: '' },
+    personName: { type: String, default: '' },
     activities: Array,
     accounts: Array,
     categories: Array,
@@ -31,6 +34,16 @@ const props = defineProps({
 
 const today = new Date().toISOString().slice(0, 10);
 const openAccounts = computed(() => props.accounts.filter((a) => a.open));
+// Calcolo del resto: solo per un conto di cassa, sul totale da pagare (con l'IVA se i prezzi sono senza).
+const incomeCash = computed(() => props.accounts.find((a) => a.id === income.account_id)?.cash === true);
+const incomeTotal = computed(() => income.lines.reduce((sum, line) => {
+    const n = Number(String(line.amount ?? '').replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return sum;
+    const cents = Math.round(n * 100);
+    const r = Number(line.vat_rate);
+    const vat = props.fiscal?.hasVat && !props.fiscal.includesVat && Number.isFinite(r) && r > 0 && line.vat_rate !== '' ? Math.round(cents * r / 100) : 0;
+    return sum + cents + vat;
+}, 0));
 const incomeCategories = computed(() => props.categories.filter((c) => c.income && !c.adjustment));
 const expenseCategories = computed(() => props.categories.filter((c) => c.expense && !c.adjustment));
 
@@ -47,10 +60,10 @@ const showTools = ref(false);
 const detailId = ref(null);
 const detail = computed(() => props.rows.find((r) => r.id === detailId.value) ?? null);
 
-const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0));
+const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0) + (props.person ? 1 : 0));
 // I filtri chiedono al server solo i movimenti: conti, categorie, attività, saldi e impostazioni restano quelli della pagina.
-const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, ...changes }, {
-    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'rows', 'next', 'prev'],
+const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, persona: props.person, ...changes }, {
+    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'person', 'personName', 'rows', 'next', 'prev'],
 });
 const sendReceipt = (r) => router.post(`/gestionale/ricevute/${r.receipt_id}/invia`, {}, { preserveScroll: true });
 const setActivity = (r, id) => router.post(`/gestionale/prima-nota/${r.id}/attivita`, { activity_id: id || null }, { preserveScroll: true });
@@ -255,6 +268,9 @@ const label = 'block space-y-1.5 text-sm';
                         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
                     <span class="caption">Su una voce d’entrata compaiono anche i suoi storni (restituzioni), con il segno meno.</span></label>
+                <p v-if="person" class="text-sm"><span class="font-semibold">Persona:</span> {{ personName }}
+                    <button type="button" class="ml-2 text-xs underline" @click="filter({ persona: '' })">togli</button>
+                    <span class="caption block">I movimenti a suo nome e quelli che ha pagato, anche per altri.</span></p>
                 <button type="button" class="btn btn-primary btn-block" @click="showFilters = false">Mostra i movimenti</button>
             </div>
         </Sheet>
@@ -350,6 +366,7 @@ const label = 'block space-y-1.5 text-sm';
                     <p v-if="income.errors[`lines.${i}.amount`]" class="text-sm font-semibold text-danger">{{ income.errors[`lines.${i}.amount`] }}</p>
                 </fieldset>
                 <button type="button" class="btn btn-ghost btn-sm" @click="addLine">Aggiungi un'altra riga</button>
+                <CashChange v-if="incomeCash" :total="incomeTotal" />
                 <details class="rounded-xl border border-line px-4 py-3 text-sm">
                     <summary class="cursor-pointer font-semibold">Altre opzioni</summary>
                     <div class="mt-3 space-y-4">
