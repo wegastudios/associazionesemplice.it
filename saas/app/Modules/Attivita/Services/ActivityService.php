@@ -809,10 +809,30 @@ final readonly class ActivityService implements Activities
     }
 
     /**
+     * La variante del contributo (uno dei listini del corso) e la nota libera di un'iscrizione: la sceglie la segreteria;
+     * senza variante l'iscritto paga la quota base (come il plugin). Il modello registra il cambio nel registro.
+     */
+    public function setEnrollmentPrice(string $activityId, string $personId, ?string $priceList, ?string $note): void
+    {
+        $activity = $this->find($activityId);
+        if ($activity->kind !== ActivityKind::Course) {
+            throw new ActivityError('Le varianti del contributo valgono per i corsi.');
+        }
+        $key = $priceList === null || trim($priceList) === '' ? null : trim($priceList);
+        if ($key !== null && SessionRules::findList($activity->price_lists, $key) === null) {
+            throw new ActivityError('Variante del contributo non trovata: controlla le varianti del corso.');
+        }
+        $enrollment = Enrollment::query()->where('activity_id', $activity->id)->where('person_id', $personId)->first()
+            ?? throw new ActivityError('Iscrizione non trovata.');
+        $note = $note === null || trim($note) === '' ? null : mb_substr(trim($note), 0, 190);
+        $enrollment->fill(['price_list' => $key, 'fee_note' => $note])->save();
+    }
+
+    /**
      * Iscritti con la situazione dei contributi, attivi per primi. Con $withDeleted anche le persone eliminate: serve solo a
      * chiudere quello che resta loro a favore, anche dalla rete di sicurezza notturna, che le trova già eliminate.
      *
-     * @return list<array{person_id: string, name: string, type: string, start_month: string, end_month: string|null, active: bool, fee: int, summary: Summary}>
+     * @return list<array{person_id: string, name: string, type: string, start_month: string, end_month: string|null, active: bool, fee: int, summary: Summary, price_list: string|null, variant: string|null, fee_note: string|null}>
      */
     public function status(Activity $activity, bool $withDeleted = false): array
     {
@@ -826,6 +846,11 @@ final readonly class ActivityService implements Activities
                 continue;
             }
             $fee = $this->vat->gross($activity, Pricing::feeFor($activity->fee_cents, $activity->guest_fee_cents, $p['type'] === MemberType::Guest->value));
+            // Variante del contributo scelta dalla segreteria (come il plugin): vale per soci e ospiti.
+            $variant = $activity->kind === ActivityKind::Course && $e->price_list !== null ? SessionRules::findList($activity->price_lists, $e->price_list) : null;
+            if ($variant !== null) {
+                $fee = $this->vat->gross($activity, $variant['cents']);
+            }
             $out[] = [
                 'person_id' => $e->person_id,
                 'name' => $p['name'],
@@ -835,6 +860,9 @@ final readonly class ActivityService implements Activities
                 'active' => $e->end_month === null,
                 'fee' => $fee,
                 'summary' => $this->summary($activity, $e, $fee, $paid[$e->person_id] ?? []),
+                'price_list' => $variant === null ? null : $variant['key'],
+                'variant' => $variant === null ? null : $variant['label'],
+                'fee_note' => $e->fee_note,
             ];
         }
         usort($out, static fn (array $a, array $b): int => [$a['active'] ? 0 : 1, mb_strtolower($a['name'])] <=> [$b['active'] ? 0 : 1, mb_strtolower($b['name'])]);

@@ -12,6 +12,9 @@ const saveFee = (a) => router.post(`/gestionale/conti/${a.id}/commissione`, fee(
 
 const form = useForm({ name: '', type: 'bank', opening: '' });
 const submit = () => form.post('/gestionale/conti', { preserveScroll: true, onSuccess: () => form.reset() });
+// Verifica del saldo (dal plugin): contanti contati o estratto conto, con la rettifica se serve.
+const countForm = useForm({ account: '', counted: '', adjust: false, notes: '' });
+const submitCount = () => countForm.transform(({ account, ...rest }) => rest).post('/gestionale/conti/' + countForm.account + '/verifica', { preserveScroll: true, onSuccess: () => countForm.reset('counted', 'adjust', 'notes') });
 const toggle = (a) => router.post(`/gestionale/conti/${a.id}/${a.open ? 'chiudi' : 'riapri'}`, {}, { preserveScroll: true });
 const field = 'field';
 </script>
@@ -62,6 +65,19 @@ const field = 'field';
                 </tbody>
             </table>
         </div>
+        <form v-if="canEdit" class="mb-6 space-y-4 card p-4 sm:p-5" @submit.prevent="submitCount">
+            <h2 class="text-lg font-bold">Verifica del saldo</h2>
+            <p class="text-sm text-muted">Scrivi il saldo reale di oggi (contanti contati o estratto conto): il gestionale ti dice la differenza. Se vuoi, registra la rettifica che riallinea il saldo.</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <label class="space-y-1 text-sm"><span class="font-semibold">Conto</span>
+                    <select v-model="countForm.account" required :class="field"><option value="" disabled>Scegli</option><option v-for="a in accounts.filter((x) => x.open)" :key="a.id" :value="a.id">{{ a.name }} ({{ a.balance }})</option></select></label>
+                <label class="space-y-1 text-sm"><span class="font-semibold">Saldo reale</span><input v-model="countForm.counted" inputmode="decimal" placeholder="0,00" required :class="field" /></label>
+                <label class="space-y-1 text-sm sm:col-span-2"><span class="font-semibold">Nota (facoltativa)</span><input v-model="countForm.notes" maxlength="255" :class="field" /></label>
+            </div>
+            <label class="flex items-center gap-2 text-sm"><input v-model="countForm.adjust" type="checkbox" />Registra una rettifica per riallineare il saldo</label>
+            <p v-if="countForm.errors.counted" class="text-sm text-danger">{{ countForm.errors.counted }}</p>
+            <button type="submit" class="btn btn-secondary" :disabled="countForm.processing">Verifica</button>
+        </form>
         <form v-if="canEdit" class="space-y-4 card p-4 sm:p-5" @submit.prevent="submit">
             <h2 class="text-lg font-bold">Nuovo conto</h2>
             <div class="grid gap-3 sm:grid-cols-3">
