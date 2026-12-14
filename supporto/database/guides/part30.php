@@ -60,7 +60,12 @@ Dopo la cancellazione **non vedi più chi ha ricevuto** quella comunicazione e *
 - **È definitivo**: i dati cancellati non si recuperano.
 - **Scarica prima una copia di sicurezza**: le copie già fatte contengono ancora i destinatari.
 - Nel **registro delle azioni** resta solo il **numero**.
-- Le cancellazioni automatiche non cambiano: i destinatari si cancellano da soli dopo **24 mesi**.
+- Le cancellazioni automatiche continuano: i destinatari si cancellano da soli dopo il tempo che scegli (vedi sotto).
+
+## Quanto si conserva l'elenco dei destinatari
+In **Comunicazioni**, sotto **«Cancella i destinatari delle comunicazioni finite»**, l'amministratore imposta **«Quanto si conserva l'elenco dei destinatari»**: **da 1 a 120 mesi**, di partenza **24**. Passati quei mesi dalla fine dell'invio, un lavoro notturno cancella **nomi, email e numeri**; il testo e i totali restano.
+
+Se **riduci** i mesi, la notte dopo si cancellano anche gli elenchi che erano già più vecchi del nuovo tempo.
 
 Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
 MD,
@@ -131,6 +136,35 @@ Per un socio di un anno non chiuso vedi [Eliminare una persona](guida:eliminare-
 - Nel **registro delle azioni** non resta nessun nome.
 
 Le durate di conservazione le decidono i professionisti che seguono la tua associazione; il programma ti dà gli strumenti.
+MD,
+    ],
+    [
+        'topic' => 'plugin-pro', 'section' => 'Contabilità e adempimenti', 'slug' => 'plugin-regole-fiscali',
+        'title' => 'Regole fiscali: i limiti che puoi impostare nel plugin',
+        'body' => <<<'MD'
+> Disponibile in: {piano_contabile}, {piano_fiscale}
+
+In **Impostazioni → Contabilità → Regole fiscali** l'**amministratore** vede i limiti che il programma usa, e può cambiarli. I valori di partenza sono quelli di legge: **chiedi al commercialista** prima di cambiarli.
+
+## Le regole
+
+| Regola | Valore di partenza | Fonte | Quale data conta |
+|---|---|---|---|
+| Autocertificazione dei rimborsi ai volontari: massimo al giorno | 10 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
+| Autocertificazione dei rimborsi ai volontari: massimo al mese | 150 € | D.Lgs. 117/2017, art. 17 c. 4 | la data della spesa |
+| 5 per mille (con {piano_fiscale}): mesi dall'accredito per redigere il rendiconto | 12 | D.P.C.M. 23/7/2020, art. 16 c. 1 | la data dell'accredito |
+
+## Cosa vedi per ogni regola
+- il valore di oggi;
+- il valore di legge con la sua fonte;
+- lo **storico** dei cambi;
+- il campo per il **nuovo valore**, con **«valido dal»**;
+- **«Torna al valore di legge da oggi»**, quando il valore è stato cambiato.
+
+## Da sapere
+- I giorni degli **anni fiscali chiusi** non si possono scegliere.
+- Ogni cambio finisce nel **registro delle azioni**.
+- L'autocertificazione dei [rimborsi ai volontari](guida:rimborsi-ai-volontari) mostra i limiti che hai scelto, e la pagina del [5 per mille](guida:cinque-per-mille) mostra i mesi scelti.
 MD,
     ],
 ];
