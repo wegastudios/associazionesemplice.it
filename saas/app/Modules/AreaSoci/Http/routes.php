@@ -52,6 +52,7 @@ $memberArea = function (): void {
         Route::get('/profilo', [MemberAreaController::class, 'profile'])->name('member.profile');
         Route::post('/tessera/rigenera', [MemberAreaController::class, 'regenerateCard'])->middleware('throttle:10,10')->name('member.card.regenerate');
         Route::put('/profilo', [MemberAreaController::class, 'updateProfile'])->middleware('throttle:member-profile')->name('member.profile.update');
+        Route::put('/profilo/consensi', [MemberAreaController::class, 'consent'])->middleware('throttle:30,10')->name('member.profile.consent');
         Route::get('/quote', [MemberAreaController::class, 'payments'])->name('member.payments');
         Route::get('/ricevute/{receipt}.pdf', [MemberAreaController::class, 'receipt'])->whereUuid('receipt')->middleware('throttle:member-receipt')->name('member.receipt');
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
