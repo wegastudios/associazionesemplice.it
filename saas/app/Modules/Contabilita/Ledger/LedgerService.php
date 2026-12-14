@@ -14,6 +14,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Contabilita\Contracts\ReceiptHold;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
@@ -317,6 +318,9 @@ final readonly class LedgerService implements Ledger
             if ($line->amountCents <= 0) {
                 throw new LedgerError("Riga {$n}:importo non valido.");
             }
+            if ($line->discountCents < 0 || $line->discountCents > 100_000_000_000) {
+                throw new LedgerError("Riga {$n}: sconto non valido.");
+            }
             if ($line->competenceMonth !== null && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $line->competenceMonth) !== 1) {
                 throw new LedgerError("Riga {$n}:mese di competenza non valido.");
             }
@@ -376,13 +380,26 @@ final readonly class LedgerService implements Ledger
             'activity_id' => $income->activityId,
             'receipt_id' => $receiptId,
             'competence_month' => $line->competenceMonth,
-            'description' => self::text($line->description, 255),
+            'description' => self::text(self::withDiscount($line), 255),
             'document_ref' => $income->documentRef === null ? null : self::text($income->documentRef, 80),
             'vat_rate' => $line->vatRate,
             'vat_cents' => $line->vatRate === null ? 0 : Vat::split($line->amountCents, $line->vatRate, true)['vat'],
         ]
             // Chi paga per un'altra persona: la colonna c'è solo quando serve, così le righe importate insieme restano uguali.
-            + ($income->payerId !== null && $income->payerId !== $income->personId ? ['payer_person_id' => $income->payerId] : []);
+            + ($income->payerId !== null && $income->payerId !== $income->personId ? ['payer_person_id' => $income->payerId] : [])
+            + ($line->discountCents > 0 ? ['discount_cents' => $line->discountCents] : []);
+    }
+
+    /** La descrizione con lo sconto e il suo motivo, come il plugin: «Corso · sconto 10,00 € (open day)». */
+    private static function withDiscount(IncomeLine $line): string
+    {
+        if ($line->discountCents <= 0) {
+            return $line->description;
+        }
+        $note = trim($line->discountNote);
+        $text = 'sconto '.Money::format($line->discountCents).($note !== '' ? ' ('.$note.')' : '');
+
+        return trim($line->description) === '' ? ucfirst($text) : trim($line->description).' · '.$text;
     }
 
     /** @return array<string, mixed> */
@@ -842,6 +859,21 @@ final readonly class LedgerService implements Ledger
         foreach ($this->connection()->table('app.transactions')->whereIn('id', $transactionIds)->whereNull('voided_at')->get(['id', 'amount_cents']) as $row) {
             if (is_string($row->id ?? null) && is_numeric($row->amount_cents ?? null)) {
                 $out[$row->id] = (int) $row->amount_cents;
+            }
+        }
+
+        return $out;
+    }
+
+    public function settledAmounts(array $transactionIds): array
+    {
+        $out = [];
+        if ($transactionIds === []) {
+            return $out;
+        }
+        foreach ($this->connection()->table('app.transactions')->whereIn('id', $transactionIds)->whereNull('voided_at')->get(['id', 'amount_cents', 'discount_cents']) as $row) {
+            if (is_string($row->id ?? null) && is_numeric($row->amount_cents ?? null)) {
+                $out[$row->id] = (int) $row->amount_cents + (is_numeric($row->discount_cents ?? null) ? (int) $row->discount_cents : 0);
             }
         }
 

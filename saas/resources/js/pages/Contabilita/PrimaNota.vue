@@ -91,9 +91,9 @@ const income = useForm({
     person_id: '',
     document_ref: '',
     activity_id: '',
-    lines: [{ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate }],
+    lines: [{ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate, discount: '', discount_note: '' }],
 });
-const addLine = () => income.lines.push({ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate });
+const addLine = () => income.lines.push({ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate, discount: '', discount_note: '' });
 const removeLine = (i) => income.lines.splice(i, 1);
 
 const expense = useForm({
@@ -361,6 +361,15 @@ const label = 'block space-y-1.5 text-sm';
                     <select v-if="fiscal?.hasVat" v-model="line.vat_rate" class="field" aria-label="Aliquota IVA"><option v-for="o in rateOptions" :key="o.value" :value="o.value">{{ o.label }}</option></select>
                     <p v-if="grossText(line.amount, line.vat_rate)" class="text-sm font-semibold">Totale con IVA: {{ grossText(line.amount, line.vat_rate) }}</p>
                     <input v-model="line.description" placeholder="Descrizione (facoltativa)" class="field" aria-label="Descrizione" />
+                    <details class="text-sm" :open="!!line.discount">
+                        <summary class="cursor-pointer font-semibold">Sconto (facoltativo)</summary>
+                        <p class="caption mt-1">L'importo sopra è quanto incassi. Lo sconto è quanto hai tolto dal prezzo: la voce conta come pagata per intero.</p>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <input v-model="line.discount" inputmode="decimal" placeholder="Sconto, es. 10,00" class="field" aria-label="Sconto" />
+                            <input v-model="line.discount_note" maxlength="80" placeholder="Motivo (es. open day)" class="field" aria-label="Motivo dello sconto" />
+                        </div>
+                        <p v-if="income.errors['lines.' + i + '.discount']" class="text-sm font-semibold text-danger">{{ income.errors['lines.' + i + '.discount'] }}</p>
+                    </details>
                     <label :class="label"><span class="caption">Mese di competenza (facoltativo)</span><input v-model="line.competence_month" type="month" class="field" /></label>
                     <button v-if="income.lines.length > 1" type="button" class="text-sm font-semibold text-danger" @click="removeLine(i)">Togli questa riga</button>
                     <p v-if="income.errors[`lines.${i}.amount`]" class="text-sm font-semibold text-danger">{{ income.errors[`lines.${i}.amount`] }}</p>
