@@ -6,7 +6,7 @@ namespace App\Modules\Documenti\Contracts;
 
 /**
  * Generatore minimo di PDF (A4, testo, linee, rettangoli, font Helvetica standard), senza librerie esterne: ricevute,
- * libro soci, attestazioni. Dal Pdf del plugin (senza immagini: arriveranno con loghi e tessere). Le coordinate sono in
+ * libro soci, attestazioni. Dal Pdf del plugin (immagini solo JPEG). Le coordinate sono in
  * punti misurati dall'angolo in alto a sinistra della pagina.
  */
 final class Pdf
@@ -33,6 +33,9 @@ final class Pdf
     private string $fill = '';
 
     private bool $dirty = false;
+
+    /** @var list<array{data: string, width: int, height: int}> immagini JPEG, condivise da tutte le pagine */
+    private array $images = [];
 
     /** A4 verticale, oppure orizzontale con $landscape. */
     public function __construct(bool $landscape = false)
@@ -152,6 +155,28 @@ final class Pdf
         $this->cur .= sprintf("%.2F g %.2F %.2F %.2F %.2F re f 0 g\n", $gray, $x, $this->height - $y - $h, $w, $h);
     }
 
+    /** Rettangolo pieno di un colore (#rrggbb). */
+    public function fillRect(float $x, float $y, float $w, float $h, string $hex): void
+    {
+        $c = ltrim($hex, '#');
+        if (strlen($c) !== 6 || ! ctype_xdigit($c)) {
+            return;
+        }
+        $this->cur .= sprintf("%.3F %.3F %.3F rg %.2F %.2F %.2F %.2F re f 0 g\n", hexdec(substr($c, 0, 2)) / 255, hexdec(substr($c, 2, 2)) / 255, hexdec(substr($c, 4, 2)) / 255, $x, $this->height - $y - $h, $w, $h);
+        $this->dirty = false;
+    }
+
+    /** Un'immagine JPEG a colori nel riquadro dato; altro formato = nessun disegno. */
+    public function image(string $jpeg, float $x, float $y, float $w, float $h): void
+    {
+        $size = @getimagesizefromstring($jpeg);
+        if ($size === false || $size[2] !== IMAGETYPE_JPEG) {
+            return;
+        }
+        $this->images[] = ['data' => $jpeg, 'width' => $size[0], 'height' => $size[1]];
+        $this->cur .= sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /Im%d Do Q\n", $w, $h, $x, $this->height - $y - $h, count($this->images));
+    }
+
     /** Il documento completo (byte del file PDF). */
     public function output(): string
     {
@@ -167,9 +192,16 @@ final class Pdf
         $objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
         $objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
         $box = sprintf('[0 0 %d %d]', (int) $this->width, (int) $this->height);
+        $xobjects = '';
+        foreach ($this->images as $k => $img) {
+            $id = 5 + $n * 2 + $k;
+            $xobjects .= '/Im'.($k + 1).' '.$id.' 0 R ';
+            $objs[$id] = '<< /Type /XObject /Subtype /Image /Width '.$img['width'].' /Height '.$img['height'].' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($img['data'])." >>\nstream\n".$img['data']."\nendstream";
+        }
+        $xobjects = $xobjects === '' ? '' : ' /XObject << '.$xobjects.'>>';
         foreach ($pages as $i => $content) {
             $pg = 5 + $i * 2;
-            $objs[$pg] = '<< /Type /Page /Parent 2 0 R /MediaBox '.$box.' /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '.($pg + 1).' 0 R >>';
+            $objs[$pg] = '<< /Type /Page /Parent 2 0 R /MediaBox '.$box.' /Resources << /Font << /F1 3 0 R /F2 4 0 R >>'.$xobjects.' >> /Contents '.($pg + 1).' 0 R >>';
             $objs[$pg + 1] = '<< /Length '.strlen($content)." >>\nstream\n".$content.'endstream';
         }
         ksort($objs);

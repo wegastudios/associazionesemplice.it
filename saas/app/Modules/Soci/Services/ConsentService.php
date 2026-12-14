@@ -33,6 +33,14 @@ final readonly class ConsentService
         if (($this->current($personId)[$channel->value]['granted'] ?? false) === $granted) {
             return false;
         }
+        $this->record($personId, $channel, $granted, $source, $givenBy);
+
+        return true;
+    }
+
+    /** Scrive il passaggio anche se lo stato non cambia (nuova accettazione di un regolamento aggiornato). */
+    public function record(string $personId, ConsentChannel $channel, bool $granted, ConsentSource $source, ?string $givenBy = null): void
+    {
         $userId = $this->auth->guard()->id();
         $this->connection()->table('app.consent_events')->insert([
             'org_id' => $this->context->require()->id,
@@ -43,10 +51,10 @@ final readonly class ConsentService
             'source' => $source->value,
             'given_by_person_id' => $givenBy,
             'recorded_by' => is_string($userId) ? $userId : null,
+            // L'ora dell'applicazione, con i microsecondi: si confronta con la data dell'ultima versione del regolamento.
+            'occurred_at' => now()->format('Y-m-d H:i:s.uP'),
         ]);
         $this->audit->record($granted ? 'consent.granted' : 'consent.revoked', 'app.people', $personId, ['channel' => $channel->value, 'source' => $source->value]);
-
-        return true;
     }
 
     public function has(string $personId, ConsentChannel $channel): bool
