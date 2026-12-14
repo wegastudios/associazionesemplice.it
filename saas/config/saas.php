@@ -354,6 +354,10 @@ return [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
+    // Pagamenti con SumUp (14/12/2026): spento di partenza; acceso vale per le associazioni con il pacchetto area soci che mettono le loro chiavi.
+    'sumup' => [
+        'enabled' => filter_var(env('SAAS_SUMUP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'cloud_copy' => [
         'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
         // App registrate dal titolare presso Google e Microsoft. Senza, quel servizio non si può collegare.
@@ -363,6 +367,10 @@ return [
     // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, Holds). Spento di partenza.
     'booking_holds' => [
         'enabled' => filter_var(env('SAAS_BOOKING_HOLDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+    // Email delle risorse: promemoria della prenotazione e «si è liberata» alla lista d'attesa (dal plugin). Spento di partenza.
+    'resource_mails' => [
+        'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
