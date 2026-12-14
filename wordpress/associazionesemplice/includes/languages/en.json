@@ -3412,6 +3412,26 @@
   "Quanto si conserva l'elenco dei destinatari" : "How long the list of recipients is kept",
   "mesi dopo la fine dell'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano." : "months after sending ends, the names, emails and numbers of those who received a message are deleted. The text and totals stay.",
   "Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi." : "If you reduce the months, the lists that are already older are also deleted the following night.",
-  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay."
+  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay.",
+  "Accesso in sola lettura: puoi consultare e scaricare, ma non modificare. Se ti serve, chiedi a un amministratore." : "Read-only access: you can view and download, but not change anything. If you need to, ask an administrator.",
+  "Ci sono già troppi ruoli: togline uno che non serve." : "There are already too many roles: remove one you do not need.",
+  "Commercialista o revisore (sola lettura)" : "Accountant or auditor (read only)",
+  "Con un ruolo, aree e sola lettura sono quelle del ruolo (le caselle qui sotto non contano). In sola lettura il dipendente apre e scarica, ma non salva niente." : "With a role, areas and read-only come from the role (the boxes below do not count). In read-only mode the employee opens and downloads, but saves nothing.",
+  "Crea il ruolo" : "Create the role",
+  "Dai un nome al ruolo." : "Give the role a name.",
+  "Il ruolo pronto non si cambia: creane uno nuovo." : "The ready-made role cannot be changed: create a new one.",
+  "In sola lettura" : "Read only",
+  "Nessun ruolo: valgono i permessi qui sotto" : "No role: the permissions below apply",
+  "Nuovo ruolo" : "New role",
+  "Ruoli dell'associazione" : "Association roles",
+  "Ruolo" : "Role",
+  "Ruolo pronto, non si cambia: sola lettura su soci, dati riservati, incassi, spese, rimborsi, fondi, documenti, assemblee e esportazioni." : "Ready-made role, it cannot be changed: read only on members, confidential data, income, expenses, refunds, funds, documents, assemblies and exports.",
+  "Ruolo salvato: vale subito per i dipendenti che lo hanno." : "Role saved: it applies at once to the employees who have it.",
+  "Ruolo tolto: chi lo aveva torna ai permessi della sua scheda." : "Role removed: whoever had it goes back to the permissions on their page.",
+  "Salva il ruolo" : "Save the role",
+  "Sola lettura" : "Read only",
+  "Togli il ruolo" : "Remove the role",
+  "Togliere il ruolo? Chi lo ha torna ai permessi della sua scheda." : "Remove the role? Whoever has it goes back to the permissions on their page.",
+  "Un ruolo raccoglie aree e sola lettura sotto un nome (per esempio «Istruttore» o «Tesoriere aggiunto»): lo scegli sulla scheda del dipendente e, se lo cambi qui, cambia per tutti quelli che lo hanno." : "A role groups areas and read-only access under a name (for example «Instructor» or «Assistant treasurer»): you choose it on the employee's page and, if you change it here, it changes for everyone who has it."
  }
 }
