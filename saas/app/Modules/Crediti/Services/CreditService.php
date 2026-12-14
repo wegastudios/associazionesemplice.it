@@ -10,6 +10,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
@@ -258,6 +259,53 @@ final readonly class CreditService implements Credits
 
             return $result['receipt'];
         });
+    }
+
+    /**
+     * La riga d'incasso di un pacchetto venduto dalla cassa della segreteria (PayableDues::line), come la vendita in
+     * segreteria: funzione accesa, solo ai soci, un pacchetto del listino. Le unità si danno intere, quindi incassato più
+     * sconto fanno proprio il prezzo del pacchetto: né di più né di meno. Non registra niente.
+     *
+     * @return array{category_id: string, person_id: string, activity_id: null, competence_month: null, description: string}
+     *
+     * @throws CreditError
+     */
+    public function packLine(string $personId, int $credits, int $cents, int $discountCents): array
+    {
+        if (! $this->enabled()) {
+            throw new CreditError('La moneta interna non è attiva.');
+        }
+        $this->assertQuantity($credits);
+        $this->assertMember($personId);
+        $price = null;
+        foreach ($this->packs() as $p) {
+            if ($p['credits'] === $credits) {
+                $price = $p['price_cents'];
+            }
+        }
+        if ($price === null) {
+            throw new CreditError('Scegli uno dei pacchetti in vendita.');
+        }
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents !== $price) {
+            throw new CreditError('Il pacchetto costa '.Money::format($price).': importo e sconto insieme devono fare il prezzo.');
+        }
+        $category = $this->ledger->categoryFor(CategoryKind::OtherIncome)
+            ?? throw new CreditError('Manca la voce «Altre entrate» in prima nota e non si ricrea da sola: scrivi all\'assistenza.');
+
+        return ['category_id' => $category, 'person_id' => $personId, 'activity_id' => null, 'competence_month' => null, 'description' => 'Acquisto '.$this->coinName()->plural.': '.$credits];
+    }
+
+    /**
+     * Le unità del pacchetto sul saldo del socio, legate al movimento appena registrato dalla cassa (nella stessa
+     * transazione), come sell() in segreteria. Nessun secondo movimento.
+     *
+     * @throws CreditError
+     */
+    public function attachSale(string $personId, int $credits, string $transactionId, ?string $userId): void
+    {
+        $this->assertQuantity($credits);
+        $this->write($personId, $credits, 'buy', 'Acquisto di '.$this->coinName()->n($credits).' in segreteria', 'desk', $transactionId, $userId, false);
+        $this->audit->record('credits.sold', null, null, ['credits' => $credits, 'cents' => $this->ledger->liveAmounts([$transactionId])[$transactionId] ?? 0]);
     }
 
     /**

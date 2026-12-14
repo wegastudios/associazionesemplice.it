@@ -78,6 +78,9 @@ final readonly class ReceiptPdf
         }
 
         $number = self::str($receipt->number ?? '').'/'.self::str($receipt->year ?? '');
+        // Ricevuta sostitutiva: sul foglio il riferimento a quella annullata (come il plugin).
+        $old = is_string($receipt->replaces_id ?? null) ? $this->connection()->table('app.receipts')->where('id', $receipt->replaces_id)->first(['number', 'year', 'voided_at']) : null;
+        $replaces = $old === null ? null : ['number' => self::str($old->number ?? '').'/'.self::str($old->year ?? ''), 'voided_on' => substr(self::str($old->voided_at ?? ''), 0, 10)];
         $date = self::str($receipt->issued_on ?? '');
         $method = self::str($first->method ?? 'other');
         $methodLabel = PaymentMethod::tryFrom($method)?->label() ?? $method;
@@ -101,16 +104,11 @@ final readonly class ReceiptPdf
             ];
         }
 
-        $s = fn (string $k): string => is_string($v = $this->settings->get('ente.'.$k)) ? $v : '';
-        $name = $this->connection()->table('app.orgs')->value('name');
         $holder = $minor['holder'];
         $who = $holder === null ? 'ricevuta' : (string) preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($holder['last_name'])));
 
         return [
-            'org' => [
-                'name' => is_string($name) && $name !== '' ? $name : 'Associazione',
-                'tax_code' => $s('tax_code'), 'vat' => $s('vat'), 'zip' => $s('zip'), 'city' => $s('city'), 'province' => $s('province'), 'address' => $s('address'),
-            ],
+            'org' => $this->org(),
             'number' => $number,
             'filename' => 'ricevuta-'.self::str($receipt->number ?? '').'-'.self::str($receipt->year ?? '').'-'.$who.'.pdf',
             'date' => $date,
@@ -120,6 +118,7 @@ final readonly class ReceiptPdf
             'ward' => $ward,
             'minor' => $minor,
             'lines' => $lines,
+            'replaces' => $replaces,
         ];
     }
 
@@ -146,6 +145,12 @@ final readonly class ReceiptPdf
         $pdf->text($w - 50, $y, 'N. '.self::str($d['number'] ?? ''), 14, true, 'R');
         $y += 20;
         $pdf->text(50, $y, 'Data: '.(new DateTimeImmutable(self::str($d['date'] ?? '')))->format('d/m/Y'), 11);
+        $replaces = is_array($d['replaces'] ?? null) ? self::arr($d['replaces']) : null;
+        if ($replaces !== null) {
+            $y += 15;
+            $on = self::str($replaces['voided_on'] ?? '');
+            $pdf->text(50, $y, 'Sostituisce la ricevuta n. '.self::str($replaces['number'] ?? '').' annullata'.($on !== '' ? ' il '.(new DateTimeImmutable($on))->format('d/m/Y') : ''), 10);
+        }
         $y += 30;
         $pdf->text(50, $y, 'Ricevuto da', 9);
         $y += 15;
@@ -253,11 +258,25 @@ final readonly class ReceiptPdf
     }
 
     /**
+     * I dati dell'ente per l'intestazione, come sono oggi.
+     *
+     * @return array<string, string>
+     */
+    public function org(): array
+    {
+        $s = fn (string $k): string => is_string($v = $this->settings->get('ente.'.$k)) ? $v : '';
+        $name = $this->connection()->table('app.orgs')->value('name');
+
+        return ['name' => is_string($name) && $name !== '' ? $name : 'Associazione',
+            'tax_code' => $s('tax_code'), 'vat' => $s('vat'), 'zip' => $s('zip'), 'city' => $s('city'), 'province' => $s('province'), 'address' => $s('address')];
+    }
+
+    /**
      * Intestazione con i dati dell'ente: nome, codice fiscale e partita IVA, sede.
      *
      * @param  array<string, mixed>  $org
      */
-    private function header(Pdf $pdf, array $org): float
+    public function header(Pdf $pdf, array $org): float
     {
         $s = static fn (string $k): string => self::str($org[$k] ?? '');
         $name = $s('name');
