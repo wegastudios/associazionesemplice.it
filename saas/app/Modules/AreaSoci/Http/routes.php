@@ -179,7 +179,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 
 // Aspetto della tessera: colore, logo e sfondo scelti dall'associazione.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:org.settings'])->prefix('gestionale/area-soci/tessera')->group(function (): void {
-    Route::get('/', [CardDesignController::class, 'edit'])->name('member.card-design');
-    Route::post('/', [CardDesignController::class, 'update'])->middleware('throttle:20,1')->name('member.card-design.save');
-    Route::get('/anteprima', [CardDesignController::class, 'preview'])->middleware('throttle:30,1')->name('member.card-design.preview');
+    Route::get('/', [CardDesignController::class, 'edit'])->name('member.staff.card-design');
+    Route::post('/', [CardDesignController::class, 'update'])->middleware('throttle:20,1')->name('member.staff.card-design.save');
+    Route::get('/anteprima', [CardDesignController::class, 'preview'])->middleware('throttle:30,1')->name('member.staff.card-design.preview');
 });
