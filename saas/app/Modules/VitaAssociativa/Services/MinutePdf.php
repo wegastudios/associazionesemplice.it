@@ -7,6 +7,7 @@ namespace App\Modules\VitaAssociativa\Services;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Documenti\Contracts\Pdf;
 use App\Modules\VitaAssociativa\Models\Minute;
+use Illuminate\Database\DatabaseManager;
 
 /** Il verbale da stampare e firmare: intestazione, dati della riunione, testo, spazio per le firme. */
 final readonly class MinutePdf
@@ -17,14 +18,14 @@ final readonly class MinutePdf
 
     private const BOTTOM = 790.0;
 
-    public function __construct(private OrgContext $context) {}
+    public function __construct(private OrgContext $context, private DatabaseManager $db) {}
 
     public function render(Minute $m): string
     {
         $pdf = new Pdf;
         $y = self::TOP;
 
-        $y = $this->write($pdf, $y, $this->context->require()->name, 13, true);
+        $y = $this->write($pdf, $y, $this->orgName(), 13, true);
         $y = $this->write($pdf, $y, 'Verbale n. '.$m->number().' – '.(MinuteService::KINDS[$m->kind] ?? $m->kind), 12, true);
         $y = $this->write($pdf, $y, 'Riunione del '.$m->meeting_date->format('d/m/Y').((string) $m->place === '' ? '' : ' – '.$m->place));
         if ($m->approved_on !== null) {
@@ -50,6 +51,13 @@ final readonly class MinutePdf
         $pdf->line($right, $y + 40, $right + 190, $y + 40);
 
         return $pdf->output();
+    }
+
+    private function orgName(): string
+    {
+        $name = $this->db->connection($this->context->require()->connection)->table('app.orgs')->value('name');
+
+        return is_string($name) ? $name : '';
     }
 
     /** Scrive il testo a capo, con le pagine che servono; ritorna la nuova altezza. */

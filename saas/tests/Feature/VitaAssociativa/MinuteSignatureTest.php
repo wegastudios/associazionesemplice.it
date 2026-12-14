@@ -48,12 +48,12 @@ function scanFile(): UploadedFile
 /** @return array<string, mixed> */
 function signedRow(object $test): array
 {
-    return $test->orgContext()->run($test->org->id, fn (): array => Minute::query()->sole()->getAttributes());
+    return app(OrgContext::class)->run($test->org->id, fn (): array => Minute::query()->sole()->getAttributes());
 }
 
 function closeYear2099(object $test): void
 {
-    $test->orgContext()->run($test->org->id, function (): void {
+    app(OrgContext::class)->run($test->org->id, function (): void {
         DB::table('app.fiscal_years')->where('year', 2099)->exists() || DB::table('app.fiscal_years')->insert([
             'org_id' => app(OrgContext::class)->require()->id, 'year' => 2099, 'starts_on' => '2099-01-01', 'ends_on' => '2099-12-31', 'status' => 'open',
         ]);
