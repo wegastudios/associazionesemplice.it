@@ -145,6 +145,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/prima-nota/{transaction}/allegati', [LedgerAttachmentsController::class, 'store'])->whereUuid('transaction')->middleware('throttle:30,1')->name('ledger.attachments.store');
         Route::post('/prima-nota/allegati/{attachment}/togli', [LedgerAttachmentsController::class, 'remove'])->whereUuid('attachment')->name('ledger.attachments.remove');
         Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
+        Route::post('/conti/{account}/verifica', [AccountsController::class, 'count'])->whereUuid('account')->name('accounts.count');
         // Fondi per i rimborsi (E3): accantona, libera, nuovo fondo; liquidare chiede anche rimborsi e spese.
         Route::middleware('can:accounting.funds')->group(function (): void {
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');

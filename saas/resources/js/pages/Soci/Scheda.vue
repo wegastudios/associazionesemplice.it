@@ -297,6 +297,20 @@ const label = 'space-y-1 text-sm';
                     </table>
                 </template>
 
+                <template v-if="person.movements">
+                    <h3 class="font-bold">Ultimi movimenti</h3>
+                    <p v-if="!person.movements.length" class="text-sm text-muted">Nessun movimento a suo nome.</p>
+                    <ul v-else class="space-y-1 text-sm">
+                        <li v-for="m in person.movements" :key="m.id">{{ new Date(`${m.date}T00:00`).toLocaleDateString('it-IT') }} · <span :class="m.type === 'income' ? 'text-ok-ink' : 'text-danger'">{{ m.type === 'income' ? '+' : '−' }}{{ euro(m.cents) }}</span> · {{ m.category }}<span v-if="m.activity" class="text-muted"> · {{ m.activity }}</span></li>
+                    </ul>
+                    <p class="text-sm"><a :href="`/gestionale/prima-nota?persona=${person.id}`" class="text-accent hover:underline">Tutti i suoi movimenti in prima nota</a></p>
+                </template>
+
+                <template v-if="person.statement_years && person.statement_years.length">
+                    <h3 class="font-bold">Attestazione dei versamenti</h3>
+                    <p class="flex flex-wrap gap-3 text-sm"><a v-for="y in person.statement_years" :key="y" :href="`/gestionale/persone/${person.id}/attestazione/${y}.pdf`" class="text-accent hover:underline">Anno {{ y }} (PDF)</a></p>
+                </template>
+
                 <template v-if="person.receipts && person.receipts.length">
                     <h3 class="font-bold">Ricevute</h3>
                     <ul class="space-y-1 text-sm">
