@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Comunicazioni\Services;
 
-use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\AreaSoci\Contracts\MemberNotifications;
+use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
 use App\Modules\Comunicazioni\Jobs\SendBroadcastEmail;
