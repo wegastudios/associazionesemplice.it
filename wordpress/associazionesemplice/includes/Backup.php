@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class Backup {
 
 	const OPT_LAST   = 'asem_backup_last';
-	const OPT_NAMES  = array( 'asem_texts', 'asem_access_requests', 'asem_convention_categories', 'asem_sport_flat_refunds' ); // asem_sport_flat_refunds: registro dei rimborsi forfettari ai volontari sportivi (SportFlatRefunds)
+	const OPT_NAMES  = array( 'asem_texts', 'asem_access_requests', 'asem_convention_categories', 'asem_sport_flat_refunds' ); // asem_sport_flat_refunds: registro dei rimborsi forfettari ai volontari sportivi
 	const KEEP       = 3;
 	const CHUNK      = 1000;
 	const MAX_ENTRY  = 1073741824; // 1 GB per file dentro lo zip
