@@ -143,15 +143,18 @@ del cliente.**
 
 Le soglie e i testi normativi vanno verificati con un commercialista prima del lancio.
 
-## 6. Statistiche e script
+## 6. Statistiche, servizi e script
 
-- **Statistiche senza cookie** incluse, per impostazione.
-- **Script personalizzati** (Google Analytics, pixel, chat…): il cliente li inserisce e li **dichiara** come tecnici o
-  non tecnici (statistiche, marketing). Stesso meccanismo del portale: gli script tecnici partono subito, gli altri
-  restano inerti dentro `<template>` finché il visitatore non dà il consenso alla loro categoria.
-- Il **banner dei cookie** compare solo se c'è almeno uno script non tecnico.
-- Gli script passano da un controllo prima di essere salvati (non possono chiudere il contenitore che li ospita), e
-  restano limitati al sito: non arrivano mai al gestionale né all'area soci.
+- **Statistiche senza cookie** nostre, spente di partenza: contano solo le visite per pagina e per giorno. L'ente può
+  chiedere il consenso anche per queste.
+- **Servizi collegati** (catalogo chiuso, `Consent\ServiceCatalog`): Google Analytics, Matomo, Plausible, Umami, Meta
+  Pixel, Google Tag Manager, Google Maps, YouTube, Vimeo. L'ente scrive solo il codice del servizio, con presa visione.
+- **Script personalizzati**: codice (fino a 20 KB) e/o indirizzi https, al massimo 8 per sito, con nome e tipologia
+  (funzionale, statistiche, marketing). Vanno online **solo dopo l'approvazione dello staff** (pagina «Script dei siti» e
+  ticket al Supporto); la versione approvata resta online mentre una modifica è in attesa.
+- Niente parte prima del consenso per la sua categoria (statistiche, marketing, mappe e video); il banner compare solo
+  se serve. La politica di sicurezza delle pagine apre i soli host dichiarati, mai codice in linea.
+- Tutto resta limitato al sito: non arriva mai al gestionale né all'area soci.
 
 ## 7. Immagini e allegati
 

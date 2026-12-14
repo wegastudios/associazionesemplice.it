@@ -29,7 +29,7 @@ Si cancellano solo i **file**. Le righe restano sempre: il movimento, la ricevut
 ## Gli avvisi
 Il titolare riceve un avviso per email **prima della cancellazione**: il primo circa **60 giorni** prima (mai meno di 7), poi a **30** e a **7 giorni**, con quanti file stanno per essere cancellati.
 
-Per non perdere niente: da **Gestionale → Esportazione completa** scarica l'esportazione, che comprende anche i file.
+Per non perdere niente: da **Gestione → Copie di sicurezza** scarica l'esportazione, che comprende anche i file.
 
 ## Se disdici l'Archivio documenti
 I documenti degli anni già chiusi seguono la regola normale: 12 mesi dalla chiusura dell'anno. Per i documenti senza chiusura d'anno (anno aperto o senza anno) i 12 mesi si contano **dal caricamento**, non dalla disdetta: i file più vecchi di 12 mesi si cancellano quindi poco dopo la fine del periodo già pagato. Prima di quella data arrivano gli avvisi a 60, 30 e 7 giorni. Scarica l'esportazione completa **prima**.

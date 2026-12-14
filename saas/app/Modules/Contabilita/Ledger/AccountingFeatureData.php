@@ -28,6 +28,7 @@ final readonly class AccountingFeatureData implements FeatureData
             Feature::ProvisionalStatement->value => $c->table('app.balance_snapshots')->count(),
             Feature::VatRegisters->value => $c->table('app.vat_settlements')->count(),
             Feature::L398->value => $c->table('app.l398_categories')->count() + $c->table('app.l398_years')->count(),
+            Feature::Transparency->value => $c->table('app.transparency_categories')->count() + $c->table('app.transparency_years')->count(),
             Feature::DoubleEntry->value => $c->table('app.gl_subaccounts')->count() + $c->table('app.gl_category_accounts')->count() + $c->table('app.gl_entries')->count() + $c->table('app.gl_assets')->count() + $c->table('app.gl_start_lines')->count() + $c->table('app.gl_year_snapshots')->count(),
         ];
     }

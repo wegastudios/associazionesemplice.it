@@ -26,6 +26,7 @@ const field = 'field';
                     <select :class="field" :value="year" @change="router.get('/gestionale/attivita', { anno: $event.target.value })"><option v-for="y in years" :key="y" :value="y">{{ y }}</option></select>
                 </label>
                 <Link href="/gestionale/calendario" class="btn btn-secondary">Calendario</Link>
+                <Link href="/gestionale/attivita/ingresso" class="btn btn-secondary">Ingresso con il biglietto</Link>
                 <Link v-if="canEdit" href="/gestionale/attivita/nuova" class="btn btn-primary">Nuovo corso o evento</Link>
             </div>
         </div>

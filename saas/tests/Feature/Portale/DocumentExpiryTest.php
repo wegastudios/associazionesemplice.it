@@ -204,7 +204,7 @@ it('l\'avviso dice quanti file, quando, dove scaricarli e di chiudere l\'anno', 
 
     expect($mail->subject)->toBe('Associazione Semplice · 12 file dei documenti si cancellano il 15/01/2027')
         ->and($text)->toContain('Si cancellano solo i file')
-        ->and($text)->toContain('Gestionale → Esportazione completa')
+        ->and($text)->toContain('Gestionale → Copie di sicurezza')
         ->and($text)->toContain('a carico dell\'associazione')
         ->and($text)->toContain('non hai ancora chiuso')
         ->and($text)->toContain('fino a 10 anni')
