@@ -127,11 +127,12 @@ final readonly class LedgerService implements Ledger
             foreach ($lines as $i => $line) {
                 $activity = $line->activityId ?? $income->activityId;
                 if ($activity !== null) {
-                    $byActivity[$activity][$i] = $line;
+                    $byActivity[$activity]['ids'][] = $ids[$i];
+                    $byActivity[$activity]['lines'][] = $line;
                 }
             }
-            foreach ($byActivity as $activity => $activityLines) {
-                $this->accrueFunds($activity, $ids, $activityLines, $income->date);
+            foreach ($byActivity as $activity => $part) {
+                $this->accrueFunds($activity, $part['ids'], $part['lines'], $income->date);
             }
             $this->audit->record('ledger.income', 'app.transactions', $ids[0], [
                 'lines' => count($ids),
