@@ -137,6 +137,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/prima-nota/incassi', [LedgerController::class, 'income'])->middleware('can:accounting.income')->name('ledger.income');
         Route::post('/prima-nota/spese', [LedgerController::class, 'expense'])->middleware('can:accounting.expense')->name('ledger.expense');
         Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
+        Route::post('/ricevute/{receipt}/sostitutiva', [ReceiptsController::class, 'replace'])->whereUuid('receipt')->middleware('can:accounting.income')->name('receipts.replace');
         Route::post('/ricevute/{receipt}/invia', [ReceiptsController::class, 'send'])->whereUuid('receipt')->middleware('throttle:20,1')->name('receipts.send');
         Route::post('/prima-nota/{transaction}/attivita', [LedgerController::class, 'activity'])->whereUuid('transaction')->name('ledger.activity');
         Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');

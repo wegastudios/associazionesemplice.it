@@ -41,7 +41,24 @@ interface Ledger
      */
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string;
 
-    /** Storna il movimento e il suo gruppo (giroconto, ricevuta). @return int righe stornate */
+    /**
+     * Perché non si può emettere la ricevuta sostitutiva di una ricevuta (stringa vuota = si può). Come il plugin: la ricevuta
+     * dev'essere annullata e senza sostitutiva, devono restare righe non annullate, e le righe e la data di oggi devono stare in
+     * anni fiscali aperti.
+     */
+    public function replacementProblem(string $receiptId): string;
+
+    /**
+     * Emette la ricevuta sostitutiva per le righe rimaste di una ricevuta annullata: numero nuovo, data di oggi, legata a quella
+     * annullata. Le righe passano alla sostitutiva.
+     *
+     * @return string «numero/anno» della sostitutiva
+     *
+     * @throws LedgerError
+     */
+    public function issueReplacementReceipt(string $receiptId): string;
+
+    /** Annulla il movimento (e le altre gambe di un giroconto); la ricevuta emessa risulta annullata. @return int righe annullate */
     public function void(string $transactionId, string $reason): int;
 
     /** Cambia il centro di costo (l'attività) di un incasso o di una spesa non stornati; null lo toglie. */
