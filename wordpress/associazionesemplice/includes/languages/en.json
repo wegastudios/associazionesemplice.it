@@ -3725,6 +3725,7 @@
   "Indica perché la tessera non passa da un incasso." : "Say why the membership card does not come from a payment.",
   "Motivo (per attivarla senza incasso)" : "Reason (to activate it without a payment)",
   "Passaggio da ospite a socio" : "From guest to member",
-  "per esempio: quota pagata in contanti l'anno scorso, socio onorario" : "for example: fee paid in cash last year, honorary member"
+  "per esempio: quota pagata in contanti l'anno scorso, socio onorario" : "for example: fee paid in cash last year, honorary member",
+  "Spenta: si accende dalla sua pagina." : "Off: it is turned on from its page."
  }
 }
