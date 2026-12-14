@@ -14,6 +14,7 @@ use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Attivita\Contracts\ActivityOccupancy;
 use App\Modules\Attivita\Contracts\ActivityParticipants;
 use App\Modules\Attivita\Contracts\CourseRequests;
+use App\Modules\Attivita\Contracts\EventStaffDesk;
 use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Contracts\PersonActivities;
@@ -32,6 +33,7 @@ use App\Modules\Attivita\Services\ActivityParticipantsService;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\AttestatoService;
 use App\Modules\Attivita\Services\CourseRequestService;
+use App\Modules\Attivita\Services\EventStaffService;
 use App\Modules\Attivita\Services\ForgetDeletedPerson;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\LessonCreditService;
@@ -81,6 +83,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->bind(PersonActivities::class, PersonActivityHistory::class);
         $this->app->bind(GroupBookings::class, GroupBookingService::class);
         $this->app->bind(CourseRequests::class, CourseRequestService::class);
+        $this->app->bind(EventStaffDesk::class, EventStaffService::class);
     }
 
     public function boot(): void

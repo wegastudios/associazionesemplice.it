@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
+use App\Modules\AreaSoci\Http\Controllers\DonationCampaignsController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
+use App\Modules\AreaSoci\Http\Controllers\MemberEventStaffController;
 use App\Modules\AreaSoci\Http\Controllers\MemberLifeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
@@ -70,6 +72,10 @@ $memberArea = function (): void {
         Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
         Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
         Route::post('/prenotazioni/{booking}/annulla-per-altri', [GroupBookingController::class, 'cancelForOther'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.cancel-other');
+        // Eventi che gestisci (staff dell'evento): spenti con SAAS_EVENT_STAFF, e 404 a chi non è referente o staff dell'evento.
+        Route::get('/eventi-gestiti', [MemberEventStaffController::class, 'index'])->name('member.managed.events');
+        Route::post('/eventi-gestiti/prenotazioni/{booking}/ingresso', [MemberEventStaffController::class, 'checkIn'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.checkin');
+        Route::post('/eventi-gestiti/sul-posto', [MemberEventStaffController::class, 'walkIn'])->middleware('throttle:member-book')->name('member.managed.walk-in');
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
         Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');
@@ -159,6 +165,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
+    Route::get('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'index'])->middleware('can:org.settings')->name('payments.online.campaigns');
+    Route::post('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'save'])->middleware('can:org.settings')->name('payments.online.campaigns.save');
+    Route::delete('/pagamenti-online/raccolte/{campaign}', [DonationCampaignsController::class, 'destroy'])->whereNumber('campaign')->middleware('can:org.settings')->name('payments.online.campaigns.delete');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');

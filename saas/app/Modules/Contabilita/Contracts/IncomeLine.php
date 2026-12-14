@@ -18,5 +18,8 @@ final readonly class IncomeLine
         public ?int $vatRate = null,
         public int $discountCents = 0,
         public string $discountNote = '',
+        // Persona e attività della riga, se diverse da quelle dell'incasso (cassa per più persone, come il plugin).
+        public ?string $personId = null,
+        public ?string $activityId = null,
     ) {}
 }

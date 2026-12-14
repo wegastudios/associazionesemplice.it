@@ -14,7 +14,8 @@ use Illuminate\Database\Query\Builder;
 /**
  * Persona eliminata, dentro la stessa transazione dell'eliminazione: le richieste di iscrizione ai corsi ancora in attesa
  * (sue o fatte da lei per altri) si chiudono come rifiutate, senza email; chi pagava i mesi di un'altra persona non li paga
- * più (enrollments.paid_by torna vuoto e da lì paga la persona iscritta); le sue richieste di posto dal sito si cancellano.
+ * più (enrollments.paid_by torna vuoto e da lì paga la persona iscritta); le sue richieste di posto dal sito si cancellano;
+ * non fa più parte dello staff degli eventi.
  * Le richieste di iscrizione già decise restano come storico;
  * incassi e ricevute non cambiano.
  */
@@ -35,9 +36,11 @@ final readonly class ForgetDeletedPerson
 
         // Richieste di posto dal sito della persona: contengono i dati del modulo, si cancellano subito.
         $site = $this->connection()->table('app.public_requests')->where('person_id', $id)->delete();
+        // Staff degli eventi: chi è stato eliminato non gestisce più nulla dall'area soci.
+        $staff = $this->connection()->table('app.activity_staff')->where('person_id', $id)->delete();
 
-        if ($requests > 0 || $payer > 0 || $site > 0) {
-            $this->audit->record('person.course_links_closed', 'app.people', $id, ['requests' => $requests, 'payer' => $payer] + ($site > 0 ? ['site_requests' => $site] : []));
+        if ($requests > 0 || $payer > 0 || $site > 0 || $staff > 0) {
+            $this->audit->record('person.course_links_closed', 'app.people', $id, ['requests' => $requests, 'payer' => $payer] + ($site > 0 ? ['site_requests' => $site] : []) + ($staff > 0 ? ['event_staff' => $staff] : []));
         }
     }
 
