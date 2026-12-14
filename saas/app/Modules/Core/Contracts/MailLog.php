@@ -20,6 +20,7 @@ final class MailLog
     /** L'associazione del messaggio che sta partendo, quando il lavoro in coda non è dentro il suo contesto. */
     private static ?string $sendingFor = null;
 
+    /** @param  Closure(): void  $send */
     public static function sendingFor(?string $orgId, Closure $send): void
     {
         $before = self::$sendingFor;
