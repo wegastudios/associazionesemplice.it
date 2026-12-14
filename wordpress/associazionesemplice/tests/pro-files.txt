@@ -161,6 +161,8 @@ AttestatiMail.php
 Admin/AttestatiPage.php
 FiscalRules.php
 Admin/FiscalRulesPage.php
+SportWork.php
+Admin/SportWorkPage.php
 SportFlatRefunds.php
 Admin/SportFlatRefundsPage.php
 Transparency.php

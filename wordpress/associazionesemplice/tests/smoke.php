@@ -14880,6 +14880,7 @@ require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_lavoro_sportivo.php'; // lavoro sportivo: soglie, ritenuta, comunicazione, spento di partenza
 require __DIR__ . '/smoke_rimborsi_forfettari.php'; // rimborsi forfettari ai volontari sportivi: spento di partenza, totale del mese contro il tetto
 require __DIR__ . '/smoke_trasparenza.php'; // trasparenza dei contributi pubblici: spenta di partenza, soglia e scadenza dalle regole fiscali
 require __DIR__ . '/smoke_domande_ai.php'; // domande sui dati con l'AI: spente di partenza, solo catalogo all'AI, numeri del programma
