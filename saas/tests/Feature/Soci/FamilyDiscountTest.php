@@ -30,7 +30,7 @@ it('rifiuta un capofamiglia non valido, come il plugin', function (): void {
     $people = app(PeopleService::class);
     $anna = $people->create(['type' => 'ordinary', 'first_name' => 'Anna', 'last_name' => 'Bianchi']);
     $marco = $people->create(['type' => 'ordinary', 'first_name' => 'Marco', 'last_name' => 'Bianchi', 'family_head_id' => $anna->id]);
-    $guest = $people->create(['type' => 'guest', 'first_name' => 'Ugo', 'last_name' => 'Neri', 'host_person_id' => $anna->id]);
+    $guest = $people->create(['type' => 'guest', 'first_name' => 'Ugo', 'last_name' => 'Neri', 'phone' => '333 1234567', 'host_person_id' => $anna->id]);
 
     expect(fn () => $people->create(['type' => 'ordinary', 'first_name' => 'Sara', 'last_name' => 'Bianchi', 'family_head_id' => $marco->id]))
         ->toThrow(PeopleError::class)
@@ -43,7 +43,7 @@ it('rifiuta un capofamiglia non valido, come il plugin', function (): void {
 it('un ospite non ha nucleo familiare', function (): void {
     $people = app(PeopleService::class);
     $anna = $people->create(['type' => 'ordinary', 'first_name' => 'Anna', 'last_name' => 'Bianchi']);
-    $guest = $people->create(['type' => 'guest', 'first_name' => 'Ugo', 'last_name' => 'Neri', 'host_person_id' => $anna->id, 'family_head_id' => $anna->id]);
+    $guest = $people->create(['type' => 'guest', 'first_name' => 'Ugo', 'last_name' => 'Neri', 'phone' => '333 1234567', 'host_person_id' => $anna->id, 'family_head_id' => $anna->id]);
 
     expect($guest->refresh()->family_head_id)->toBeNull();
 });
