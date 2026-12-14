@@ -14864,6 +14864,7 @@ require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti sc
 require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_lavoro_sportivo.php'; // lavoro sportivo: soglie, ritenuta, comunicazione, spento di partenza
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR

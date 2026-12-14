@@ -55,7 +55,7 @@ final class ProBoot {
 		'resources'  => array( 'asem-resources', 'asem-resource', 'asem-res-report' ),
 		'credits'    => array( 'asem-credits' ),
 		'medical'      => array( 'asem-medical' ),
-		'affiliations' => array( 'asem-affiliations' ),
+		'affiliations' => array( 'asem-affiliations', 'asem-sport-work' ),
 		'budget'       => array( 'asem-budget' ),
 		'refunds'      => array( 'asem-refunds' ),
 		'assemblies'   => array( 'asem-assemblies' ),
@@ -92,7 +92,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '21';
+	const SCHEMA_VERSION = '22';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';
@@ -366,6 +366,7 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['sport_work_on'] = 0; // lavoro sportivo (SportWork): spento di partenza, da far controllare
 		return $d;
 	}
 
@@ -373,6 +374,7 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['sport_work_on'] = empty( $clean['sport_work_on'] ) ? 0 : 1;
 		return $clean;
 	}
 
