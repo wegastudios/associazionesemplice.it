@@ -192,7 +192,7 @@ final class SmsService
             throw new BroadcastError($error);
         }
         // Gli SMS costano a ogni messaggio: come per le email, un tetto al giorno e niente doppio invio (doppio clic, pagina ricaricata).
-        if (Broadcast::query()->where('channel', 'sms')->where('created_at', '>=', now()->subDay())->count() >= BroadcastService::MAX_PER_DAY) {
+        if (Broadcast::query()->where('channel', 'sms')->where('audience', '!=', ReminderSmsService::AUDIENCE)->where('created_at', '>=', now()->subDay())->count() >= BroadcastService::MAX_PER_DAY) {
             throw new BroadcastError('Sono già state inviate '.BroadcastService::MAX_PER_DAY.' comunicazioni SMS nelle ultime 24 ore: riprova più tardi.');
         }
         $ref = $ref !== '' ? $ref : null;

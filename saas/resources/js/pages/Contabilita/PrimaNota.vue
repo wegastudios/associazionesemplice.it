@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import CashChange from '../../components/CashChange.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
@@ -15,6 +16,8 @@ const props = defineProps({
     account: String,
     activity: String,
     category: { type: String, default: '' },
+    person: { type: String, default: '' },
+    personName: { type: String, default: '' },
     activities: Array,
     accounts: Array,
     categories: Array,
@@ -31,6 +34,16 @@ const props = defineProps({
 
 const today = new Date().toISOString().slice(0, 10);
 const openAccounts = computed(() => props.accounts.filter((a) => a.open));
+// Calcolo del resto: solo per un conto di cassa, sul totale da pagare (con l'IVA se i prezzi sono senza).
+const incomeCash = computed(() => props.accounts.find((a) => a.id === income.account_id)?.cash === true);
+const incomeTotal = computed(() => income.lines.reduce((sum, line) => {
+    const n = Number(String(line.amount ?? '').replace(/\./g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return sum;
+    const cents = Math.round(n * 100);
+    const r = Number(line.vat_rate);
+    const vat = props.fiscal?.hasVat && !props.fiscal.includesVat && Number.isFinite(r) && r > 0 && line.vat_rate !== '' ? Math.round(cents * r / 100) : 0;
+    return sum + cents + vat;
+}, 0));
 const incomeCategories = computed(() => props.categories.filter((c) => c.income && !c.adjustment));
 const expenseCategories = computed(() => props.categories.filter((c) => c.expense && !c.adjustment));
 
@@ -47,10 +60,10 @@ const showTools = ref(false);
 const detailId = ref(null);
 const detail = computed(() => props.rows.find((r) => r.id === detailId.value) ?? null);
 
-const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0));
+const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0) + (props.person ? 1 : 0));
 // I filtri chiedono al server solo i movimenti: conti, categorie, attività, saldi e impostazioni restano quelli della pagina.
-const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, ...changes }, {
-    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'rows', 'next', 'prev'],
+const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, persona: props.person, ...changes }, {
+    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'person', 'personName', 'rows', 'next', 'prev'],
 });
 const sendReceipt = (r) => router.post(`/gestionale/ricevute/${r.receipt_id}/invia`, {}, { preserveScroll: true });
 const setActivity = (r, id) => router.post(`/gestionale/prima-nota/${r.id}/attivita`, { activity_id: id || null }, { preserveScroll: true });
@@ -78,10 +91,12 @@ const income = useForm({
     person_id: '',
     document_ref: '',
     activity_id: '',
-    lines: [{ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate }],
+    lines: [{ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate, discount: '', discount_note: '' }],
 });
-const addLine = () => income.lines.push({ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate });
+const addLine = () => income.lines.push({ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate, discount: '', discount_note: '' });
 const removeLine = (i) => income.lines.splice(i, 1);
+// «Gratis» (come il plugin): tutto il prezzo diventa sconto e si incassa 0.
+const makeFree = (line) => { if (line.amount && line.amount !== '0') { line.discount = line.amount; } line.amount = '0'; };
 
 const expense = useForm({
     submission: newToken(),
@@ -143,6 +158,8 @@ const submitAttach = (id) => attach.post(`/gestionale/prima-nota/${id}/allegati`
 const removeAttachment = (a) => window.confirm(`Togliere «${a.name}» dall'elenco? Resta nel registro delle azioni.`)
     && router.post(`/gestionale/prima-nota/allegati/${a.id}/togli`, {}, { preserveScroll: true });
 
+const replaceReceipt = (r) => window.confirm("Emettere la ricevuta sostitutiva della " + r.receipt + " annullata?")
+    && router.post("/gestionale/ricevute/" + r.receipt_id + "/sostitutiva", {}, { preserveScroll: true, onSuccess: () => { detailId.value = null; } });
 const voidReason = ref('');
 const confirmVoid = ref(false);
 const submitVoid = (id) =>
@@ -253,6 +270,9 @@ const label = 'block space-y-1.5 text-sm';
                         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
                     <span class="caption">Su una voce d’entrata compaiono anche i suoi storni (restituzioni), con il segno meno.</span></label>
+                <p v-if="person" class="text-sm"><span class="font-semibold">Persona:</span> {{ personName }}
+                    <button type="button" class="ml-2 text-xs underline" @click="filter({ persona: '' })">togli</button>
+                    <span class="caption block">I movimenti a suo nome e quelli che ha pagato, anche per altri.</span></p>
                 <button type="button" class="btn btn-primary btn-block" @click="showFilters = false">Mostra i movimenti</button>
             </div>
         </Sheet>
@@ -276,7 +296,11 @@ const label = 'block space-y-1.5 text-sm';
                     <template v-if="detail.activity"><dt class="text-muted">Corso o evento</dt><dd class="font-semibold">{{ detail.activity }}</dd></template>
                     <template v-if="detail.voided"><dt class="text-muted">Motivo dell'annullamento</dt><dd class="font-semibold">{{ detail.void_reason }}</dd></template>
                 </dl>
-                <div v-if="detail.receipt && !detail.voided" class="mb-4 flex flex-wrap gap-2">
+                <div v-if="detail.receipt_replaceable" class="mb-4 space-y-2 rounded-xl border border-line p-3 text-sm">
+                    <p>La ricevuta {{ detail.receipt }} è annullata perché un'altra voce dello stesso incasso è stata annullata. Per le voci rimaste puoi emettere la ricevuta sostitutiva: numero nuovo, data di oggi, con il riferimento a quella annullata.</p>
+                    <button v-if="canEdit" type="button" class="btn btn-secondary" @click="replaceReceipt(detail)">Emetti la ricevuta sostitutiva</button>
+                </div>
+                <div v-if="detail.receipt && !detail.voided && !detail.receipt_voided" class="mb-4 flex flex-wrap gap-2">
                     <a :href="`/gestionale/ricevute/${detail.receipt_id}.pdf`" target="_blank" class="btn btn-secondary flex-1"><FileText class="size-5" aria-hidden="true" />Ricevuta {{ detail.receipt }}</a>
                     <button v-if="canEdit" type="button" class="btn btn-secondary flex-1" @click="sendReceipt(detail)">Invia per email</button>
                 </div>
@@ -339,11 +363,22 @@ const label = 'block space-y-1.5 text-sm';
                     <select v-if="fiscal?.hasVat" v-model="line.vat_rate" class="field" aria-label="Aliquota IVA"><option v-for="o in rateOptions" :key="o.value" :value="o.value">{{ o.label }}</option></select>
                     <p v-if="grossText(line.amount, line.vat_rate)" class="text-sm font-semibold">Totale con IVA: {{ grossText(line.amount, line.vat_rate) }}</p>
                     <input v-model="line.description" placeholder="Descrizione (facoltativa)" class="field" aria-label="Descrizione" />
+                    <details class="text-sm" :open="!!line.discount">
+                        <summary class="cursor-pointer font-semibold">Sconto (facoltativo)</summary>
+                        <p class="caption mt-1">L'importo sopra è quanto incassi. Lo sconto è quanto hai tolto dal prezzo: la voce conta come pagata per intero.</p>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            <input v-model="line.discount" inputmode="decimal" placeholder="Sconto, es. 10,00" class="field" aria-label="Sconto" />
+                            <input v-model="line.discount_note" maxlength="80" placeholder="Motivo (es. open day)" class="field" aria-label="Motivo dello sconto" />
+                        </div>
+                        <button type="button" class="btn btn-ghost btn-sm mt-2" @click="makeFree(line)">Gratis</button>
+                        <p v-if="income.errors['lines.' + i + '.discount']" class="text-sm font-semibold text-danger">{{ income.errors['lines.' + i + '.discount'] }}</p>
+                    </details>
                     <label :class="label"><span class="caption">Mese di competenza (facoltativo)</span><input v-model="line.competence_month" type="month" class="field" /></label>
                     <button v-if="income.lines.length > 1" type="button" class="text-sm font-semibold text-danger" @click="removeLine(i)">Togli questa riga</button>
                     <p v-if="income.errors[`lines.${i}.amount`]" class="text-sm font-semibold text-danger">{{ income.errors[`lines.${i}.amount`] }}</p>
                 </fieldset>
                 <button type="button" class="btn btn-ghost btn-sm" @click="addLine">Aggiungi un'altra riga</button>
+                <CashChange v-if="incomeCash" :total="incomeTotal" />
                 <details class="rounded-xl border border-line px-4 py-3 text-sm">
                     <summary class="cursor-pointer font-semibold">Altre opzioni</summary>
                     <div class="mt-3 space-y-4">

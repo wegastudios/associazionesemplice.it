@@ -23,7 +23,7 @@ beforeEach(function (): void {
 });
 
 it('di partenza è tutto spento e non chiama nessuno', function (): void {
-    config(['saas.communications.enabled' => false, 'saas.member_app.enabled' => false]);
+    config(['saas.communications.enabled' => false, 'saas.member_app.enabled' => false, 'saas.sumup.enabled' => false]);
     $this->artisan('saas:communications:status')
         ->expectsOutputToContain('App dei soci: SPENTA')
         ->expectsOutputToContain('SMS: SPENTA')
