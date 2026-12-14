@@ -157,6 +157,8 @@ final readonly class LedgerController
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.competence_month' => ['nullable', 'date_format:Y-m'],
             'lines.*.vat_rate' => ['nullable'],
+            'lines.*.discount' => ['nullable', 'string', 'max:20'],
+            'lines.*.discount_note' => ['nullable', 'string', 'max:80'],
             'submission' => ['nullable', 'uuid'],
         ]));
 
@@ -170,6 +172,8 @@ final readonly class LedgerController
                     Input::optionalString($line, 'description') ?? '',
                     Input::optionalString($line, 'competence_month'),
                     $rate,
+                    Input::optionalString($line, 'discount') === null ? 0 : self::cents(Input::raw($line, 'discount'), "lines.{$i}.discount"),
+                    Input::optionalString($line, 'discount_note') ?? '',
                 );
             }
             $method = Input::optionalString($data, 'method');
