@@ -59,11 +59,11 @@ const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories
                 <label for="cv-code" class="mb-1 block text-sm font-semibold">Codice sconto</label>
                 <input id="cv-code" v-model="form.code" class="field w-full" maxlength="60" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="cv-benefit" class="mb-1 block text-sm font-semibold">Vantaggio</label>
                 <input id="cv-benefit" v-model="form.benefit" class="field w-full" maxlength="500" placeholder="Per esempio: sconto del 10% sulla spesa" required />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="cv-terms" class="mb-1 block text-sm font-semibold">Condizioni</label>
                 <textarea id="cv-terms" v-model="form.terms" class="field w-full" rows="2" maxlength="3000"></textarea>
             </div>
@@ -99,9 +99,9 @@ const saveCats = () => router.post(`${base}/convenzioni/categorie`, { categories
                 <label for="cv-web" class="mb-1 block text-sm font-semibold">Sito</label>
                 <input id="cv-web" v-model="form.website" class="field w-full" maxlength="190" placeholder="https://" />
             </div>
-            <label class="inline-flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-4"><input v-model="form.is_public" type="checkbox" /> Visibile anche a chi non è socio (per il sito pubblico, quando sarà attivo)</label>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="flex gap-3 sm:col-span-2 lg:col-span-4">
+            <label class="inline-flex items-center gap-2 text-sm sm:col-span-2 xl:col-span-4"><input v-model="form.is_public" type="checkbox" /> Visibile anche a chi non è socio (per il sito pubblico, quando sarà attivo)</label>
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="flex gap-3 sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">{{ editing ? 'Salva' : 'Registra la convenzione' }}</button>
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>

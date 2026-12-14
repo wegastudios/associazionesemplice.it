@@ -75,11 +75,11 @@ const remove = () => {
                 <label for="a-q2" class="mb-1 block text-sm font-semibold">Quorum 2ª conv. (%)</label>
                 <input id="a-q2" v-model="form.quorum_second" type="number" min="0" max="100" class="field w-full" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="a-agenda" class="mb-1 block text-sm font-semibold">Ordine del giorno</label>
                 <textarea id="a-agenda" v-model="form.agenda" class="field w-full" rows="4" maxlength="5000"></textarea>
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">Salva</button>
             </div>
         </form>

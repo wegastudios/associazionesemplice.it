@@ -11,6 +11,7 @@ use App\Modules\Contabilita\Rules\L398Rules;
 use App\Modules\Contabilita\Rules\VatRules;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgFiscal;
 use App\Modules\Core\Contracts\OrgSettings;
@@ -30,11 +31,12 @@ use Illuminate\Database\DatabaseManager;
  * decadenza la valuta il commercialista.
  *
  * @phpstan-import-type Quarter from L398Rules
+ * @phpstan-import-type Limits from L398Rules
  *
  * @phpstan-type KindSums array{taxable: int, vat: int}
  * @phpstan-type Month array{month: string, label: string, in_regime: bool, kinds: array<string, KindSums>, taxable: int, vat: int, cumulative: int}
  * @phpstan-type QuarterRow array{quarter: int, from: string, to: string, due: string, in_regime: bool, paid_on: string|null, ended: bool}
- * @phpstan-type Year array{year: int, months: list<Month>, quarters: list<QuarterRow>, proceeds: int, counter: string, dismissed: bool, crossed: string|null, ends_from: string|null, previous: int, previous_counter: string}
+ * @phpstan-type Year array{year: int, months: list<Month>, quarters: list<QuarterRow>, proceeds: int, counter: string, dismissed: bool, crossed: string|null, ends_from: string|null, previous: int, previous_counter: string, limits: Limits, previous_limits: Limits}
  */
 final readonly class L398Service
 {
@@ -52,7 +54,21 @@ final readonly class L398Service
         private AddOns $features,
         private OrgFiscal $fiscal,
         private OrgSettings $settings,
+        private FiscalRules $rules,
     ) {}
+
+    /**
+     * Limite e soglie degli avvisi scelti dall'ente per l'anno solare (vale la scelta al 31 dicembre).
+     *
+     * @return Limits
+     */
+    public function limits(int $year): array
+    {
+        $day = $year.'-12-31';
+
+        return ['cap' => $this->rules->int(ContabilitaFiscalRules::L398_CAP, $day), 'warn' => $this->rules->int(ContabilitaFiscalRules::L398_WARN, $day),
+            'fixed' => $this->rules->int(ContabilitaFiscalRules::L398_FIXED, $day)];
+    }
 
     public function enabled(): bool
     {
@@ -151,6 +167,7 @@ final readonly class L398Service
         $today ??= $this->today();
         $since = $this->since();
         $startMonth = $since === null ? null : substr($since, 0, 7);
+        $limits = $this->limits($year);
         $byMonth = $this->proceeds($year.'-01-01', $year.'-12-31');
         $months = [];
         $cumulative = 0;
@@ -164,7 +181,7 @@ final readonly class L398Service
                 $row['vat'] += $sums['vat'];
             }
             $cumulative += $row['taxable'];
-            if ($crossed === null && $cumulative > L398Rules::CAP) {
+            if ($crossed === null && $cumulative > $limits['cap']) {
                 $crossed = $key;
             }
             $inRegime = $startMonth !== null && $key >= $startMonth;
@@ -185,9 +202,12 @@ final readonly class L398Service
             }
         }
 
-        return ['year' => $year, 'months' => $months, 'quarters' => $quarters, 'proceeds' => $cumulative, 'counter' => L398Rules::counter($cumulative),
+        $before = $this->limits($year - 1);
+
+        return ['year' => $year, 'months' => $months, 'quarters' => $quarters, 'proceeds' => $cumulative, 'counter' => L398Rules::counter($cumulative, $limits),
             'crossed' => $crossed, 'ends_from' => $crossed === null ? null : L398Rules::endsFrom($crossed),
-            'previous' => $previous, 'previous_counter' => L398Rules::counter($previous), 'dismissed' => $this->dismissed($year)];
+            'previous' => $previous, 'previous_counter' => L398Rules::counter($previous, $before), 'dismissed' => $this->dismissed($year),
+            'limits' => $limits, 'previous_limits' => $before];
     }
 
     /**
@@ -257,8 +277,9 @@ final readonly class L398Service
     /** Chiude l'avviso dei 300.000 € per l'anno: solo mentre i proventi sono tra 300.000 € e 380.000 €. @throws LedgerError */
     public function dismissWarning(int $year): void
     {
-        if (! L398Rules::dismissible($this->year($year)['counter'])) {
-            throw new LedgerError('Si chiude solo l\'avviso dai 300.000 €: dai 380.000 € l\'avviso resta.');
+        $y = $this->year($year);
+        if (! L398Rules::dismissible($y['counter'])) {
+            throw new LedgerError('Si chiude solo l\'avviso dai '.L398Rules::euro($y['limits']['warn']).': dai '.L398Rules::euro($y['limits']['fixed']).' l\'avviso resta.');
         }
         $years = array_unique([...$this->dismissedYears(), $year]);
         sort($years);
@@ -281,15 +302,16 @@ final readonly class L398Service
         $out = [];
         $year = (int) substr($today, 0, 4);
         $now = $this->year($year, $today);
+        $cap = L398Rules::euro($now['limits']['cap']);
         if ($now['previous_counter'] === L398Rules::OVER) {
-            $out[] = ['kind' => 'previous', 'danger' => true, 'text' => 'L. 398: nel '.($year - 1).' i proventi commerciali hanno superato i 400.000 €: chiedi al commercialista se il regime vale ancora.'];
+            $out[] = ['kind' => 'previous', 'danger' => true, 'text' => 'L. 398: nel '.($year - 1).' i proventi commerciali hanno superato i '.L398Rules::euro($now['previous_limits']['cap']).': chiedi al commercialista se il regime vale ancora.'];
         }
         if ($now['counter'] === L398Rules::OVER) {
-            $out[] = ['kind' => 'over', 'danger' => true, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno superato i 400.000 €. Il regime cessa dal mese dopo: parlane subito con il commercialista.'];
+            $out[] = ['kind' => 'over', 'danger' => true, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno superato i '.$cap.'. Il regime cessa dal mese dopo: parlane subito con il commercialista.'];
         } elseif ($now['counter'] === L398Rules::CLOSE) {
-            $out[] = ['kind' => 'close', 'danger' => true, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno passato i 380.000 €, il limite è 400.000 €: parlane con il commercialista.'];
+            $out[] = ['kind' => 'close', 'danger' => true, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno passato i '.L398Rules::euro($now['limits']['fixed']).', il limite è '.$cap.': parlane con il commercialista.'];
         } elseif ($now['counter'] === L398Rules::NEAR && ! $now['dismissed']) {
-            $out[] = ['kind' => 'near', 'danger' => false, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno passato i 300.000 €, il limite è 400.000 €. L\'avviso si può chiudere dalla pagina della L.398.'];
+            $out[] = ['kind' => 'near', 'danger' => false, 'text' => 'L. 398: i proventi commerciali del '.$year.' hanno passato i '.L398Rules::euro($now['limits']['warn']).', il limite è '.$cap.'. L\'avviso si può chiudere dalla pagina della L.398.'];
         }
         $warn = (new DateTimeImmutable($today))->modify('+'.VatRegisters::WARN_DAYS.' days')->format('Y-m-d');
         foreach ([$this->year($year - 1, $today), $now] as $y) {

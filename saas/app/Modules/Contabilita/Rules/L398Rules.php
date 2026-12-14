@@ -24,7 +24,11 @@ use DateTimeImmutable;
  *
  * Importi in centesimi.
  *
+ * Limite e soglie degli avvisi sono regole fiscali dell'ente (titolare 9/12/2026: «le leggi cambiano»): queste costanti
+ * sono i valori di partenza, vedi ContabilitaFiscalRules.
+ *
  * @phpstan-type Quarter array{quarter: int, from: string, to: string, due: string}
+ * @phpstan-type Limits array{cap: int, warn: int, fixed: int}
  */
 final class L398Rules
 {
@@ -89,14 +93,29 @@ final class L398Rules
      * I proventi (per cassa, al netto dell'IVA) rispetto al limite dei 400.000 €: sotto, vicini (dai 300.000 €, avviso
      * chiudibile), molto vicini (dai 380.000 €, avviso fisso) o oltre. Solo un avviso, mai un blocco.
      */
-    public static function counter(int $proceeds): string
+    /** @param  Limits|null  $limits  quelli scelti dall'ente; null = i valori di partenza */
+    public static function counter(int $proceeds, ?array $limits = null): string
     {
+        $limits ??= self::limits();
+
         return match (true) {
-            $proceeds > self::CAP => self::OVER,
-            $proceeds >= self::FIXED_FROM => self::CLOSE,
-            $proceeds >= self::WARN_FROM => self::NEAR,
+            $proceeds > $limits['cap'] => self::OVER,
+            $proceeds >= $limits['fixed'] => self::CLOSE,
+            $proceeds >= $limits['warn'] => self::NEAR,
             default => self::OK,
         };
+    }
+
+    /** @return Limits i valori di partenza */
+    public static function limits(): array
+    {
+        return ['cap' => self::CAP, 'warn' => self::WARN_FROM, 'fixed' => self::FIXED_FROM];
+    }
+
+    /** Un importo per gli avvisi: senza i centesimi quando sono zero («400.000 €»). */
+    public static function euro(int $cents): string
+    {
+        return $cents % 100 === 0 ? number_format(intdiv($cents, 100), 0, ',', '.').' €' : number_format($cents / 100, 2, ',', '.').' €';
     }
 
     /** L'avviso di questo livello si può chiudere per l'anno? Solo quello dai 300.000 € ai 380.000 €. */

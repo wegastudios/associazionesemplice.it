@@ -48,3 +48,15 @@ it('salva il fornitore, mostra le liste e sceglie quella giusta, senza mai riman
     $this->actingAs($this->anna)->post('/gestionale/comunicazioni/newsletter/collegamento')->assertSessionHas('status', 'Brevo: connessione riuscita.');
     $this->actingAs($this->anna)->withSession(['auth.password_confirmed_at' => time()])->post('/gestionale/comunicazioni/newsletter/impostazioni', ['provider' => 'boh'])->assertSessionHasErrors('newsletter');
 });
+
+it('link per aprire Brevo: quello normale di partenza, quello affiliato solo se impostato e in https', function (): void {
+    $page = fn () => $this->actingAs($this->anna)->get('/gestionale/comunicazioni/newsletter')->assertOk();
+
+    $page()->assertInertia(fn (Assert $p) => $p->where('brevo.url', 'https://www.brevo.com/')->where('brevo.affiliate', false));
+
+    config(['partner.brevo_url' => ' https://get.brevo.com/esempio ']);
+    $page()->assertInertia(fn (Assert $p) => $p->where('brevo.url', 'https://get.brevo.com/esempio')->where('brevo.affiliate', true));
+
+    config(['partner.brevo_url' => 'javascript:alert(1)']);
+    $page()->assertInertia(fn (Assert $p) => $p->where('brevo.url', 'https://www.brevo.com/')->where('brevo.affiliate', false));
+});

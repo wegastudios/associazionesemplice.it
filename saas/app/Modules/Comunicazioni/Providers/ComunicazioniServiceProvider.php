@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Comunicazioni\Providers;
 
+use App\Modules\Comunicazioni\Console\CommunicationsStatusCommand;
 use App\Modules\Comunicazioni\Console\PurgeBroadcastsCommand;
 use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
+use App\Modules\Comunicazioni\Demo\DemoBroadcasts;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
 use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
 use App\Modules\Comunicazioni\Services\ForgetDeletedSubscriber;
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\DemoSeeder;
 use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Soci\Contracts\PersonDeleted;
 use Illuminate\Console\Scheduling\Schedule;
@@ -27,6 +30,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     {
         $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
         $this->app->tag([ComunicazioniAddOnData::class], AddOnData::TAG);
+        $this->app->tag([DemoBroadcasts::class], DemoSeeder::TAG);
     }
 
     public function boot(): void
@@ -37,7 +41,7 @@ final class ComunicazioniServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [ForgetDeletedSubscriber::class, 'handle']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
+            $this->commands([CommunicationsStatusCommand::class, PurgeBroadcastsCommand::class, RevokeKeysCommand::class, SyncNewsletterCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Testo e destinatari: 12 mesi dalla chiusura dell'anno, o 24 dall'invio se non è chiuso (BroadcastService::expiry); ogni notte, fuori dall'azzeramento della demo (03:30-04:00).
                 $schedule->command('saas:broadcasts:purge')->dailyAt('04:47')->withoutOverlapping(60);

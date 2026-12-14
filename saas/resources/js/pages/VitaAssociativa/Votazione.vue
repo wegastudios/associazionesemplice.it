@@ -41,7 +41,7 @@ const remove = () => {
         </section>
 
         <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
-            <p v-if="locked" class="text-sm text-muted sm:col-span-2 lg:col-span-4">Ci sono già dei voti: risposte, tipo di scelta, segretezza e chi vota non si cambiano più.</p>
+            <p v-if="locked" class="text-sm text-muted sm:col-span-2 xl:col-span-4">Ci sono già dei voti: risposte, tipo di scelta, segretezza e chi vota non si cambiano più.</p>
             <div>
                 <label for="v-open" class="mb-1 block text-sm font-semibold">Si apre</label>
                 <input id="v-open" v-model="form.opens_at" type="datetime-local" class="field w-full" required />
@@ -62,14 +62,14 @@ const remove = () => {
                 <label for="v-opt" class="mb-1 block text-sm font-semibold">Risposte (una per riga)</label>
                 <textarea id="v-opt" v-model="form.options" class="field w-full" rows="4" :disabled="locked"></textarea>
             </div>
-            <div class="flex flex-wrap items-center gap-4 text-sm sm:col-span-2 lg:col-span-4">
+            <div class="flex flex-wrap items-center gap-4 text-sm sm:col-span-2 xl:col-span-4">
                 <label class="flex items-center gap-2"><input v-model="form.multiple" type="checkbox" :disabled="locked" /> Più risposte</label>
                 <label class="flex items-center gap-2"><input v-model="form.secret" type="checkbox" :disabled="locked" /> Voto segreto</label>
                 <label class="flex items-center gap-2"><input v-model="form.show_results" type="checkbox" /> Risultati ai soci a votazione chiusa</label>
                 <label class="flex items-center gap-2"><input v-model="form.notify" type="checkbox" /> Avvisa i soci</label>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="flex gap-3 sm:col-span-2 lg:col-span-4">
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="flex gap-3 sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">Salva</button>
                 <button type="button" class="btn btn-secondary" @click="remove">Togli dal registro</button>
             </div>

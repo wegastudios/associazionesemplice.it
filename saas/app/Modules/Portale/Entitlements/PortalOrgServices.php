@@ -10,6 +10,7 @@ use App\Modules\Piattaforma\Contracts\Catalog;
 use App\Modules\Piattaforma\Contracts\PlanLimits;
 use App\Modules\Piattaforma\Contracts\UnknownAddon;
 use App\Modules\Piattaforma\Contracts\UnknownPlan;
+use App\Modules\Portale\Console\VerifyDomainsCommand;
 use App\Modules\Portale\PortalConfig;
 use App\Modules\Soci\Contracts\Members;
 use Illuminate\Database\DatabaseManager;
@@ -104,7 +105,7 @@ final readonly class PortalOrgServices
     }
 
     /**
-     * @return array{ok: false, reason: string}|array{domain: string|null, state: string, dns: list<array{type: string, name: string, value: string}>, message: string}
+     * @return array{ok: false, reason: string}|array{domain: string|null, state: string, dns: list<array{type: string, name: string, value: string}>, message: string, registrars?: list<array{name: string, url: string, register_cents: int|null, renew_cents: int, checked_on: string}>}
      *
      * @throws UnknownOrg
      */
@@ -176,7 +177,7 @@ final readonly class PortalOrgServices
     /**
      * Stato e istruzioni DNS del dominio di un'associazione, o null se non ne ha.
      *
-     * @return array{domain: string, state: string, dns: list<array{type: string, name: string, value: string}>, message: string}|null
+     * @return array{domain: string, state: string, dns: list<array{type: string, name: string, value: string}>, message: string, registrars?: list<array{name: string, url: string, register_cents: int|null, renew_cents: int, checked_on: string}>}|null
      */
     public function domainState(string $orgId): ?array
     {
@@ -185,11 +186,21 @@ final readonly class PortalOrgServices
             return null;
         }
         $name = $row->domain;
+        $dns = array_map(static fn (string $ns): array => ['type' => 'NS', 'name' => $name, 'value' => $ns], $this->config->nameservers());
+        $target = $this->config->cnameTarget();
+        if ($target !== null && VerifyDomainsCommand::subdomain($name)) {
+            // In alternativa ai NS (basta uno dei due modi): compare solo con il collegamento con CNAME acceso.
+            $dns[] = ['type' => 'CNAME', 'name' => $name, 'value' => $target];
+        }
+
+        $registrars = $this->config->registrars();
 
         return [
             'domain' => $row->domain,
             'state' => $row->state,
-            'dns' => array_map(static fn (string $ns): array => ['type' => 'NS', 'name' => $name, 'value' => $ns], $this->config->nameservers()),
+            'dns' => $dns,
+            // Solo con la funzione accesa e con almeno un registrar completo (prezzo di rinnovo compreso).
+            ...($registrars !== [] ? ['registrars' => $registrars] : []),
             'message' => is_string($row->message) && $row->message !== '' ? $row->message : match ($row->state) {
                 'active' => 'L\'indirizzo personalizzato è attivo.',
                 'error' => 'I nameserver dell\'indirizzo personalizzato non sono ancora quelli indicati.',

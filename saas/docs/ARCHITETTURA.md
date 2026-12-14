@@ -71,7 +71,7 @@ saas/app/Modules/
   cPanel (alias) e riceve il certificato da AutoSSL (Let's Encrypt). Non c'è nessuna chiamata a UAPI né a un registrar.
   Ogni ora `saas:portal:verify-domains` controlla la delega e l'HTTPS: se tornano il dominio passa ad `active`, se dopo
   72 ore la delega non c'è passa a `error`.
-- Previsto (funzione spenta fino a un via scritto): accettare anche un **CNAME** per `www`, oltre alla delega.
+- **CNAME** per `www` in alternativa alla delega: nel codice dal 12/12/2026 (`SAAS_DOMAIN_CNAME`, `SAAS_DOMAIN_CNAME_TARGET`), spento fino a un via scritto.
   Per il dominio senza `www` basta un reindirizzamento verso `www`.
 - Con il dominio attivo, il sottodominio rimanda a quello (un solo indirizzo canonico, meglio per la SEO); l'area soci
   segue il dominio proprio.

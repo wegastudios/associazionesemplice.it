@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Generator;
 
+use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Contracts\PublicCourse;
 use App\Modules\Sito\Contracts\PublicEvent;
 use App\Modules\Sito\Contracts\SiteContent;
@@ -27,7 +28,7 @@ final class SiteGenerator
      * @param  string|null  $reportUrl  pagina pubblica di segnalazione: se c'è, il piè di pagina ha il link «Segnala questo sito»
      * @param  bool  $stats  statistiche anonime accese: la pagina privacy lo dice
      */
-    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false) {}
+    public function __construct(private readonly ?Closure $imageUrl = null, private readonly ?string $baseUrl = null, private readonly ?string $reportUrl = null, private readonly bool $stats = false, private readonly ConsentBundle $consent = new ConsentBundle) {}
 
     /**
      * @param  array<mixed>  $spec
@@ -55,10 +56,13 @@ final class SiteGenerator
             'assets/site.css' => SiteCss::base(),
             'assets/theme.css' => SiteCss::theme($palette, $font),
         ];
+        $mapSlug = self::contactSlug($pages);
         foreach ($pages as $page) {
             $slug = self::str($page, 'slug');
             $path = $slug === 'home' ? 'index.html' : $slug.'/index.html';
-            $files[$path] = $this->page($page, $site, $action, $nav, $identity, $content);
+            $media = ($slug === $mapSlug ? $this->consent->mediaHtml('map') : '').($slug === 'home' ? $this->consent->mediaHtml('video') : '');
+            $html = $this->page($page, $site, $action, $nav, $identity, $content);
+            $files[$path] = $media === '' ? $html : str_replace('</main>', $media.'</main>', $html);
         }
 
         foreach ($content->events as $event) {
@@ -70,11 +74,34 @@ final class SiteGenerator
 
         // Privacy e note legali: sempre presenti, compilate con i dati dell'ente (saas/docs/SITI.md §5).
         $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity);
+        if (! $this->consent->isEmpty()) {
+            $files += $this->consent->files();
+            $files['cookie/index.html'] = $this->shell('Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.', '../', 'cookie', $this->consent->cookiePageHtml(), $site, $action, $nav, $identity, $this->seo('/cookie', 'Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.'));
+        }
         if ($this->baseUrl !== null) {
             $files['sitemap.xml'] = $this->sitemap(array_keys($files));
         }
 
         return $files;
+    }
+
+    /**
+     * La pagina dove va la mappa: la prima con la sezione dei contatti, altrimenti la principale.
+     *
+     * @param  array<mixed>  $pages
+     */
+    private static function contactSlug(array $pages): string
+    {
+        foreach ($pages as $page) {
+            $sections = is_array($page) && is_array($page['sections'] ?? null) ? $page['sections'] : [];
+            foreach ($sections as $section) {
+                if (is_array($section) && ($section['type'] ?? null) === SectionType::Contact->value) {
+                    return self::str($page, 'slug');
+                }
+            }
+        }
+
+        return 'home';
     }
 
     /**
@@ -134,7 +161,7 @@ final class SiteGenerator
     private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i): string
     {
         $contact = array_values(array_filter([$i->email !== null && $i->email !== '' ? 'email '.$i->email : null, $i->phone !== null && $i->phone !== '' ? 'telefono '.$i->phone : null]));
-        $body = PrivacyText::body($i, $contact, $this->stats);
+        $body = PrivacyText::body($i, $contact, $this->stats, $this->consent);
 
         return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
@@ -232,6 +259,7 @@ final class SiteGenerator
             .'<title>'.self::e($fullTitle).'</title>'
             .'<meta name="description" content="'.self::e($description).'">'
             .'<link rel="stylesheet" href="'.$depth.'assets/theme.css"><link rel="stylesheet" href="'.$depth.'assets/site.css">'
+            .($this->consent->isEmpty() ? '' : '<link rel="stylesheet" href="'.$depth.'assets/consenso.css"><script src="'.$depth.'assets/consenso.js" defer></script>')
             .$head
             .'</head><body><a class="skip" href="#contenuto">Vai al contenuto</a>'
             .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
@@ -472,6 +500,9 @@ final class SiteGenerator
         }
 
         $rows[] = '<p><a href="/privacy">Privacy e note legali</a></p>';
+        if (! $this->consent->isEmpty()) {
+            $rows[] = '<p><a href="/cookie">Cookie e servizi</a>'.($this->consent->needsBanner() ? ' · <button type="button" class="cs-link" data-consent-open>Gestisci cookie</button>' : '').'</p>';
+        }
         if ($this->reportUrl !== null) {
             $rows[] = '<p><a href="'.self::e($this->reportUrl).'" rel="nofollow">Segnala questo sito</a></p>';
         }

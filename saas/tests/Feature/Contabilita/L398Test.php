@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Fiscal\L398AddOnData;
 use App\Modules\Contabilita\Fiscal\L398Service;
 use App\Modules\Contabilita\Models\Account;
@@ -15,6 +16,7 @@ use App\Modules\Contabilita\Models\Category;
 use App\Modules\Contabilita\Rules\L398Rules;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Org\OrgFiscalRules;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Regime della L. 398/1991 (add-on Fiscale). Dati inventati.
@@ -135,4 +137,30 @@ it('le pagine: spente 404; accese mostrano il prospetto, salvano e scaricano il 
 
     $csv = (string) $this->actingAs($op)->get('/gestionale/legge-398/2027/esporta')->assertOk()->getContent();
     expect($csv)->toContain('Mese;"Tipo di provento"')->toContain('2027-02;"Provento commerciale";1000,00;220,00;sì')->not->toContain('Detrazione');
+});
+
+it('limite e soglie degli avvisi sono regole fiscali dell\'ente, per anno solare', function (): void {
+    config(['saas.fiscal_rules.enabled' => true]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        $l398 = app(L398Service::class);
+        app(OrgSettings::class)->set('ente.vat', '12345678903');
+        l398Ledger();
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $donation = Category::query()->where('kind', CategoryKind::Donation)->sole()->id;
+        // 200.000 € netti nel 2027: sotto le soglie di partenza.
+        app(Ledger::class)->recordIncome(new Income('2027-05-02', $cash, [new IncomeLine($donation, 24_400_000, 'Evento', null, 22)], receipt: false));
+        expect($l398->year(2027)['counter'])->toBe(L398Rules::OK)->and($l398->limits(2027))->toBe(L398Rules::limits());
+
+        // Il commercialista abbassa le soglie dal 2027: valgono per il 2027, non per il 2026.
+        $rules = app(OrgFiscalRules::class);
+        $rules->set(ContabilitaFiscalRules::L398_WARN, 15_000_000, '2027-01-01');
+        $rules->set(ContabilitaFiscalRules::L398_FIXED, 18_000_000, '2027-01-01');
+        expect($l398->year(2027)['counter'])->toBe(L398Rules::CLOSE)
+            ->and($l398->limits(2026))->toBe(L398Rules::limits())
+            ->and(collect($l398->alerts('2027-05-20'))->firstWhere('kind', 'close')['text'] ?? '')->toContain('passato i 180.000 €, il limite è 400.000 €');
+
+        $rules->set(ContabilitaFiscalRules::L398_CAP, 19_000_000, '2027-06-01');
+        expect($l398->year(2027)['counter'])->toBe(L398Rules::OVER)->and($l398->year(2027)['crossed'])->toBe('2027-05')
+            ->and(fn () => $l398->dismissWarning(2027))->toThrow(LedgerError::class, 'dai 150.000 €');
+    });
 });
