@@ -274,6 +274,9 @@ it('con l\'interruttore spento SumUp non si offre e non si configura, ma un paga
         $fake = app(Entitlements::class);
         app()->forgetScopedInstances();
         app()->instance(Entitlements::class, $fake);
+        foreach (app('router')->getRoutes() as $route) {
+            $route->flushController(); // i controller già costruiti tengono le istanze di prima
+        }
     };
 
     // La parte del gestionale si controlla prima delle richieste del socio, che cambiano sottodominio.
