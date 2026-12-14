@@ -35,6 +35,15 @@ final class AccountingPage {
 			$fp  = FivePerMille::alerts();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-fivepm' ) ) . '"><strong>5 per mille</strong></a><br><span class="description">' . ( $fp ? esc_html( count( $fp ) . ( 1 === count( $fp ) ? ' contributo da rendicontare.' : ' contributi da rendicontare.' ) ) : 'Nessuna scadenza in vista.' ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\Regime398::enabled() ) {
+			$any = true;
+			$l3  = \AssociazioneSemplice\Regime398::alerts();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-l398' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Regime L. 398/1991' ) ) . '</strong></a>';
+			foreach ( $l3 as $l3a ) {
+				echo '<br><span class="' . ( $l3a['danger'] ? 'asem-neg' : 'asem-warn' ) . '">' . esc_html( $l3a['text'] ) . '</span>';
+			}
+			echo $l3 ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun avviso.' ) ) . '</span></p>';
+		}
 		if ( \AssociazioneSemplice\Transparency::enabled() ) {
 			$any = true;
 			$tp  = \AssociazioneSemplice\Transparency::alert();
