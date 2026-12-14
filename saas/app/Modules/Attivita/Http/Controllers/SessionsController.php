@@ -10,6 +10,7 @@ use App\Modules\Attivita\Rules\CalendarView;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\ActivityVat;
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\CalendarFeed;
 use App\Modules\Attivita\Services\CourseSlotService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\SessionService;
@@ -334,7 +335,18 @@ final readonly class SessionsController
             'previous' => $range['previous'],
             'next' => $range['next'],
             'days' => $days,
+            // Collegamento al calendario (Google, Apple, Outlook): lo vede e lo gestisce chi cura le impostazioni.
+            'feed' => ($request->user()?->can('org.settings') ?? false) ? self::feed(app(CalendarFeed::class)) : null,
         ]);
+    }
+
+    /** @return array{enabled: bool, url: string|null, webcal: string|null, google: string|null} */
+    private static function feed(CalendarFeed $feed): array
+    {
+        $url = $feed->enabled() ? $feed->url() : null;
+        $webcal = $url === null ? null : (string) preg_replace('#^https?://#i', 'webcal://', $url);
+
+        return ['enabled' => $feed->enabled(), 'url' => $url, 'webcal' => $webcal, 'google' => $webcal === null ? null : 'https://calendar.google.com/calendar/r?cid='.rawurlencode($webcal)];
     }
 
     public static function dayLabel(string $date): string

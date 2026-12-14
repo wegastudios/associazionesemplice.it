@@ -692,6 +692,24 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function personRows(string $personId, int $limit = 15): array
+    {
+        if (! Str::isUuid($personId)) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->connection()->table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->leftJoin('app.activities as a', 'a.id', '=', 't.activity_id')
+            ->where('t.person_id', $personId)->whereNull('t.voided_at')->orderByDesc('t.tx_date')->orderByDesc('t.id')->limit(max(1, min($limit, 100)))
+            ->get(['t.id', 't.tx_date', 't.type', 'c.name as category', 't.activity_id', 'a.name as activity', 't.amount_cents']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) ? $v[$k] : null;
+            $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'type' => (string) $s('type'), 'category' => (string) $s('category'),
+                'activity_id' => $s('activity_id'), 'activity' => $s('activity'), 'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0];
+        }
+
+        return $out;
+    }
+
     public function activityExpenses(string $activityId): array
     {
         $out = [];
