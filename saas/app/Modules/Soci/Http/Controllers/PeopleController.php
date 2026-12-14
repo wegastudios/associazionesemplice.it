@@ -382,6 +382,8 @@ final readonly class PeopleController
                 'receipts' => $request->user()?->can('accounting.view') === true ? array_slice($this->receipts->forPeople([$person->id]), 0, 30) : null,
                 // Attestazione annuale dei versamenti in PDF (dal plugin): gli anni con almeno un versamento.
                 'statement_years' => $request->user()?->can('accounting.view') === true ? $this->statements->years($person->id) : [],
+                // Ultimi movimenti a nome della persona (dal plugin, rows_of_person), con il collegamento alla prima nota filtrata.
+                'movements' => $request->user()?->can('accounting.view') === true ? $this->ledger->personRows($person->id, 15) : null,
             ],
             // Per una scheda nuova subito; per una esistente solo quando si preme «Primo libero» ({@see self::firstFreeCard()}).
             'firstFreeCard' => $person === null ? $this->people->firstFreeCard() : null,
