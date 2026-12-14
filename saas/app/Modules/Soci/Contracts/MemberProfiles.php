@@ -27,8 +27,18 @@ interface MemberProfiles
     /** @return MemberDetails|null */
     public function details(string $personId): ?array;
 
-    /** Il socio corregge telefono e indirizzo. Errori come PeopleError. */
-    public function updateContacts(string $personId, ?string $phone, ?string $address): void;
+    /** Il socio corregge telefono, indirizzo e (se lo passa) codice fiscale: vuoto lo toglie. Errori come PeopleError. */
+    public function updateContacts(string $personId, ?string $phone, ?string $address, ?string $taxCode = null): void;
+
+    /**
+     * I consensi che il socio può dare e revocare da sé (newsletter, SMS, immagini).
+     *
+     * @return list<array{channel: string, label: string, notice: string, granted: bool}>
+     */
+    public function consents(string $personId, string $association): array;
+
+    /** Dà o revoca uno di quei consensi; $givenBy è chi è entrato (il genitore, per un minore). */
+    public function setConsent(string $personId, string $channel, bool $granted, string $givenBy): void;
 
     /** Il socio rigenera il codice QR della tessera: quello vecchio smette di valere. Errori come PeopleError. */
     public function regenerateCardCode(string $personId): void;

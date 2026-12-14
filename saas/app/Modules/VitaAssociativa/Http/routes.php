@@ -15,11 +15,15 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_life'])->prefix('gestionale')->group(static function (): void {
     Route::middleware('can:people.view')->group(static function (): void {
         Route::get('/vita-associativa/verbali', [MinutesController::class, 'index'])->name('life.minutes');
+        Route::get('/vita-associativa/verbali/{minute}/stampa.pdf', [MinutesController::class, 'print'])->whereUuid('minute')->name('life.minutes.print');
+        Route::get('/vita-associativa/verbali/{minute}/firmato', [MinutesController::class, 'openSigned'])->whereUuid('minute')->name('life.minutes.signed');
         Route::get('/vita-associativa/assemblee', [AssembliesController::class, 'index'])->name('life.assemblies');
         Route::get('/vita-associativa/assemblee/{assembly}', [AssembliesController::class, 'show'])->whereUuid('assembly')->name('life.assemblies.show');
         Route::get('/vita-associativa/assemblee/{assembly}/foglio-presenze.csv', [AssembliesController::class, 'sheet'])->whereUuid('assembly')->name('life.assemblies.sheet');
         Route::get('/vita-associativa/votazioni', [PollsController::class, 'index'])->name('life.polls');
         Route::get('/vita-associativa/votazioni/{poll}', [PollsController::class, 'show'])->whereUuid('poll')->name('life.polls.show');
+        Route::get('/vita-associativa/votazioni/{poll}/risultati.pdf', [PollsController::class, 'pdf'])->whereUuid('poll')->name('life.polls.pdf');
+        Route::get('/vita-associativa/votazioni/{poll}/risultati.csv', [PollsController::class, 'csv'])->whereUuid('poll')->name('life.polls.csv');
         Route::get('/vita-associativa/inventario', [InventoryController::class, 'index'])->name('life.inventory');
         Route::get('/vita-associativa/inventario/beni.csv', [InventoryController::class, 'itemsCsv'])->name('life.inventory.items.csv');
         Route::get('/vita-associativa/inventario/prestiti.csv', [InventoryController::class, 'loansCsv'])->name('life.inventory.loans.csv');
@@ -36,6 +40,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::post('/vita-associativa/verbali', [MinutesController::class, 'store'])->name('life.minutes.store');
         Route::put('/vita-associativa/verbali/{minute}', [MinutesController::class, 'update'])->whereUuid('minute')->name('life.minutes.update');
         Route::post('/vita-associativa/verbali/{minute}/togli', [MinutesController::class, 'destroy'])->whereUuid('minute')->name('life.minutes.delete');
+        Route::post('/vita-associativa/verbali/{minute}/firmato', [MinutesController::class, 'upload'])->whereUuid('minute')->name('life.minutes.signed.upload');
+        Route::post('/vita-associativa/verbali/{minute}/firmato/togli', [MinutesController::class, 'removeSigned'])->whereUuid('minute')->name('life.minutes.signed.remove');
 
         Route::post('/vita-associativa/assemblee', [AssembliesController::class, 'store'])->name('life.assemblies.store');
         Route::put('/vita-associativa/assemblee/{assembly}', [AssembliesController::class, 'update'])->whereUuid('assembly')->name('life.assemblies.update');

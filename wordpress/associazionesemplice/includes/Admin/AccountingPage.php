@@ -44,6 +44,11 @@ final class AccountingPage {
 			}
 			echo $l3 ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun avviso.' ) ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\Transparency::enabled() ) {
+			$any = true;
+			$tp  = \AssociazioneSemplice\Transparency::alert();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-transparency' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Trasparenza dei contributi pubblici' ) ) . '</strong></a><br><span class="' . ( $tp && $tp['late'] ? 'asem-neg' : 'description' ) . '">' . esc_html( $tp ? $tp['text'] : \AssociazioneSemplice\Texts::t( 'Nessuna pubblicazione da fare ora.' ) ) . '</span></p>';
+		}
 		if ( Fiscal::vat_applies() ) {
 			$any = true;
 			echo '<p><strong>IVA</strong> — partita IVA ' . esc_html( (string) Settings::get( 'vat_number' ) ) . '<br><span class="description">La prima nota registra aliquota e IVA contenuta di ogni riga: <a href="' . esc_url( Ui::url( 'asem-exports', array( 'year' => $cur ) ) ) . '">esportala per il commercialista</a>, che completa i quadri.</span></p>';

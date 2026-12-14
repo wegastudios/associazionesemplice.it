@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Risorse\Http\Controllers\ReservationsController;
+use App\Modules\Risorse\Http\Controllers\ResourceReportController;
 use App\Modules\Risorse\Http\Controllers\ResourcesController;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:resources']
     Route::middleware('can:people.view')->group(function (): void {
         Route::get('/risorse', [ResourcesController::class, 'index'])->name('resources');
         Route::get('/risorse/calendario', [ReservationsController::class, 'calendar'])->name('resources.calendar');
+        Route::get('/risorse/occupazione', ResourceReportController::class)->name('resources.report');
         Route::get('/risorse/{resource}', [ResourcesController::class, 'show'])->whereUuid('resource')->name('resources.show');
     });
 
