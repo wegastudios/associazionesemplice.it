@@ -32,7 +32,8 @@ final readonly class MemberResourcesController
     public function index(Request $request): Response
     {
         $list = $this->resources->available();
-        if ($list === []) {
+        $seasonal = $this->resources->seasonal($this->current->active());
+        if ($list === [] && $seasonal === []) {
             abort(404);
         }
         $wanted = $request->string('risorsa')->toString();
@@ -42,7 +43,7 @@ final readonly class MemberResourcesController
                 $chosen = $r;
             }
         }
-        $chosen ??= $list[0];
+        $chosen ??= $list[0] ?? null;
         $today = now('Europe/Rome')->toDateString();
         $date = $request->string('giorno')->toString();
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 && strtotime($date) !== false && $date >= $today ? $date : $today;
@@ -50,12 +51,14 @@ final readonly class MemberResourcesController
         return Inertia::render('AreaSoci/Risorse', [
             'member' => $this->memberPage->props(),
             'resources' => array_map(static fn (array $r): array => $r + ['fee_label' => Money::format($r['fee'])], $list),
-            'chosen' => $chosen['id'],
+            'chosen' => $chosen['id'] ?? null,
             'date' => $date,
             'today' => $today,
             'online' => $this->payments->providers() !== [],
-            'slots' => array_map(static fn (array $s): array => $s + ['price_label' => Money::format($s['price'])], $this->resources->slots($chosen['id'], $date)),
-            'dayFree' => $chosen['typology'] === 'daily' ? $this->resources->dayFree($chosen['id'], $date) : null,
+            'slots' => $chosen === null ? [] : array_map(static fn (array $s): array => $s + ['price_label' => Money::format($s['price'])], $this->resources->slots($chosen['id'], $date)),
+            'dayFree' => $chosen !== null && $chosen['typology'] === 'daily' ? $this->resources->dayFree($chosen['id'], $date) : null,
+            // Risorse assegnate a stagione: il socio le chiede o entra in lista d'attesa (la segreteria assegna).
+            'seasonal' => array_map(static fn (array $s): array => $s + ['fee_label' => Money::format($s['fee'])], $seasonal),
             'mine' => array_map(fn (array $x): array => $x + [
                 'when' => $x['ends_at'] !== null && substr($x['starts_at'], 0, 10) === substr($x['ends_at'], 0, 10)
                     ? date('d/m/Y H:i', (int) strtotime($x['starts_at'])).'–'.date('H:i', (int) strtotime($x['ends_at']))
@@ -94,6 +97,49 @@ final readonly class MemberResourcesController
         }
 
         return back()->with('status', $this->payments->providers() === [] ? 'Prenotazione registrata: si paga in segreteria.' : 'Prenotazione registrata: si paga in segreteria o da «Quote».');
+    }
+
+    public function waitlistJoin(string $resource): RedirectResponse
+    {
+        try {
+            $message = $this->resources->waitlistJoin($resource, $this->current->active());
+        } catch (ResourceError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $message);
+    }
+
+    public function waitlistLeave(string $resource): RedirectResponse
+    {
+        try {
+            $this->resources->waitlistLeave($resource, $this->current->active());
+        } catch (ResourceError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Sei uscito dalla lista d\'attesa.');
+    }
+
+    /** Il QR d'ingresso di una prenotazione (risorse con l'ingresso con il QR), sulla stessa pagina del biglietto degli eventi. */
+    public function ticket(string $reservation): Response
+    {
+        try {
+            $t = $this->resources->ticket($reservation, $this->current->active());
+        } catch (ResourceError) {
+            abort(404);
+        }
+        $start = (int) strtotime($t['starts_at']);
+        $end = $t['ends_at'] === null ? null : (int) strtotime($t['ends_at']);
+
+        return Inertia::render('AreaSoci/Biglietto', [
+            'member' => $this->memberPage->props(),
+            'back' => ['href' => '/area/risorse', 'label' => 'Risorse'],
+            'ticket' => [
+                'activity' => $t['resource'], 'label' => date('d/m/Y', $start), 'start' => date('H:i', $start),
+                'end' => $end !== null && date('Y-m-d', $end) === date('Y-m-d', $start) ? date('H:i', $end) : null, 'location' => null, 'code' => $t['code'], 'svg' => $t['svg'],
+            ],
+        ]);
     }
 
     public function cancel(string $reservation): RedirectResponse

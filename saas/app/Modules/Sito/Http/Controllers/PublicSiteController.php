@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Sito\Http\Controllers;
 
+use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Consent\ConsentBundle;
 use App\Modules\Sito\Consent\ServiceCategory;
+use App\Modules\Sito\Contracts\SiteContent;
 use App\Modules\Sito\Contracts\SiteModeration;
 use App\Modules\Sito\Generator\SiteGenerator;
 use App\Modules\Sito\Models\Site;
@@ -18,9 +20,11 @@ use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
+use App\Modules\VitaAssociativa\Contracts\PublicLife;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * Serve il sito pubblicato sul sottodominio, senza sessione né cookie. L'associazione si riconosce dall'indice centrale
@@ -31,7 +35,7 @@ final readonly class PublicSiteController
 {
     public const CACHE_SECONDS = 120;
 
-    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'js' => 'text/javascript; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8'];
+    private const TYPES = ['html' => 'text/html; charset=UTF-8', 'css' => 'text/css; charset=UTF-8', 'js' => 'text/javascript; charset=UTF-8', 'txt' => 'text/plain; charset=UTF-8', 'xml' => 'application/xml; charset=UTF-8', 'ics' => 'text/calendar; charset=UTF-8'];
 
     /** Il sito vive accanto all'area soci: niente script, niente moduli, niente cornici, solo risorse sue. Gli script compaiono solo se l'ente ha collegato un servizio (ConsentBundle). */
     private const SECURITY = [
@@ -51,6 +55,7 @@ final readonly class PublicSiteController
         private SiteStats $stats,
         private SiteServices $services,
         private SiteModules $modules,
+        private PublicLife $publicLife,
     ) {}
 
     public function show(string $site, ?string $path = null): Response
@@ -93,6 +98,9 @@ final readonly class PublicSiteController
         if ($path !== null && preg_match('#^media/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$#', $path, $m) === 1) {
             return $this->media($siteId, $orgId, $m[1]);
         }
+        if ($path !== null && preg_match('#^documenti/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/file$#', $path, $m) === 1) {
+            return $this->document($siteId, $orgId, $m[1]);
+        }
         $consent = $this->context->run($orgId, fn (): ConsentBundle => $this->consent($siteId, $orgId));
         $files = $this->context->run($orgId, fn (): ?array => $this->files($siteId, $orgId, $orgName, $baseUrl, $site, $consent));
         $key = $this->key($path);
@@ -125,6 +133,20 @@ final readonly class PublicSiteController
         }
 
         return new Response($found['bytes'], 200, ['Content-Type' => $found['mime'], 'Cache-Control' => 'public, max-age=86400', ...self::SECURITY]);
+    }
+
+    /** Un documento pubblico: si controlla a ogni richiesta, così tolto dal pubblico non si scarica più. */
+    private function document(string $siteId, string $orgId, string $documentId): Response
+    {
+        $found = $this->context->run($orgId, fn (): ?array => Site::query()->find($siteId)?->status === 'published' ? $this->publicLife->documentFile($documentId) : null);
+        if ($found === null) {
+            abort(404);
+        }
+
+        return new Response($found['bytes'], 200, [
+            'Content-Type' => $found['mime'], 'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $found['name'], str_replace(['%', '/', '\\'], '-', (string) preg_replace('/[^\x20-\x7E]/', '-', $found['name']))),
+            'Cache-Control' => 'no-store', ...self::SECURITY,
+        ]);
     }
 
     /** @return array{bytes: string, mime: string}|null */
@@ -164,6 +186,24 @@ final readonly class PublicSiteController
         return $site === null ? new ConsentBundle : new ConsentBundle($this->services->active($site), $site->stats_enabled && $site->stats_consent, $this->modules->active($orgId, $siteId));
     }
 
+    /** I collegamenti al modulo per i non soci, solo per le attività che lo accettano (e solo se Attività lo offre). */
+    private function withBooking(SiteContent $content, string $sub): SiteContent
+    {
+        if (! app()->bound(PublicRequests::class)) {
+            return $content;
+        }
+        $requests = app(PublicRequests::class);
+        $appUrl = config('app.url');
+        $booking = [];
+        foreach ([...$content->events, ...$content->courses] as $activity) {
+            if ($requests->open($activity->id)['open']) {
+                $booking[$activity->id] = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/prenota/'.$sub.'/'.$activity->id;
+            }
+        }
+
+        return new SiteContent($content->events, $content->courses, $content->memberAreaUrl, $content->documents, $content->conventions, $booking);
+    }
+
     /** @return array<string, string>|null null se il sito non è in linea */
     private function files(string $siteId, string $orgId, string $orgName, string $baseUrl, string $sub, ConsentBundle $consent): ?array
     {
@@ -181,7 +221,7 @@ final readonly class PublicSiteController
             $appUrl = config('app.url');
             $report = rtrim(is_string($appUrl) ? $appUrl : '', '/').'/segnala/'.$sub;
 
-            return (new SiteGenerator(null, $baseUrl, $report, $stats, $consent))->generate($version->spec, $this->editor->identity($orgName), $this->editor->content($orgId));
+            return (new SiteGenerator(null, $baseUrl, $report, $stats, $consent))->generate($version->spec, $this->editor->identity($orgName), $this->withBooking($this->editor->content($orgId), $sub));
         });
     }
 }
