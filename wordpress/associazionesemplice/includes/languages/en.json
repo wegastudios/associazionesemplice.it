@@ -3412,6 +3412,18 @@
   "Quanto si conserva l'elenco dei destinatari" : "How long the list of recipients is kept",
   "mesi dopo la fine dell'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano." : "months after sending ends, the names, emails and numbers of those who received a message are deleted. The text and totals stay.",
   "Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi." : "If you reduce the months, the lists that are already older are also deleted the following night.",
-  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay."
+  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay.",
+  "Anno chiuso: la relazione si legge soltanto." : "Closed year: the report is read-only.",
+  "Da far controllare al commercialista: titoli e ordine dei punti seguono il Mod. C del D.M. 5/3/2020. La relazione serve agli enti del Terzo settore che redigono il bilancio per competenza (sopra la soglia di legge)." : "To be checked by the accountant: titles and order follow Form C of the Decree of 5/3/2020. The report is for Third Sector bodies that prepare accrual-based financial statements (above the legal threshold).",
+  "Il punto «{punto}» è troppo lungo." : "Section «{punto}» is too long.",
+  "L'anno fiscale {anno} è chiuso: la relazione di missione non si cambia." : "Fiscal year {anno} is closed: the mission report cannot be changed.",
+  "La relazione di missione è spenta" : "The mission report is off",
+  "Mod. C: un testo per ogni punto, per anno fiscale." : "Form C: one text per section, per fiscal year.",
+  "Non compilato." : "Not filled in.",
+  "Punti scritti: {n} di {tot}." : "Sections written: {n} of {tot}.",
+  "Relazione di missione" : "Mission report",
+  "Relazione di missione salvata." : "Mission report saved.",
+  "Spenta di partenza." : "Off by default.",
+  "Usa la relazione di missione" : "Use the mission report"
  }
 }

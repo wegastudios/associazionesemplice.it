@@ -63,6 +63,8 @@ final class ProActions {
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
 		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
 		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
+		'asem_mission_settings' => array( 'mission_settings', 'fiscal', true ),
+		'asem_mission_save' => array( 'mission_save', 'fiscal', false ),
 		'asem_save_broadcast_keep' => array( 'save_broadcast_keep', 'broadcasts', true ),
 		'asem_save_wallet_apple' => array( 'save_wallet_apple', 'wallet', true ),
 		'asem_save_wallet_google' => array( 'save_wallet_google', 'wallet', true ),
@@ -309,6 +311,18 @@ final class ProActions {
 			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
 		}
 		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
+	}
+
+	/** Relazione di missione: accensione (solo amministratori). */
+	public static function mission_settings( array $p ): array {
+		Settings::update( array( 'mission_report_on' => ! empty( $p['mission_report_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-mission' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function mission_save( array $p ): array {
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\MissionReport::save( $year, array_map( 'strval', (array) ( $p['texts'] ?? array() ) ) );
+		return array( Ui::url( 'asem-mission', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Relazione di missione salvata.' ) );
 	}
 
 	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
