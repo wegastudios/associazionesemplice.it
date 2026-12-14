@@ -316,21 +316,21 @@ final class ProActions {
 
 	/** Prospetto L. 398: accensione, data dell'opzione e tipo di provento delle voci (solo amministratori). */
 	public static function l398_settings( array $p ): array {
-		\AssociazioneSemplice\L398::save_categories( array_map( 'strval', (array) ( $p['kinds'] ?? array() ) ) );
+		\AssociazioneSemplice\Regime398::save_categories( array_map( 'strval', (array) ( $p['kinds'] ?? array() ) ) );
 		Settings::update( array( 'l398_on' => ! empty( $p['l398_on'] ) ? 1 : 0 ) );
-		\AssociazioneSemplice\L398::save_option( (string) ( $p['l398_since'] ?? '' ) );
+		\AssociazioneSemplice\Regime398::save_option( (string) ( $p['l398_since'] ?? '' ) );
 		return array( Ui::url( 'asem-l398' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
 	}
 
 	public static function l398_paid( array $p ): array {
 		$year = (int) ( $p['year'] ?? 0 );
-		\AssociazioneSemplice\L398::paid( $year, (int) ( $p['quarter'] ?? 0 ), (string) ( $p['paid_on'] ?? '' ) );
+		\AssociazioneSemplice\Regime398::paid( $year, (int) ( $p['quarter'] ?? 0 ), (string) ( $p['paid_on'] ?? '' ) );
 		return array( Ui::url( 'asem-l398', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Versamento salvato.' ) );
 	}
 
 	public static function l398_dismiss( array $p ): array {
 		$year = (int) ( $p['year'] ?? 0 );
-		\AssociazioneSemplice\L398::dismiss_warning( $year );
+		\AssociazioneSemplice\Regime398::dismiss_warning( $year );
 		return array( Ui::url( 'asem-l398', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Avviso chiuso per quest\'anno.' ) );
 	}
 

@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * ricorda le scadenze. Detrazione forfettaria, IVA dovuta, reddito e dichiarazione li calcola il commercialista: qui non si calcolano.
  * Limite e soglie degli avvisi sono regole fiscali dell'ente ({@see FiscalRules}). Solo avvisi, mai blocchi. Importi in centesimi.
  */
-final class L398 {
+final class Regime398 {
 
 	const GENERAL     = 'general';
 	const SPONSORSHIP = 'sponsorship';

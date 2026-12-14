@@ -367,7 +367,7 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
-		$d['l398_on']         = 0;       // prospetto L. 398 (L398): spento di partenza
+		$d['l398_on']         = 0;       // prospetto L. 398 (Regime398): spento di partenza
 		$d['l398_since']      = '';      // data dell'opzione per il regime; vuoto = non in 398
 		$d['l398_categories'] = array(); // voce d'entrata => tipo di provento
 		$d['l398_paid']       = array(); // anno => trimestre => giorno del versamento
@@ -383,7 +383,7 @@ final class ProBoot {
 		$clean['l398_since'] = LoanRules::is_date( (string) ( $clean['l398_since'] ?? '' ) ) ? (string) $clean['l398_since'] : '';
 		$l3_map              = array();
 		foreach ( (array) ( $clean['l398_categories'] ?? array() ) as $l3_id => $l3_k ) {
-			if ( (int) $l3_id > 0 && in_array( (string) $l3_k, array( L398::GENERAL, L398::SPONSORSHIP, L398::BROADCAST ), true ) ) {
+			if ( (int) $l3_id > 0 && in_array( (string) $l3_k, array( Regime398::GENERAL, Regime398::SPONSORSHIP, Regime398::BROADCAST ), true ) ) {
 				$l3_map[ (int) $l3_id ] = (string) $l3_k;
 			}
 		}
