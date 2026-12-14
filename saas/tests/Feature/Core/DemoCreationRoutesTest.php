@@ -23,6 +23,8 @@ function demoExemptions(): array
     $off = [
         // Scelta sui promemoria per SMS: un'impostazione, niente si accumula; nella demo non si manda nulla.
         'gestionale/comunicazioni/sms/promemoria',
+        // Raccolte di donazioni: al massimo 20 per associazione.
+        'gestionale/pagamenti-online/raccolte',
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',

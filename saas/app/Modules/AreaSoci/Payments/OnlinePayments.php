@@ -160,7 +160,7 @@ final readonly class OnlinePayments
      * @param  list<string>  $personIds  le schede che il socio può pagare (la sua e quelle dei figli)
      * @param  list<string>  $keys
      */
-    public function checkout(string $payerId, array $personIds, array $keys, string $provider, ?string $email, string $baseUrl, string $brand, int $donationCents = 0, ?string $publicSlug = null): string
+    public function checkout(string $payerId, array $personIds, array $keys, string $provider, ?string $email, string $baseUrl, string $brand, int $donationCents = 0, ?string $publicSlug = null, string $donationFor = ''): string
     {
         $settings = $this->settings();
         if ($settings === null || ! in_array($provider, $this->offered($settings), true)) {
@@ -196,7 +196,7 @@ final readonly class OnlinePayments
             if ($donationCents < OrgDonations::MIN_CENTS || $donationCents > OrgDonations::MAX_CENTS) {
                 throw new MemberAccessError('La donazione può andare da 1 € a 1.000 €.');
             }
-            $items[] = ['key' => 'd:'.$payerId, 'person_id' => $payerId, 'group' => 'Donazione', 'label' => 'Donazione a '.$brand, 'amount_cents' => $donationCents, 'donation' => true, 'public' => $publicSlug !== null];
+            $items[] = ['key' => 'd:'.$payerId, 'person_id' => $payerId, 'group' => 'Donazione', 'label' => 'Donazione a '.$brand.($donationFor === '' ? '' : ' · '.$donationFor), 'amount_cents' => $donationCents, 'donation' => true, 'public' => $publicSlug !== null];
         }
         if ($items === []) {
             throw new MemberAccessError('Scegli almeno una voce da pagare.');
