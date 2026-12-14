@@ -62,6 +62,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'showBooking'])->whereUuid('booking')->name('bookings.cancel-full');
         Route::post('/attivita/prenotazioni/{booking}/cancella', [CancellationsController::class, 'cancelBooking'])->whereUuid('booking');
         Route::post('/attivita/{activity}/iscrizioni/{person}/chiudi', [ActivitiesController::class, 'unenroll'])->whereUuid(['activity', 'person'])->name('activities.unenroll');
+        Route::post('/attivita/{activity}/iscrizioni/{person}/contributo', [ActivitiesController::class, 'enrollmentPrice'])->whereUuid(['activity', 'person'])->name('activities.enrollment.price');
         Route::post('/attivita/{activity}/iscrizioni/{person}/turno', [ActivitiesController::class, 'assignSlot'])->whereUuid(['activity', 'person'])->name('activities.slot.assign');
         Route::post('/attivita/{activity}/iscrizioni/{person}/turno/lezione', [ActivitiesController::class, 'bookSlot'])->whereUuid(['activity', 'person'])->name('activities.slot.book');
         Route::post('/attivita/{activity}/prove', [ActivitiesController::class, 'addTrial'])->whereUuid('activity')->name('activities.trials.add');
