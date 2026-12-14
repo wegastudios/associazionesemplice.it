@@ -51,7 +51,7 @@ final class AddOnDataNotice extends Notification
                 ->line('Le fatture emesse e ricevute, le ricevute dello SDI e le bozze sono state conservate per 12 mesi.')
                 ->line("Il {$this->purgeOn} si cancellano per sempre.")
                 ->line('La conservazione delle fatture per i termini di legge è a carico dell\'associazione.')
-                ->line('Scarica adesso l\'esportazione completa (file XML delle fatture emesse e ricevute, elenchi, ricevute dello SDI e indice con le impronte) da Gestionale → Esportazione completa. Resta disponibile fino a quel giorno.')
+                ->line('Scarica adesso una copia di sicurezza completa (file XML delle fatture emesse e ricevute, elenchi, ricevute dello SDI e indice con le impronte) da Gestionale → Copie di sicurezza. Resta disponibile fino a quel giorno.')
                 ->line('Se vuoi tenerle, riattiva l\'add-on o attiva l\'Archivio documenti prima di quella data.')
                 ->line('Se non ti servono, non devi fare niente.');
         }
