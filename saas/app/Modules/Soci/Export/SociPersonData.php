@@ -38,7 +38,7 @@ final readonly class SociPersonData implements PersonDataExport
             $memberships[] = ['anno' => $s($m->social_year ?? null), 'dal' => $s($m->valid_from ?? null), 'al' => $s($m->valid_to ?? null), 'origine' => ($m->source ?? '') === 'payment' ? 'con incasso' : 'senza incasso'];
         }
         $guests = [];
-        foreach (Person::query()->where('host_person_id', $personId)->orderBy('last_name')->get(['first_name', 'last_name', 'phone']) as $g) {
+        foreach (Person::query()->where('host_person_id', $personId)->orderBy('last_name')->get() as $g) {
             $guests[] = ['nome' => $g->fullName(), 'cellulare' => $g->phone];
         }
         $consents = [];
