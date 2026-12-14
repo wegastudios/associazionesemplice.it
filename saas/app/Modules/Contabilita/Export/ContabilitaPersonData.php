@@ -51,7 +51,9 @@ final readonly class ContabilitaPersonData implements PersonDataExport
             ->get(['number', 'kind', 'expense_date', 'description', 'km', 'amount_cents', 'status', 'decided_on', 'reject_reason', 'paid_on', 'file_path']) as $r) {
             $refunds[] = [
                 'numero' => $i($r->number ?? null),
-                'tipo' => match ($r->kind ?? null) { 'km' => 'chilometri', 'selfcert' => 'autocertificazione', default => 'spesa documentata' },
+                'tipo' => match ($r->kind ?? null) {
+                    'km' => 'chilometri', 'selfcert' => 'autocertificazione', default => 'spesa documentata'
+                },
                 'data_spesa' => $s($r->expense_date ?? null),
                 'descrizione' => $s($r->description ?? null),
                 'km' => is_numeric($r->km ?? null) ? (int) $r->km : null,
