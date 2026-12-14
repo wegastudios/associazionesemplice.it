@@ -35,6 +35,10 @@ final class AccountingPage {
 			$fp  = FivePerMille::alerts();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-fivepm' ) ) . '"><strong>5 per mille</strong></a><br><span class="description">' . ( $fp ? esc_html( count( $fp ) . ( 1 === count( $fp ) ? ' contributo da rendicontare.' : ' contributi da rendicontare.' ) ) : 'Nessuna scadenza in vista.' ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\MissionReport::enabled() ) {
+			$any = true;
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-mission' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Relazione di missione' ) ) . '</strong></a><br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Mod. C: un testo per ogni punto, per anno fiscale.' ) ) . '</span></p>';
+		}
 		if ( \AssociazioneSemplice\Regime398::enabled() ) {
 			$any = true;
 			$l3  = \AssociazioneSemplice\Regime398::alerts();

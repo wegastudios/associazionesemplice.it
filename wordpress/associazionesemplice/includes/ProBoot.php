@@ -45,7 +45,7 @@ final class ProBoot {
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
 		'reports'    => array( 'asem-reports' ),
-		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
+		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency', 'asem-mission' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
 		'vat'        => array( 'asem-l398' ),
@@ -368,6 +368,7 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['mission_report_on'] = 0; // relazione di missione (MissionReport): spenta di partenza
 		$d['l398_on']         = 0;       // prospetto L. 398 (Regime398): spento di partenza
 		$d['l398_since']      = '';      // data dell'opzione per il regime; vuoto = non in 398
 		$d['l398_categories'] = array(); // voce d'entrata => tipo di provento
@@ -389,6 +390,7 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['mission_report_on'] = empty( $clean['mission_report_on'] ) ? 0 : 1;
 		$clean['l398_on']    = empty( $clean['l398_on'] ) ? 0 : 1;
 		$clean['l398_since'] = LoanRules::is_date( (string) ( $clean['l398_since'] ?? '' ) ) ? (string) $clean['l398_since'] : '';
 		$l3_map              = array();
