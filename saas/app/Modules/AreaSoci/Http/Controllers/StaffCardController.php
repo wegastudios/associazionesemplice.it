@@ -70,8 +70,10 @@ final readonly class StaffCardController
     /** @return array{slug: string, name: string} */
     private function org(): array
     {
-        $row = $this->db->connection('pgsql')->table('core.orgs')->where('id', $this->context->require()->id)->first(['slug', 'name']);
+        $org = $this->db->connection('pgsql')->table('core.orgs')->where('id', $this->context->require()->id);
+        $slug = (clone $org)->value('slug');
+        $name = $org->value('name');
 
-        return ['slug' => is_string($row->slug ?? null) ? $row->slug : '', 'name' => is_string($row->name ?? null) ? $row->name : ''];
+        return ['slug' => is_string($slug) ? $slug : '', 'name' => is_string($name) ? $name : ''];
     }
 }
