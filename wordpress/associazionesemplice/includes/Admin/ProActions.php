@@ -321,48 +321,48 @@ final class ProActions {
 	/** Lavoro sportivo: accensione (solo amministratori). */
 	public static function sport_work_on( array $p ): array {
 		Settings::update( array( 'sport_work_on' => ! empty( $p['sport_work_on'] ) ? 1 : 0 ) );
-		return array( Ui::url( 'asem-sport-work' ), ( 'Impostazioni salvate.' ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
 	}
 
 	private static function sport_work_ready(): void {
-		if ( ! () ) {
-			throw new \InvalidArgumentException( ( 'Il lavoro sportivo è spento' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		if ( ! \AssociazioneSemplice\SportWork::enabled() ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Il lavoro sportivo è spento' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
 		}
 	}
 
 	public static function sport_work_contract( array $p ): array {
 		self::sport_work_ready();
-		( (int) ( $p['person_id'] ?? 0 ), $p );
-		return array( Ui::url( 'asem-sport-work' ), ( 'Rapporto registrato. Ricorda la comunicazione entro la scadenza.' ) );
+		\AssociazioneSemplice\SportWork::add_contract( (int) ( $p['person_id'] ?? 0 ), $p );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Rapporto registrato. Ricorda la comunicazione entro la scadenza.' ) );
 	}
 
 	public static function sport_work_contract_delete( array $p ): array {
-		( (int) ( $p['id'] ?? 0 ) );
-		return array( Ui::url( 'asem-sport-work' ), ( 'Rapporto eliminato.' ) );
+		\AssociazioneSemplice\SportWork::delete_contract( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Rapporto eliminato.' ) );
 	}
 
 	public static function sport_work_communicated( array $p ): array {
-		( (int) ( $p['id'] ?? 0 ), (string) ( $p['on'] ?? '' ) );
-		return array( Ui::url( 'asem-sport-work' ), ( 'Comunicazione segnata.' ) );
+		\AssociazioneSemplice\SportWork::mark_communicated( (int) ( $p['id'] ?? 0 ), (string) ( $p['on'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Comunicazione segnata.' ) );
 	}
 
 	public static function sport_work_payment( array $p ): array {
 		self::sport_work_ready();
 		$date = (string) ( $p['paid_on'] ?? '' );
-		( (int) ( $p['contract_id'] ?? 0 ), $date, (int) ( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['notes'] ?? '' ) );
-		return array( Ui::url( 'asem-sport-work', array( 'year' => (int) substr( $date, 0, 4 ) ) ), ( 'Compenso registrato.' ) );
+		\AssociazioneSemplice\SportWork::add_payment( (int) ( $p['contract_id'] ?? 0 ), $date, (int) \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['notes'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work', array( 'year' => (int) substr( $date, 0, 4 ) ) ), \AssociazioneSemplice\Texts::t( 'Compenso registrato.' ) );
 	}
 
 	public static function sport_work_payment_delete( array $p ): array {
-		( (int) ( $p['id'] ?? 0 ) );
-		return array( Ui::url( 'asem-sport-work' ), ( 'Compenso eliminato.' ) );
+		\AssociazioneSemplice\SportWork::delete_payment( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Compenso eliminato.' ) );
 	}
 
 	public static function sport_work_other( array $p ): array {
 		self::sport_work_ready();
 		$year = (int) ( $p['year'] ?? 0 );
-		( (int) ( $p['person_id'] ?? 0 ), $year, (int) ( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['signed_on'] ?? '' ) );
-		return array( Ui::url( 'asem-sport-work', array( 'year' => $year ) ), ( 'Autodichiarazione salvata.' ) );
+		\AssociazioneSemplice\SportWork::declare_other( (int) ( $p['person_id'] ?? 0 ), $year, (int) \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['signed_on'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Autodichiarazione salvata.' ) );
 	}
 
 	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
