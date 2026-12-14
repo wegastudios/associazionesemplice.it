@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\Operator;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\ApplicationService;
 use App\Modules\Soci\Services\CertificateService;
+use App\Modules\Soci\Services\IncompleteCards;
 use App\Modules\Soci\Services\MembershipService;
 
 /** Home: domande di adesione da esaminare, certificati medici e tessere da rinnovare. */
@@ -20,6 +21,7 @@ final readonly class SociHome implements HomeWidget
         private ApplicationService $applications,
         private CertificateService $certificates,
         private MembershipService $memberships,
+        private IncompleteCards $incomplete,
     ) {}
 
     public function items(Operator $operator): array
@@ -47,6 +49,12 @@ final readonly class SociHome implements HomeWidget
             ->whereNotIn('id', $this->memberships->activeSubquery())->count();
         if ($withoutCard > 0) {
             $out[] = HomeItem::todo($withoutCard === 1 ? '1 socio senza tessera valida' : $withoutCard.' soci senza tessera valida', '/gestionale/soci', 'info', 'Anno fiscale '.$this->memberships->membershipYearLabel(), 40);
+        }
+
+        // Schede incomplete (come il plugin): codice fiscale, nascita, residenza, recapiti, tutore dei minori.
+        $incomplete = $this->incomplete->scan(0)['count'];
+        if ($incomplete > 0) {
+            $out[] = HomeItem::todo($incomplete === 1 ? '1 scheda di socio da completare' : $incomplete.' schede di soci da completare', '/gestionale/soci/da-completare', 'info', 'Dati mancanti', 45);
         }
 
         return $out;

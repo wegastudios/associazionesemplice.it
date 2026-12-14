@@ -39,6 +39,18 @@ final readonly class ActivityParticipantsService implements ActivityParticipants
         return $this->ids($query->distinct()->pluck('b.person_id')->all());
     }
 
+    public function ledBy(string $personId): array
+    {
+        $out = [];
+        foreach ($this->connection()->table('app.activities')->where('instructor_person_id', $personId)->whereNull('archived_at')->orderBy('name')->get(['id', 'name', 'kind']) as $a) {
+            if (is_string($a->id ?? null) && is_string($a->name ?? null) && is_string($a->kind ?? null)) {
+                $out[] = ['id' => $a->id, 'name' => $a->name, 'kind' => $a->kind];
+            }
+        }
+
+        return $out;
+    }
+
     public function sportsByPerson(array $personIds): array
     {
         if ($personIds === []) {

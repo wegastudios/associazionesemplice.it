@@ -3422,6 +3422,11 @@
   "L'attività è archiviata: per iscrivere o prenotare riportala attiva dalla sua scheda." : "The activity is archived: to enrol or book, make it active again from its page.",
   "Riporta attiva" : "Make active again",
   "Un'attività finita si archivia: resta consultabile con iscritti, prenotazioni e incassi, ma non accetta più iscrizioni né prenotazioni." : "A finished activity can be archived: it stays viewable with enrolments, bookings and payments, but no longer accepts enrolments or bookings.",
-  "archiviata" : "archived"
+  "archiviata" : "archived",
+  "Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano, senza incasso: il motivo è obbligatorio e va nel registro delle azioni." : "Collecting the membership fee activates the card automatically. Here you activate it by hand, without a payment: the reason is required and goes into the action log.",
+  "Indica perché la tessera non passa da un incasso." : "Say why the membership card does not come from a payment.",
+  "Motivo (per attivarla senza incasso)" : "Reason (to activate it without a payment)",
+  "Passaggio da ospite a socio" : "From guest to member",
+  "per esempio: quota pagata in contanti l'anno scorso, socio onorario" : "for example: fee paid in cash last year, honorary member"
  }
 }

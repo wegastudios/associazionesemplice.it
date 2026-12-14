@@ -89,6 +89,8 @@ it('ritirato o sospeso non si vede più; la sospensione si toglie e torna', func
 
 it('senza il pacchetto del sito non risponde', function (): void {
     app(PublishService::class)->publish($this->site, 'Circolo Alfa');
+    // Nel test i servizi «per richiesta» restano risolti: senza questo il cambio di piano non si vedrebbe.
+    app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class implements Entitlements
     {
         public function for(string $orgId): OrgEntitlements

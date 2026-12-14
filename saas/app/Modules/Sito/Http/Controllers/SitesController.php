@@ -10,6 +10,7 @@ use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Sito\Generator\WhatsappNumber;
 use App\Modules\Sito\Jobs\RegenerateSite;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteAsset;
@@ -106,6 +107,7 @@ final readonly class SitesController
             'services' => $this->services->panel($model),
             'modules' => $this->modules->panel($model->org_id, $model->id),
             'transparency' => $this->transparency->panel(),
+            'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
     }
 
@@ -312,6 +314,14 @@ final readonly class SitesController
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['domain' => $e->getMessage()]);
         }
+
+        return back();
+    }
+
+    public function setWhatsapp(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['on' => ['required', 'boolean']]);
+        $this->editor->setWhatsapp(Site::query()->findOrFail($site), $this->orgName(), $request->boolean('on'));
 
         return back();
     }
