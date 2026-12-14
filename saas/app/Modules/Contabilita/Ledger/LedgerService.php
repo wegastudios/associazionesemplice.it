@@ -895,6 +895,20 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function cashAccounts(): array
+    {
+        $out = [];
+        $rows = $this->connection()->table('app.accounts')->whereNull('closed_at')->whereIn('type', [AccountType::Cash->value, AccountType::Pos->value])
+            ->orderByRaw('CASE WHEN type = ? THEN 0 ELSE 1 END', [AccountType::Cash->value])->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'type']);
+        foreach ($rows as $row) {
+            if (is_string($row->id ?? null) && is_string($row->name ?? null)) {
+                $out[] = ['id' => $row->id, 'name' => $row->name, 'kind' => ($row->type ?? null) === AccountType::Cash->value ? 'cash' : 'pos'];
+            }
+        }
+
+        return $out;
+    }
+
     public function balances(): array
     {
         $out = [];
