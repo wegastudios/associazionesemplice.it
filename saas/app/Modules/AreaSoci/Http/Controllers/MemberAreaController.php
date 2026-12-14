@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\AreaSoci\Http\Controllers;
 
 use App\Modules\AreaSoci\Payments\OnlinePayments;
+use App\Modules\AreaSoci\Services\CardDesign;
 use App\Modules\AreaSoci\Services\CardPdf;
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberCardLink;
@@ -41,6 +42,7 @@ final readonly class MemberAreaController
 
     public function __construct(
         private CardPdf $cardPdf,
+        private CardDesign $cardDesign,
         private CurrentMember $current,
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
@@ -77,7 +79,11 @@ final readonly class MemberAreaController
         abort_unless($card['member'], 404);
         $verify = $this->verifyUrl($request, $card['id'], $card['qr_version']);
 
-        return response($this->cardPdf->render($this->current->require()['org_name'], $card, $verify), 200, [
+        $color = $this->cardDesign->color();
+        $pdf = $this->cardPdf->render($this->current->require()['org_name'], $card, $verify, $color,
+            $this->cardDesign->jpeg('logo', $color), $this->cardDesign->jpeg('background', '#ffffff', CardPdf::BACKGROUND_RATIO));
+
+        return response($pdf, 200, [
             'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="tessera.pdf"', 'Cache-Control' => 'private, no-store',
         ]);
     }

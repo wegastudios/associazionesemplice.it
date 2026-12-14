@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Http\Controllers;
 
+use App\Modules\AreaSoci\Services\CardDesign;
 use App\Modules\AreaSoci\Services\CardPdf;
 use App\Modules\AreaSoci\Services\MemberCardLink;
 use App\Modules\Audit\Contracts\AuditLog;
@@ -22,6 +23,7 @@ final readonly class StaffCardController
         private OrgContext $context,
         private DatabaseManager $db,
         private CardPdf $pdf,
+        private CardDesign $design,
         private AuditLog $audit,
     ) {}
 
@@ -41,7 +43,10 @@ final readonly class StaffCardController
         $card = $this->card($person);
         $org = $this->org();
 
-        return response($this->pdf->render($org['name'], $card, MemberCardLink::verify($org['slug'], $card['id'], $card['qr_version'])), 200, [
+        $color = $this->design->color();
+
+        return response($this->pdf->render($org['name'], $card, MemberCardLink::verify($org['slug'], $card['id'], $card['qr_version']), $color,
+            $this->design->jpeg('logo', $color), $this->design->jpeg('background', '#ffffff', CardPdf::BACKGROUND_RATIO)), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="tessera.pdf"',
             'Cache-Control' => 'private, no-store',

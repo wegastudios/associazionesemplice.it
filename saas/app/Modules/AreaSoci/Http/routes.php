@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
@@ -174,4 +175,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::put('/area-soci/wallet', [WalletController::class, 'update'])->middleware('can:org.settings')->name('member.staff.wallet');
     Route::post('/area-soci/wallet/google', [WalletController::class, 'saveGoogle'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.google');
     Route::delete('/area-soci/wallet', [WalletController::class, 'clear'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.wallet.clear');
+});
+
+// Aspetto della tessera: colore, logo e sfondo scelti dall'associazione.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:org.settings'])->prefix('gestionale/area-soci/tessera')->group(function (): void {
+    Route::get('/', [CardDesignController::class, 'edit'])->name('member.card-design');
+    Route::post('/', [CardDesignController::class, 'update'])->middleware('throttle:20,1')->name('member.card-design.save');
+    Route::get('/anteprima', [CardDesignController::class, 'preview'])->middleware('throttle:30,1')->name('member.card-design.preview');
 });

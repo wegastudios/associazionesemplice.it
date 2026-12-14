@@ -225,6 +225,7 @@ const label = 'space-y-1 text-sm';
                     <button type="button" class="btn btn-secondary" @click="showCard">Mostra il codice QR</button>
                     <a class="btn btn-secondary" :href="`/gestionale/soci/${person.id}/tessera/pdf`" target="_blank" rel="noopener">Stampa la tessera (PDF)</a>
                     <button v-if="canEdit" type="button" class="btn btn-ghost" @click="regenerateCard">Rigenera il codice</button>
+                    <Link v-if="(page.props.org?.can ?? []).includes('org.settings')" class="btn btn-ghost" href="/gestionale/area-soci/tessera">Cambia l'aspetto</Link>
                 </div>
                 <p v-if="cardMessage" class="mt-2 text-sm font-semibold" role="status">{{ cardMessage }}</p>
                 <template v-if="memberCard">

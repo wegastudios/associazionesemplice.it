@@ -7,6 +7,9 @@ use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Models\Person;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 // La tessera da stampare, per il socio e per la segreteria.
 
@@ -45,4 +48,21 @@ it('la segreteria vede il codice QR, scarica il PDF e rigenera il codice; il soc
 it('una persona senza tessera non ne ha una da mostrare', function (): void {
     $guest = $this->orgContext()->run($this->org->id, fn () => Person::create(['first_name' => 'Ugo', 'last_name' => 'Ospite', 'type' => 'guest']));
     $this->actingAs($this->owner)->getJson('/gestionale/soci/'.$guest->id.'/tessera')->assertNotFound();
+});
+
+it('colore, logo e sfondo scelti dall\'associazione finiscono nella tessera', function (): void {
+    Storage::fake('org_files');
+    $page = '/gestionale/area-soci/tessera';
+    $this->actingAs($this->owner)->get($page)->assertOk()->assertInertia(fn (Assert $p) => $p->component('AreaSoci/AspettoTessera')->where('color', '#2e2a6e')->where('hasLogo', false));
+    $this->actingAs($this->owner)->post($page, ['color' => 'rosso'])->assertSessionHasErrors('color');
+    $this->actingAs($this->owner)->post($page, ['color' => '#006633', 'logo' => UploadedFile::fake()->create('logo.png', 10)])->assertSessionHasErrors('logo');
+
+    $this->actingAs($this->owner)->post($page, ['color' => '#006633', 'logo' => UploadedFile::fake()->image('logo.png', 900, 300), 'background' => UploadedFile::fake()->image('sfondo.jpg', 800, 800)])->assertSessionHasNoErrors();
+    Storage::disk('org_files')->assertExists([$this->org->id.'/tessera/logo.png', $this->org->id.'/tessera/background.png']);
+    $pdf = (string) $this->actingAs($this->owner)->get('/gestionale/soci/'.$this->anna->id.'/tessera/pdf')->assertOk()->getContent();
+    expect($pdf)->toContain('/DCTDecode')->toContain('/Im2 Do')->toContain('0.000 0.400 0.200 rg')
+        ->and((string) $this->actingAs($this->owner)->get($page.'/anteprima')->assertOk()->getContent())->toStartWith('%PDF')->toContain('/Im1 Do');
+
+    $this->actingAs($this->owner)->post($page, ['color' => '#006633', 'remove_logo' => true, 'remove_background' => true])->assertSessionHasNoErrors();
+    Storage::disk('org_files')->assertMissing($this->org->id.'/tessera/logo.png');
 });

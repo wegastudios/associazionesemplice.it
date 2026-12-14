@@ -15,10 +15,13 @@ final class CardPdf
 {
     private const MM = 2.8346;
 
+    /** Base su altezza dello spazio sotto la fascia: l'immagine di sfondo si ritaglia su questa. */
+    public const BACKGROUND_RATIO = (85.6 * self::MM) / (54 * self::MM - 38);
+
     /**
      * @param  array{first_name: string, last_name: string, type_label: string, card_number: string|null, year: string, valid_to: string|null, ...}  $card
      */
-    public function render(string $orgName, array $card, string $verifyUrl, string $color = '#2e2a6e'): string
+    public function render(string $orgName, array $card, string $verifyUrl, string $color = CardDesign::DEFAULT_COLOR, ?string $logo = null, ?string $background = null): string
     {
         $pdf = new Pdf;
         $w = 85.6 * self::MM;
@@ -26,9 +29,20 @@ final class CardPdf
         $x = ($pdf->width - $w) / 2;
         $y = 60.0;
 
+        if ($background !== null) {
+            $pdf->image($background, $x, $y + 38, $w, $h - 38);
+        }
         $pdf->fillRect($x, $y, $w, 38, $color);
         $pdf->color('#ffffff');
-        $pdf->text($x + 10, $y + 23, Pdf::fit($orgName, $w - 20, 11, true), 11, true);
+        $start = 10.0;
+        $size = $logo === null ? false : @getimagesizefromstring($logo);
+        if ($logo !== null && $size !== false) {
+            $lw = min(60.0, 28 * $size[0] / $size[1]);
+            $lh = $lw * $size[1] / $size[0];
+            $pdf->image($logo, $x + 8, $y + (38 - $lh) / 2, $lw, $lh);
+            $start = 8 + $lw + 8;
+        }
+        $pdf->text($x + $start, $y + 23, Pdf::fit($orgName, $w - $start - 10, 11, true), 11, true);
         $pdf->color();
 
         $qr = 72.0;
@@ -36,6 +50,7 @@ final class CardPdf
         $qy = $y + 46;
         $matrix = QrCode::matrix($verifyUrl);
         $cell = $qr / count($matrix);
+        $pdf->fillRect($qx - 4, $qy - 4, $qr + 8, $qr + 8, '#ffffff');
         foreach ($matrix as $r => $row) {
             foreach ($row as $c => $dark) {
                 if ($dark) {
