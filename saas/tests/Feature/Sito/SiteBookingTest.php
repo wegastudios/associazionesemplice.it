@@ -81,6 +81,7 @@ beforeEach(function (): void {
 });
 
 it('finché Attività non offre le richieste non c\'è né la pagina né il pulsante', function (): void {
+    app()->offsetUnset(PublicRequests::class); // Attività ora le offre: qui si prova il caso senza
     $this->get($this->url)->assertNotFound();
     expect($this->get('http://alfa-richieste.associazionesemplice.it/eventi')->assertOk()->getContent())->not->toContain('/prenota/');
 });

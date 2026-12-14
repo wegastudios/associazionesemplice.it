@@ -71,6 +71,7 @@ final class DemoSchedule
         'saas:cloud:copy' => 'copia nel cloud delle associazioni: nessun collegamento esterno nella demo',
         'saas:usage:archive' => 'conteggi d\'uso: nella demo non si conta',
         'saas:booking-holds:release' => 'posti non pagati: nessuna posta dalla demo',
+        'saas:public-requests:run' => 'richieste di posto dal sito: nessuna posta dalla demo, e i dati si azzerano ogni notte',
         'saas:resource-reminders:send' => 'promemoria delle risorse: nessuna posta dalla demo',
     ];
 
