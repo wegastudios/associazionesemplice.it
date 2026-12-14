@@ -62,6 +62,8 @@ final class ProActions {
 		'asem_broadcast_test' => array( 'broadcast_test', 'broadcasts', false ),
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
 		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
+		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
+		'asem_save_broadcast_keep' => array( 'save_broadcast_keep', 'broadcasts', true ),
 		'asem_save_wallet_apple' => array( 'save_wallet_apple', 'wallet', true ),
 		'asem_save_wallet_google' => array( 'save_wallet_google', 'wallet', true ),
 		'asem_wallet_clear' => array( 'wallet_clear', 'wallet', true ),
@@ -100,7 +102,7 @@ final class ProActions {
 
 	private static function guarded( string $method, string $feature ): callable {
 		return function ( array $p ) use ( $method, $feature ) {
-			if ( ! Edition::has( $feature ) ) {
+			if ( '' !== $feature && ! Edition::has( $feature ) ) { // senza funzione indicata: vale per tutte (per esempio le regole fiscali)
 				throw new \InvalidArgumentException( Edition::missing_message( $feature ) );
 			}
 			return self::$method( $p );
@@ -307,6 +309,18 @@ final class ProActions {
 			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
 		}
 		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
+	}
+
+	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
+	public static function fiscal_rule_save( array $p ): array {
+		\AssociazioneSemplice\FiscalRules::set( (string) ( $p['key'] ?? '' ), (string) ( $p['value'] ?? '' ), (string) ( $p['from'] ?? '' ) );
+		return array( Ui::url( 'asem-fiscal-rules' ), \AssociazioneSemplice\Texts::t( 'Regola fiscale salvata.' ) );
+	}
+
+	/** Mesi in cui si conserva l'elenco dei destinatari (solo amministratori, come la pulizia manuale). */
+	public static function save_broadcast_keep( array $p ): array {
+		Settings::update( array( 'broadcast_keep_months' => max( 1, min( 120, (int) ( $p['broadcast_keep_months'] ?? \AssociazioneSemplice\Broadcasts::KEEP_RECIPIENTS_MONTHS ) ) ) ) );
+		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Durata dell\'elenco dei destinatari salvata.' ) );
 	}
 
 	public static function broadcast_test( array $p ): array {

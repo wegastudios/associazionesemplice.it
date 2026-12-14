@@ -37,7 +37,7 @@ final class DocumentExpiryNotice extends Notification
             ->line("Il {$this->purgeOn} si cancellano per sempre {$what} di {$this->orgName}: allegati e giustificativi arrivati a fine conservazione.")
             ->line('Si cancellano solo i file. Movimenti, ricevute, verbali e rendiconti restano nel gestionale.')
             ->line('Senza l\'Archivio documenti i file restano 12 mesi dopo la chiusura dell\'anno fiscale. La conservazione dei documenti per i termini di legge è a carico dell\'associazione.')
-            ->line('Per tenerli scarica adesso l\'esportazione completa, che contiene tutti i file, da Gestionale → Esportazione completa.');
+            ->line('Per tenerli scarica adesso una copia di sicurezza completa, che contiene tutti i file, da Gestionale → Copie di sicurezza.');
         if ($this->unclosedYear) {
             $mail->line('Tra questi ci sono file di un anno fiscale che non hai ancora chiuso nel gestionale: chiudilo dal Rendiconto. I file di un anno mai chiuso si cancellano comunque 24 mesi dopo la sua fine.');
         }

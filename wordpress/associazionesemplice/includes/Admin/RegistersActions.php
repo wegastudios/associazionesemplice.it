@@ -15,6 +15,8 @@ final class RegistersActions {
 		'asem_member_left'      => 'member_left',
 		'asem_minute_save'      => 'minute_save',
 		'asem_minute_delete'    => 'minute_delete',
+		'asem_minute_signed_upload' => 'minute_signed_upload',
+		'asem_minute_signed_remove' => 'minute_signed_remove',
 		'asem_guide_dismiss'    => 'guide_dismiss',
 	);
 
@@ -69,6 +71,19 @@ final class RegistersActions {
 
 
 
+
+	/** Verbale firmato dall'ente con il suo strumento (firma digitale, CIE o a penna e scansione), ricaricato qui. */
+	public static function minute_signed_upload( array $p ): array {
+		$id   = (int) ( $p['id'] ?? 0 );
+		$kind = \AssociazioneSemplice\MinuteSignatures::attach( $id, \AssociazioneSemplice\MinuteSignatures::prepare_upload(), get_current_user_id() );
+		return array( Ui::url( 'asem-minutes', array( 'view' => $id ) ), \AssociazioneSemplice\Texts::t( 'Verbale firmato caricato: {kind}.', array( 'kind' => \AssociazioneSemplice\Texts::t( \AssociazioneSemplice\MinuteSignRules::label( $kind ) ) ) ) );
+	}
+
+	public static function minute_signed_remove( array $p ): array {
+		$id = (int) ( $p['id'] ?? 0 );
+		\AssociazioneSemplice\MinuteSignatures::remove( $id );
+		return array( Ui::url( 'asem-minutes', array( 'view' => $id ) ), \AssociazioneSemplice\Texts::t( 'File firmato tolto: il verbale torna da firmare.' ) );
+	}
 
 	public static function guide_dismiss( array $p ): array {
 		Guide::dismiss( get_current_user_id(), ! empty( $p['on'] ) && '0' !== (string) $p['on'] );

@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Rules\ChartRules;
 use App\Modules\Contabilita\Rules\FivePerMilleRules;
 use App\Modules\Contabilita\Rules\L398Rules;
 use App\Modules\Contabilita\Rules\RefundRules;
+use App\Modules\Contabilita\Rules\TransparencyRules;
 use App\Modules\Core\Contracts\FiscalRule;
 use App\Modules\Core\Contracts\FiscalRuleSet;
 
@@ -57,6 +58,12 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
     public const L398_WARN = 'legge_398.avviso';
 
     public const L398_FIXED = 'legge_398.avviso_fisso';
+
+    public const TRANSPARENCY_THRESHOLD = 'trasparenza.soglia';
+
+    public const TRANSPARENCY_DUE_MONTH = 'trasparenza.scadenza_mese';
+
+    public const TRANSPARENCY_DUE_DAY = 'trasparenza.scadenza_giorno';
 
     public const ASSET_DISPOSAL_QUOTA = 'cespiti.quota_dismissione';
 
@@ -109,6 +116,13 @@ final readonly class ContabilitaFiscalRules implements FiscalRuleSet
                 'Scelta del gestionale, non di legge (decisione del titolare 3/12/2026)', 0, 10_000_000_000),
             new FiscalRule(self::L398_FIXED, 'Regime L.398', 'Avviso che resta fino a fine anno, dai proventi dell\'anno di', 'cents', L398Rules::FIXED_FROM,
                 'Scelta del gestionale, non di legge (decisione del titolare 3/12/2026)', 0, 10_000_000_000),
+            // Trasparenza dei contributi pubblici: soglia al 31/12 dell'anno dei contributi, scadenza al 1/1 dell'anno dopo.
+            new FiscalRule(self::TRANSPARENCY_THRESHOLD, 'Trasparenza', 'Contributi pubblici dell\'anno da cui vanno pubblicati', 'cents', TransparencyRules::THRESHOLD_CENTS,
+                'L. 124/2017 art. 1 c. 125. Da far controllare ai consulenti: soglia sul totale dell\'anno o per ente erogante', 0, 10_000_000_000),
+            new FiscalRule(self::TRANSPARENCY_DUE_MONTH, 'Trasparenza', 'Mese della scadenza della pubblicazione, nell\'anno dopo', 'choice', TransparencyRules::DUE_MONTH,
+                'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', choices: TransparencyRules::months()),
+            new FiscalRule(self::TRANSPARENCY_DUE_DAY, 'Trasparenza', 'Giorno della scadenza della pubblicazione', 'days', TransparencyRules::DUE_DAY,
+                'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', 1, 31),
             // Titolare 9/12/2026: le scadenze IVA restano come promemoria, impostabili e senza rosso; la liquidazione la fa il commercialista.
             new FiscalRule(self::VAT_REMINDERS, 'IVA', 'Promemoria in Bacheca dei periodi IVA da chiudere e passare al commercialista', 'bool', true,
                 'Scadenze dei versamenti periodici: DPR 100/1998 art. 1 (mensili), DPR 542/1999 art. 7 (trimestrali); il promemoria è del gestionale'),

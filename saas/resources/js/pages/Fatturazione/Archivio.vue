@@ -12,13 +12,13 @@ const euro = (v) => (v === null || v === undefined ? '—' : `${String(v).replac
     <AppLayout>
         <div class="mb-6">
             <h1 class="text-2xl font-bold">Archivio documenti</h1>
-            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché l’add-on «Archivio documenti» è attivo e pagato, anche se non usi più la fattura elettronica. Se lo disdici, le fatture già più vecchie di 12 mesi si cancellano al primo controllo programmato; le altre 12 mesi dopo la chiusura dell’anno fiscale. La conservazione è a carico dell’associazione: scarica prima l’esportazione completa.</p>
+            <p class="text-sm text-muted">Le fatture emesse e ricevute, in sola lettura, con il file XML di ciascuna. Restano qui finché l’add-on «Archivio documenti» è attivo e pagato, anche se non usi più la fattura elettronica. Se lo disdici, le fatture già più vecchie di 12 mesi si cancellano al primo controllo programmato; le altre 12 mesi dopo la chiusura dell’anno fiscale. La conservazione è a carico dell’associazione: scarica prima la copia da «Copie di sicurezza».</p>
         </div>
 
         <div class="card mb-6 p-4 text-sm">
             <p>
                 Per avere tutto in una volta (file XML, elenchi, ricevute dello SDI e indice con le impronte) usa
-                <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">l’esportazione completa</Link>.
+                <Link href="/gestionale/esportazione" class="font-semibold text-accent hover:underline">Copie di sicurezza</Link>.
                 La conservazione di legge delle fatture resta a carico dell’associazione (per esempio con il servizio gratuito dell’Agenzia delle Entrate):
                 l’indice con le impronte serve a provare che i file non sono cambiati. Qui hai lo spazio per tenere i documenti, non una conservazione a norma.
             </p>

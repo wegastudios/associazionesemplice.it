@@ -33,6 +33,7 @@ use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\Funds;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
+use App\Modules\Contabilita\Contracts\PublicContributions;
 use App\Modules\Contabilita\Contracts\ReceiptIssued;
 use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\VolunteerRefunds;
@@ -57,6 +58,10 @@ use App\Modules\Contabilita\Fiscal\L398Home;
 use App\Modules\Contabilita\Fiscal\ProvisionalAddOnData;
 use App\Modules\Contabilita\Fiscal\ProvisionalHome;
 use App\Modules\Contabilita\Fiscal\ReverseChargeYearClose;
+use App\Modules\Contabilita\Fiscal\TransparencyAddOnData;
+use App\Modules\Contabilita\Fiscal\TransparencyDataExport;
+use App\Modules\Contabilita\Fiscal\TransparencyHome;
+use App\Modules\Contabilita\Fiscal\TransparencyService;
 use App\Modules\Contabilita\Fiscal\VatAddOnData;
 use App\Modules\Contabilita\Fiscal\VatHome;
 use App\Modules\Contabilita\Home\AccountingHome;
@@ -115,12 +120,12 @@ final class ContabilitaServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class], HomeWidget::TAG);
+        $this->app->tag([AccountingHome::class, RefundsHome::class, FundWatchHome::class, FivePerMilleHome::class, ProvisionalHome::class, VatHome::class, L398Home::class, TransparencyHome::class], HomeWidget::TAG);
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class, ReverseChargeYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
-        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
-        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
+        $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, TransparencyDataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
+        $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, TransparencyAddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);
         $this->app->tag([TreasuryMenu::class, FiscalMenu::class], MenuSection::TAG);
         $this->app->tag([ContabilitaFiscalRules::class], FiscalRuleSet::TAG);
         $this->app->tag([AccountingMetricSource::class], MetricSource::TAG);
@@ -131,6 +136,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->bind(Ledger::class, LedgerService::class);
         $this->app->bind(Funds::class, FundService::class);
         $this->app->bind(VolunteerRefunds::class, VolunteerRefundService::class);
+        $this->app->bind(PublicContributions::class, TransparencyService::class);
         $this->app->scoped(ArchivedReceipts::class);
         $this->app->scoped(OverdraftNotices::class);
         $this->app->bind(YearArchives::class, ReceiptYearArchive::class);

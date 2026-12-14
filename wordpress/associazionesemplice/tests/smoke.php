@@ -7542,6 +7542,16 @@ $pg_b = \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] );
 asem_ok( $pg_n >= 3 && 0 === $pg_count( 'vecchia' ) && 3 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: i destinatari si cancellano dopo 24 mesi dalla fine, non prima e non se l\'invio è in corso' );
 asem_ok( 3 === (int) $pg_b['total'] && 2 === (int) $pg_b['sent'] && 1 === (int) $pg_b['failed'], 'comunicazioni: i totali restano dopo la cancellazione dei destinatari' );
 asem_ok( 0 === \AssociazioneSemplice\Broadcasts::purge_recipients() && 0 === \AssociazioneSemplice\Broadcasts::retry_failed( $pg_ids['vecchia'] ) && 3 === (int) \AssociazioneSemplice\Broadcasts::get( $pg_ids['vecchia'] )['total'], 'comunicazioni: rilanciare la pulizia non fa nulla e «riprova» su una vecchia non cambia i totali' );
+// durata impostata dall'ente: con 12 mesi la «recente» (23 mesi) si cancella; valori fuori misura tornano a 24
+asem_ok( 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: l\'elenco dei destinatari si conserva 24 mesi di partenza' );
+Settings::update( array( 'broadcast_keep_months' => 12 ) );
+$pg_n12 = \AssociazioneSemplice\Broadcasts::purge_recipients();
+asem_ok( 12 === \AssociazioneSemplice\Broadcasts::keep_months() && $pg_n12 >= 3 && 0 === $pg_count( 'recente' ) && 3 === $pg_count( 'incorso' ), 'comunicazioni: con 12 mesi impostati dall\'ente si cancella anche l\'elenco di 23 mesi, mai quello in corso' );
+Settings::update( array( 'broadcast_keep_months' => 500 ) );
+$pg_big = \AssociazioneSemplice\Broadcasts::keep_months();
+Settings::update( array( 'broadcast_keep_months' => 0 ) );
+asem_ok( 24 === $pg_big && 24 === \AssociazioneSemplice\Broadcasts::keep_months(), 'comunicazioni: mesi fuori misura (0 o oltre 120) tornano a 24' );
+Settings::update( array( 'broadcast_keep_months' => 24 ) );
 foreach ( $pg_ids as $pg_id ) {
 	$wpdb->delete( Db::t( 'broadcast_rcpt' ), array( 'broadcast_id' => $pg_id ) );
 	$wpdb->delete( Db::t( 'broadcasts' ), array( 'id' => $pg_id ) );
@@ -14756,7 +14766,7 @@ foreach ( array( 'Admin\\BlockDExports', 'Admin\\WatchExports', 'Admin\\BlockCEx
 asem_ok( 0 === strpos( \AssociazioneSemplice\TextsEngine::export_csv(), "\xEF\xBB\xBF" ) && 0 === strpos( \AssociazioneSemplice\Docs::csv( array( 'a' ), array() ), "\xEF\xBB\xBF" ), 'CSV: testi e documenti hanno già il BOM (non duplicato dall\'invio)' );
 
 // Indici delle ricerche frequenti: dopo l'installazione ci sono tutti; mancandone uno l'aggiornamento dallo schema 67 lo ricrea senza toccare i dati; rilanciare non fa nulla.
-asem_ok( '89' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 89' );
+asem_ok( '90' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 90' );
 $ix_all = true;
 foreach ( \AssociazioneSemplice\Install::INDEXES as $ix_t => $ix_list ) {
 	if ( ! \AssociazioneSemplice\Install::table_exists( Db::t( $ix_t ) ) ) {
@@ -14776,7 +14786,7 @@ $wpdb->query( 'ALTER TABLE ' . Db::t( 'transactions' ) . ' DROP INDEX account_da
 asem_ok( ! \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ), 'indici: prova pronta, l\'indice per cognome e nome manca' );
 update_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION, '67' );
 \AssociazioneSemplice\Install::maybe_upgrade();
-asem_ok( '89' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
+asem_ok( '90' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
 asem_ok( $ix_people_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ) && $ix_tx_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) ), 'indici: nessun dato cambiato' );
 // Voce degli incassi di corsi ed eventi: «Contributo attività / corso»; dove si chiama ancora «Quota attività / corso» (installazioni vecchie) l'aggiornamento la rinomina una volta, altrimenti non tocca nulla.
 $af_t  = Db::t( 'categories' );
@@ -14852,6 +14862,8 @@ require __DIR__ . '/smoke_moneta_scadenza.php'; // moneta a fine anno sociale: s
 require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della moneta: di partenza senza, aliquota scelta dall'ente
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
 require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
+require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
+require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR
