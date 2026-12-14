@@ -6,6 +6,7 @@
     @endphp
     <h1>Moderazione siti</h1>
     <p class="muted">I siti pubblicati dalle associazioni e i contenuti segnalati, per esempio per il copyright. Un sito sospeso mostra «sito sospeso» al posto delle pagine pubbliche; il gestionale e i dati non cambiano. Sospendere e riattivare chiede sempre il motivo: va nel registro e il titolare lo riceve per email.</p>
+    <p><a href="{{ route('platform.sites.modules') }}">Script dei siti in attesa di approvazione</a></p>
 
     @if (session('status'))<p class="card" role="status">{{ session('status') }}</p>@endif
     @if ($errors->any())<p class="card error" role="alert">{{ $errors->first() }}</p>@endif
@@ -28,7 +29,7 @@
                                 @csrf
                                 <label for="handled-{{ $r['id'] }}">Come l'hai gestita</label>
                                 <input id="handled-{{ $r['id'] }}" name="reason" maxlength="500" required>
-                                <button type="submit">Segna gestita</button>
+                                <button type="submit" class="primary">Segna gestita</button>
                             </form>
                         </td>
                     @endif
@@ -65,8 +66,16 @@
                                 @csrf
                                 <label for="reason-{{ $s['site_id'] }}">Motivo</label>
                                 <input id="reason-{{ $s['site_id'] }}" name="reason" maxlength="500" required>
-                                <button type="submit"@if (! $s['suspended']) class="primary"@endif>{{ $s['suspended'] ? 'Riattiva' : 'Sospendi' }}</button>
+                                <button type="submit" class="primary">{{ $s['suspended'] ? 'Riattiva' : 'Sospendi' }}</button>
                             </form>
+                            @if (($scripts[$s['site_id']] ?? 0) > 0)
+                                <form method="post" action="{{ route('platform.sites.modules.disable', ['org' => $s['org_id'], 'site' => $s['site_id']]) }}">
+                                    @csrf
+                                    <label for="scripts-{{ $s['site_id'] }}">Script accesi: {{ $scripts[$s['site_id']] }}. Motivo</label>
+                                    <input id="scripts-{{ $s['site_id'] }}" name="reason" maxlength="500" required>
+                                    <button type="submit" class="primary">Spegni gli script</button>
+                                </form>
+                            @endif
                         </td>
                     @endif
                 </tr>

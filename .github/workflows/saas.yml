@@ -93,6 +93,7 @@ jobs:
           bash tests/shell/ops-env-bak.sh
           bash tests/shell/ops-variabili.sh
           bash tests/shell/remote-revoca.sh
+          bash tests/shell/remote-crontab.sh
           bash tests/shell/log-cleanup.sh
 
       - name: Controllo delle dipendenze

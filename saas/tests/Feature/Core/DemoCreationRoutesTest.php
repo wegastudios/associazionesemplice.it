@@ -34,8 +34,8 @@ function demoExemptions(): array
         'gestionale/copia-nel-cloud/collega',
         'gestionale/operatori', 'gestionale/ruoli', 'gestionale/profilo/dispositivi',
         'gestionale/pagamenti-online/prova/{provider}', 'gestionale/pagamenti-online/satispay/collega', 'gestionale/pagamenti-online/{payment}/controllato', 'gestionale/pagamenti-online/{payment}/rimborso',
-        // Tessera nel telefono (certificati Apple e Google, add-on a parte): chiusa nella demo, i certificati sono dell'associazione.
-        'gestionale/area-soci/wallet/apple', 'gestionale/area-soci/wallet/google',
+        // Tessera nel telefono (chiave di Google, add-on a parte): chiusa nella demo, la chiave è dell'associazione. Il certificato di Apple è della piattaforma.
+        'gestionale/area-soci/wallet/google',
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // Regole fiscali (9/12/2026): non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto.
         'gestionale/regole-fiscali',
@@ -44,13 +44,13 @@ function demoExemptions(): array
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
         'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
         // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
-        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/immagini/genera', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/immagini/genera', 'gestionale/sito/{site}/moduli', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
         'gestionale/vita-associativa/assemblee', 'gestionale/vita-associativa/assemblee/{assembly}/togli', 'gestionale/vita-associativa/assemblee/{assembly}/convoca', 'gestionale/vita-associativa/assemblee/{assembly}/stato', 'gestionale/vita-associativa/assemblee/{assembly}/presenze', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe/togli', 'gestionale/vita-associativa/assemblee/{assembly}/chiudi', 'gestionale/vita-associativa/assemblee/{assembly}/verbale', 'gestionale/vita-associativa/votazioni', 'gestionale/vita-associativa/votazioni/{poll}/togli', 'gestionale/vita-associativa/inventario', 'gestionale/vita-associativa/inventario/{item}/togli', 'gestionale/vita-associativa/inventario/{item}/prestito', 'gestionale/vita-associativa/prestiti/{loan}/rientro', 'gestionale/vita-associativa/convenzioni', 'gestionale/vita-associativa/convenzioni/categorie', 'gestionale/vita-associativa/convenzioni/{convention}/archivia', 'gestionale/vita-associativa/convenzioni/{convention}/ripristina', 'gestionale/vita-associativa/convenzioni/{convention}/avvisa', 'gestionale/vita-associativa/convenzioni/{convention}/togli', 'gestionale/vita-associativa/documenti', 'gestionale/vita-associativa/documenti/{document}', 'gestionale/vita-associativa/documenti/{document}/togli', 'gestionale/vita-associativa/inventario/{item}/foto', 'gestionale/vita-associativa/inventario/{item}/foto/togli', 'gestionale/vita-associativa/convenzioni/{convention}/logo', 'gestionale/vita-associativa/convenzioni/{convention}/logo/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
-        'gestionale/sport/lavoro/rapporti', 'gestionale/sport/lavoro/rapporti/{contract}/togli', 'gestionale/sport/lavoro/rapporti/{contract}/comunicazione', 'gestionale/sport/lavoro/compensi', 'gestionale/sport/lavoro/compensi/{payment}/togli', 'gestionale/sport/lavoro/altri-compensi',
+        'gestionale/sport/lavoro/rapporti', 'gestionale/sport/lavoro/rapporti/{contract}/togli', 'gestionale/sport/lavoro/rapporti/{contract}/comunicazione', 'gestionale/sport/lavoro/compensi', 'gestionale/sport/lavoro/compensi/{payment}/togli', 'gestionale/sport/lavoro/altri-compensi', 'gestionale/sport/rimborsi', 'gestionale/sport/rimborsi/{reimbursement}/togli',
         // 5 per mille (add-on Fiscale): non è tra i percorsi aperti della demo.
         'gestionale/cinque-per-mille', 'gestionale/cinque-per-mille/{contribution}/rendiconto', 'gestionale/cinque-per-mille/{contribution}/{what}',
         // Registri e liquidazione IVA (add-on Fiscale): non sono tra i percorsi aperti della demo.

@@ -112,7 +112,7 @@ const label = 'space-y-1 text-sm';
                         <button type="button" class="field w-auto" aria-label="Giorno dopo" @click="shift(1)">→</button>
                     </div>
                 </div>
-                <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                <div class="grid gap-2 sm:grid-cols-3 xl:grid-cols-4">
                     <button v-for="s in grid" :key="s.start" type="button" :disabled="s.busy || !canEdit"
                         :class="['rounded-lg border px-3 py-2 text-left text-sm', s.busy ? 'border-line bg-surface text-muted' : 'border-salvia/40 bg-salvia/10 hover:border-accent', book.start === s.start && !s.busy ? 'ring-2 ring-accent' : '']"
                         @click="pickSlot(s)">

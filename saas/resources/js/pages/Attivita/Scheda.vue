@@ -6,7 +6,7 @@ import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
 });
 
 const a = props.activity ?? {};
@@ -14,7 +14,7 @@ const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
     fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || (a.kind === 'course' ? 'single' : 'seats'), slot_seats: a.slot_seats ?? 1, slot_book: a.slot_book || 'fixed',
-    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
+    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', sport: a.sport ?? '', discipline: a.discipline ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, cancellable: a.cancellable ?? false, ticket_qr: a.ticket_qr ?? false, cancel_policy: a.cancel_policy ?? '', move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
@@ -209,6 +209,16 @@ const label = 'space-y-1 text-sm';
                     </div>
                 </div>
                 <label :class="label"><span class="font-semibold">Luogo</span><input v-model="form.location" :class="field" maxlength="190" /></label>
+                <template v-if="sports">
+                    <label :class="label"><span class="font-semibold">Sport</span>
+                        <select v-model="form.sport" :class="field">
+                            <option value="">Nessuno</option>
+                            <option v-if="form.sport && !sports.includes(form.sport)" :value="form.sport">{{ form.sport }}</option>
+                            <option v-for="s in sports" :key="s" :value="s">{{ s }}</option>
+                        </select>
+                    </label>
+                    <label :class="label"><span class="font-semibold">Disciplina</span><input v-model="form.discipline" :class="field" maxlength="120" /></label>
+                </template>
                 <div :class="[label, 'sm:col-span-2']">
                     <label class="flex flex-col gap-1"><span class="font-semibold">Risorsa occupata</span>
                         <select v-model="form.resource" :class="field" required>

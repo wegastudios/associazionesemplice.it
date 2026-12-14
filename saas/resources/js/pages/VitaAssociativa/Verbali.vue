@@ -36,7 +36,7 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
             <p class="text-sm text-muted">I verbali delle assemblee dei soci e del consiglio direttivo, numerati per tipo e anno (1/2026, 2/2026…). Il numero si assegna una volta sola e non cambia. Un verbale di un anno fiscale chiuso non si modifica più.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div>
                 <label for="min-kind" class="mb-1 block text-sm font-semibold">Riunione</label>
                 <select id="min-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>
@@ -53,7 +53,7 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
                 <label for="min-appr" class="mb-1 block text-sm font-semibold">Approvato il</label>
                 <input id="min-appr" v-model="form.approved_on" type="date" class="field w-full" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="min-title" class="mb-1 block text-sm font-semibold">Titolo</label>
                 <input id="min-title" v-model="form.title" class="field w-full" maxlength="190" required placeholder="Approvazione del rendiconto" />
             </div>
@@ -65,12 +65,12 @@ const date = (d) => (d ? d.split('-').reverse().join('/') : '');
                 <label for="min-agenda" class="mb-1 block text-sm font-semibold">Ordine del giorno</label>
                 <textarea id="min-agenda" v-model="form.agenda" class="field w-full" rows="3" maxlength="5000"></textarea>
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="min-body" class="mb-1 block text-sm font-semibold">Testo del verbale</label>
                 <textarea id="min-body" v-model="form.body" class="field w-full" rows="8" maxlength="60000" required></textarea>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="flex items-end gap-3 sm:col-span-2 lg:col-span-4">
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="flex items-end gap-3 sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">{{ editing ? 'Salva' : 'Registra il verbale' }}</button>
                 <button v-if="editing" type="button" class="btn btn-secondary" @click="reset">Annulla</button>
             </div>

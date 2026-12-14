@@ -155,18 +155,19 @@ final class SportWorkRules
      * Controlla i dati di un contratto di lavoro sportivo.
      *
      * @param  array<string, mixed>  $in
+     * @param  list<string>  $extraRoles  figure aggiunte dall'ente (oltre a quelle di legge)
      * @return array{kind: string, role: string, role_detail: string, starts_on: string, ends_on: string|null, fee_note: string}
      *
      * @throws InvalidArgumentException
      */
-    public static function cleanContract(array $in): array
+    public static function cleanContract(array $in, array $extraRoles = []): array
     {
         $kind = self::text($in['kind'] ?? '', 20);
         if (! isset(self::kinds()[$kind])) {
             throw new InvalidArgumentException('Scegli il tipo di rapporto.');
         }
         $role = self::text($in['role'] ?? '', 30);
-        if (! isset(self::roles()[$role])) {
+        if (! isset(self::roles()[$role]) && ! in_array($role, $extraRoles, true)) {
             throw new InvalidArgumentException('Scegli la figura del lavoratore sportivo.');
         }
         $start = self::text($in['starts_on'] ?? '', 10);

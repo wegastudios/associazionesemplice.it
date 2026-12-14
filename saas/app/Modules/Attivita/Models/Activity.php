@@ -50,6 +50,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
  * @property bool $cancellable evento a pagamento che il socio può annullare o spostare da solo, entro cancel_policy (Rules CancelPolicy)
  * @property bool $ticket_qr biglietto QR per ogni prenotazione (solo eventi con prenotazioni), spento di partenza
  * @property string|null $cancel_policy «24h», «48h» o «7d» prima dell'inizio (vuoto = 48 ore)
+ * @property string|null $sport sport dell'attività (add-on Sport), per le tessere degli enti
+ * @property string|null $discipline disciplina dell'attività (add-on Sport), per le tessere degli enti
  */
 final class Activity extends OrgModel
 {
@@ -62,7 +64,7 @@ final class Activity extends OrgModel
         'name', 'kind', 'social_year', 'billing', 'fee_cents', 'guest_fee_cents', 'instructor_person_id', 'weekdays',
         'starts_on', 'ends_on', 'location', 'notes', 'price_lists', 'resource_id', 'no_resource', 'occupy_on_booking', 'vat_rate',
         'resource_block', 'resource_block_label', 'trial_days', 'first_month', 'credit_price', 'red_days', 'red_periods', 'fund_mode', 'fund_value',
-        'schedule', 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats', 'cancellable', 'cancel_policy', 'ticket_qr',
+        'schedule', 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats', 'cancellable', 'cancel_policy', 'ticket_qr', 'sport', 'discipline',
     ];
 
     /** @return array<string, string> */

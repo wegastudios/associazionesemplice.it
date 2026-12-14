@@ -17,7 +17,7 @@ use InvalidArgumentException;
 
 /**
  * Tessera nel telefono. Soci: scaricano il .pkpass di Apple o aprono il link di Google (404 se l'associazione non l'ha accesa).
- * Gestionale: accende e spegne, carica i certificati (password di conferma) e li toglie.
+ * Gestionale: accende e spegne, carica la chiave di Google (password di conferma) e la toglie. Il certificato di Apple è della piattaforma.
  */
 final readonly class WalletController
 {
@@ -105,37 +105,12 @@ final readonly class WalletController
         $data = Input::of($request->validate(['enabled' => ['boolean']]));
         $on = Input::bool($data, 'enabled', false);
         $status = $this->wallet->status();
-        if ($on && $status['apple'] === null && $status['google'] === null) {
-            return back()->withErrors(['wallet' => 'Carica prima almeno un certificato (Apple o Google).']);
+        if ($on && ! $status['apple']['ok'] && $status['google'] === null) {
+            return back()->withErrors(['wallet' => 'Apple Wallet non è ancora pronto e manca la chiave di Google: non c\'è nulla da accendere.']);
         }
         $this->wallet->setEnabled($on);
 
         return back()->with('status', $on ? 'Tessera nel telefono accesa.' : 'Tessera nel telefono spenta.');
-    }
-
-    public function saveApple(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'p12' => ['nullable', 'required_without:cert', 'file', 'max:100'], 'p12_password' => ['nullable', 'string', 'max:200'],
-            'cert' => ['nullable', 'required_without:p12', 'file', 'max:100'], 'key' => ['nullable', 'required_with:cert', 'file', 'max:100'],
-            'wwdr' => ['required', 'file', 'max:100'],
-        ]);
-        $p12 = $request->file('p12');
-        $cert = $request->file('cert');
-        $key = $request->file('key');
-        $wwdr = $request->file('wwdr');
-        $password = $request->input('p12_password');
-        try {
-            if ($p12 !== null) {
-                $this->wallet->saveApple((string) $p12->get(), is_string($password) ? $password : '', (string) $wwdr?->get());
-            } else {
-                $this->wallet->saveApplePem((string) $cert?->get(), (string) $key?->get(), (string) $wwdr?->get());
-            }
-        } catch (InvalidArgumentException $e) {
-            return back()->withErrors(['wallet' => $e->getMessage()]);
-        }
-
-        return back()->with('status', 'Certificato di Apple Wallet salvato.');
     }
 
     public function saveGoogle(Request $request): RedirectResponse
@@ -155,6 +130,6 @@ final readonly class WalletController
     {
         $this->wallet->clear();
 
-        return back()->with('status', 'Certificati e chiavi tolti: la tessera nel telefono è spenta.');
+        return back()->with('status', 'Chiave di Google tolta: la tessera nel telefono è spenta.');
     }
 }

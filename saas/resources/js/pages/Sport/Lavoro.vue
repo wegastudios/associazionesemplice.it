@@ -3,7 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ year: Number, contracts: Array, payments: Array, summary: Array, kinds: Object, roles: Object, today: String, canEdit: Boolean });
+const props = defineProps({ year: Number, contracts: Array, payments: Array, summary: Array, kinds: Object, roles: Object, kindLabels: Object, roleLabels: Object, today: String, canEdit: Boolean });
 
 const contract = useForm({ person_id: '', kind: 'cococo', role: 'coach', role_detail: '', starts_on: '', ends_on: '', fee_note: '' });
 const addContract = () => contract.post('/gestionale/sport/lavoro/rapporti', { preserveScroll: true, onSuccess: () => contract.reset('person_id', 'role_detail', 'starts_on', 'ends_on', 'fee_note') });
@@ -96,7 +96,7 @@ const commTone = { done: 'text-ok', pending: 'text-warn-ink', overdue: 'text-dan
                 <label for="pay-contract" class="mb-1 block text-sm font-semibold">Rapporto</label>
                 <select id="pay-contract" v-model="pay.contract_id" class="field w-full" required>
                     <option value="" disabled>Scegli</option>
-                    <option v-for="c in contracts" :key="c.id" :value="c.id">{{ c.person }} · {{ roles[c.role] }} dal {{ date(c.starts_on) }}</option>
+                    <option v-for="c in contracts" :key="c.id" :value="c.id">{{ c.person }} · {{ roleLabels[c.role] ?? c.role }} dal {{ date(c.starts_on) }}</option>
                 </select>
             </div>
             <div>
@@ -177,7 +177,7 @@ const commTone = { done: 'text-ok', pending: 'text-warn-ink', overdue: 'text-dan
                     <tr v-if="!contracts.length"><td colspan="6" class="px-4 py-6 text-center text-muted">Nessun rapporto.</td></tr>
                     <tr v-for="c in contracts" :key="c.id" class="border-t border-line">
                         <td class="px-4 py-3 font-semibold">{{ c.person }}</td>
-                        <td class="px-4 py-3">{{ kinds[c.kind] }} · {{ roles[c.role] }}<span v-if="c.role_detail"> ({{ c.role_detail }})</span></td>
+                        <td class="px-4 py-3">{{ kindLabels[c.kind] ?? c.kind }} · {{ roleLabels[c.role] ?? c.role }}<span v-if="c.role_detail"> ({{ c.role_detail }})</span></td>
                         <td class="whitespace-nowrap px-4 py-3">{{ date(c.starts_on) }}{{ c.ends_on ? ` – ${date(c.ends_on)}` : '' }}</td>
                         <td class="whitespace-nowrap px-4 py-3">{{ date(c.due_on) }}</td>
                         <td class="px-4 py-3 font-semibold" :class="commTone[c.comm_status]">{{ commLabel[c.comm_status] }}<span v-if="c.communicated_on"> il {{ date(c.communicated_on) }}</span></td>

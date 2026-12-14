@@ -82,6 +82,8 @@ final class ActivityCopy
             'instructor_person_id' => $a->instructor_person_id,
             'weekdays' => $a->weekdays,
             'location' => $a->location,
+            'sport' => $a->sport,
+            'discipline' => $a->discipline,
             'notes' => $a->notes,
             'price_lists' => $a->price_lists,
             'resource_id' => $a->resource_id,

@@ -17,7 +17,7 @@ const when = (d) => (d ? d.split('T').map((p, i) => (i === 0 ? p.split('-').reve
             <p class="text-sm text-muted">Un voto per persona. Nel voto segreto si registra chi ha votato ma non cosa. Dopo il primo voto restano modificabili solo titolo, testo e chiusura.</p>
         </div>
 
-        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="create">
+        <form v-if="canEdit" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="create">
             <div>
                 <label for="po-kind" class="mb-1 block text-sm font-semibold">Tipo</label>
                 <select id="po-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>
@@ -38,7 +38,7 @@ const when = (d) => (d ? d.split('T').map((p, i) => (i === 0 ? p.split('-').reve
                 <label for="po-act" class="mb-1 block text-sm font-semibold">Attività</label>
                 <select id="po-act" v-model="form.activity_id" class="field w-full"><option value="">—</option><option v-for="a in activities" :key="a.id" :value="a.id">{{ a.name }}</option></select>
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="po-title" class="mb-1 block text-sm font-semibold">Titolo</label>
                 <input id="po-title" v-model="form.title" class="field w-full" maxlength="190" required />
             </div>
@@ -50,15 +50,15 @@ const when = (d) => (d ? d.split('T').map((p, i) => (i === 0 ? p.split('-').reve
                 <label for="po-opt" class="mb-1 block text-sm font-semibold">Risposte (una per riga)</label>
                 <textarea id="po-opt" v-model="form.options" class="field w-full" rows="4"></textarea>
             </div>
-            <div class="flex flex-wrap items-center gap-4 text-sm sm:col-span-2 lg:col-span-4">
+            <div class="flex flex-wrap items-center gap-4 text-sm sm:col-span-2 xl:col-span-4">
                 <label class="flex items-center gap-2"><input v-model="form.multiple" type="checkbox" /> Più risposte</label>
                 <label v-if="form.multiple" class="flex items-center gap-2">al massimo <input v-model="form.max_choices" type="number" min="0" max="20" class="field w-20" /> (0 = senza limite)</label>
                 <label class="flex items-center gap-2"><input v-model="form.secret" type="checkbox" /> Voto segreto</label>
                 <label class="flex items-center gap-2"><input v-model="form.show_results" type="checkbox" /> Risultati ai soci a votazione chiusa</label>
                 <label class="flex items-center gap-2"><input v-model="form.notify" type="checkbox" /> Avvisa i soci</label>
             </div>
-            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 lg:col-span-4" role="alert">{{ form.errors.form }}</p>
-            <div class="sm:col-span-2 lg:col-span-4"><button type="submit" class="btn btn-primary" :disabled="form.processing">Crea</button></div>
+            <p v-if="form.errors.form" class="text-sm text-danger sm:col-span-2 xl:col-span-4" role="alert">{{ form.errors.form }}</p>
+            <div class="sm:col-span-2 xl:col-span-4"><button type="submit" class="btn btn-primary" :disabled="form.processing">Crea</button></div>
         </form>
 
         <div class="card overflow-x-auto">

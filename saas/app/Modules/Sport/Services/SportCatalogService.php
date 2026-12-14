@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sport\Services;
 
+use App\Modules\Attivita\Contracts\SportList;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Sport\Rules\SportCatalog;
 
@@ -11,7 +12,7 @@ use App\Modules\Sport\Rules\SportCatalog;
  * L'elenco degli sport dell'associazione corrente: finché non lo modifica è quello di base del CONI; poi è il suo
  * (salvato come testo, uno per riga, nell'impostazione «sport.disciplines»).
  */
-final readonly class SportCatalogService
+final readonly class SportCatalogService implements SportList
 {
     private const KEY = 'sport.disciplines';
 

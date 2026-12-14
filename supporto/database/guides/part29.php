@@ -1,7 +1,7 @@
 <?php
 
 // Guida del gestionale «Sport»: BOZZA, DA NON PUBBLICARE finché Luca non accende l'add-on Sport (spento di partenza, nessun prezzo né bundle).
-// Le regole sul lavoro sportivo sono da far controllare ai consulenti: sempre «valori di partenza», mai «per legge». Il registro dei rimborsi forfettari non è ancora in main: non descriverlo.
+// Le regole sul lavoro sportivo sono da far controllare ai consulenti: sempre «valori di partenza», mai «per legge». Figure aggiunte: non ancora provate nel browser, niente istruzioni passo passo.
 return [
     [
         'topic' => 'gestionale', 'section' => 'Sport', 'slug' => 'gestionale-sport',
@@ -9,7 +9,7 @@ return [
         'body' => <<<'MD'
 > Vale per il gestionale online. Lo Sport è una funzione aggiunta a parte, accesa ente per ente: finché non è accesa per la tua associazione la voce **Sport** non compare.
 
-Il modulo Sport tiene in ordine quello che serve a un'associazione sportiva: le affiliazioni, le tessere degli enti, le assicurazioni dei volontari e i compensi del lavoro sportivo. **Non fa le dichiarazioni e non trasmette niente**: prepara i dati per il commercialista.
+Il modulo Sport tiene in ordine quello che serve a un'associazione sportiva: le affiliazioni, le tessere degli enti, le assicurazioni e i rimborsi dei volontari e i compensi del lavoro sportivo. **Non fa le dichiarazioni e non trasmette niente**: prepara i dati per il commercialista.
 
 ## Dove si trova
 Nel menu **Sport**. Per vedere serve il permesso di vedere le persone, per modificare quello di modificare le schede.
@@ -39,6 +39,18 @@ I **valori di partenza** sono questi: fino a 5.000 € l'anno nessuna base contr
 
 **La comunicazione del rapporto** il gestionale non la fa: segna in elenco la scadenza (di partenza il 30 del mese dopo l'inizio) come promemoria. La comunicazione, le variazioni, le cessazioni e il libro unico li segue il commercialista.
 
+## Rimborsi ai volontari
+In **Sport → Rimborsi ai volontari** c'è il registro dei rimborsi forfettari ai volontari sportivi, anno per anno: volontario, data, evento, delibera (facoltativa), importo e note. Per vederlo serve il permesso di vedere le persone, per registrare o togliere quello di modificare le schede.
+
+Per ogni riga vedi il **totale del mese** di quella persona. Se supera il tetto mensile (**valore di partenza 400 €**, impostabile nelle **Regole fiscali**) compare un **avviso**: non blocca niente, puoi registrare comunque. La regolarità va verificata con il consulente.
+
+Questi rimborsi **non entrano** nei calcoli del lavoro sportivo (soglie e ritenuta): se concorrano è ancora da verificare con i consulenti. Il registro tiene traccia, **non certifica**. Nell'esportazione dei dati trovi il file **sport/rimborsi-volontari.csv**; eliminando la persona, i suoi rimborsi si cancellano.
+
+## Figure aggiunte dall'associazione
+Nelle **Regole fiscali**, parte **Lavoro sportivo**, puoi aggiungere figure con un nome tuo, oltre a quelle di partenza. Una figura aggiunta non si cancella: si **spegne** e resta leggibile sui rapporti già registrati. Compare tra le figure quando registri un rapporto, nell'elenco e nelle esportazioni, e si calcola come «Altra mansione».
+
+Aggiungere una figura **non significa che la legge la riconosca** come lavoro sportivo: falla controllare al tuo consulente.
+
 ## La CU e il 730
 **Il gestionale non emette la CU né il 730 e non trasmette niente.** Ti dà la base, il riepilogo e il CSV da consegnare al commercialista.
 
@@ -53,7 +65,8 @@ Sono spenti di partenza e si accendono con la spunta dei promemoria Sport. Ogni 
 ## Se qualcosa non torna
 - **Non riesco a tesserare una persona**: non è un socio attivo (tutore, ospite o tessera sociale scaduta).
 - **L'imponibile non è zero**: il totale dei compensi dell'anno, anche quelli dichiarati altrove, ha superato la soglia.
-- **Elimino una persona**: le sue tessere, polizze, rapporti, compensi e dichiarazioni si cancellano.
+- **Elimino una persona**: le sue tessere, polizze, rapporti, compensi, dichiarazioni e rimborsi si cancellano.
+- **Il rimborso supera il tetto, posso registrarlo?** Sì, il gestionale avvisa soltanto; la regolarità va verificata con il consulente.
 - **Conservazione**: il modulo non conserva documenti «per legge» per conto dell'associazione; la conservazione spetta all'ente.
 
 ## Biglietto QR e ingresso sul posto

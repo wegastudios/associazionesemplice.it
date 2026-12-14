@@ -214,8 +214,8 @@ Quando serve proprio un rilascio per correggere quel difetto:
 - Conservazione: tutti i dump delle ultime 48 ore, poi il primo di ogni giorno per 30 giorni.
 - **Pulizia dei log del server** (titolare 10/12/2026, solo produzione): `deploy/log-cleanup.sh`, ogni notte alle 4:17 dal crontab
   messo da `remote.sh`. Cancella gli archivi mensili di accesso di cPanel (`~/logs/*-<Mese>-<AAAA>.gz`) e le statistiche AWStats
-  oltre 90 giorni; ruota ogni giorno `~/logs/php.error.log` e `shared/storage/logs/cron.log`, tenendo 90 giorni. Non tocca i log
-  di Supporto, Demo e Portale. Lavora solo dopo l'azione `pulizia-log-esegui`; prima si guarda la prova `pulizia-log`. Nei siti:
+  oltre 90 giorni; ruota ogni giorno `~/logs/php.error.log` e `shared/storage/logs/cron.log`, tenendo 90 giorni; dal 10/12 anche `~/logs/supporto-queue.log`, con copia e svuota (chi lo scrive lo tiene aperto; quale
+  processo sia lo deve individuare il Supporto). Non tocca i log di Demo e Portale. Lavora solo dopo l'azione `pulizia-log-esegui`; prima si guarda la prova `pulizia-log`. Nei siti:
   log di accesso «fino a 90 giorni»; Imunify360 escluso (lo gestisce SupportHost).
 - **Prova di ripristino** (`saas:backup:restore-test`, ogni settimana sullo staging): scarica l'ultimo dump di
   produzione, ne controlla l'impronta, lo decifra, lo ripristina nel database di prova (che viene svuotato) e

@@ -46,7 +46,7 @@ const remove = () => {
             </p>
         </section>
 
-        <form v-if="canEdit && !locked" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="save">
+        <form v-if="canEdit && !locked" class="card mb-6 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="save">
             <div>
                 <label for="a-kind" class="mb-1 block text-sm font-semibold">Tipo</label>
                 <select id="a-kind" v-model="form.kind" class="field w-full"><option v-for="k in kinds" :key="k.value" :value="k.value">{{ k.label }}</option></select>
@@ -75,11 +75,11 @@ const remove = () => {
                 <label for="a-q2" class="mb-1 block text-sm font-semibold">Quorum 2ª conv. (%)</label>
                 <input id="a-q2" v-model="form.quorum_second" type="number" min="0" max="100" class="field w-full" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <label for="a-agenda" class="mb-1 block text-sm font-semibold">Ordine del giorno</label>
                 <textarea id="a-agenda" v-model="form.agenda" class="field w-full" rows="4" maxlength="5000"></textarea>
             </div>
-            <div class="sm:col-span-2 lg:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-4">
                 <button type="submit" class="btn btn-primary" :disabled="form.processing">Salva</button>
             </div>
         </form>

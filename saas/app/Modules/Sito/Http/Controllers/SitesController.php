@@ -19,7 +19,9 @@ use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteAssets;
 use App\Modules\Sito\Services\SiteEditor;
 use App\Modules\Sito\Services\SiteError;
+use App\Modules\Sito\Services\SiteModules;
 use App\Modules\Sito\Services\SiteService;
+use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +46,8 @@ final readonly class SitesController
         private ImageGeneration $imageAi,
         private CurrentOperator $operator,
         private OrgContext $context,
+        private SiteServices $services,
+        private SiteModules $modules,
     ) {}
 
     public function index(): Response
@@ -85,7 +89,7 @@ final readonly class SitesController
         $spec = $this->editor->draft($model, $this->orgName());
 
         return Inertia::render('Sito/Editor', [
-            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled, 'regen' => self::regenState($model)],
+            'site' => ['id' => $model->id, 'label' => $model->label, 'subdomain' => $model->subdomain, 'status' => $model->status, 'customDomain' => $model->custom_domain, 'stats' => $model->stats_enabled, 'statsConsent' => $model->stats_consent, 'regen' => self::regenState($model)],
             'pages' => $this->editor->editable($spec),
             'questions' => Questionnaire::questions(Profile::from($model->profile)),
             'brief' => (object) $model->brief,
@@ -97,6 +101,8 @@ final readonly class SitesController
             'imageAi' => $this->imageAi->available(),
             'ownDomain' => $this->sites->ownDomain(),
             'visits' => $this->stats->summary($model->id),
+            'services' => $this->services->panel($model),
+            'modules' => $this->modules->panel($model->org_id, $model->id),
         ]);
     }
 
@@ -284,9 +290,12 @@ final readonly class SitesController
     /** Accende o spegne le statistiche senza cookie del sito. */
     public function setStats(Request $request, string $site): RedirectResponse
     {
-        $request->validate(['on' => ['required', 'boolean']]);
+        $request->validate(['on' => ['required', 'boolean'], 'consent' => ['sometimes', 'boolean']]);
         $model = Site::query()->findOrFail($site);
         $model->stats_enabled = $request->boolean('on');
+        if ($request->has('consent')) {
+            $model->stats_consent = $request->boolean('consent');
+        }
         $model->save();
 
         return back();

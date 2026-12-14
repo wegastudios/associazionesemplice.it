@@ -38,14 +38,22 @@
         </ul>
         <p class="muted">Vanno fuori i dump dei database e gli archivi mensili dei conteggi d'uso (solo numeri, senza persone né associazioni), cifrati con la chiave pubblica dei backup: chi ha accesso alla destinazione non li può aprire. I file delle associazioni non sono in questa copia: la loro conservazione è a carico dell'associazione. La copia sul server e quella oraria sul PC restano come sono.</p>
         @if ($canEdit)
-            <div style="display:flex;gap:12px;flex-wrap:wrap">
-                <form method="post" action="{{ route('platform.settings.external.test') }}">@csrf<button type="submit" @disabled(! $status['configured'])>Prova il collegamento</button></form>
+            <div class="row-actions">
+                <form method="post" action="{{ route('platform.settings.external.test') }}">@csrf<button type="submit" @disabled(! $status['configured']) @if (! $status['configured']) aria-describedby="external-hint" @endif>Prova il collegamento</button></form>
                 @if ($status['active'])
                     <form method="post" action="{{ route('platform.settings.external.activate') }}">@csrf<input type="hidden" name="on" value="0"><button type="submit">Disattiva</button></form>
                 @else
-                    <form method="post" action="{{ route('platform.settings.external.activate') }}">@csrf<input type="hidden" name="on" value="1"><button class="primary" type="submit" @disabled(! $status['can_activate'])>Attiva</button></form>
+                    <form method="post" action="{{ route('platform.settings.external.activate') }}">@csrf<input type="hidden" name="on" value="1"><button class="primary" type="submit" @disabled(! $status['can_activate']) @if (! $status['can_activate']) aria-describedby="external-hint" @endif>Attiva</button></form>
+                @endif
+                @if ($status['last_test'])
+                    <span class="tag {{ $status['last_test']['ok'] ? 'ok' : 'error' }}" style="margin:0">Ultima prova {{ $status['last_test']['ok'] ? 'riuscita' : 'non riuscita' }} · {{ \Illuminate\Support\Carbon::parse($status['last_test']['at'])->timezone('Europe/Rome')->format('d/m/Y H:i') }}</span>
                 @endif
             </div>
+            @if (! $status['configured'])
+                <p id="external-hint" class="muted small">Imposta prima server e impronta (qui sotto, «Destinazione SFTP»): poi si può provare il collegamento.</p>
+            @elseif (! $status['can_activate'] && ! $status['active'])
+                <p id="external-hint" class="muted small">«Attiva» si sblocca dopo una prova del collegamento riuscita.</p>
+            @endif
         @endif
     </div>
 

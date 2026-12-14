@@ -163,7 +163,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::put('/area-soci/app', [PwaController::class, 'update'])->name('member.staff.pwa');
     Route::delete('/area-soci/app/chiavi', [PwaController::class, 'resetKeys'])->middleware('password.confirm')->name('member.staff.pwa.keys');
     Route::put('/area-soci/wallet', [WalletController::class, 'update'])->middleware('can:org.settings')->name('member.staff.wallet');
-    Route::post('/area-soci/wallet/apple', [WalletController::class, 'saveApple'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.apple');
     Route::post('/area-soci/wallet/google', [WalletController::class, 'saveGoogle'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.google');
     Route::delete('/area-soci/wallet', [WalletController::class, 'clear'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.wallet.clear');
 });

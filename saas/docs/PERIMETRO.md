@@ -192,7 +192,7 @@ delle fatture passive via SDI per chi ha partita IVA, con un limite d'uso ragion
 | Risorse e prenotazioni | impianti, sale, posti barca, postazioni; tariffe soci e non soci; liste d'attesa; calendario di occupazione | **numero di risorse per tipologia**, versione Web o Interna (sotto) |
 | Sito | builder AI, sottodominio, rigenerazioni mensili incluse | fisso |
 | Fattura elettronica | 50 fatture emesse all'anno, conservazione | fisso, più ricariche |
-| Comunicazioni | email di massa e newsletter, avvisi di gruppo, SMS | fisso, SMS a consumo |
+| Comunicazioni | email di massa e newsletter, avvisi di gruppo, SMS | fisso; SMS pagati dall'associazione al suo fornitore (account proprio) |
 | Contabilità avanzata | partita doppia, competenza, stato patrimoniale e rendiconto gestionale ETS; **parte fiscale**: IVA e corrispettivi, L.398, 5 per mille, rendiconto per cassa | fisso |
 | Vita associativa | assemblee, deleghe, votazioni online, verbali, libri sociali | fisso |
 | Sport | affiliazioni e tesseramenti con federazioni ed enti di promozione, registro safeguarding, compensi dei collaboratori sportivi (da sviluppare) | fisso |
@@ -236,7 +236,7 @@ database dedicato, ricariche di fatture elettroniche, SMS e rigenerazioni del si
 
 Prezzi **di listino**, come se fossimo già consolidati; le promo si applicano sopra. Tutti **IVA esclusa** (per le
 associazioni senza partita IVA l'IVA è un costo: da ricordare nella comunicazione). **Annuale = 10 mensilità.**
-**Nessuna commissione** su pagamenti e prenotazioni.
+**Nessuna commissione** su pagamenti e prenotazioni (confermato da Luca l'11/12/2026: «Nessuna commissione nostra»): l'associazione paga solo le commissioni del suo fornitore, dal proprio account.
 
 ### Base: Gestionale, a scaglioni marginali di soci
 
@@ -276,7 +276,7 @@ Confronto: TeamSystem 26–42 € (69 con la partita doppia) senza scala per soc
 | **Versione Interna** di ciascuna (prenota solo l'operatore) | 50% della Web |
 | **Sito** | 19 € |
 | **Fattura elettronica** (50 fatture emesse all'anno) | 7 € |
-| **Comunicazioni** | 9 €, SMS a consumo |
+| **Comunicazioni** | 9 €; SMS dal fornitore dell'associazione (Brevo o Twilio, account proprio), tetto 500 pezzi al mese |
 | **Contabilità avanzata** | 19 € |
 | **Vita associativa** | 7 € |
 | **Sport** | 12 € |
@@ -295,10 +295,10 @@ dall'una all'altra in qualsiasi momento.
 | Voce | Prezzo |
 |---|---|
 | Operatore aggiuntivo | 3 €/mese l'uno |
-| Dominio personalizzato (collegamento e certificato; registrazione a carico del cliente) | 3 €/mese |
+| Dominio personalizzato (collegamento e certificato; il dominio lo compra e lo intesta l'associazione dal proprio account, con un nostro link affiliato) | 3 €/mese |
 | Database dedicato | 25 €/mese |
 | Ricarica fatture elettroniche (scadono 12 mesi dopo l'acquisto) | 50 fatture 15 € · 200 fatture 40 € |
-| SMS | circa 0,10 € l'uno, da tarare sul costo del fornitore |
+| SMS | nessuna rivendita (11/12/2026): l'associazione li paga al suo fornitore dal proprio account; noi al più un link partner |
 | Rigenerazioni del sito oltre quelle incluse | 10 rigenerazioni 5 € |
 | Spazio file oltre quello incluso | 10 GB 3 €/mese |
 
