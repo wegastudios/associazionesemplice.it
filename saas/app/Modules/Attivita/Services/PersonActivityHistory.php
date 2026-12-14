@@ -33,7 +33,7 @@ final readonly class PersonActivityHistory implements PersonActivities
     /** @return list<array{activity_id: string, name: string, kind: string, year: string, from: string, to: string|null, archived: bool, due: int, paid: int, regular: bool, months: list<array{month: string, due: int, paid: int, state: string}>}> */
     private function courses(string $personId): array
     {
-        $ids = array_values(array_map('strval', Enrollment::query()->where('person_id', $personId)->pluck('activity_id')->all()));
+        $ids = array_values(array_filter(Enrollment::query()->where('person_id', $personId)->pluck('activity_id')->all(), 'is_string'));
         if ($ids === []) {
             return [];
         }
