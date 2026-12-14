@@ -68,7 +68,7 @@ final class FiscalRulesPage {
 
 	/** L'unità accanto al campo del nuovo valore. */
 	private static function unit( string $type ): string {
-		$units = array( 'cents' => '€', 'percent' => '%', 'months' => Texts::t( 'mesi' ), 'day' => Texts::t( 'del mese' ) );
+		$units = array( 'cents' => '€', 'percent' => '%', 'months' => Texts::t( 'mesi' ), 'month' => Texts::t( 'mese (1-12)' ), 'day' => Texts::t( 'giorno del mese' ) );
 		return $units[ $type ] ?? '';
 	}
 }

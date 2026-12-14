@@ -14,7 +14,7 @@ L'interruttore si accende per una sola associazione dal pannello «Gestisci SaaS
 | Notifiche push | (stesso dell'app dei soci) | app dei soci accesa |
 | Email a gruppi, SMS, newsletter | `SAAS_COMMUNICATIONS` (le tre insieme) | posta della piattaforma funzionante; per SMS e newsletter le chiavi dell'associazione |
 | Tessera nel Wallet | app dei soci + «Tessera nel telefono» nelle impostazioni dell'associazione | certificato Apple della piattaforma ([WALLET_APPLE.md](WALLET_APPLE.md)) e/o chiave Google dell'associazione |
-| Pagamenti con SumUp | **nessun interruttore suo** (vedi sotto) | pacchetto area soci e chiavi SumUp dell'associazione |
+| Pagamenti con SumUp | `SAAS_SUMUP` | pacchetto area soci e chiavi SumUp dell'associazione |
 
 I pacchetti `communications` e `member_app` non sono in vendita (nascosti nel catalogo): finché non lo diventano, l'unica strada è «acceso anche fuori piano».
 
@@ -54,7 +54,9 @@ Con Brevo o Mailchimp, account e lista dell'associazione. La disiscrizione la ge
 3. Disiscrivilo dal fornitore: il gestionale non lo reiscrive. La sincronizzazione gira ogni notte (`saas:newsletter:sync`).
 
 ### 6. Pagamenti con SumUp
-**Attenzione:** SumUp non ha un interruttore di rilascio. Un'associazione con il pacchetto area soci lo attiva da sola inserendo le sue chiavi in «Pagamenti online». Per tenerlo fermo finché non c'è il sì serve un interruttore nel codice (da decidere).
+Ha il suo interruttore (`sumup`), spento di partenza (Luca, 14/12/2026). Spento: SumUp non si offre ai soci e il riquadro non compare in «Pagamenti online»; un pagamento già avviato si registra comunque.
+
+0. Accendi `sumup` per l'associazione di prova.
 1. Con le chiavi di prova dell'associazione di prova: «Prova di nuovo la connessione», poi un pagamento di prova.
 2. Controlla che il pagamento sia registrato **una sola volta** e la ricevuta esca.
 3. Chiudi la pagina di SumUp prima di tornare: entro 15 minuti il controllo automatico (`saas:sumup:check-pending`) registra comunque l'incasso.

@@ -2,11 +2,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import GestoriEvento from '../../components/GestoriEvento.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null },
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null }, holds: Boolean, eventStaff: { type: Array, default: null },
 });
 
 const a = props.activity ?? {};
@@ -14,7 +15,7 @@ const today = new Date().toISOString().slice(0, 10);
 const form = useForm({
     name: a.name ?? '', kind: a.kind ?? 'course', social_year: a.social_year ?? props.years[0], billing: a.billing ?? 'monthly',
     fee: a.fee ?? '', guest_fee: a.guest_fee ?? '', instructor_person_id: a.instructor_person_id ?? '', fund_mode: a.fund_mode ?? '', fund_value: a.fund_value ?? '', weekdays: a.weekdays ?? [], schedule: (a.schedule ?? []).map((r) => ({ ...r })), slot_minutes: a.slot_minutes ?? 0, slot_mode: a.slot_mode || (a.kind === 'course' ? 'single' : 'seats'), slot_seats: a.slot_seats ?? 1, slot_book: a.slot_book || 'fixed',
-    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', sport: a.sport ?? '', discipline: a.discipline ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '',
+    starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', location: a.location ?? '', sport: a.sport ?? '', discipline: a.discipline ?? '', notes: a.notes ?? '', price_lists: a.price_lists ?? '', hold_hours: a.hold_hours ?? '',
     with_vat: a.with_vat ?? false, vat_rate: a.vat_rate ?? 0,
     resource: a.resource ?? '', occupy_on_booking: a.occupy_on_booking ?? false, cancellable: a.cancellable ?? false, ticket_qr: a.ticket_qr ?? false, cancel_policy: a.cancel_policy ?? '', move_conflicts: false,
     block_on: a.block_on ?? false, block_with: a.block_with ?? '', block_name: a.block_name ?? '',
@@ -98,6 +99,11 @@ const slotFor = ref(null);
 const slotForm = useForm({ slot: '', from: today });
 const startSlot = (e) => { slotFor.value = e.person_id; slotForm.reset(); slotForm.clearErrors(); };
 const submitSlot = () => slotForm.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${slotFor.value}/turno`, { preserveScroll: true, onSuccess: () => { slotFor.value = null; } });
+// Variante del contributo e nota di un iscritto (corsi con varianti, come il plugin).
+const priceFor = ref(null);
+const priceForm = useForm({ price_list: '', fee_note: '' });
+const startPrice = (e) => { priceFor.value = e.person_id; priceForm.price_list = e.price_list ?? ''; priceForm.fee_note = e.fee_note ?? ''; priceForm.clearErrors(); };
+const submitPrice = () => priceForm.post(`/gestionale/attivita/${props.activity.id}/iscrizioni/${priceFor.value}/contributo`, { preserveScroll: true, onSuccess: () => { priceFor.value = null; } });
 // Corsi con il turno da prenotare (PR 6): la segreteria prenota, cambia o toglie il turno di una lezione per un iscritto.
 const weeklyForm = useForm({ person: '', date: '', start: '' });
 const weeklyPeople = computed(() => (props.activity?.enrollments ?? []).filter((e) => e.active));
@@ -278,14 +284,19 @@ const label = 'space-y-1 text-sm';
                     <span v-else class="text-muted">0 = senza turni. Con i turni, aggiungendo le date l'orario di ogni giorno si divide in turni da prenotare uno per uno. «Un turno, una prenotazione»: il turno è di chi lo prenota (con le persone che prenota insieme).</span>
                     <span v-if="form.errors.slot_minutes" class="text-danger">{{ form.errors.slot_minutes }}</span>
                 </div>
-                <label v-if="isBookable" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Listini</span>
-                    <textarea v-model="form.price_lists" rows="2" :class="field" placeholder="Ingresso singolo 10,00&#10;Pacchetto da 5 ingressi 40 x5" />
-                    <span class="text-muted">Facoltativi, uno per riga: nome e prezzo. Per un pacchetto di ingressi aggiungi «x» e il numero di ingressi. Senza listino vale l'importo per i soci o per gli ospiti.</span>
+                <label v-if="isBookable || isCourse" :class="[label, 'sm:col-span-3']"><span class="font-semibold">{{ isCourse ? 'Varianti del contributo' : 'Listini' }}</span>
+                    <textarea v-model="form.price_lists" rows="2" :class="field" :placeholder="isCourse ? 'Secondo corso 45,00\nFamiglia 40,00' : 'Ingresso singolo 10,00\nPacchetto da 5 ingressi 40 x5'" />
+                    <span v-if="isCourse" class="text-muted">Facoltative, una per riga: nome e importo per ogni periodo di pagamento (per esempio «Secondo corso», «Famiglia»). La variante la assegna la segreteria al singolo iscritto, dall'elenco degli iscritti; senza variante vale la quota base.</span>
+                    <span v-else class="text-muted">Facoltativi, uno per riga: nome e prezzo. Per un pacchetto di ingressi aggiungi «x» e il numero di ingressi. Senza listino vale l'importo per i soci o per gli ospiti.</span>
                     <span v-if="form.errors.price_lists" class="text-danger">{{ form.errors.price_lists }}</span></label>
                 <div v-if="form.kind !== 'course'" :class="[label, 'sm:col-span-3']">
                     <label class="flex items-center gap-2"><input v-model="form.ticket_qr" type="checkbox" /> <span class="font-semibold">Biglietto QR per ogni prenotazione</span></label>
                     <span class="block text-muted">Il socio vede il QR nella sua area; la segreteria lo legge da «Ingresso con il biglietto» e registra l'ingresso come presenza.</span>
                 </div>
+                <label v-if="holds && form.kind !== 'course'" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Ore per pagare, poi il posto si libera</span>
+                    <input v-model="form.hold_hours" type="number" min="0" max="720" :class="field" placeholder="mai" />
+                    <span class="text-muted">Per le date con i posti limitati e un contributo: chi prenota e non versa nulla entro queste ore perde il posto, che passa al primo della lista d'attesa (gli scrive un'email). Non si libera mai un posto già pagato anche in parte, con un pagamento online in corso, con l'ingresso registrato o per una data passata. Vuoto o 0 = mai.</span>
+                    <span v-if="form.errors.hold_hours" class="text-danger">{{ form.errors.hold_hours }}</span></label>
                 <div v-if="isBookable" :class="[label, 'sm:col-span-3']">
                     <label class="flex items-center gap-2"><input v-model="form.cancellable" type="checkbox" /> <span class="font-semibold">Il socio può annullare o cambiare data da solo anche se è a pagamento</span></label>
                     <span class="block text-muted">Le prenotazioni gratuite si annullano sempre fino all'inizio. Senza questa scelta, per quelle a pagamento il socio scrive alla segreteria.</span>
@@ -391,6 +402,8 @@ const label = 'space-y-1 text-sm';
             </div>
         </section>
 
+        <GestoriEvento v-if="activity && activity.bookable && eventStaff" :activity-id="activity.id" :people="eventStaff" :can-edit="canEdit" :archived="activity.archived" />
+
         <template v-if="activity">
             <section v-if="!activity.bookable" class="mt-6 card p-4 sm:p-5" aria-labelledby="enrolled-title">
                 <h2 id="enrolled-title" class="mb-3 text-lg font-bold">Iscritti</h2>
@@ -403,6 +416,8 @@ const label = 'space-y-1 text-sm';
                             <span :class="['rounded px-2 py-0.5', e.regular ? 'bg-salvia/15' : 'bg-danger/15 text-danger']">{{ e.regular ? 'in regola' : 'da versare ' + e.balance_label.replace('-', '') }}</span>
                             <span class="text-muted">dovuto {{ e.due }} · versato {{ e.paid }}</span>
                             <span v-if="e.paid_by" class="text-muted">· iscritto da un altro socio: {{ e.paid_by }}</span>
+                            <span v-if="e.variant || e.fee_note" class="text-muted">· contributo: {{ [e.variant, e.fee_note].filter(Boolean).join(' — ') }}</span>
+                            <button v-if="activity.variants.length && canEdit && !activity.archived" type="button" class="text-accent hover:underline" @click="startPrice(e)">Variante del contributo</button>
                             <span v-if="slots && e.active" class="text-muted">· turno: {{ slots.people[e.person_id] ?? 'non assegnato' }}</span>
                             <button v-if="slots && e.active && canEdit && !activity.archived" type="button" class="text-accent hover:underline" @click="startSlot(e)">{{ slots.people[e.person_id] ? 'Cambia turno' : 'Assegna il turno' }}</button>
                             <button v-for="c in e.coin_months ?? []" :key="c.month" type="button" class="text-accent hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline" :disabled="c.short" :title="c.short ? 'Saldo insufficiente' : undefined" @click="payCoins(e, c)">{{ c.label }}</button>
@@ -416,6 +431,14 @@ const label = 'space-y-1 text-sm';
                             <template v-if="e.paid_months.length">Pagati: {{ e.paid_months.map(monthLabel).join(', ') }}. </template>
                             <template v-if="e.unpaid.length">Da pagare: {{ e.unpaid.map(monthLabel).join(', ') }}.</template>
                         </p>
+                        <form v-if="priceFor === e.person_id" class="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line p-3" @submit.prevent="submitPrice">
+                            <label :class="label"><span class="font-semibold">Contributo</span>
+                                <select v-model="priceForm.price_list" :class="field"><option value="">Quota base</option><option v-for="v in activity.variants" :key="v.key" :value="v.key">{{ v.label }}</option></select></label>
+                            <label :class="label"><span class="font-semibold">Nota (facoltativa)</span><input v-model="priceForm.fee_note" maxlength="190" :class="field" /></label>
+                            <button type="submit" class="btn btn-primary" :disabled="priceForm.processing">Salva</button>
+                            <button type="button" class="btn btn-secondary" @click="priceFor = null">Chiudi</button>
+                            <span v-if="priceForm.errors.ledger" class="w-full text-danger">{{ priceForm.errors.ledger }}</span>
+                        </form>
                         <form v-if="slots && slotFor === e.person_id" class="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line p-3" @submit.prevent="submitSlot">
                             <label :class="label"><span class="font-semibold">Turno</span>
                                 <select v-model="slotForm.slot" :class="field" required><option value="" disabled>Scegli…</option><option v-for="s in slots.options" :key="s.key" :value="s.key">{{ s.label }}{{ s.left < 1 ? ' (occupato)' : '' }}</option></select></label>

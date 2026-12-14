@@ -804,7 +804,7 @@ class PeopleService {
 			)
 		);
 		if ( ! empty( $in['membership'] ) ) {
-			$this->set_membership( $id, Settings::membership_year()->label(), true, 'manual' );
+			$this->set_membership( $id, Settings::membership_year()->label(), true, 'manual', null, Texts::t( 'Passaggio da ospite a socio' ) );
 		}
 		Audit::log( 'person.promoted', 'person', $id, array( 'from' => 'guest', 'to' => $type ) );
 		GuestInvite::forget_person( $id ); // è diventato socio: l'avviso «da invitare ad associarsi» non serve più
@@ -1239,7 +1239,12 @@ class PeopleService {
 	}
 
 	/** Iscrive o toglie l'iscrizione per un anno sociale (es. "2025/2026"). Non vale per fondatori e ospiti. */
-	public function set_membership( int $person_id, string $year_label, bool $enabled, string $source = 'manual', ?int $tx_id = null ): void {
+	/**
+	 * Attiva o toglie la tessera di un anno. Il motivo di un'attivazione a mano (senza incasso) va nel registro delle azioni: dalla scheda del socio è obbligatorio ({@see Admin\Actions}), come nel gestionale.
+	 *
+	 * @param string $reason perché la tessera non passa da un incasso (per l'attivazione a mano)
+	 */
+	public function set_membership( int $person_id, string $year_label, bool $enabled, string $source = 'manual', ?int $tx_id = null, string $reason = '' ): void {
 		$p = $this->get( $person_id );
 		if ( ! $p ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
@@ -1250,6 +1255,7 @@ class PeopleService {
 		if ( MemberType::is_auto_renewed( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Il socio fondatore ha la tessera sempre valida: non c\'è nulla da rinnovare o togliere.' );
 		}
+		$reason = mb_substr( trim( $reason ), 0, 200 );
 		list( $label, $from, $to ) = $this->membership_span( $person_id, $year_label );
 		YearLock::assert_range_open( $from, $to ); // una tessera che cade interamente in anni fiscali chiusi non si aggiunge né si toglie: l'anno fiscale va riaperto
 		if ( $enabled ) {
@@ -1257,7 +1263,7 @@ class PeopleService {
 		} else {
 			$this->db()->update( Db::t( 'memberships' ), array( 'deleted_at' => Db::now() ), array( 'person_id' => $person_id, 'social_year' => $label ) );
 		}
-		Audit::log( $enabled ? 'membership.set' : 'membership.removed', 'person', $person_id, array( 'social_year' => $label, 'source' => $source ) );
+		Audit::log( $enabled ? 'membership.set' : 'membership.removed', 'person', $person_id, array_filter( array( 'social_year' => $label, 'source' => $source, 'reason' => $reason ), 'strlen' ) );
 	}
 
 	/**

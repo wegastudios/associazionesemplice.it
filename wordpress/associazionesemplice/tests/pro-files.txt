@@ -163,3 +163,9 @@ FiscalRules.php
 Admin/FiscalRulesPage.php
 SportWork.php
 Admin/SportWorkPage.php
+SportFlatRefunds.php
+Admin/SportFlatRefundsPage.php
+Transparency.php
+Admin/TransparencyPage.php
+AiQuestions.php
+Admin/AiQuestionsPage.php

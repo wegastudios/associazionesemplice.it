@@ -14,6 +14,10 @@ final class FiscalRules {
 	const REFUND_DAY   = 'rimborsi.autocertificazione_giorno';
 	const REFUND_MONTH = 'rimborsi.autocertificazione_mese';
 	const FPM_MONTHS   = 'cinque_per_mille.rendiconto_mesi';
+	const TRANSP_THRESHOLD  = 'trasparenza.soglia';
+	const TRANSP_MONTH      = 'trasparenza.scadenza_mese';
+	const TRANSP_DAY        = 'trasparenza.scadenza_giorno';
+	const SPORT_FLAT        = 'sport.volunteer_flat_cents';
 	const SPORT_CONTRIB     = 'sport.contribution_threshold_cents';
 	const SPORT_TAX         = 'sport.tax_threshold_cents';
 	const SPORT_WITHHOLDING = 'sport.withholding_bp';
@@ -21,7 +25,7 @@ final class FiscalRules {
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
-	 * Le regole, nell'ordine della pagina: sezione, etichetta, tipo (cents o months), valore di partenza, minimo, massimo, fonte, funzione che la usa.
+	 * Le regole, nell'ordine della pagina: sezione, etichetta, tipo (cents, months, month = mese dell'anno, day = giorno del mese), valore di partenza, minimo, massimo, fonte, funzione che la usa.
 	 *
 	 * @return array<string,array{section:string,label:string,type:string,default:int,min:int,max:int,source:string,feature:string}>
 	 */
@@ -31,6 +35,11 @@ final class FiscalRules {
 			self::REFUND_DAY   => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al giorno per volontario', 'type' => 'cents', 'default' => 1000, 'min' => 0, 'max' => 100000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::REFUND_MONTH => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al mese per volontario', 'type' => 'cents', 'default' => 15000, 'min' => 0, 'max' => 1000000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::FPM_MONTHS   => array( 'section' => '5 per mille', 'label' => 'Mesi dall\'accredito per redigere il rendiconto', 'type' => 'months', 'default' => 12, 'min' => 1, 'max' => 36, 'source' => 'D.P.C.M. 23/7/2020 art. 16 c. 1', 'feature' => 'fivepm' ),
+			// Trasparenza dei contributi pubblici: da far controllare ai consulenti (soglia sul totale dell'anno o per ente erogante)
+			self::TRANSP_THRESHOLD => array( 'section' => 'Trasparenza', 'label' => 'Contributi pubblici dell\'anno da cui vanno pubblicati', 'type' => 'cents', 'default' => 1000000, 'min' => 0, 'max' => 10000000000, 'source' => 'L. 124/2017 art. 1 c. 125. Da far controllare ai consulenti', 'feature' => 'fiscal' ),
+			self::TRANSP_MONTH     => array( 'section' => 'Trasparenza', 'label' => 'Mese della scadenza della pubblicazione, nell\'anno dopo', 'type' => 'month', 'default' => 6, 'min' => 1, 'max' => 12, 'source' => 'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', 'feature' => 'fiscal' ),
+			self::TRANSP_DAY       => array( 'section' => 'Trasparenza', 'label' => 'Giorno della scadenza della pubblicazione', 'type' => 'day', 'default' => 30, 'min' => 1, 'max' => 31, 'source' => 'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', 'feature' => 'fiscal' ),
+			self::SPORT_FLAT       => array( 'section' => 'Sport', 'label' => 'Tetto mensile dei rimborsi forfettari ai volontari sportivi', 'type' => 'cents', 'default' => 40000, 'min' => 0, 'max' => 10000000, 'source' => 'D.Lgs. 36/2021, art. 29; i rimborsi concorrono alla soglia imponibile. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 			self::SPORT_CONTRIB     => array( 'section' => 'Lavoro sportivo', 'label' => 'Compensi annui fino a cui non si pagano contributi previdenziali', 'type' => 'cents', 'default' => 500000, 'min' => 0, 'max' => 100000000, 'source' => 'D.Lgs. 36/2021 artt. 35-36; interpello AdE 14/2025. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 			self::SPORT_TAX         => array( 'section' => 'Lavoro sportivo', 'label' => 'Compensi annui fino a cui non c\'è reddito imponibile', 'type' => 'cents', 'default' => 1500000, 'min' => 0, 'max' => 100000000, 'source' => 'D.Lgs. 36/2021 artt. 35-36; interpello AdE 14/2025. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 			self::SPORT_WITHHOLDING => array( 'section' => 'Lavoro sportivo', 'label' => 'Ritenuta sulla parte oltre la soglia imponibile', 'type' => 'percent', 'default' => 2000, 'min' => 0, 'max' => 10000, 'source' => 'D.Lgs. 36/2021 artt. 35-36; interpello AdE 14/2025. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
@@ -117,8 +126,11 @@ final class FiscalRules {
 		if ( $rule && 'percent' === $rule['type'] ) {
 			return self::percent( $value ) . '%';
 		}
+		if ( $rule && 'month' === $rule['type'] ) {
+			return date_i18n( 'F', (int) gmmktime( 0, 0, 0, max( 1, min( 12, $value ) ), 1, 2000 ) );
+		}
 		if ( $rule && 'day' === $rule['type'] ) {
-			return Texts::t( 'giorno {n}', array( 'n' => $value ) );
+			return (string) $value;
 		}
 		return Money::format( $value );
 	}
