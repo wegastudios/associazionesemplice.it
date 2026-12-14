@@ -54,7 +54,10 @@ final readonly class SiteBookingController
 
         return $this->context->run($org['id'], function () use ($site, $activity, $request, $org): Response {
             $opening = $this->opening($activity);
-            $old = array_map(static fn (mixed $v): string => is_string($v) ? $v : '', $request->only([...array_keys(self::LABELS), 'session_id']));
+            $old = [];
+            foreach ([...array_keys(self::LABELS), 'session_id'] as $key) {
+                $old[$key] = $request->string($key)->toString();
+            }
             $rules = [
                 'first_name' => ['required', 'string', 'max:80'], 'last_name' => ['required', 'string', 'max:80'],
                 'email' => ['required', 'email', 'max:190'], 'phone' => ['required', 'string', 'max:30'],
