@@ -8,6 +8,7 @@ use App\Modules\Contabilita\Contracts\Income;
 use App\Modules\Contabilita\Contracts\IncomeLine;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\PublicContributions;
 use App\Modules\Contabilita\Fiscal\ContabilitaFiscalRules;
 use App\Modules\Contabilita\Fiscal\TransparencyAddOnData;
 use App\Modules\Contabilita\Fiscal\TransparencyService;
@@ -49,7 +50,8 @@ it('somma i contributi dell\'anno, avvisa prima della scadenza finché non sono 
         $y = $t->year(2027);
         expect($y['total'])->toBe(1_000_000)->and($y['rows'])->toHaveCount(3)->and($y['must_publish'])->toBeTrue()
             ->and($y['due'])->toBe('2028-06-30')->and($y['published_on'])->toBeNull()
-            ->and(collect($t->categories())->firstWhere('id', $other)['public'])->toBeTrue();
+            ->and(collect($t->categories())->firstWhere('id', $other)['public'])->toBeTrue()
+            ->and(app(PublicContributions::class)->enabled())->toBeTrue()->and(app(PublicContributions::class)->year(2027)['total'])->toBe(1_000_000);
 
         expect($t->alerts('2028-04-30'))->toBe([]);
         $alerts = $t->alerts('2028-05-10');
