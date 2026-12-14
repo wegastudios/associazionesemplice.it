@@ -68,6 +68,11 @@ final readonly class ActivityReminders
     /** Manda il promemoria (dal lavoro in coda), se la prenotazione c'è ancora. */
     public function sendQueued(string $personId, string $kind, string $ref, string $today): void
     {
+        if ($kind === CourseDueReminders::KIND) {
+            app(CourseDueReminders::class)->send($personId, $ref);
+
+            return;
+        }
         $to = $this->recipient($personId);
         $text = $kind === 'event' ? $this->eventText($personId, $ref, self::tomorrow($today)) : $this->lessonText($personId, $ref, self::tomorrow($today));
         if ($to === null || $text === null) {

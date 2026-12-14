@@ -41,6 +41,7 @@ const groups = [
         { href: '/gestionale/aspetto-fiscale', label: 'Aspetto fiscale', icon: Receipt, can: 'org.settings' },
         { href: '/gestionale/verifica-ricevute', label: 'Verifica delle ricevute', icon: Receipt, can: 'org.settings' },
         { href: '/gestionale/esportazione', label: 'Copie di sicurezza', icon: Download, can: 'org.settings' },
+        { href: '/gestionale/registro', label: 'Registro delle azioni', icon: ClipboardList, can: 'audit.view' },
         { href: '/gestionale/configurazione', label: 'Configurazione guidata', icon: Settings, can: 'org.settings' },
     ] },
 ];
