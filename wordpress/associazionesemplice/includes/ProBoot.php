@@ -365,12 +365,14 @@ final class ProBoot {
 
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
+		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
 		return $d;
 	}
 
 	public static function settings_clean( $clean ) {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
+		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
 		return $clean;
 	}
 
