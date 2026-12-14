@@ -15,6 +15,8 @@ const props = defineProps({
     account: String,
     activity: String,
     category: { type: String, default: '' },
+    person: { type: String, default: '' },
+    personName: { type: String, default: '' },
     activities: Array,
     accounts: Array,
     categories: Array,
@@ -47,10 +49,10 @@ const showTools = ref(false);
 const detailId = ref(null);
 const detail = computed(() => props.rows.find((r) => r.id === detailId.value) ?? null);
 
-const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0));
+const filtersActive = computed(() => (props.account ? 1 : 0) + (props.activity ? 1 : 0) + (props.category ? 1 : 0) + (props.person ? 1 : 0));
 // I filtri chiedono al server solo i movimenti: conti, categorie, attività, saldi e impostazioni restano quelli della pagina.
-const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, ...changes }, {
-    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'rows', 'next', 'prev'],
+const filter = (changes) => router.get('/gestionale/prima-nota', { anno: props.year, conto: props.account, attivita: props.activity, voce: props.category, persona: props.person, ...changes }, {
+    preserveState: true, replace: true, only: ['year', 'account', 'activity', 'category', 'person', 'personName', 'rows', 'next', 'prev'],
 });
 const sendReceipt = (r) => router.post(`/gestionale/ricevute/${r.receipt_id}/invia`, {}, { preserveScroll: true });
 const setActivity = (r, id) => router.post(`/gestionale/prima-nota/${r.id}/attivita`, { activity_id: id || null }, { preserveScroll: true });
@@ -253,6 +255,9 @@ const label = 'block space-y-1.5 text-sm';
                         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
                     <span class="caption">Su una voce d’entrata compaiono anche i suoi storni (restituzioni), con il segno meno.</span></label>
+                <p v-if="person" class="text-sm"><span class="font-semibold">Persona:</span> {{ personName }}
+                    <button type="button" class="ml-2 text-xs underline" @click="filter({ persona: '' })">togli</button>
+                    <span class="caption block">I movimenti a suo nome e quelli che ha pagato, anche per altri.</span></p>
                 <button type="button" class="btn btn-primary btn-block" @click="showFilters = false">Mostra i movimenti</button>
             </div>
         </Sheet>
