@@ -466,6 +466,68 @@ final readonly class LedgerService implements Ledger
         return $known;
     }
 
+    public function replacementProblem(string $receiptId): string
+    {
+        $receipt = Str::isUuid($receiptId) ? $this->connection()->table('app.receipts')->where('id', $receiptId)->first(['voided_at']) : null;
+        if ($receipt === null || ($receipt->voided_at ?? null) === null) {
+            return 'Questa ricevuta non è annullata: non serve una sostitutiva.';
+        }
+        $have = $this->connection()->table('app.receipts')->where('replaces_id', $receiptId)->first(['number', 'year']);
+        if ($have !== null) {
+            return 'Esiste già la ricevuta sostitutiva n. '.self::scalarText($have->number ?? '').'/'.self::scalarText($have->year ?? '').'.';
+        }
+        $years = $this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->distinct()->pluck('fiscal_year')->all();
+        if ($years === []) {
+            return 'Non restano voci incassate: non c\'è nessuna ricevuta sostitutiva da emettere.';
+        }
+        $today = now('Europe/Rome')->toDateString();
+        $closed = $this->connection()->table('app.fiscal_years')->where('status', '<>', 'open')
+            ->where(static fn (Builder $q): Builder => $q->whereIn('year', $years)->orWhere(static fn (Builder $w): Builder => $w->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)))
+            ->orderBy('year')->value('year');
+
+        return $closed !== null ? 'Ricevuta sostitutiva non emessa: l\'anno fiscale '.self::scalarText($closed).' è chiuso.' : '';
+    }
+
+    public function issueReplacementReceipt(string $receiptId): string
+    {
+        /** @var array{id: string, label: string} $result */
+        $result = $this->transaction(function () use ($receiptId): array {
+            $problem = $this->replacementProblem($receiptId);
+            if ($problem !== '') {
+                throw new LedgerError($problem);
+            }
+            // Niente blocco sulla ricevuta (l'app non ha UPDATE su receipts): due sostitutive della stessa le ferma l'indice unico su replaces_id.
+            $old = $this->connection()->table('app.receipts')->where('id', $receiptId)->first(['number', 'year', 'payer_person_id']);
+            $rows = $this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->lockForUpdate()->get(['id', 'amount_cents']);
+            if ($old === null || $rows->isEmpty()) {
+                throw new LedgerError('Non restano voci incassate: non c\'è nessuna ricevuta sostitutiva da emettere.');
+            }
+            $today = now('Europe/Rome')->toDateString();
+            $year = $this->years->yearFor($today);
+            $number = $this->nextNumber('receipt', $year);
+            $id = Str::uuid7()->toString();
+            $total = (int) $rows->sum(static fn (object $r): int => is_numeric($r->amount_cents ?? null) ? (int) $r->amount_cents : 0);
+            $this->connection()->table('app.receipts')->insert([
+                'org_id' => $this->orgId(), 'id' => $id, 'year' => $year, 'number' => $number, 'issued_on' => $today,
+                'payer_person_id' => is_string($old->payer_person_id ?? null) ? $old->payer_person_id : null, 'total_cents' => $total,
+                'replaces_id' => $receiptId, 'created_by' => $this->userId(),
+            ]);
+            $this->connection()->table('app.transactions')->whereIn('id', $rows->pluck('id')->all())->update(['receipt_id' => $id]);
+            $replaces = self::scalarText($old->number ?? '').'/'.self::scalarText($old->year ?? '');
+            $this->audit->record('ledger.receipt_replaced', 'app.receipts', $id, ['receipt' => $number.'/'.$year, 'replaces' => $replaces, 'transactions' => $rows->count()]);
+
+            return ['id' => $id, 'label' => $number.'/'.$year];
+        });
+        Event::dispatch(new ReceiptIssued($result['id']));
+
+        return $result['label'];
+    }
+
+    private static function scalarText(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string
     {
         if ($fromAccountId === $toAccountId) {
