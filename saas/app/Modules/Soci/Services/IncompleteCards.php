@@ -75,7 +75,6 @@ final readonly class IncompleteCards
         $items = [];
         for ($offset = 0; ; $offset += self::CHUNK) {
             $rows = Person::query()->whereNull('left_on')->whereNull('anonymized_at')->whereNotIn('type', ['guest', 'guardian'])
-                
                 ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->offset($offset)->limit(self::CHUNK)->get();
             if ($rows->isEmpty()) {
                 break;
