@@ -12,6 +12,7 @@ use App\Modules\Contabilita\Http\Controllers\FundsController;
 use App\Modules\Contabilita\Http\Controllers\FundWatchController;
 use App\Modules\Contabilita\Http\Controllers\L398Controller;
 use App\Modules\Contabilita\Http\Controllers\LedgerAttachmentsController;
+use App\Modules\Contabilita\Http\Controllers\CashDuesController;
 use App\Modules\Contabilita\Http\Controllers\LedgerController;
 use App\Modules\Contabilita\Http\Controllers\LedgerTransferController;
 use App\Modules\Contabilita\Http\Controllers\MissionReportController;
@@ -136,6 +137,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/prima-nota/importa', [LedgerTransferController::class, 'import'])->middleware('db.long')->name('ledger.import.run');
         Route::post('/prima-nota/importa/{import}/annulla', [LedgerTransferController::class, 'cancel'])->whereUuid('import')->name('ledger.import.cancel');
         Route::post('/prima-nota/importa/{import}/riprendi', [LedgerTransferController::class, 'resume'])->whereUuid('import')->name('ledger.import.resume');
+        // Cassa dal dovuto (dal plugin): voci dovute di una o più persone, un incasso e una ricevuta.
+        Route::get('/prima-nota/cassa', [CashDuesController::class, 'show'])->middleware('can:accounting.income')->name('ledger.cash');
+        Route::post('/prima-nota/cassa', [CashDuesController::class, 'collect'])->middleware('can:accounting.income')->name('ledger.cash.collect');
         Route::post('/prima-nota/incassi', [LedgerController::class, 'income'])->middleware('can:accounting.income')->name('ledger.income');
         Route::post('/prima-nota/spese', [LedgerController::class, 'expense'])->middleware('can:accounting.expense')->name('ledger.expense');
         Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
