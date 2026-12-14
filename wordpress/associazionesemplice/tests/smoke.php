@@ -8098,6 +8098,17 @@ asem_ok( null !== asem_throws( function () { \AssociazioneSemplice\FivePerMille:
 asem_ok( 'reported' === \AssociazioneSemplice\FivePerMille::status( \AssociazioneSemplice\FivePerMille::get( $fp_2 ) ) && 0 === count( \AssociazioneSemplice\FivePerMille::alerts() ) && null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::report( $fp_1, $today, '' ); } ), '5 per mille: il rendiconto chiude l\'avviso (e non può essere vuoto)' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Prepara il promemoria per i soci' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Contributi ricevuti' );
+// trasmissione e pubblicazione del rendiconto: date tra il rendiconto e oggi, indirizzo obbligatorio per la pubblicazione
+asem_ok( null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_1, $today, '', '' ); } ), '5 per mille: senza rendiconto non si segna la trasmissione' );
+asem_ok( null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, '' ); } ) && null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, 'javascript:alert(1)' ); } ), '5 per mille: la pubblicazione vuole un indirizzo web valido' );
+asem_ok( null !== asem_throws( function () use ( $fp_2 ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '2099-01-01', '', '' ); } ), '5 per mille: niente date future' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, $today, $today, 'https://esempio.it/5-per-mille' );
+$fp_m = \AssociazioneSemplice\FivePerMille::get( $fp_2 );
+asem_ok( $today === $fp_m['sent_on'] && $today === $fp_m['published_on'] && 'https://esempio.it/5-per-mille' === $fp_m['published_url'], '5 per mille: trasmesso e pubblicato con la pagina' );
+asem_render( array( Admin\FivePmPage::class, 'render' ), 'esempio.it/5-per-mille' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, '', '', '' );
+asem_ok( null === \AssociazioneSemplice\FivePerMille::get( $fp_2 )['sent_on'], '5 per mille: le date si tolgono lasciandole vuote' );
+unset( $fp_m );
 \AssociazioneSemplice\FivePerMille::delete( $fp_1 );
 asem_ok( 1 === count( \AssociazioneSemplice\FivePerMille::all() ), '5 per mille: si elimina un contributo' );
 Settings::update( array( 'fivepm_enabled' => 0, 'fivepm_text' => '', 'tax_code' => $fp_cf ) );
