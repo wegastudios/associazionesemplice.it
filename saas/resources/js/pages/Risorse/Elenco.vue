@@ -15,6 +15,7 @@ defineProps({ archived: Boolean, limits: Array, rows: Array, canEdit: Boolean })
             </div>
             <div class="flex flex-wrap items-center gap-3 text-sm">
                 <Link href="/gestionale/risorse/calendario" class="btn btn-secondary">Calendario</Link>
+                <Link href="/gestionale/risorse/occupazione" class="btn btn-secondary">Occupazione</Link>
                 <Link v-if="canEdit" href="/gestionale/risorse/nuova" class="btn btn-primary">Nuova risorsa</Link>
             </div>
         </div>

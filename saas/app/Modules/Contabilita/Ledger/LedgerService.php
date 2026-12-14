@@ -484,6 +484,68 @@ final readonly class LedgerService implements Ledger
         return $known;
     }
 
+    public function replacementProblem(string $receiptId): string
+    {
+        $receipt = Str::isUuid($receiptId) ? $this->connection()->table('app.receipts')->where('id', $receiptId)->first(['voided_at']) : null;
+        if ($receipt === null || ($receipt->voided_at ?? null) === null) {
+            return 'Questa ricevuta non è annullata: non serve una sostitutiva.';
+        }
+        $have = $this->connection()->table('app.receipts')->where('replaces_id', $receiptId)->first(['number', 'year']);
+        if ($have !== null) {
+            return 'Esiste già la ricevuta sostitutiva n. '.self::scalarText($have->number ?? '').'/'.self::scalarText($have->year ?? '').'.';
+        }
+        $years = $this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->distinct()->pluck('fiscal_year')->all();
+        if ($years === []) {
+            return 'Non restano voci incassate: non c\'è nessuna ricevuta sostitutiva da emettere.';
+        }
+        $today = now('Europe/Rome')->toDateString();
+        $closed = $this->connection()->table('app.fiscal_years')->where('status', '<>', 'open')
+            ->where(static fn (Builder $q): Builder => $q->whereIn('year', $years)->orWhere(static fn (Builder $w): Builder => $w->where('starts_on', '<=', $today)->where('ends_on', '>=', $today)))
+            ->orderBy('year')->value('year');
+
+        return $closed !== null ? 'Ricevuta sostitutiva non emessa: l\'anno fiscale '.self::scalarText($closed).' è chiuso.' : '';
+    }
+
+    public function issueReplacementReceipt(string $receiptId): string
+    {
+        /** @var array{id: string, label: string} $result */
+        $result = $this->transaction(function () use ($receiptId): array {
+            $problem = $this->replacementProblem($receiptId);
+            if ($problem !== '') {
+                throw new LedgerError($problem);
+            }
+            // Niente blocco sulla ricevuta (l'app non ha UPDATE su receipts): due sostitutive della stessa le ferma l'indice unico su replaces_id.
+            $old = $this->connection()->table('app.receipts')->where('id', $receiptId)->first(['number', 'year', 'payer_person_id']);
+            $rows = $this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->lockForUpdate()->get(['id', 'amount_cents']);
+            if ($old === null || $rows->isEmpty()) {
+                throw new LedgerError('Non restano voci incassate: non c\'è nessuna ricevuta sostitutiva da emettere.');
+            }
+            $today = now('Europe/Rome')->toDateString();
+            $year = $this->years->yearFor($today);
+            $number = $this->nextNumber('receipt', $year);
+            $id = Str::uuid7()->toString();
+            $total = (int) $rows->sum(static fn (object $r): int => is_numeric($r->amount_cents ?? null) ? (int) $r->amount_cents : 0);
+            $this->connection()->table('app.receipts')->insert([
+                'org_id' => $this->orgId(), 'id' => $id, 'year' => $year, 'number' => $number, 'issued_on' => $today,
+                'payer_person_id' => is_string($old->payer_person_id ?? null) ? $old->payer_person_id : null, 'total_cents' => $total,
+                'replaces_id' => $receiptId, 'created_by' => $this->userId(),
+            ]);
+            $this->connection()->table('app.transactions')->whereIn('id', $rows->pluck('id')->all())->update(['receipt_id' => $id]);
+            $replaces = self::scalarText($old->number ?? '').'/'.self::scalarText($old->year ?? '');
+            $this->audit->record('ledger.receipt_replaced', 'app.receipts', $id, ['receipt' => $number.'/'.$year, 'replaces' => $replaces, 'transactions' => $rows->count()]);
+
+            return ['id' => $id, 'label' => $number.'/'.$year];
+        });
+        Event::dispatch(new ReceiptIssued($result['id']));
+
+        return $result['label'];
+    }
+
+    private static function scalarText(mixed $v): string
+    {
+        return is_scalar($v) ? (string) $v : '';
+    }
+
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string
     {
         if ($fromAccountId === $toAccountId) {
@@ -519,6 +581,59 @@ final readonly class LedgerService implements Ledger
 
             return $transfer;
         });
+    }
+
+    public function recordCashCount(string $accountId, string $date, int $countedCents, bool $adjust, ?string $notes = null): int
+    {
+        $account = Str::isUuid($accountId) ? $this->connection()->table('app.accounts')->where('id', $accountId)->first(['type', 'closed_at']) : null;
+        if ($account === null) {
+            throw new LedgerError('Conto non valido.');
+        }
+        if (($account->closed_at ?? null) !== null) {
+            throw new LedgerError('Il conto è chiuso: riaprilo per registrare movimenti.');
+        }
+        $category = $this->connection()->table('app.categories')->where('kind', CategoryKind::Adjustment->value)->whereNull('deleted_at')->value('id');
+        if (! is_string($category)) {
+            throw new LedgerError('Manca la voce «Rettifica di cassa».');
+        }
+
+        return $this->transaction(function () use ($accountId, $date, $countedCents, $adjust, $notes, $account, $category): int {
+            $expected = $this->balanceAt($accountId, $date);
+            $diff = $countedCents - $expected;
+            $adjustment = null;
+            if ($adjust && $diff !== 0) {
+                $adjustment = $this->insert([
+                    'tx_date' => $date,
+                    'fiscal_year' => $this->years->yearFor($date),
+                    'type' => $diff > 0 ? TxType::Income->value : TxType::Expense->value,
+                    'amount_cents' => abs($diff),
+                    'account_id' => $accountId,
+                    'method' => ($account->type ?? '') === 'cash' ? PaymentMethod::Cash->value : PaymentMethod::Other->value,
+                    'category_id' => $category,
+                    'description' => 'Rettifica da verifica saldo',
+                ]);
+            }
+            $this->connection()->table('app.cash_counts')->insert([
+                'org_id' => $this->orgId(), 'id' => Str::uuid7()->toString(), 'account_id' => $accountId, 'count_date' => $date,
+                'counted_cents' => $countedCents, 'expected_cents' => $expected, 'difference_cents' => $diff, 'adjustment_tx_id' => $adjustment,
+                'notes' => $notes === null || trim($notes) === '' ? null : self::text($notes, 255), 'created_by' => $this->userId(),
+            ]);
+            $this->audit->record('ledger.cash_count', 'app.accounts', $accountId, ['difference' => $diff, 'adjusted' => $adjustment !== null]);
+
+            return $diff;
+        });
+    }
+
+    /** Il saldo del conto alla fine del giorno: partenza più i movimenti non stornati fino a quella data. */
+    private function balanceAt(string $accountId, string $date): int
+    {
+        $v = $this->connection()->scalar(<<<'SQL'
+            SELECT a.opening_cents + COALESCE((SELECT sum(CASE WHEN t.type IN ('income', 'transfer_in') THEN t.amount_cents ELSE -t.amount_cents END)
+                FROM app.transactions t WHERE t.account_id = a.id AND t.voided_at IS NULL AND t.tx_date <= ?::date), 0)
+            FROM app.accounts a WHERE a.id = ?::uuid
+        SQL, [$date, $accountId]);
+
+        return is_numeric($v) ? (int) $v : 0;
     }
 
     public function void(string $transactionId, string $reason): int
@@ -652,6 +767,24 @@ final readonly class LedgerService implements Ledger
             $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'fiscal_year' => $i('fiscal_year'), 'cents' => $i('amount_cents'), 'refunded' => $i('refunded'),
                 'person_id' => $s('person_id'), 'payer_id' => $s('payer_person_id'), 'month' => $s('competence_month'), 'account_id' => (string) $s('account_id'), 'method' => (string) $s('method'),
                 'vat_rate' => is_numeric($v['vat_rate'] ?? null) ? (int) $v['vat_rate'] : null, 'receipt_id' => $s('receipt_id')];
+        }
+
+        return $out;
+    }
+
+    public function personRows(string $personId, int $limit = 15): array
+    {
+        if (! Str::isUuid($personId)) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->connection()->table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->leftJoin('app.activities as a', 'a.id', '=', 't.activity_id')
+            ->where('t.person_id', $personId)->whereNull('t.voided_at')->orderByDesc('t.tx_date')->orderByDesc('t.id')->limit(max(1, min($limit, 100)))
+            ->get(['t.id', 't.tx_date', 't.type', 'c.name as category', 't.activity_id', 'a.name as activity', 't.amount_cents']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) ? $v[$k] : null;
+            $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'type' => (string) $s('type'), 'category' => (string) $s('category'),
+                'activity_id' => $s('activity_id'), 'activity' => $s('activity'), 'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0];
         }
 
         return $out;

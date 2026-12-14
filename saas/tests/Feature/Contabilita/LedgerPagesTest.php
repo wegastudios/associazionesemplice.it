@@ -162,3 +162,11 @@ it('un\'uscita che porta un conto sotto zero si registra e mostra solo un avviso
     $this->post('/gestionale/prima-nota/incassi', ['date' => now()->toDateString(), 'account_id' => $cash, 'receipt' => false, 'lines' => [['category_id' => $membership, 'amount' => '1,00']]])
         ->assertSessionMissing('warning');
 });
+
+it('la prima nota dice quali conti sono di cassa, per il calcolo del resto', function (): void {
+    $org = $this->createOrg('APS Resto');
+    $op = $this->createUser('resto@example.com', twoFactor: true);
+    $this->addOperator($org, $op, OrgRole::Operator);
+    $this->actingAs($op)->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('accounts', fn ($accounts): bool => collect($accounts)->contains(fn (array $a): bool => $a['cash'] === true)));
+});

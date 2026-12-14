@@ -40,6 +40,9 @@ final readonly class MembershipService implements Members
 
     public const DEFAULT_FEE = 'soci.membership_fee_cents';
 
+    /** Sconto in percentuale sulla quota dei familiari di un capofamiglia (0 = nessuno; come il plugin). */
+    public const FAMILY_DISCOUNT = 'soci.family_discount_pct';
+
     public function __construct(
         private DatabaseManager $db,
         private OrgContext $context,
@@ -149,14 +152,37 @@ final readonly class MembershipService implements Members
     /** Quota del socio: quella del suo livello, se c'è, altrimenti quella dell'associazione. */
     public function feeFor(Person $person): int
     {
+        $fee = $this->settings->int(self::DEFAULT_FEE, 0);
         if ($person->level_id !== null) {
             $level = MemberLevel::query()->find($person->level_id);
             if ($level !== null && $level->fee_cents !== null) {
-                return $level->fee_cents;
+                $fee = $level->fee_cents;
             }
         }
+        // Familiare di un capofamiglia ancora socio: quota ridotta dello sconto familiare (come il plugin).
+        $pct = $this->familyDiscount();
+        if ($fee > 0 && $pct > 0 && $this->isFamilyMember($person)) {
+            $fee = (int) round($fee * (100 - $pct) / 100);
+        }
 
-        return $this->settings->int(self::DEFAULT_FEE, 0);
+        return $fee;
+    }
+
+    /** Lo sconto familiare dell'associazione, tra 0 e 100. */
+    public function familyDiscount(): int
+    {
+        return max(0, min(100, $this->settings->int(self::FAMILY_DISCOUNT, 0)));
+    }
+
+    /** Il socio fa parte del nucleo di un capofamiglia che è ancora socio? */
+    public function isFamilyMember(Person $person): bool
+    {
+        if ($person->family_head_id === null || $person->family_head_id === $person->id) {
+            return false;
+        }
+        $head = Person::query()->find($person->family_head_id);
+
+        return $head !== null && $head->type->isMember();
     }
 
     /**
