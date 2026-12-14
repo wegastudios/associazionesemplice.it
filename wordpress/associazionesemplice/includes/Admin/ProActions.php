@@ -319,27 +319,27 @@ final class ProActions {
 	/** Partita doppia: accensione e impostazioni (solo amministratori). */
 	public static function double_entry_on( array $p ): array {
 		Settings::update( array( 'double_entry_on' => ! empty( $p['double_entry_on'] ) ? 1 : 0 ) );
-		return array( Ui::url( 'asem-double-entry' ), ( 'Impostazioni salvate.' ) );
+		return array( Ui::url( 'asem-double-entry' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
 	}
 
 	public static function double_entry_start( array $p ): array {
-		( (int) ( $p['year'] ?? 0 ) );
-		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Primo anno salvato.' ) );
+		\AssociazioneSemplice\DoubleEntry::set_start_year( (int) ( $p['year'] ?? 0 ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Primo anno salvato.' ) );
 	}
 
 	public static function double_entry_categories( array $p ): array {
-		( array_map( 'strval', (array) ( $p['cat'] ?? array() ) ) );
-		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Conti delle categorie salvati.' ) );
+		\AssociazioneSemplice\DoubleEntry::save_categories( array_map( 'strval', (array) ( $p['cat'] ?? array() ) ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Conti delle categorie salvati.' ) );
 	}
 
 	public static function double_entry_sub_add( array $p ): array {
-		$code = ( (string) ( $p['parent'] ?? '' ), (string) ( $p['name'] ?? '' ) );
-		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Sottoconto {codice} aggiunto.', array( 'codice' => $code ) ) );
+		$code = \AssociazioneSemplice\DoubleEntry::add_subaccount( (string) ( $p['parent'] ?? '' ), (string) ( $p['name'] ?? '' ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Sottoconto {codice} aggiunto.', array( 'codice' => $code ) ) );
 	}
 
 	public static function double_entry_sub_remove( array $p ): array {
-		( (string) ( $p['code'] ?? '' ) );
-		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Sottoconto tolto.' ) );
+		\AssociazioneSemplice\DoubleEntry::remove_subaccount( (string) ( $p['code'] ?? '' ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Sottoconto tolto.' ) );
 	}
 
 	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
