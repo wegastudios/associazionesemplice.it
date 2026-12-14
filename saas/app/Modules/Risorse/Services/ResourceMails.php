@@ -120,8 +120,11 @@ final readonly class ResourceMails
     private function person(string $id): ?array
     {
         $p = $this->connection()->table('app.people')->where('id', $id)->whereNull('anonymized_at')->whereNull('deleted_at')->first(['first_name', 'email']);
+        if ($p === null) {
+            return null;
+        }
         $email = is_string($p->email ?? null) ? $p->email : '';
-        if ($p === null || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return null;
         }
 
