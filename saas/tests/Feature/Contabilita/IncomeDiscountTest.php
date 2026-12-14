@@ -33,6 +33,9 @@ it('registra lo sconto accanto all\'importo incassato, con il motivo nella descr
         expect($rows->pluck('description')->all())->toBe(['Sconto 5,00 €', 'Corso di yoga · sconto 10,00 € (open day)', 'Senza sconto'])
             ->and($rows->pluck('discount_cents')->all())->toBe([500, 1000, 0])
             ->and($l->balances()[$cash])->toBe(9000)
+            ->and($l->settledAmounts($r['transactions']))->toBe([$r['transactions'][0] => 4000, $r['transactions'][1] => 2500, $r['transactions'][2] => 4000])
+            ->and($l->liveAmounts([$r['transactions'][0]]))->toBe([$r['transactions'][0] => 3000])
+            ->and($l->settledAmounts([]))->toBe([])
             ->and(fn () => $l->recordIncome(new Income(now()->toDateString(), $cash, [new IncomeLine($fee, 100, discountCents: -1)], receipt: false)))
             ->toThrow(LedgerError::class, 'sconto non valido');
     });
