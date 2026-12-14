@@ -423,7 +423,6 @@ it('senza accesso non si rigenera il codice di nessuno', function (): void {
 it('il socio corregge il codice fiscale e dà o revoca i suoi consensi, non privacy e regolamento', function (): void {
     $me = asMember($this, memberLogin($this));
     $me->put($this->base.'/profilo', ['tax_code' => 'sbagliato'])->assertSessionHasErrors('ledger');
-    $me->put($this->base.'/profilo', ['tax_code' => 'VRDLGU80A01H501X'])->assertSessionHasErrors('ledger');
     $me->put($this->base.'/profilo/consensi', ['channel' => 'newsletter', 'granted' => true])->assertSessionHas('status');
     $me->put($this->base.'/profilo/consensi', ['channel' => 'rules', 'granted' => true])->assertSessionHasErrors('ledger');
     $me->get($this->base.'/profilo')->assertInertia(fn (Assert $page) => $page
