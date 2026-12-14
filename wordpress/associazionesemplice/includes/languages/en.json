@@ -3354,6 +3354,11 @@
   "socio fondatore, si rinnova da solo" : "founding member, renews automatically",
   "Libro soci: queste persone sono state socie solo in anni fiscali già chiusi, e in quei libri il nome resta." : "Members' register: these people were members only in fiscal years already closed, and their names stay in those registers.",
   "Se l'anno fiscale in cui il certificato non è più servito non è ancora chiuso, si aspetta comunque la chiusura dell'anno oppure 12 mesi." : "If the fiscal year in which the certificate stopped being needed is not closed yet, it waits anyway until that year is closed or 12 months have passed.",
-  "È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell'anno. Intanto «Elimina persona» lo disattiva e gli toglie l'accesso." : "This person is a member in a fiscal year not yet closed: you can anonymise them after that year is closed. Meanwhile “Delete person” deactivates them and removes their access."
+  "È socio in un anno fiscale non ancora chiuso: potrai renderlo anonimo dopo la chiusura dell'anno. Intanto «Elimina persona» lo disattiva e gli toglie l'accesso." : "This person is a member in a fiscal year not yet closed: you can anonymise them after that year is closed. Meanwhile “Delete person” deactivates them and removes their access.",
+  "Durata dell'elenco dei destinatari salvata." : "How long the list of recipients is kept: saved.",
+  "Quanto si conserva l'elenco dei destinatari" : "How long the list of recipients is kept",
+  "mesi dopo la fine dell'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano." : "months after sending ends, the names, emails and numbers of those who received a message are deleted. The text and totals stay.",
+  "Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi." : "If you reduce the months, the lists that are already older are also deleted the following night.",
+  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay."
  }
 }
