@@ -503,6 +503,59 @@ final readonly class LedgerService implements Ledger
         });
     }
 
+    public function recordCashCount(string $accountId, string $date, int $countedCents, bool $adjust, ?string $notes = null): int
+    {
+        $account = Str::isUuid($accountId) ? $this->connection()->table('app.accounts')->where('id', $accountId)->first(['type', 'closed_at']) : null;
+        if ($account === null) {
+            throw new LedgerError('Conto non valido.');
+        }
+        if (($account->closed_at ?? null) !== null) {
+            throw new LedgerError('Il conto è chiuso: riaprilo per registrare movimenti.');
+        }
+        $category = $this->connection()->table('app.categories')->where('kind', CategoryKind::Adjustment->value)->whereNull('deleted_at')->value('id');
+        if (! is_string($category)) {
+            throw new LedgerError('Manca la voce «Rettifica di cassa».');
+        }
+
+        return $this->transaction(function () use ($accountId, $date, $countedCents, $adjust, $notes, $account, $category): int {
+            $expected = $this->balanceAt($accountId, $date);
+            $diff = $countedCents - $expected;
+            $adjustment = null;
+            if ($adjust && $diff !== 0) {
+                $adjustment = $this->insert([
+                    'tx_date' => $date,
+                    'fiscal_year' => $this->years->yearFor($date),
+                    'type' => $diff > 0 ? TxType::Income->value : TxType::Expense->value,
+                    'amount_cents' => abs($diff),
+                    'account_id' => $accountId,
+                    'method' => ($account->type ?? '') === 'cash' ? PaymentMethod::Cash->value : PaymentMethod::Other->value,
+                    'category_id' => $category,
+                    'description' => 'Rettifica da verifica saldo',
+                ]);
+            }
+            $this->connection()->table('app.cash_counts')->insert([
+                'org_id' => $this->orgId(), 'id' => Str::uuid7()->toString(), 'account_id' => $accountId, 'count_date' => $date,
+                'counted_cents' => $countedCents, 'expected_cents' => $expected, 'difference_cents' => $diff, 'adjustment_tx_id' => $adjustment,
+                'notes' => $notes === null || trim($notes) === '' ? null : self::text($notes, 255), 'created_by' => $this->userId(),
+            ]);
+            $this->audit->record('ledger.cash_count', 'app.accounts', $accountId, ['difference' => $diff, 'adjusted' => $adjustment !== null]);
+
+            return $diff;
+        });
+    }
+
+    /** Il saldo del conto alla fine del giorno: partenza più i movimenti non stornati fino a quella data. */
+    private function balanceAt(string $accountId, string $date): int
+    {
+        $v = $this->connection()->scalar(<<<'SQL'
+            SELECT a.opening_cents + COALESCE((SELECT sum(CASE WHEN t.type IN ('income', 'transfer_in') THEN t.amount_cents ELSE -t.amount_cents END)
+                FROM app.transactions t WHERE t.account_id = a.id AND t.voided_at IS NULL AND t.tx_date <= ?::date), 0)
+            FROM app.accounts a WHERE a.id = ?::uuid
+        SQL, [$date, $accountId]);
+
+        return is_numeric($v) ? (int) $v : 0;
+    }
+
     public function void(string $transactionId, string $reason): int
     {
         if (! Str::isUuid($transactionId)) {
@@ -634,6 +687,24 @@ final readonly class LedgerService implements Ledger
             $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'fiscal_year' => $i('fiscal_year'), 'cents' => $i('amount_cents'), 'refunded' => $i('refunded'),
                 'person_id' => $s('person_id'), 'payer_id' => $s('payer_person_id'), 'month' => $s('competence_month'), 'account_id' => (string) $s('account_id'), 'method' => (string) $s('method'),
                 'vat_rate' => is_numeric($v['vat_rate'] ?? null) ? (int) $v['vat_rate'] : null, 'receipt_id' => $s('receipt_id')];
+        }
+
+        return $out;
+    }
+
+    public function personRows(string $personId, int $limit = 15): array
+    {
+        if (! Str::isUuid($personId)) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->connection()->table('app.transactions as t')->join('app.categories as c', 'c.id', '=', 't.category_id')->leftJoin('app.activities as a', 'a.id', '=', 't.activity_id')
+            ->where('t.person_id', $personId)->whereNull('t.voided_at')->orderByDesc('t.tx_date')->orderByDesc('t.id')->limit(max(1, min($limit, 100)))
+            ->get(['t.id', 't.tx_date', 't.type', 'c.name as category', 't.activity_id', 'a.name as activity', 't.amount_cents']) as $r) {
+            $v = get_object_vars($r);
+            $s = static fn (string $k): ?string => is_string($v[$k] ?? null) ? $v[$k] : null;
+            $out[] = ['id' => (string) $s('id'), 'date' => substr((string) $s('tx_date'), 0, 10), 'type' => (string) $s('type'), 'category' => (string) $s('category'),
+                'activity_id' => $s('activity_id'), 'activity' => $s('activity'), 'cents' => is_numeric($v['amount_cents'] ?? null) ? (int) $v['amount_cents'] : 0];
         }
 
         return $out;

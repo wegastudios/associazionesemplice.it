@@ -44,6 +44,7 @@ final class DemoSchedule
         'saas:reminders:send' => 'promemoria ai soci: nessuna posta',
         'saas:course-credits:notify' => 'avvisi degli importi a favore in scadenza: nessuna posta',
         'saas:activity-reminders:send' => 'promemoria «domani» di eventi e lezioni: nessuna posta',
+        'saas:course-dues:send' => 'promemoria della mensilità dei corsi non pagata: nessuna posta',
         'saas:life-notices:send' => 'avvisi della vita associativa (votazioni, prestiti scaduti): nessuna posta',
         'saas:credits:year-end' => 'moneta a fine anno sociale: avviso per email e scadenza; nessuna posta, e i dati si azzerano ogni notte',
         'saas:fund-watch:yearend-mail' => 'promemoria delle verifiche di fine anno dei fondi: nessuna posta',
@@ -69,6 +70,8 @@ final class DemoSchedule
         'saas:documents:expire' => 'documenti a fine conservazione: la demo ha l\'Archivio documenti e si azzera ogni notte',
         'saas:cloud:copy' => 'copia nel cloud delle associazioni: nessun collegamento esterno nella demo',
         'saas:usage:archive' => 'conteggi d\'uso: nella demo non si conta',
+        'saas:booking-holds:release' => 'posti non pagati: nessuna posta dalla demo',
+        'saas:resource-reminders:send' => 'promemoria delle risorse: nessuna posta dalla demo',
     ];
 
     public static function allowed(?string $command): bool
