@@ -8,6 +8,7 @@ use App\Modules\Attivita\Http\Controllers\AttestatiController;
 use App\Modules\Attivita\Http\Controllers\CalendarFeedController;
 use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\EntryController;
+use App\Modules\Attivita\Http\Controllers\EventStaffController;
 use App\Modules\Attivita\Http\Controllers\GuestInvitesController;
 use App\Modules\Attivita\Http\Controllers\PublicRequestsController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
@@ -88,6 +89,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::post('/attivita/{activity}/richieste/{enrollmentRequest}/approva', [ActivitiesController::class, 'approveRequest'])->whereUuid(['activity', 'enrollmentRequest'])->name('activities.requests.approve');
         Route::post('/attivita/{activity}/richieste/gruppo/{group}/approva', [ActivitiesController::class, 'approveGroup'])->whereUuid('activity')->where('group', '[a-f0-9]{16}')->name('activities.requests.approve-group');
         Route::post('/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', [ActivitiesController::class, 'rejectRequest'])->whereUuid(['activity', 'enrollmentRequest'])->name('activities.requests.reject');
+        // Staff dell'evento (dal plugin): i soci che gestiscono prenotati e ingressi dall'area soci. Con l'interruttore spento 404.
+        Route::post('/attivita/{activity}/staff', [EventStaffController::class, 'add'])->whereUuid('activity')->name('activities.staff.add');
+        Route::post('/attivita/{activity}/staff/{person}/cassa', [EventStaffController::class, 'cash'])->whereUuid(['activity', 'person'])->name('activities.staff.cash');
+        Route::post('/attivita/{activity}/staff/{person}/togli', [EventStaffController::class, 'remove'])->whereUuid(['activity', 'person'])->name('activities.staff.remove');
     });
 
     // Incassi e spese scrivono in prima nota: servono anche i permessi della contabilità.

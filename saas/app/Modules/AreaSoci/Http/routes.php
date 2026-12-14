@@ -9,6 +9,7 @@ use App\Modules\AreaSoci\Http\Controllers\DonationCampaignsController;
 use App\Modules\AreaSoci\Http\Controllers\GroupBookingController;
 use App\Modules\AreaSoci\Http\Controllers\MemberAreaController;
 use App\Modules\AreaSoci\Http\Controllers\MemberChargeController;
+use App\Modules\AreaSoci\Http\Controllers\MemberEventStaffController;
 use App\Modules\AreaSoci\Http\Controllers\MemberLifeController;
 use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
@@ -71,6 +72,10 @@ $memberArea = function (): void {
         Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
         Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
         Route::post('/prenotazioni/{booking}/annulla-per-altri', [GroupBookingController::class, 'cancelForOther'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.cancel-other');
+        // Eventi che gestisci (staff dell'evento): spenti con SAAS_EVENT_STAFF, e 404 a chi non è referente o staff dell'evento.
+        Route::get('/eventi-gestiti', [MemberEventStaffController::class, 'index'])->name('member.managed.events');
+        Route::post('/eventi-gestiti/prenotazioni/{booking}/ingresso', [MemberEventStaffController::class, 'checkIn'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.checkin');
+        Route::post('/eventi-gestiti/sul-posto', [MemberEventStaffController::class, 'walkIn'])->middleware('throttle:member-book')->name('member.managed.walk-in');
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
         Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');
