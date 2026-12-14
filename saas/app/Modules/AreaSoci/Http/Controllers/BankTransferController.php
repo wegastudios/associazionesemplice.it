@@ -114,7 +114,8 @@ final readonly class BankTransferController
         if ($old === $new) {
             return;
         }
-        $mask = static fn (array $list): string => $list === [] ? 'nessuna' : implode(', ', array_map(static fn (string $iban): string => Iban::mask($iban), $list));
+        /** @param  list<string>  $list */
+        $mask = static fn (array $list): string => $list === [] ? 'nessuna' : implode(', ', array_map(Iban::mask(...), $list));
         $this->audit->record('bank.changed', 'app.settings', null, ['prima' => $mask($old), 'dopo' => $mask($new)]);
         $org = $this->context->require()->id;
         $db = $this->db->connection('pgsql');
