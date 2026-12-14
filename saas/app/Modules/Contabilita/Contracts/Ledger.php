@@ -41,7 +41,42 @@ interface Ledger
      */
     public function recordTransfer(string $date, string $fromAccountId, string $toAccountId, int $cents, string $description = '', ?string $importId = null): string;
 
-    /** Storna il movimento e il suo gruppo (giroconto, ricevuta). @return int righe stornate */
+    /**
+     * Verifica del saldo di un conto alla data (dal plugin): confronta il saldo reale con quello del gestionale e, con
+     * $adjust, registra la rettifica di cassa che li riallinea. Se c'è una differenza, la si vede sempre.
+     *
+     * @return int la differenza, saldo reale meno saldo del gestionale, in centesimi
+     *
+     * @throws LedgerError
+     */
+    public function recordCashCount(string $accountId, string $date, int $countedCents, bool $adjust, ?string $notes = null): int;
+
+    /**
+     * Gli ultimi movimenti non stornati a nome della persona, dal più recente (dal plugin, rows_of_person): per gli «Ultimi
+     * movimenti» della scheda. Importi in centesimi, sempre positivi: «type» dice se è un'entrata o un'uscita.
+     *
+     * @return list<array{id: string, date: string, type: string, category: string, activity_id: string|null, activity: string|null, cents: int}>
+     */
+    public function personRows(string $personId, int $limit = 15): array;
+
+    /**
+     * Perché non si può emettere la ricevuta sostitutiva di una ricevuta (stringa vuota = si può). Come il plugin: la ricevuta
+     * dev'essere annullata e senza sostitutiva, devono restare righe non annullate, e le righe e la data di oggi devono stare in
+     * anni fiscali aperti.
+     */
+    public function replacementProblem(string $receiptId): string;
+
+    /**
+     * Emette la ricevuta sostitutiva per le righe rimaste di una ricevuta annullata: numero nuovo, data di oggi, legata a quella
+     * annullata. Le righe passano alla sostitutiva.
+     *
+     * @return string «numero/anno» della sostitutiva
+     *
+     * @throws LedgerError
+     */
+    public function issueReplacementReceipt(string $receiptId): string;
+
+    /** Annulla il movimento (e le altre gambe di un giroconto); la ricevuta emessa risulta annullata. @return int righe annullate */
     public function void(string $transactionId, string $reason): int;
 
     /** Cambia il centro di costo (l'attività) di un incasso o di una spesa non stornati; null lo toglie. */
@@ -111,6 +146,15 @@ interface Ledger
      * @return array<string, int> id del movimento => centesimi
      */
     public function liveAmounts(array $transactionIds): array;
+
+    /**
+     * Come liveAmounts, ma con lo sconto (come il plugin): quanto la voce conta come pagata, cioè incassato + sconto. Per il
+     * dovuto («quanto resta»); per restituire denaro vale solo liveAmounts, l'incassato.
+     *
+     * @param  list<string>  $transactionIds
+     * @return array<string, int> id del movimento => centesimi
+     */
+    public function settledAmounts(array $transactionIds): array;
 
     /** @return list<array{id: string, name: string}> categorie attive per gli incassi (senza la rettifica di cassa) */
     public function incomeCategories(): array;

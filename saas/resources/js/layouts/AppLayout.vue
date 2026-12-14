@@ -42,6 +42,7 @@ const groups = [
         { href: '/gestionale/verifica-ricevute', label: 'Verifica delle ricevute', icon: Receipt, can: 'org.settings' },
         { href: '/gestionale/posta-inviata', label: 'Posta inviata', icon: Mail, can: 'org.settings' },
         { href: '/gestionale/esportazione', label: 'Copie di sicurezza', icon: Download, can: 'org.settings' },
+        { href: '/gestionale/registro', label: 'Registro delle azioni', icon: ClipboardList, can: 'audit.view' },
         { href: '/gestionale/configurazione', label: 'Configurazione guidata', icon: Settings, can: 'org.settings' },
     ] },
 ];
