@@ -14880,6 +14880,7 @@ require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
 require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
 require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti
 require __DIR__ . '/smoke_lavoro_sportivo.php'; // lavoro sportivo: soglie, ritenuta, comunicazione, spento di partenza

@@ -161,6 +161,8 @@ AttestatiMail.php
 Admin/AttestatiPage.php
 FiscalRules.php
 Admin/FiscalRulesPage.php
+VatRegisters.php
+Admin/VatRegistersPage.php
 MissionReport.php
 Admin/MissionReportPage.php
 Regime398.php
