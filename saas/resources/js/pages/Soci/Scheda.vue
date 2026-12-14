@@ -297,6 +297,11 @@ const label = 'space-y-1 text-sm';
                     </table>
                 </template>
 
+                <template v-if="person.statement_years && person.statement_years.length">
+                    <h3 class="font-bold">Attestazione dei versamenti</h3>
+                    <p class="flex flex-wrap gap-3 text-sm"><a v-for="y in person.statement_years" :key="y" :href="`/gestionale/persone/${person.id}/attestazione/${y}.pdf`" class="text-accent hover:underline">Anno {{ y }} (PDF)</a></p>
+                </template>
+
                 <template v-if="person.receipts && person.receipts.length">
                     <h3 class="font-bold">Ricevute</h3>
                     <ul class="space-y-1 text-sm">
