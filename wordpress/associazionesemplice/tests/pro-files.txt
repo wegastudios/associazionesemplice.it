@@ -161,3 +161,6 @@ AttestatiMail.php
 Admin/AttestatiPage.php
 FiscalRules.php
 Admin/FiscalRulesPage.php
+ChartOfAccounts.php
+DoubleEntry.php
+Admin/DoubleEntryPage.php

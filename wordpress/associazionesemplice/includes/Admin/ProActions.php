@@ -63,6 +63,11 @@ final class ProActions {
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
 		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
 		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
+		'asem_double_entry_on' => array( 'double_entry_on', 'fiscal', true ),
+		'asem_double_entry_start' => array( 'double_entry_start', 'fiscal', true ),
+		'asem_double_entry_categories' => array( 'double_entry_categories', 'fiscal', true ),
+		'asem_double_entry_sub_add' => array( 'double_entry_sub_add', 'fiscal', true ),
+		'asem_double_entry_sub_remove' => array( 'double_entry_sub_remove', 'fiscal', true ),
 		'asem_save_broadcast_keep' => array( 'save_broadcast_keep', 'broadcasts', true ),
 		'asem_save_wallet_apple' => array( 'save_wallet_apple', 'wallet', true ),
 		'asem_save_wallet_google' => array( 'save_wallet_google', 'wallet', true ),
@@ -309,6 +314,32 @@ final class ProActions {
 			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
 		}
 		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
+	}
+
+	/** Partita doppia: accensione e impostazioni (solo amministratori). */
+	public static function double_entry_on( array $p ): array {
+		Settings::update( array( 'double_entry_on' => ! empty( $p['double_entry_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-double-entry' ), ( 'Impostazioni salvate.' ) );
+	}
+
+	public static function double_entry_start( array $p ): array {
+		( (int) ( $p['year'] ?? 0 ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Primo anno salvato.' ) );
+	}
+
+	public static function double_entry_categories( array $p ): array {
+		( array_map( 'strval', (array) ( $p['cat'] ?? array() ) ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Conti delle categorie salvati.' ) );
+	}
+
+	public static function double_entry_sub_add( array $p ): array {
+		$code = ( (string) ( $p['parent'] ?? '' ), (string) ( $p['name'] ?? '' ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Sottoconto {codice} aggiunto.', array( 'codice' => $code ) ) );
+	}
+
+	public static function double_entry_sub_remove( array $p ): array {
+		( (string) ( $p['code'] ?? '' ) );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), ( 'Sottoconto tolto.' ) );
 	}
 
 	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
