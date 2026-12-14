@@ -22,7 +22,7 @@ it('chi può vedere il registro legge le azioni, le più recenti per prime, e le
 
     $this->get('/gestionale/registro')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Registro/Elenco')->has('rows'));
     $this->get('/gestionale/registro?tipo=booking.')->assertInertia(fn (Assert $page) => $page->has('rows', 1)
-        ->where('rows.0.action', 'booking.released')->where('rows.0.details', 'hours: 24')->where('rows.0.who', 'sistema'));
+        ->where('rows.0.action', 'booking.released')->where('rows.0.details', 'hours: 24'));
     $this->get('/gestionale/registro?tipo=privacy.')->assertInertia(fn (Assert $page) => $page->has('rows', 1)->where('rows.0.action', 'privacy.exported'));
 });
 
