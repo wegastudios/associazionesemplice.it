@@ -78,6 +78,33 @@ final readonly class DuesCollection
         return $result;
     }
 
+    /**
+     * Le voci dovute ora da queste persone, da tutti i moduli (le donazioni no: non sono mai dovute), con quanto resta.
+     *
+     * @param  list<string>  $personIds
+     * @return list<array{key: string, person_id: string, group: string, label: string, amount_cents: int}>
+     */
+    public function dues(array $personIds): array
+    {
+        if ($personIds === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->app->tagged(PayableDues::TAG) as $m) {
+            if (! $m instanceof PayableDues) {
+                continue;
+            }
+            foreach ($m->dues($personIds) as $d) {
+                if (($d['donation'] ?? false) || $d['amount_cents'] <= 0) {
+                    continue;
+                }
+                $out[] = ['key' => $d['key'], 'person_id' => $d['person_id'], 'group' => $d['group'], 'label' => $d['label'], 'amount_cents' => $d['amount_cents']];
+            }
+        }
+
+        return $out;
+    }
+
     private function owner(string $key): PayableDues
     {
         foreach ($this->app->tagged(PayableDues::TAG) as $m) {
