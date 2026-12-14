@@ -48,7 +48,7 @@ it('riepiloga i versamenti dell\'anno solare per gruppo, anche quelli pagati per
         $out = $s->pdf($mum, 2026);
         expect($out['total'])->toBe(20000)->and($out['filename'])->toBe('attestazione-2026-bianchi.pdf')
             ->and($out['pdf'])->toStartWith('%PDF-1.4')->toContain('APS Prova')->toContain('ATTESTAZIONE DEI VERSAMENTI')
-            ->toContain('Anna Bianchi (C.F. BNCNNA80A41H501X)')->toContain('Corso di nuoto, per Leo Bianchi')
+            ->toContain('Anna Bianchi \\(C.F. BNCNNA80A41H501X\\)')->toContain('Corso di nuoto, per Leo Bianchi')
             ->toContain('Quote associative')->toContain('Contributi per attivit')->toContain('Erogazioni liberali')->toContain('200,00')
             ->not->toContain('Annullato')->not->toContain('Quota 2027');
 
