@@ -35,6 +35,15 @@ final class AccountingPage {
 			$fp  = FivePerMille::alerts();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-fivepm' ) ) . '"><strong>5 per mille</strong></a><br><span class="description">' . ( $fp ? esc_html( count( $fp ) . ( 1 === count( $fp ) ? ' contributo da rendicontare.' : ' contributi da rendicontare.' ) ) : 'Nessuna scadenza in vista.' ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\VatRegisters::enabled() ) {
+			$any = true;
+			$vr  = \AssociazioneSemplice\VatRegisters::alerts();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-vat-registers' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Registri IVA' ) ) . '</strong></a>';
+			foreach ( $vr as $vra ) {
+				echo '<br><span class="asem-warn">' . esc_html( $vra ) . '</span>';
+			}
+			echo $vr ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun promemoria.' ) ) . '</span></p>';
+		}
 		if ( Fiscal::vat_applies() ) {
 			$any = true;
 			echo '<p><strong>IVA</strong> — partita IVA ' . esc_html( (string) Settings::get( 'vat_number' ) ) . '<br><span class="description">La prima nota registra aliquota e IVA contenuta di ogni riga: <a href="' . esc_url( Ui::url( 'asem-exports', array( 'year' => $cur ) ) ) . '">esportala per il commercialista</a>, che completa i quadri.</span></p>';

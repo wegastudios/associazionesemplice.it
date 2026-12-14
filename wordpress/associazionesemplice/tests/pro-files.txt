@@ -161,3 +161,5 @@ AttestatiMail.php
 Admin/AttestatiPage.php
 FiscalRules.php
 Admin/FiscalRulesPage.php
+VatRegisters.php
+Admin/VatRegistersPage.php

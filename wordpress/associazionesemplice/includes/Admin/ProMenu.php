@@ -49,6 +49,7 @@ final class ProMenu {
 		array( 'asem-app', 'App e notifiche', array( AppPage::class, 'render' ) ),
 		array( 'asem-acct', 'Opzioni contabili', array( ProRegisters::class, 'render_accounting' ) ),
 		array( 'asem-fiscal-rules', 'Regole fiscali', array( FiscalRulesPage::class, 'render' ) ),
+		array( 'asem-vat-registers', 'Registri IVA', array( VatRegistersPage::class, 'render' ) ),
 		array( 'asem-fivepm', '5 per mille', array( FivePmPage::class, 'render' ) ),
 		array( 'asem-payments', 'Pagamenti online', array( PaymentsPage::class, 'render' ) ),
 		array( 'asem-messages', 'Comunicazioni', array( MessagesPage::class, 'render' ) ),

@@ -48,6 +48,7 @@ final class ProBoot {
 		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
+		'vat'        => array( 'asem-vat-registers' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),
 		'broadcasts' => array( 'asem-messages' ),
 		'pwa'        => array( 'asem-app' ),
@@ -366,6 +367,7 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['vat_registers_on'] = 0; // registri IVA (VatRegisters): spenti di partenza
 		return $d;
 	}
 
@@ -373,6 +375,7 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['vat_registers_on'] = empty( $clean['vat_registers_on'] ) ? 0 : 1;
 		return $clean;
 	}
 
