@@ -368,6 +368,10 @@ return [
         'google' => ['client_id' => env('SAAS_CLOUD_GOOGLE_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_GOOGLE_CLIENT_SECRET')],
         'microsoft' => ['client_id' => env('SAAS_CLOUD_MICROSOFT_CLIENT_ID'), 'client_secret' => env('SAAS_CLOUD_MICROSOFT_CLIENT_SECRET')],
     ],
+    // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, Holds). Spento di partenza.
+    'booking_holds' => [
+        'enabled' => filter_var(env('SAAS_BOOKING_HOLDS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Email delle risorse: promemoria della prenotazione e «si è liberata» alla lista d'attesa (dal plugin). Spento di partenza.
     'resource_mails' => [
         'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),

@@ -76,6 +76,8 @@ enum Feature: string
     case PrivacyNotice = 'privacy_notice';
     // Copia dei documenti nel cloud dell'associazione (titolare 9/12/2026, docs/COPIA_CLOUD.md): solo in uscita, sul suo account. Senza pacchetto finché il titolare non decide; spenta.
     case CloudCopy = 'cloud_copy';
+    // Posto liberato se il contributo non arriva entro le ore scelte per l'evento (dal plugin, confronto del 14/12/2026). Spento di partenza.
+    case BookingHolds = 'booking_holds';
     // Email delle risorse (dal plugin, confronto del 14/12/2026): promemoria della prenotazione e «si è liberata» alla lista d'attesa. Spento di partenza.
     case ResourceMails = 'resource_mails';
     // Promemoria della mensilità dei corsi non pagata (dal Reminders::dues del plugin, confronto del 14/12/2026). Nella base.
@@ -120,6 +122,7 @@ enum Feature: string
             self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
             self::PrivacyNotice => 'Informativa privacy generata dai dati dell\'ente (modello da verificare)',
             self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
+            self::BookingHolds => 'Posto liberato se il contributo non arriva in tempo',
             self::ResourceMails => 'Email delle risorse: promemoria e lista d\'attesa',
             self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
             self::SumUp => 'Pagamenti online con SumUp',

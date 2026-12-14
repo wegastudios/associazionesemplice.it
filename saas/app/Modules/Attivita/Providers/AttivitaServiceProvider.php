@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Attivita\Providers;
 
 use App\Modules\Ai\Contracts\MetricSource;
+use App\Modules\Attivita\Console\ReleaseBookingHoldsCommand;
 use App\Modules\Attivita\Console\SendActivityRemindersCommand;
 use App\Modules\Attivita\Console\SendCourseDueRemindersCommand;
 use App\Modules\Attivita\Console\SendCreditNoticesCommand;
@@ -92,12 +93,14 @@ final class AttivitaServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [AttestatoService::class, 'onPersonDeleted']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendCreditNoticesCommand::class, SendActivityRemindersCommand::class, SendCourseDueRemindersCommand::class]);
+            $this->commands([SendCreditNoticesCommand::class, SendActivityRemindersCommand::class, SendCourseDueRemindersCommand::class, ReleaseBookingHoldsCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Avvisi degli importi a favore in scadenza: una volta al giorno, dopo i promemoria delle tessere.
                 $schedule->command('saas:course-credits:notify')->dailyAt('10:47')->withoutOverlapping(30);
                 // Promemoria «domani» di date prenotate e turni delle lezioni (piano turni, PR 7): nel pomeriggio del giorno prima.
                 $schedule->command('saas:activity-reminders:send')->dailyAt('16:17')->withoutOverlapping(30);
+                // Posti non pagati entro le ore dell'evento: ogni ora (come il cron del plugin), solo dove l'interruttore è acceso.
+                $schedule->command('saas:booking-holds:release')->hourlyAt(23)->withoutOverlapping(30);
                 // Promemoria della mensilità non pagata: una volta al giorno, la mattina dopo l'ultima lezione del mese.
                 $schedule->command('saas:course-dues:send')->dailyAt('10:37')->withoutOverlapping(30);
             });
