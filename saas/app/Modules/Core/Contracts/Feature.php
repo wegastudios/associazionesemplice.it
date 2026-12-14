@@ -74,6 +74,8 @@ enum Feature: string
     case EInvoiceArchive = 'einvoice_archive';
     // Copia dei documenti nel cloud dell'associazione (titolare 9/12/2026, docs/COPIA_CLOUD.md): solo in uscita, sul suo account. Senza pacchetto finché il titolare non decide; spenta.
     case CloudCopy = 'cloud_copy';
+    // Promemoria della mensilità dei corsi non pagata (dal Reminders::dues del plugin, confronto del 14/12/2026). Nella base.
+    case CourseDues = 'course_dues';
     // Pagamenti con SumUp (titolare 14/12/2026): interruttore di rilascio come le altre funzioni, spento finché non lo dice lui. Nessun pacchetto suo (sta nell'area soci).
     case SumUp = 'sumup';
 
@@ -113,6 +115,7 @@ enum Feature: string
             self::MemberApp => 'App dei soci: installazione sul telefono, notifiche e tessera nel Wallet',
             self::EInvoiceArchive => 'Archivio documenti: spazio per tenere i documenti fino a 10 anni',
             self::CloudCopy => 'Copia dei documenti nel cloud dell\'associazione',
+            self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
             self::SumUp => 'Pagamenti online con SumUp',
         };
     }

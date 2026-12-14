@@ -54,6 +54,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/soci/esporta', [PeopleTransferController::class, 'export'])->middleware('db.long')->name('people.export');
         Route::get('/soci/libro.pdf', [MemberBookController::class, 'pdf'])->middleware('db.long')->name('member-book.pdf');
         Route::get('/soci/libro.csv', [MemberBookController::class, 'csv'])->middleware('db.long')->name('member-book.csv');
+        // Richiesta di accesso ai dati (art. 15 GDPR, come il plugin): il fascicolo JSON di una persona.
+        Route::get('/soci/{person}/dati-personali.json', [PeopleController::class, 'personalData'])->whereUuid('person')->name('people.personal-data');
     });
 
     // Dati sanitari: non per il commercialista.
