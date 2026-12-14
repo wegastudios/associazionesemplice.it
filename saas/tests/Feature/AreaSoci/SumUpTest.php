@@ -268,20 +268,16 @@ it('con l\'interruttore spento SumUp non si offre e non si configura, ma un paga
     supFake(supStubs(['*/v0.1/checkouts' => Http::response(['id' => 'chk-1', 'hosted_checkout_url' => 'https://checkout.sumup.com/pay/chk-1']),
         '*/v0.1/checkouts/chk-1' => Http::response(['id' => 'chk-1', 'status' => 'PAID', 'amount' => 25.0, 'currency' => 'EUR'])]));
     supConnect($this);
-    $cookie = supMemberCookie($this);
-    [$id] = supPay($this, $cookie); // avviato con l'interruttore acceso
+    $switch = function (bool $on): void {
+        config(['saas.sumup.enabled' => $on]);
+        app()->forgetScopedInstances();
+    };
 
-    config(['saas.sumup.enabled' => false]);
-    app()->forgetScopedInstances();
-
+    // La parte del gestionale si controlla prima delle richieste del socio, che cambiano sottodominio.
+    $switch(false);
     $this->orgContext()->run($this->org->id, fn () => expect(app(OnlinePayments::class)->providers())->toBe([]));
-    // Indirizzo completo: dopo le richieste del socio, quello relativo resterebbe sul sottodominio dell'associazione.
-    $gestionale = rtrim((string) config('app.url'), '/').'/gestionale/pagamenti-online';
-    supStaff($this)->get($gestionale)->assertOk()->assertInertia(fn (Assert $p) => $p->where('sumupOn', false)->where('settings.ready', []));
+    supStaff($this)->get('/gestionale/pagamenti-online')->assertOk()->assertInertia(fn (Assert $p) => $p->where('sumupOn', false)->where('settings.ready', []));
     supStaff($this)->post('/gestionale/pagamenti-online/prova/sumup')->assertNotFound();
-    $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
-    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'sumup'])->assertSessionHasErrors('ledger');
-
     // Salvare le altre impostazioni non cambia quelle di SumUp.
     supStaff($this)->put('/gestionale/pagamenti-online', ['sumup_enabled' => false, 'sumup_merchant_code' => 'ALTRO1', 'sumup_api_key' => 'sup_sk_altra', 'account_id' => $this->cash])->assertSessionHas('status');
     $this->orgContext()->run($this->org->id, function (): void {
@@ -289,6 +285,13 @@ it('con l\'interruttore spento SumUp non si offre e non si configura, ma un paga
         expect($s?->sumup_enabled)->toBeTrue()->and($s?->sumup_merchant_code)->toBe('MFINTO123')->and($s?->sumup_api_key)->toBe('sup_sk_chiave-finta');
     });
 
+    $switch(true);
+    $cookie = supMemberCookie($this);
+    [$id] = supPay($this, $cookie); // avviato con l'interruttore acceso
+    $switch(false);
+
+    $keys = $this->orgContext()->run($this->org->id, fn () => array_column(app(OnlinePayments::class)->dues([$this->anna->id]), 'key'));
+    $this->withUnencryptedCookie('as_socio', $cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'sumup'])->assertSessionHasErrors('ledger');
     // Il pagamento già partito si chiude.
     $this->withUnencryptedCookie('as_socio', $cookie)->get($this->host.'/area/pagamenti/'.$id.'/esito')
         ->assertInertia(fn (Assert $page) => $page->where('payment.status', 'settled'));
