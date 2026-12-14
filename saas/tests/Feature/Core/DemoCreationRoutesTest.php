@@ -29,6 +29,7 @@ function demoExemptions(): array
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
+        'gestionale/vita-associativa/verbali/{minute}/firmato/togli',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
         'gestionale/fondi/impostazioni', 'gestionale/fondi/spese/impostazioni',
@@ -104,7 +105,7 @@ function demoExemptions(): array
 
     // Allegati della prima nota (E9a).
     // Attività sul sito (add-on Sito): scelta e descrizione su un'attività che c'è già, più la locandina (un file).
-    $files = ['gestionale/prima-nota/{transaction}/allegati', 'gestionale/attivita/{activity}/sito'];
+    $files = ['gestionale/prima-nota/{transaction}/allegati', 'gestionale/attivita/{activity}/sito', 'gestionale/vita-associativa/verbali/{minute}/firmato'];
 
     return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD) + array_fill_keys($files, DEMO_FILES);
 }
