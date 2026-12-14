@@ -166,13 +166,14 @@ final readonly class LedgerController
             $lines = [];
             foreach (Input::rows($data, 'lines') as $i => $line) {
                 $rate = Vat::cleanRate(Input::raw($line, 'vat_rate'));
+                $discount = Input::optionalString($line, 'discount') === null ? 0 : self::cents(Input::raw($line, 'discount'), "lines.{$i}.discount");
                 $lines[] = new IncomeLine(
                     Input::string($line, 'category_id'),
-                    $this->gross(self::cents(Input::raw($line, 'amount'), "lines.{$i}.amount"), $rate),
+                    $this->gross(self::cents(Input::raw($line, 'amount'), "lines.{$i}.amount", $discount > 0), $rate),
                     Input::optionalString($line, 'description') ?? '',
                     Input::optionalString($line, 'competence_month'),
                     $rate,
-                    Input::optionalString($line, 'discount') === null ? 0 : self::cents(Input::raw($line, 'discount'), "lines.{$i}.discount"),
+                    $discount,
                     Input::optionalString($line, 'discount_note') ?? '',
                 );
             }
@@ -362,10 +363,11 @@ final readonly class LedgerController
         return $cents + (int) round($cents * $rate / 100);
     }
 
-    private static function cents(mixed $value, string $field): int
+    /** @param  bool  $zero  zero ammesso (la voce gratis, con lo sconto) */
+    private static function cents(mixed $value, string $field, bool $zero = false): int
     {
         $cents = Money::parse(is_string($value) ? $value : null);
-        if ($cents === null || $cents <= 0) {
+        if ($cents === null || $cents < 0 || ($cents === 0 && ! $zero)) {
             throw ValidationException::withMessages([$field => 'Importo non valido.']);
         }
 
