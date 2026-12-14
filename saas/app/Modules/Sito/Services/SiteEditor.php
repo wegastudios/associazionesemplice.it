@@ -17,6 +17,7 @@ use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\ProfileTemplates;
 use App\Modules\Sito\Spec\SectionType;
 use App\Modules\Sito\Spec\SpecValidator;
+use App\Modules\VitaAssociativa\Contracts\PublicLife;
 
 /**
  * Lavorazione della bozza di un sito (saas/docs/SITI.md §2): testi modificati dal cliente, che diventano «bloccati» (le
@@ -29,6 +30,7 @@ final readonly class SiteEditor
         private ActivityContent $activities,
         private OrgSettings $settings,
         private Entitlements $entitlements,
+        private PublicLife $publicLife,
     ) {}
 
     /**
@@ -358,7 +360,7 @@ final readonly class SiteEditor
     {
         $base = $this->activities->forSite();
 
-        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null);
+        return new SiteContent($base->events, $base->courses, $this->entitlements->for($orgId)->has(Package::MemberArea) ? '/area' : null, $this->publicLife->documents(), $this->publicLife->conventions());
     }
 
     /**
