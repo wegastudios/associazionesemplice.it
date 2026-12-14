@@ -26,6 +26,7 @@ use App\Modules\Contabilita\Console\ProvisionalSnapshotsCommand;
 use App\Modules\Contabilita\Console\VerifyArchivesCommand;
 use App\Modules\Contabilita\Console\VerifyBalancesCommand;
 use App\Modules\Contabilita\Console\VerifyReceiptsCommand;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\AttachmentsAdded;
 use App\Modules\Contabilita\Contracts\BalanceCheck;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
@@ -81,6 +82,7 @@ use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
 use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
+use App\Modules\Contabilita\Receipts\AnnualStatementService;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
 use App\Modules\Contabilita\Retention\FiscalYearDates;
@@ -149,6 +151,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         // Copia nel cloud dell'associazione (docs/COPIA_CLOUD.md), spenta di partenza.
         $this->app->tag([LedgerAttachmentsCopy::class, VolunteerRefundsCopy::class, ReceiptFilesCopy::class, YearArchivesCopy::class], CopyableDocuments::TAG);
         $this->app->bind(MemberReceipts::class, MemberReceiptsService::class);
+        $this->app->bind(AnnualStatements::class, AnnualStatementService::class);
         $this->app->bind(BalanceCheck::class, BalanceVerifier::class);
     }
 
