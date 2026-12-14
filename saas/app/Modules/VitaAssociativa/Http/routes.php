@@ -20,6 +20,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::get('/vita-associativa/assemblee/{assembly}/foglio-presenze.csv', [AssembliesController::class, 'sheet'])->whereUuid('assembly')->name('life.assemblies.sheet');
         Route::get('/vita-associativa/votazioni', [PollsController::class, 'index'])->name('life.polls');
         Route::get('/vita-associativa/votazioni/{poll}', [PollsController::class, 'show'])->whereUuid('poll')->name('life.polls.show');
+        Route::get('/vita-associativa/votazioni/{poll}/risultati.pdf', [PollsController::class, 'pdf'])->whereUuid('poll')->name('life.polls.pdf');
+        Route::get('/vita-associativa/votazioni/{poll}/risultati.csv', [PollsController::class, 'csv'])->whereUuid('poll')->name('life.polls.csv');
         Route::get('/vita-associativa/inventario', [InventoryController::class, 'index'])->name('life.inventory');
         Route::get('/vita-associativa/inventario/beni.csv', [InventoryController::class, 'itemsCsv'])->name('life.inventory.items.csv');
         Route::get('/vita-associativa/inventario/prestiti.csv', [InventoryController::class, 'loansCsv'])->name('life.inventory.loans.csv');
