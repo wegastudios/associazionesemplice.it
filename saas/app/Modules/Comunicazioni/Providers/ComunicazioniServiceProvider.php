@@ -10,7 +10,6 @@ use App\Modules\Comunicazioni\Console\RevokeKeysCommand;
 use App\Modules\Comunicazioni\Console\SyncNewsletterCommand;
 use App\Modules\Comunicazioni\Demo\DemoBroadcasts;
 use App\Modules\Comunicazioni\Menu\ComunicazioniMenu;
-use App\Modules\Comunicazioni\Menu\SentMailMenu;
 use App\Modules\Comunicazioni\Services\ComunicazioniAddOnData;
 use App\Modules\Comunicazioni\Services\ForgetDeletedSubscriber;
 use App\Modules\Core\Contracts\AddOnData;
@@ -30,7 +29,6 @@ final class ComunicazioniServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([ComunicazioniMenu::class], MenuSection::TAG);
-        $this->app->tag([SentMailMenu::class], MenuSection::TAG);
         $this->app->tag([ComunicazioniAddOnData::class], AddOnData::TAG);
         $this->app->tag([DemoBroadcasts::class], DemoSeeder::TAG);
     }
