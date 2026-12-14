@@ -147,6 +147,15 @@ interface Ledger
      */
     public function liveAmounts(array $transactionIds): array;
 
+    /**
+     * Come liveAmounts, ma con lo sconto (come il plugin): quanto la voce conta come pagata, cioè incassato + sconto. Per il
+     * dovuto («quanto resta»); per restituire denaro vale solo liveAmounts, l'incassato.
+     *
+     * @param  list<string>  $transactionIds
+     * @return array<string, int> id del movimento => centesimi
+     */
+    public function settledAmounts(array $transactionIds): array;
+
     /** @return list<array{id: string, name: string}> categorie attive per gli incassi (senza la rettifica di cassa) */
     public function incomeCategories(): array;
 

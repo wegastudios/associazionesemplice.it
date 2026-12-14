@@ -84,6 +84,8 @@ enum Feature: string
     case CourseDues = 'course_dues';
     // Pagamenti con SumUp (titolare 14/12/2026): interruttore di rilascio come le altre funzioni, spento finché non lo dice lui. Nessun pacchetto suo (sta nell'area soci).
     case SumUp = 'sumup';
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests; fase 1: eventi con date, una persona). Spento di partenza.
+    case PublicRequests = 'public_requests';
 
     public function label(): string
     {
@@ -126,6 +128,7 @@ enum Feature: string
             self::ResourceMails => 'Email delle risorse: promemoria e lista d\'attesa',
             self::CourseDues => 'Promemoria della mensilità dei corsi non pagata',
             self::SumUp => 'Pagamenti online con SumUp',
+            self::PublicRequests => 'Richieste di posto dal sito per chi non è socio',
         };
     }
 

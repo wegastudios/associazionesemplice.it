@@ -9,6 +9,7 @@ use App\Modules\Attivita\Http\Controllers\CalendarFeedController;
 use App\Modules\Attivita\Http\Controllers\CancellationsController;
 use App\Modules\Attivita\Http\Controllers\EntryController;
 use App\Modules\Attivita\Http\Controllers\GuestInvitesController;
+use App\Modules\Attivita\Http\Controllers\PublicRequestsController;
 use App\Modules\Attivita\Http\Controllers\SessionsController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::get('/attivita/ospiti-da-invitare', [GuestInvitesController::class, 'index'])->middleware('can:people.view')->name('activities.guest-invites');
     Route::post('/attivita/ospiti-da-invitare/{person}/fatto', [GuestInvitesController::class, 'done'])->whereUuid('person')->middleware('can:people.edit')->name('activities.guest-invites.done');
     Route::put('/attivita/ospiti-da-invitare/soglia', [GuestInvitesController::class, 'saveLimit'])->middleware('can:org.settings')->name('activities.guest-invites.limit');
+    // Richieste di posto dal sito dei non soci (dal plugin, EventRequests): la coda della segreteria. Con l'interruttore spento 404.
+    Route::get('/attivita/richieste-dal-sito', [PublicRequestsController::class, 'index'])->middleware('can:people.view')->name('activities.public-requests');
+    Route::post('/attivita/richieste-dal-sito/{publicRequest}/approva', [PublicRequestsController::class, 'approve'])->whereUuid('publicRequest')->middleware('can:people.edit')->name('activities.public-requests.approve');
+    Route::post('/attivita/richieste-dal-sito/{publicRequest}/rifiuta', [PublicRequestsController::class, 'reject'])->whereUuid('publicRequest')->middleware('can:people.edit')->name('activities.public-requests.reject');
     Route::put('/attivita/attestati/modello', [AttestatiController::class, 'saveTemplate'])->middleware('can:org.settings')->name('activities.attestati.template');
 
     Route::middleware(['can:people.edit', 'can:courses.manage'])->group(function (): void {

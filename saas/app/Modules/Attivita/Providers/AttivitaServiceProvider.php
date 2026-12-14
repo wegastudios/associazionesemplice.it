@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Providers;
 
 use App\Modules\Ai\Contracts\MetricSource;
 use App\Modules\Attivita\Console\ReleaseBookingHoldsCommand;
+use App\Modules\Attivita\Console\RunPublicRequestsCommand;
 use App\Modules\Attivita\Console\SendActivityRemindersCommand;
 use App\Modules\Attivita\Console\SendCourseDueRemindersCommand;
 use App\Modules\Attivita\Console\SendCreditNoticesCommand;
@@ -17,6 +18,7 @@ use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Attivita\Contracts\PersonActivities;
 use App\Modules\Attivita\Contracts\PublicActivities;
+use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Attivita\Demo\DemoActivities;
 use App\Modules\Attivita\Demo\DemoLessonsAndFunds;
 use App\Modules\Attivita\Export\AttivitaDataExport;
@@ -39,6 +41,7 @@ use App\Modules\Attivita\Services\MemberActivitiesService;
 use App\Modules\Attivita\Services\PersonActivityHistory;
 use App\Modules\Attivita\Services\PersonDeletionBlocks;
 use App\Modules\Attivita\Services\PublicActivityService;
+use App\Modules\Attivita\Services\PublicRequestService;
 use App\Modules\Contabilita\Contracts\FiscalYearClosed;
 use App\Modules\Contabilita\Contracts\FiscalYearReopened;
 use App\Modules\Contabilita\Contracts\FundRules;
@@ -73,6 +76,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->bind(ActivityOccupancy::class, ActivityOccupancyService::class);
         $this->app->bind(ActivityParticipants::class, ActivityParticipantsService::class);
         $this->app->bind(PublicActivities::class, PublicActivityService::class);
+        $this->app->bind(PublicRequests::class, PublicRequestService::class);
         $this->app->bind(MemberActivities::class, MemberActivitiesService::class);
         $this->app->bind(PersonActivities::class, PersonActivityHistory::class);
         $this->app->bind(GroupBookings::class, GroupBookingService::class);
@@ -93,7 +97,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         Event::listen(PersonDeleted::class, [AttestatoService::class, 'onPersonDeleted']);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendCreditNoticesCommand::class, SendActivityRemindersCommand::class, SendCourseDueRemindersCommand::class, ReleaseBookingHoldsCommand::class]);
+            $this->commands([SendCreditNoticesCommand::class, SendActivityRemindersCommand::class, SendCourseDueRemindersCommand::class, ReleaseBookingHoldsCommand::class, RunPublicRequestsCommand::class]);
             $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
                 // Avvisi degli importi a favore in scadenza: una volta al giorno, dopo i promemoria delle tessere.
                 $schedule->command('saas:course-credits:notify')->dailyAt('10:47')->withoutOverlapping(30);
@@ -101,6 +105,8 @@ final class AttivitaServiceProvider extends ServiceProvider
                 $schedule->command('saas:activity-reminders:send')->dailyAt('16:17')->withoutOverlapping(30);
                 // Posti non pagati entro le ore dell'evento: ogni ora (come il cron del plugin), solo dove l'interruttore è acceso.
                 $schedule->command('saas:booking-holds:release')->hourlyAt(23)->withoutOverlapping(30);
+                // Richieste di posto dal sito: posti non pagati liberati, richieste mai confermate o vecchie cancellate (come il cron orario del plugin).
+                $schedule->command('saas:public-requests:run')->hourlyAt(29)->withoutOverlapping(30);
                 // Promemoria della mensilità non pagata: una volta al giorno, la mattina dopo l'ultima lezione del mese.
                 $schedule->command('saas:course-dues:send')->dailyAt('10:37')->withoutOverlapping(30);
             });

@@ -53,6 +53,7 @@ $memberArea = function (): void {
         Route::get('/profilo', [MemberAreaController::class, 'profile'])->name('member.profile');
         Route::post('/tessera/rigenera', [MemberAreaController::class, 'regenerateCard'])->middleware('throttle:10,10')->name('member.card.regenerate');
         Route::put('/profilo', [MemberAreaController::class, 'updateProfile'])->middleware('throttle:member-profile')->name('member.profile.update');
+        Route::put('/profilo/consensi', [MemberAreaController::class, 'consent'])->middleware('throttle:30,10')->name('member.profile.consent');
         Route::get('/quote', [MemberAreaController::class, 'payments'])->name('member.payments');
         Route::get('/ricevute/{receipt}.pdf', [MemberAreaController::class, 'receipt'])->whereUuid('receipt')->middleware('throttle:member-receipt')->name('member.receipt');
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
@@ -94,6 +95,7 @@ $memberArea = function (): void {
         Route::get('/wallet/google', [WalletController::class, 'google'])->middleware('throttle:member-profile')->name('member.wallet.google');
         Route::get('/risorse', [MemberResourcesController::class, 'index'])->name('member.resources');
         Route::post('/risorse/{resource}/prenota', [MemberResourcesController::class, 'book'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.book');
+        Route::get('/risorse/prenotazioni/{reservation}/qr', [MemberResourcesController::class, 'ticket'])->whereUuid('reservation')->middleware('throttle:member-receipt')->name('member.resources.ticket');
         Route::post('/risorse/prenotazioni/{reservation}/annulla', [MemberResourcesController::class, 'cancel'])->whereUuid('reservation')->middleware('throttle:member-cancel')->name('member.resources.cancel');
         Route::post('/risorse/{resource}/lista-attesa', [MemberResourcesController::class, 'waitlistJoin'])->whereUuid('resource')->middleware('throttle:member-book')->name('member.resources.wait');
         Route::post('/risorse/{resource}/lista-attesa/esci', [MemberResourcesController::class, 'waitlistLeave'])->whereUuid('resource')->middleware('throttle:member-cancel')->name('member.resources.unwait');

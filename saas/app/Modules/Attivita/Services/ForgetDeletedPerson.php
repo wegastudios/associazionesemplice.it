@@ -14,7 +14,8 @@ use Illuminate\Database\Query\Builder;
 /**
  * Persona eliminata, dentro la stessa transazione dell'eliminazione: le richieste di iscrizione ai corsi ancora in attesa
  * (sue o fatte da lei per altri) si chiudono come rifiutate, senza email; chi pagava i mesi di un'altra persona non li paga
- * più (enrollments.paid_by torna vuoto e da lì paga la persona iscritta). Le richieste già decise restano come storico;
+ * più (enrollments.paid_by torna vuoto e da lì paga la persona iscritta); le sue richieste di posto dal sito si cancellano.
+ * Le richieste di iscrizione già decise restano come storico;
  * incassi e ricevute non cambiano.
  */
 final readonly class ForgetDeletedPerson
@@ -32,8 +33,11 @@ final readonly class ForgetDeletedPerson
         $payer = $this->connection()->table('app.enrollments')->where('paid_by', $id)
             ->update(['paid_by' => null, 'paid_by_until' => null, 'updated_at' => now()]);
 
-        if ($requests > 0 || $payer > 0) {
-            $this->audit->record('person.course_links_closed', 'app.people', $id, ['requests' => $requests, 'payer' => $payer]);
+        // Richieste di posto dal sito della persona: contengono i dati del modulo, si cancellano subito.
+        $site = $this->connection()->table('app.public_requests')->where('person_id', $id)->delete();
+
+        if ($requests > 0 || $payer > 0 || $site > 0) {
+            $this->audit->record('person.course_links_closed', 'app.people', $id, ['requests' => $requests, 'payer' => $payer] + ($site > 0 ? ['site_requests' => $site] : []));
         }
     }
 

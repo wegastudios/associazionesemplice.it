@@ -21,6 +21,8 @@ const DEMO_FILES = 'carica file: nella demo lo ferma DemoFileBarrier (DemoScale:
 function demoExemptions(): array
 {
     $off = [
+        // Scelta sui promemoria per SMS: un'impostazione, niente si accumula; nella demo non si manda nulla.
+        'gestionale/comunicazioni/sms/promemoria',
         'gestionale/prima-nota/importa', 'gestionale/prima-nota/importa/{import}/annulla', 'gestionale/prima-nota/importa/{import}/riprendi',
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
@@ -75,7 +77,7 @@ function demoExemptions(): array
         'gestionale/soci/impostazioni', 'gestionale/domande/impostazioni', 'gestionale/soci/livelli', 'gestionale/certificati/{certificate}/tieni',
         'gestionale/soci/{person}/tutori', 'gestionale/soci/{person}/tutori/{guardian}/operativo',
         'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/approva', 'gestionale/attivita/{activity}/richieste/gruppo/{group}/approva',
-        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
+        'gestionale/attivita/{activity}/richieste/{enrollmentRequest}/rifiuta', 'gestionale/attivita/richieste-dal-sito/{publicRequest}/approva', 'gestionale/attivita/richieste-dal-sito/{publicRequest}/rifiuta', 'gestionale/crediti/incasso/{charge}/annulla', 'gestionale/attivita/{activity}/a-favore/{credit}/recupero', 'gestionale/attivita/{activity}/mesi/{month}/ricalcola', 'gestionale/attivita/a-favore/scaduti/chiudi', 'gestionale/attivita/{activity}/iscrizioni/{person}/cancella', 'gestionale/attivita/prenotazioni/{booking}/cancella', 'gestionale/attivita/{activity}/annulla-attivita', 'gestionale/crediti/mese', 'gestionale/crediti/restituzioni/{refund}', 'gestionale/crediti/restituzioni/{refund}/sistemata',
         // Comunicazioni: al più 20 al giorno (BroadcastService::MAX_PER_DAY), una riga per destinatario, la demo si azzera ogni notte e la sua posta è scartata.
         'gestionale/comunicazioni', 'gestionale/comunicazioni/prova', 'gestionale/comunicazioni/{broadcast}/riprova', 'gestionale/comunicazioni/sms', 'gestionale/comunicazioni/sms/impostazioni', 'gestionale/comunicazioni/sms/collegamento', 'gestionale/comunicazioni/newsletter/impostazioni', 'gestionale/comunicazioni/newsletter/lista', 'gestionale/comunicazioni/newsletter/collegamento',
         // Fattura elettronica: azioni su una fattura esistente, ponte finto nella demo.

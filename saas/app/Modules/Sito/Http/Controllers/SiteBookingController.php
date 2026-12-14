@@ -117,7 +117,7 @@ final readonly class SiteBookingController
         [$title, $text] = match ($result) {
             PublicRequests::BOOKED => ['Fatto', 'La tua richiesta è confermata: ti aspettiamo. Per disdire contatta la segreteria.'],
             PublicRequests::PENDING => ['Richiesta ricevuta', 'La segreteria la controlla (o aspetta il pagamento, se richiesto) e ti scrive per email.'],
-            default => ['Collegamento non valido', 'È scaduto o è già stato usato. Se serve, invia di nuovo la richiesta.'],
+            default => ['Collegamento non valido', 'È scaduto o è già stato usato, oppure la richiesta non è più possibile (in quel caso ti scriviamo il motivo per email). Se serve, invia di nuovo la richiesta.'],
         };
 
         return $this->page($title, '<p>'.$text.'</p>');

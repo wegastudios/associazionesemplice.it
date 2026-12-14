@@ -7,6 +7,7 @@ namespace App\Modules\Attivita\Home;
 use App\Modules\Attivita\Services\AttendanceService;
 use App\Modules\Attivita\Services\GuestInvites;
 use App\Modules\Attivita\Services\LessonCreditService;
+use App\Modules\Attivita\Services\PublicRequestService;
 use App\Modules\Attivita\Services\TrialService;
 use App\Modules\Core\Contracts\Ability;
 use App\Modules\Core\Contracts\Feature;
@@ -39,6 +40,12 @@ final readonly class ActivitiesHome implements HomeWidget
                 $t['activity_name'].' · '.TrialService::daysText([$t['last_date']]).($t['count'] > 1 ? ' (prove: '.$t['count'].')' : ''), 70);
         }
         // Ospiti da invitare ad associarsi (dal plugin): restano tra i «Da fare» finché qualcuno non preme «Fatto».
+        if ($this->features->enabled(Feature::PublicRequests)) {
+            $requests = app(PublicRequestService::class)->pendingCount();
+            if ($requests > 0) {
+                $out[] = HomeItem::todo(($requests === 1 ? '1 richiesta' : $requests.' richieste').' dal sito da approvare', '/gestionale/attivita/richieste-dal-sito', 'warn', null, 40);
+            }
+        }
         $invites = app(GuestInvites::class)->count();
         if ($invites > 0) {
             $out[] = HomeItem::todo(($invites === 1 ? '1 ospite' : $invites.' ospiti').' da invitare ad associarsi', '/gestionale/attivita/ospiti-da-invitare', 'info', null, 60);

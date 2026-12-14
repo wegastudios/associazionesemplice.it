@@ -163,6 +163,7 @@ final readonly class ResourcesController
                 'fund_closed' => $r->fund_id !== null && ! $this->funds->isOpen($r->fund_id),
                 'with_vat' => $r->vat_rate !== null, 'vat_rate' => $r->vat_rate ?? 0, 'vat_warning' => self::vatWarning($r->vat_rate, $this->fiscal),
                 'remind_hours' => $r->remind_hours ?? '',
+                'entry_qr' => $r->entry_qr,
                 'upcoming' => array_map(fn (array $b): array => $this->row($b, $r), $this->reservations->upcoming($r->id)),
                 'waitlist' => $r->typology === Typology::Seasonal ? $this->reservations->waitlist($r->id) : [],
             ],
@@ -228,6 +229,7 @@ final readonly class ResourcesController
             'rates' => ['nullable', 'string', 'max:2000'],
             'services' => ['nullable', 'string', 'max:2000'],
             'category_id' => ['nullable', 'uuid'],
+            'entry_qr' => ['boolean'],
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
             'fund_mode' => ['nullable', Rule::in(['', FundShare::FIXED, FundShare::PERCENT])],
@@ -266,6 +268,7 @@ final readonly class ResourcesController
             'rates' => Input::optionalString($data, 'rates') ?? '',
             'services' => Input::optionalString($data, 'services') ?? '',
             'category_id' => Input::optionalString($data, 'category_id'),
+            'entry_qr' => Input::bool($data, 'entry_qr', false),
             ...($this->funds->enabled() ? self::fundFields($data) : []),
             ...(app(Features::class)->enabled(Feature::ResourceMails) ? ['remind_hours' => Input::raw($data, 'remind_hours')] : []),
         ];

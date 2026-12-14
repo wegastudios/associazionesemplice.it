@@ -7,6 +7,9 @@ namespace App\Modules\Attivita\Services;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\BookingTickets;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Risorse\Contracts\ReservationTickets;
+use App\Modules\Risorse\Contracts\ResourceEntries;
+use App\Modules\Risorse\Contracts\ResourceError;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -23,7 +26,7 @@ final readonly class EntryService
     /** Minuti prima dell'inizio da cui l'ingresso è aperto. */
     public const OPENS_BEFORE = 30;
 
-    public function __construct(private DatabaseManager $db, private OrgContext $context, private AttendanceService $attendance, private SessionService $sessions, private ActivityService $activities) {}
+    public function __construct(private DatabaseManager $db, private OrgContext $context, private AttendanceService $attendance, private SessionService $sessions, private ActivityService $activities, private ResourceEntries $resourceEntries) {}
 
     /**
      * @return Ticket
@@ -32,6 +35,14 @@ final readonly class EntryService
      */
     public function lookup(string $code, ?DateTimeImmutable $now = null): array
     {
+        if (ReservationTickets::looksLike($code)) {
+            // QR d'ingresso di una prenotazione di risorsa: la stessa pagina, la regola è del modulo Risorse.
+            try {
+                return $this->resourceEntries->lookup($code, $now);
+            } catch (ResourceError $e) {
+                throw new ActivityError($e->getMessage());
+            }
+        }
         $id = BookingTickets::bookingOf($code);
         $r = $id === null ? null : $this->connection()->table('app.session_bookings as b')
             ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->join('app.activities as a', 'a.id', '=', 's.activity_id')
@@ -65,6 +76,13 @@ final readonly class EntryService
      */
     public function register(string $code, bool $undo, ?string $userId, ?DateTimeImmutable $now = null): array
     {
+        if (ReservationTickets::looksLike($code)) {
+            try {
+                return $this->resourceEntries->register($code, $undo, $userId, $now);
+            } catch (ResourceError $e) {
+                throw new ActivityError($e->getMessage());
+            }
+        }
         $t = $this->lookup($code, $now);
         if (! $t['valid']) {
             throw new ActivityError((string) $t['reason']);
