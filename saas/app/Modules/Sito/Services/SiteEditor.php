@@ -262,6 +262,13 @@ final readonly class SiteEditor
         $this->save($site, $spec);
     }
 
+    public function hasWhatsapp(Site $site, string $orgName): bool
+    {
+        $data = $this->draft($site, $orgName)['site'] ?? null;
+
+        return is_array($data) && ($data['whatsapp'] ?? false) === true;
+    }
+
     /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */
     public function setWhatsapp(Site $site, string $orgName, bool $on): void
     {
