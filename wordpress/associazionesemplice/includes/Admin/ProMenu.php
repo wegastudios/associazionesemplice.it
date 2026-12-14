@@ -15,7 +15,7 @@ final class ProMenu {
 		'asem-activities' => array( 'Corsi ed eventi', array( 'asem-activities' => 'Elenco' ) ),
 		'asem-resources'  => array( 'Risorse', array( 'asem-resources' => 'Risorse', 'asem-res-report' => 'Occupazione' ) ),
 		'asem-credits'    => array( \AssociazioneSemplice\CoinName::PLURAL, array( 'asem-credits' => \AssociazioneSemplice\CoinName::PLURAL ) ), // a schermo sempre il nome scelto: lo mette groups()
-		'asem-tools'      => array( 'Strumenti', array( 'asem-tools' => 'Panoramica', 'asem-import' => 'Importa da Excel/CSV', 'asem-tec' => 'Da The Events Calendar', 'asem-wpai' => 'WP All Import', 'asem-exports' => 'Esporta', 'asem-calendar' => 'Calendari', 'asem-backup' => 'Copia di sicurezza', 'asem-server' => 'Stato del server', 'asem-tech' => 'Integrazioni' ) ),
+		'asem-tools'      => array( 'Strumenti', array( 'asem-tools' => 'Panoramica', 'asem-import' => 'Importa da Excel/CSV', 'asem-tec' => 'Da The Events Calendar', 'asem-wpai' => 'WP All Import', 'asem-ai' => 'Domande sui dati', 'asem-exports' => 'Esporta', 'asem-calendar' => 'Calendari', 'asem-backup' => 'Copia di sicurezza', 'asem-server' => 'Stato del server', 'asem-tech' => 'Integrazioni' ) ),
 		'asem-money'      => array( 'Cassa', array( 'asem-money' => 'Cassa', 'asem-ledger' => 'Prima nota', 'asem-income' => 'Nuovo incasso', 'asem-bookdesk' => 'Prenota', 'asem-group' => 'Cassa per più persone', 'asem-expense' => 'Nuova spesa', 'asem-refunds' => 'Rimborsi', 'asem-transfer' => 'Giroconto', 'asem-accounts' => 'Conti e fondi' ) ),
 		'asem-accounting' => array( 'Contabilità', array( 'asem-accounting' => 'Riepilogo', 'asem-years' => 'Anni fiscali', 'asem-budget' => 'Preventivo', 'asem-watch' => 'Rendiconto provvisorio', 'asem-reports' => 'Report', 'asem-statement' => 'Rendiconto',  'asem-fivepm' => 'Adempimenti (5 per mille)' ) ),
 		'asem-book'       => array( 'Registri', array( 'asem-book' => 'Libro soci', 'asem-runts' => 'Dati per il RUNTS', 'asem-minutes' => 'Verbali', 'asem-polls' => 'Votazioni', 'asem-assemblies' => 'Assemblee', 'asem-inventory' => 'Inventario', 'asem-documents' => 'Documenti', 'asem-conventions' => 'Convenzioni', 'asem-volunteers' => 'Assicurazioni', 'asem-attendance' => 'Presenze', 'asem-medical' => 'Certificati medici', 'asem-affiliations' => 'Affiliazioni' ) ),
@@ -49,6 +49,7 @@ final class ProMenu {
 		array( 'asem-app', 'App e notifiche', array( AppPage::class, 'render' ) ),
 		array( 'asem-acct', 'Opzioni contabili', array( ProRegisters::class, 'render_accounting' ) ),
 		array( 'asem-fiscal-rules', 'Regole fiscali', array( FiscalRulesPage::class, 'render' ) ),
+		array( 'asem-ai', 'Domande sui dati', array( AiQuestionsPage::class, 'render' ) ),
 		array( 'asem-fivepm', '5 per mille', array( FivePmPage::class, 'render' ) ),
 		array( 'asem-payments', 'Pagamenti online', array( PaymentsPage::class, 'render' ) ),
 		array( 'asem-messages', 'Comunicazioni', array( MessagesPage::class, 'render' ) ),
