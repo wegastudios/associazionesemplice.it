@@ -1,7 +1,7 @@
 <?php
 
 // BOZZA (esce col plugin): funzioni del plugin prese dal gestionale (PR plugin 1935-1954), testi verificati sul codice di main il 14/12/2026.
-// I percorsi di menu di queste sei pagine arrivano con la PR 1970 del plugin.
+// I percorsi di menu di queste sei pagine sono quelli della PR 1970 del plugin (in main).
 return [
     [
         'topic' => 'soci-e-tessere', 'section' => 'Soci', 'slug' => 'plugin-tessera-senza-incasso-e-sospensione',
