@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
+use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Comunicazioni\Jobs\SendBroadcastSms;
 use App\Modules\Comunicazioni\Models\Broadcast;
 use App\Modules\Comunicazioni\Services\BroadcastService;
@@ -205,5 +206,33 @@ it('il tetto del catalogo a zero ferma gli SMS e la pagina avvisa all\'80%', fun
         }
         app(SmsService::class)->create('Ciao', 'all'); // 5 pezzi (Anna + 4) su 5
         expect(app(SmsService::class)->usage())->toMatchArray(['percent' => 100, 'warn' => true, 'full' => true]);
+    });
+});
+
+it('il promemoria della tessera va per SMS solo se l\'associazione lo accende, a chi ha dato il consenso', function (): void {
+    config(['saas.communications.enabled' => true]);
+    app()->instance(Entitlements::class, new class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['communications' => []], null);
+        }
+    });
+    Queue::fake();
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::preventStrayRequests();
+    Http::fake(['*api.brevo.com/*' => Http::response(['messageId' => 'm1', 'smsCount' => 1], 201)]);
+    $this->orgContext()->run($this->org->id, function (): void {
+        smsSetup();
+        $anna = smsPerson('Anna', '333 1234567');
+        $gino = smsPerson('Gino', '333 7654321', consent: false);
+        expect(app(ReminderSms::class)->send($anna->id, 'Ciao {nome}, la tessera scade. {associazione}'))->toBeFalse(); // spento
+        Http::assertNothingSent();
+
+        app(OrgSettings::class)->set(ReminderSms::SETTING, true);
+        expect(app(ReminderSms::class)->send($anna->id, 'Ciao {nome}, la tessera scade. {associazione}'))->toBeTrue()
+            ->and(app(ReminderSms::class)->send($gino->id, 'Ciao'))->toBeFalse()
+            ->and(app(SmsService::class)->partsThisMonth())->toBe(1);
+        Http::assertSentCount(1);
     });
 });

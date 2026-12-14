@@ -49,6 +49,7 @@ final class AuditServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
         Event::subscribe(RecordSecurityEvents::class);
         Event::listen(SensitiveFieldRead::class, [RecordSensitiveReads::class, 'handle']);
 

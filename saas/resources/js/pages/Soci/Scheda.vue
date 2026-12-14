@@ -16,7 +16,7 @@ const form = useForm({
     type: p.type ?? 'ordinary', is_entity: p.is_entity ?? false, entity_same_section: p.entity_same_section ?? null, first_name: p.first_name ?? '', last_name: p.last_name ?? '', email: p.email ?? '',
     phone: p.phone ?? '', card_number: p.card_number ?? '', tax_code: p.tax_code ?? '', birth_date: p.birth_date ?? '',
     birth_place: p.birth_place ?? '', address: p.address ?? '', iban: p.iban ?? '', notes: p.notes ?? '',
-    level_id: p.level_id ?? '', host_person_id: '', joined_on: p.joined_on ?? '',
+    level_id: p.level_id ?? '', family_head_id: p.family_head_id ?? '', host_person_id: '', joined_on: p.joined_on ?? '',
 });
 const isGuest = computed(() => form.type === 'guest');
 // Primo numero di tessera libero: arriva con la scheda nuova; per una scheda esistente si chiede quando serve.
@@ -28,6 +28,7 @@ const useFirstFree = async () => {
     }
     if (firstFree.value) form.card_number = firstFree.value;
 };
+const euro = (c) => (c / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 const tab = ref('dati');
 const tabs = computed(() => {
     const p = props.person;
@@ -36,6 +37,7 @@ const tabs = computed(() => {
     if (!isGuest.value && p.type !== 'guardian') list.push({ key: 'tessera', label: 'Tessera' });
     if (p.certificates) list.push({ key: 'salute', label: 'Certificato' });
     if (p.minor || p.guardians.length || p.dependents.length) list.push({ key: 'famiglia', label: 'Famiglia' });
+    list.push({ key: 'storico', label: 'Storico' });
     list.push({ key: 'consensi', label: 'Consensi' });
     if ((props.canEdit && memberArea.value) || (props.canEdit && !p.left_on) || props.canDelete) list.push({ key: 'altro', label: 'Altro' });
     return list;
@@ -93,7 +95,7 @@ const suspend = () => window.confirm(`Sospendere ${props.person.first_name} ${pr
 const reactivate = () => router.post(`/gestionale/soci/${props.person.id}/riattiva`, {}, { preserveScroll: true });
 const leave = useForm({ date: today, reason: '' });
 const submitLeave = () => window.confirm(`Registrare l'uscita di ${props.person.first_name} ${props.person.last_name} dall'associazione? Da quel momento non risulta più tra i soci attivi; la scheda e lo storico restano.`) && leave.post(`/gestionale/soci/${props.person.id}/uscita`, { preserveScroll: true });
-const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
+const settingsForm = useForm({ start_month: props.settings.start_month, fee: props.settings.fee, family_discount_pct: props.settings.family_discount_pct, warn_days: props.settings.warn_days, keep_months: props.settings.keep_months });
 // «Elimina» = anonimizza (testo di conferma del plugin): i blocchi li dice il server.
 const destroyForm = useForm({});
 const submitDestroy = () => window.confirm('Eliminare questa persona? Nome, contatti e dati personali si cancellano e non si possono recuperare. I movimenti restano, senza il nome.') && destroyForm.post(`/gestionale/soci/${props.person.id}/elimina`);
@@ -169,6 +171,14 @@ const label = 'space-y-1 text-sm';
                 </div>
                 <label v-if="levels.length && !isGuest" :class="label"><span class="font-semibold">Livello</span>
                     <select v-model="form.level_id" :class="field"><option value="">Nessuno</option><option v-for="l in levels" :key="l.id" :value="l.id">{{ l.name }}</option></select></label>
+                <div v-if="!isGuest && form.type !== 'guardian' && !(person && person.family.length)" class="space-y-1 text-sm sm:col-span-2">
+                    <span class="font-semibold">Nucleo familiare</span>
+                    <p v-if="person && form.family_head_id && form.family_head_id === person.family_head_id">Capofamiglia: <strong>{{ person.family_head_name }}</strong>
+                        <button v-if="canEdit" type="button" class="ml-2 font-semibold text-accent" @click="form.family_head_id = ''">Togli dal nucleo</button></p>
+                    <PersonPicker v-else id="family" v-model="form.family_head_id" placeholder="Capofamiglia: cerca per nome o tessera" />
+                    <span class="block text-muted">Scegli il capofamiglia se questo socio fa parte del suo nucleo familiare: {{ settings.family_discount_pct > 0 ? `la quota è ridotta del ${settings.family_discount_pct}%.` : 'lo sconto familiare si imposta qui sotto, nelle impostazioni (ora è 0%).' }}</span>
+                </div>
+                <p v-if="person && person.family.length" class="text-sm sm:col-span-2"><span class="font-semibold">Capofamiglia di:</span> {{ person.family.map((f) => f.name).join(', ') }}</p>
                 <label :class="label"><span class="font-semibold">Data di ingresso</span><input v-model="form.joined_on" type="date" :class="field" /></label>
             </fieldset>
 
@@ -286,8 +296,67 @@ const label = 'space-y-1 text-sm';
                 </form>
             </section>
 
+            <section v-show="tab === 'storico'" class="card space-y-5 p-4 sm:p-5" aria-labelledby="history-title">
+                <h2 id="history-title" class="text-lg font-bold">Attività e pagamenti</h2>
+                <p v-if="!person.history.courses.length" class="text-sm text-muted">Non è iscritto a nessun corso o evento. Si iscrive dalla scheda dell'attività.</p>
+                <details v-for="c in person.history.courses" :key="c.activity_id" class="rounded border border-line p-3">
+                    <summary class="cursor-pointer text-sm">
+                        <Link :href="`/gestionale/attivita/${c.activity_id}`" class="font-semibold text-accent hover:underline">{{ c.name }}</Link>
+                        <span class="text-muted"> · {{ c.kind }} · {{ c.year }}</span>
+                        <span :class="c.regular ? 'text-success' : 'font-semibold text-danger'"> — {{ c.regular ? 'in regola' : `da versare ${euro(c.due - c.paid)}` }}</span>
+                    </summary>
+                    <p class="mt-2 text-sm text-muted">{{ c.to ? `Disdetto (ultimo mese dovuto: ${c.to})` : `Iscritto da ${c.from}` }}<span v-if="c.archived"> · attività archiviata</span></p>
+                    <table v-if="c.months.length" class="mt-2 w-full text-sm">
+                        <thead><tr class="text-left text-muted"><th class="py-1">Mese</th><th>Dovuto</th><th>Versato</th><th>Stato</th></tr></thead>
+                        <tbody>
+                            <tr v-for="m in c.months" :key="m.month" class="border-t border-line"><td class="py-1">{{ m.month }}</td><td>{{ euro(m.due) }}</td><td>{{ euro(m.paid) }}</td><td>{{ m.state }}</td></tr>
+                        </tbody>
+                    </table>
+                </details>
+
+                <template v-if="person.history.bookings.length">
+                    <h3 class="font-bold">Eventi e prenotazioni</h3>
+                    <table class="w-full text-sm">
+                        <thead><tr class="text-left text-muted"><th class="py-1">Data</th><th>Evento</th><th>Contributo</th><th>Stato</th></tr></thead>
+                        <tbody>
+                            <tr v-for="(b, i) in person.history.bookings" :key="i" class="border-t border-line">
+                                <td class="py-1">{{ b.date }}<span v-if="b.start"> {{ b.start }}</span></td>
+                                <td><Link :href="`/gestionale/attivita/${b.activity_id}`" class="text-accent hover:underline">{{ b.name }}</Link></td>
+                                <td>{{ euro(b.fee) }}</td>
+                                <td>{{ b.state }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </template>
+
+                <template v-if="person.movements">
+                    <h3 class="font-bold">Ultimi movimenti</h3>
+                    <p v-if="!person.movements.length" class="text-sm text-muted">Nessun movimento a suo nome.</p>
+                    <ul v-else class="space-y-1 text-sm">
+                        <li v-for="m in person.movements" :key="m.id">{{ new Date(`${m.date}T00:00`).toLocaleDateString('it-IT') }} · <span :class="m.type === 'income' ? 'text-ok-ink' : 'text-danger'">{{ m.type === 'income' ? '+' : '−' }}{{ euro(m.cents) }}</span> · {{ m.category }}<span v-if="m.activity" class="text-muted"> · {{ m.activity }}</span></li>
+                    </ul>
+                    <p class="text-sm"><a :href="`/gestionale/prima-nota?persona=${person.id}`" class="text-accent hover:underline">Tutti i suoi movimenti in prima nota</a></p>
+                </template>
+
+                <template v-if="person.statement_years && person.statement_years.length">
+                    <h3 class="font-bold">Attestazione dei versamenti</h3>
+                    <p class="flex flex-wrap gap-3 text-sm"><a v-for="y in person.statement_years" :key="y" :href="`/gestionale/persone/${person.id}/attestazione/${y}.pdf`" class="text-accent hover:underline">Anno {{ y }} (PDF)</a></p>
+                </template>
+
+                <template v-if="person.receipts && person.receipts.length">
+                    <h3 class="font-bold">Ricevute</h3>
+                    <ul class="space-y-1 text-sm">
+                        <li v-for="r in person.receipts" :key="r.id">
+                            <a :href="`/gestionale/ricevute/${r.id}.pdf`" class="text-accent hover:underline">Ricevuta {{ r.number }}</a>
+                            <span class="text-muted"> · {{ r.date }} · {{ euro(r.total) }} · {{ r.description }}</span>
+                        </li>
+                    </ul>
+                </template>
+            </section>
+
             <section v-show="tab === 'consensi'" class="card p-4 sm:p-5" aria-labelledby="consents-title">
                 <h2 id="consents-title" class="mb-3 text-lg font-bold">Consensi</h2>
+                <p v-if="person.sensitive" class="mb-4 text-sm"><a :href="`/gestionale/soci/${person.id}/dati-personali.json`" class="btn btn-secondary">Scarica tutti i suoi dati (richiesta di accesso GDPR)</a> <span class="text-muted">File JSON con anagrafica, tessere, corsi, prenotazioni e il resto. Lo scarico resta nel registro delle azioni.</span></p>
                 <div v-if="canEdit" class="mb-4 flex flex-wrap gap-3 text-sm">
                     <label class="space-y-1"><span class="block">Come è stato dato</span>
                         <select v-model="consentForm.source" class="field w-auto"><option v-for="s in consentSources" :key="s.value" :value="s.value">{{ s.label }}</option></select>
@@ -371,6 +440,7 @@ const label = 'space-y-1 text-sm';
                 <label :class="label"><span class="font-semibold">Da che mese iniziano corsi ed eventi (anno delle attività)?</span>
                     <select v-model="settingsForm.start_month" :class="field"><option v-for="(m, i) in months" :key="m" :value="i + 1">{{ m }}</option></select><span class="block text-sm text-muted">La tessera, le quote e gli incassi seguono invece l'anno fiscale.</span></label>
                 <label :class="label"><span class="font-semibold">Quota associativa</span><input v-model="settingsForm.fee" inputmode="decimal" :class="field" /></label>
+                <label :class="label"><span class="font-semibold">Sconto nucleo familiare (%)</span><input v-model="settingsForm.family_discount_pct" type="number" min="0" max="100" :class="field" /></label>
                 <label :class="label"><span class="font-semibold">Preavviso certificati (giorni)</span><input v-model="settingsForm.warn_days" type="number" min="1" max="365" :class="field" /></label>
                 <label v-if="settings.keep_months !== null" :class="label"><span class="font-semibold">Certificati scaduti (mesi)</span><input v-model="settingsForm.keep_months" type="number" min="1" max="120" :class="field" />
                     <span class="block max-w-md text-sm text-muted">Mesi dopo la scadenza in cui un certificato si cancella, con il suo file. Uno sostituito da uno più recente si cancella 30 giorni dopo l'inizio del nuovo. Trenta giorni prima compaiono in cima alla pagina dei certificati, dove puoi tenerli ancora 12 mesi.</span></label>
