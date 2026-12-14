@@ -44,8 +44,9 @@ final class YearArchive {
 		foreach ( $db->get_results( $db->prepare( 'SELECT id, title, doc_date, file_name, file_stored, file_sha256, enc_ver FROM ' . Db::t( 'documents' ) . ' WHERE deleted_at IS NULL AND doc_date BETWEEN %s AND %s ORDER BY doc_date, id', $from, $to ), ARRAY_A ) ?: array() as $d ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella interno
 			self::add_stored( $files, $missing, 'documenti/' . $d['doc_date'] . '-' . self::safe( DocumentRules::download_name( (string) $d['title'], (string) $d['file_name'] ) ), (string) $d['file_stored'], (string) $d['file_sha256'], $d['enc_ver'] );
 		}
-		foreach ( $db->get_results( $db->prepare( 'SELECT id, number, meeting_date, signed_name, signed_stored, signed_sha256, signed_enc FROM ' . Db::t( 'minutes' ) . ' WHERE deleted_at IS NULL AND meeting_date BETWEEN %s AND %s ORDER BY meeting_date, id', $from, $to ), ARRAY_A ) ?: array() as $m ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella interno
-			$base = 'verbali/verbale-' . self::safe( str_replace( '/', '-', (string) $m['number'] ) );
+		foreach ( $db->get_results( $db->prepare( 'SELECT id, meeting_date, signed_name, signed_stored, signed_sha256, signed_enc FROM ' . Db::t( 'minutes' ) . ' WHERE deleted_at IS NULL AND meeting_date BETWEEN %s AND %s ORDER BY meeting_date, id', $from, $to ), ARRAY_A ) ?: array() as $m ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome di tabella interno
+			$num  = (string) ( Minutes::get( (int) $m['id'] )['number'] ?? $m['id'] ); // il numero «n/anno» lo compone Minutes::get
+			$base = 'verbali/verbale-' . self::safe( str_replace( '/', '-', $num ) );
 			try {
 				$files[] = array( 'name' => $base . '.pdf', 'body' => (string) Docs::minute( (int) $m['id'] )['body'] );
 			} catch ( \Throwable $e ) {
