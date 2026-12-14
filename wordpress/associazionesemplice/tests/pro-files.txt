@@ -163,3 +163,13 @@ FiscalRules.php
 Admin/FiscalRulesPage.php
 MissionReport.php
 Admin/MissionReportPage.php
+Regime398.php
+Admin/Regime398Page.php
+SportWork.php
+Admin/SportWorkPage.php
+SportFlatRefunds.php
+Admin/SportFlatRefundsPage.php
+Transparency.php
+Admin/TransparencyPage.php
+AiQuestions.php
+Admin/AiQuestionsPage.php

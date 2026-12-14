@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
  * @property int $fiscal_year
  * @property TxType $type
  * @property int $amount_cents
+ * @property int $discount_cents sconto concesso sulla voce (la voce conta come pagata per importo + sconto)
  * @property string $account_id
  * @property PaymentMethod $method
  * @property string $category_id
@@ -51,7 +52,7 @@ final class Transaction extends OrgModel
             'tx_date' => 'immutable_date',
             'fiscal_year' => 'integer',
             'type' => TxType::class,
-            'amount_cents' => 'integer',
+            'amount_cents' => 'integer', 'discount_cents' => 'integer',
             'method' => PaymentMethod::class,
             'vat_rate' => 'integer',
             'vat_cents' => 'integer',

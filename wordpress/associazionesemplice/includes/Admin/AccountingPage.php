@@ -39,6 +39,20 @@ final class AccountingPage {
 			$any = true;
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-mission' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Relazione di missione' ) ) . '</strong></a><br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Mod. C: un testo per ogni punto, per anno fiscale.' ) ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\Regime398::enabled() ) {
+			$any = true;
+			$l3  = \AssociazioneSemplice\Regime398::alerts();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-l398' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Regime L. 398/1991' ) ) . '</strong></a>';
+			foreach ( $l3 as $l3a ) {
+				echo '<br><span class="' . ( $l3a['danger'] ? 'asem-neg' : 'asem-warn' ) . '">' . esc_html( $l3a['text'] ) . '</span>';
+			}
+			echo $l3 ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun avviso.' ) ) . '</span></p>';
+		}
+		if ( \AssociazioneSemplice\Transparency::enabled() ) {
+			$any = true;
+			$tp  = \AssociazioneSemplice\Transparency::alert();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-transparency' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Trasparenza dei contributi pubblici' ) ) . '</strong></a><br><span class="' . ( $tp && $tp['late'] ? 'asem-neg' : 'description' ) . '">' . esc_html( $tp ? $tp['text'] : \AssociazioneSemplice\Texts::t( 'Nessuna pubblicazione da fare ora.' ) ) . '</span></p>';
+		}
 		if ( Fiscal::vat_applies() ) {
 			$any = true;
 			echo '<p><strong>IVA</strong> — partita IVA ' . esc_html( (string) Settings::get( 'vat_number' ) ) . '<br><span class="description">La prima nota registra aliquota e IVA contenuta di ogni riga: <a href="' . esc_url( Ui::url( 'asem-exports', array( 'year' => $cur ) ) ) . '">esportala per il commercialista</a>, che completa i quadri.</span></p>';

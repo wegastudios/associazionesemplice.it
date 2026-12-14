@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Core\Contracts\Feature;
+use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
@@ -12,6 +14,7 @@ use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Services\ApplicationService;
 use App\Modules\Soci\Services\PeopleService;
+use App\Modules\Soci\Services\RegulationService;
 use App\Modules\Soci\Services\ReminderService;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\RedirectResponse;
@@ -41,11 +44,16 @@ final readonly class ApplicationsController
             'decided' => $this->applications->decided(),
             'firstFreeCard' => $this->people->firstFreeCard(),
             'formUrl' => is_string($slug) ? url('/adesione/'.$slug) : null,
+            // Informativa generata dai dati dell'ente (dal plugin): solo il collegamento, con l'interruttore acceso.
+            'privacyNotice' => app(Features::class)->enabled(Feature::PrivacyNotice),
             'settings' => [
                 'applications_enabled' => $this->applications->enabled(),
                 'applications_rules' => $this->applications->needsRules(),
                 'privacy_url' => $this->text(PublicApplicationController::PRIVACY_URL),
                 'rules_url' => $this->text(PublicApplicationController::RULES_URL),
+                'rules_text' => $this->text(RegulationService::TEXT),
+                'rules_version' => $this->text(RegulationService::VERSION),
+                'rules_block' => $this->settings->get(RegulationService::BLOCK) === true,
                 'reminders_enabled' => $this->settings->get(ReminderService::ENABLED, false) === true,
                 'reminders_days' => $this->settings->int(ReminderService::DAYS, 30),
             ],
@@ -114,6 +122,9 @@ final readonly class ApplicationsController
             'applications_rules' => ['required', 'boolean'],
             'privacy_url' => ['nullable', 'url:https', 'max:300'],
             'rules_url' => ['nullable', 'url:https', 'max:300'],
+            'rules_text' => ['nullable', 'string', 'max:20000'],
+            'rules_version' => ['nullable', 'string', 'max:20'],
+            'rules_block' => ['boolean'],
             'reminders_enabled' => ['required', 'boolean'],
             'reminders_days' => ['required', 'integer', 'between:1,365'],
         ]));
@@ -121,6 +132,16 @@ final readonly class ApplicationsController
         $this->settings->set(ApplicationService::NEEDS_RULES, $request->boolean('applications_rules'));
         $this->settings->set(PublicApplicationController::PRIVACY_URL, Input::optionalString($data, 'privacy_url'));
         $this->settings->set(PublicApplicationController::RULES_URL, Input::optionalString($data, 'rules_url'));
+        if ($request->has('rules_version')) {
+            $version = trim(Input::optionalString($data, 'rules_version') ?? '');
+            // Versione cambiata: da adesso tutti devono accettare di nuovo.
+            if ($version !== $this->text(RegulationService::VERSION)) {
+                $this->settings->set(RegulationService::SINCE, now()->toIso8601String());
+                $this->settings->set(RegulationService::VERSION, $version);
+            }
+            $this->settings->set(RegulationService::TEXT, Input::optionalString($data, 'rules_text'));
+            $this->settings->set(RegulationService::BLOCK, $request->boolean('rules_block'));
+        }
         $this->settings->set(ReminderService::ENABLED, $request->boolean('reminders_enabled'));
         $this->settings->set(ReminderService::DAYS, $request->integer('reminders_days'));
 

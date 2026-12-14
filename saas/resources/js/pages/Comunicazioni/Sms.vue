@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ settings: Object, providers: Array, broadcasts: Array, audiences: Object, activities: Array, partsThisMonth: Number, usage: Object, contactsOk: Boolean, canEdit: Boolean });
+const props = defineProps({ reminders: Boolean, settings: Object, providers: Array, broadcasts: Array, audiences: Object, activities: Array, partsThisMonth: Number, usage: Object, contactsOk: Boolean, canEdit: Boolean });
 
 const conf = useForm({ provider: props.settings.provider ?? props.providers[0]?.id ?? '', sender: props.settings.sender, keys: {} });
 const fields = computed(() => props.providers.find((p) => p.id === conf.provider)?.fields ?? {});
@@ -71,6 +71,10 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             </div>
         </form>
 
+        <section v-if="canEdit" class="card mb-8 p-4 text-sm">
+            <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" :checked="reminders" @change="router.post('/gestionale/comunicazioni/sms/promemoria', { reminders: $event.target.checked }, { preserveScroll: true })" />
+                <span><span class="font-semibold">Manda per SMS anche i promemoria della tessera</span><span class="block text-muted">Solo a chi ha dato il consenso agli SMS, con il tuo fornitore e dentro il tetto del mese. Servono i promemoria accesi in «Domande».</span></span></label>
+        </section>
         <form v-if="canEdit" class="card mb-8 grid gap-4 p-4" @submit.prevent="send">
             <h2 class="text-lg font-semibold">Nuovo SMS</h2>
             <p v-if="!settings.ready" class="text-sm text-muted">Prima scegli il fornitore e inserisci le sue chiavi.</p>

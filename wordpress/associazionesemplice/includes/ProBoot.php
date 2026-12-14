@@ -45,9 +45,10 @@ final class ProBoot {
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
 		'reports'    => array( 'asem-reports' ),
-		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-mission' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
+		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency', 'asem-mission' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
+		'vat'        => array( 'asem-l398' ),
 		'insurance'  => array( 'asem-volunteers', 'asem-attendance' ),
 		'broadcasts' => array( 'asem-messages' ),
 		'pwa'        => array( 'asem-app' ),
@@ -55,7 +56,7 @@ final class ProBoot {
 		'resources'  => array( 'asem-resources', 'asem-resource', 'asem-res-report' ),
 		'credits'    => array( 'asem-credits' ),
 		'medical'      => array( 'asem-medical' ),
-		'affiliations' => array( 'asem-affiliations' ),
+		'affiliations' => array( 'asem-affiliations', 'asem-sport-flat', 'asem-sport-work' ),
 		'budget'       => array( 'asem-budget' ),
 		'refunds'      => array( 'asem-refunds' ),
 		'assemblies'   => array( 'asem-assemblies' ),
@@ -92,7 +93,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '21';
+	const SCHEMA_VERSION = '23';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';
@@ -141,6 +142,7 @@ final class ProBoot {
 			20 // dopo l'aggiornamento dello schema (priorità 12)
 		);
 		add_action( 'asem_receipt_pdfs_batch', array( ReceiptFiles::class, 'cron_batch' ), 10, 2 );
+		add_filter( 'asem_year_archive_files', array( ReceiptFiles::class, 'year_archive_files' ), 10, 2 ); // rendiconto e ricevute nella copia completa dell'anno
 		add_filter( 'asem_file_sources', array( ReceiptFiles::class, 'file_sources' ) ); // i PDF si cifrano come gli altri file riservati
 		add_filter( 'asem_backup_documents', array( ReceiptFiles::class, 'backup_documents' ) );
 		add_filter( 'asem_backup_restore_documents', array( ReceiptFiles::class, 'restore_documents' ), 10, 4 );
@@ -367,6 +369,20 @@ final class ProBoot {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
 		$d['mission_report_on'] = 0; // relazione di missione (MissionReport): spenta di partenza
+		$d['l398_on']         = 0;       // prospetto L. 398 (Regime398): spento di partenza
+		$d['l398_since']      = '';      // data dell'opzione per il regime; vuoto = non in 398
+		$d['l398_categories'] = array(); // voce d'entrata => tipo di provento
+		$d['l398_paid']       = array(); // anno => trimestre => giorno del versamento
+		$d['l398_dismissed']  = array(); // anni in cui l'avviso del primo livello è chiuso
+		$d['sport_work_on'] = 0; // lavoro sportivo (SportWork): spento di partenza, da far controllare
+		$d['sport_flat_on'] = 0; // registro dei rimborsi forfettari ai volontari sportivi (SportFlatRefunds): spento di partenza
+		$d['transparency_on']         = 0;       // trasparenza dei contributi pubblici (Transparency): spenta di partenza
+		$d['transparency_categories'] = array(); // voci d'entrata dei contributi pubblici
+		$d['transparency_published']  = array(); // anno => giorno della pubblicazione
+		$d['ai_on']        = 0;  // domande sui dati con l'AI (AiQuestions): spente di partenza
+		$d['ai_provider']  = 'anthropic';
+		$d['ai_model']     = '';
+		$d['ai_key']       = ''; // chiave dell'ente presso il fornitore di AI (cifrata)
 		return $d;
 	}
 
@@ -375,12 +391,46 @@ final class ProBoot {
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
 		$clean['mission_report_on'] = empty( $clean['mission_report_on'] ) ? 0 : 1;
+		$clean['l398_on']    = empty( $clean['l398_on'] ) ? 0 : 1;
+		$clean['l398_since'] = LoanRules::is_date( (string) ( $clean['l398_since'] ?? '' ) ) ? (string) $clean['l398_since'] : '';
+		$l3_map              = array();
+		foreach ( (array) ( $clean['l398_categories'] ?? array() ) as $l3_id => $l3_k ) {
+			if ( (int) $l3_id > 0 && in_array( (string) $l3_k, array( Regime398::GENERAL, Regime398::SPONSORSHIP, Regime398::BROADCAST ), true ) ) {
+				$l3_map[ (int) $l3_id ] = (string) $l3_k;
+			}
+		}
+		$clean['l398_categories'] = $l3_map;
+		$l3_paid                  = array();
+		foreach ( (array) ( $clean['l398_paid'] ?? array() ) as $l3_y => $l3_qs ) {
+			foreach ( (array) $l3_qs as $l3_q => $l3_d ) {
+				if ( (int) $l3_y >= 2000 && (int) $l3_q >= 1 && (int) $l3_q <= 4 && LoanRules::is_date( (string) $l3_d ) ) {
+					$l3_paid[ (int) $l3_y ][ (int) $l3_q ] = (string) $l3_d;
+				}
+			}
+		}
+		$clean['l398_paid']      = $l3_paid;
+		$clean['l398_dismissed'] = array_values( array_filter( array_map( 'intval', (array) ( $clean['l398_dismissed'] ?? array() ) ) ) );
+		$clean['sport_work_on'] = empty( $clean['sport_work_on'] ) ? 0 : 1;
+		$clean['sport_flat_on'] = empty( $clean['sport_flat_on'] ) ? 0 : 1;
+		$clean['transparency_on']         = empty( $clean['transparency_on'] ) ? 0 : 1;
+		$clean['transparency_categories'] = array_values( array_filter( array_map( 'intval', (array) ( $clean['transparency_categories'] ?? array() ) ) ) );
+		$tp_pub                           = array();
+		foreach ( (array) ( $clean['transparency_published'] ?? array() ) as $tp_y => $tp_d ) {
+			if ( (int) $tp_y >= 2000 && LoanRules::is_date( (string) $tp_d ) ) {
+				$tp_pub[ (int) $tp_y ] = (string) $tp_d;
+			}
+		}
+		$clean['transparency_published'] = $tp_pub;
+		$clean['ai_on']        = empty( $clean['ai_on'] ) ? 0 : 1;
+		$clean['ai_provider']  = isset( AiQuestions::PROVIDERS[ (string) ( $clean['ai_provider'] ?? '' ) ] ) ? (string) $clean['ai_provider'] : 'anthropic';
+		$clean['ai_model']     = mb_substr( preg_replace( '/[^A-Za-z0-9._:-]/', '', (string) ( $clean['ai_model'] ?? '' ) ), 0, 80 );
 		return $clean;
 	}
 
 	public static function secret_keys( $keys ) {
 		$keys   = (array) $keys;
 		$keys[] = 'license_key';
+		$keys[] = 'ai_key';
 		return $keys;
 	}
 

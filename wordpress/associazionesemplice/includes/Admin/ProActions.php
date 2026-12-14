@@ -65,6 +65,24 @@ final class ProActions {
 		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
 		'asem_mission_settings' => array( 'mission_settings', 'fiscal', true ),
 		'asem_mission_save' => array( 'mission_save', 'fiscal', false ),
+		'asem_l398_settings' => array( 'l398_settings', 'vat', true ),
+		'asem_l398_paid' => array( 'l398_paid', 'vat', false ),
+		'asem_l398_dismiss' => array( 'l398_dismiss', 'vat', false ),
+		'asem_sport_work_on' => array( 'sport_work_on', 'affiliations', true ),
+		'asem_sport_work_contract' => array( 'sport_work_contract', 'affiliations', false ),
+		'asem_sport_work_contract_delete' => array( 'sport_work_contract_delete', 'affiliations', false ),
+		'asem_sport_work_communicated' => array( 'sport_work_communicated', 'affiliations', false ),
+		'asem_sport_work_payment' => array( 'sport_work_payment', 'affiliations', false ),
+		'asem_sport_work_payment_delete' => array( 'sport_work_payment_delete', 'affiliations', false ),
+		'asem_sport_work_other' => array( 'sport_work_other', 'affiliations', false ),
+		'asem_sport_flat_on' => array( 'sport_flat_on', 'affiliations', true ),
+		'asem_sport_flat_add' => array( 'sport_flat_add', 'affiliations', false ),
+		'asem_sport_flat_delete' => array( 'sport_flat_delete', 'affiliations', false ),
+		'asem_transparency_settings' => array( 'transparency_settings', 'fiscal', true ),
+		'asem_transparency_published' => array( 'transparency_published', 'fiscal', false ),
+		'asem_ai_settings' => array( 'ai_settings', 'reports', true ),
+		'asem_ai_ask' => array( 'ai_ask', 'reports', false ),
+		'asem_ai_clear' => array( 'ai_clear', 'reports', false ),
 		'asem_save_broadcast_keep' => array( 'save_broadcast_keep', 'broadcasts', true ),
 		'asem_save_wallet_apple' => array( 'save_wallet_apple', 'wallet', true ),
 		'asem_save_wallet_google' => array( 'save_wallet_google', 'wallet', true ),
@@ -87,6 +105,7 @@ final class ProActions {
 		'asem_fivepm_settings' => array( 'fivepm_settings', 'fivepm', false ),
 		'asem_fivepm_add' => array( 'fivepm_add', 'fivepm', false ),
 		'asem_fivepm_report' => array( 'fivepm_report', 'fivepm', false ),
+		'asem_fivepm_mark' => array( 'fivepm_mark', 'fivepm', false ),
 		'asem_fivepm_delete' => array( 'fivepm_delete', 'fivepm', false ),
 		'asem_statement_notes' => array( 'statement_notes', 'fiscal', false ),
 		'asem_statement_backfill' => array( 'statement_backfill', 'fiscal', true ),
@@ -323,6 +342,130 @@ final class ProActions {
 		$year = (int) ( $p['year'] ?? 0 );
 		\AssociazioneSemplice\MissionReport::save( $year, array_map( 'strval', (array) ( $p['texts'] ?? array() ) ) );
 		return array( Ui::url( 'asem-mission', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Relazione di missione salvata.' ) );
+	}
+
+	/** Prospetto L. 398: accensione, data dell'opzione e tipo di provento delle voci (solo amministratori). */
+	public static function l398_settings( array $p ): array {
+		\AssociazioneSemplice\Regime398::save_categories( array_map( 'strval', (array) ( $p['kinds'] ?? array() ) ) );
+		Settings::update( array( 'l398_on' => ! empty( $p['l398_on'] ) ? 1 : 0 ) );
+		\AssociazioneSemplice\Regime398::save_option( (string) ( $p['l398_since'] ?? '' ) );
+		return array( Ui::url( 'asem-l398' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function l398_paid( array $p ): array {
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\Regime398::paid( $year, (int) ( $p['quarter'] ?? 0 ), (string) ( $p['paid_on'] ?? '' ) );
+		return array( Ui::url( 'asem-l398', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Versamento salvato.' ) );
+	}
+
+	public static function l398_dismiss( array $p ): array {
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\Regime398::dismiss_warning( $year );
+		return array( Ui::url( 'asem-l398', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Avviso chiuso per quest\'anno.' ) );
+	}
+
+	/** Lavoro sportivo: accensione (solo amministratori). */
+	public static function sport_work_on( array $p ): array {
+		Settings::update( array( 'sport_work_on' => ! empty( $p['sport_work_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	private static function sport_work_ready(): void {
+		if ( ! \AssociazioneSemplice\SportWork::enabled() ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Il lavoro sportivo è spento' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+	}
+
+	public static function sport_work_contract( array $p ): array {
+		self::sport_work_ready();
+		\AssociazioneSemplice\SportWork::add_contract( (int) ( $p['person_id'] ?? 0 ), $p );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Rapporto registrato. Ricorda la comunicazione entro la scadenza.' ) );
+	}
+
+	public static function sport_work_contract_delete( array $p ): array {
+		\AssociazioneSemplice\SportWork::delete_contract( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Rapporto eliminato.' ) );
+	}
+
+	public static function sport_work_communicated( array $p ): array {
+		\AssociazioneSemplice\SportWork::mark_communicated( (int) ( $p['id'] ?? 0 ), (string) ( $p['on'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Comunicazione segnata.' ) );
+	}
+
+	public static function sport_work_payment( array $p ): array {
+		self::sport_work_ready();
+		$date = (string) ( $p['paid_on'] ?? '' );
+		\AssociazioneSemplice\SportWork::add_payment( (int) ( $p['contract_id'] ?? 0 ), $date, (int) \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['notes'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work', array( 'year' => (int) substr( $date, 0, 4 ) ) ), \AssociazioneSemplice\Texts::t( 'Compenso registrato.' ) );
+	}
+
+	public static function sport_work_payment_delete( array $p ): array {
+		\AssociazioneSemplice\SportWork::delete_payment( (int) ( $p['id'] ?? 0 ) );
+		return array( Ui::url( 'asem-sport-work' ), \AssociazioneSemplice\Texts::t( 'Compenso eliminato.' ) );
+	}
+
+	public static function sport_work_other( array $p ): array {
+		self::sport_work_ready();
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\SportWork::declare_other( (int) ( $p['person_id'] ?? 0 ), $year, (int) \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) ), (string) ( $p['signed_on'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-work', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Autodichiarazione salvata.' ) );
+	}
+
+	/** Registro dei rimborsi forfettari sportivi: accensione (solo amministratori). */
+	public static function sport_flat_on( array $p ): array {
+		Settings::update( array( 'sport_flat_on' => ! empty( $p['sport_flat_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-sport-flat' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function sport_flat_add( array $p ): array {
+		if ( ! \AssociazioneSemplice\SportFlatRefunds::enabled() ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Il registro dei rimborsi forfettari è spento' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		$cents = \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) );
+		$date  = (string) ( $p['paid_on'] ?? '' );
+		\AssociazioneSemplice\SportFlatRefunds::add( (int) ( $p['person_id'] ?? 0 ), $date, (string) ( $p['event'] ?? '' ), (string) ( $p['resolution'] ?? '' ), (int) $cents, (string) ( $p['notes'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-flat', array( 'year' => (int) substr( $date, 0, 4 ) ) ), \AssociazioneSemplice\Texts::t( 'Rimborso registrato.' ) );
+	}
+
+	public static function sport_flat_delete( array $p ): array {
+		\AssociazioneSemplice\SportFlatRefunds::delete( (string) ( $p['id'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-flat' ), \AssociazioneSemplice\Texts::t( 'Rimborso eliminato.' ) );
+	}
+
+	/** Trasparenza dei contributi pubblici: accensione e voci d'entrata (solo amministratori). */
+	public static function transparency_settings( array $p ): array {
+		\AssociazioneSemplice\Transparency::save_categories( array_map( 'intval', (array) ( $p['categories'] ?? array() ) ) );
+		Settings::update( array( 'transparency_on' => ! empty( $p['transparency_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-transparency' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function transparency_published( array $p ): array {
+		$year = (int) ( $p['year'] ?? 0 );
+		\AssociazioneSemplice\Transparency::published( $year, (string) ( $p['published_on'] ?? '' ) );
+		return array( Ui::url( 'asem-transparency', array( 'year' => $year ) ), \AssociazioneSemplice\Texts::t( 'Pubblicazione salvata.' ) );
+	}
+
+	/** Domande sui dati: accensione, fornitore, modello e chiave dell'ente (solo amministratori). */
+	public static function ai_settings( array $p ): array {
+		if ( ! empty( $p['clear_key'] ) ) {
+			Settings::clear_secret( 'ai_key' );
+			Settings::update( array( 'ai_on' => 0 ) );
+			return array( Ui::url( 'asem-ai' ), \AssociazioneSemplice\Texts::t( 'Chiave tolta: le domande sui dati sono spente.' ) );
+		}
+		Settings::update( array( 'ai_on' => ! empty( $p['ai_on'] ) ? 1 : 0, 'ai_provider' => (string) ( $p['ai_provider'] ?? '' ), 'ai_model' => (string) ( $p['ai_model'] ?? '' ), 'ai_key' => (string) ( $p['ai_key'] ?? '' ) ) );
+		\AssociazioneSemplice\Audit::log( 'ai.settings', 'settings', null, array( 'on' => ! empty( $p['ai_on'] ), 'provider' => (string) ( $p['ai_provider'] ?? '' ) ) );
+		return array( Ui::url( 'asem-ai' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function ai_ask( array $p ): array {
+		\AssociazioneSemplice\AiQuestions::ask( (string) ( $p['question'] ?? '' ) );
+		return array( Ui::url( 'asem-ai' ), '' );
+	}
+
+	public static function ai_clear( array $p ): array {
+		unset( $p );
+		\AssociazioneSemplice\AiQuestions::clear( get_current_user_id() );
+		return array( Ui::url( 'asem-ai' ), \AssociazioneSemplice\Texts::t( 'Cronologia cancellata.' ) );
 	}
 
 	/** Regole fiscali: un nuovo valore da un giorno scelto (solo amministratori). */
@@ -673,6 +816,11 @@ final class ProActions {
 	public static function fivepm_report( array $p ): array {
 		FivePerMille::report( (int) ( $p['id'] ?? 0 ), (string) ( $p['reported_on'] ?? '' ), (string) ( $p['report_notes'] ?? '' ) );
 		return array( Ui::url( 'asem-fivepm' ), 'Rendiconto registrato.' );
+	}
+
+	public static function fivepm_mark( array $p ): array {
+		FivePerMille::mark( (int) ( $p['id'] ?? 0 ), (string) ( $p['sent_on'] ?? '' ), (string) ( $p['published_on'] ?? '' ), (string) ( $p['published_url'] ?? '' ) );
+		return array( Ui::url( 'asem-fivepm' ), \AssociazioneSemplice\Texts::t( 'Trasmissione e pubblicazione salvate.' ) );
 	}
 
 	public static function fivepm_delete( array $p ): array {

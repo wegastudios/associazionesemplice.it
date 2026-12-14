@@ -29,12 +29,14 @@ use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\JobQueues;
+use App\Modules\Core\Contracts\MailLog;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgPurger;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\OwnerExports;
+use App\Modules\Core\Contracts\PersonDataFile;
 use App\Modules\Core\Contracts\PlatformSettingsStore;
 use App\Modules\Core\Contracts\StaffCount;
 use App\Modules\Core\Database\DatabaseRegistry;
@@ -42,6 +44,7 @@ use App\Modules\Core\Demo\DemoMailGuard;
 use App\Modules\Core\Demo\DemoSchedule;
 use App\Modules\Core\Export\CoreDataExport;
 use App\Modules\Core\Export\FullExports;
+use App\Modules\Core\Export\PersonDataExporter;
 use App\Modules\Core\Http\Middleware\ResolveProxyClient;
 use App\Modules\Core\Mail\PrimaryMailer;
 use App\Modules\Core\Org\DatabaseOrgContext;
@@ -82,6 +85,7 @@ final class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag([CoreDataExport::class], DataExport::TAG);
+        $this->app->bind(PersonDataFile::class, PersonDataExporter::class);
         $this->app->singleton(DatabaseRegistry::class);
         $this->app->singleton(DatabaseNames::class, DatabaseRegistry::class);
         $this->app->singleton(OrgDirectory::class, DatabaseOrgDirectory::class);
@@ -195,6 +199,9 @@ final class CoreServiceProvider extends ServiceProvider
         Event::listen(static function (MessageSent $event): void {
             $mailer = $event->data['mailer'] ?? null;
             MailQueue::sent(count($event->sent->getSymfonySentMessage()->getEnvelope()->getRecipients()), is_string($mailer) && $mailer !== '' ? $mailer : null);
+            foreach ($event->message->getTo() as $address) {
+                MailLog::record($address->getAddress(), (string) $event->message->getSubject(), true);
+            }
         });
 
         // Trasporto del servizio di invio principale: sempre cifrato (TLS implicito o STARTTLS obbligatorio).
