@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Rules;
 
+use App\Modules\Core\Contracts\Iban;
 use App\Modules\Soci\Contracts\MemberType;
 
 /** Validazione della scheda (dal Rules::validate_person del plugin). Restituisce i messaggi; vuoto = valida. */
