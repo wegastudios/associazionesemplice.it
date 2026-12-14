@@ -14,6 +14,7 @@ final class FiscalRules {
 	const REFUND_DAY   = 'rimborsi.autocertificazione_giorno';
 	const REFUND_MONTH = 'rimborsi.autocertificazione_mese';
 	const FPM_MONTHS   = 'cinque_per_mille.rendiconto_mesi';
+	const SPORT_FLAT   = 'sport.volunteer_flat_cents';
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
@@ -27,6 +28,7 @@ final class FiscalRules {
 			self::REFUND_DAY   => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al giorno per volontario', 'type' => 'cents', 'default' => 1000, 'min' => 0, 'max' => 100000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::REFUND_MONTH => array( 'section' => 'Rimborsi ai volontari', 'label' => 'Autocertificazione: massimo al mese per volontario', 'type' => 'cents', 'default' => 15000, 'min' => 0, 'max' => 1000000, 'source' => $cts, 'feature' => 'refunds' ),
 			self::FPM_MONTHS   => array( 'section' => '5 per mille', 'label' => 'Mesi dall\'accredito per redigere il rendiconto', 'type' => 'months', 'default' => 12, 'min' => 1, 'max' => 36, 'source' => 'D.P.C.M. 23/7/2020 art. 16 c. 1', 'feature' => 'fivepm' ),
+			self::SPORT_FLAT   => array( 'section' => 'Sport', 'label' => 'Tetto mensile dei rimborsi forfettari ai volontari sportivi', 'type' => 'cents', 'default' => 40000, 'min' => 0, 'max' => 10000000, 'source' => 'D.Lgs. 36/2021, art. 29; i rimborsi concorrono alla soglia imponibile. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 		);
 	}
 
