@@ -23,7 +23,7 @@ it('all\'ingresso di un ospite a un evento nasce l\'avviso, uno per persona, fin
         app(OrgSettings::class)->set(GuestInvites::LIMIT, 5);
         $anna = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi']);
         $ugo = Person::create(['type' => 'guest', 'first_name' => 'Ugo', 'last_name' => 'Neri', 'phone' => '333 1234567', 'host_person_id' => $anna->id]);
-        $festa = app(ActivityService::class)->save(null, ['name' => 'Festa d\'estate', 'kind' => 'event', 'social_year' => '2026', 'fee_cents' => 0]);
+        $festa = app(ActivityService::class)->save(null, ['name' => 'Festa d\'estate', 'kind' => 'event', 'social_year' => '2026', 'fee_cents' => 0, 'starts_on' => now()->toDateString()]);
         $inv = app(GuestInvites::class);
 
         expect($inv->onEntry($festa->id, $anna->id))->toBeNull(); // socia: nessun avviso
