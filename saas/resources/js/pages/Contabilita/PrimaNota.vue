@@ -95,6 +95,8 @@ const income = useForm({
 });
 const addLine = () => income.lines.push({ category_id: incomeCategories.value[0]?.id ?? '', amount: '', description: '', competence_month: '', vat_rate: defaultRate, discount: '', discount_note: '' });
 const removeLine = (i) => income.lines.splice(i, 1);
+// «Gratis» (come il plugin): tutto il prezzo diventa sconto e si incassa 0.
+const makeFree = (line) => { if (line.amount && line.amount !== '0') { line.discount = line.amount; } line.amount = '0'; };
 
 const expense = useForm({
     submission: newToken(),
@@ -368,6 +370,7 @@ const label = 'block space-y-1.5 text-sm';
                             <input v-model="line.discount" inputmode="decimal" placeholder="Sconto, es. 10,00" class="field" aria-label="Sconto" />
                             <input v-model="line.discount_note" maxlength="80" placeholder="Motivo (es. open day)" class="field" aria-label="Motivo dello sconto" />
                         </div>
+                        <button type="button" class="btn btn-ghost btn-sm mt-2" @click="makeFree(line)">Gratis</button>
                         <p v-if="income.errors['lines.' + i + '.discount']" class="text-sm font-semibold text-danger">{{ income.errors['lines.' + i + '.discount'] }}</p>
                     </details>
                     <label :class="label"><span class="caption">Mese di competenza (facoltativo)</span><input v-model="line.competence_month" type="month" class="field" /></label>
