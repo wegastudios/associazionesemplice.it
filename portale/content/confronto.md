@@ -35,7 +35,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Incassi a mano entro il residuo :: per quota, corsi ed eventi non si registra più di quanto resta da pagare | ✓ | ✓ | ✓ |
 | Pagamento online su una voce già pagata :: l'incasso si registra comunque e il pagamento resta «da controllare», con il motivo; vale per quota, corsi ed eventi | — | ✓ | ✓ |
 | Motivo obbligatorio per la tessera senza incasso | ✓ | ✓ | ✓ |
-| Sospensione automatica dei soci | ✓ | ✓ | ✓ |
+| Sospensione automatica dei soci :: Di chi non rinnova. Spenta di partenza | ✓ | ✓ | ✓ |
 
 ## Area soci e permessi
 
@@ -174,12 +174,12 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Verifiche di fine anno :: La chiusura si blocca se mancano le spese documentate dei rimborsi | — | — | ✓ |
 | Avviso di disavanzo :: Avviso se un anno fiscale passato ancora aperto è in disavanzo (non blocca la chiusura) | — | — | ✓ |
 | 5 per mille: trasmissione e pubblicazione | — | — | ✓ |
-| Trasparenza dei contributi pubblici :: Da far controllare al commercialista | — | — | ✓ |
-| Relazione di missione (Mod. C) :: Da far controllare al commercialista | — | — | ✓ |
-| Prospetto Legge 398 :: Da far controllare al commercialista | — | — | ✓ |
-| Registri IVA e riepilogo periodico :: Da far controllare al commercialista | — | — | ✓ |
-| Rimborsi forfettari ai volontari sportivi :: Da far controllare al consulente | — | ✓ | ✓ |
-| Lavoro sportivo :: Compensi, soglie e RASD. Da far controllare al consulente | — | ✓ | ✓ |
+| Trasparenza dei contributi pubblici :: Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Relazione di missione (Mod. C) :: Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Prospetto Legge 398 :: Spento di partenza, da far controllare al commercialista | — | — | ✓ |
+| Registri IVA e riepilogo periodico :: Spenti di partenza, da far controllare al commercialista | — | — | ✓ |
+| Rimborsi forfettari ai volontari sportivi :: Spento di partenza, da far controllare al consulente | — | ✓ | ✓ |
+| Lavoro sportivo :: Compensi, soglie e RASD. Spento di partenza, da far controllare al consulente | — | ✓ | ✓ |
 
 ## Registri e privacy
 
@@ -236,7 +236,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Verifica in due passaggi :: Accesso con un'app di autenticazione e codici di riserva; l'associazione può renderla obbligatoria per dipendenti e soci | ✓ | ✓ | ✓ |
 | Registro azioni con spazio occupato, «Libera spazio» e pulizia automatica | ✓ | ✓ | ✓ |
 | Copia leggibile per anno (ZIP) | ✓ | ✓ | ✓ |
-| Domande sui dati con l'intelligenza artificiale :: Con la propria chiave | — | ✓ | ✓ |
+| Domande sui dati con l'intelligenza artificiale :: Con la propria chiave, spente di partenza | — | ✓ | ✓ |
 
 ## Licenza e prezzo
 
