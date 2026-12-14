@@ -27,6 +27,7 @@ return new class extends Migration
                 FOREIGN KEY (org_id, activity_id) REFERENCES app.activities(org_id, id) ON DELETE CASCADE
             )
         SQL);
+        DB::statement('CREATE INDEX guest_invites_activity ON app.guest_invites (org_id, activity_id)');
         OrgSchema::isolate('app.guest_invites');
         OrgSchema::grant('app.guest_invites', ['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
     }
