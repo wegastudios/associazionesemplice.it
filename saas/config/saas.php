@@ -376,6 +376,11 @@ return [
     'resource_mails' => [
         'enabled' => filter_var(env('SAAS_RESOURCE_MAILS', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests): conferma dell'email, coda della segreteria,
+    // posto liberato se il contributo non arriva. Spento di partenza.
+    'public_requests' => [
+        'enabled' => filter_var(env('SAAS_PUBLIC_REQUESTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),
