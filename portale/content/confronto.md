@@ -34,6 +34,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Quota già pagata nell'anno :: La quota già pagata nell'anno non si incassa due volte | ✓ | ✓ | ✓ |
 | Incassi a mano entro il residuo :: per quota, corsi ed eventi non si registra più di quanto resta da pagare | ✓ | ✓ | ✓ |
 | Pagamento online su una voce già pagata :: l'incasso si registra comunque e il pagamento resta «da controllare», con il motivo; vale per quota, corsi ed eventi | — | ✓ | ✓ |
+| Motivo obbligatorio per la tessera senza incasso | ✓ | ✓ | ✓ |
+| Sospensione automatica dei soci | ✓ | ✓ | ✓ |
 
 ## Area soci e permessi
 
@@ -53,6 +55,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Regolamento da accettare con registrazione della versione | ✓ | ✓ | ✓ |
 | Blocchi, shortcode e widget Elementor | ✓ | ✓ | ✓ |
 | Riquadri «Da fare» e «Eventi e corsi della settimana» nella Bacheca di WordPress | ✓ | ✓ | ✓ |
+| Accesso in sola lettura e ruoli con nome | ✓ | ✓ | ✓ |
 
 ## Corsi ed eventi
 
@@ -107,6 +110,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | AssoCrediti: scadenza a fine anno sociale :: A fine anno sociale l'associazione sceglie se i crediti restano validi o scadono, con email un mese prima e riattivazione senza nuovo pagamento | — | ✓ | ✓ |
 | IVA dei pacchetti AssoCrediti :: L'associazione sceglie se i pacchetti di crediti hanno l'IVA (di partenza senza), con la gestione dell'IVA accesa | — | — | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
+| Archivia corsi ed eventi | ✓ | ✓ | ✓ |
 
 ## Cassa e conti
 
@@ -169,6 +173,13 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Prospetto dei rimborsi per persona :: Per persona, con CSV e PDF | — | — | ✓ |
 | Verifiche di fine anno :: La chiusura si blocca se mancano le spese documentate dei rimborsi | — | — | ✓ |
 | Avviso di disavanzo :: Avviso se un anno fiscale passato ancora aperto è in disavanzo (non blocca la chiusura) | — | — | ✓ |
+| 5 per mille: trasmissione e pubblicazione | — | — | ✓ |
+| Trasparenza dei contributi pubblici :: Da far controllare al commercialista | — | — | ✓ |
+| Relazione di missione (Mod. C) :: Da far controllare al commercialista | — | — | ✓ |
+| Prospetto Legge 398 :: Da far controllare al commercialista | — | — | ✓ |
+| Registri IVA e riepilogo periodico :: Da far controllare al commercialista | — | — | ✓ |
+| Rimborsi forfettari ai volontari sportivi :: Da far controllare al consulente | — | ✓ | ✓ |
+| Lavoro sportivo :: Compensi, soglie e RASD. Da far controllare al consulente | — | ✓ | ✓ |
 
 ## Registri e privacy
 
@@ -224,6 +235,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Eliminare = cancellare i dati personali :: «Elimina persona» cancella davvero nome, contatti, codice fiscale, indirizzo, note e accessi, e toglie il nome dalle descrizioni dei movimenti degli anni aperti; i movimenti restano. Vale anche per gli allegati tolti di prima nota | ✓ | ✓ | ✓ |
 | Verifica in due passaggi :: Accesso con un'app di autenticazione e codici di riserva; l'associazione può renderla obbligatoria per dipendenti e soci | ✓ | ✓ | ✓ |
 | Registro azioni con spazio occupato, «Libera spazio» e pulizia automatica | ✓ | ✓ | ✓ |
+| Copia leggibile per anno (ZIP) | ✓ | ✓ | ✓ |
+| Domande sui dati con l'intelligenza artificiale :: Con la propria chiave | — | ✓ | ✓ |
 
 ## Licenza e prezzo
 
