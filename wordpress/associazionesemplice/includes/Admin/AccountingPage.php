@@ -35,6 +35,15 @@ final class AccountingPage {
 			$fp  = FivePerMille::alerts();
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-fivepm' ) ) . '"><strong>5 per mille</strong></a><br><span class="description">' . ( $fp ? esc_html( count( $fp ) . ( 1 === count( $fp ) ? ' contributo da rendicontare.' : ' contributi da rendicontare.' ) ) : 'Nessuna scadenza in vista.' ) . '</span></p>';
 		}
+		if ( \AssociazioneSemplice\VatRegisters::enabled() ) {
+			$any = true;
+			$vr  = \AssociazioneSemplice\VatRegisters::alerts();
+			echo '<p><a href="' . esc_url( Ui::url( 'asem-vat-registers' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Registri IVA' ) ) . '</strong></a>';
+			foreach ( $vr as $vra ) {
+				echo '<br><span class="asem-warn">' . esc_html( $vra ) . '</span>';
+			}
+			echo $vr ? '</p>' : '<br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Nessun promemoria.' ) ) . '</span></p>';
+		}
 		if ( \AssociazioneSemplice\MissionReport::enabled() ) {
 			$any = true;
 			echo '<p><a href="' . esc_url( Ui::url( 'asem-mission' ) ) . '"><strong>' . esc_html( \AssociazioneSemplice\Texts::t( 'Relazione di missione' ) ) . '</strong></a><br><span class="description">' . esc_html( \AssociazioneSemplice\Texts::t( 'Mod. C: un testo per ogni punto, per anno fiscale.' ) ) . '</span></p>';
