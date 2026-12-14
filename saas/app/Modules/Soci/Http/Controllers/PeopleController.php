@@ -309,6 +309,7 @@ final readonly class PeopleController
         $data = Input::of($request->validate([
             'start_month' => ['required', 'integer', 'between:1,12'],
             'fee' => ['nullable', 'string', 'max:20'],
+            'family_discount_pct' => ['nullable', 'integer', 'between:0,100'],
             'warn_days' => ['nullable', 'integer', 'between:1,365'],
             'keep_months' => ['nullable', 'integer', 'between:1,120'],
         ]));
@@ -319,6 +320,7 @@ final readonly class PeopleController
         }
         $this->settings->set(MembershipService::START_MONTH, (int) $request->integer('start_month'));
         $this->settings->set(MembershipService::DEFAULT_FEE, $cents);
+        $this->settings->set(MembershipService::FAMILY_DISCOUNT, $request->integer('family_discount_pct', 0));
         $this->settings->set(CertificateService::WARN_DAYS, $request->integer('warn_days', 30));
         // «Certificati scaduti»: mesi dopo la scadenza in cui si cancellano (solo con la conservazione accesa).
         if ($this->deletion->enabled() && $request->filled('keep_months')) {
@@ -356,6 +358,9 @@ final readonly class PeopleController
                 'iban' => $sensitive ? $person->iban : null,
                 'notes' => $sensitive ? $person->notes : null,
                 'level_id' => $person->level_id,
+                'family_head_id' => $person->family_head_id,
+                'family_head_name' => $person->family_head_id === null ? null : Person::query()->find($person->family_head_id)?->fullName(),
+                'family' => Person::query()->where('family_head_id', $person->id)->orderBy('last_name')->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'is_entity'])->map(static fn (Person $f): array => ['id' => $f->id, 'name' => $f->fullName()])->values()->all(),
                 'joined_on' => $person->joined_on?->format('Y-m-d'),
                 'left_on' => $person->left_on?->format('d/m/Y'),
                 'left_reason' => $person->left_reason,
@@ -386,6 +391,7 @@ final readonly class PeopleController
             'settings' => [
                 'start_month' => $this->memberships->activityStartMonth(),
                 'fee' => Money::plain($this->settings->int(MembershipService::DEFAULT_FEE, 0)),
+                'family_discount_pct' => $this->memberships->familyDiscount(),
                 'warn_days' => $this->certificates->warnDays(),
                 'keep_months' => $this->deletion->enabled() ? $this->certificates->keepMonths() : null,
             ],
@@ -417,6 +423,7 @@ final readonly class PeopleController
             'iban' => ['nullable', 'string', 'max:42'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'level_id' => ['nullable', 'uuid'],
+            'family_head_id' => ['nullable', 'uuid'],
             'host_person_id' => ['nullable', 'uuid'],
             'joined_on' => ['nullable', 'string', 'max:10'],
         ]));
