@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Soci\Http\Controllers\ApplicationsController;
+use App\Modules\Soci\Http\Controllers\IncompleteCardsController;
 use App\Modules\Soci\Http\Controllers\MemberBookController;
 use App\Modules\Soci\Http\Controllers\PeopleController;
 use App\Modules\Soci\Http\Controllers\PeopleTransferController;
@@ -15,6 +16,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     Route::middleware('can:people.view')->group(function (): void {
         Route::get('/soci', [PeopleController::class, 'index'])->name('people');
         Route::get('/soci/cerca', [PeopleController::class, 'lookup'])->name('people.lookup');
+        Route::get('/soci/da-completare', IncompleteCardsController::class)->name('people.incomplete');
         Route::get('/soci/livelli', [SociExtrasController::class, 'levels'])->name('levels');
         Route::get('/soci/libro', [MemberBookController::class, 'index'])->name('member-book');
         Route::get('/soci/runts', [RuntsController::class, 'index'])->name('runts');
