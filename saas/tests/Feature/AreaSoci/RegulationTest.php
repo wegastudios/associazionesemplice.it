@@ -55,5 +55,8 @@ it('il socio accetta il regolamento, senza non prenota, e a una versione nuova l
     $fake = app(Entitlements::class);
     app()->forgetScopedInstances();
     app()->instance(Entitlements::class, $fake);
+    foreach (app('router')->getRoutes() as $route) {
+        $route->flushController(); // i controller già costruiti tengono le istanze di prima
+    }
     $me()->get($this->host.'/area')->assertInertia(fn (Assert $p) => $p->where('rules.version', '2')->where('rules.blocks', false));
 });
