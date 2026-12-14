@@ -732,6 +732,21 @@ final readonly class LedgerService implements Ledger
         return $out;
     }
 
+    public function settledAmounts(array $transactionIds): array
+    {
+        $out = [];
+        if ($transactionIds === []) {
+            return $out;
+        }
+        foreach ($this->connection()->table('app.transactions')->whereIn('id', $transactionIds)->whereNull('voided_at')->get(['id', 'amount_cents', 'discount_cents']) as $row) {
+            if (is_string($row->id ?? null) && is_numeric($row->amount_cents ?? null)) {
+                $out[$row->id] = (int) $row->amount_cents + (is_numeric($row->discount_cents ?? null) ? (int) $row->discount_cents : 0);
+            }
+        }
+
+        return $out;
+    }
+
     public function incomeCategories(): array
     {
         $kinds = array_map(static fn (CategoryKind $k): string => $k->value,
