@@ -23,6 +23,7 @@ use App\Modules\Documenti\Contracts\QrCode;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\PeopleError;
+use App\Modules\Soci\Contracts\Regulation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -40,6 +41,7 @@ final readonly class MemberAreaController
 
     public function __construct(
         private MemberNotices $notices,
+        private Regulation $regulation,
         private CurrentMember $current,
         private MemberPage $memberPage,
         private MemberProfiles $profiles,
@@ -68,6 +70,7 @@ final readonly class MemberAreaController
             'card' => $card,
             // Il collegamento agli avvisi: solo se ce n'è da leggere o da scrivere.
             'notices' => $this->notices->board($this->current->ids(), 1) !== [] || $this->notices->leading($this->current->require()['person']) !== [],
+            'rules' => $this->regulation->pending($card['id']),
             'due' => $dues === [] ? null : ['count' => count($dues), 'total' => Money::format((int) array_sum(array_column($dues, 'amount_cents')))],
             'qr' => $verify === null ? null : QrCode::svg($verify, 4, 'Codice QR della tessera'),
             // Tessera nel telefono: i due pulsanti solo se l'associazione li ha accesi e il socio è in regola.
@@ -98,6 +101,14 @@ final readonly class MemberAreaController
         }
 
         return back()->with('status', 'Recapiti aggiornati.');
+    }
+
+    /** Il regolamento della scheda aperta: lo accetta il socio, o il genitore per il minore. */
+    public function acceptRules(): RedirectResponse
+    {
+        $this->regulation->accept($this->current->active(), $this->current->require()['person']);
+
+        return back()->with('status', 'Regolamento accettato.');
     }
 
     public function regenerateCard(): RedirectResponse

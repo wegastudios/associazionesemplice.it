@@ -10,7 +10,7 @@ const links = {
     paypalNonprofit: 'https://www.paypal.com/it/cshelp/article/come-faccio-a-richiedere-la-tariffa-per-enti-benefici-help221',
     paypalKeys: 'https://developer.paypal.com/dashboard/applications/live',
 };
-const props = defineProps({ donations: Object, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
+const props = defineProps({ donations: Object, settings: Object, sumupOn: Boolean, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
@@ -103,7 +103,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
                     </div>
                     <p class="text-muted">I rimborsi dei pagamenti Satispay si fanno dall'app Satispay Business.</p>
                 </fieldset>
-                <fieldset class="space-y-3 rounded-lg border border-line p-4 text-sm">
+                <fieldset v-if="sumupOn" class="space-y-3 rounded-lg border border-line p-4 text-sm">
                     <legend class="px-1 font-bold">SumUp</legend>
                     <label class="flex items-center gap-2"><input v-model="form.sumup_enabled" type="checkbox" /> Attivo</label>
                     <ol class="list-decimal space-y-1 pl-5 text-muted">
