@@ -44,17 +44,23 @@ return new class extends Migration
         if (! str_contains($guard, self::ANCHOR)) {
             throw new RuntimeException('transaction_guard: punto di inserimento non trovato.');
         }
-        DB::unprepared(str_replace(self::ANCHOR, self::BRANCH.self::ANCHOR, $guard));
+        self::exec(str_replace(self::ANCHOR, self::BRANCH.self::ANCHOR, $guard));
         DB::unprepared(self::void(false));
     }
 
     public function down(): void
     {
         DB::unprepared(self::void(true));
-        DB::unprepared(str_replace(self::BRANCH, '', self::guard()));
+        self::exec(str_replace(self::BRANCH, '', self::guard()));
         DB::statement('DROP INDEX app.receipts_replaces');
         DB::statement('ALTER TABLE app.receipts DROP CONSTRAINT receipts_replaces_fk');
         DB::statement('ALTER TABLE app.receipts DROP COLUMN replaces_id');
+    }
+
+    /** La funzione riscritta a partire dal testo letto dal database: non è un testo fisso, va diretta al PDO. */
+    private static function exec(string $sql): void
+    {
+        DB::connection()->getPdo()->exec($sql);
     }
 
     /** La definizione attuale della funzione, così com'è nel database (l'ultima migrazione che l'ha scritta). */
@@ -65,7 +71,11 @@ return new class extends Migration
         return is_string($def) ? $def : throw new RuntimeException('transaction_guard non trovata.');
     }
 
-    /** Annullamento: la riga sola (o le gambe del giroconto); la ricevuta emessa risulta annullata. Con $group come prima. */
+    /**
+     * Annullamento: la riga sola (o le gambe del giroconto); la ricevuta emessa risulta annullata. Con $group come prima.
+     *
+     * @return literal-string
+     */
     private static function void(bool $group): string
     {
         $receiptRows = $group ? "\n                    OR (tx.receipt_id IS NOT NULL AND receipt_id = tx.receipt_id)" : '';

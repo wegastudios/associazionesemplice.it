@@ -496,7 +496,8 @@ final readonly class LedgerService implements Ledger
             if ($problem !== '') {
                 throw new LedgerError($problem);
             }
-            $old = $this->connection()->table('app.receipts')->where('id', $receiptId)->lockForUpdate()->first(['number', 'year', 'payer_person_id']);
+            // Niente blocco sulla ricevuta (l'app non ha UPDATE su receipts): due sostitutive della stessa le ferma l'indice unico su replaces_id.
+            $old = $this->connection()->table('app.receipts')->where('id', $receiptId)->first(['number', 'year', 'payer_person_id']);
             $rows = $this->connection()->table('app.transactions')->where('receipt_id', $receiptId)->whereNull('voided_at')->lockForUpdate()->get(['id', 'amount_cents']);
             if ($old === null || $rows->isEmpty()) {
                 throw new LedgerError('Non restano voci incassate: non c\'è nessuna ricevuta sostitutiva da emettere.');
