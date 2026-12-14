@@ -281,30 +281,17 @@ final readonly class ReservationService
             throw new ResourceError('La prenotazione è annullata.');
         }
         $res = $this->resources->find($r->resource_id);
-        $cents ??= max(0, $r->fee_due_cents - ($this->paid([$r->id])[$r->id] ?? 0));
+        $cents ??= max(0, $r->fee_due_cents - ($this->settled([$r->id])[$r->id] ?? 0));
         if ($cents <= 0) {
             throw new ResourceError('Non c\'è niente da incassare: indica l\'importo.');
         }
-        $category = $res->category_id ?? $this->ledger->categoryFor(CategoryKind::OtherIncome) ?? throw new ResourceError('Manca la voce «Altre entrate» in prima nota.');
-        $when = $res->typology === Typology::Hourly ? date('d/m/Y H:i', (int) strtotime($r->starts_at)) : date('d/m/Y', (int) strtotime($r->starts_at));
+        ['category' => $category, 'description' => $description] = $this->incomeParts($r, $res);
         // L'aliquota è quella di quando la prenotazione è stata fatta (se la partita IVA c'è ancora e l'aliquota è in elenco).
         $vatRate = $this->vat->usable($r->vat_rate);
-        $description = mb_substr($res->name.' · '.$when.($r->holder_name !== null ? ' · '.$r->holder_name : ''), 0, 255);
 
         return $this->connection()->transaction(function () use ($r, $res, $accountId, $date, $cents, $method, $category, $description, $vatRate, $anyway): ?string {
-            // Con la prenotazione bloccata si ricalcola quanto manca: due incassi insieme sulla stessa voce non passano entrambi.
-            $locked = Reservation::query()->whereKey($r->id)->lockForUpdate()->first();
-            if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
-                throw new ResourceError('La prenotazione è annullata.');
-            }
-            $left = max(0, $locked->fee_due_cents - ($this->paid([$r->id])[$r->id] ?? 0));
-            if (! $anyway && $cents > $left) {
-                throw new ResourceError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
-            }
-            // Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato, se viene dopo il mese del pagamento.
-            $month = date('Y-m', (int) strtotime($r->starts_at));
-            $month = $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
-            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $month, $vatRate)], $method, $r->person_id, $r->person_id !== null));
+            $this->assertWithinDue($r->id, $cents, $anyway);
+            $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $this->competence($r, $date), $vatRate)], $method, $r->person_id, $r->person_id !== null));
             foreach ($out['transactions'] as $tx) {
                 $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'reservation_id' => $r->id]);
             }
@@ -313,6 +300,92 @@ final readonly class ReservationService
 
             return $out['receipt'];
         });
+    }
+
+    /**
+     * La riga d'incasso di una prenotazione per la cassa della segreteria (PayableDues::line), con i controlli di collect():
+     * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente: il movimento lo
+     * scrive la cassa, nella sua transazione, e poi lo collega con attachPayment(). La cassa non dice la data qui: il mese
+     * di competenza si decide rispetto a oggi.
+     *
+     * @return array{category_id: string, person_id: string|null, activity_id: null, competence_month: string|null, description: string}
+     */
+    public function dueLine(string $reservationId, int $cents, int $discountCents): array
+    {
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
+            throw new ResourceError('Indica l\'importo.');
+        }
+        $r = $this->find($reservationId);
+        if ($r->kind !== 'booking') {
+            throw new ResourceError('Un blocco non si incassa.');
+        }
+        if ($r->status !== 'booked') {
+            throw new ResourceError('La prenotazione è annullata.');
+        }
+        ['category' => $category, 'description' => $description] = $this->incomeParts($r, $this->resources->find($r->resource_id));
+        $this->assertWithinDue($r->id, $cents + $discountCents, false);
+
+        return ['category_id' => $category, 'person_id' => $r->person_id, 'activity_id' => null, 'competence_month' => $this->competence($r, now('Europe/Rome')->toDateString()), 'description' => $description];
+    }
+
+    /**
+     * Collega un incasso già registrato dalla cassa alla prenotazione, con gli stessi effetti di collect(): il legame in
+     * app.reservation_payments, la parte del fondo della risorsa e la riga di registro. Nessun secondo movimento.
+     */
+    public function attachPayment(string $reservationId, string $transactionId): void
+    {
+        $r = $this->find($reservationId);
+        $res = $this->resources->find($r->resource_id);
+        $cents = $this->ledger->liveAmounts([$transactionId])[$transactionId] ?? throw new ResourceError('Movimento non trovato.');
+        $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $transactionId, 'reservation_id' => $r->id]);
+        $this->shareToFund($res, [$transactionId], $cents, $this->transactionDate($r->person_id, $transactionId), date('Y-m', (int) strtotime($r->starts_at)));
+        $this->audit->record('reservation.paid', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'cents' => $cents]);
+    }
+
+    /** Con la prenotazione bloccata (dentro una transazione) si ricalcola quanto manca. $cents conta anche lo sconto. */
+    private function assertWithinDue(string $reservationId, int $cents, bool $anyway): void
+    {
+        $locked = Reservation::query()->whereKey($reservationId)->lockForUpdate()->first();
+        if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
+            throw new ResourceError('La prenotazione è annullata.');
+        }
+        $left = max(0, $locked->fee_due_cents - ($this->settled([$reservationId])[$reservationId] ?? 0));
+        if (! $anyway && $cents > $left) {
+            throw new ResourceError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
+        }
+    }
+
+    /**
+     * Voce e descrizione dell'incasso di una prenotazione: la voce della risorsa, o «Altre entrate».
+     *
+     * @return array{category: string, description: string}
+     */
+    private function incomeParts(Reservation $r, Resource $res): array
+    {
+        $category = $res->category_id ?? $this->ledger->categoryFor(CategoryKind::OtherIncome) ?? throw new ResourceError('Manca la voce «Altre entrate» in prima nota.');
+        $when = $res->typology === Typology::Hourly ? date('d/m/Y H:i', (int) strtotime($r->starts_at)) : date('d/m/Y', (int) strtotime($r->starts_at));
+
+        return ['category' => $category, 'description' => mb_substr($res->name.' · '.$when.($r->holder_name !== null ? ' · '.$r->holder_name : ''), 0, 255)];
+    }
+
+    /** Entrate per competenza (Contabilità avanzata, 4/12/2026): il mese prenotato, se viene dopo il mese del pagamento. */
+    private function competence(Reservation $r, string $date): ?string
+    {
+        $month = date('Y-m', (int) strtotime($r->starts_at));
+
+        return $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
+    }
+
+    /** La data di un incasso della persona (fra i suoi ultimi movimenti); se non si trova, oggi. */
+    private function transactionDate(?string $personId, string $transactionId): string
+    {
+        foreach ($personId === null ? [] : $this->ledger->personRows($personId, 100) as $row) {
+            if ($row['id'] === $transactionId) {
+                return $row['date'];
+            }
+        }
+
+        return now('Europe/Rome')->toDateString();
     }
 
     /**
@@ -335,12 +408,32 @@ final readonly class ReservationService
     }
 
     /**
-     * Incassato per prenotazione (movimenti non stornati).
+     * Incassato per prenotazione (movimenti non stornati): i soldi davvero versati, quelli che si possono restituire.
      *
      * @param  list<string>  $reservationIds
      * @return array<string, int>
      */
     public function paid(array $reservationIds): array
+    {
+        return $this->payments($reservationIds, false);
+    }
+
+    /**
+     * Quanto conta come pagato per prenotazione: incassato più sconto (come il plugin). Per il dovuto, «quanto resta».
+     *
+     * @param  list<string>  $reservationIds
+     * @return array<string, int>
+     */
+    public function settled(array $reservationIds): array
+    {
+        return $this->payments($reservationIds, true);
+    }
+
+    /**
+     * @param  list<string>  $reservationIds
+     * @return array<string, int>
+     */
+    private function payments(array $reservationIds, bool $withDiscount): array
     {
         if ($reservationIds === []) {
             return [];
@@ -352,8 +445,9 @@ final readonly class ReservationService
                 $txs[$l->transaction_id] = $l->reservation_id;
             }
         }
+        $ids = array_keys($txs);
         $out = [];
-        foreach ($this->ledger->liveAmounts(array_keys($txs)) as $tx => $cents) {
+        foreach ($withDiscount ? $this->ledger->settledAmounts($ids) : $this->ledger->liveAmounts($ids) as $tx => $cents) {
             $out[$txs[$tx]] = ($out[$txs[$tx]] ?? 0) + $cents;
         }
 
@@ -515,7 +609,7 @@ final readonly class ReservationService
                 }
             }
         }
-        $paid = $this->paid(array_map(static fn (Reservation $r): string => $r->id, $rows));
+        $paid = $this->settled(array_map(static fn (Reservation $r): string => $r->id, $rows));
 
         return array_map(static fn (Reservation $r): array => [
             'id' => $r->id, 'resource_id' => $r->resource_id, 'kind' => $r->kind, 'starts_at' => $r->starts_at, 'ends_at' => $r->ends_at,

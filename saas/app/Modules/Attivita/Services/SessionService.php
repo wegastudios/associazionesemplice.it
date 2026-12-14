@@ -647,7 +647,7 @@ final readonly class SessionService
                 // Si era tolta da una prenotazione fatta da altri: per questa data nessun altro socio può più prenotarla.
                 throw new ActivityError($person['name'].': per questa data non può essere prenotata da altri.');
             }
-            if ($existing !== null && ($this->paid([$existing->id])[$existing->id] ?? 0) > 0 && $existing->debtor() !== ($bookedBy ?? $personId)) {
+            if ($existing !== null && ($this->settled([$existing->id])[$existing->id] ?? 0) > 0 && $existing->debtor() !== ($bookedBy ?? $personId)) {
                 throw new ActivityError($person['name'].': Per questa data c\'è una prenotazione precedente da sistemare: scrivi alla segreteria.');
             }
             $price = $this->price($activity, $person, $priceList, $usePackage);
@@ -702,7 +702,7 @@ final readonly class SessionService
         $activity = $this->activities->find($s->activity_id);
         $today = now('Europe/Rome')->toDateString();
         $mine = $this->connection()->table('app.session_bookings')->where('person_id', $b->person_id)->pluck('session_id')->all();
-        $year = $member && ($this->paid([$b->id])[$b->id] ?? 0) > 0 ? $this->ledger->fiscalYearOf($s->session_date->format('Y-m-d')) : null;
+        $year = $member && ($this->settled([$b->id])[$b->id] ?? 0) > 0 ? $this->ledger->fiscalYearOf($s->session_date->format('Y-m-d')) : null;
         $out = [];
         foreach ($this->sessions($activity) as $t) {
             if ($t['id'] === $s->id || $t['cancelled'] || $t['date'] < $today || in_array($t['id'], $mine, true)) {
@@ -748,7 +748,7 @@ final readonly class SessionService
             ->where('person_id', $b->person_id)->where('present', true)->exists()) {
             throw new ActivityError('La presenza è già registrata: la prenotazione non si sposta.');
         }
-        if (($this->paid([$b->id])[$b->id] ?? 0) > 0 && ! $this->sameCompetence($from, $to)) {
+        if (($this->settled([$b->id])[$b->id] ?? 0) > 0 && ! $this->sameCompetence($from, $to)) {
             throw new ActivityError($this->otherYearMessage($from));
         }
 
@@ -840,7 +840,7 @@ final readonly class SessionService
         $activity = $this->activities->find($s->activity_id);
         $rows = SessionBooking::query()->where('session_id', $s->id)->get();
         $people = $this->people(array_values(array_unique($rows->map(static fn (SessionBooking $b): string => $b->person_id)->all())));
-        $paid = $this->paid(array_values($rows->map(static fn (SessionBooking $b): string => $b->id)->all()));
+        $paid = $this->settled(array_values($rows->map(static fn (SessionBooking $b): string => $b->id)->all()));
         $used = $this->packageUsed(array_values($rows->filter(static fn (SessionBooking $b): bool => $b->package_entries > 1)->map(static fn (SessionBooking $b): string => $b->id)->all()));
         $out = [];
         foreach ($rows as $b) {
@@ -897,7 +897,7 @@ final readonly class SessionService
             ->where('app.session_bookings.package_entries', '>', 1)->orderBy('app.session_bookings.created_at')->get(['app.session_bookings.*']);
         $ids = array_values($rows->map(static fn (SessionBooking $b): string => $b->id)->all());
         $used = $this->packageUsed($ids);
-        $paid = $this->paid($ids);
+        $paid = $this->settled($ids);
         $people = $this->people(array_values(array_unique($rows->map(static fn (SessionBooking $b): string => $b->person_id)->all())));
         $out = [];
         foreach ($rows as $b) {
@@ -1124,32 +1124,20 @@ final readonly class SessionService
         }
         $s = $this->session($b->session_id);
         $activity = $this->activities->find($s->activity_id);
-        $cents ??= Pricing::remaining($b->fee_due_cents, $this->paid([$b->id])[$b->id] ?? 0);
+        $cents ??= Pricing::remaining($b->fee_due_cents, $this->settled([$b->id])[$b->id] ?? 0);
         if ($cents <= 0) {
             throw new ActivityError('Non c\'è niente da incassare: indica l\'importo.');
         }
-        $fee = $this->ledger->categoryFor(CategoryKind::ActivityFee) ?? throw new ActivityError('Manca la voce «Contributo attività / corso» in prima nota.');
-        // Opzione fiscale (spenta di default): il contributo di un socio si incassa come erogazione liberale, senza IVA.
-        ['category' => $category, 'donation' => $donation] = $this->memberFees->category($fee, $this->person($b->person_id)['type'] ?? '');
-        $list = $b->price_list === null ? null : SessionRules::findList($activity->price_lists, $b->price_list);
+        ['category' => $category, 'donation' => $donation, 'description' => $description] = $this->incomeParts($b, $s, $activity);
         // Prenotata da un socio per un'altra persona: la ricevuta è di chi paga, la voce dice per chi.
         $payer = $b->debtor();
-        $for = $payer !== $b->person_id ? ' — per '.$this->participantLabel($b) : '';
-        $description = mb_substr(MemberFeeOption::description($donation, $activity->kind, $activity->name, $s->session_date->format('d/m/Y')).($list !== null ? ' · '.$list['label'] : '').$for, 0, 255);
 
         return $this->connection()->transaction(function () use ($b, $s, $activity, $accountId, $date, $cents, $method, $category, $description, $donation, $anyway, $payer): ?string {
             // Con la prenotazione bloccata si ricalcola quanto manca: due incassi insieme sulla stessa voce non passano entrambi.
-            $locked = SessionBooking::query()->whereKey($b->id)->lockForUpdate()->first();
-            if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
-                throw new ActivityError('La prenotazione è annullata.');
-            }
-            $left = Pricing::remaining($locked->fee_due_cents, $this->paid([$b->id])[$b->id] ?? 0);
-            if (! $anyway && $cents > $left) {
-                throw new ActivityError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
-            }
+            $this->assertWithinDue($b->id, $cents, $anyway);
             $out = $this->ledger->recordIncome(new Income($date, $accountId, [new IncomeLine($category, $cents, $description, $s->session_date->format('Y-m'), $donation ? null : $this->vat->rate($activity))], $method, $payer, true, null, $activity->id));
             foreach ($out['transactions'] as $tx) {
-                $this->connection()->table('app.booking_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $tx, 'booking_id' => $b->id]);
+                $this->attachPayment($b->id, $tx);
             }
 
             return $out['receipt'];
@@ -1157,12 +1145,96 @@ final readonly class SessionService
     }
 
     /**
-     * Incassato per prenotazione (movimenti non stornati).
+     * La riga d'incasso di una prenotazione per la cassa della segreteria (PayableDues::line), con i controlli di collect():
+     * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente: il movimento lo
+     * scrive la cassa, nella sua transazione, e poi lo collega con attachPayment().
+     *
+     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string}
+     */
+    public function dueLine(string $bookingId, int $cents, int $discountCents): array
+    {
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
+            throw new ActivityError('Indica l\'importo.');
+        }
+        $b = $this->booking($bookingId);
+        if ($b->status !== 'booked') {
+            throw new ActivityError('La prenotazione è annullata.');
+        }
+        $s = $this->session($b->session_id);
+        $activity = $this->activities->find($s->activity_id);
+        ['category' => $category, 'description' => $description] = $this->incomeParts($b, $s, $activity);
+        $this->assertWithinDue($b->id, $cents + $discountCents, false);
+
+        return ['category_id' => $category, 'person_id' => $b->debtor(), 'activity_id' => $activity->id, 'competence_month' => $s->session_date->format('Y-m'), 'description' => $description];
+    }
+
+    /** Collega un movimento d'incasso già registrato alla prenotazione: da qui conta nel pagato. */
+    public function attachPayment(string $bookingId, string $transactionId): void
+    {
+        $this->connection()->table('app.booking_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $transactionId, 'booking_id' => $bookingId]);
+    }
+
+    /**
+     * Con la prenotazione bloccata (dentro una transazione) si ricalcola quanto manca: due incassi insieme sulla stessa voce
+     * non passano entrambi. $cents è quanto la voce conterà come pagata (incassato più sconto).
+     */
+    private function assertWithinDue(string $bookingId, int $cents, bool $anyway): void
+    {
+        $locked = SessionBooking::query()->whereKey($bookingId)->lockForUpdate()->first();
+        if ($locked === null || (! $anyway && $locked->status !== 'booked')) {
+            throw new ActivityError('La prenotazione è annullata.');
+        }
+        $left = Pricing::remaining($locked->fee_due_cents, $this->settled([$bookingId])[$bookingId] ?? 0);
+        if (! $anyway && $cents > $left) {
+            throw new ActivityError($left <= 0 ? 'Questa prenotazione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
+        }
+    }
+
+    /**
+     * Voce e descrizione dell'incasso di una prenotazione.
+     *
+     * @return array{category: string, donation: bool, description: string}
+     */
+    private function incomeParts(SessionBooking $b, ActivitySession $s, Activity $activity): array
+    {
+        $fee = $this->ledger->categoryFor(CategoryKind::ActivityFee) ?? throw new ActivityError('Manca la voce «Contributo attività / corso» in prima nota.');
+        // Opzione fiscale (spenta di default): il contributo di un socio si incassa come erogazione liberale, senza IVA.
+        ['category' => $category, 'donation' => $donation] = $this->memberFees->category($fee, $this->person($b->person_id)['type'] ?? '');
+        $list = $b->price_list === null ? null : SessionRules::findList($activity->price_lists, $b->price_list);
+        // Prenotata da un socio per un'altra persona: la voce dice per chi.
+        $for = $b->debtor() !== $b->person_id ? ' — per '.$this->participantLabel($b) : '';
+        $description = mb_substr(MemberFeeOption::description($donation, $activity->kind, $activity->name, $s->session_date->format('d/m/Y')).($list !== null ? ' · '.$list['label'] : '').$for, 0, 255);
+
+        return ['category' => $category, 'donation' => $donation, 'description' => $description];
+    }
+
+    /**
+     * Incassato per prenotazione (movimenti non stornati): i soldi davvero versati, quelli che si possono restituire.
      *
      * @param  list<string>  $bookingIds
      * @return array<string, int>
      */
     public function paid(array $bookingIds): array
+    {
+        return $this->payments($bookingIds, false);
+    }
+
+    /**
+     * Quanto conta come pagato per prenotazione: incassato più sconto (come il plugin). Per il dovuto, «quanto resta».
+     *
+     * @param  list<string>  $bookingIds
+     * @return array<string, int>
+     */
+    public function settled(array $bookingIds): array
+    {
+        return $this->payments($bookingIds, true);
+    }
+
+    /**
+     * @param  list<string>  $bookingIds
+     * @return array<string, int>
+     */
+    private function payments(array $bookingIds, bool $withDiscount): array
     {
         if ($bookingIds === []) {
             return [];
@@ -1173,8 +1245,9 @@ final readonly class SessionService
                 $txs[$l->transaction_id] = $l->booking_id;
             }
         }
+        $ids = array_keys($txs);
         $out = [];
-        foreach ($this->ledger->liveAmounts(array_keys($txs)) as $tx => $cents) {
+        foreach ($withDiscount ? $this->ledger->settledAmounts($ids) : $this->ledger->liveAmounts($ids) as $tx => $cents) {
             $out[$txs[$tx]] = ($out[$txs[$tx]] ?? 0) + $cents;
         }
 

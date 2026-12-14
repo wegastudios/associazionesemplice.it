@@ -79,7 +79,7 @@ final readonly class ActivityService implements Activities
      */
     private function paidMap(string $activityId): array
     {
-        $paid = $this->ledger->activityPayments($activityId);
+        $paid = $this->settledPayments($activityId);
         foreach ($this->coins->coveredCents($activityId) as $person => $months) {
             foreach ($months as $m => $cents) {
                 $paid[$person][$m] = ($paid[$person][$m] ?? 0) + $cents;
@@ -94,6 +94,29 @@ final readonly class ActivityService implements Activities
         }
 
         return $paid;
+    }
+
+    /**
+     * Quanto conta come pagato per persona e mese (di competenza, o del movimento): incassi non stornati più il loro sconto,
+     * come il plugin. È la base del dovuto («quanto resta»); per restituire denaro vale solo l'incassato.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function settledPayments(string $activityId): array
+    {
+        $rows = [];
+        foreach ($this->ledger->activityIncomes($activityId) as $r) {
+            if ($r['person_id'] !== null) {
+                $rows[$r['id']] = [$r['person_id'], $r['month'] ?? substr($r['date'], 0, 7), $r['cents']];
+            }
+        }
+        $settled = $this->ledger->settledAmounts(array_keys($rows));
+        $out = [];
+        foreach ($rows as $id => [$person, $month, $cents]) {
+            $out[$person][$month] = ($out[$person][$month] ?? 0) + ($settled[$id] ?? $cents);
+        }
+
+        return $out;
     }
 
     public function coinMonth(string $activityId, string $personId, string $month): ?array
@@ -139,7 +162,7 @@ final readonly class ActivityService implements Activities
         if ($a->kind !== ActivityKind::Course || ! in_array($a->billing, [Billing::Monthly, Billing::Lessons], true) || $a->credit_price === null || $a->credit_price < 1) {
             return [];
         }
-        $euro = $this->ledger->activityPayments($a->id);
+        $euro = $this->settledPayments($a->id);
         // Un importo a favore scalato su un mese vale come pagato in euro (Q14): quel mese si completa in euro, non in moneta.
         if ($a->billing === Billing::Lessons) {
             foreach (app(LessonCreditService::class)->uses($a->id) as $u) {
@@ -891,19 +914,7 @@ final readonly class ActivityService implements Activities
     private function collectLocked(string $activityId, string $personId, string $accountId, string $date, array $months, ?int $amountCents, ?PaymentMethod $method, bool $anyway): ?string
     {
         $activity = $this->find($activityId);
-        Activity::query()->whereKey($activity->id)->lockForUpdate()->value('id');
-        // Corsi a lezioni: prima del controllo del dovuto si scala l'importo a favore dei mesi precedenti (passo C5).
-        if (CourseMonths::applies($activity)) {
-            foreach (array_values(array_unique($months)) as $m) {
-                app(LessonCreditService::class)->applyToMonth($activity, $personId, $m);
-            }
-        }
-        $row = null;
-        foreach ($this->status($activity) as $s) {
-            if ($s['person_id'] === $personId) {
-                $row = $s;
-            }
-        }
+        $row = $this->lockedRow($activity, $personId, $months);
         if ($row === null) {
             // Pagamento online già incassato da chi non risulta più iscritto: i soldi si registrano comunque sul contributo del corso.
             if ($anyway && $months !== [] && $activity->kind === ActivityKind::Course && $activity->billing !== Billing::Once && $amountCents !== null && $amountCents > 0) {
@@ -940,20 +951,8 @@ final readonly class ActivityService implements Activities
                 if (! in_array($m, $year['months'], true)) {
                     throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $m) === 1 ? self::monthLabel($m) : $m).' è fuori dall\'anno di questa attività.');
                 }
-                // Quanto manca per il mese: dal riepilogo (mesi dovuti), dal mese in arrivo (prima della sua prima lezione), oppure
-                // la quota base. Senza importo si incassa proprio quello: nei corsi a lezioni la quota base è il prezzo di UNA
-                // lezione, non del mese.
-                $left = null;
-                foreach ($row['summary']['months'] as $x) {
-                    if ($x['month'] === $m) {
-                        $left = $x['missing'];
-                    }
-                }
-                $next = $row['summary']['upcoming'];
-                if ($left === null && $next !== null && $next['month'] === $m) {
-                    $left = Pricing::remaining($next['fee'], $byMonth[$m] ?? 0);
-                }
-                $left ??= Pricing::remaining($row['fee'], $byMonth[$m] ?? 0);
+                // Senza importo si incassa proprio quanto manca: nei corsi a lezioni la quota base è il prezzo di UNA lezione.
+                $left = self::monthLeft($row, $byMonth, $m);
                 $cents = $amountCents ?? $left;
                 if ($cents <= 0) {
                     throw new ActivityError($amountCents === null ? self::monthLabel($m).' risulta già pagato.' : 'Indica l\'importo.');
@@ -964,11 +963,11 @@ final readonly class ActivityService implements Activities
                 $lines[] = new IncomeLine($category, $cents, MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($m)).$for, $m, $vatRate);
             }
         } else {
-            $cents = $amountCents ?? Pricing::remaining($row['summary']['total_due'] > 0 ? $row['summary']['total_due'] : $row['fee'], $row['summary']['total_paid']);
+            $left = self::onceLeft($row);
+            $cents = $amountCents ?? $left;
             if ($cents <= 0) {
                 throw new ActivityError('Non c\'è niente da incassare: indica l\'importo.');
             }
-            $left = Pricing::remaining($row['summary']['total_due'] > 0 ? $row['summary']['total_due'] : $row['fee'], $row['summary']['total_paid']);
             if (! $anyway && $cents > $left) {
                 throw new ActivityError($left <= 0 ? 'Questa iscrizione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
             }
@@ -976,6 +975,114 @@ final readonly class ActivityService implements Activities
         }
 
         return $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $personId, true, null, $activity->id, true, $payer))['receipt'];
+    }
+
+    /**
+     * La riga d'incasso di un contributo per la cassa della segreteria (PayableDues::line): un mese di corso ($month) o il
+     * contributo unico (senza mese). Stessi controlli di collect(), con l'attività bloccata nella transazione della cassa:
+     * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente. Mesi e contributo
+     * unico non hanno un collegamento a parte: il movimento porta attività, persona e mese, come quelli di collect().
+     *
+     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string}
+     */
+    public function dueLine(string $activityId, string $personId, ?string $month, int $cents, int $discountCents): array
+    {
+        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
+            throw new ActivityError('Indica l\'importo.');
+        }
+        $activity = $this->find($activityId);
+        $monthly = $activity->kind === ActivityKind::Course && $activity->billing !== Billing::Once;
+        if ($monthly !== ($month !== null)) {
+            throw new ActivityError('Voce non valida.');
+        }
+        $row = $this->lockedRow($activity, $personId, $month === null ? [] : [$month]);
+        if ($row === null) {
+            throw new ActivityError('La persona non è iscritta a questa attività.');
+        }
+        $fee = $this->ledger->categoryFor(CategoryKind::ActivityFee) ?? throw new ActivityError('Manca la voce «Contributo attività / corso» in prima nota.');
+        // Opzione fiscale (spenta di default): il contributo di un socio si incassa come erogazione liberale.
+        ['category' => $category, 'donation' => $donation] = $this->memberFees->category($fee, $this->person($personId)['type'] ?? '');
+        $total = $cents + $discountCents;
+        if ($month === null) {
+            $left = self::onceLeft($row);
+            if ($total > $left) {
+                throw new ActivityError($left <= 0 ? 'Questa iscrizione risulta già pagata.' : 'L\'importo supera quanto manca da incassare ('.Money::format($left).').');
+            }
+
+            return ['category_id' => $category, 'person_id' => $personId, 'activity_id' => $activity->id, 'competence_month' => $row['start_month'],
+                'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name)];
+        }
+        if (! in_array($month, $this->year($activity)['months'], true)) {
+            throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1 ? self::monthLabel($month) : $month).' è fuori dall\'anno di questa attività.');
+        }
+        $left = self::monthLeft($row, $this->paidMap($activity->id)[$personId] ?? [], $month);
+        if ($total > $left) {
+            throw new ActivityError($left <= 0 ? self::monthLabel($month).' risulta già pagato.' : 'Per '.self::monthLabel($month).' mancano '.Money::format($left).': l\'importo è troppo alto.');
+        }
+        // Mese pagato da chi ha iscritto un altro socio: la voce dice per chi, come in collect().
+        $payer = Enrollment::query()->where('activity_id', $activity->id)->where('person_id', $personId)->first()?->monthPayer($month);
+        $for = $payer !== null ? ' — per '.$this->otherMemberLabel($personId) : '';
+
+        return ['category_id' => $category, 'person_id' => $personId, 'activity_id' => $activity->id, 'competence_month' => $month,
+            'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($month)).$for];
+    }
+
+    /**
+     * Blocca l'attività fino alla fine della transazione e restituisce la riga della persona dalla situazione dei contributi
+     * (null se non è iscritta). Nei corsi a lezioni prima scala l'importo a favore sui mesi indicati (passo C5).
+     *
+     * @param  list<string>  $months
+     * @return array{person_id: string, name: string, type: string, start_month: string, end_month: string|null, active: bool, fee: int, summary: Summary, price_list: string|null, variant: string|null, fee_note: string|null}|null
+     */
+    private function lockedRow(Activity $activity, string $personId, array $months): ?array
+    {
+        Activity::query()->whereKey($activity->id)->lockForUpdate()->value('id');
+        if (CourseMonths::applies($activity)) {
+            foreach (array_values(array_unique($months)) as $m) {
+                app(LessonCreditService::class)->applyToMonth($activity, $personId, $m);
+            }
+        }
+        $row = null;
+        foreach ($this->status($activity) as $s) {
+            if ($s['person_id'] === $personId) {
+                $row = $s;
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * Quanto manca per un mese di corso: dal riepilogo (mesi dovuti), dal mese in arrivo (prima della sua prima lezione),
+     * oppure la quota base.
+     *
+     * @param  array{fee: int, summary: Summary}  $row
+     * @param  array<string, int>  $byMonth  pagato per mese (incassato più sconto)
+     */
+    private static function monthLeft(array $row, array $byMonth, string $month): int
+    {
+        $left = null;
+        foreach ($row['summary']['months'] as $x) {
+            if ($x['month'] === $month) {
+                $left = $x['missing'];
+            }
+        }
+        $next = $row['summary']['upcoming'];
+        if ($left === null && $next !== null && $next['month'] === $month) {
+            $left = Pricing::remaining($next['fee'], $byMonth[$month] ?? 0);
+        }
+
+        return $left ?? Pricing::remaining($row['fee'], $byMonth[$month] ?? 0);
+    }
+
+    /**
+     * Quanto manca del contributo unico (corso a quota unica o evento).
+     *
+     * @param  array{fee: int, summary: Summary}  $row
+     */
+    private static function onceLeft(array $row): int
+    {
+        return Pricing::remaining($row['summary']['total_due'] > 0 ? $row['summary']['total_due'] : $row['fee'], $row['summary']['total_paid']);
     }
 
     /** Il nome del corso se la persona non risulta più iscritta (nessuna iscrizione trovata), altrimenti null. */

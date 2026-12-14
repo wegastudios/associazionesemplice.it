@@ -43,15 +43,26 @@ final readonly class MembershipDues implements PayableDues
         return str_starts_with($key, 'q:');
     }
 
-    /** Provvisorio: l'incasso dalla cassa della segreteria arriva con la PR del Gestionale (14/12/2026). */
+    /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, mese e descrizione di renewWithPayment(). */
     public function line(string $key, int $cents, int $discountCents, string $note): array
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        [$personId, $year] = self::parse($key);
+        try {
+            return $this->memberships->paymentLine($personId, $year, $cents, $discountCents);
+        } catch (PeopleError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 
+    /** La tessera dell'anno legata al movimento (con l'anno in omaggio negli ultimi giorni), come renewWithPayment(). */
     public function attach(string $key, string $transactionId): void
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        [$personId, $year] = self::parse($key);
+        try {
+            $this->memberships->attachPayment($personId, $year, $transactionId);
+        } catch (PeopleError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
     }
 
     public function notEnrolled(string $key): ?string
@@ -69,5 +80,15 @@ final readonly class MembershipDues implements PayableDues
         } catch (PeopleError $e) {
             throw new InvalidArgumentException($e->getMessage(), 0, $e);
         }
+    }
+
+    /** @return array{0: string, 1: string} persona e anno fiscale della voce */
+    private static function parse(string $key): array
+    {
+        if (preg_match('#^q:([0-9a-f-]{36}):(\d{4}(?:/\d{4})?)$#', $key, $m) !== 1) {
+            throw new InvalidArgumentException('Voce non valida.');
+        }
+
+        return [$m[1], $m[2]];
     }
 }
