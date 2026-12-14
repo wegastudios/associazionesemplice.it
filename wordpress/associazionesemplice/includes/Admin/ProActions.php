@@ -85,6 +85,7 @@ final class ProActions {
 		'asem_fivepm_settings' => array( 'fivepm_settings', 'fivepm', false ),
 		'asem_fivepm_add' => array( 'fivepm_add', 'fivepm', false ),
 		'asem_fivepm_report' => array( 'fivepm_report', 'fivepm', false ),
+		'asem_fivepm_mark' => array( 'fivepm_mark', 'fivepm', false ),
 		'asem_fivepm_delete' => array( 'fivepm_delete', 'fivepm', false ),
 		'asem_statement_notes' => array( 'statement_notes', 'fiscal', false ),
 		'asem_statement_backfill' => array( 'statement_backfill', 'fiscal', true ),
@@ -659,6 +660,11 @@ final class ProActions {
 	public static function fivepm_report( array $p ): array {
 		FivePerMille::report( (int) ( $p['id'] ?? 0 ), (string) ( $p['reported_on'] ?? '' ), (string) ( $p['report_notes'] ?? '' ) );
 		return array( Ui::url( 'asem-fivepm' ), 'Rendiconto registrato.' );
+	}
+
+	public static function fivepm_mark( array $p ): array {
+		FivePerMille::mark( (int) ( $p['id'] ?? 0 ), (string) ( $p['sent_on'] ?? '' ), (string) ( $p['published_on'] ?? '' ), (string) ( $p['published_url'] ?? '' ) );
+		return array( Ui::url( 'asem-fivepm' ), \AssociazioneSemplice\Texts::t( 'Trasmissione e pubblicazione salvate.' ) );
 	}
 
 	public static function fivepm_delete( array $p ): array {

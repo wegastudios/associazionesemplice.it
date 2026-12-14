@@ -92,7 +92,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '21';
+	const SCHEMA_VERSION = '22';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';

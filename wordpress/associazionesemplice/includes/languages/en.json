@@ -3412,6 +3412,20 @@
   "Quanto si conserva l'elenco dei destinatari" : "How long the list of recipients is kept",
   "mesi dopo la fine dell'invio si cancellano nomi, email e numeri di chi ha ricevuto una comunicazione. Il testo e i totali restano." : "months after sending ends, the names, emails and numbers of those who received a message are deleted. The text and totals stay.",
   "Se riduci i mesi, la notte dopo si cancellano anche gli elenchi già più vecchi." : "If you reduce the months, the lists that are already older are also deleted the following night.",
-  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay."
+  "L'elenco di chi l'ha ricevuta si cancella dopo {n} mesi, o prima se lo cancella un amministratore: restano i totali qui sopra." : "The list of who received it is deleted after {n} months, or earlier if an administrator deletes it: the totals above stay.",
+  "Indica l'indirizzo della pagina dove è pubblicato il rendiconto." : "Give the address of the page where the report is published.",
+  "Indirizzo della pagina non valido: scrivilo intero, con https://." : "Invalid page address: write it in full, with https://.",
+  "Lascia vuota una data se non è ancora fatto. Da far controllare al commercialista: obblighi e scadenze dipendono dall'importo e dal tipo di ente." : "Leave a date empty if not done yet. To be checked by the accountant: obligations and deadlines depend on the amount and the type of body.",
+  "Le date vanno tra il rendiconto e oggi." : "Dates must fall between the report and today.",
+  "Prima registra il rendiconto." : "Record the report first.",
+  "Pubblicato" : "Published",
+  "Pubblicato sul sito il" : "Published on the website on",
+  "Trasmesso" : "Sent",
+  "Trasmesso al Ministero il" : "Sent to the Ministry on",
+  "Trasmissione e pubblicazione" : "Sending and publication",
+  "Trasmissione e pubblicazione salvate." : "Sending and publication saved.",
+  "alla pagina" : "at the page",
+  "non ancora" : "not yet",
+  "pagina" : "page"
  }
 }
