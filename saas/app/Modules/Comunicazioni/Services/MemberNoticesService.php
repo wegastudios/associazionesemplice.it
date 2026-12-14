@@ -12,6 +12,7 @@ use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 
 /** Vedi MemberNotices. */
 final readonly class MemberNoticesService implements MemberNotices
@@ -38,7 +39,7 @@ final readonly class MemberNoticesService implements MemberNotices
         }
         $rows = $this->db->connection($this->context->require()->connection)->table('app.broadcasts as b')
             ->whereIn('b.audience', self::AUDIENCES)->where('b.created_at', '>=', now()->subDays(self::BOARD_DAYS))
-            ->whereExists(fn ($q) => $q->from('app.broadcast_recipients as r')->whereColumn('r.broadcast_id', 'b.id')->whereIn('r.person_id', $personIds))
+            ->whereExists(static fn (Builder $q) => $q->from('app.broadcast_recipients as r')->whereColumn('r.broadcast_id', 'b.id')->whereIn('r.person_id', $personIds))
             ->orderByDesc('b.created_at')->limit($limit)->get(['b.id', 'b.subject', 'b.body', 'b.created_at']);
         $out = [];
         foreach ($rows as $r) {
