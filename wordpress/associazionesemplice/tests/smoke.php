@@ -14863,6 +14863,7 @@ require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della monet
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
 require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
+require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica dei soci: spenta di partenza, lavoro notturno con i mesi impostati
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
