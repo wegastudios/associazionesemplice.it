@@ -43,5 +43,6 @@ it('nel fascicolo ci sono le sue votazioni e le scelte palesi, mai quella del vo
     expect(array_column($data['votazioni_a_cui_ha_partecipato'], 'votazione'))->toEqualCanonicalizing(['Segreta', 'Palese'])
         ->and($data['scelte_nelle_votazioni_palesi'])->toBe([['votazione' => 'Palese', 'scelta' => 'Favorevole']])
         ->and($data['prestiti_di_beni'])->toBe([])
+        ->and($data['carica_nel_direttivo'])->toBeNull()
         ->and((string) $res->getContent())->not->toContain('Scelta riservata');
 });

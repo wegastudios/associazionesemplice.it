@@ -29,6 +29,7 @@ use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\JobQueues;
+use App\Modules\Core\Contracts\MailLog;
 use App\Modules\Core\Contracts\MailQueue;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
@@ -198,6 +199,9 @@ final class CoreServiceProvider extends ServiceProvider
         Event::listen(static function (MessageSent $event): void {
             $mailer = $event->data['mailer'] ?? null;
             MailQueue::sent(count($event->sent->getSymfonySentMessage()->getEnvelope()->getRecipients()), is_string($mailer) && $mailer !== '' ? $mailer : null);
+            foreach ($event->message->getTo() as $address) {
+                MailLog::record($address->getAddress(), (string) $event->message->getSubject(), true);
+            }
         });
 
         // Trasporto del servizio di invio principale: sempre cifrato (TLS implicito o STARTTLS obbligatorio).

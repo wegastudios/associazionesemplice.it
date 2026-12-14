@@ -388,7 +388,7 @@ final class Reminders {
 		$rows     = $db->get_results(
 			$db->prepare(
 				'SELECT b.id AS booking_id, b.person_id, s.id AS session_id, s.session_date, s.start_time, s.end_time, s.location, a.name AS activity_name, a.slot_minutes FROM ' . Db::t( 'bookings' ) . ' b '
-				. 'JOIN ' . Db::t( 'sessions' ) . ' s ON s.id = b.session_id AND s.cancelled_at IS NULL JOIN ' . Db::t( 'activities' ) . " a ON a.id = s.activity_id AND a.deleted_at IS NULL WHERE b.status = 'booked' AND s.session_date = %s",
+				. 'JOIN ' . Db::t( 'sessions' ) . ' s ON s.id = b.session_id AND s.cancelled_at IS NULL JOIN ' . Db::t( 'activities' ) . " a ON a.id = s.activity_id AND a.deleted_at IS NULL AND a.archived_at IS NULL WHERE b.status = 'booked' AND s.session_date = %s",
 				$tomorrow
 			),
 			ARRAY_A

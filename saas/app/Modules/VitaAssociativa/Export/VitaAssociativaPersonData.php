@@ -6,6 +6,7 @@ namespace App\Modules\VitaAssociativa\Export;
 
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\PersonDataExport;
+use App\Modules\VitaAssociativa\Services\BoardService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Database\ConnectionInterface;
@@ -54,7 +55,10 @@ final readonly class VitaAssociativaPersonData implements PersonDataExport
             $choices[] = ['votazione' => $s($r->title ?? null), 'scelta' => $s($r->label ?? null)];
         }
 
+        $role = $c->table('app.board_roles')->where('person_id', $personId)->value('role');
+
         return [
+            'carica_nel_direttivo' => is_string($role) ? (BoardService::ROLES[$role] ?? $role) : null,
             'prestiti_di_beni' => $loans,
             'votazioni_a_cui_ha_partecipato' => $polls,
             'scelte_nelle_votazioni_palesi' => $choices,

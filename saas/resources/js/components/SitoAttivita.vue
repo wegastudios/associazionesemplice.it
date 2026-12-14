@@ -5,7 +5,12 @@ import { computed } from 'vue';
 // Sezione «Sul sito» della scheda di un'attività (add-on Sito): la mostra la pagina solo se il server la manda.
 const props = defineProps({ activityId: { type: String, required: true }, site: { type: Object, required: true } });
 
-const form = useForm({ on_site: props.site.on_site, description: props.site.description ?? '', poster: null, remove_poster: false });
+// Le due scelte per i non soci arrivano solo con l'interruttore delle richieste dal sito acceso (site.requests).
+const requests = props.site.requests ?? null;
+const form = useForm({
+    on_site: props.site.on_site, description: props.site.description ?? '', poster: null, remove_poster: false,
+    ...(requests ? { site_requests: requests.enabled, site_approval: requests.approval } : {}),
+});
 const error = computed(() => usePage().props.errors?.site);
 const pick = (e) => { form.poster = e.target.files?.[0] ?? null; form.remove_poster = false; };
 const save = () => form.post(`/gestionale/attivita/${props.activityId}/sito`, { forceFormData: true, preserveScroll: true, onSuccess: () => form.reset('poster') });
@@ -19,6 +24,15 @@ const save = () => form.post(`/gestionale/attivita/${props.activityId}/sito`, { 
             <label class="flex min-h-11 items-center gap-2 font-semibold">
                 <input v-model="form.on_site" type="checkbox" class="size-5"> Mostra questa attività sul sito
             </label>
+            <div v-if="requests && requests.events" class="space-y-1">
+                <label class="flex min-h-11 items-center gap-2 font-semibold">
+                    <input v-model="form.site_requests" type="checkbox" class="size-5"> I non soci possono chiedere un posto dal sito
+                </label>
+                <label v-if="form.site_requests" class="flex min-h-11 items-center gap-2 font-semibold">
+                    <input v-model="form.site_approval" type="checkbox" class="size-5"> Le richieste vanno approvate dalla segreteria
+                </label>
+                <p class="caption">Chi non è socio conferma la richiesta dall'email e diventa ospite; senza approvazione il posto si prenota da solo. Le richieste da approvare sono in Attività → Richieste dal sito.</p>
+            </div>
             <div>
                 <label for="sito-descrizione" class="block font-semibold">Descrizione per il sito</label>
                 <textarea id="sito-descrizione" v-model="form.description" rows="5" maxlength="3000" class="field mt-1 w-full"

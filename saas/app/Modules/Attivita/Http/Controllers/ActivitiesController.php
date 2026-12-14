@@ -22,6 +22,7 @@ use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\CourseSlotService;
+use App\Modules\Attivita\Services\EventStaffService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -633,6 +634,9 @@ final readonly class ActivitiesController
             // Sezione «Sul sito»: solo con l'add-on Sito, a chi può modificare, per un'attività già salvata.
             'site' => $activity !== null && app(AddOns::class)->enabled(Feature::Site) && Gate::allows('people.edit')
                 ? app(PublicActivityService::class)->settings($activity->id) : null,
+            // «Gestori dell'evento» (staff dall'area soci): solo eventi con le date e con l'interruttore acceso.
+            'eventStaff' => $activity !== null && $activity->kind->usesSessions() && $this->features->enabled(Feature::EventStaff)
+                ? app(EventStaffService::class)->staff($activity->id) : null,
             'activity' => $activity === null ? null : [
                 'id' => $activity->id,
                 'name' => $activity->name,
@@ -644,6 +648,7 @@ final readonly class ActivitiesController
                 'vat_warning' => self::vatWarning($activity->vat_rate, $this->fiscal),
                 'with_vat' => $activity->vat_rate !== null,
                 'vat_rate' => $activity->vat_rate ?? 0,
+                'hold_hours' => $activity->hold_hours ?? '',
                 'instructor_person_id' => $activity->instructor_person_id,
                 'fund_mode' => $activity->fund_mode ?? '',
                 'fund_value' => $activity->fund_value === null ? '' : ($activity->fund_mode === FundShare::PERCENT ? rtrim(rtrim(number_format($activity->fund_value / 100, 2, ',', ''), '0'), ',') : Money::plain($activity->fund_value)),
@@ -742,6 +747,7 @@ final readonly class ActivitiesController
             'accounts' => $this->ledger->openAccounts(),
             'methods' => array_map(static fn (PaymentMethod $m): array => ['value' => $m->value, 'label' => $m->label()], PaymentMethod::cases()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
+            'holds' => $this->features->enabled(Feature::BookingHolds),
             'canAccounting' => $request->user()?->can('accounting.edit') ?? false,
             // Sport tra cui scegliere (add-on Sport), o null se l'add-on non è attivo.
             'sports' => app(AddOns::class)->enabled(Feature::Sport) ? app(SportList::class)->sports() : null,
@@ -801,6 +807,7 @@ final readonly class ActivitiesController
             'block_name' => ['nullable', 'string', 'max:120'],
             'with_vat' => ['boolean'],
             'vat_rate' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'hold_hours' => ['nullable', 'integer', 'min:0', 'max:720'],
             'trial_days' => ['nullable', 'integer', 'between:0,30'],
             'credit_price' => ['nullable', 'integer', 'between:0,100000'],
             'red_days' => ['boolean'],
@@ -881,6 +888,8 @@ final readonly class ActivitiesController
             'block_with' => Input::optionalString($data, 'block_with'),
             'block_name' => Input::optionalString($data, 'block_name'),
             'vat_rate' => $vatRate,
+            ...($this->features->enabled(Feature::BookingHolds) && Input::string($data, 'kind') !== ActivityKind::Course->value
+                ? ['hold_hours' => is_numeric($data['hold_hours'] ?? null) && (int) $data['hold_hours'] > 0 ? (int) $data['hold_hours'] : null] : []),
             // Prova gratuita e primo mese in proporzione: solo per i corsi (per gli altri restano i valori di partenza).
             'trial_days' => Input::string($data, 'kind') === ActivityKind::Course->value && is_numeric($data['trial_days'] ?? null) ? (int) $data['trial_days'] : 0,
             'red_days' => Input::bool($data, 'red_days', false),

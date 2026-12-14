@@ -8,6 +8,7 @@ use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\Comunicazioni\Contracts\BroadcastError;
 use App\Modules\Comunicazioni\Models\Broadcast;
 use App\Modules\Comunicazioni\Services\BroadcastService;
+use App\Modules\Comunicazioni\Services\ReminderSmsService;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContacts;
 use Illuminate\Http\RedirectResponse;
@@ -100,7 +101,7 @@ final readonly class BroadcastsController
     private function row(Broadcast $b): array
     {
         return [
-            'id' => $b->id, 'channel' => $b->channel, 'subject' => $b->subject, 'audience' => BroadcastService::audienceLabels()[$b->audience] ?? $b->audience, 'status' => $b->status,
+            'id' => $b->id, 'channel' => $b->channel, 'subject' => $b->subject, 'audience' => $b->audience === ReminderSmsService::AUDIENCE ? ReminderSmsService::LABEL : (BroadcastService::audienceLabels()[$b->audience] ?? $b->audience), 'status' => $b->status,
             'total' => $b->total, 'sent' => $b->sent, 'failed' => $b->failed, 'no_email' => $b->no_email,
             'created_at' => $b->created_at->toIso8601String(), 'finished_at' => $b->finished_at?->toIso8601String(),
         ];

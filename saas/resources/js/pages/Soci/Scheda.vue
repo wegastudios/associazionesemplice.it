@@ -64,6 +64,22 @@ const memberPost = async (what) => {
 };
 const copyLink = () => navigator.clipboard?.writeText(accessLink.value);
 const confirmTwoFactorOff = () => window.confirm('Spegnere la verifica in due passaggi dell\'area soci di questa persona? Fallo solo se ha perso il telefono e i codici di riserva e sei sicuro che sia lei a chiederlo.') && memberPost('verifica-spegni');
+
+// Tessera e codice QR del socio, per la segreteria.
+const memberCard = ref(null);
+const cardMessage = ref('');
+const showCard = async () => {
+    const res = await fetch(`/gestionale/soci/${props.person.id}/tessera`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    memberCard.value = res.ok ? await res.json().catch(() => null) : null;
+    cardMessage.value = memberCard.value ? '' : 'Questa persona non ha la tessera digitale.';
+};
+const regenerateCard = async () => {
+    if (!window.confirm('Rigenerare il codice QR? Quello attuale smette subito di valere, anche sulla tessera stampata e nel telefono del socio.')) return;
+    const res = await fetch(`/gestionale/soci/${props.person.id}/tessera/rigenera`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() } });
+    if (!res.ok) { cardMessage.value = 'Operazione non riuscita: riprova.'; return; }
+    await showCard();
+    cardMessage.value = 'Codice rigenerato: quello vecchio non vale più.';
+};
 // Senza il permesso sui dati riservati la scheda non li riceve: non si rimandano al salvataggio, così restano come sono.
 const hidden = props.person?.sensitive === false;
 const save = () => (props.person ? form.transform((d) => { if (!hidden) return d; const { tax_code, iban, notes, ...rest } = d; return rest; }).put(`/gestionale/soci/${props.person.id}`, { preserveScroll: true }) : form.post('/gestionale/soci'));
@@ -213,6 +229,22 @@ const label = 'space-y-1 text-sm';
                 </form>
             </section>
 
+            <section v-if="memberArea && !isGuest && person.type !== 'guardian'" v-show="tab === 'tessera'" class="mt-4 card p-4 sm:p-5">
+                <h2 class="mb-2 text-lg font-bold">Tessera digitale e codice QR</h2>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-secondary" @click="showCard">Mostra il codice QR</button>
+                    <a class="btn btn-secondary" :href="`/gestionale/soci/${person.id}/tessera/pdf`" target="_blank" rel="noopener">Stampa la tessera (PDF)</a>
+                    <button v-if="canEdit" type="button" class="btn btn-ghost" @click="regenerateCard">Rigenera il codice</button>
+                    <Link v-if="(page.props.org?.can ?? []).includes('org.settings')" class="btn btn-ghost" href="/gestionale/area-soci/tessera">Cambia l'aspetto</Link>
+                </div>
+                <p v-if="cardMessage" class="mt-2 text-sm font-semibold" role="status">{{ cardMessage }}</p>
+                <template v-if="memberCard">
+                    <p class="mt-3 text-sm">{{ memberCard.active ? 'Tessera in regola' : 'Tessera non in regola' }}<template v-if="memberCard.valid_to">, fino al {{ memberCard.valid_to }}</template>.</p>
+                    <!-- SVG generato dal server con QrCode::svg: nessun testo dell'utente dentro, l'etichetta è fissa. -->
+                    <div class="mt-2 w-48 rounded-xl bg-white p-2" v-html="memberCard.qr" />
+                </template>
+            </section>
+
             <section v-if="person.certificates" v-show="tab === 'salute'" class="card p-4 sm:p-5">
                 <div class="mb-3 flex flex-wrap items-center gap-3">
                     <h2 class="text-lg font-bold">Certificato medico</h2>
@@ -295,6 +327,20 @@ const label = 'space-y-1 text-sm';
                             </tr>
                         </tbody>
                     </table>
+                </template>
+
+                <template v-if="person.movements">
+                    <h3 class="font-bold">Ultimi movimenti</h3>
+                    <p v-if="!person.movements.length" class="text-sm text-muted">Nessun movimento a suo nome.</p>
+                    <ul v-else class="space-y-1 text-sm">
+                        <li v-for="m in person.movements" :key="m.id">{{ new Date(`${m.date}T00:00`).toLocaleDateString('it-IT') }} · <span :class="m.type === 'income' ? 'text-ok-ink' : 'text-danger'">{{ m.type === 'income' ? '+' : '−' }}{{ euro(m.cents) }}</span> · {{ m.category }}<span v-if="m.activity" class="text-muted"> · {{ m.activity }}</span></li>
+                    </ul>
+                    <p class="text-sm"><a :href="`/gestionale/prima-nota?persona=${person.id}`" class="text-accent hover:underline">Tutti i suoi movimenti in prima nota</a></p>
+                </template>
+
+                <template v-if="person.statement_years && person.statement_years.length">
+                    <h3 class="font-bold">Attestazione dei versamenti</h3>
+                    <p class="flex flex-wrap gap-3 text-sm"><a v-for="y in person.statement_years" :key="y" :href="`/gestionale/persone/${person.id}/attestazione/${y}.pdf`" class="text-accent hover:underline">Anno {{ y }} (PDF)</a></p>
                 </template>
 
                 <template v-if="person.receipts && person.receipts.length">

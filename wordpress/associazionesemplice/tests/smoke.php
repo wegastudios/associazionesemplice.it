@@ -8098,6 +8098,17 @@ asem_ok( null !== asem_throws( function () { \AssociazioneSemplice\FivePerMille:
 asem_ok( 'reported' === \AssociazioneSemplice\FivePerMille::status( \AssociazioneSemplice\FivePerMille::get( $fp_2 ) ) && 0 === count( \AssociazioneSemplice\FivePerMille::alerts() ) && null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::report( $fp_1, $today, '' ); } ), '5 per mille: il rendiconto chiude l\'avviso (e non può essere vuoto)' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Prepara il promemoria per i soci' );
 asem_render( array( Admin\FivePmPage::class, 'render' ), 'Contributi ricevuti' );
+// trasmissione e pubblicazione del rendiconto: date tra il rendiconto e oggi, indirizzo obbligatorio per la pubblicazione
+asem_ok( null !== asem_throws( function () use ( $fp_1, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_1, $today, '', '' ); } ), '5 per mille: senza rendiconto non si segna la trasmissione' );
+asem_ok( null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, '' ); } ) && null !== asem_throws( function () use ( $fp_2, $today ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '', $today, 'javascript:alert(1)' ); } ), '5 per mille: la pubblicazione vuole un indirizzo web valido' );
+asem_ok( null !== asem_throws( function () use ( $fp_2 ) { \AssociazioneSemplice\FivePerMille::mark( $fp_2, '2099-01-01', '', '' ); } ), '5 per mille: niente date future' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, $today, $today, 'https://esempio.it/5-per-mille' );
+$fp_m = \AssociazioneSemplice\FivePerMille::get( $fp_2 );
+asem_ok( $today === $fp_m['sent_on'] && $today === $fp_m['published_on'] && 'https://esempio.it/5-per-mille' === $fp_m['published_url'], '5 per mille: trasmesso e pubblicato con la pagina' );
+asem_render( array( Admin\FivePmPage::class, 'render' ), 'esempio.it/5-per-mille' );
+\AssociazioneSemplice\FivePerMille::mark( $fp_2, '', '', '' );
+asem_ok( null === \AssociazioneSemplice\FivePerMille::get( $fp_2 )['sent_on'], '5 per mille: le date si tolgono lasciandole vuote' );
+unset( $fp_m );
 \AssociazioneSemplice\FivePerMille::delete( $fp_1 );
 asem_ok( 1 === count( \AssociazioneSemplice\FivePerMille::all() ), '5 per mille: si elimina un contributo' );
 Settings::update( array( 'fivepm_enabled' => 0, 'fivepm_text' => '', 'tax_code' => $fp_cf ) );
@@ -14766,7 +14777,7 @@ foreach ( array( 'Admin\\BlockDExports', 'Admin\\WatchExports', 'Admin\\BlockCEx
 asem_ok( 0 === strpos( \AssociazioneSemplice\TextsEngine::export_csv(), "\xEF\xBB\xBF" ) && 0 === strpos( \AssociazioneSemplice\Docs::csv( array( 'a' ), array() ), "\xEF\xBB\xBF" ), 'CSV: testi e documenti hanno già il BOM (non duplicato dall\'invio)' );
 
 // Indici delle ricerche frequenti: dopo l'installazione ci sono tutti; mancandone uno l'aggiornamento dallo schema 67 lo ricrea senza toccare i dati; rilanciare non fa nulla.
-asem_ok( '90' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 90' );
+asem_ok( '91' === \AssociazioneSemplice\Install::DB_VERSION, 'indici: lo schema è alla versione 91' );
 $ix_all = true;
 foreach ( \AssociazioneSemplice\Install::INDEXES as $ix_t => $ix_list ) {
 	if ( ! \AssociazioneSemplice\Install::table_exists( Db::t( $ix_t ) ) ) {
@@ -14786,7 +14797,7 @@ $wpdb->query( 'ALTER TABLE ' . Db::t( 'transactions' ) . ' DROP INDEX account_da
 asem_ok( ! \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ), 'indici: prova pronta, l\'indice per cognome e nome manca' );
 update_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION, '67' );
 \AssociazioneSemplice\Install::maybe_upgrade();
-asem_ok( '90' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
+asem_ok( '91' === (string) get_option( \AssociazioneSemplice\Install::DB_VERSION_OPTION ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'people' ), 'last_first' ) && \AssociazioneSemplice\Install::index_exists( Db::t( 'transactions' ), 'account_date' ), 'indici: l\'aggiornamento dalla 67 ricrea quelli mancanti e porta lo schema alla 71' );
 asem_ok( $ix_people_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'people' ) ) && $ix_tx_before === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Db::t( 'transactions' ) ), 'indici: nessun dato cambiato' );
 // Voce degli incassi di corsi ed eventi: «Contributo attività / corso»; dove si chiama ancora «Quota attività / corso» (installazioni vecchie) l'aggiornamento la rinomina una volta, altrimenti non tocca nulla.
 $af_t  = Db::t( 'categories' );
@@ -14863,7 +14874,19 @@ require __DIR__ . '/smoke_assocrediti_iva.php'; // IVA dei pacchetti della monet
 require __DIR__ . '/smoke_pulizia_manuale.php'; // pulizia manuale: documenti scelti a mano e destinatari delle comunicazioni finite
 require __DIR__ . '/smoke_pulizia_persone.php'; // pulizia manuale: certificati medici e anonimizzazione in blocco degli ex soci
 require __DIR__ . '/smoke_firma_verbali.php'; // verbali firmati e ricaricati: scansione, firma digitale letta dal PDF, sostituzione e ritiro
+require __DIR__ . '/smoke_copia_anno.php'; // copia completa leggibile di un anno fiscale in un solo ZIP
+require __DIR__ . '/smoke_ruoli_sola_lettura.php'; // dipendenti: commercialista in sola lettura e ruoli con nome dell'ente
+require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica dei soci: spenta di partenza, lavoro notturno con i mesi impostati
+require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
+require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
+require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
+require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti
+require __DIR__ . '/smoke_lavoro_sportivo.php'; // lavoro sportivo: soglie, ritenuta, comunicazione, spento di partenza
+require __DIR__ . '/smoke_rimborsi_forfettari.php'; // rimborsi forfettari ai volontari sportivi: spento di partenza, totale del mese contro il tetto
+require __DIR__ . '/smoke_trasparenza.php'; // trasparenza dei contributi pubblici: spenta di partenza, soglia e scadenza dalle regole fiscali
+require __DIR__ . '/smoke_domande_ai.php'; // domande sui dati con l'AI: spente di partenza, solo catalogo all'AI, numeri del programma
 require __DIR__ . '/smoke_due_passaggi.php'; // verifica in due passaggi dell'area soci: codici dell'app e di riserva, login a metà, ripristino via email, limiti
 require __DIR__ . '/smoke_due_passaggi_wp.php'; // verifica in due passaggi degli utenti WordPress, obbligo dell'ente, spegnimento dalla scheda, coesistenza (per ultima: simula un altro plugin)
 require __DIR__ . '/smoke_private_folder.php'; // cartella dei file riservati: per ultima, definisce la costante ASEM_PRIVATE_DIR
