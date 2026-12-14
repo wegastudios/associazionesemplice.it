@@ -9,6 +9,7 @@ use App\Modules\Attivita\Services\EntryService;
 use App\Modules\Attivita\Services\GuestInvites;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Core\Contracts\Input;
+use App\Modules\Risorse\Contracts\ReservationTickets;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -56,7 +57,7 @@ final readonly class EntryController
 
         $back = to_route('activities.entry', ['codice' => $code])->with('status', $request->boolean('togli') ? 'Ingresso tolto.' : 'Ingresso registrato per '.$t['person'].'.');
         // Ospite non socio da invitare ad associarsi: l'avviso a chi registra l'ingresso (dal plugin, GuestInvite).
-        $invite = $request->boolean('togli') ? null : $this->invites->onEntry($t['activity_id'], $t['person_id']);
+        $invite = $request->boolean('togli') || ReservationTickets::looksLike($code) ? null : $this->invites->onEntry($t['activity_id'], $t['person_id']); // le prenotazioni di risorse non contano come partecipazioni da ospite
 
         return $invite === null ? $back : $back->with('warning', $invite);
     }
