@@ -44,7 +44,7 @@ final readonly class MembershipDues implements PayableDues
     }
 
     /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, mese e descrizione di renewWithPayment(). */
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         [$personId, $year] = self::parse($key);
         try {
@@ -55,7 +55,7 @@ final readonly class MembershipDues implements PayableDues
     }
 
     /** La tessera dell'anno legata al movimento (con l'anno in omaggio negli ultimi giorni), come renewWithPayment(). */
-    public function attach(string $key, string $transactionId): void
+    public function attach(string $key, string $transactionId, string $date): void
     {
         [$personId, $year] = self::parse($key);
         try {

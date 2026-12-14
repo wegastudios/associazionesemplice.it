@@ -52,20 +52,20 @@ final readonly class ReservationDues implements PayableDues
     }
 
     /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, mese e descrizione di ReservationService::collect(). */
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         try {
-            return $this->reservations->dueLine(self::id($key), $cents, $discountCents);
+            return $this->reservations->dueLine(self::id($key), $cents, $discountCents, $date);
         } catch (ResourceError|LedgerError $e) {
             throw new InvalidArgumentException($e->getMessage(), 0, $e);
         }
     }
 
     /** Lega il movimento alla prenotazione, con la parte del fondo della risorsa, come collect(). */
-    public function attach(string $key, string $transactionId): void
+    public function attach(string $key, string $transactionId, string $date): void
     {
         try {
-            $this->reservations->attachPayment(self::id($key), $transactionId);
+            $this->reservations->attachPayment(self::id($key), $transactionId, $date);
         } catch (ResourceError|LedgerError $e) {
             throw new InvalidArgumentException($e->getMessage(), 0, $e);
         }

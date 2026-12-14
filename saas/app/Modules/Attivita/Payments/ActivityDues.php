@@ -111,7 +111,7 @@ final readonly class ActivityDues implements PayableDues
     }
 
     /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, attività, mese e descrizione degli incassi di collect(). */
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         try {
             if (preg_match('/^m:([0-9a-f-]{36}):([0-9a-f-]{36}):(\d{4}-\d{2})$/', $key, $m) === 1) {
@@ -133,7 +133,7 @@ final readonly class ActivityDues implements PayableDues
      * Le prenotazioni si legano al movimento (app.booking_payments), come in SessionService::collect(). Mesi e contributo unico
      * non hanno un legame a parte: contano dal movimento stesso (attività, persona, mese), come quelli di ActivityService::collect().
      */
-    public function attach(string $key, string $transactionId): void
+    public function attach(string $key, string $transactionId, string $date): void
     {
         if (preg_match('/^b:([0-9a-f-]{36})$/', $key, $m) === 1) {
             $this->sessions->attachPayment($m[1], $transactionId);

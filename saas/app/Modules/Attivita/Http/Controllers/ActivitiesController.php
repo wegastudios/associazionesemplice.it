@@ -22,6 +22,7 @@ use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\CourseMonths;
 use App\Modules\Attivita\Services\CourseRequestService;
 use App\Modules\Attivita\Services\CourseSlotService;
+use App\Modules\Attivita\Services\EventStaffService;
 use App\Modules\Attivita\Services\LessonCalendar;
 use App\Modules\Attivita\Services\LessonCreditService;
 use App\Modules\Attivita\Services\LessonExceptionService;
@@ -633,6 +634,9 @@ final readonly class ActivitiesController
             // Sezione «Sul sito»: solo con l'add-on Sito, a chi può modificare, per un'attività già salvata.
             'site' => $activity !== null && app(AddOns::class)->enabled(Feature::Site) && Gate::allows('people.edit')
                 ? app(PublicActivityService::class)->settings($activity->id) : null,
+            // «Gestori dell'evento» (staff dall'area soci): solo eventi con le date e con l'interruttore acceso.
+            'eventStaff' => $activity !== null && $activity->kind->usesSessions() && $this->features->enabled(Feature::EventStaff)
+                ? app(EventStaffService::class)->staff($activity->id) : null,
             'activity' => $activity === null ? null : [
                 'id' => $activity->id,
                 'name' => $activity->name,

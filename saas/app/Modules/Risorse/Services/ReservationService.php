@@ -305,12 +305,12 @@ final readonly class ReservationService
     /**
      * La riga d'incasso di una prenotazione per la cassa della segreteria (PayableDues::line), con i controlli di collect():
      * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente: il movimento lo
-     * scrive la cassa, nella sua transazione, e poi lo collega con attachPayment(). La cassa non dice la data qui: il mese
-     * di competenza si decide rispetto a oggi.
+     * scrive la cassa, nella sua transazione, e poi lo collega con attachPayment(). Il mese
+     * di competenza si decide rispetto alla data dell'incasso; l'aliquota è quella della prenotazione.
      *
-     * @return array{category_id: string, person_id: string|null, activity_id: null, competence_month: string|null, description: string}
+     * @return array{category_id: string, person_id: string|null, activity_id: null, competence_month: string|null, description: string, vat_rate: int|null}
      */
-    public function dueLine(string $reservationId, int $cents, int $discountCents): array
+    public function dueLine(string $reservationId, int $cents, int $discountCents, string $date): array
     {
         if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
             throw new ResourceError('Indica l\'importo.');
@@ -325,20 +325,20 @@ final readonly class ReservationService
         ['category' => $category, 'description' => $description] = $this->incomeParts($r, $this->resources->find($r->resource_id));
         $this->assertWithinDue($r->id, $cents + $discountCents, false);
 
-        return ['category_id' => $category, 'person_id' => $r->person_id, 'activity_id' => null, 'competence_month' => $this->competence($r, now('Europe/Rome')->toDateString()), 'description' => $description];
+        return ['category_id' => $category, 'person_id' => $r->person_id, 'activity_id' => null, 'competence_month' => $this->competence($r, $date), 'description' => $description, 'vat_rate' => $this->vat->usable($r->vat_rate)];
     }
 
     /**
      * Collega un incasso già registrato dalla cassa alla prenotazione, con gli stessi effetti di collect(): il legame in
      * app.reservation_payments, la parte del fondo della risorsa e la riga di registro. Nessun secondo movimento.
      */
-    public function attachPayment(string $reservationId, string $transactionId): void
+    public function attachPayment(string $reservationId, string $transactionId, string $date): void
     {
         $r = $this->find($reservationId);
         $res = $this->resources->find($r->resource_id);
         $cents = $this->ledger->liveAmounts([$transactionId])[$transactionId] ?? throw new ResourceError('Movimento non trovato.');
         $this->connection()->table('app.reservation_payments')->insert(['org_id' => $this->context->require()->id, 'transaction_id' => $transactionId, 'reservation_id' => $r->id]);
-        $this->shareToFund($res, [$transactionId], $cents, $this->transactionDate($r->person_id, $transactionId), date('Y-m', (int) strtotime($r->starts_at)));
+        $this->shareToFund($res, [$transactionId], $cents, $date, date('Y-m', (int) strtotime($r->starts_at)));
         $this->audit->record('reservation.paid', 'app.resources', $r->resource_id, ['reservation' => $r->id, 'cents' => $cents]);
     }
 
@@ -374,18 +374,6 @@ final readonly class ReservationService
         $month = date('Y-m', (int) strtotime($r->starts_at));
 
         return $month > substr($date, 0, 7) && app(AddOns::class)->enabled(Feature::IncomeAccrual) ? $month : null;
-    }
-
-    /** La data di un incasso della persona (fra i suoi ultimi movimenti); se non si trova, oggi. */
-    private function transactionDate(?string $personId, string $transactionId): string
-    {
-        foreach ($personId === null ? [] : $this->ledger->personRows($personId, 100) as $row) {
-            if ($row['id'] === $transactionId) {
-                return $row['date'];
-            }
-        }
-
-        return now('Europe/Rome')->toDateString();
     }
 
     /**

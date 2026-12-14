@@ -19,7 +19,7 @@ use App\Modules\Soci\Models\Person;
 
 final class DuesCollectionFakeDues implements PayableDues
 {
-    /** @var list<array{0: string, 1: string}> */
+    /** @var list<array{0: string, 1: string, 2: string}> */
     public static array $attached = [];
 
     public function dues(array $personIds): array
@@ -42,19 +42,19 @@ final class DuesCollectionFakeDues implements PayableDues
         return null;
     }
 
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         [, $person, $due] = explode(':', $key);
         if ($cents + $discountCents > (int) $due) {
             throw new InvalidArgumentException('oltre il dovuto.');
         }
 
-        return ['category_id' => Category::query()->where('kind', CategoryKind::ActivityFee)->sole()->id, 'person_id' => $person, 'activity_id' => null, 'competence_month' => '2027-02', 'description' => 'Corso'];
+        return ['category_id' => Category::query()->where('kind', CategoryKind::ActivityFee)->sole()->id, 'person_id' => $person, 'activity_id' => null, 'competence_month' => substr($date, 0, 7), 'description' => 'Corso', 'vat_rate' => null];
     }
 
-    public function attach(string $key, string $transactionId): void
+    public function attach(string $key, string $transactionId, string $date): void
     {
-        self::$attached[] = [$key, $transactionId];
+        self::$attached[] = [$key, $transactionId, $date];
     }
 }
 
@@ -85,7 +85,7 @@ it('incassa più voci di più persone con una ricevuta, sconto compreso, e colle
         ->and($kidRow->discount_cents)->toBe(1000)->and($kidRow->competence_month)->toBe('2027-02')
         ->and($kidRow->description)->toBe('Corso · sconto 10,00 € (fratelli)')
         ->and($rows[$r['transactions'][2]]->description)->toBe('Erogazione liberale')
-        ->and(DuesCollectionFakeDues::$attached)->toBe([["t:{$this->mum}:4000", $r['transactions'][0]], ["t:{$this->kid}:4000", $r['transactions'][1]]]);
+        ->and(DuesCollectionFakeDues::$attached)->toBe([["t:{$this->mum}:4000", $r['transactions'][0], '2027-02-10'], ["t:{$this->kid}:4000", $r['transactions'][1], '2027-02-10']]);
 });
 
 it('se una voce non va non registra niente', function (): void {
@@ -99,7 +99,7 @@ it('se una voce non va non registra niente', function (): void {
         ->and(Transaction::query()->count())->toBe(0)->and(Receipt::query()->count())->toBe(0);
 });
 
-it('le voci degli altri moduli non sono ancora incassabili dalla cassa (corpi provvisori)', function (): void {
+it('una voce che il suo modulo rifiuta non registra niente', function (): void {
     expect(fn () => app(DuesCollection::class)->collect([['key' => 'r:00000000-0000-0000-0000-000000000000', 'cents' => 100]], $this->cash, '2027-02-10', null, $this->mum))
         ->toThrow(LedgerError::class);
 });

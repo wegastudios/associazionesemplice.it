@@ -39,13 +39,13 @@ beforeEach(function (): void {
 it('vende un pacchetto dalla cassa con lo sconto e mette le unità sul saldo', function (): void {
     $packs = app(CreditPackDues::class);
     $key = "c:{$this->anna}:10";
-    expect($packs->line($key, 800, 200, 'promo'))->toBe([
+    expect($packs->line($key, 800, 200, 'promo', '2027-02-10'))->toBe([
         'category_id' => app(Ledger::class)->categoryFor(CategoryKind::OtherIncome), 'person_id' => $this->anna, 'activity_id' => null, 'competence_month' => null,
         'description' => 'Acquisto AssoCrediti: 10',
     ])
-        ->and(fn () => $packs->line($key, 1000, 100, ''))->toThrow(InvalidArgumentException::class, 'Il pacchetto costa 10,00 €')
-        ->and(fn () => $packs->line($key, 900, 0, ''))->toThrow(InvalidArgumentException::class, 'Il pacchetto costa 10,00 €')
-        ->and(fn () => $packs->line("c:{$this->anna}:11", 1100, 0, ''))->toThrow(InvalidArgumentException::class, 'Scegli uno dei pacchetti in vendita.');
+        ->and(fn () => $packs->line($key, 1000, 100, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Il pacchetto costa 10,00 €')
+        ->and(fn () => $packs->line($key, 900, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Il pacchetto costa 10,00 €')
+        ->and(fn () => $packs->line("c:{$this->anna}:11", 1100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Scegli uno dei pacchetti in vendita.');
 
     $r = app(DuesCollection::class)->collect([['key' => $key, 'cents' => 800, 'discount_cents' => 200, 'note' => 'promo']], $this->cash, now()->toDateString(), null, $this->anna);
 
@@ -59,5 +59,5 @@ it('vende un pacchetto dalla cassa con lo sconto e mette le unità sul saldo', f
 it('i pacchetti dalla cassa sono solo per i soci', function (): void {
     $guest = Person::create(['first_name' => 'Ospite', 'last_name' => 'Prova', 'type' => MemberType::Guest->value, 'phone' => '333 7654321', 'host_person_id' => $this->anna])->id;
 
-    expect(fn () => app(CreditPackDues::class)->line("c:{$guest}:10", 1000, 0, ''))->toThrow(InvalidArgumentException::class, 'solo per i soci');
+    expect(fn () => app(CreditPackDues::class)->line("c:{$guest}:10", 1000, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'solo per i soci');
 });

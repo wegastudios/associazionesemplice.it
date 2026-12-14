@@ -42,12 +42,12 @@ it('incassa una prenotazione dalla cassa con lo sconto, la collega e la dà per 
     $id = $s->book($hall->id, ['person_id' => $this->anna, 'date' => '2027-02-13', 'units' => 1], null)[0];
     $key = 'r:'.$id;
     expect($s->find($id)->fee_due_cents)->toBe(20000)
-        ->and(app(ReservationDues::class)->line($key, 15000, 5000, 'socio storico'))->toBe([
+        ->and(app(ReservationDues::class)->line($key, 15000, 5000, 'socio storico', '2027-02-10'))->toBe([
             'category_id' => app(Ledger::class)->categoryFor(CategoryKind::OtherIncome), 'person_id' => $this->anna, 'activity_id' => null, 'competence_month' => null,
-            'description' => 'Sala feste · 13/02/2027',
+            'description' => 'Sala feste · 13/02/2027', 'vat_rate' => null,
         ])
-        ->and(fn () => app(ReservationDues::class)->line($key, 15000, 5001, ''))->toThrow(InvalidArgumentException::class, 'L\'importo supera quanto manca da incassare (200,00 €).')
-        ->and(fn () => app(ReservationDues::class)->line('r:boh', 100, 0, ''))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
+        ->and(fn () => app(ReservationDues::class)->line($key, 15000, 5001, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'L\'importo supera quanto manca da incassare (200,00 €).')
+        ->and(fn () => app(ReservationDues::class)->line('r:boh', 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
 
     $r = app(DuesCollection::class)->collect([['key' => $key, 'cents' => 15000, 'discount_cents' => 5000, 'note' => 'socio storico']], $this->cash, '2027-02-10', null, $this->anna);
 
@@ -60,7 +60,7 @@ it('incassa una prenotazione dalla cassa con lo sconto, la collega e la dà per 
         ->and($s->paid([$id]))->toBe([$id => 15000])
         ->and(app(ReservationDues::class)->dues([$this->anna]))->toBe([])
         ->and(fn () => $s->collect($id, $this->cash, '2027-02-10', 100, null))->toThrow(ResourceError::class, 'già pagata')
-        ->and(fn () => app(ReservationDues::class)->line($key, 100, 0, ''))->toThrow(InvalidArgumentException::class, 'già pagata')
+        ->and(fn () => app(ReservationDues::class)->line($key, 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'già pagata')
         ->and(DB::table('audit.log')->where('action', 'reservation.paid')->count())->toBe(1);
 });
 

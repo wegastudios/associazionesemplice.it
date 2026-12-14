@@ -2,11 +2,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
+import GestoriEvento from '../../components/GestoriEvento.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 import SitoAttivita from '../../components/SitoAttivita.vue';
 
 const props = defineProps({
-    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null }, holds: Boolean,
+    activity: Object, resources: Array, blocks: { type: Object, default: () => ({}) }, kinds: Array, billings: Array, years: Array, accounts: Array, methods: Array, canEdit: Boolean, canAccounting: Boolean, fiscal: Object, coins: { type: String, default: null }, refunds: Boolean, funds: Boolean, site: { type: Object, default: null }, shifts: Boolean, cancelDefaultLabel: { type: String, default: '48 ore prima' }, copy: { type: Object, default: null }, sports: { type: Array, default: null }, slots: { type: Object, default: null }, weekly: { type: Array, default: null }, holds: Boolean, eventStaff: { type: Array, default: null },
 });
 
 const a = props.activity ?? {};
@@ -400,6 +401,8 @@ const label = 'space-y-1 text-sm';
                 <button type="button" class="btn btn-secondary" @click="splitSlots">Dividi in turni</button>
             </div>
         </section>
+
+        <GestoriEvento v-if="activity && activity.bookable && eventStaff" :activity-id="activity.id" :people="eventStaff" :can-edit="canEdit" :archived="activity.archived" />
 
         <template v-if="activity">
             <section v-if="!activity.bookable" class="mt-6 card p-4 sm:p-5" aria-labelledby="enrolled-title">

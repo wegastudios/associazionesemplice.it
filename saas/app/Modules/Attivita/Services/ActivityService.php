@@ -983,7 +983,7 @@ final readonly class ActivityService implements Activities
      * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente. Mesi e contributo
      * unico non hanno un collegamento a parte: il movimento porta attività, persona e mese, come quelli di collect().
      *
-     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string}
+     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string, vat_rate: int|null}
      */
     public function dueLine(string $activityId, string $personId, ?string $month, int $cents, int $discountCents): array
     {
@@ -1010,7 +1010,7 @@ final readonly class ActivityService implements Activities
             }
 
             return ['category_id' => $category, 'person_id' => $personId, 'activity_id' => $activity->id, 'competence_month' => $row['start_month'],
-                'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name)];
+                'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name), 'vat_rate' => $donation ? null : $this->vat->rate($activity)];
         }
         if (! in_array($month, $this->year($activity)['months'], true)) {
             throw new ActivityError('Il mese '.(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) === 1 ? self::monthLabel($month) : $month).' è fuori dall\'anno di questa attività.');
@@ -1024,7 +1024,7 @@ final readonly class ActivityService implements Activities
         $for = $payer !== null ? ' — per '.$this->otherMemberLabel($personId) : '';
 
         return ['category_id' => $category, 'person_id' => $personId, 'activity_id' => $activity->id, 'competence_month' => $month,
-            'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($month)).$for];
+            'description' => MemberFeeOption::description($donation, $activity->kind, $activity->name, self::monthLabel($month)).$for, 'vat_rate' => $donation ? null : $this->vat->rate($activity)];
     }
 
     /**

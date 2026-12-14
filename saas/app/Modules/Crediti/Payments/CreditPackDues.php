@@ -53,7 +53,7 @@ final readonly class CreditPackDues implements PayableChoices, PayableDues
     }
 
     /** Riga d'incasso per la cassa della segreteria: come la vendita del pacchetto in segreteria (CreditService::sell()). */
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         [$personId, $credits] = self::parse($key);
         try {
@@ -64,7 +64,7 @@ final readonly class CreditPackDues implements PayableChoices, PayableDues
     }
 
     /** Le unità sul saldo del socio, legate al movimento, come la vendita in segreteria. */
-    public function attach(string $key, string $transactionId): void
+    public function attach(string $key, string $transactionId, string $date): void
     {
         [$personId, $credits] = self::parse($key);
         $user = $this->auth->guard()->id();

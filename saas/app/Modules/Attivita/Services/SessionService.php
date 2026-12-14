@@ -1149,23 +1149,12 @@ final readonly class SessionService
      * «non oltre il dovuto» conta anche lo sconto, come assert_within_due del plugin. Non registra niente: il movimento lo
      * scrive la cassa, nella sua transazione, e poi lo collega con attachPayment().
      *
-     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string}
+     * @return array{category_id: string, person_id: string, activity_id: string, competence_month: string, description: string, vat_rate: int|null}
      */
-    public function dueLine(string $bookingId, int $cents, int $discountCents): array
-    {
-        if ($cents < 0 || $discountCents < 0 || $cents + $discountCents <= 0) {
-            throw new ActivityError('Indica l\'importo.');
-        }
-        $b = $this->booking($bookingId);
-        if ($b->status !== 'booked') {
-            throw new ActivityError('La prenotazione è annullata.');
-        }
-        $s = $this->session($b->session_id);
-        $activity = $this->activities->find($s->activity_id);
-        ['category' => $category, 'description' => $description] = $this->incomeParts($b, $s, $activity);
+ = $this->incomeParts($b, $s, $activity);
         $this->assertWithinDue($b->id, $cents + $discountCents, false);
 
-        return ['category_id' => $category, 'person_id' => $b->debtor(), 'activity_id' => $activity->id, 'competence_month' => $s->session_date->format('Y-m'), 'description' => $description];
+        return ['category_id' => $category, 'person_id' => $b->debtor(), 'activity_id' => $activity->id, 'competence_month' => $s->session_date->format('Y-m'), 'description' => $description, 'vat_rate' => $donation ? null : $this->vat->rate($activity)];
     }
 
     /** Collega un movimento d'incasso già registrato alla prenotazione: da qui conta nel pagato. */

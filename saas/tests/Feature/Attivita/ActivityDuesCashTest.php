@@ -36,12 +36,12 @@ it('incassa un mese di corso dalla cassa con lo sconto: saldato, come collect(),
     $s->enroll($yoga->id, $this->gino, '2027-01');
     $key = "m:{$yoga->id}:{$this->anna}:2027-01";
 
-    expect(app(ActivityDues::class)->line($key, 2000, 1000, 'open day'))->toBe([
-        'category_id' => $this->fee, 'person_id' => $this->anna, 'activity_id' => $yoga->id, 'competence_month' => '2027-01', 'description' => 'Contributo Yoga gennaio 2027',
+    expect(app(ActivityDues::class)->line($key, 2000, 1000, 'open day', '2027-02-10'))->toBe([
+        'category_id' => $this->fee, 'person_id' => $this->anna, 'activity_id' => $yoga->id, 'competence_month' => '2027-01', 'description' => 'Contributo Yoga gennaio 2027', 'vat_rate' => null,
     ])
-        ->and(fn () => app(ActivityDues::class)->line($key, 2500, 501, ''))->toThrow(InvalidArgumentException::class, 'Per gennaio 2027 mancano 30,00 €: l\'importo è troppo alto.')
-        ->and(fn () => app(ActivityDues::class)->line("m:{$yoga->id}:{$this->anna}:1999-01", 100, 0, ''))->toThrow(InvalidArgumentException::class, 'fuori dall\'anno')
-        ->and(fn () => app(ActivityDues::class)->line("e:{$yoga->id}:{$this->anna}", 100, 0, ''))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
+        ->and(fn () => app(ActivityDues::class)->line($key, 2500, 501, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Per gennaio 2027 mancano 30,00 €: l\'importo è troppo alto.')
+        ->and(fn () => app(ActivityDues::class)->line("m:{$yoga->id}:{$this->anna}:1999-01", 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'fuori dall\'anno')
+        ->and(fn () => app(ActivityDues::class)->line("e:{$yoga->id}:{$this->anna}", 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
 
     $r = app(DuesCollection::class)->collect([['key' => $key, 'cents' => 2000, 'discount_cents' => 1000, 'note' => 'open day']], $this->cash, '2027-02-10', null, $this->anna);
     $s->collect($yoga->id, $this->gino, $this->cash, '2027-02-10', ['2027-01']);
@@ -66,13 +66,13 @@ it('incassa il contributo unico di un evento dalla cassa con lo sconto', functio
     $s->enroll($event->id, $this->anna);
     $key = "e:{$event->id}:{$this->anna}";
 
-    expect(app(ActivityDues::class)->line($key, 2000, 500, ''))->toMatchArray(['person_id' => $this->anna, 'activity_id' => $event->id, 'description' => 'Contributo Cena sociale'])
-        ->and(fn () => app(ActivityDues::class)->line($key, 2000, 501, ''))->toThrow(InvalidArgumentException::class, 'supera quanto manca');
+    expect(app(ActivityDues::class)->line($key, 2000, 500, '', '2027-02-10'))->toMatchArray(['person_id' => $this->anna, 'activity_id' => $event->id, 'description' => 'Contributo Cena sociale'])
+        ->and(fn () => app(ActivityDues::class)->line($key, 2000, 501, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'supera quanto manca');
 
     app(DuesCollection::class)->collect([['key' => $key, 'cents' => 2000, 'discount_cents' => 500]], $this->cash, '2027-02-10', null, $this->anna);
     expect($s->status($event)[0]['summary']['regular'])->toBeTrue()
         ->and(app(ActivityDues::class)->dues([$this->anna]))->toBe([])
-        ->and(fn () => app(ActivityDues::class)->line($key, 1, 0, ''))->toThrow(InvalidArgumentException::class, 'già pagata');
+        ->and(fn () => app(ActivityDues::class)->line($key, 1, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'già pagata');
 });
 
 it('incassa una prenotazione a una data dalla cassa con lo sconto e la collega; il rimborso resta l\'incassato', function (): void {
@@ -84,10 +84,10 @@ it('incassa una prenotazione a una data dalla cassa con lo sconto e la collega; 
     $desk = $sessions->book($date, $this->gino);
     $key = 'b:'.$mine->id;
 
-    expect(app(ActivityDues::class)->line($key, 2000, 1000, ''))->toBe([
-        'category_id' => $this->fee, 'person_id' => $this->anna, 'activity_id' => $a->id, 'competence_month' => '2027-02', 'description' => 'Contributo Escursioni 12/02/2027',
+    expect(app(ActivityDues::class)->line($key, 2000, 1000, '', '2027-02-10'))->toBe([
+        'category_id' => $this->fee, 'person_id' => $this->anna, 'activity_id' => $a->id, 'competence_month' => '2027-02', 'description' => 'Contributo Escursioni 12/02/2027', 'vat_rate' => null,
     ])
-        ->and(fn () => app(ActivityDues::class)->line($key, 2000, 1001, ''))->toThrow(InvalidArgumentException::class, 'L\'importo supera quanto manca da incassare (30,00 €).');
+        ->and(fn () => app(ActivityDues::class)->line($key, 2000, 1001, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'L\'importo supera quanto manca da incassare (30,00 €).');
 
     $r = app(DuesCollection::class)->collect([['key' => $key, 'cents' => 2000, 'discount_cents' => 1000]], $this->cash, '2027-02-10', null, $this->anna);
     $sessions->collect($desk->id, $this->cash, '2027-02-10', null, null);
@@ -102,5 +102,5 @@ it('incassa una prenotazione a una data dalla cassa con lo sconto e la collega; 
         ->and(collect($sessions->bookings($date))->firstWhere('person_id', $this->anna))->toMatchArray(['state' => 'paid'])
         ->and(app(ActivityDues::class)->dues([$this->anna]))->toBe([])
         ->and(fn () => $sessions->collect($mine->id, $this->cash, '2027-02-10', 100, null))->toThrow(ActivityError::class, 'già pagata')
-        ->and(fn () => app(ActivityDues::class)->attach('b:boh', $tx->id))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
+        ->and(fn () => app(ActivityDues::class)->attach('b:boh', $tx->id, '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
 });

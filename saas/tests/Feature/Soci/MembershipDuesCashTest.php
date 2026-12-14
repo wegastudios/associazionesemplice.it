@@ -33,13 +33,13 @@ it('incassa la quota dalla cassa con lo sconto e crea la tessera legata al movim
     $year = $memberships->renewalPlan($this->anna)['year'];
     $key = "q:{$this->anna}:{$year}";
     expect(collect($dues->dues([$this->anna]))->pluck('key')->all())->toBe([$key])
-        ->and($dues->line($key, 3000, 1000, 'nuovo socio'))->toBe([
+        ->and($dues->line($key, 3000, 1000, 'nuovo socio', '2027-02-10'))->toBe([
             'category_id' => app(Ledger::class)->categoryFor(CategoryKind::Membership), 'person_id' => $this->anna, 'activity_id' => null, 'competence_month' => null,
             'description' => 'Quota associativa '.$year,
         ])
-        ->and(fn () => $dues->line($key, 3000, 1001, ''))->toThrow(InvalidArgumentException::class, 'L\'importo supera la quota associativa (40,00 €).')
-        ->and(fn () => $dues->line("q:{$this->anna}:1999", 100, 0, ''))->toThrow(InvalidArgumentException::class, 'non è quella da rinnovare')
-        ->and(fn () => $dues->line('q:boh', 100, 0, ''))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
+        ->and(fn () => $dues->line($key, 3000, 1001, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'L\'importo supera la quota associativa (40,00 €).')
+        ->and(fn () => $dues->line("q:{$this->anna}:1999", 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'non è quella da rinnovare')
+        ->and(fn () => $dues->line('q:boh', 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'Voce non valida.');
 
     $r = app(DuesCollection::class)->collect([['key' => $key, 'cents' => 3000, 'discount_cents' => 1000, 'note' => 'nuovo socio']], $this->cash, '2027-02-10', null, $this->anna);
 
@@ -51,7 +51,7 @@ it('incassa la quota dalla cassa con lo sconto e crea la tessera legata al movim
         ->and(DB::table('app.memberships')->where('person_id', $this->anna)->whereNull('voided_at')->get(['source', 'transaction_id'])->map(fn (object $m): array => (array) $m)->all())
         ->toBe([['source' => 'payment', 'transaction_id' => $tx->id]])
         ->and($dues->dues([$this->anna]))->toBe([])
-        ->and(fn () => $dues->line($key, 100, 0, ''))->toThrow(InvalidArgumentException::class, 'ha già la tessera');
+        ->and(fn () => $dues->line($key, 100, 0, '', '2027-02-10'))->toThrow(InvalidArgumentException::class, 'ha già la tessera');
 
     // Stornato l'incasso, la tessera non vale più e la quota torna da pagare.
     app(Ledger::class)->void($tx->id, 'errore');

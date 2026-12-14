@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Comunicazioni\Http\Controllers\BroadcastsController;
 use App\Modules\Comunicazioni\Http\Controllers\NewsletterController;
+use App\Modules\Comunicazioni\Http\Controllers\SentMailController;
 use App\Modules\Comunicazioni\Http\Controllers\SmsController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,3 +33,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:communication
         Route::post('/comunicazioni/{broadcast}/riprova', [BroadcastsController::class, 'retry'])->whereUuid('broadcast')->name('comunicazioni.retry');
     });
 });
+
+// Registro della posta in uscita: per ogni associazione, anche senza l'add-on Comunicazioni.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'can:org.settings'])->get('/gestionale/posta-inviata', [SentMailController::class, 'index'])->name('mail.sent');
