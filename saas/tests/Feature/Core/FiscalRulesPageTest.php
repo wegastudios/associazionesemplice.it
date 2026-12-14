@@ -61,8 +61,8 @@ it('vale il valore di legge finché l\'interruttore è spento; acceso vale la sc
         expect($rules->int('prova.soglia'))->toBe(1800)->and(DB::table('app.fiscal_rules')->count())->toBe(3);
         $rules->remove(collect($rules->choices())->firstWhere('valid_from', '2027-01-01')['id']);
         expect($rules->int('prova.soglia'))->toBe(1000)
-            ->and(DB::table('audit.log')->where('action', 'like', 'fiscal_rule.%')->pluck('action')->countBy()->all())
-            ->toBe(['fiscal_rule.set' => 4, 'fiscal_rule.removed' => 1]);
+            ->and(DB::table('audit.log')->where('action', 'like', 'fiscal_rule.%')->pluck('action')->countBy()->sortKeys()->all())
+            ->toBe(['fiscal_rule.removed' => 1, 'fiscal_rule.set' => 4]);
 
         // Spento di nuovo: le scelte restano ma vale la legge.
         config(['saas.fiscal_rules.enabled' => false]);
