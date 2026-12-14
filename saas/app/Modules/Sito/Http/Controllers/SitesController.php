@@ -119,7 +119,10 @@ final readonly class SitesController
     /** Mette in coda la riscrittura della bozza con l'AI (le risposte del questionario si leggono dal sito) e subito risponde. */
     public function regenerate(Request $request, string $site): RedirectResponse
     {
-        $request->validate(['instruction' => ['nullable', 'string', 'max:1000']]);
+        $request->validate([
+            'instruction' => ['nullable', 'string', 'max:1000'],
+            'page' => ['nullable', 'string', 'max:60', 'required_with:section'], 'section' => ['nullable', 'string', 'max:40', 'required_with:page'],
+        ]);
         $model = Site::query()->findOrFail($site);
         if (self::regenRunning($model)) {
             throw ValidationException::withMessages(['regenerate' => 'La riscrittura è già in corso: ci vuole qualche minuto.']);
@@ -130,7 +133,10 @@ final readonly class SitesController
         $model->regen_message = null;
         $model->regen_started_at = now()->toImmutable();
         $model->save();
-        RegenerateSite::dispatch($this->context->require()->id, $model->id, $this->orgName(), $instruction !== '' ? $instruction : null);
+        $page = $request->input('page');
+        $section = $request->input('section');
+        $only = is_string($page) && is_string($section) ? ['page' => $page, 'section' => $section] : null;
+        RegenerateSite::dispatch($this->context->require()->id, $model->id, $this->orgName(), $instruction !== '' ? $instruction : null, $only);
 
         return back();
     }

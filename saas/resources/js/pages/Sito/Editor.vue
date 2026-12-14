@@ -63,6 +63,17 @@ const regenerate = () => {
         onError: () => { sending.value = false; },
     });
 };
+const sectionHint = ref({});
+// Riscrive con l'AI la sola sezione (costa una rigenerazione, come il sito intero).
+const regenerateSection = (page, id) => {
+    genError.value = '';
+    sending.value = true;
+    router.post(`/gestionale/sito/${props.site.id}/rigenera`, { instruction: sectionHint.value[id] ?? '', page, section: id }, {
+        preserveScroll: true,
+        onError: (e) => { genError.value = e.regenerate ?? 'Non è stato possibile riscrivere la sezione.'; },
+        onFinish: () => { sending.value = false; },
+    });
+};
 const note = ref('');
 const pubError = ref('');
 const put = (url, data = {}) => {
@@ -254,6 +265,15 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                             Non riscrivere con l’AI
                         </label>
                     </div>
+                    <details v-if="!s.locked" class="text-sm">
+                        <summary class="cursor-pointer text-muted">Riscrivi solo questa sezione con l’AI</summary>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <label :for="`ai-${s.id}`" class="sr-only">Cosa cambiare in questa sezione (facoltativo)</label>
+                            <input :id="`ai-${s.id}`" v-model="sectionHint[s.id]" class="field max-w-xl flex-1" type="text" maxlength="800" placeholder="Cosa cambiare (facoltativo)" />
+                            <button type="button" class="btn btn-secondary" :disabled="busy" @click="regenerateSection(shown.page, s.id)">{{ busy ? 'Sto scrivendo…' : 'Riscrivi' }}</button>
+                        </div>
+                        <p v-if="genError" class="mt-2 font-semibold text-danger" role="alert">{{ genError }}</p>
+                    </details>
                     <div v-for="f in s.fields" :key="f.path" class="space-y-1">
                         <label :for="`${s.id}-${f.path}`" class="block text-sm font-semibold">{{ f.label }}</label>
                         <textarea v-if="f.long" :id="`${s.id}-${f.path}`" class="field" rows="4" :value="f.value" @change="saveText(shown.page, s.id, f, $event.target.value)"></textarea>

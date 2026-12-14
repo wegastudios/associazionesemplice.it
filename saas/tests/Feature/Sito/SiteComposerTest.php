@@ -115,3 +115,37 @@ it('se l\'AI sbaglia o produce una specifica non valida la rigenerazione non si 
 it('rifiuta un\'indicazione troppo lunga', function (): void {
     expect(fn () => app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa', [], str_repeat('a', 1001)))->toThrow(SiteError::class);
 });
+
+it('può riscrivere una sola sezione: il resto della bozza non cambia e una bloccata si rifiuta', function (): void {
+    $editor = app(SiteEditor::class);
+    $before = $editor->draft($this->site, 'Circolo Alfa');
+    app()->bind(SiteWriter::class, fn () => new readonly class implements SiteWriter
+    {
+        public function write(WriterRequest $request): array
+        {
+            $spec = $request->current ?? [];
+            $spec['site']['tagline'] = 'Da ignorare';
+            foreach ($spec['pages'] as $i => $page) {
+                foreach ($page['sections'] as $j => $section) {
+                    if ($section['id'] === 'chi-siamo') {
+                        $spec['pages'][$i]['sections'][$j]['props']['title'] = 'Titolo riscritto';
+                    }
+                }
+            }
+
+            return $spec;
+        }
+    });
+    $only = ['page' => 'home', 'section' => 'chi-siamo'];
+    app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa', [], 'più breve', $only);
+
+    $after = Site::query()->findOrFail($this->site->id)->draft_spec ?? [];
+    expect($after['site'])->toEqual($before['site'])
+        ->and(json_encode($after))->toContain('Titolo riscritto')
+        ->and(app(AiQuota::class)->remaining())->toBe(19)
+        ->and(fn () => app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa', [], null, ['page' => 'home', 'section' => 'non-c-e']))->toThrow(SiteError::class, 'non c\'è più');
+
+    $editor->setText($this->site, 'Circolo Alfa', 'home', 'chi-siamo', 'title', 'Il mio');
+    expect(fn () => app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa', [], null, $only))->toThrow(SiteError::class, 'bloccata')
+        ->and(app(AiQuota::class)->remaining())->toBe(19);
+});
