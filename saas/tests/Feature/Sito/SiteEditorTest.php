@@ -146,7 +146,7 @@ it('la scheda «Servizi e cookie» accende con la password e la presa visione, e
 
     $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page
         ->where('services.items.0.code', 'ga4')->where('services.items.0.active', true)->where('services.items.0.params.0.value', 'G-ABC123XYZ9')
-        ->has('services.items', 6));
+        ->has('services.items', 9));
 
     $this->actingAs($this->anna)->delete($url)->assertRedirect();
     $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page->where('services.items.0.active', false));

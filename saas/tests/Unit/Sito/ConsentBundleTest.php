@@ -46,8 +46,8 @@ it('le sole statistiche anonime non chiedono consenso', function (): void {
         ->and($files['cookie/index.html'])->toContain('Il sito non usa cookie');
 });
 
-it('ignora valori non validi, codici sconosciuti e, per ora, mappe e video', function (): void {
-    $bundle = new ConsentBundle(['ga4' => ['id' => '"></script>'], 'altro' => [], 'youtube' => ['video' => 'abcdefghijk']]);
+it('ignora valori non validi e codici sconosciuti', function (): void {
+    $bundle = new ConsentBundle(['ga4' => ['id' => '"></script>'], 'altro' => [], 'youtube' => ['video' => 'corto']]);
 
     expect($bundle->isEmpty())->toBeTrue();
 });
@@ -84,4 +84,16 @@ it('un modulo script approvato parte dopo il consenso, da un file nostro, con i 
         ->and($files['cookie/index.html'])->toContain('Chat &lt;prova&gt;')->toContain('cdn.example.org, api.example.org')
         ->and($files['privacy/index.html'])->toContain('script aggiunto dall')
         ->and($bundle->version())->not->toBe((new ConsentBundle([], false, [['hash' => str_repeat('b', 64)] + $module]))->version());
+});
+
+it('mappe e video: un invito nella pagina, il riquadro solo dopo il consenso, l\'host aperto solo per i riquadri', function () use ($base): void {
+    $bundle = new ConsentBundle(['google_maps' => ['embed' => 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3'], 'youtube' => ['video' => 'abcdefghijk']]);
+    $files = (new SiteGenerator(null, null, null, false, $bundle))->generate(sitoSpec(), new SiteIdentity('Circolo'));
+    $pages = implode('', array_filter($files, static fn (string $path): bool => str_ends_with($path, 'index.html'), ARRAY_FILTER_USE_KEY));
+
+    expect($bundle->categories())->toBe(['media'])
+        ->and($bundle->contentSecurityPolicy($base))->toContain("script-src 'self';")->toContain('frame-src https://www.google.com https://www.youtube-nocookie.com')
+        ->and($pages)->toContain('data-consent-media="google_maps"')->toContain('data-consent-media="youtube"')->not->toContain('<iframe')->not->toContain('maps/embed')
+        ->and($files['index.html'])->toContain('Mostra il video')
+        ->and($files['assets/consenso.js'])->toContain('youtube-nocookie.com/embed/');
 });

@@ -25,7 +25,7 @@ const turnOff = (code) => send('delete', code, {});
 <template>
     <details class="card mb-4 p-4">
         <summary class="cursor-pointer font-semibold">Servizi e cookie ({{ services.items.filter((s) => s.active).length }} attivi)</summary>
-        <p class="mt-2 text-sm text-muted">Collega al sito servizi di altri, per esempio le statistiche. Quelli che usano cookie partono solo dopo il consenso di chi visita; la pagina «Cookie e servizi» e l'informativa si aggiornano da sole. Le modifiche valgono sul sito pubblicato entro un paio di minuti.</p>
+        <p class="mt-2 text-sm text-muted">Collega al sito servizi di altri, per esempio le statistiche. Quelli che usano cookie partono solo dopo il consenso di chi visita; la pagina «Cookie e servizi» e l'informativa si aggiornano da sole. La mappa compare in fondo alla pagina dei contatti, i video in fondo alla pagina principale. Le modifiche valgono sul sito pubblicato entro un paio di minuti.</p>
         <p v-if="error" class="mt-2 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
         <ul class="mt-3 divide-y divide-line">
             <li v-for="s in services.items" :key="s.code" class="space-y-2 py-3">

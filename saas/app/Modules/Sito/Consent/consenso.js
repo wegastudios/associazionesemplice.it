@@ -42,7 +42,25 @@
         });
     }
 
+    /* Il riquadro di una mappa o di un video, al posto dell'invito a caricarlo. */
+    function frame(code, src, title) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-consent-media="' + code + '"]'), function (box) {
+            var node = document.createElement('iframe');
+            node.src = src;
+            node.title = title;
+            node.loading = 'lazy';
+            node.allowFullscreen = true;
+            node.referrerPolicy = 'strict-origin-when-cross-origin';
+            box.textContent = '';
+            box.className = 'cs-media cs-on';
+            box.appendChild(node);
+        });
+    }
+
     var LOADERS = {
+        google_maps: function (p) { frame('google_maps', p.embed, 'Mappa'); },
+        youtube: function (p) { frame('youtube', 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(p.video), 'Video'); },
+        vimeo: function (p) { frame('vimeo', 'https://player.vimeo.com/video/' + encodeURIComponent(p.video) + '?dnt=1', 'Video'); },
         ga4: function (p) {
             window.dataLayer = window.dataLayer || [];
             window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
@@ -167,6 +185,10 @@
     if (CONFIG.categories.length) {
         document.addEventListener('click', function (event) {
             if (event.target.closest && event.target.closest('[data-consent-open]')) { event.preventDefault(); show(); }
+            if (event.target.closest && event.target.closest('[data-consent-media-load]')) {
+                var accepted = read() || [];
+                choose(accepted.indexOf('media') === -1 ? accepted.concat(['media']) : accepted);
+            }
         });
         if (saved === null) { show(); }
     }
