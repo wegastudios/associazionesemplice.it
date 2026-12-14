@@ -50,7 +50,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Tipo di tesseramento (atleta, istruttore, dirigente…) nella scheda e nell'esportazione soci | ✓ | ✓ | ✓ |
 | Avviso «Schede da completare» in Bacheca e in «Da fare» | ✓ | ✓ | ✓ |
 | Ruoli: segreteria, presidente, tesoriere, volontari, staff | ✓ | ✓ | ✓ |
-| Collaboratori in sola lettura e ruoli con nome creati dall'associazione | ✓ | ✓ | ✓ |
+| Dipendenti in sola lettura e ruoli con nome creati dall'associazione | ✓ | ✓ | ✓ |
 | Utente «Dipendente»: Permessi per 16 aree che si possono togliere, compreso «Vedere dati riservati ed esportare» (senza, niente codice fiscale e note dei soci e nessuna esportazione; i dipendenti nuovi partono senza), periodo di servizio e conteggio dei lavoratori per il RUNTS | ✓ | ✓ | ✓ |
 | Area soci chiusa ai soci sospesi o usciti, con eccezione del tutore di un minorenne ancora socio, che entra solo per il figlio (lo vede, prenota e paga per lui) | ✓ | ✓ | ✓ |
 | Regolamento da accettare con registrazione della versione | ✓ | ✓ | ✓ |
@@ -82,7 +82,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Verifica in due passaggi: Codice di 6 cifre da un'app e 10 codici di riserva, per soci e utenti WordPress; l'associazione può richiederla a dipendenti e segreteria e ai soci | ✓ | ✓ | ✓ |
 | Regole dei corsi in AssoCrediti: L'associazione sceglie se pagare il mese in AssoCrediti, se restituire in AssoCrediti e il pagamento del genitore per il minorenne; la quota dell'istruttore dei mesi pagati in AssoCrediti si accantona in AssoCrediti | — | ✓ | ✓ |
 | Attestati di partecipazione: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
-| Eliminare = cancellare i dati personali | ✓ | ✓ | ✓ |
+| Eliminare = cancellare i dati personali (i soci di un anno non chiuso si disattivano fino alla chiusura) | ✓ | ✓ | ✓ |
 | Certificati medici cancellati quando non servono più | — | ✓ | ✓ |
 | AssoCrediti: scadenza a fine anno sociale | — | ✓ | ✓ |
 | IVA dei pacchetti AssoCrediti | — | — | ✓ |
@@ -173,6 +173,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Prospetto dei rimborsi per persona: Per persona, con CSV e PDF | — | — | ✓ |
 | Verifiche di fine anno: La chiusura si blocca se mancano le spese documentate dei rimborsi | — | — | ✓ |
 | Avviso di disavanzo: Avviso se un anno fiscale passato ancora aperto è in disavanzo (non blocca la chiusura) | — | — | ✓ |
+| Regole fiscali impostabili, con «valido dal» e storico (con il piano senza parte fiscale: rimborsi e sport) | — | ✓ | ✓ |
 | Trasparenza dei contributi pubblici (da far controllare) | — | — | ✓ |
 | Relazione di missione, Mod. C (da far controllare) | — | — | ✓ |
 | Prospetto Legge 398 (da far controllare) | — | — | ✓ |
@@ -194,6 +195,10 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Convenzioni per i soci: sconti dei partner con codice, validità, destinatari per tipo di socio, elenco pubblico, avviso per email e CSV | ✓ | ✓ | ✓ |
 | Informativa privacy generata e registro dei consensi | ✓ | ✓ | ✓ |
 | Anonimizzazione e download dei dati personali, con i libri soci chiusi | ✓ | ✓ | ✓ |
+| Eliminazione in blocco dei documenti di un anno (protetti verbali, rendiconti e giustificativi) | ✓ | ✓ | ✓ |
+| Anonimizzazione di più ex soci in una volta | ✓ | ✓ | ✓ |
+| Verbale firmato: ricarica e conservazione con impronta | ✓ | ✓ | ✓ |
+| Eliminazione manuale dei certificati scaduti o sostituiti, con durate impostabili | — | ✓ | ✓ |
 | Assicurazioni dei volontari: Con le polizze dell'associazione | — | ✓ | ✓ |
 | Registro delle presenze: A corsi ed eventi, anche in vista a calendario | — | ✓ | ✓ |
 | Certificato medico sportivo: Scadenze, attività che lo richiedono, promemoria ed esportazione | — | ✓ | ✓ |
@@ -211,6 +216,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Registro della posta in uscita e invio di una email di prova | ✓ | ✓ | ✓ |
 | Tetto orario delle email di comunicazioni e promemoria; nuovi tentativi automatici per le email singole rifiutate dal server di posta (dopo 5, 20 e 60 minuti) | ✓ | ✓ | ✓ |
 | Comunicazioni a gruppi di soci: Con lo storico degli invii | — | ✓ | ✓ |
+| Pulizia dei destinatari delle comunicazioni, con durata impostabile | — | ✓ | ✓ |
 
 ## Personalizzazione e sicurezza dei dati
 

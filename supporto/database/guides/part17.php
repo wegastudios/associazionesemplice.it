@@ -9,7 +9,7 @@ return [
         'body' => <<<'MD'
 > Disponibile in: Free, {piano_contabile}, {piano_fiscale}
 
-**Elimina persona** cancella i dati personali: nome, email, telefono, codice fiscale, indirizzo, data di nascita, note, consensi e accessi all'area soci. La persona sparisce dagli elenchi. Non si può annullare.
+**Elimina persona** cancella i dati personali: nome, email, telefono, codice fiscale, indirizzo, data di nascita, note, consensi e accessi all'area soci. La persona sparisce dagli elenchi. Non si può annullare. Se è socia in un anno fiscale non chiuso viene solo disattivata: vedi sotto.
 
 ## Cosa resta
 
@@ -38,14 +38,14 @@ Il pannello dice cosa sistemare prima. Non si elimina chi ha:
 Se la persona ha una tessera in un anno fiscale non chiuso, **Elimina persona** la **disattiva** e non la anonimizza ancora:
 
 - registra la cessazione;
-- cancella l'utente del sito e gli accessi all'area soci;
+- toglie gli accessi all'area soci e i legami di tutela; cancella l'utente del sito se serviva solo per quello, altrimenti lo scollega;
 - nome, dati, certificati e riga del libro soci restano.
 
 Chiuso l'anno, **Anonimizza** torna disponibile e cancella anche certificati e firma. Gli anni prima del primo anno fiscale del programma contano come chiusi.
 
 ## Eliminare e anonimizzare
 
-Per tutti gli altri le due azioni sono la stessa cosa. Il pulsante **Anonimizza** in **Comunicazioni → Privacy** resta per chi la chiede esplicitamente: vedi [Anonimizzare un ex socio e scaricare i dati di una persona](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati).
+Per tutti gli altri le due azioni sono la stessa cosa. Il pulsante **Anonimizza** in **Impostazioni → Privacy e regolamento** (con il Pro **Privacy, regolamento e ricevute**) resta per chi la chiede esplicitamente: vedi [Anonimizzare un ex socio e scaricare i dati di una persona](guida:anonimizzare-un-ex-socio-e-scaricare-i-dati).
 
 ## Persone eliminate in passato
 
@@ -60,7 +60,7 @@ MD,
 
 I certificati medici che non servono più si cancellano da soli, con il loro file. Vale per il registro descritto in [Tenere i certificati medici sportivi dei soci](guida:certificati-medici-sportivi).
 
-- **Certificato sostituito.** Se la persona ne ha uno più recente, già iniziato, quello vecchio si cancella 30 giorni dopo l'inizio del nuovo, ma non prima della chiusura dell'anno fiscale in cui ha smesso di servire (o, se l'anno non si chiude, 12 mesi).
+- **Certificato sostituito.** Se la persona ne ha uno più recente, già iniziato, quello vecchio si cancella 30 giorni di partenza (da 1 a 3650) dopo l'inizio del nuovo, ma non prima della chiusura dell'anno fiscale in cui ha smesso di servire (o, se l'anno non si chiude, 12 mesi).
 - **Certificato scaduto.** Si cancella dopo 12 mesi dalla scadenza, o dopo la durata che hai impostato, e non prima della chiusura dell'anno fiscale in cui ha smesso di servire (o 12 mesi). Vale la più lunga delle due attese. Si cancella solo se la persona non è più iscritta ad attività che lo chiedono e non ha prenotazioni future. Chi è ancora iscritto lo tiene, e lo vedi «scaduto» come sempre.
 - **Persona anonimizzata.** I certificati si cancellano subito. Per un socio di un anno non chiuso vedi [Eliminare una persona](guida:eliminare-una-persona).
 
@@ -70,7 +70,7 @@ La documentazione su infortuni, risarcimenti e simili la conserva l'ente, sotto 
 
 ## Cambiare i 12 mesi
 
-In **Certificati medici → Impostazioni**, nella parte **Certificati scaduti**, scegli da 1 a 120 mesi.
+In **Certificati medici → Impostazioni**, nella parte **Certificati scaduti**, scegli da 1 a 120 mesi. In **Certificati sostituiti** scegli i giorni, da 1 a 3650.
 
 ## Prima che si cancellino
 
@@ -151,21 +151,21 @@ MD,
         'topic' => 'domande-frequenti', 'section' => 'Licenza e dati', 'slug' => 'posso-recuperare-una-persona-eliminata-per-sbaglio',
         'title' => 'Posso recuperare una persona eliminata per sbaglio?',
         'body' => <<<'MD'
-No: i dati personali sono cancellati e l'operazione non si può annullare. Puoi ricreare la scheda; i movimenti vecchi restano, ma con «Persona anonimizzata» al posto del nome. Prima di eliminare, il pannello ti dice se qualcosa lo impedisce. Vedi [Eliminare una persona](guida:eliminare-una-persona).
+No: i dati personali sono cancellati e l'operazione non si può annullare. Puoi ricreare la scheda; i movimenti vecchi restano, ma con «Persona anonimizzata» al posto del nome. Prima di eliminare, il pannello ti dice se qualcosa lo impedisce. Eccezione: un socio di un anno fiscale non chiuso viene disattivato e i dati restano; si anonimizza dopo la chiusura. Vedi [Eliminare una persona](guida:eliminare-una-persona).
 MD,
     ],
     [
         'topic' => 'domande-frequenti', 'section' => 'Licenza e dati', 'slug' => 'un-socio-chiede-di-cancellare-i-suoi-dati-cosa-uso',
         'title' => 'Un socio ha chiesto di cancellare i suoi dati: cosa uso?',
         'body' => <<<'MD'
-Usa **Elimina persona** oppure **Anonimizza**: ora fanno la stessa cosa e cancellano i dati personali. I movimenti di cassa e banca restano, senza il nome, perché la legge chiede di conservarli. Se la persona ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future, il pannello dice cosa sistemare prima. Vedi [Eliminare una persona](guida:eliminare-una-persona).
+Usa **Elimina persona** oppure **Anonimizza**: cancellano i dati personali. Eccezione: un socio di un anno fiscale non chiuso viene solo disattivato, e si anonimizza dopo la chiusura. I movimenti di cassa e banca restano, senza il nome, perché la legge chiede di conservarli. Se la persona ha una carica, ospiti, un corso aperto, beni in prestito o prenotazioni future, il pannello dice cosa sistemare prima. Vedi [Eliminare una persona](guida:eliminare-una-persona).
 MD,
     ],
     [
         'topic' => 'domande-frequenti', 'section' => 'Uso quotidiano', 'slug' => 'devo-tenere-i-certificati-medici-scaduti-per-legge',
         'title' => 'Devo tenere i certificati medici scaduti per legge?',
         'body' => <<<'MD'
-Non c'è una regola uguale per tutte le associazioni: dipende dall'attività e da come ti organizzi (assicurazione, regolamento). Di partenza i certificati scaduti si cancellano dopo 12 mesi dalla scadenza. Se ti serve più tempo, cambia i mesi in **Certificati medici → Impostazioni**; per i dubbi chiedi al tuo consulente. Vedi [Certificati medici: quanto si conservano](guida:certificati-medici-quanto-si-conservano).
+Non c'è una regola uguale per tutte le associazioni: dipende dall'attività e da come ti organizzi (assicurazione, regolamento). Di partenza i certificati scaduti si cancellano dopo 12 mesi dalla scadenza (mai prima della chiusura dell'anno fiscale, o di 12 mesi). Se ti serve più tempo, cambia i mesi in **Certificati medici → Impostazioni**; per i dubbi chiedi al tuo consulente. Vedi [Certificati medici: quanto si conservano](guida:certificati-medici-quanto-si-conservano).
 MD,
     ],
     [
