@@ -75,11 +75,11 @@ final class SiteGenerator
 
         foreach ($content->events as $event) {
             $slug = 'eventi/'.self::slugFor($event->name, $event->id);
-            $files[$slug.'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity);
+            $files[$slug.'/index.html'] = $this->eventPage($event, $site, $action, $nav, $identity, $content->booking[$event->id] ?? null);
             $files[$slug.'/evento.ics'] = EventIcs::from($event, $identity->name);
         }
         foreach ($content->courses as $course) {
-            $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity);
+            $files['corsi/'.self::slugFor($course->name, $course->id).'/index.html'] = $this->coursePage($course, $site, $action, $nav, $identity, $content->booking[$course->id] ?? null);
         }
 
         foreach ($lists as $slug => [$title, $body]) {
@@ -88,7 +88,7 @@ final class SiteGenerator
         }
 
         // Privacy e note legali: sempre presenti, compilate con i dati dell'ente (saas/docs/SITI.md §5).
-        $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity);
+        $files['privacy/index.html'] = $this->privacyPage($site, $action, $nav, $identity, $content->booking !== []);
         if (! $this->consent->isEmpty()) {
             $files += $this->consent->files();
             $files['cookie/index.html'] = $this->shell('Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.', '../', 'cookie', $this->consent->cookiePageHtml(), $site, $action, $nav, $identity, $this->seo('/cookie', 'Cookie e servizi — '.self::str($site, 'name'), 'Cookie e servizi di altri usati dal sito.'));
@@ -271,10 +271,10 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i): string
+    private function privacyPage(array $site, ?array $action, array $nav, SiteIdentity $i, bool $booking = false): string
     {
         $contact = array_values(array_filter([$i->email !== null && $i->email !== '' ? 'email '.$i->email : null, $i->phone !== null && $i->phone !== '' ? 'telefono '.$i->phone : null]));
-        $body = PrivacyText::body($i, $contact, $this->stats, $this->consent);
+        $body = PrivacyText::body($i, $contact, $this->stats, $this->consent, $booking);
 
         return $this->shell('Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.', '../', 'privacy', $body, $site, $action, $nav, $i, $this->seo('/privacy', 'Privacy e note legali — '.self::str($site, 'name'), 'Informazioni sul trattamento dei dati e note legali.'));
     }
@@ -284,13 +284,14 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function eventPage(PublicEvent $e, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    private function eventPage(PublicEvent $e, array $site, ?array $action, array $nav, SiteIdentity $identity, ?string $booking = null): string
     {
         $body = '<article class="section"><div class="wrap"><h1>'.self::e($e->name).'</h1>'
             .'<p class="lead">'.self::e(self::when($e->startsAt)).($e->place !== null && $e->place !== '' ? ' · '.self::e($e->place) : '').'</p>'
             .'<p>'.self::e(self::price($e->feeCents)).($e->seatsFree !== null ? ' · '.self::e(self::seats($e->seatsFree)) : '').'</p>'
             .self::paragraphs($e->description)
             .($e->posterUrl !== null ? '<img src="'.self::e($e->posterUrl).'" alt="Locandina: '.self::e($e->name).'">' : '')
+            .($booking !== null ? '<p><a class="btn" href="'.self::e($booking).'" rel="nofollow">Prenota (non soci)</a></p>' : '')
             .$this->eventExtras($e, $identity)
             .'</div></article>';
         $ld = [
@@ -314,13 +315,14 @@ final class SiteGenerator
      * @param  array<mixed>|null  $action
      * @param  list<array{slug: string, title: string}>  $nav
      */
-    private function coursePage(PublicCourse $c, array $site, ?array $action, array $nav, SiteIdentity $identity): string
+    private function coursePage(PublicCourse $c, array $site, ?array $action, array $nav, SiteIdentity $identity, ?string $booking = null): string
     {
         $body = '<article class="section"><div class="wrap"><h1>'.self::e($c->name).'</h1>'
             .'<p class="lead">'.self::e(self::schedule($c->schedule)).($c->place !== null && $c->place !== '' ? ' · '.self::e($c->place) : '').'</p>'
             .'<p>'.self::e(self::price($c->feeCents)).($c->seatsFree !== null ? ' · '.self::e(self::seats($c->seatsFree)) : '').'</p>'
             .self::paragraphs($c->description)
             .($c->posterUrl !== null ? '<img src="'.self::e($c->posterUrl).'" alt="Locandina: '.self::e($c->name).'">' : '')
+            .($booking !== null ? '<p><a class="btn" href="'.self::e($booking).'" rel="nofollow">Iscriviti (non soci)</a></p>' : '')
             .'</div></article>';
 
         return $this->shell($c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, '../../', '', $body, $site, $action, $nav, $identity, $this->seo('/corsi/'.self::slugFor($c->name, $c->id), $c->name.' — '.self::str($site, 'name'), $c->description !== '' ? $c->description : $c->name, 'article'));
