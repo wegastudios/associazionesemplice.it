@@ -239,7 +239,7 @@ final class DoubleEntry {
 		if ( $open['lines'] ) {
 			$entries[] = $open;
 		}
-		$funds   = FundService::funds();
+		$funds   = Plugin::funds();
 		$payouts = $funds->payout_transactions();
 		$excess  = $funds->payout_excess();
 		$t       = Db::t( 'transactions' );
