@@ -47,11 +47,11 @@ final readonly class StaffCardController
 
         return response($this->pdf->render($org['name'], $card, MemberCardLink::verify($org['slug'], $card['id'], $card['qr_version']), $color,
             $this->design->jpeg('logo', $color), $this->design->jpeg('background', '#ffffff', CardPdf::BACKGROUND_RATIO)), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="tessera.pdf"',
-            'Cache-Control' => 'private, no-store',
-            'X-Robots-Tag' => 'noindex, nofollow',
-        ]);
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="tessera.pdf"',
+                'Cache-Control' => 'private, no-store',
+                'X-Robots-Tag' => 'noindex, nofollow',
+            ]);
     }
 
     public function regenerate(string $person): JsonResponse

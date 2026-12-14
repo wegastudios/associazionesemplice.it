@@ -46,7 +46,7 @@ it('la segreteria vede il codice QR, scarica il PDF e rigenera il codice; il soc
 });
 
 it('una persona senza tessera non ne ha una da mostrare', function (): void {
-    $guest = $this->orgContext()->run($this->org->id, fn () => Person::create(['first_name' => 'Ugo', 'last_name' => 'Ospite', 'type' => 'guest']));
+    $guest = $this->orgContext()->run($this->org->id, fn () => Person::create(['first_name' => 'Ugo', 'last_name' => 'Tutore', 'type' => 'guardian']));
     $this->actingAs($this->owner)->getJson('/gestionale/soci/'.$guest->id.'/tessera')->assertNotFound();
 });
 
