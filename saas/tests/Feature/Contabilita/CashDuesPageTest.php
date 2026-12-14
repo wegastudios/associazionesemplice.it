@@ -63,9 +63,9 @@ beforeEach(function (): void {
 it('mostra le persone scelte, le loro voci e i conti con la cassa per prima', function (): void {
     $this->actingAs($this->user)->get("/gestionale/prima-nota/cassa?persone[]={$this->mum}&persone[]={$this->kid}&persone[]=non-valido")
         ->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/Cassa')
-            ->has('people', 2)->where('people.1.name', 'Leo Bianchi')
-            ->has('dues', 2)->where('dues.0.key', "z:{$this->mum}")->where('dues.0.amount', '40,00 €')
-            ->where('accounts.0.id', $this->cash)->where('accounts.0.cash', true));
+        ->has('people', 2)->where('people.1.name', 'Leo Bianchi')
+        ->has('dues', 2)->where('dues.0.key', "z:{$this->mum}")->where('dues.0.amount', '40,00 €')
+        ->where('accounts.0.id', $this->cash)->where('accounts.0.cash', true));
 });
 
 it('incassa le voci di due persone con una ricevuta, sconto compreso', function (): void {
