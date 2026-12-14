@@ -109,7 +109,7 @@ final readonly class CourseDueReminders
         if ($enrollments->isEmpty()) {
             return [];
         }
-        $suspended = array_flip(array_map('strval', $this->connection()->table('app.people')->whereIn('id', $enrollments->keys()->all())->whereNotNull('suspended_at')->pluck('id')->all()));
+        $suspended = array_flip(array_values(array_filter($this->connection()->table('app.people')->whereIn('id', $enrollments->keys()->all())->whereNotNull('suspended_at')->pluck('id')->all(), 'is_string')));
         $out = [];
         foreach ($this->activities->status($a) as $row) {
             $e = $enrollments->get($row['person_id']);
