@@ -47,7 +47,7 @@ final readonly class ReminderSmsService implements ReminderSms
         $name = $this->db->connection($this->context->require()->connection)->table('app.orgs')->value('name');
         $message = SmsRules::personalize($text, $person['first_name'], is_string($name) ? $name : '');
         $usage = $this->sms->usage();
-        if ($phone === '' || $usage['used'] + $usage['queued'] + SmsRules::measure($message)['parts'] > $usage['cap']) {
+        if ($phone === '' || $usage['cap'] < $usage['used'] + $usage['queued'] + SmsRules::measure($message)['parts']) {
             return false;
         }
         $sender = CommunicationSettings::query()->value('sms_sender');
