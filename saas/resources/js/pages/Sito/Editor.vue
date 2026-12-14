@@ -4,8 +4,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import SitoModuli from '../../components/SitoModuli.vue';
 import SitoServizi from '../../components/SitoServizi.vue';
+import SitoTrasparenza from '../../components/SitoTrasparenza.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -190,6 +191,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
 
         <SitoServizi :site-id="site.id" :services="services" />
         <SitoModuli :site-id="site.id" :modules="modules" />
+        <SitoTrasparenza v-if="transparency" :site-id="site.id" :years="transparency" :present="pages.some((p) => p.sections.some((s) => s.type === 'transparency'))" @changed="previewKey += 1" />
 
         <details class="card mb-4 p-4">
             <summary class="cursor-pointer font-semibold">Immagini del sito ({{ assets.length }})</summary>

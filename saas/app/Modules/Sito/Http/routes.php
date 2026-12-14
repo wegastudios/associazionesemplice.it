@@ -21,6 +21,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/immagine', [SitesController::class, 'setImage'])->whereUuid('site')->name('site.image.set');
     Route::put('/sito/{site}/questionario', [SitesController::class, 'setBrief'])->whereUuid('site')->name('site.brief');
     Route::post('/sito/{site}/rigenera', [SitesController::class, 'regenerate'])->whereUuid('site')->name('site.regenerate');
+    Route::put('/sito/{site}/trasparenza', [SitesController::class, 'prepareTransparency'])->whereUuid('site')->name('site.transparency');
+    Route::delete('/sito/{site}/trasparenza', [SitesController::class, 'removeTransparency'])->whereUuid('site')->name('site.transparency.off');
     Route::post('/sito/{site}/immagini', [SitesController::class, 'addImage'])->whereUuid('site')->name('site.image.add');
     Route::post('/sito/{site}/immagini/genera', [SitesController::class, 'generateImage'])->whereUuid('site')->name('site.image.generate');
     Route::get('/sito/{site}/immagini/{asset}', [SitesController::class, 'image'])->whereUuid(['site', 'asset'])->name('site.image');
