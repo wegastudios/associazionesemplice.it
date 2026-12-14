@@ -6,7 +6,7 @@ return [
         'topic' => 'gestionale', 'section' => 'Cassa e conti', 'slug' => 'gestionale-fattura-elettronica',
         'title' => 'Fattura elettronica: emettere, ricevere e registrare',
         'body' => <<<'MD'
-> **Per ora è una SIMULAZIONE:** le fatture non arrivano allo SDI e non hanno valore fiscale. Il gestionale lo ricorda con un avviso in tutte le pagine. Il collegamento con il Sistema di Interscambio (SDI) dell'Agenzia delle Entrate non è ancora attivo: puoi provare tutti i passaggi, ma **nessuna fattura arriva davvero allo SDI** e oggi **non si ricevono fatture dei fornitori**. Finché non lo comunichiamo, per le fatture vere continua a usare il tuo programma o il tuo commercialista.
+> **Per ora è una SIMULAZIONE:** le fatture non arrivano allo SDI e non hanno valore fiscale. Il gestionale lo ricorda con un avviso nelle pagine delle fatture. Il collegamento con il Sistema di Interscambio (SDI) dell'Agenzia delle Entrate non è ancora attivo: puoi provare tutti i passaggi, ma **nessuna fattura arriva davvero allo SDI** e oggi **non si ricevono fatture dei fornitori**. Finché non lo comunichiamo, per le fatture vere continua a usare il tuo programma o il tuo commercialista.
 
 > Vale per il gestionale online. Disponibile con il piano {piano_media} o superiore, come funzione aggiunta alla tua associazione.
 
