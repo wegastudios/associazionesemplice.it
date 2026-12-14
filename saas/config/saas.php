@@ -345,6 +345,10 @@ return [
         'enabled' => filter_var(env('SAAS_EINVOICE_ARCHIVE', false), FILTER_VALIDATE_BOOLEAN),
     ],
     // Copia dei documenti nel cloud dell'associazione (modulo CopiaCloud, saas/docs/COPIA_CLOUD.md). Spenta di partenza.
+    // Pagamenti con SumUp (14/12/2026): spento di partenza; acceso vale per le associazioni con il pacchetto area soci che mettono le loro chiavi.
+    'sumup' => [
+        'enabled' => filter_var(env('SAAS_SUMUP', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     'cloud_copy' => [
         'enabled' => filter_var(env('SAAS_CLOUD_COPY', false), FILTER_VALIDATE_BOOLEAN),
         // App registrate dal titolare presso Google e Microsoft. Senza, quel servizio non si può collegare.
