@@ -17,6 +17,7 @@ final class FiscalRules {
 	const TRANSP_THRESHOLD = 'trasparenza.soglia';
 	const TRANSP_MONTH     = 'trasparenza.scadenza_mese';
 	const TRANSP_DAY       = 'trasparenza.scadenza_giorno';
+	const SPORT_FLAT       = 'sport.volunteer_flat_cents';
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
@@ -34,6 +35,7 @@ final class FiscalRules {
 			self::TRANSP_THRESHOLD => array( 'section' => 'Trasparenza', 'label' => 'Contributi pubblici dell\'anno da cui vanno pubblicati', 'type' => 'cents', 'default' => 1000000, 'min' => 0, 'max' => 10000000000, 'source' => 'L. 124/2017 art. 1 c. 125. Da far controllare ai consulenti', 'feature' => 'fiscal' ),
 			self::TRANSP_MONTH     => array( 'section' => 'Trasparenza', 'label' => 'Mese della scadenza della pubblicazione, nell\'anno dopo', 'type' => 'month', 'default' => 6, 'min' => 1, 'max' => 12, 'source' => 'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', 'feature' => 'fiscal' ),
 			self::TRANSP_DAY       => array( 'section' => 'Trasparenza', 'label' => 'Giorno della scadenza della pubblicazione', 'type' => 'day', 'default' => 30, 'min' => 1, 'max' => 31, 'source' => 'L. 124/2017 art. 1 c. 125, termine del 30 giugno dal DL 34/2019 art. 35', 'feature' => 'fiscal' ),
+			self::SPORT_FLAT       => array( 'section' => 'Sport', 'label' => 'Tetto mensile dei rimborsi forfettari ai volontari sportivi', 'type' => 'cents', 'default' => 40000, 'min' => 0, 'max' => 10000000, 'source' => 'D.Lgs. 36/2021, art. 29; i rimborsi concorrono alla soglia imponibile. Da far controllare ai consulenti.', 'feature' => 'affiliations' ),
 		);
 	}
 

@@ -63,6 +63,9 @@ final class ProActions {
 		'asem_broadcast_retry' => array( 'broadcast_retry', 'broadcasts', false ),
 		'asem_broadcast_clean' => array( 'broadcast_clean', 'broadcasts', true ),
 		'asem_fiscal_rule_save' => array( 'fiscal_rule_save', '', true ),
+		'asem_sport_flat_on' => array( 'sport_flat_on', 'affiliations', true ),
+		'asem_sport_flat_add' => array( 'sport_flat_add', 'affiliations', false ),
+		'asem_sport_flat_delete' => array( 'sport_flat_delete', 'affiliations', false ),
 		'asem_transparency_settings' => array( 'transparency_settings', 'fiscal', true ),
 		'asem_transparency_published' => array( 'transparency_published', 'fiscal', false ),
 		'asem_ai_settings' => array( 'ai_settings', 'reports', true ),
@@ -315,6 +318,27 @@ final class ProActions {
 			return array( Ui::url( 'asem-messages', array( 'clean' => 1, 'before' => $before ) ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Ne restano {left}: conferma di nuovo per continuare.', array( 'n' => number_format_i18n( $r['deleted'] ), 'left' => number_format_i18n( $r['left'] ) ) ) );
 		}
 		return array( Ui::url( 'asem-messages' ), \AssociazioneSemplice\Texts::t( 'Destinatari cancellati: {n}. Testi e totali delle comunicazioni restano.', array( 'n' => number_format_i18n( $r['deleted'] ) ) ) );
+	}
+
+	/** Registro dei rimborsi forfettari sportivi: accensione (solo amministratori). */
+	public static function sport_flat_on( array $p ): array {
+		Settings::update( array( 'sport_flat_on' => ! empty( $p['sport_flat_on'] ) ? 1 : 0 ) );
+		return array( Ui::url( 'asem-sport-flat' ), \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
+	}
+
+	public static function sport_flat_add( array $p ): array {
+		if ( ! \AssociazioneSemplice\SportFlatRefunds::enabled() ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Il registro dei rimborsi forfettari è spento' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		$cents = \AssociazioneSemplice\Money::parse( (string) ( $p['amount'] ?? '' ) );
+		$date  = (string) ( $p['paid_on'] ?? '' );
+		\AssociazioneSemplice\SportFlatRefunds::add( (int) ( $p['person_id'] ?? 0 ), $date, (string) ( $p['event'] ?? '' ), (string) ( $p['resolution'] ?? '' ), (int) $cents, (string) ( $p['notes'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-flat', array( 'year' => (int) substr( $date, 0, 4 ) ) ), \AssociazioneSemplice\Texts::t( 'Rimborso registrato.' ) );
+	}
+
+	public static function sport_flat_delete( array $p ): array {
+		\AssociazioneSemplice\SportFlatRefunds::delete( (string) ( $p['id'] ?? '' ) );
+		return array( Ui::url( 'asem-sport-flat' ), \AssociazioneSemplice\Texts::t( 'Rimborso eliminato.' ) );
 	}
 
 	/** Trasparenza dei contributi pubblici: accensione e voci d'entrata (solo amministratori). */

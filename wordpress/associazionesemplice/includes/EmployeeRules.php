@@ -136,6 +136,7 @@ final class EmployeeRules {
 			'asem-reports'    => array( 'all' => array( self::FUNDS ) ),
 			'asem-statement'  => array( 'all' => array( self::FUNDS ) ),
 			'asem-fivepm'     => array( 'all' => array( self::FUNDS ) ),
+			'asem-sport-flat' => array( 'all' => array( self::REFUNDS ) ),
 			'asem-transparency' => array( 'all' => array( self::FUNDS ) ),
 			'asem-budget'     => array( 'all' => array( self::FUNDS ) ),
 			// risorse prenotabili: elenco, scheda e occupazione
@@ -203,7 +204,7 @@ final class EmployeeRules {
 			$add( array( 'asem_person_context', 'asem_quick_person' ), array( 'any' => array( self::COLLECT, self::COURSES, self::EVENTS ) ) );
 			$add( array( 'asem_person_search' ), array( 'any' => array( self::COLLECT, self::COURSES, self::EVENTS, self::EXPENSES, self::REFUNDS ) ) ); // la ricerca minima (3 lettere, 10 risultati) per scegliere chi paga o chi iscrivere
 			$add( array( 'asem_save_expense', 'asem_expense_fund_attach', 'asem_expense_fund_undo' ), array( 'all' => array( self::EXPENSES ) ) );
-			$add( array( 'asem_refund_request', 'asem_refund_approve', 'asem_refund_reject', 'asem_refund_cancel', 'asem_refund_pay', 'asem_refunds_csv', 'asem_refund_file', 'asem_payment_refund', 'asem_payment_refunded' ), array( 'all' => array( self::REFUNDS ) ) );
+			$add( array( 'asem_sport_flat_add', 'asem_sport_flat_delete', 'asem_refund_request', 'asem_refund_approve', 'asem_refund_reject', 'asem_refund_cancel', 'asem_refund_pay', 'asem_refunds_csv', 'asem_refund_file', 'asem_payment_refund', 'asem_payment_refunded' ), array( 'all' => array( self::REFUNDS ) ) );
 			$add(
 				array(
 					'asem_save_transfer', 'asem_add_account', 'asem_update_account', 'asem_close_account', 'asem_reopen_account', 'asem_fund_create', 'asem_fund_deposit',
