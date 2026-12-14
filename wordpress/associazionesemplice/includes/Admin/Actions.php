@@ -306,7 +306,11 @@ final class Actions {
 	}
 
 	private static function set_membership( array $p ): array {
-		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ) );
+		$reason = trim( (string) ( $p['reason'] ?? '' ) );
+		if ( ! empty( $p['enabled'] ) && '' === $reason ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Indica perché la tessera non passa da un incasso.' ) );
+		}
+		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ), 'manual', null, $reason );
 		return array( Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), 'Tessera aggiornata.' );
 	}
 
