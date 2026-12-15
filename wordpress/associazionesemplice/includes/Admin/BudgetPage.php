@@ -161,7 +161,7 @@ final class BudgetPage {
 
 	/** Riquadro della Bacheca: spese oltre il preventivo dell'anno in corso. */
 	public static function alert(): void {
-		if ( ! Edition::has( 'budget' ) || ! current_user_can( \AssociazioneSemplice\Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'budget' ) || ! current_user_can( \AssociazioneSemplice\Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-budget' ) ) {
 			return;
 		}
 		$n = Budget::over_count();

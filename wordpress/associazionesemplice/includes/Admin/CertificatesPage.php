@@ -273,7 +273,7 @@ final class CertificatesPage {
 
 	/** Avviso in Bacheca per lo staff. */
 	public static function alert(): void {
-		if ( ! Edition::has( 'medical' ) || ! Certificates::can_manage() ) {
+		if ( ! Edition::has( 'medical' ) || ! Certificates::can_manage() || ! \AssociazioneSemplice\Employees::can( \AssociazioneSemplice\EmployeeRules::HEALTH ) ) {
 			return;
 		}
 		$n   = Certificates::counts();
