@@ -26,14 +26,19 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::get('/vita-associativa/votazioni/{poll}', [PollsController::class, 'show'])->whereUuid('poll')->name('life.polls.show');
         Route::get('/vita-associativa/votazioni/{poll}/risultati.pdf', [PollsController::class, 'pdf'])->whereUuid('poll')->name('life.polls.pdf');
         Route::get('/vita-associativa/votazioni/{poll}/risultati.csv', [PollsController::class, 'csv'])->whereUuid('poll')->name('life.polls.csv');
+
+        Route::get('/vita-associativa/documenti', [DocumentsController::class, 'index'])->name('life.documents');
+        Route::get('/vita-associativa/documenti.csv', [DocumentsController::class, 'csv'])->name('life.documents.csv');
+        Route::get('/vita-associativa/documenti/{document}/apri', [DocumentsController::class, 'open'])->whereUuid('document')->name('life.documents.open');
+    });
+
+    // Come nel plugin, il Commercialista non vede inventario e convenzioni: activities.view lo esclude (decisione del Gestionale).
+    Route::middleware('can:activities.view')->group(static function (): void {
         Route::get('/vita-associativa/inventario', [InventoryController::class, 'index'])->name('life.inventory');
         Route::get('/vita-associativa/inventario/beni.csv', [InventoryController::class, 'itemsCsv'])->name('life.inventory.items.csv');
         Route::get('/vita-associativa/inventario/prestiti.csv', [InventoryController::class, 'loansCsv'])->name('life.inventory.loans.csv');
         Route::get('/vita-associativa/convenzioni', [ConventionsController::class, 'index'])->name('life.conventions');
         Route::get('/vita-associativa/convenzioni.csv', [ConventionsController::class, 'csv'])->name('life.conventions.csv');
-        Route::get('/vita-associativa/documenti', [DocumentsController::class, 'index'])->name('life.documents');
-        Route::get('/vita-associativa/documenti.csv', [DocumentsController::class, 'csv'])->name('life.documents.csv');
-        Route::get('/vita-associativa/documenti/{document}/apri', [DocumentsController::class, 'open'])->whereUuid('document')->name('life.documents.open');
         Route::get('/vita-associativa/inventario/{item}/foto', [ImagesController::class, 'openItem'])->whereUuid('item')->name('life.inventory.photo');
         Route::get('/vita-associativa/convenzioni/{convention}/logo', [ImagesController::class, 'openConvention'])->whereUuid('convention')->name('life.conventions.logo');
     });
