@@ -28,6 +28,7 @@ final class VatRegisters {
 	const TO_CLOSE  = 'to_close';
 	const RUNNING   = 'running';
 	const FUTURE    = 'future';
+	const UNUSED    = 'unused'; // periodo finito prima del primo movimento con l'IVA: niente da chiudere né da ricordare
 	const WARN_DAYS = 10;
 
 	public static function enabled(): bool {
@@ -191,12 +192,20 @@ final class VatRegisters {
 		return $out;
 	}
 
-	/** Le liquidazioni dell'anno, periodo per periodo: chiuse (con i numeri salvati), da chiudere, in corso, future. */
+	/** Il giorno del primo movimento con l'IVA (aliquota o reverse charge), o null. */
+	private static function first_day(): ?string {
+		$t   = Db::t( 'transactions' );
+		$day = Db::db()->get_var( "SELECT MIN(tx_date) FROM $t WHERE voided_at IS NULL AND type IN ('income','expense') AND (vat_rate IS NOT NULL OR id IN (SELECT tx_id FROM " . Db::t( 'expense_vat' ) . ' WHERE reverse_charge = 1))' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+		return $day ? (string) $day : null;
+	}
+
+	/** Le liquidazioni dell'anno, periodo per periodo: chiuse (con i numeri salvati), da chiudere, in corso, future, o finite prima di cominciare con l'IVA. */
 	public static function settlements( int $year, ?string $today = null ): array {
 		$today  = $today ?: Db::today();
 		$y      = self::year( $year );
 		$closed = self::store()['settlements'][ $year ] ?? array();
 		$carry  = $y['opening'];
+		$first  = self::first_day();
 		$out    = array();
 		foreach ( self::periods( $year, $y['regime'] ) as $p ) {
 			$totals = self::totals( self::registers( $p['from'], $p['to'], $y['prorata'] ) );
@@ -211,6 +220,10 @@ final class VatRegisters {
 				$out[] = array( 'period' => $p, 'status' => self::FUTURE, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
 				continue;
 			}
+			if ( $p['to'] < $today && ( null === $first || $p['to'] < $first ) && ! $closed && 0 === $y['opening'] ) { // prima di cominciare; con un credito di partenza o una liquidazione chiusa l'anno è già in uso
+				$out[] = array( 'period' => $p, 'status' => self::UNUSED, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
+				continue;
+			}
 			$s     = self::settle( $totals['sales'] + $totals['fees'], $totals['purchases'], $carry );
 			$carry = $s['carried_out'];
 			$out[] = array( 'period' => $p, 'status' => $p['to'] < $today ? self::TO_CLOSE : self::RUNNING, 'totals' => $totals, 'settlement' => $s, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
@@ -222,7 +235,7 @@ final class VatRegisters {
 	public static function close( int $year, string $period, ?string $today = null ): void {
 		$row = null;
 		foreach ( self::settlements( $year, $today ) as $r ) {
-			if ( self::CLOSED === $r['status'] ) {
+			if ( self::CLOSED === $r['status'] || self::UNUSED === $r['status'] ) {
 				continue;
 			}
 			if ( $r['period']['key'] !== $period ) {

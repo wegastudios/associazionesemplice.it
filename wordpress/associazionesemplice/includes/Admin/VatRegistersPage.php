@@ -45,7 +45,7 @@ final class VatRegistersPage {
 		echo '</div>';
 
 		$rows = VatRegisters::settlements( $year );
-		$st   = array( VatRegisters::CLOSED => Texts::t( 'Chiusa' ), VatRegisters::TO_CLOSE => Texts::t( 'Da chiudere' ), VatRegisters::RUNNING => Texts::t( 'In corso' ), VatRegisters::FUTURE => Texts::t( 'Futura' ) );
+		$st   = array( VatRegisters::CLOSED => Texts::t( 'Chiusa' ), VatRegisters::TO_CLOSE => Texts::t( 'Da chiudere' ), VatRegisters::RUNNING => Texts::t( 'In corso' ), VatRegisters::FUTURE => Texts::t( 'Futura' ), VatRegisters::UNUSED => Texts::t( 'Nessun movimento con IVA' ) );
 		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Riepilogo per periodo' ) ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html( Texts::t( 'Periodo' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA vendite' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA corrispettivi' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA acquisti detraibile' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'Credito dal periodo prima' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'Saldo indicativo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scadenza' ) ) . '</th><th>' . esc_html( Texts::t( 'Stato' ) ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $rows as $r ) {
 			$s = $r['settlement'];

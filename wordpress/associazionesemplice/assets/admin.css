@@ -226,6 +226,7 @@
 	min-height: 48px; padding: 8px 14px; border: 1px solid #8A8EA8; border-radius: var(--asem-r-field);
 	background-color: var(--asem-card); color: var(--asem-ink); font: inherit; font-size: 16px; box-shadow: none;
 }
+.asem.asem-ui select:not([multiple]) { padding-right: 32px; } /* lo spazio della freccia: il testo non ci finisce sotto */
 .asem.asem-ui textarea { min-height: 96px; line-height: 1.5; }
 .asem.asem-ui input:focus, .asem.asem-ui select:focus, .asem.asem-ui textarea:focus { border-color: var(--asem-accent); outline: 2px solid var(--asem-accent); outline-offset: 0; box-shadow: none; }
 .asem.asem-ui input[type=checkbox], .asem.asem-ui input[type=radio] { accent-color: var(--asem-accent); }

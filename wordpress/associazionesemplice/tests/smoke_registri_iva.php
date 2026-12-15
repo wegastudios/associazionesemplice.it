@@ -33,6 +33,12 @@ foreach ( array(
 	$wpdb->insert( Db::t( 'transactions' ), array( 'tx_date' => $vr_r[0], 'type' => $vr_r[1], 'amount_cents' => $vr_r[2], 'vat_cents' => $vr_r[3], 'vat_rate' => $vr_r[4], 'document_ref' => $vr_r[5], 'account_id' => $vr_acc, 'category_id' => $vr_cat, 'method' => 'bank', 'description' => 'Prova IVA', 'created_at' => Db::now() ) );
 	$vr_ids[] = (int) $wpdb->insert_id;
 }
+// prima del primo movimento con IVA non c'è niente da chiudere; con un credito di partenza sì
+asem_ok( array( VatRegisters::UNUSED ) === array_values( array_unique( array_column( VatRegisters::settlements( 2001 ), 'status' ) ) ) && null !== asem_throws( function () { VatRegisters::close( 2001, '2001-01' ); } ), 'registri IVA: i periodi prima del primo movimento con IVA non si chiudono' );
+VatRegisters::save_year( 2001, VatRegisters::MONTHLY, 100, null );
+asem_ok( VatRegisters::TO_CLOSE === VatRegisters::settlements( 2001 )[0]['status'], 'registri IVA: con un credito di partenza si chiude dal primo periodo' );
+$vr_al = implode( ' ', VatRegisters::alerts( '2002-03-20' ) );
+asem_ok( false === strpos( $vr_al, '/02/2002' ) && false !== strpos( $vr_al, '/01/2002' ), 'registri IVA: nessun promemoria prima del primo movimento con IVA' );
 $vr_reg = VatRegisters::registers( $vr_y . '-01-01', $vr_y . '-01-31' );
 asem_ok( 1 === count( $vr_reg['sales'] ) && 1 === count( $vr_reg['fees'] ) && 300 === $vr_reg['fees'][0]['vat'] && 1 === count( $vr_reg['purchases'] ) && 10000 === $vr_reg['sales'][0]['taxable'], 'registri IVA: fattura nelle vendite, corrispettivi del giorno sommati, spesa negli acquisti' );
 VatRegisters::save_year( $vr_y, VatRegisters::MONTHLY, 0, null );
@@ -92,4 +98,4 @@ foreach ( $vr_ids as $vr_id ) {
 }
 delete_option( VatRegisters::OPTION );
 Settings::update( array( 'has_vat' => $vr_vat, 'vat_registers_on' => 0 ) );
-unset( $vr_m, $vr_q, $vr_vat, $vr_y, $vr_acc, $vr_cat, $vr_ids, $vr_r, $vr_reg, $vr_s, $vr_id );
+unset( $vr_al, $vr_m, $vr_q, $vr_vat, $vr_y, $vr_acc, $vr_cat, $vr_ids, $vr_r, $vr_reg, $vr_s, $vr_id );
