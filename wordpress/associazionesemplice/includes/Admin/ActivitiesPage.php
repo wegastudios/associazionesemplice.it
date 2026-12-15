@@ -719,8 +719,11 @@ final class ActivitiesPage {
 		if ( ! current_user_can( Plugin::CAP ) ) {
 			return;
 		}
-		echo '<div class="asem-card"><h2>Elimina l\'evento</h2><p class="description">Elimina l\'evento con tutte le date, le prenotazioni e le iscrizioni. Prima scegli cosa fare delle somme incassate (restituirle o annullarle) e confermi due volte.</p>'
-			. '<p><a class="button" style="color:#b32d2e;border-color:#b32d2e" href="' . esc_url( Ui::url( 'asem-activity-delete', array( 'id' => (int) $activity['id'] ) ) ) . '">Elimina l\'evento…</a></p></div>';
+		$course = ActivityKind::COURSE === (string) ( $activity['kind'] ?? '' ); // un corso si chiama corso, non evento
+		$title  = $course ? 'Elimina il corso' : 'Elimina l\'evento';
+		$what   = $course ? 'Elimina il corso con tutte le lezioni, le iscrizioni e le presenze.' : 'Elimina l\'evento con tutte le date, le prenotazioni e le iscrizioni.';
+		echo '<div class="asem-card"><h2>' . esc_html( $title ) . '</h2><p class="description">' . esc_html( $what ) . ' Prima scegli cosa fare delle somme incassate (restituirle o annullarle) e confermi due volte.</p>'
+			. '<p><a class="button" style="color:#b32d2e;border-color:#b32d2e" href="' . esc_url( Ui::url( 'asem-activity-delete', array( 'id' => (int) $activity['id'] ) ) ) . '">' . esc_html( $title ) . '…</a></p></div>';
 	}
 
 	/** Scelte della segreteria in prenotazione: listino, ospite dell'associazione o del volontario, pacchetto già pagato. */
