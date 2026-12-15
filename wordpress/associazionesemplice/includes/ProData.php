@@ -54,6 +54,12 @@ final class ProData {
 		add_action( 'asem_reservation_receipt', array( __CLASS__, 'reservation_receipt' ), 10, 4 );
 		add_filter( 'asem_vat_row', array( __CLASS__, 'vat_row' ), 10, 5 );
 		add_filter( 'asem_vat_input', array( __CLASS__, 'vat_input' ), 10, 2 );
+		add_filter( 'asem_expense_person', array( ExpenseVat::class, 'read' ), 5, 2 ); // IVA detraibile in parte e reverse charge delle spese (registri IVA accesi)
+		add_action( 'asem_expense_recorded', array( ExpenseVat::class, 'on_recorded' ), 5 );
+		add_filter( 'asem_expense_saved_note', array( ExpenseVat::class, 'saved_note' ), 5, 2 );
+		add_action( 'asem_expense_form_rows', array( ExpenseVat::class, 'form_rows' ), 20 );
+		add_action( 'asem_ledger_row_actions', array( ExpenseVat::class, 'ledger_row' ), 5 );
+		add_action( 'asem_year_close_form', array( ExpenseVat::class, 'close_form' ), 4 );
 		Resources::register_overlaps_cache(); // l'esito delle sovrapposizioni già presenti si ricorda fino alla prossima modifica dei dati
 	}
 
@@ -372,6 +378,7 @@ final class ProData {
 			'asem_receipt_zip'  => 'Receipts',
 			'asem_export_texts' => 'TextsEngine',
 			'asem_wallet_apple' => 'Wallet',
+			'asem_double_entry_csv' => 'Admin\\DoubleEntryPage',
 			'asem_vat_registers_csv' => 'Admin\\VatRegistersPage',
 			'asem_l398_csv'     => 'Admin\\Regime398Page',
 		);

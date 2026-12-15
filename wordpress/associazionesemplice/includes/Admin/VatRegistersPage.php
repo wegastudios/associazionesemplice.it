@@ -19,7 +19,7 @@ final class VatRegistersPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_vat_registers_on', Ui::url( 'asem-vat-registers' ) );
-			echo '<p><label><input type="checkbox" name="vat_registers_on" value="1"' . checked( ! empty( Settings::get( 'vat_registers_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa i registri IVA' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spenti di partenza; servono la partita IVA nei dati dell\'ente.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="vat_registers_on" value="1"' . checked( ! empty( Settings::get( 'vat_registers_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa i registri IVA' ) ) . '</strong></label>' . ( ! VatRegisters::enabled() ? ' <span class="description">' . esc_html( Texts::t( 'Spenti di partenza; serve la partita IVA nei dati dell\'ente.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! VatRegisters::enabled() ) {
@@ -45,7 +45,7 @@ final class VatRegistersPage {
 		echo '</div>';
 
 		$rows = VatRegisters::settlements( $year );
-		$st   = array( VatRegisters::CLOSED => Texts::t( 'Chiusa' ), VatRegisters::TO_CLOSE => Texts::t( 'Da chiudere' ), VatRegisters::RUNNING => Texts::t( 'In corso' ), VatRegisters::FUTURE => Texts::t( 'Futura' ) );
+		$st   = array( VatRegisters::CLOSED => Texts::t( 'Chiusa' ), VatRegisters::TO_CLOSE => Texts::t( 'Da chiudere' ), VatRegisters::RUNNING => Texts::t( 'In corso' ), VatRegisters::FUTURE => Texts::t( 'Futura' ), VatRegisters::UNUSED => Texts::t( 'Nessun movimento con IVA' ) );
 		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Riepilogo per periodo' ) ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html( Texts::t( 'Periodo' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA vendite' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA corrispettivi' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'IVA acquisti detraibile' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'Credito dal periodo prima' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'Saldo indicativo' ) ) . '</th><th>' . esc_html( Texts::t( 'Scadenza' ) ) . '</th><th>' . esc_html( Texts::t( 'Stato' ) ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $rows as $r ) {
 			$s = $r['settlement'];
@@ -96,6 +96,14 @@ final class VatRegistersPage {
 			}
 			echo '</tbody></table></div>';
 		}
+		$reverse = \AssociazioneSemplice\ExpenseVat::reverse_charges( $p['from'], $p['to'] );
+		if ( $reverse ) {
+			echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Reverse charge' ) . ' — ' . $p['label'] ) . '</h2><p class="description">' . esc_html( Texts::t( 'La prima nota non ha l\'IVA di queste spese e il riepilogo non le conta: la integra il commercialista.' ) ) . '</p><table class="widefat striped"><thead><tr><th>' . esc_html( Texts::t( 'Data' ) ) . '</th><th>' . esc_html( Texts::t( 'Riferimento' ) ) . '</th><th>' . esc_html( Texts::t( 'Descrizione' ) ) . '</th><th style="text-align:right">' . esc_html( Texts::t( 'Totale' ) ) . '</th></tr></thead><tbody>';
+			foreach ( $reverse as $l ) {
+				echo '<tr><td>' . esc_html( mysql2date( 'd/m/Y', $l['date'] ) ) . '</td><td>' . esc_html( $l['ref'] ) . '</td><td>' . esc_html( $l['description'] ) . '</td><td style="text-align:right">' . esc_html( Money::format( $l['total'] ) ) . '</td></tr>';
+			}
+			echo '</tbody></table></div>';
+		}
 	}
 
 	private static function line( array $l, bool $purchase, string $date, string $ref, string $desc, bool $bold = false ): void {
@@ -126,6 +134,9 @@ final class VatRegistersPage {
 			foreach ( $regs[ $k ] as $l ) {
 				$rows[] = array( $name, $l['date'], $l['ref'], $l['description'], $l['rate'], Money::plain( $l['taxable'] ), Money::plain( $l['vat'] ), Money::plain( $l['deductible'] ), Money::plain( $l['total'] ), $l['credit_note'] ? 'si' : '' );
 			}
+		}
+		foreach ( \AssociazioneSemplice\ExpenseVat::reverse_charges( $year . '-01-01', $year . '-12-31' ) as $l ) {
+			$rows[] = array( 'reverse charge', $l['date'], $l['ref'], $l['description'], '', Money::plain( $l['total'] ), Money::plain( 0 ), Money::plain( 0 ), Money::plain( $l['total'] ), '' );
 		}
 		\AssociazioneSemplice\Audit::log( 'export.vat_registers', 'settings', null, array( 'year' => $year ) );
 		while ( ob_get_level() ) {

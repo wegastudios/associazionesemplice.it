@@ -1261,7 +1261,7 @@ case "$ACTION" in
       demo-*) [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; } ;;
       *) [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; } ;;
     esac
-    for v in SAAS_ACCOUNTING_VIEWS SAAS_AI_BYOK SAAS_AI_QUESTIONS SAAS_ASSOCIATION_LIFE SAAS_BACKUP_EXTERNAL SAAS_BUDGET SAAS_CLOUD_COPY SAAS_COMMUNICATIONS SAAS_CREDITS SAAS_DOUBLE_ENTRY SAAS_EINVOICE SAAS_FISCAL_RULES SAAS_FIVE_PER_MILLE SAAS_FUNDS SAAS_FUND_RULE SAAS_FUND_WATCH SAAS_INCOME_ACCRUAL SAAS_LEDGER_ATTACHMENTS SAAS_LESSONS_BILLING SAAS_MEMBER_APP SAAS_MEMBER_SUSPENSION SAAS_MISSION_REPORT SAAS_PERSON_DELETE SAAS_PRODUCT_COUNTERS SAAS_PROVISIONAL_STATEMENT SAAS_REFUNDS SAAS_REFUND_ACCRUAL SAAS_REQUIRE_TWO_FACTOR SAAS_SHIFTS SAAS_SITE SAAS_SPORT SAAS_VAT_REGISTERS SAAS_VOLUNTEER_REFUNDS SAAS_L398; do
+    for v in SAAS_ACCOUNTING_VIEWS SAAS_AI_BYOK SAAS_AI_QUESTIONS SAAS_ASSOCIATION_LIFE SAAS_BACKUP_EXTERNAL SAAS_BUDGET SAAS_CLOUD_COPY SAAS_COMMUNICATIONS SAAS_CREDITS SAAS_DOUBLE_ENTRY SAAS_EINVOICE SAAS_FISCAL_RULES SAAS_FIVE_PER_MILLE SAAS_FUNDS SAAS_FUND_RULE SAAS_FUND_WATCH SAAS_INCOME_ACCRUAL SAAS_LEDGER_ATTACHMENTS SAAS_LESSONS_BILLING SAAS_MEMBER_APP SAAS_MEMBER_SUSPENSION SAAS_MISSION_REPORT SAAS_PERSON_DELETE SAAS_PRODUCT_COUNTERS SAAS_PROVISIONAL_STATEMENT SAAS_REFUNDS SAAS_REFUND_ACCRUAL SAAS_REQUIRE_TWO_FACTOR SAAS_SHIFTS SAAS_SITE SAAS_SPORT SAAS_VAT_REGISTERS SAAS_VOLUNTEER_REFUNDS SAAS_L398 SAAS_COURSE_DUES SAAS_PRIVACY_NOTICE SAAS_SUMUP SAAS_BOOKING_HOLDS SAAS_RESOURCE_MAILS SAAS_PUBLIC_REQUESTS SAAS_EVENT_STAFF SAAS_CUSTOM_TEXTS; do
       var_state bool "$v" "$(get "$v")"
     done
     (cd "$BASE/current" && "$PHP" artisan tinker --execute='foreach (DB::connection("pgsql")->table("core.org_features")->selectRaw("feature, value, count(*) as n")->groupBy("feature", "value")->orderBy("feature")->get() as $r) { echo "impostazione di singola associazione: ", $r->feature, " = ", $r->value, " (", $r->n, ")", PHP_EOL; }' 2>/dev/null) || true
@@ -1286,6 +1286,19 @@ case "$ACTION" in
     refresh
     (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
     echo "$v: $(onoff "$(get "$v")")"
+    echo "$ACTION: eseguita."
+    ;;
+  demo-accendi-novita|demo-spegni-novita)
+    # SOLO demo. Sì del titolare del 15/12/2026 (riferito alla lettera da Audit: «Sì, accendi»), per il giro a schermo:
+    # promemoria dei corsi, informativa privacy, posti da pagare in tempo, email delle risorse, staff degli eventi.
+    # NON qui: SumUp, richieste dal sito, testi personalizzati, comunicazioni, app dei soci. In produzione non esiste.
+    [ "$(basename "$BASE")" = saas-demo ] || { echo "Solo nella demo." >&2; exit 1; }
+    for v in SAAS_COURSE_DUES SAAS_PRIVACY_NOTICE SAAS_BOOKING_HOLDS SAAS_RESOURCE_MAILS SAAS_EVENT_STAFF; do
+      case "$ACTION" in demo-accendi-*) set_var "$v" true ;; *) set_var "$v" false ;; esac
+    done
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in SAAS_COURSE_DUES SAAS_PRIVACY_NOTICE SAAS_BOOKING_HOLDS SAAS_RESOURCE_MAILS SAAS_EVENT_STAFF; do echo "$v: $(onoff "$(get "$v")")"; done
     echo "$ACTION: eseguita."
     ;;
   prova-crea-associazione)

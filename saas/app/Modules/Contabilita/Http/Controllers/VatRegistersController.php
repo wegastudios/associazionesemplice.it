@@ -28,7 +28,7 @@ final readonly class VatRegistersController
     /** Le parti dell'indirizzo per scaricare i registri. */
     public const EXPORTS = ['vendite' => 'sales', 'corrispettivi' => 'fees', 'acquisti' => 'purchases', 'reverse-charge' => 'reverse_charge'];
 
-    private const STATUS = [VatRegisters::CLOSED => 'chiusa', VatRegisters::TO_CLOSE => 'da chiudere', VatRegisters::RUNNING => 'in corso', VatRegisters::FUTURE => ''];
+    private const STATUS = [VatRegisters::CLOSED => 'chiusa', VatRegisters::TO_CLOSE => 'da chiudere', VatRegisters::RUNNING => 'in corso', VatRegisters::FUTURE => '', VatRegisters::UNUSED => 'nessun movimento con IVA'];
 
     public function __construct(private VatRegisters $vat) {}
 

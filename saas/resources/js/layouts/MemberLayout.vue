@@ -52,7 +52,7 @@ onMounted(() => {
             </div>
             <nav class="mx-auto hidden max-w-3xl gap-1 px-4 pb-2 text-sm font-semibold sm:flex" aria-label="Area soci">
                 <Link v-for="s in sections" :key="s.href" :href="s.href" class="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 hover:bg-surface"
-                    :class="current(s) ? 'bg-info-soft text-info-ink' : 'text-muted'" :aria-current="current(s) ? 'page' : undefined"><component :is="s.icon" class="size-5" aria-hidden="true" />{{ s.label }}</Link>
+                    :class="current(s) ? 'bg-info-soft text-info-ink' : 'text-muted'" :aria-current="current(s) ? 'page' : undefined"><component :is="s.icon" class="size-5" aria-hidden="true" />{{ $testo(s.label) }}</Link>
             </nav>
         </header>
         <main class="mx-auto max-w-3xl px-4 py-5">
@@ -68,7 +68,7 @@ onMounted(() => {
             <ul class="grid auto-cols-fr grid-flow-col">
                 <li v-for="s in sections" :key="s.href">
                     <Link :href="s.href" class="flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-semibold" :class="current(s) ? 'text-accent' : 'text-muted'"
-                        :aria-current="current(s) ? 'page' : undefined"><component :is="s.icon" class="size-6" :stroke-width="current(s) ? 2.25 : 1.75" aria-hidden="true" />{{ s.label }}</Link>
+                        :aria-current="current(s) ? 'page' : undefined"><component :is="s.icon" class="size-6" :stroke-width="current(s) ? 2.25 : 1.75" aria-hidden="true" />{{ $testo(s.label) }}</Link>
                 </li>
             </ul>
         </nav>

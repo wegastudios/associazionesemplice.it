@@ -827,6 +827,12 @@ it('l\'invito a donare compare solo nei posti accesi e solo se c\'è un modo per
     saveStripe($this);
     $this->actingAs($this->owner)->put('/gestionale/pagamenti-online/donazioni', ['checkout' => true, 'amount' => '5', 'invite_area' => true, 'invite_event' => true])->assertSessionHasNoErrors();
     expect($invite())->toBe([true, false, true, false]);
+
+    // per chi non è socio: la conferma di una richiesta dal sito porta alla pagina pubblica delle donazioni
+    $public = fn (): ?array => $this->orgContext()->run($this->org->id, fn (): ?array => app(DonationInvites::class)->forPublic(DonationInvites::CONFIRM));
+    expect($public())->toBeNull();
+    $this->orgContext()->run($this->org->id, fn () => app(OrgSettings::class)->set(OrgDonations::INVITE_PREFIX.DonationInvites::CONFIRM, true));
+    expect($public()['url'] ?? '')->toEndWith('/dona/'.$this->org->slug)->and($public()['link'] ?? '')->toBe('Fai una donazione')->and($public()['after'] ?? null)->toBe('');
     $member()->get($this->host.'/area')->assertInertia(fn (Assert $page) => $page->where('member.invite.area', true)->where('member.invite.event', true));
 });
 

@@ -36,7 +36,7 @@ const reopen = (r) => {
     }
 };
 const lastClosed = computed(() => [...props.rows].reverse().find((r) => r.status === 'closed')?.key);
-const firstOpen = computed(() => props.rows.find((r) => r.status !== 'closed')?.key);
+const firstOpen = computed(() => props.rows.find((r) => !['closed', 'unused'].includes(r.status))?.key);
 const print = () => window.print();
 </script>
 
@@ -86,7 +86,7 @@ const print = () => window.print();
                         <tbody>
                             <tr v-for="r in rows" :key="r.key" class="border-t border-line" :class="r.key === period ? 'bg-info-soft' : ''">
                                 <td class="px-3 py-2"><button type="button" class="font-semibold text-accent hover:underline" @click="goPeriod(r.key)">{{ r.label }}</button></td>
-                                <template v-if="r.status !== 'future'">
+                                <template v-if="!['future', 'unused'].includes(r.status)">
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.sales }} + {{ r.fees }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.purchases }}</td>
                                     <td class="px-3 py-2 text-right tabular-nums">{{ r.carried_in ?? '—' }}</td>
@@ -94,7 +94,7 @@ const print = () => window.print();
                                         <span v-if="r.payable_cents === 0 && r.carried_out" class="block text-xs font-normal text-muted">{{ r.carried_debt ? 'rinviati' : 'credito' }} {{ r.carried_out }}</span></td>
                                 </template>
                                 <td v-else colspan="4" class="px-3 py-2 text-right text-muted">—</td>
-                                <td class="px-3 py-2">{{ r.due }}</td>
+                                <td class="px-3 py-2">{{ r.status === 'unused' ? '—' : r.due }}</td>
                                 <td class="px-3 py-2">
                                     <span :class="r.status === 'to_close' ? 'font-semibold text-warn-ink' : 'text-muted'">{{ r.status_label }}</span>
                                     <span v-if="r.changed" class="block text-xs text-warn-ink">i movimenti sono cambiati dopo la chiusura</span>

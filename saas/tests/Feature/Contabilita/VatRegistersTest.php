@@ -226,3 +226,35 @@ it('alla chiusura dell\'anno ricorda di registrare a mano l\'IVA del reverse cha
         expect($close->notes(2027, '2027-01-01', '2027-12-31'))->toBe([]);
     });
 });
+
+it('prima del primo movimento con IVA non c\'è niente da chiudere né da ricordare; con un credito di partenza sì', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(OrgSettings::class)->set('ente.vat', '12345678903');
+        $vat = app(VatRegisters::class);
+        $statuses = static fn (): array => array_slice(array_column($vat->settlements(2027), 'status'), 0, 4);
+        // Nessun movimento con IVA: nessun promemoria.
+        expect($statuses())->toBe(['unused', 'unused', 'unused', 'running'])->and($vat->alerts('2027-04-10'))->toBe([]);
+
+        $cash = Account::query()->where('type', 'cash')->sole()->id;
+        $cost = Category::query()->where('kind', CategoryKind::GeneralCost)->sole()->id;
+        $ledger = app(Ledger::class);
+        $ledger->recordIncome(new Income('2027-01-05', $cash, [new IncomeLine(Category::query()->where('kind', CategoryKind::Donation)->sole()->id, 500000, 'Offerta')], receipt: false));
+        expect($statuses())->toBe(['unused', 'unused', 'unused', 'running']); // senza aliquota non conta
+        // Il primo è una spesa in reverse charge di marzo.
+        $ledger->recordExpense(new Expense('2027-03-31', $cash, $cost, 50000, description: 'Pulizie', reverseCharge: true));
+        expect($statuses())->toBe(['unused', 'unused', 'to_close', 'running'])
+            ->and(array_column($vat->alerts('2027-04-10'), 'label'))->toBe(['Marzo 2027'])
+            ->and(fn () => $vat->close(2027, '2027-01'))->toThrow(LedgerError::class, 'niente da chiudere');
+
+        $vat->saveYear(2027, VatRules::MONTHLY, 10000);
+        expect($statuses())->toBe(['to_close', 'to_close', 'to_close', 'running']);
+        $vat->saveYear(2027, VatRules::MONTHLY, 0);
+
+        // Marzo si chiude senza passare da gennaio, e gennaio e febbraio non tornano da chiudere.
+        $vat->close(2027, '2027-03');
+        expect($statuses())->toBe(['unused', 'unused', 'closed', 'running'])->and($vat->alerts('2027-04-10'))->toBe([]);
+        // Aprile si chiude subito dopo marzo.
+        $vat->close(2027, '2027-04', '2027-05-02');
+        expect($vat->settlements(2027, '2027-05-02')[3]['status'])->toBe('closed');
+    });
+});

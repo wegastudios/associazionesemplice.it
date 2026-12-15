@@ -84,10 +84,12 @@ enum Feature: string
     case CourseDues = 'course_dues';
     // Pagamenti con SumUp (titolare 14/12/2026): interruttore di rilascio come le altre funzioni, spento finché non lo dice lui. Nessun pacchetto suo (sta nell'area soci).
     case SumUp = 'sumup';
-    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests; fase 1: eventi con date, una persona). Spento di partenza.
+    // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests): eventi con date, anche per più persone, e corsi. Spento di partenza.
     case PublicRequests = 'public_requests';
     // Staff dell'evento (dal plugin, activity_staff): referente e soci indicati gestiscono prenotati e ingressi dall'area soci. Spento di partenza.
     case EventStaff = 'event_staff';
+    // Testi personalizzati (dal plugin, TextsEngine e Terms): tipo di ente, termini e singoli testi di area soci, email e tessera. Solo in italiano. Spento di partenza.
+    case CustomTexts = 'custom_texts';
 
     public function label(): string
     {
@@ -132,6 +134,7 @@ enum Feature: string
             self::SumUp => 'Pagamenti online con SumUp',
             self::PublicRequests => 'Richieste di posto dal sito per chi non è socio',
             self::EventStaff => 'Staff dell\'evento: prenotati e ingressi dall\'area soci',
+            self::CustomTexts => 'Testi personalizzati: tipo di ente, termini e testi di area soci, email e tessera',
         };
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AreaSoci\Services;
 
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Documenti\Contracts\Pdf;
 use App\Modules\Documenti\Contracts\QrCode;
 
@@ -67,8 +68,9 @@ final class CardPdf
             $line += 15;
         }
         $line += 2;
-        foreach ([$card['type_label'], $card['card_number'] === null || $card['card_number'] === '' ? '' : 'Tessera n. '.$card['card_number'],
-            'Anno '.$card['year'], $card['valid_to'] === null ? '' : 'Valida fino al '.$card['valid_to']] as $text) {
+        // Testi personalizzati dell'associazione (OrgTexts): tipo di socio e diciture, mai il nome o il numero.
+        foreach ([OrgTexts::say($card['type_label']), $card['card_number'] === null || $card['card_number'] === '' ? '' : OrgTexts::say('Tessera n. {numero}', ['numero' => $card['card_number']]),
+            OrgTexts::say('Anno {anno}', ['anno' => $card['year']]), $card['valid_to'] === null ? '' : OrgTexts::say('Valida fino al {data}', ['data' => $card['valid_to']])] as $text) {
             if ($text !== '') {
                 $pdf->text($x + 10, $line, Pdf::fit($text, $left, 8), 8);
                 $line += 11;
@@ -78,7 +80,7 @@ final class CardPdf
         foreach ([[$x, $y, $x + $w, $y], [$x, $y + $h, $x + $w, $y + $h], [$x, $y, $x, $y + $h], [$x + $w, $y, $x + $w, $y + $h]] as [$x1, $y1, $x2, $y2]) {
             $pdf->line($x1, $y1, $x2, $y2, 0.5);
         }
-        $pdf->text($pdf->width / 2, $y + $h + 24, 'Ritaglia lungo il bordo. Il codice QR dice se la tessera è valida nel momento in cui lo si legge.', 9, false, 'C');
+        $pdf->text($pdf->width / 2, $y + $h + 24, Pdf::fit(OrgTexts::say('Ritaglia lungo il bordo. Il codice QR dice se la tessera è valida nel momento in cui lo si legge.'), $pdf->width - 40, 9), 9, false, 'C');
 
         return $pdf->output();
     }

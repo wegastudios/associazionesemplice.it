@@ -55,7 +55,7 @@ final class TransparencyPage {
 	private static function settings_card(): void {
 		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Impostazioni' ) ) . '</h2>';
 		Ui::form_open( 'asem_transparency_settings', Ui::url( 'asem-transparency' ) );
-		echo '<p><label><input type="checkbox" name="transparency_on" value="1"' . checked( ! empty( Settings::get( 'transparency_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Accendi il promemoria della trasparenza' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span></p>';
+		echo '<p><label><input type="checkbox" name="transparency_on" value="1"' . checked( ! empty( Settings::get( 'transparency_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Accendi il promemoria della trasparenza' ) ) . '</strong></label>' . ( empty( Settings::get( 'transparency_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span>' : '' ) . '</p>';
 		echo '<p>' . esc_html( Texts::t( 'Voci d\'entrata dei contributi pubblici (da pubbliche amministrazioni):' ) ) . '</p>';
 		$cats = Transparency::categories();
 		if ( ! $cats ) {

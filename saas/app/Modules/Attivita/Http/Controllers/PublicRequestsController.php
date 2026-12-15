@@ -22,6 +22,7 @@ final readonly class PublicRequestsController
 
         return Inertia::render('Attivita/RichiesteDalSito', [
             'rows' => $this->requests->pending(),
+            'alert' => $this->requests->queueAlert(),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
     }

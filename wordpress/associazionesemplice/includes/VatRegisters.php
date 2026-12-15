@@ -10,12 +10,13 @@ defined( 'ABSPATH' ) || exit;
  * 24 e 25; dal 1/1/2027 TU IVA artt. 86, 87 e 88, da far controllare):
  * - vendite: gli incassi con l'aliquota e un riferimento di fattura (che comincia con «FE» o «Fatt»), le uscite nella stessa forma come note di credito;
  * - corrispettivi: gli altri incassi con l'aliquota, sommati per giorno e aliquota;
- * - acquisti: le spese con l'aliquota; con il pro-rata dell'anno conta l'IVA detraibile.
+ * - acquisti: le spese con l'aliquota; conta l'IVA detraibile: la percentuale scritta sulla spesa in uso promiscuo, poi il pro-rata dell'anno;
+ * - reverse charge: spese senza IVA in prima nota, in un elenco a parte fuori dal riepilogo ({@see ExpenseVat}).
  * Liquidazione mensile o trimestrale (DPR 100/98 art. 1; DPR 542/99 art. 7): versamento entro il 16 del mese dopo o del secondo mese dopo il
  * trimestre, il quarto entro il 16 marzo; agosto al 20; sabati e festivi al primo giorno lavorativo.
  * La liquidazione definitiva è del commercialista (decisione del titolare, 3/12/2026): qui un riepilogo indicativo (IVA a debito, a credito,
  * credito dal periodo prima) e la scadenza come promemoria. Niente interessi, rinvii, acconto né dichiarazione. La liquidazione chiusa resta
- * com'era. Non ancora qui: la percentuale detraibile delle spese in uso promiscuo e il reverse charge (servono campi nuovi in prima nota).
+ * com'era.
  * Le scelte stanno nell'opzione OPTION (compresa nelle copie di sicurezza). Importi in centesimi; percentuali in centesimi di punto.
  */
 final class VatRegisters {
@@ -27,6 +28,7 @@ final class VatRegisters {
 	const TO_CLOSE  = 'to_close';
 	const RUNNING   = 'running';
 	const FUTURE    = 'future';
+	const UNUSED    = 'unused'; // periodo finito prima del primo movimento con l'IVA: niente da chiudere né da ricordare
 	const WARN_DAYS = 10;
 
 	public static function enabled(): bool {
@@ -72,8 +74,9 @@ final class VatRegisters {
 		return array( 'debit' => $debit, 'credit' => $credit, 'carried_in' => $carried_in, 'balance' => $balance, 'payable' => max( 0, $balance ), 'carried_out' => max( 0, -$balance ) );
 	}
 
-	/** IVA detraibile di un acquisto con il pro-rata dell'anno (vuoto = nessuno). */
-	public static function deductible( int $vat, ?int $prorata_bp ): int {
+	/** IVA detraibile di un acquisto: la percentuale della spesa (vuota = tutta), poi il pro-rata dell'anno (vuoto = nessuno). */
+	public static function deductible( int $vat, ?int $prorata_bp, ?int $expense_bp = null ): int {
+		$vat = null === $expense_bp ? $vat : (int) round( $vat * $expense_bp / 10000 );
 		return null === $prorata_bp ? $vat : (int) round( $vat * $prorata_bp / 10000 );
 	}
 
@@ -156,7 +159,7 @@ final class VatRegisters {
 					}
 				}
 			} else {
-				$line['deductible'] = self::deductible( $vat, $prorata );
+				$line['deductible'] = self::deductible( $vat, $prorata, ExpenseVat::bp( (int) $r['id'] ) );
 				$out['purchases'][] = $line;
 			}
 		}
@@ -189,12 +192,21 @@ final class VatRegisters {
 		return $out;
 	}
 
-	/** Le liquidazioni dell'anno, periodo per periodo: chiuse (con i numeri salvati), da chiudere, in corso, future. */
+	/** Il giorno del primo movimento con l'IVA (aliquota o reverse charge), o null. */
+	private static function first_day(): ?string {
+		$t   = Db::t( 'transactions' );
+		$day = Db::db()->get_var( "SELECT MIN(tx_date) FROM $t WHERE voided_at IS NULL AND type IN ('income','expense') AND (vat_rate IS NOT NULL OR id IN (SELECT tx_id FROM " . Db::t( 'expense_vat' ) . ' WHERE reverse_charge = 1))' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nomi di tabella interni
+		return $day ? (string) $day : null;
+	}
+
+	/** Le liquidazioni dell'anno, periodo per periodo: chiuse (con i numeri salvati), da chiudere, in corso, future, o finite prima di cominciare con l'IVA. */
 	public static function settlements( int $year, ?string $today = null ): array {
 		$today  = $today ?: Db::today();
 		$y      = self::year( $year );
 		$closed = self::store()['settlements'][ $year ] ?? array();
 		$carry  = $y['opening'];
+		$starts = array_filter( array_merge( array( self::first_day() ), array_column( $closed, 'from' ) ) );
+		$first  = $starts ? (string) min( $starts ) : null; // si comincia dal primo movimento con l'IVA o dalla prima liquidazione chiusa dell'anno, se viene prima (come nel gestionale)
 		$out    = array();
 		foreach ( self::periods( $year, $y['regime'] ) as $p ) {
 			$totals = self::totals( self::registers( $p['from'], $p['to'], $y['prorata'] ) );
@@ -209,6 +221,10 @@ final class VatRegisters {
 				$out[] = array( 'period' => $p, 'status' => self::FUTURE, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
 				continue;
 			}
+			if ( $p['to'] < $today && ( null === $first || $p['to'] < $first ) && 0 === $y['opening'] ) { // prima di cominciare; con un credito di partenza si parte da gennaio
+				$out[] = array( 'period' => $p, 'status' => self::UNUSED, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
+				continue;
+			}
 			$s     = self::settle( $totals['sales'] + $totals['fees'], $totals['purchases'], $carry );
 			$carry = $s['carried_out'];
 			$out[] = array( 'period' => $p, 'status' => $p['to'] < $today ? self::TO_CLOSE : self::RUNNING, 'totals' => $totals, 'settlement' => $s, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
@@ -220,7 +236,7 @@ final class VatRegisters {
 	public static function close( int $year, string $period, ?string $today = null ): void {
 		$row = null;
 		foreach ( self::settlements( $year, $today ) as $r ) {
-			if ( self::CLOSED === $r['status'] ) {
+			if ( self::CLOSED === $r['status'] || self::UNUSED === $r['status'] ) {
 				continue;
 			}
 			if ( $r['period']['key'] !== $period ) {
