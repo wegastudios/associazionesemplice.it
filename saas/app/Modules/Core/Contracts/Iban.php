@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Soci\Rules;
+namespace App\Modules\Core\Contracts;
 
 /** IBAN (ISO 13616, controllo mod 97). Dal plugin. */
 final class Iban
