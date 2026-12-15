@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni|accendi-ai-propria|spegni-ai-propria> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni|accendi-ai-propria|spegni-ai-propria|accendi-ai-prova|spegni-ai-prova> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -1505,6 +1505,15 @@ case "$ACTION" in
     OPT=""; [ "$ACTION" = spegni-sito-prova ] && OPT="--togli"
     (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione site $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
     echo "SAAS_SITE (globale): $(onoff "$(get SAAS_SITE)")"
+    echo "$ACTION: eseguita."
+    ;;
+  accendi-ai-prova|spegni-ai-prova)
+    # Solo produzione. Sì scritto del titolare nella chat del Gestionale il 15/12/2026 («Sì, accendila»): AI con la propria
+    # chiave SOLO per l'associazione di prova «PROVA – non cliente», che non ha il pacchetto ai_byok (nascosto nel listino),
+    # così il titolare può inserire la sua chiave. Il valore globale e i pacchetti non si toccano.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    OPT=""; [ "$ACTION" = spegni-ai-prova ] && OPT="--togli"
+    (cd "$BASE/current" && "$PHP" artisan saas:org:prova-funzione ai_byok $OPT) || { echo "$ACTION: non riuscita." >&2; exit 1; }
     echo "$ACTION: eseguita."
     ;;
   accendi-turni-prova|spegni-turni-prova)
