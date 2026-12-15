@@ -58,7 +58,7 @@ final class SitePrompt
                 FieldKind::Flag => 'true/false',
                 FieldKind::Choice => 'uno tra '.implode('|', $field->options),
                 FieldKind::Items => "elenco max {$field->max} di {".self::describe($field->items).'}',
-                FieldKind::Image => 'immagine (copiala identica dalla bozza se c\'è; altrimenti omettila)',
+                FieldKind::Image => "immagine (copiala identica dalla bozza se c'è; altrimenti omettila)",
             }.($field->required ? '*' : '');
         }
 
