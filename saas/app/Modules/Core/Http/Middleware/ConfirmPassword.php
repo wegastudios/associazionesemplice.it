@@ -21,12 +21,13 @@ final class ConfirmPassword extends RequirePassword
 
     /**
      * @param  Request  $request
+     * @param  Closure(Request): mixed  $next
      * @param  string|null  $redirectToRoute
      * @param  string|int|null  $passwordTimeoutSeconds
      */
     public function handle($request, Closure $next, $redirectToRoute = null, $passwordTimeoutSeconds = null): mixed
     {
-        if (! $request->isMethodSafe() && $request->hasHeader('X-Inertia') && $this->shouldConfirmPassword($request, $passwordTimeoutSeconds)) {
+        if (! $request->isMethodSafe() && $request->hasHeader('X-Inertia') && $this->shouldConfirmPassword($request, $passwordTimeoutSeconds === null ? null : (int) $passwordTimeoutSeconds)) {
             return back()->withErrors([self::ERROR => 'Serve la tua password: l\'operazione non è ancora stata fatta.']);
         }
 
