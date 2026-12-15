@@ -41,7 +41,7 @@ use Throwable;
  * singola data con il dovuto fissato (contributo, listino o ingresso di un pacchetto), lista d'attesa che si scorre da
  * sola quando si libera un posto, incassi in prima nota legati all'attività.
  *
- * @phpstan-type BookingRow array{id: string, person_id: string, name: string, type: string, active: bool, fee: int, paid: int, state: string, list: string|null, package_left: int|null, from_package: bool}
+ * @phpstan-type BookingRow array{id: string, person_id: string, name: string, type: string, active: bool, transferred: bool, fee: int, paid: int, state: string, list: string|null, package_left: int|null, from_package: bool}
  */
 final readonly class SessionService
 {
@@ -656,6 +656,7 @@ final readonly class SessionService
             $booking->cancelled_at = null;
             $booking->declined_at = null;
             $booking->confirmed_at = null;
+            $booking->transferred_to = null;
             $booking->save();
             $this->connection()->table('app.session_waitlist')->where('session_id', $s->id)->where('person_id', $personId)->where('status', 'waiting')
                 ->update(['status' => 'promoted', 'resolved_at' => now()]);
@@ -850,7 +851,7 @@ final readonly class SessionService
             }
             $list = $b->price_list === null ? null : SessionRules::findList($activity->price_lists, $b->price_list);
             $out[] = [
-                'id' => $b->id, 'person_id' => $b->person_id, 'name' => $p['name'], 'type' => MemberType::from($p['type'])->label(), 'active' => $b->status === 'booked',
+                'id' => $b->id, 'person_id' => $b->person_id, 'name' => $p['name'], 'type' => MemberType::from($p['type'])->label(), 'active' => $b->status === 'booked', 'transferred' => $b->transferred_to !== null,
                 'fee' => $b->fee_due_cents, 'paid' => $paid[$b->id] ?? 0, 'state' => Pricing::state($b->fee_due_cents, $paid[$b->id] ?? 0),
                 'list' => $list['label'] ?? null, 'package_left' => $b->package_entries > 1 ? $b->package_entries - ($used[$b->id] ?? 1) : null,
                 'from_package' => $b->package_of !== null,
@@ -1175,6 +1176,44 @@ final readonly class SessionService
     }
 
     /**
+     * Gli incassi che contano oggi per queste prenotazioni: quelli registrati per loro, meno quelli passati ad altre con un posto
+     * ceduto, più quelli arrivati così (app.booking_payment_moves).
+     *
+     * @param  list<string>  $bookingIds
+     * @return array<string, string> id del movimento => id della prenotazione
+     */
+    public function paymentLinks(array $bookingIds): array
+    {
+        if ($bookingIds === []) {
+            return [];
+        }
+        $c = $this->connection();
+        $own = $c->table('app.booking_payments as p')->leftJoin('app.booking_payment_moves as m', 'm.transaction_id', '=', 'p.transaction_id')
+            ->whereIn('p.booking_id', $bookingIds)->whereNull('m.transaction_id')->get(['p.transaction_id', 'p.booking_id']);
+        $moved = $c->table('app.booking_payment_moves')->whereIn('booking_id', $bookingIds)->get(['transaction_id', 'booking_id']);
+        $out = [];
+        foreach ([...$own->all(), ...$moved->all()] as $l) {
+            if (is_string($l->transaction_id ?? null) && is_string($l->booking_id ?? null)) {
+                $out[$l->transaction_id] = $l->booking_id;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Posto ceduto: da qui questi incassi contano per $bookingId. Il legame originale resta scritto.
+     *
+     * @param  list<string>  $transactionIds
+     */
+    public function movePayments(array $transactionIds, string $bookingId): void
+    {
+        $org = $this->context->require()->id;
+        $rows = array_map(static fn (string $tx): array => ['org_id' => $org, 'transaction_id' => $tx, 'booking_id' => $bookingId, 'moved_at' => now()], $transactionIds);
+        $this->connection()->table('app.booking_payment_moves')->upsert($rows, ['org_id', 'transaction_id'], ['booking_id', 'moved_at']);
+    }
+
+    /**
      * Con la prenotazione bloccata (dentro una transazione) si ricalcola quanto manca: due incassi insieme sulla stessa voce
      * non passano entrambi. $cents è quanto la voce conterà come pagata (incassato più sconto).
      */
@@ -1239,12 +1278,7 @@ final readonly class SessionService
         if ($bookingIds === []) {
             return [];
         }
-        $txs = [];
-        foreach ($this->connection()->table('app.booking_payments')->whereIn('booking_id', $bookingIds)->get(['transaction_id', 'booking_id']) as $l) {
-            if (is_string($l->transaction_id ?? null) && is_string($l->booking_id ?? null)) {
-                $txs[$l->transaction_id] = $l->booking_id;
-            }
-        }
+        $txs = $this->paymentLinks($bookingIds);
         $ids = array_keys($txs);
         $out = [];
         foreach ($withDiscount ? $this->ledger->settledAmounts($ids) : $this->ledger->liveAmounts($ids) as $tx => $cents) {

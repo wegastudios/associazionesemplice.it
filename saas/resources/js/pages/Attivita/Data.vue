@@ -33,6 +33,11 @@ const paying = ref(null);
 const moving = ref(null);
 const move = useForm({ to_session_id: '' });
 const submitMove = (b) => move.post(`/gestionale/attivita/prenotazioni/${b.id}/sposta`, { preserveScroll: true, onSuccess: () => { moving.value = null; move.reset(); } });
+// Cedi il posto a un'altra persona (dal plugin): quanto già pagato vale per la prenotazione nuova, la ricevuta resta a chi ha pagato.
+const giving = ref(null);
+const give = useForm({ to_person_id: '' });
+const openGive = (b) => { giving.value = giving.value === b.id ? null : b.id; give.reset(); };
+const submitGive = (b) => give.post(`/gestionale/attivita/prenotazioni/${b.id}/cedi`, { preserveScroll: true, onSuccess: () => { giving.value = null; give.reset(); } });
 const pay = useForm({ account_id: props.accounts[0]?.id ?? '', date: props.today, amount: '', method: '' });
 const submitPay = () => pay.transform((d) => ({ ...d, amount: d.amount || null, method: d.method || null }))
     .post(`/gestionale/attivita/prenotazioni/${paying.value}/incassa`, { preserveScroll: true, onSuccess: () => { paying.value = null; } });
@@ -69,9 +74,11 @@ const states = { free: 'gratuita', paid: 'pagata', partial: 'pagata in parte', u
                         <span v-if="b.package_left !== null" class="text-xs text-muted">ingressi rimasti: {{ b.package_left }}</span>
                         <span class="text-muted">{{ b.fee }} · {{ states[b.state] }}</span>
                         <span v-if="b.active && b.due > 0" class="rounded bg-danger/15 px-2 py-0.5 text-danger">da incassare {{ b.due_label }}</span>
-                        <span v-if="b.active" class="ml-auto flex gap-3">
+                        <span v-if="b.transferred" class="inline-block">posto ceduto a un'altra persona</span>
+                        <span v-if="b.active" class="ml-auto flex flex-wrap gap-3">
                             <button v-if="canEdit && canAccounting && b.due > 0" type="button" class="font-semibold text-accent hover:underline" @click="paying = b.id">Incassa</button>
                             <button v-if="canEdit && moveTargets.length" type="button" class="text-accent hover:underline" @click="moving = moving === b.id ? null : b.id">Sposta su un'altra data o un altro turno</button>
+                            <button v-if="canEdit && !session.cancelled && !activity.archived && b.package_left === null" type="button" class="text-accent hover:underline" :aria-expanded="giving === b.id" @click="openGive(b)">Cedi il posto</button>
                             <button v-if="canEdit" type="button" class="text-danger hover:underline" @click="cancelBooking(b)">Annulla prenotazione</button>
                             <Link v-if="canEdit && refunds" :href="`/gestionale/attivita/prenotazioni/${b.id}/cancella`" class="text-danger hover:underline">Cancella e restituisci</Link>
                         </span>
@@ -83,7 +90,13 @@ const states = { free: 'gratuita', paid: 'pagata', partial: 'pagata in parte', u
                         <button type="submit" class="btn btn-primary" :disabled="move.processing || !move.to_session_id">Sposta</button>
                         <button type="button" class="btn btn-secondary" @click="moving = null">Chiudi</button>
                     </form>
-                    <form v-if="paying === b.id"class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
+                    <form v-if="giving === b.id" class="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line p-3" @submit.prevent="submitGive(b)">
+                        <div class="min-w-64 flex-1 space-y-1 text-sm"><label :for="`give-${b.id}`" class="font-semibold">Cedi il posto a</label><PersonPicker :id="`give-${b.id}`" v-model="give.to_person_id" /></div>
+                        <p class="basis-full text-xs text-muted">Il pagamento già fatto vale per la nuova persona (la ricevuta resta a chi ha pagato); se il suo contributo è maggiore (es. ospite) resta da pagare la differenza. Se il posto era prenotato e pagato da un altro socio, il pagante resta lui. Il biglietto di chi cede non vale più.</p>
+                        <button type="submit" class="btn btn-primary" :disabled="give.processing || !give.to_person_id">Cedi il posto</button>
+                        <button type="button" class="btn btn-secondary" @click="giving = null">Chiudi</button>
+                    </form>
+                    <form v-if="paying === b.id" class="mt-3 grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" @submit.prevent="submitPay">
                         <label :class="label"><span class="font-semibold">Importo</span><input v-model="pay.amount" inputmode="decimal" :placeholder="b.due_label" :class="field" /></label>
                         <label :class="label"><span class="font-semibold">Data</span><input v-model="pay.date" type="date" :class="field" required /></label>
                         <label :class="label"><span class="font-semibold">Conto</span><select v-model="pay.account_id" :class="field"><option v-for="ac in accounts" :key="ac.id" :value="ac.id">{{ ac.name }}</option></select></label>

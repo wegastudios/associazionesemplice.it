@@ -349,13 +349,13 @@ final class ActivityReset {
 		return 0 === strpos( (string) $m['description'], '[Iscrizione cancellata]' );
 	}
 
-	/** A chi si restituisce un incasso: a chi partecipava, oppure a chi ha prenotato per lui se è lui che ha pagato. */
+	/** A chi si restituisce un incasso: a chi partecipava, oppure a chi ha pagato se aveva prenotato per lui o gli ha ceduto il posto (la ricevuta è sua). */
 	private static function refund_person( array $m ): int {
 		$pid   = (int) ( $m['person_id'] ?? 0 );
 		$payer = (int) ( $m['payer_person_id'] ?? 0 );
 		if ( $pid && $payer && ! empty( $m['session_id'] ) ) {
 			$b = Plugin::activities()->booking( (int) $m['session_id'], $pid );
-			if ( $b && $payer === ActivityService::debtor_id( $b ) ) {
+			if ( $b && ( $payer === ActivityService::debtor_id( $b ) || ! empty( $b['transferred_from'] ) ) ) {
 				return $payer;
 			}
 		}

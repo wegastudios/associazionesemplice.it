@@ -20,6 +20,7 @@ final class Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_filter( 'parent_file', array( __CLASS__, 'menu_parent' ) );
+		add_filter( 'admin_title', array( __CLASS__, 'browser_title' ), 10, 2 ); // le pagine fuori menu hanno anche loro il titolo nella scheda del browser
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'asem_dashboard_alerts', array( YearsPage::class, 'alert' ) ); // avvisi della Bacheca: le classi si leggono solo lì
 		add_action( 'asem_dashboard_alerts', array( RuntsPage::class, 'alerts' ) );
@@ -169,6 +170,9 @@ final class Admin {
 		}
 		self::note_absent( $visible );
 		self::note_absent( $hidden );
+		foreach ( array_merge( $visible, $hidden ) as $s ) {
+			self::$titles[ (string) $s[0] ] = (string) $s[1];
+		}
 		foreach ( $visible as $s ) {
 			if ( self::group_off( $s[0] ) ) {
 				$s[1] = null; // la pagina resta raggiungibile (con l'avviso), ma non compare nel menu
@@ -178,6 +182,18 @@ final class Admin {
 		foreach ( $hidden as $s ) {
 			add_submenu_page( null, $s[1], $s[1], in_array( $s[0], self::admin_only(), true ) ? Plugin::CAP : $cap, $s[0], self::guard( $s[0], $s[2] ) );
 		}
+	}
+
+	/** Titolo di ogni pagina del plugin, anche di quelle fuori menu (WordPress lo conosce solo per le voci del menu). */
+	private static $titles = array();
+
+	/** Titolo della scheda del browser: WordPress lo lascia vuoto («‹ Sito — WordPress») per le pagine registrate fuori menu. */
+	public static function browser_title( $admin_title, $title ) {
+		global $plugin_page;
+		if ( '' !== trim( (string) $title ) || ! is_string( $plugin_page ) || '' === ( self::$titles[ $plugin_page ] ?? '' ) ) {
+			return $admin_title;
+		}
+		return self::$titles[ $plugin_page ] . ' &lsaquo; ' . get_bloginfo( 'name' ) . ' &#8212; WordPress';
 	}
 
 	/** Tiene evidenziata la voce giusta del menu quando si è in una scheda nascosta. */

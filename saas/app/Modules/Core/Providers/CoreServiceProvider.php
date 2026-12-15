@@ -31,10 +31,12 @@ use App\Modules\Core\Contracts\FiscalRules;
 use App\Modules\Core\Contracts\JobQueues;
 use App\Modules\Core\Contracts\MailLog;
 use App\Modules\Core\Contracts\MailQueue;
+use App\Modules\Core\Contracts\MenuSection;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgPurger;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Core\Contracts\OwnerExports;
 use App\Modules\Core\Contracts\PersonDataFile;
 use App\Modules\Core\Contracts\PlatformSettingsStore;
@@ -47,6 +49,7 @@ use App\Modules\Core\Export\FullExports;
 use App\Modules\Core\Export\PersonDataExporter;
 use App\Modules\Core\Http\Middleware\ResolveProxyClient;
 use App\Modules\Core\Mail\PrimaryMailer;
+use App\Modules\Core\Menu\TextsMenu;
 use App\Modules\Core\Org\DatabaseOrgContext;
 use App\Modules\Core\Org\DatabaseOrgDirectory;
 use App\Modules\Core\Org\DatabaseOrgPurger;
@@ -106,6 +109,9 @@ final class CoreServiceProvider extends ServiceProvider
         // richiesta, lavoro in coda e comando (boot): un cambio dal pannello vale dalla richiesta o dal lavoro dopo.
         $this->app->singleton(OrgFeatures::class);
         $this->app->alias(OrgFeatures::class, Features::class);
+        // Testi personalizzati: una lettura per associazione, solo a interruttore acceso, svuotata come gli interruttori.
+        $this->app->singleton(OrgTexts::class);
+        $this->app->tag([TextsMenu::class], MenuSection::TAG);
         $this->app->bind(StaffCount::class, EmployeeCounter::class);
         $this->app->bind(OwnerExports::class, FullExports::class);
     }
@@ -117,6 +123,9 @@ final class CoreServiceProvider extends ServiceProvider
             // Solo se già creato: crearlo qui chiederebbe il registro delle azioni (e le sue chiavi) a ogni comando.
             if ($this->app->resolved(OrgFiscalRules::class)) {
                 $this->app->make(OrgFiscalRules::class)->flush();
+            }
+            if ($this->app->resolved(OrgTexts::class)) {
+                $this->app->make(OrgTexts::class)->flush();
             }
         };
         Event::listen(RequestHandled::class, $flush);

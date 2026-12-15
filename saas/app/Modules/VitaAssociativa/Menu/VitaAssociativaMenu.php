@@ -21,6 +21,7 @@ final readonly class VitaAssociativaMenu implements MenuSection
             new MenuLink('Vita associativa', '/gestionale/vita-associativa/convenzioni', 'Convenzioni', 'Receipt', Ability::ViewPeople, Feature::AssociationLife),
             new MenuLink('Vita associativa', '/gestionale/vita-associativa/documenti', 'Documenti', 'Inbox', Ability::ViewPeople, Feature::AssociationLife),
             new MenuLink('Vita associativa', '/gestionale/vita-associativa/verbali', 'Libro dei verbali', 'FileText', Ability::ViewPeople, Feature::AssociationLife),
+            new MenuLink('Vita associativa', '/gestionale/vita-associativa/direttivo', 'Consiglio direttivo', 'Users', Ability::ViewPeople, Feature::AssociationLife),
         ];
     }
 }

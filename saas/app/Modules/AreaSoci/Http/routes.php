@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\ApplicationFeeController;
+use App\Modules\AreaSoci\Http\Controllers\BankTransferController;
 use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
@@ -16,7 +18,9 @@ use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
+use App\Modules\AreaSoci\Http\Controllers\MemberStatementController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
+use App\Modules\AreaSoci\Http\Controllers\ProcessingFeesController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
 use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
@@ -61,6 +65,7 @@ $memberArea = function (): void {
         Route::put('/profilo/consensi', [MemberAreaController::class, 'consent'])->middleware('throttle:30,10')->name('member.profile.consent');
         Route::get('/quote', [MemberAreaController::class, 'payments'])->name('member.payments');
         Route::get('/ricevute/{receipt}.pdf', [MemberAreaController::class, 'receipt'])->whereUuid('receipt')->middleware('throttle:member-receipt')->name('member.receipt');
+        Route::get('/attestazione/{year}.pdf', [MemberStatementController::class, 'show'])->where('year', '20[0-9]{2}')->middleware('throttle:member-receipt')->name('member.statement');
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
         Route::get('/calendario.ics', [MemberAreaController::class, 'calendar'])->middleware('throttle:member-receipt')->name('member.calendar');
         Route::get('/prenotazioni/{booking}/biglietto', [MemberAreaController::class, 'ticket'])->whereUuid('booking')->middleware('throttle:member-receipt')->name('member.events.ticket');
@@ -71,6 +76,7 @@ $memberArea = function (): void {
         // Prenotazione per più persone (riepilogo, poi conferma) e prenotazioni fatte da altri soci o per altri soci.
         Route::post('/eventi/{session}/gruppo', [GroupBookingController::class, 'preview'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.preview')->middleware('member-rules');
         Route::post('/eventi/{session}/gruppo/conferma', [GroupBookingController::class, 'confirm'])->whereUuid('session')->middleware('throttle:member-book')->name('member.group.confirm')->middleware('member-rules');
+        Route::post('/prenotazioni/{booking}/cedi', [GroupBookingController::class, 'transfer'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.group.transfer')->middleware('member-rules');
         Route::post('/eventi/gruppo/annulla', [GroupBookingController::class, 'cancelDraft'])->middleware('throttle:member-cancel')->name('member.group.cancel');
         Route::post('/prenotazioni/{booking}/non-partecipo', [GroupBookingController::class, 'decline'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.decline');
         Route::post('/prenotazioni/{booking}/conferma', [GroupBookingController::class, 'confirmForMe'])->whereUuid('booking')->middleware('throttle:member-cancel')->name('member.group.accept');
@@ -126,6 +132,7 @@ $memberArea = function (): void {
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
         Route::post('/crediti/mese', [MemberPaymentsController::class, 'payMonthInCoins'])->middleware('throttle:member-book')->name('member.pay.coins');
         Route::post('/paga', [MemberPaymentsController::class, 'checkout'])->middleware('throttle:20,10')->name('member.pay.checkout');
+        Route::post('/bonifico/email', [BankTransferController::class, 'send'])->middleware('throttle:member-bank')->name('member.bank.email');
         Route::get('/pagamenti/{payment}/esito', [MemberPaymentsController::class, 'result'])->whereUuid('payment')->middleware('throttle:member-pay-result')->name('member.pay.result');
         Route::get('/pagamenti/{payment}/annullato', [MemberPaymentsController::class, 'cancelled'])->whereUuid('payment')->name('member.pay.cancelled');
     });
@@ -144,6 +151,11 @@ Route::middleware(['web', 'cookie-session'])->group(function (): void {
     Route::post('/dona/{slug}', [PublicDonationController::class, 'store'])->middleware('throttle:donations')->name('donation.submit');
     Route::get('/dona/{slug}/{payment}/esito', [PublicDonationController::class, 'result'])->whereUuid('payment')->name('donation.result');
     Route::get('/dona/{slug}/{payment}/annullato', [PublicDonationController::class, 'cancelled'])->whereUuid('payment')->name('donation.cancelled');
+    // Quota con la domanda di adesione: il link firmato arriva con l'email di ricevuta (opzione spenta di partenza).
+    Route::get('/adesione/{slug}/quota/{token}', [ApplicationFeeController::class, 'show'])->where('token', '[0-9a-f.-]{70,90}')->name('application.pay');
+    Route::post('/adesione/{slug}/quota/{token}', [ApplicationFeeController::class, 'pay'])->where('token', '[0-9a-f.-]{70,90}')->middleware('throttle:donations')->name('application.pay.submit');
+    Route::get('/adesione/{slug}/quota/{token}/{payment}/esito', [ApplicationFeeController::class, 'result'])->where('token', '[0-9a-f.-]{70,90}')->whereUuid('payment')->name('application.pay.result');
+    Route::get('/adesione/{slug}/quota/{token}/{payment}/annullato', [ApplicationFeeController::class, 'cancelled'])->where('token', '[0-9a-f.-]{70,90}')->whereUuid('payment')->name('application.pay.cancelled');
 });
 
 // Webhook di Stripe, sul sottodominio dell'associazione: niente sessione né CSRF, vale la firma.
@@ -175,10 +187,13 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/pagamenti-online/bonifico', [BankTransferController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.bank.update');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::get('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'index'])->middleware('can:org.settings')->name('payments.online.campaigns');
     Route::post('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'save'])->middleware('can:org.settings')->name('payments.online.campaigns.save');
     Route::delete('/pagamenti-online/raccolte/{campaign}', [DonationCampaignsController::class, 'destroy'])->whereNumber('campaign')->middleware('can:org.settings')->name('payments.online.campaigns.delete');
+    Route::get('/pagamenti-online/commissioni', [ProcessingFeesController::class, 'index'])->middleware('can:org.settings')->name('payments.online.fees');
+    Route::put('/pagamenti-online/commissioni', [ProcessingFeesController::class, 'update'])->middleware('can:org.settings')->name('payments.online.fees.update');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\Core\Contracts\MailText;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -21,6 +22,8 @@ final class MemberNotification extends Notification
         public readonly string $orgName,
         public readonly ?string $actionText = null,
         public readonly ?string $actionUrl = null,
+        /** @var list<string> righe in più dopo il testo (le coordinate per il bonifico) */
+        public readonly array $extra = [],
     ) {}
 
     /** @return list<string> */
@@ -35,10 +38,13 @@ final class MemberNotification extends Notification
             ->subject(MailText::plain($this->orgName).' · '.$this->subject)
             ->greeting($this->greeting)
             ->line($this->body);
+        foreach ($this->extra as $line) {
+            $message->line($line);
+        }
         if ($this->actionText !== null && $this->actionUrl !== null) {
             $message->action($this->actionText, $this->actionUrl);
         }
 
-        return $message->salutation('A presto, '.MailText::plain($this->orgName));
+        return $message->salutation(OrgTexts::say('A presto, {associazione}', ['associazione' => MailText::plain($this->orgName)]));
     }
 }

@@ -19,9 +19,11 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -210,7 +212,9 @@ final readonly class ActivityCancellation
     private function plan(Activity $a, array $ctx): array
     {
         $sessionOf = [];
-        foreach ($this->connection()->table('app.booking_payments as p')->join('app.session_bookings as b', 'b.id', '=', 'p.booking_id')
+        // Con un posto ceduto l'incasso conta per la prenotazione di chi l'ha ricevuto (che può aver cambiato data).
+        foreach ($this->connection()->table('app.booking_payments as p')->leftJoin('app.booking_payment_moves as m', 'm.transaction_id', '=', 'p.transaction_id')
+            ->join('app.session_bookings as b', static fn (JoinClause $j) => $j->whereRaw('b.id = coalesce(m.booking_id, p.booking_id)'))
             ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->where('s.activity_id', $a->id)->get(['p.transaction_id', 'b.session_id']) as $r) {
             $v = get_object_vars($r);
             if (is_string($v['transaction_id'] ?? null) && is_string($v['session_id'] ?? null)) {
@@ -377,8 +381,9 @@ final readonly class ActivityCancellation
         try {
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
             $course = $a->kind === ActivityKind::Course;
-            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification(($course ? 'Corso annullato: ' : 'Evento annullato: ').$a->name, 'Ciao '.$to['first_name'].',', [
-                ($course ? 'il corso «' : 'l\'evento «').$a->name.'» è stato annullato.'.($refund ? ' Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.' : '').' Ci dispiace per il disagio.',
+            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification(OrgTexts::say($course ? 'Corso annullato: {attivita}' : 'Evento annullato: {attivita}', ['attivita' => $a->name]), 'Ciao '.$to['first_name'].',', [
+                OrgTexts::say($course ? 'il corso «{attivita}» è stato annullato.{rimborso} Ci dispiace per il disagio.' : 'l\'evento «{attivita}» è stato annullato.{rimborso} Ci dispiace per il disagio.',
+                    ['attivita' => $a->name, 'rimborso' => $refund ? ' '.OrgTexts::say('Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.') : '']),
             ], $area, $org));
 
             return true;

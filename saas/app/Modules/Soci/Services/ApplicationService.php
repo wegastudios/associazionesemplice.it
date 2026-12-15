@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Core\Contracts\ApplicationPayments;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OrgTexts;
+use App\Modules\Soci\Contracts\ApplicationQuota;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Contracts\MemberType;
@@ -32,11 +35,14 @@ use Throwable;
  * con il genitore se è un minore, e i consensi dati nel modulo) o la respinge con un motivo. Le domande mai confermate
  * si cancellano dopo 30 giorni, le respinte dopo 90 (`saas:applications:prune`).
  */
-final readonly class ApplicationService
+final readonly class ApplicationService implements ApplicationQuota
 {
     public const ENABLED = 'soci.applications_enabled';
 
     public const NEEDS_RULES = 'soci.applications_rules';
+
+    /** Si può pagare la quota online con la domanda (spento di partenza): serve almeno un metodo di pagamento online pronto. */
+    public const PAY_ONLINE = ApplicationQuota::PAY_ONLINE;
 
     /** Tipi di socio che si possono chiedere online. */
     public const TYPES = ['ordinary', 'volunteer'];
@@ -71,6 +77,26 @@ final readonly class ApplicationService
     public function needsRules(): bool
     {
         return $this->settings->get(self::NEEDS_RULES, false) === true;
+    }
+
+    public function payOnline(): bool
+    {
+        return $this->settings->get(self::PAY_ONLINE, false) === true;
+    }
+
+    public function quotaInfo(string $applicationId): ?array
+    {
+        $a = Str::isUuid($applicationId) ? Application::query()->where('unconfirmed', false)->find($applicationId) : null;
+        if ($a === null) {
+            return null;
+        }
+
+        return [
+            'status' => $a->status, 'person_id' => $a->person_id,
+            'name' => trim($a->first_name.' '.$a->last_name),
+            'email' => $this->contactEmail($a->data, $a->minor),
+            'fee_cents' => $this->settings->int(MembershipService::DEFAULT_FEE, 0),
+        ];
     }
 
     /**
@@ -235,6 +261,12 @@ final readonly class ApplicationService
             return $person->id;
         });
 
+        // La quota pagata online con la domanda entra in prima nota sulla scheda nuova. Se non riesce resta «da controllare» tra i pagamenti online.
+        try {
+            app(ApplicationPayments::class)->accepted($application->id, $personId);
+        } catch (Throwable $e) {
+            report($e);
+        }
         $this->queueMail($application->id, 'accepted', $orgName);
 
         return $personId;
@@ -247,6 +279,12 @@ final readonly class ApplicationService
         }
         $application = $this->find($id, pending: true);
         $this->decide($application, 'rejected', mb_substr(trim($reason), 0, 200), null);
+        // La quota già pagata online va restituita: il pagamento passa «da controllare» tra i pagamenti online.
+        try {
+            app(ApplicationPayments::class)->rejected($application->id);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         // Il motivo resta nel gestionale; a chi ha fatto domanda va una risposta, senza dettagli interni.
         $this->queueMail($application->id, 'rejected', $orgName);
@@ -352,25 +390,60 @@ final readonly class ApplicationService
         $of = $application->minor ? ' del minore indicato nel modulo' : '';
         $office = (new OrgContacts($this->settings))->all();
         [$subject, $body] = match ($kind) {
-            'confirm' => ['Conferma la domanda di adesione', 'è arrivata una domanda di adesione che indica questo indirizzo email. Per mandarla alla segreteria devi confermarla: il link vale '.self::CONFIRM_HOURS.' ore. Se la domanda non l\'hai fatta tu, ignora questo messaggio: non succede nulla.'],
-            'received' => ['Domanda di adesione ricevuta', 'la domanda di adesione'.($application->minor ? ' per il minore indicato nel modulo' : '').' è stata ricevuta. La segreteria la esamina e ti risponde al più presto.'],
-            'accepted' => ['Domanda di adesione accolta', "la domanda di adesione{$of} è stata accolta. Per la tessera e la quota rivolgiti alla segreteria."],
-            'rejected' => ['Domanda di adesione non accolta', "la domanda di adesione{$of} non è stata accolta. Per chiarimenti rivolgiti alla segreteria".($office === null ? '.' : ': '.OrgContacts::line($office['email'], $office['phone']).'.')],
+            'confirm' => [OrgTexts::say('Conferma la domanda di adesione'), OrgTexts::say('è arrivata una domanda di adesione che indica questo indirizzo email. Per mandarla alla segreteria devi confermarla: il link vale {ore} ore. Se la domanda non l\'hai fatta tu, ignora questo messaggio: non succede nulla.', ['ore' => (string) self::CONFIRM_HOURS])],
+            'received' => [OrgTexts::say('Domanda di adesione ricevuta'), OrgTexts::say('la domanda di adesione{di_chi} è stata ricevuta. La segreteria la esamina e ti risponde al più presto.', ['di_chi' => $application->minor ? ' per il minore indicato nel modulo' : ''])],
+            'accepted' => [OrgTexts::say('Domanda di adesione accolta'), OrgTexts::say('la domanda di adesione{di_chi} è stata accolta. Per la tessera e la quota rivolgiti alla segreteria.', ['di_chi' => $of])],
+            'rejected' => [OrgTexts::say('Domanda di adesione non accolta'), OrgTexts::say('la domanda di adesione{di_chi} non è stata accolta. Per chiarimenti rivolgiti alla segreteria{contatti}.', ['di_chi' => $of, 'contatti' => $office === null ? '' : ': '.OrgContacts::line($office['email'], $office['phone'])])],
             default => [null, null],
         };
         if ($subject === null || $body === null) {
             return;
         }
         $link = null;
+        $action = 'Conferma la domanda';
         if ($kind === 'confirm') {
             $link = $this->confirmLink($application->id);
             if ($link === null) {
                 return;
             }
+        } else {
+            // Quota con la domanda (spenta di partenza): se è accesa e i pagamenti online sono pronti, il link per pagare subito.
+            [$body, $link] = $this->quotaText($application, $kind, $body);
+            $action = 'Paga la quota online';
         }
 
         // Siamo già dentro un lavoro in coda: la posta parte subito, senza accodarla una seconda volta.
-        Notification::route('mail', $email)->notifyNow(new MemberNotification($subject, 'Ciao,', $body, $orgName, $link === null ? null : 'Conferma la domanda', $link));
+        Notification::route('mail', $email)->notifyNow(new MemberNotification($subject, 'Ciao,', $body, $orgName, $link === null ? null : $action, $link));
+    }
+
+    /**
+     * La frase sulla quota nell'email di ricevuta, di accoglimento o di rifiuto, e il link per pagarla (solo nella ricevuta). Con la quota
+     * online spenta o senza pagamenti pronti il testo resta quello di sempre. Importi e frasi sono sempre gli stessi, mai testo del modulo.
+     *
+     * @return array{0: string, 1: string|null} testo e link
+     */
+    private function quotaText(Application $application, string $kind, string $body): array
+    {
+        $payments = app(ApplicationPayments::class);
+        $paid = $payments->paid($application->id);
+        $fee = $this->settings->int(MembershipService::DEFAULT_FEE, 0);
+        if ($kind === 'received' && $paid === null && $this->payOnline() && $fee > 0 && $payments->ready()) {
+            $slug = $this->directory->slug($this->context->require()->id);
+            $link = $slug === null ? null : $payments->link($application->id, $slug);
+            if ($link !== null) {
+                $euro = number_format($fee / 100, 2, ',', '.').' €';
+
+                return [$body.' La quota associativa è di '.$euro.': se vuoi puoi pagarla subito online dal pulsante qui sotto (il link vale '.ApplicationPayments::LINK_DAYS.' giorni). Se la domanda non viene accolta, ti restituiamo la quota.', $link];
+            }
+        }
+        if ($paid !== null && $kind === 'accepted' && $paid['status'] === 'settled') {
+            return [$body.' La quota che hai pagato online è stata registrata.', null];
+        }
+        if ($paid !== null && $kind === 'rejected' && $paid['status'] === 'review') {
+            return [$body.' La quota che hai pagato online ti sarà restituita.', null];
+        }
+
+        return [$body, null];
     }
 
     /**
