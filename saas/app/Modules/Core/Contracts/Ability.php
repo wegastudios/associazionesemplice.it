@@ -19,7 +19,7 @@ enum Ability: string
     case ManageOperators = 'org.operators';
     case ViewPeople = 'people.view';
     case EditPeople = 'people.edit';
-    /** Export dell'anagrafica con i dati sensibili: non per il commercialista. */
+    /** Export dell'anagrafica, codice fiscale, IBAN e note: anche per il commercialista, come nel plugin (titolare, 15/12/2026). */
     case ExportPeople = 'people.export';
     /** Dati sanitari (certificati medici): non per il commercialista. */
     case ViewHealth = 'health.view';
@@ -152,8 +152,8 @@ enum Ability: string
             self::ManageSubscription => $role === OrgRole::Owner,
             self::ManageFiscalRules => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Accountant], true),
             self::ManageSettings, self::ManageOperators, self::CloseFiscalYear, self::ViewAudit => in_array($role, [OrgRole::Owner, OrgRole::Admin], true),
-            self::EditPeople, self::ExportPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds, self::ViewActivities => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
-            self::ViewPeople, self::ViewAccounting, self::ViewFunds, self::ViewRefunds => true,
+            self::EditPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds, self::ViewActivities => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
+            self::ViewPeople, self::ExportPeople, self::ViewAccounting, self::ViewFunds, self::ViewRefunds => true,
         };
     }
 }

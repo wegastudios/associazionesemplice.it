@@ -69,10 +69,9 @@ it('mostra, stampa ed esporta il libro soci secondo i permessi', function (): vo
 
     // Chi può esportare vede le colonne complete e la lettura va nel registro; gli altri solo numero, nome, tessera e date.
     $this->orgContext()->run($this->org->id, fn () => expect(DB::table('audit.log')->where('action', 'member_book.viewed')->count())->toBe(1));
-    $this->actingAs($acc)->get('/gestionale/soci/libro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', false)->where('full', false)
-        ->where('rows.0.name', 'Fondatore Franco')->missing('rows.0.tax_code')->missing('rows.0.residence')->missing('rows.0.fee'));
-    $this->orgContext()->run($this->org->id, fn () => expect(DB::table('audit.log')->where('action', 'member_book.viewed')->count())->toBe(1));
-    $this->get('/gestionale/soci/libro.pdf')->assertForbidden();
+    $this->actingAs($acc)->get('/gestionale/soci/libro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', true)->where('full', true)->has('rows.0.tax_code'));
+    $this->orgContext()->run($this->org->id, fn () => expect(DB::table('audit.log')->where('action', 'member_book.viewed')->count())->toBe(2));
+    $this->get('/gestionale/soci/libro.pdf')->assertOk();
 });
 
 it('limita la frequenza con cui si apre il libro soci completo', function (): void {

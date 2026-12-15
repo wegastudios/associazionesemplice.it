@@ -46,7 +46,7 @@ it('chi può esportare l\'anagrafica scarica il fascicolo JSON della persona, e 
     expect($logged)->toBe(1);
 });
 
-it('il commercialista non scarica i dati personali', function (): void {
+it('il commercialista non scarica il fascicolo, che contiene i certificati medici', function (): void {
     $user = $this->createUser('commercialista@example.com', twoFactor: true);
     $this->addOperator($this->org, $user, OrgRole::Accountant);
 
