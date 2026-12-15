@@ -54,7 +54,7 @@ final readonly class SportHome implements HomeWidget
         }
         $overdue = 0;
         $pending = 0;
-        foreach ($this->work->contracts($today) as $c) {
+        foreach ($operator->can(Ability::IssueRefunds) ? $this->work->contracts($today) : [] as $c) {
             $overdue += $c['comm_status'] === 'overdue' ? 1 : 0;
             $pending += $c['comm_status'] === 'pending' ? 1 : 0;
         }
