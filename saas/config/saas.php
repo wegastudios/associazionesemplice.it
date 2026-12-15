@@ -386,6 +386,11 @@ return [
     'event_staff' => [
         'enabled' => filter_var(env('SAAS_EVENT_STAFF', false), FILTER_VALIDATE_BOOLEAN),
     ],
+    // Testi personalizzati (dal plugin): tipo di ente, termini e singoli testi di area soci, email e tessera, dal catalogo
+    // resources/testi/catalogo.json. Spenti di partenza: a interruttore spento ogni testo è quello scritto nel codice.
+    'custom_texts' => [
+        'enabled' => filter_var(env('SAAS_CUSTOM_TEXTS', false), FILTER_VALIDATE_BOOLEAN),
+    ],
     // Domande sui dati con l'AI (modulo Ai, saas/docs/AI.md): servono anche ai_byok e la chiave. Spenta di partenza.
     'ai_questions' => [
         'enabled' => filter_var(env('SAAS_AI_QUESTIONS', false), FILTER_VALIDATE_BOOLEAN),

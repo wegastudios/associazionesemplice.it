@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Attivita\Services;
 
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -33,9 +34,9 @@ final class GroupBookingNotification extends Notification
             $mail->line($line);
         }
         if ($this->areaUrl !== null) {
-            $mail->action($this->actionLabel, $this->areaUrl);
+            $mail->action(OrgTexts::say($this->actionLabel), $this->areaUrl);
         }
 
-        return $mail->salutation($this->orgName !== '' ? 'A presto, '.$this->orgName : 'A presto');
+        return $mail->salutation($this->orgName !== '' ? OrgTexts::say('A presto, {associazione}', ['associazione' => $this->orgName]) : 'A presto');
     }
 }

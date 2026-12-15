@@ -8,6 +8,7 @@ use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Comunicazioni\Contracts\ReminderSms;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Soci\Jobs\SendReminderEmail;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Rules\Age;
@@ -126,11 +127,12 @@ final readonly class ReminderService
 
         $date = date('d/m/Y', (int) strtotime($until));
         $about = $to['about'] !== '' ? " di {$to['about']}" : '';
+        $vars = ['di_chi' => $about, 'data' => $date];
         [$subject, $body] = match ($kind) {
-            'membership_soon' => ['La tessera sta per scadere', "la tessera associativa{$about} scade il {$date}. Puoi rinnovarla in segreteria."],
-            'membership_expired' => ['La tessera è scaduta', "la tessera associativa{$about} è scaduta il {$date}. Per partecipare alle attività rinnovala in segreteria."],
-            'cert_soon' => ['Il certificato medico sta per scadere', "il certificato medico{$about} scade il {$date}. Porta in segreteria quello nuovo prima di quella data."],
-            default => ['Il certificato medico è scaduto', "il certificato medico{$about} è scaduto il {$date}. Per partecipare alle attività sportive porta in segreteria quello nuovo."],
+            'membership_soon' => [OrgTexts::say('La tessera sta per scadere'), OrgTexts::say('la tessera associativa{di_chi} scade il {data}. Puoi rinnovarla in segreteria.', $vars)],
+            'membership_expired' => [OrgTexts::say('La tessera è scaduta'), OrgTexts::say('la tessera associativa{di_chi} è scaduta il {data}. Per partecipare alle attività rinnovala in segreteria.', $vars)],
+            'cert_soon' => [OrgTexts::say('Il certificato medico sta per scadere'), OrgTexts::say('il certificato medico{di_chi} scade il {data}. Porta in segreteria quello nuovo prima di quella data.', $vars)],
+            default => [OrgTexts::say('Il certificato medico è scaduto'), OrgTexts::say('il certificato medico{di_chi} è scaduto il {data}. Per partecipare alle attività sportive porta in segreteria quello nuovo.', $vars)],
         };
 
         // Siamo già dentro un lavoro in coda: la posta parte subito, senza accodarla una seconda volta.

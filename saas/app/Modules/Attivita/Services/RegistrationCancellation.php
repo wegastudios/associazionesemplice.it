@@ -17,6 +17,7 @@ use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Event;
@@ -337,10 +338,10 @@ final readonly class RegistrationCancellation
                 return false;
             }
             $what = $sessionDate !== null ? 'prenotazione' : 'iscrizione';
-            $line = 'la tua '.$what.' a «'.$a->name.'»'.($sessionDate !== null ? ' del '.date('d/m/Y', (int) strtotime($sessionDate)) : '').' è stata annullata.'
-                .($refund ? ' Il contributo che avevi versato ti verrà restituito: la segreteria ti contatterà.' : '');
+            $line = OrgTexts::say('la tua {cosa} a «{attivita}»{data} è stata annullata.', ['cosa' => $what, 'attivita' => $a->name, 'data' => $sessionDate !== null ? ' del '.date('d/m/Y', (int) strtotime($sessionDate)) : ''])
+                .($refund ? ' '.OrgTexts::say('Il contributo che avevi versato ti verrà restituito: la segreteria ti contatterà.') : '');
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
-            Notification::route('mail', $email)->notify(new GroupBookingNotification(($sessionDate !== null ? 'Prenotazione annullata: ' : 'Iscrizione annullata: ').$a->name,
+            Notification::route('mail', $email)->notify(new GroupBookingNotification(OrgTexts::say($sessionDate !== null ? 'Prenotazione annullata: {attivita}' : 'Iscrizione annullata: {attivita}', ['attivita' => $a->name]),
                 'Ciao '.(is_string($v['first_name'] ?? null) ? $v['first_name'] : '').',', [$line], $area, $org));
 
             return true;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\Core\Contracts\MailText;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -39,6 +40,6 @@ final class MemberNotification extends Notification
             $message->action($this->actionText, $this->actionUrl);
         }
 
-        return $message->salutation('A presto, '.MailText::plain($this->orgName));
+        return $message->salutation(OrgTexts::say('A presto, {associazione}', ['associazione' => MailText::plain($this->orgName)]));
     }
 }

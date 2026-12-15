@@ -11,6 +11,7 @@ use App\Modules\AreaSoci\Services\MemberTwoFactor;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\HostCookies;
 use App\Modules\Core\Contracts\Input;
+use App\Modules\Core\Contracts\OrgTexts;
 use DateTimeInterface;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\RedirectResponse;
@@ -56,7 +57,7 @@ final readonly class AccessController
             $this->access->requestEmail($email, $request->getSchemeAndHttpHost(), self::org($request)['name']);
         }
 
-        return redirect('/area/accesso')->with('member_login_step', 'code')->with('member_login_email', $email)->with('member_login_message', self::SENT);
+        return redirect('/area/accesso')->with('member_login_step', 'code')->with('member_login_email', $email)->with('member_login_message', OrgTexts::say(self::SENT));
     }
 
     public function code(Request $request): RedirectResponse
