@@ -9,13 +9,15 @@ use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Http\Request;
 
 /**
- * «password.confirm»: come quello di Laravel, ma ricorda se la password ha interrotto un salvataggio. In quel caso i dati
- * scritti non si conservano (possono essere chiavi dei fornitori) e dopo la conferma si torna alla pagina: bisogna dirlo,
- * altrimenti sembra salvato (Auth\PasswordConfirmedReply e la pagina Auth/ConfirmPassword).
+ * «password.confirm»: come quello di Laravel, ma un salvataggio fatto da una pagina non la abbandona. Quello di Laravel
+ * manda alla pagina della password e poi torna al modulo vuoto: sembra salvato e non lo è (15/12/2026, segnalato dal
+ * titolare). Qui la pagina riceve un errore riconoscibile, chiede la password in una finestra e ripete da sola la richiesta
+ * (resources/js/components/ConfermaPassword.vue). I dati scritti restano nel browser: mai nella sessione, spesso sono chiavi.
  */
 final class ConfirmPassword extends RequirePassword
 {
-    public const string INTERRUPTED = 'auth.password_interrupted';
+    /** La chiave dell'errore: la stessa in ConfermaPassword.vue. */
+    public const string ERROR = 'password_confirm';
 
     /**
      * @param  Request  $request
@@ -24,8 +26,8 @@ final class ConfirmPassword extends RequirePassword
      */
     public function handle($request, Closure $next, $redirectToRoute = null, $passwordTimeoutSeconds = null): mixed
     {
-        if ($this->shouldConfirmPassword($request, $passwordTimeoutSeconds)) {
-            $request->session()->put(self::INTERRUPTED, ! $request->isMethodSafe());
+        if (! $request->isMethodSafe() && $request->hasHeader('X-Inertia') && $this->shouldConfirmPassword($request, $passwordTimeoutSeconds)) {
+            return back()->withErrors([self::ERROR => 'Serve la tua password: l\'operazione non è ancora stata fatta.']);
         }
 
         return parent::handle($request, $next, $redirectToRoute, $passwordTimeoutSeconds);

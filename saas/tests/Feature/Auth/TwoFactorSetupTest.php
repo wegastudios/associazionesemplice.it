@@ -14,10 +14,6 @@ it('chiede di confermare la password prima di aprire la pagina', function (): vo
     $user = $this->createUser('anna@example.com');
 
     $this->actingAs($user)->get('/account/verifica-in-due-passaggi')->assertRedirect('/conferma-password');
-
-    // Si stava solo aprendo una pagina: dopo la conferma ci si arriva, senza l'avviso «ripeti l'operazione».
-    $this->get('/conferma-password')->assertInertia(fn (Assert $page) => $page->where('interrupted', false));
-    $this->post('/conferma-password', ['password' => $this::PASSWORD])->assertRedirect('/account/verifica-in-due-passaggi')->assertSessionMissing('warning');
 });
 
 it('attiva e conferma la verifica in due passaggi, poi mostra i codici di recupero', function (): void {

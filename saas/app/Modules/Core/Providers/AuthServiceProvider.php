@@ -9,7 +9,6 @@ use App\Modules\Core\Auth\Actions\EnableTwoFactorOnce;
 use App\Modules\Core\Auth\Actions\KeepTwoFactorForOperators;
 use App\Modules\Core\Auth\Actions\ResetUserPassword;
 use App\Modules\Core\Auth\Actions\UpdateUserPassword;
-use App\Modules\Core\Auth\PasswordConfirmedReply;
 use App\Modules\Core\Auth\PasswordRules;
 use App\Modules\Core\Auth\SamePasswordResetLinkResponse;
 use App\Modules\Core\Contracts\Ability;
@@ -17,7 +16,6 @@ use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\ProductCounters;
 use App\Modules\Core\Demo\DemoEnvironment;
-use App\Modules\Core\Http\Middleware\ConfirmPassword;
 use App\Modules\Core\Http\Middleware\EnforceSessionLimits;
 use App\Modules\Core\Models\User;
 use Illuminate\Auth\Events\Lockout;
@@ -34,7 +32,6 @@ use Inertia\Inertia;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
-use Laravel\Fortify\Contracts\PasswordConfirmedResponse;
 use Laravel\Fortify\Fortify;
 
 /** Accesso: Fortify con pagine Inertia, limiti ai tentativi, permessi degli operatori. */
@@ -46,7 +43,6 @@ final class AuthServiceProvider extends ServiceProvider
         $this->app->bind(EnableTwoFactorAuthentication::class, EnableTwoFactorOnce::class);
         $this->app->bind(DisableTwoFactorAuthentication::class, KeepTwoFactorForOperators::class);
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, SamePasswordResetLinkResponse::class);
-        $this->app->bind(PasswordConfirmedResponse::class, PasswordConfirmedReply::class);
     }
 
     public function boot(): void
@@ -74,9 +70,7 @@ final class AuthServiceProvider extends ServiceProvider
             'token' => $request->route('token'),
             'email' => $request->string('email')->toString(),
         ]));
-        Fortify::confirmPasswordView(static fn (Request $request) => Inertia::render('Auth/ConfirmPassword', [
-            'interrupted' => $request->session()->get(ConfirmPassword::INTERRUPTED) === true,
-        ]));
+        Fortify::confirmPasswordView(static fn () => Inertia::render('Auth/ConfirmPassword'));
 
         // Tentativi di accesso: 5 al minuto per email e indirizzo, 20 al minuto per indirizzo.
         RateLimiter::for('login', static function (Request $request): array {
