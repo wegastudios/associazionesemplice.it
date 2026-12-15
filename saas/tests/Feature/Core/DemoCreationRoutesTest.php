@@ -52,8 +52,8 @@ function demoExemptions(): array
         'gestionale/soci/{person}/elimina',
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.
         'gestionale/preventivo', 'gestionale/preventivo/{budget}/copia', 'gestionale/preventivo/{budget}/approva', 'gestionale/preventivo/{budget}/riapri',
-        // Add-on Sport e Sito: non sono in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
-        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/percorso/proposte', 'gestionale/sito/{site}/blocchi', 'gestionale/sito/{site}/percorso/scelta', 'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/logo', 'gestionale/sito/{site}/immagini/abbina', 'gestionale/sito/{site}/immagini/genera', 'gestionale/sito/{site}/moduli', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
+        // Sito: file, immagini generate e script restano spenti. Add-on Sport: nella demo si legge soltanto.
+        'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/logo', 'gestionale/sito/{site}/immagini/genera', 'gestionale/sito/{site}/moduli', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
         'gestionale/vita-associativa/direttivo', 'gestionale/vita-associativa/direttivo/posti', 'gestionale/vita-associativa/direttivo/{person}/togli',
@@ -70,6 +70,8 @@ function demoExemptions(): array
         'gestionale/partita-doppia/cespiti', 'gestionale/partita-doppia/{year}/quote-da-incassare',
     ];
     $actions = [
+        // Sito: un solo sito nel piano della demo, al massimo 30 pagine da 25 blocchi, testi dal generatore finto; l'azzeramento lo elimina.
+        'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/percorso/proposte', 'gestionale/sito/{site}/percorso/scelta', 'gestionale/sito/{site}/blocchi', 'gestionale/sito/{site}/immagini/abbina',
         'gestionale/configurazione/rimanda', 'gestionale/attivita/{activity}/archivia', 'gestionale/risorse/{resource}/archivia',
         'gestionale/attivita/{activity}/presenze', 'gestionale/attivita/{activity}/orario/cambia', 'gestionale/attivita/{activity}/date/orario', 'gestionale/attivita/{activity}/date/dividi-in-turni', 'gestionale/attivita/{activity}/iscrizioni/{person}/chiudi', 'gestionale/attivita/ospiti-da-invitare/{person}/fatto', 'gestionale/calendario/collegamento', 'gestionale/calendario/collegamento/rigenera', 'gestionale/attivita/{activity}/iscrizioni/{person}/contributo', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno', 'gestionale/attivita/{activity}/iscrizioni/{person}/turno/lezione',
         'gestionale/attivita/date/{session}/annulla', 'gestionale/attivita/prenotazioni/{booking}/annulla', 'gestionale/attivita/prenotazioni/{booking}/sposta', 'gestionale/prenotazioni/{reservation}/annulla',
