@@ -21,13 +21,16 @@ namespace App\Modules\Attivita\Contracts;
  * data di nascita e codice fiscale; se tra loro c'è un minorenne serve `guardian_ok` (la spunta con GUARDIAN_TEXT), se c'è un adulto
  * serve `adults_ok` (la spunta con ADULTS_TEXT), ogni volta. Tutti o nessuno; il contributo di tutti è a carico di chi ha scritto.
  *
+ * Luogo di nascita, indirizzo, CAP, comune e provincia di chi scrive sono facoltativi (OPTIONAL_FIELDS); delle altre persone non si
+ * chiedono. Stanno cifrati nella richiesta e vanno nella scheda solo se si crea adesso: una scheda già in anagrafica non cambia.
+ *
  * `ip`: l'indirizzo di chi scrive, usato solo (come impronta) per il tetto dei posti per connessione; non si conserva.
  * Chi chiama request() ha già raccolto la presa visione dell'informativa sulla privacy.
  *
  * @phpstan-type OpenDate array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}
  * @phpstan-type Opening array{open: bool, reason: string|null, kind: string, name: string, dates: list<OpenDate>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>, max_seats?: int, fee_unit?: string, slots?: list<array{key: string, label: string, left: int}>}
  * @phpstan-type Companion array{first_name: string, last_name: string, birth_date: string, tax_code: string}
- * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, note?: string|null, companions?: list<Companion>, guardian_ok?: bool, adults_ok?: bool, slot?: string|null, ip?: string|null}
+ * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, birth_place?: string|null, address?: string|null, zip?: string|null, city?: string|null, province?: string|null, note?: string|null, companions?: list<Companion>, guardian_ok?: bool, adults_ok?: bool, slot?: string|null, ip?: string|null}
  */
 interface PublicRequests
 {
@@ -40,6 +43,9 @@ interface PublicRequests
 
     /** Posti al massimo per una richiesta, chi scrive compreso. */
     public const MAX_SEATS = 10;
+
+    /** Dati facoltativi di chi scrive, con i caratteri al massimo (oltre si accorciano), come nel modulo del plugin. */
+    public const OPTIONAL_FIELDS = ['birth_place' => 120, 'address' => 190, 'zip' => 12, 'city' => 100, 'province' => 5];
 
     /** La dichiarazione accanto alla casella `guardian_ok` (testo del plugin). */
     public const GUARDIAN_TEXT = 'Se tra le persone indicate ci sono minorenni, dichiaro di essere genitore o tutore e di rispondere di loro.';

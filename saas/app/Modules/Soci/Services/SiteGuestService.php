@@ -12,6 +12,7 @@ use App\Modules\Soci\Contracts\SiteGuests;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Rules\Age;
 use App\Modules\Soci\Rules\Phone;
+use App\Modules\Soci\Rules\PostalAddress;
 use App\Modules\Soci\Rules\TaxCode;
 use Illuminate\Support\Str;
 
@@ -36,6 +37,12 @@ final readonly class SiteGuestService implements SiteGuests
             'phone' => $text('phone', 60),
             'tax_code' => TaxCode::normalize($text('tax_code', 32)),
             'birth_date' => Age::parse($text('birth_date', 20)) ?? '',
+            // Facoltativi, con le lunghezze del plugin (ApplicationRules).
+            'birth_place' => $text('birth_place', 120),
+            'address' => $text('address', 190),
+            'zip' => $text('zip', 12),
+            'city' => $text('city', 100),
+            'province' => mb_strtoupper($text('province', 5)),
         ];
         $errors = [];
         if ($clean['first_name'] === '' || $clean['last_name'] === '') {
@@ -108,6 +115,7 @@ final readonly class SiteGuestService implements SiteGuests
         if ($email !== '' && Person::query()->where('email', $email)->exists()) {
             $email = ''; // già usata da un'altra persona: resta solo nella richiesta
         }
+        $address = PostalAddress::line($applicant['address'] ?? '', $applicant['zip'] ?? '', $applicant['city'] ?? '', $applicant['province'] ?? '');
         $data = [
             'type' => MemberType::Guest->value,
             'first_name' => $applicant['first_name'],
@@ -116,6 +124,8 @@ final readonly class SiteGuestService implements SiteGuests
             'phone' => $applicant['phone'],
             'tax_code' => $applicant['tax_code'],
             'birth_date' => $applicant['birth_date'],
+            'birth_place' => $applicant['birth_place'] ?? null,
+            'address' => $address === '' ? null : ['text' => $address],
             'joined_on' => now('Europe/Rome')->toDateString(),
         ];
         $person = Person::withoutAudit(fn (): Person => $this->people->create($data, viaSite: true));

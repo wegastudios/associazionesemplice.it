@@ -18,6 +18,7 @@ use App\Modules\Attivita\Rules\CourseSlots;
 use App\Modules\Attivita\Rules\SessionRules;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\MailText;
@@ -83,6 +84,17 @@ final readonly class PublicRequestService implements PublicRequests
 
     private const FIELDS = ['tax_code', 'birth_date'];
 
+    /** Dati del modulo che, prenotata la richiesta, stanno nelle schede: dalla richiesta si tolgono. */
+    private const CARD_DATA = ['companions' => true, 'birth_place' => true, 'address' => true, 'zip' => true, 'city' => true, 'province' => true];
+
+    /** Per quanto si contano le richieste scartate (come il plugin: «negli ultimi giorni»). */
+    private const DROPPED_SECONDS = 7 * 86400;
+
+    /** Scartate perché la coda era al tetto, o perché la stessa email o connessione aveva già chiesto molti posti. */
+    private const DROPPED_QUEUE = 'queue';
+
+    private const DROPPED_SEATS = 'seats';
+
     private const CLOSED = 'Per questa attività non si può chiedere un posto dal sito.';
 
     private const COURSE_CLOSED = 'In questo momento non si può chiedere l\'iscrizione a questo corso dal sito: rivolgiti alla segreteria.';
@@ -110,6 +122,7 @@ final readonly class PublicRequestService implements PublicRequests
         private GuestInvites $invites,
         private SiteGuests $guests,
         private OrgContacts $contacts,
+        private BankTransfer $bank,
         private OrgSettings $settings,
         private RateLimiter $limiter,
         private AuditLog $audit,
@@ -214,19 +227,21 @@ final readonly class PublicRequestService implements PublicRequests
         $where = $this->officeSuffix();
         // Coda al tetto: la richiesta non si registra e chi scrive lo legge subito (come queue_refusal del plugin).
         if ($this->queueFull()) {
+            $this->countDropped(self::DROPPED_QUEUE);
             throw new ActivityError('In questo momento non possiamo ricevere altre richieste per questa attività: riprova più tardi o scrivi alla segreteria'.$where.'.');
         }
         // Troppi posti dalla stessa email o connessione nelle ultime 24 ore (come admit del plugin): si dice apertamente, nessuna richiesta.
         $emailHash = hash('sha256', Str::lower($applicant['email']));
         $asked = PublicRequest::query()->where('email_hash', $emailHash)->where('created_at', '>', now()->subHours(24))->sum('seats');
         if ((is_numeric($asked) ? (int) $asked : 0) + $seats > self::SEATS_PER_EMAIL) {
+            $this->countDropped(self::DROPPED_SEATS);
             throw new ActivityError('Con questo indirizzo email sono già stati chiesti molti posti nelle ultime 24 ore: per altri posti scrivi alla segreteria'.$where.'.');
         }
         $ip = is_string($person['ip'] ?? null) ? trim($person['ip']) : '';
         $ipKey = $ip === '' ? null : 'public-request-seats:'.$this->context->require()->id.':'.hash('sha256', $ip);
         if ($ipKey !== null) {
-            $fromIp = $this->limiter->attempts($ipKey);
-            if ((is_numeric($fromIp) ? (int) $fromIp : 0) + $seats > self::SEATS_PER_IP) {
+            if ($this->attempts($ipKey) + $seats > self::SEATS_PER_IP) {
+                $this->countDropped(self::DROPPED_SEATS);
                 throw new ActivityError('Da questa connessione sono già stati chiesti molti posti nelle ultime 24 ore: riprova più tardi o scrivi alla segreteria'.$where.'.');
             }
         }
@@ -235,7 +250,8 @@ final readonly class PublicRequestService implements PublicRequests
             'activity_id' => $activityId,
             'session_id' => $course ? null : $sessionId,
             'seats' => $seats,
-            'applicant' => $applicant + ($note !== '' ? ['note' => $note] : []) + ($companions !== [] ? ['companions' => $companions] : [])
+            // I dati facoltativi lasciati vuoti non si conservano.
+            'applicant' => array_filter($applicant, static fn (string $v): bool => $v !== '') + ($note !== '' ? ['note' => $note] : []) + ($companions !== [] ? ['companions' => $companions] : [])
                 + ($minor ? ['guardian_ok' => true] : []) + ($adults > 0 ? ['adults_ok' => true] : []) + ($slot !== null ? ['slot' => $slot] : []),
             'email_hash' => $emailHash,
             'token_hash' => hash('sha256', $token),
@@ -279,7 +295,7 @@ final readonly class PublicRequestService implements PublicRequests
         $course = $activity !== null && $activity->kind === ActivityKind::Course; // l'iscrizione a un corso la approva sempre la segreteria
         if ($activity !== null && ($course || $activity->getAttribute('site_approval') === true)) {
             $name = MailText::plain($activity->name);
-            $this->staffMail('Richiesta di '.($course ? 'iscrizione' : 'partecipazione').' da approvare: '.$activity->name, [
+            $this->staffMail($activity, 'Richiesta di '.($course ? 'iscrizione' : 'partecipazione').' da approvare: '.$activity->name, [
                 $course ? 'è arrivata una richiesta di iscrizione al corso «'.$name.'».' : 'è arrivata una richiesta di partecipazione a «'.$name.'» ('.self::seatsText($row->seats).').',
                 'Approvala o rifiutala dalle richieste dal sito.',
             ]);
@@ -361,6 +377,29 @@ final readonly class PublicRequestService implements PublicRequests
     public function queueFull(): bool
     {
         return $this->openCount() >= $this->max();
+    }
+
+    /**
+     * Gli avvisi sulla coda per la segreteria (queue_alert del plugin): `full` quando è al tetto, con quante richieste nuove sono
+     * state scartate negli ultimi giorni; `seats` se ne sono state respinte perché una email o una connessione aveva già chiesto
+     * molti posti. Sono solo conteggi, senza dati di chi scriveva.
+     *
+     * @return array{full: string|null, seats: string|null}
+     */
+    public function queueAlert(): array
+    {
+        $open = $this->openCount();
+        $max = $this->max();
+        $dropped = $this->attempts($this->droppedKey(self::DROPPED_QUEUE));
+        $seats = $this->attempts($this->droppedKey(self::DROPPED_SEATS));
+
+        return [
+            'full' => $open < $max ? null : 'Ce ne sono '.$open.' in attesa (il limite è '.$max.')'
+                .($dropped > 0 ? ' e '.$dropped.($dropped === 1 ? ' nuova richiesta è stata scartata' : ' nuove richieste sono state scartate').' negli ultimi giorni' : '')
+                .': chi scrive adesso legge di riprovare più tardi o di scrivere alla segreteria. Approva o rifiuta quelle in attesa.',
+            'seats' => $seats === 0 ? null : ($seats === 1 ? '1 richiesta è stata respinta' : $seats.' richieste sono state respinte')
+                .' negli ultimi giorni perché una email o una connessione aveva già chiesto molti posti.',
+        ];
     }
 
     /** La segreteria approva: si prenota (o si iscrive) anche con dati diversi da una scheda esistente (si usa quella). */
@@ -661,9 +700,8 @@ final readonly class PublicRequestService implements PublicRequests
             $seats = count($bookings);
             $hours = $a->hold_hours ?? self::PAY_HOURS;
             $deadline = $fee > 0 ? CarbonImmutable::now()->addHours($hours) : null;
-            // I dati delle altre persone ora stanno nelle loro schede: dalla richiesta si tolgono.
             $row->fill(['status' => 'booked', 'person_id' => $bookings[0]->person_id, 'booking_id' => $bookings[0]->id, 'deadline' => $deadline, 'decided_at' => now(), 'decided_by' => $userId,
-                'applicant' => array_diff_key($row->applicant, ['companions' => true])])->save();
+                'applicant' => array_diff_key($row->applicant, self::CARD_DATA)])->save();
             if ($others !== []) {
                 $this->connection()->table('app.public_request_people')->insert($others);
             }
@@ -722,11 +760,12 @@ final readonly class PublicRequestService implements PublicRequests
         $fee = $this->firstDue($a, $enrollment->person_id, $month);
         $hours = $a->hold_hours ?? self::PAY_HOURS;
         $deadline = $fee > 0 ? CarbonImmutable::now()->addHours($hours) : null;
-        $row->fill(['status' => 'booked', 'person_id' => $enrollment->person_id, 'enrollment_id' => $enrollment->id, 'deadline' => $deadline, 'decided_at' => now(), 'decided_by' => $userId])->save();
+        $row->fill(['status' => 'booked', 'person_id' => $enrollment->person_id, 'enrollment_id' => $enrollment->id, 'deadline' => $deadline, 'decided_at' => now(), 'decided_by' => $userId,
+            'applicant' => array_diff_key($row->applicant, self::CARD_DATA)])->save();
         $this->audit->record('public_request.enrolled', 'app.public_requests', $row->id, ['activity' => $a->id, 'enrollment' => $enrollment->id, 'month' => $month, 'fee' => $fee]);
         $lines = ['la tua richiesta di iscrizione al corso «'.MailText::plain($a->name).'» è stata approvata: sei iscritto dal mese di '.mb_strtolower(ActivityService::monthLabel($month)).($slot !== null ? ', turno '.$slot : '').'.'];
         if ($fee > 0 && $deadline !== null) {
-            $lines[] = $this->payLine($a, $row, $fee, $hours, $deadline, 'confermare l\'iscrizione', 'l\'iscrizione viene annullata');
+            $lines = [...$lines, ...$this->payLines($a, $row, $fee, $hours, $deadline, 'confermare l\'iscrizione', 'l\'iscrizione viene annullata')];
         } elseif ($this->sessions->previewFee($a, true) > 0) {
             $lines[] = 'Per il contributo scrivi alla segreteria'.$this->officeSuffix().'.';
         }
@@ -807,7 +846,7 @@ final readonly class PublicRequestService implements PublicRequests
                 .' come ospite. Rifiuta la richiesta, oppure '.($course ? 'iscrivi' : 'prenota').' il socio dalla sua scheda.'];
         }
         $this->audit->record('public_request.member_tax_code', 'app.public_requests', $row->id, ['activity' => $activity->id, 'person_id' => $member['id']]);
-        $this->staffMail('Richiesta di partecipazione da verificare: '.$activity->name, [
+        $this->staffMail($activity, 'Richiesta di partecipazione da verificare: '.$activity->name, [
             'è arrivata una richiesta di partecipazione a «'.MailText::plain($activity->name).'» ('.self::seatsText($row->seats).') con il codice fiscale del socio '.MailText::plain($name).'.',
             'Non è stata prenotata e a chi l\'ha inviata non è stato detto il motivo. Rifiutala, oppure contatta il socio: i soci prenotano dalla propria area.',
         ]);
@@ -825,7 +864,7 @@ final readonly class PublicRequestService implements PublicRequests
     private function holdForOffice(PublicRequest $row, Activity $activity, string $reason, string $advice): array
     {
         $this->audit->record('public_request.held', 'app.public_requests', $row->id, ['activity' => $activity->id]);
-        $this->staffMail('Richiesta di partecipazione da verificare: '.$activity->name, [
+        $this->staffMail($activity, 'Richiesta di partecipazione da verificare: '.$activity->name, [
             'è arrivata una richiesta di partecipazione a «'.MailText::plain($activity->name).'» ('.self::seatsText($row->seats).'). '.$reason,
             'Non è stata prenotata. '.$advice,
         ]);
@@ -849,31 +888,63 @@ final readonly class PublicRequestService implements PublicRequests
         $what = '«'.MailText::plain($a->name).'» del '.$when;
         $lines = [$seats > 1 ? 'i '.$seats.' posti che hai chiesto per '.$what.' sono prenotati.' : 'il tuo posto per '.$what.' è prenotato.'];
         if ($fee > 0 && $deadline !== null) {
-            $lines[] = $this->payLine($a, $row, $fee, $hours, $deadline, $seats > 1 ? 'confermare i posti' : 'confermare il posto', $seats > 1 ? 'i posti tornano liberi' : 'il posto torna libero');
+            $lines = [...$lines, ...$this->payLines($a, $row, $fee, $hours, $deadline, $seats > 1 ? 'confermare i posti' : 'confermare il posto', $seats > 1 ? 'i posti tornano liberi' : 'il posto torna libero')];
         }
         $lines[] = 'Per disdire scrivi alla segreteria'.$this->officeSuffix().'.';
         $this->mail($row->field('email'), 'Prenotazione: '.$a->name, 'Ciao '.MailText::plain($row->field('first_name')).',', $lines);
     }
 
-    /** Quanto, entro quando e come pagare (pay_steps del plugin): $goal cosa si conferma, $otherwise cosa succede senza pagamento. */
-    private function payLine(Activity $a, PublicRequest $row, int $fee, int $hours, CarbonImmutable $deadline, string $goal, string $otherwise): string
+    /**
+     * Quanto, entro quando e come pagare (pay_steps del plugin): $goal cosa si conferma, $otherwise cosa succede senza pagamento.
+     * Con il bonifico attivo i due passi e le coordinate dell'associazione, altrimenti si chiedono alla segreteria.
+     *
+     * @return list<string>
+     */
+    private function payLines(Activity $a, PublicRequest $row, int $fee, int $hours, CarbonImmutable $deadline, string $goal, string $otherwise): array
     {
         $until = $deadline->setTimezone('Europe/Rome');
+        $within = 'entro '.($hours === 1 ? '1 ora' : $hours.' ore').' (cioè entro il '.$until->format('d/m/Y').' alle '.$until->format('H:i').')';
+        $tag = '«'.MailText::plain($a->name.' – '.$row->field('last_name')).'»';
+        if (! $this->bank->enabled()) {
+            return ['Il contributo è di '.Money::format($fee).'. Per '.$goal.' versalo '.$within.': per i dati del bonifico scrivi alla segreteria'.$this->officeSuffix()
+                .', indicando '.$tag.'. Se il pagamento non arriva in tempo '.$otherwise.'.'];
+        }
 
-        return 'Il contributo è di '.Money::format($fee).'. Per '.$goal.' versalo entro '.($hours === 1 ? '1 ora' : $hours.' ore')
-            .' (cioè entro il '.$until->format('d/m/Y').' alle '.$until->format('H:i').'): per i dati del bonifico scrivi alla segreteria'.$this->officeSuffix()
-            .', indicando «'.MailText::plain($a->name.' – '.$row->field('last_name')).'». Se il pagamento non arriva in tempo '.$otherwise.'.';
+        return [
+            'Per '.$goal.':',
+            '1. fai un bonifico istantaneo di '.Money::format($fee).' con i dati qui sotto;',
+            '2. '.$within.' manda la ricevuta del bonifico alla segreteria'.$this->officeSuffix().' scrivendo '.$tag.'.',
+            'Se la ricevuta non arriva in tempo '.$otherwise.'.',
+            ...$this->bank->lines(MailText::plain(BankTransfer::reason($row->field('last_name'), $row->field('first_name'), [$a->name]))),
+        ];
+    }
+
+    /**
+     * Chi riceve gli avvisi di una richiesta (staff_recipients del plugin): la segreteria e il referente dell'attività, se ha
+     * un'email valida e diversa. Ognuno riceve la sua email, senza vedere l'indirizzo dell'altro.
+     *
+     * @return list<string>
+     */
+    private function staffRecipients(Activity $a): array
+    {
+        $office = $this->contacts->email();
+        $contact = $a->instructor_person_id === null ? null : $this->connection()->table('app.people')->where('id', $a->instructor_person_id)
+            ->whereNull('deleted_at')->whereNull('anonymized_at')->whereNull('left_on')->value('email');
+        $out = $office === null ? [] : [$office];
+        if (is_string($contact) && filter_var($contact, FILTER_VALIDATE_EMAIL) !== false && Str::lower($contact) !== Str::lower($office ?? '')) {
+            $out[] = $contact;
+        }
+
+        return $out;
     }
 
     /** @param  list<string>  $lines */
-    private function staffMail(string $subject, array $lines): void
+    private function staffMail(Activity $a, string $subject, array $lines): void
     {
-        $office = $this->contacts->email();
-        if ($office === null) {
-            return;
-        }
         $app = config('app.url');
-        $this->mail($office, $subject, 'Ciao,', $lines, (is_string($app) ? rtrim($app, '/') : '').'/gestionale/attivita/richieste-dal-sito');
+        foreach ($this->staffRecipients($a) as $to) {
+            $this->mail($to, $subject, 'Ciao,', $lines, (is_string($app) ? rtrim($app, '/') : '').'/gestionale/attivita/richieste-dal-sito');
+        }
     }
 
     /** @param  list<string>  $lines */
@@ -951,6 +1022,7 @@ final readonly class PublicRequestService implements PublicRequests
         $out = [[
             'first_name' => $row->field('first_name'), 'last_name' => $row->field('last_name'), 'email' => $row->field('email'),
             'phone' => $row->field('phone'), 'tax_code' => $row->field('tax_code'), 'birth_date' => $row->field('birth_date'),
+            'birth_place' => $row->field('birth_place'), 'address' => $row->field('address'), 'zip' => $row->field('zip'), 'city' => $row->field('city'), 'province' => $row->field('province'),
         ]];
         foreach ($row->companions() as $p) {
             $out[] = ['first_name' => $p['first_name'], 'last_name' => $p['last_name'], 'email' => '', 'phone' => $row->field('phone'), 'tax_code' => $p['tax_code'], 'birth_date' => $p['birth_date']];
@@ -1130,6 +1202,23 @@ final readonly class PublicRequestService implements PublicRequests
             ->where(static fn (QueryBuilder $q): QueryBuilder => $q->where('status', 'approval')
                 ->orWhere(static fn (QueryBuilder $n): QueryBuilder => $n->where('status', 'new')->where('created_at', '>', now()->subHours(self::CONFIRM_HOURS))))
             ->count();
+    }
+
+    private function countDropped(string $why): void
+    {
+        $this->limiter->increment($this->droppedKey($why), self::DROPPED_SECONDS); // solo un contatore: nessuna riga nel registro, un invio ripetuto lo riempirebbe
+    }
+
+    private function droppedKey(string $why): string
+    {
+        return 'public-request-dropped:'.$why.':'.$this->context->require()->id;
+    }
+
+    private function attempts(string $key): int
+    {
+        $n = $this->limiter->attempts($key);
+
+        return is_numeric($n) ? (int) $n : 0;
     }
 
     private function max(): int
