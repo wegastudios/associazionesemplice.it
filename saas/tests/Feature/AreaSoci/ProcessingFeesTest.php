@@ -119,9 +119,11 @@ it('accesa su un metodo aggiunge la voce, la mostra sotto il pulsante e la regis
 it('mai sulla donazione: solo donazione senza commissione, in mezzo ad altre voci la commissione è sul resto', function (): void {
     $this->actingAs($this->owner)->put('/gestionale/pagamenti-online/commissioni', ['stripe_fixed' => '0,25', 'stripe_pct' => '1,5', 'stripe_pass' => true])->assertSessionHasNoErrors();
     $this->actingAs($this->owner)->put('/gestionale/pagamenti-online/donazioni', ['checkout' => true, 'amount' => '5'])->assertSessionHasNoErrors();
-    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_f', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_f'])]);
+    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::sequence()
+        ->push(['id' => 'cs_test_f', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_f'])
+        ->push(['id' => 'cs_test_g', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_g'])]);
     $member = fn () => $this->withUnencryptedCookie('as_socio', $this->cookie);
-    $member()->post($this->host.'/area/paga', ['keys' => [], 'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
+    $member()->post($this->host.'/area/paga', ['keys' => [],'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
     $this->orgContext()->run($this->org->id, function (): void {
         $p = app(OnlinePayments::class)->list(null)[0];
         expect($p['amount_cents'])->toBe(1000)->and($p['items'])->toHaveCount(1);
