@@ -2,7 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ pending: Array, decided: Array, firstFreeCard: String, formUrl: String, settings: Object, canEdit: Boolean, canSettings: Boolean, privacyNotice: Boolean });
+const props = defineProps({ pending: Array, decided: Array, firstFreeCard: String, formUrl: String, settings: Object, canEdit: Boolean, canSettings: Boolean, privacyNotice: Boolean, payReady: Boolean });
 
 const settingsForm = useForm({ ...props.settings });
 const saveSettings = () => settingsForm.post('/gestionale/domande/impostazioni', { preserveScroll: true });
@@ -46,6 +46,8 @@ const field = 'field';
                 <label class="flex items-center gap-2 sm:col-span-2"><input v-model="settingsForm.applications_enabled" type="checkbox" /> Ricevi le domande di adesione online</label>
                 <p v-if="formUrl && settingsForm.applications_enabled" class="sm:col-span-2 text-muted">Indirizzo del modulo da pubblicare sul sito: <a :href="formUrl" class="font-semibold text-accent hover:underline" target="_blank" rel="noopener">{{ formUrl }}</a></p>
                 <label class="flex items-center gap-2 sm:col-span-2"><input v-model="settingsForm.applications_rules" type="checkbox" /> Chiedi di accettare il regolamento</label>
+                <label class="flex items-center gap-2 sm:col-span-2"><input v-model="settingsForm.applications_pay" type="checkbox" /> Chi fa domanda può pagare subito la quota online</label>
+                <p v-if="settingsForm.applications_pay" class="sm:col-span-2 text-muted">Il link per pagare arriva nell'email di ricevuta e vale 14 giorni. La quota resta trattenuta finché decidi: se accogli la domanda entra in prima nota, se la respingi va restituita dai Pagamenti online. <span v-if="!payReady" class="font-semibold text-danger">Serve almeno un metodo di pagamento online pronto.</span></p>
                 <label class="space-y-1"><span class="block font-semibold">Indirizzo dell'informativa privacy</span><input v-model="settingsForm.privacy_url" type="url" placeholder="https://" :class="field" /><span v-if="settingsForm.errors.privacy_url" class="text-danger">{{ settingsForm.errors.privacy_url }}</span></label>
                 <p v-if="privacyNotice" class="text-xs text-muted sm:col-span-2">Non hai ancora un'informativa? <Link href="/gestionale/soci/informativa" class="text-accent hover:underline">Guarda il modello generato dai Dati dell'ente</Link> (da far verificare al consulente).</p>
                 <label class="space-y-1"><span class="block font-semibold">Indirizzo del regolamento</span><input v-model="settingsForm.rules_url" type="url" placeholder="https://" :class="field" /><span v-if="settingsForm.errors.rules_url" class="text-danger">{{ settingsForm.errors.rules_url }}</span></label>
