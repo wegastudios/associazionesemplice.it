@@ -76,7 +76,10 @@ final class SpecValidator
 
             return;
         }
-        self::onlyKeys($theme, ['palette', 'font'], 'theme', $errors);
+        self::onlyKeys($theme, ['palette', 'font', 'primary'], 'theme', $errors);
+        if (array_key_exists('primary', $theme) && (! is_string($theme['primary']) || preg_match('/^#[0-9a-f]{6}$/', $theme['primary']) !== 1 || ! Palette::readable($theme['primary']))) {
+            $errors[] = 'theme.primary: colore non ammesso (serve «#rrggbb» abbastanza scuro da leggere il testo).';
+        }
         if (! is_string($theme['palette'] ?? null) || Palette::tryFrom($theme['palette']) === null) {
             $errors[] = 'theme.palette: palette non ammessa.';
         }

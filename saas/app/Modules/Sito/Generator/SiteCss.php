@@ -11,9 +11,9 @@ use App\Modules\Sito\Spec\Palette;
 final class SiteCss
 {
     /** Le variabili del tema di un sito. */
-    public static function theme(Palette $palette, FontSet $font): string
+    public static function theme(Palette $palette, FontSet $font, ?string $brand = null): string
     {
-        $c = $palette->colors();
+        $c = $palette->colors($brand);
         $f = $font->stacks();
 
         return ":root{--bg:{$c['bg']};--surface:{$c['surface']};--text:{$c['text']};--muted:{$c['muted']};"

@@ -252,3 +252,21 @@ it('gli eventi hanno il calendario per mese, il file .ics, la mappa, la condivis
         ->and($page)->toContain('evento.ics')->toContain('google.com/maps/search')->toContain('wa.me/?text=')->toContain('info@example.org')->not->toContain('<script src')
         ->and((new SiteGenerator)->generate(sitoSpec(), new SiteIdentity('Circolo')))->not->toHaveKey('eventi/index.html');
 });
+
+it('il colore del marchio: si scurisce se serve per la leggibilità e arriva nel tema del sito', function (): void {
+    $light = Palette::brandPrimary('#ffcc00');
+    $dark = Palette::brandPrimary('1F6B3A');
+    expect($light['changed'])->toBeTrue()->and(Palette::readable($light['color']))->toBeTrue()
+        ->and($dark)->toBe(['color' => '#1f6b3a', 'changed' => false])
+        ->and(Palette::brandPrimary('verde'))->toBeNull()
+        ->and(Palette::brandPrimary('#abc')['color'])->toStartWith('#');
+
+    $spec = sitoSpec();
+    $spec['theme']['primary'] = '#1f6b3a';
+    expect(SpecValidator::validate($spec))->toBe([])
+        ->and((new SiteGenerator)->generate($spec, new SiteIdentity('Circolo'))['assets/theme.css'])->toContain('--primary:#1f6b3a');
+    $spec['theme']['primary'] = '#ffcc00';
+    expect(SpecValidator::validate($spec))->not->toBe([]);
+    $spec['theme']['primary'] = 'verde';
+    expect(SpecValidator::validate($spec))->not->toBe([]);
+});

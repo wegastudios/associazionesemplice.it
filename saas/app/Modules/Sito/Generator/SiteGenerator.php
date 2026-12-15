@@ -43,6 +43,7 @@ final class SiteGenerator
         }
         $palette = Palette::from(self::str(self::arr($spec, 'theme'), 'palette'));
         $font = FontSet::from(self::str(self::arr($spec, 'theme'), 'font'));
+        $brand = self::str(self::arr($spec, 'theme'), 'primary');
         $pages = self::list($spec, 'pages');
         $site = self::arr($spec, 'site');
         $action = isset($spec['action']) && is_array($spec['action']) ? $spec['action'] : null;
@@ -62,7 +63,7 @@ final class SiteGenerator
 
         $files = [
             'assets/site.css' => SiteCss::base(),
-            'assets/theme.css' => SiteCss::theme($palette, $font),
+            'assets/theme.css' => SiteCss::theme($palette, $font, $brand !== '' ? $brand : null),
         ];
         $mapSlug = self::contactSlug($pages);
         foreach ($pages as $page) {
