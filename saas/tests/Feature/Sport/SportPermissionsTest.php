@@ -58,3 +58,14 @@ it('con «Emettere rimborsi» il dipendente vede lavoro sportivo e rimborsi', fu
     $this->get('/gestionale/sport/lavoro')->assertOk();
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
 });
+
+it('il Commercialista legge lavoro sportivo e rimborsi ma non scrive né esporta', function (): void {
+    $acc = $this->createUser('commercialista@example.com', twoFactor: true);
+    $this->addOperator($this->alfa, $acc, OrgRole::Accountant);
+    $this->actingAs($acc);
+    $this->get('/gestionale/sport/lavoro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
+    $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
+    $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertForbidden();
+    $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
+    $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
+});
