@@ -2,7 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ application: Object, firstFreeCard: String, canEdit: Boolean });
+const props = defineProps({ application: Object, firstFreeCard: String, canEdit: Boolean, paid: { type: String, default: null } });
 const d = props.application.data;
 const g = d.guardian ?? {};
 const approveForm = useForm({ card_number: props.firstFreeCard });
@@ -42,6 +42,8 @@ const field = 'field';
                 <p class="mt-2 text-sm text-muted">Approvando la domanda il genitore viene collegato al minore: se ha già una scheda (stesso codice fiscale o email) si usa quella.</p>
             </template>
         </section>
+
+        <p v-if="paid && application.status === 'pending'" class="mt-4 card p-4 text-sm"><span class="font-semibold">Quota pagata online: {{ paid }}.</span> Se accogli la domanda entra in prima nota sulla scheda nuova; se la respingi resta da restituire nei Pagamenti online.</p>
 
         <div v-if="application.status === 'pending' && canEdit" class="mt-6 grid gap-6 sm:grid-cols-2">
             <form class="space-y-3 card p-4 sm:p-5 text-sm" @submit.prevent="approve">

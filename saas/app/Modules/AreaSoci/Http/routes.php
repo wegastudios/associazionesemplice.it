@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\ApplicationFeeController;
 use App\Modules\AreaSoci\Http\Controllers\BankTransferController;
 use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
@@ -149,6 +150,11 @@ Route::middleware(['web', 'cookie-session'])->group(function (): void {
     Route::post('/dona/{slug}', [PublicDonationController::class, 'store'])->middleware('throttle:donations')->name('donation.submit');
     Route::get('/dona/{slug}/{payment}/esito', [PublicDonationController::class, 'result'])->whereUuid('payment')->name('donation.result');
     Route::get('/dona/{slug}/{payment}/annullato', [PublicDonationController::class, 'cancelled'])->whereUuid('payment')->name('donation.cancelled');
+    // Quota con la domanda di adesione: il link firmato arriva con l'email di ricevuta (opzione spenta di partenza).
+    Route::get('/adesione/{slug}/quota/{token}', [ApplicationFeeController::class, 'show'])->where('token', '[0-9a-f.-]{70,90}')->name('application.pay');
+    Route::post('/adesione/{slug}/quota/{token}', [ApplicationFeeController::class, 'pay'])->where('token', '[0-9a-f.-]{70,90}')->middleware('throttle:donations')->name('application.pay.submit');
+    Route::get('/adesione/{slug}/quota/{token}/{payment}/esito', [ApplicationFeeController::class, 'result'])->where('token', '[0-9a-f.-]{70,90}')->whereUuid('payment')->name('application.pay.result');
+    Route::get('/adesione/{slug}/quota/{token}/{payment}/annullato', [ApplicationFeeController::class, 'cancelled'])->where('token', '[0-9a-f.-]{70,90}')->whereUuid('payment')->name('application.pay.cancelled');
 });
 
 // Webhook di Stripe, sul sottodominio dell'associazione: niente sessione né CSRF, vale la firma.

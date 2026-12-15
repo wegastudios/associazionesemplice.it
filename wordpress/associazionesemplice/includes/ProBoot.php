@@ -194,6 +194,7 @@ final class ProBoot {
 		add_action( 'asem_year_closing', array( DoubleEntry::class, 'on_closing' ), 20 ); // partita doppia: fotografia dell'anno che si chiude
 		add_action( 'asem_members_suspended_expired', array( DoubleEntryBook::class, 'on_suspended' ) ); // partita doppia: la quota da incassare di chi non ha rinnovato diventa una perdita
 		add_action( 'asem_years_page_after', array( Admin\ReceiptCheckPage::class, 'years_card' ), 25 ); // … e Anni fiscali
+		add_filter( 'asem_ceded_payer_ok', array( Receipts::class, 'ceded_payer_ok' ), 10, 3 ); // posti ceduti prima della 1.5.0: una ricevuta uscita con un altro nome non si sposta da sola
 		add_action( // l'annullo di un incasso annulla subito la ricevuta emessa (Receipts::register() parte solo sulle richieste di scarico, non su quelle di annullo)
 			'asem_tx_voided',
 			function ( $tx_id, $reason = '' ) {
