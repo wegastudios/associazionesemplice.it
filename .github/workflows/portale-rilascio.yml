@@ -1,0 +1,55 @@
+name: Portale · rilascio
+
+# Rilascio del portale dal repository, senza il PC: usa portale/deploy.sh (controllo di sintassi prima di toccare il sito,
+# config.php e data/ mai toccati, crontab solo con crontab-ensure.sh). Solo a mano e solo da main.
+# Valori del server: segreti di repository PROD_SSH_HOST, PROD_SSH_PORT, PROD_SSH_USER, PROD_SSH_PRIVATE_KEY, PROD_SSH_KNOWN_HOSTS.
+# L'indirizzo pubblico per il controllo finale sta nella variabile di repository PORTALE_URL (opzionale: se manca non si controlla).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-produzione
+  cancel-in-progress: false
+
+jobs:
+  rilascio:
+    name: Rilascio portale
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: portale
+      - name: Chiave SSH
+        uses: ./.github/actions/ssh-server
+        with:
+          p-host: ${{ secrets.PROD_SSH_HOST }}
+          p-port: ${{ secrets.PROD_SSH_PORT }}
+          p-user: ${{ secrets.PROD_SSH_USER }}
+          p-key: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          p-known: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+      - name: Rilascio
+        env:
+          PORTALE_HOST: ${{ env.SSH_HOST }}
+          PORTALE_PORT: ${{ env.SSH_PORT }}
+          PORTALE_USER: ${{ env.SSH_USER }}
+          PORTALE_KEY: ${{ env.SSH_KEY_FILE }}
+          PORTALE_ENV: /dev/null
+        run: bash portale/deploy.sh
+      - name: Il sito risponde
+        env:
+          URL: ${{ vars.PORTALE_URL }}
+        run: |
+          [ -n "$URL" ] || { echo "::warning::PORTALE_URL non impostato: controllo finale saltato."; exit 0; }
+          case "$URL" in https://*) ;; *) echo "::error::PORTALE_URL deve iniziare con https://"; exit 1;; esac
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL/" || true)"
+          echo "Risposta: $code"
+          [ "$code" = 200 ] || { echo "::error::Il sito non risponde 200 dopo il rilascio."; exit 1; }
+      - name: Pulizia
+        if: always()
+        run: rm -f ~/.ssh/deploy
