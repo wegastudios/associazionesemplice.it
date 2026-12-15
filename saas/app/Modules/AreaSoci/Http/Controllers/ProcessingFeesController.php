@@ -68,7 +68,7 @@ final readonly class ProcessingFeesController
             $this->fees->save($p, $fixed, $bp, $pass);
             $saved[$p] = $pass;
         }
-        $this->audit->record('payment.fees_saved', 'core.orgs', $this->context->require()->id, ['pass' => $saved]);
+        $this->audit->record('payment.fees_saved', 'core.orgs', $this->context->require()->id, ['pass' => implode(',', array_keys(array_filter($saved)))]);
 
         return back()->with('status', 'Commissioni salvate.');
     }
