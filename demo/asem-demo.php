@@ -104,6 +104,11 @@ $asem_demo_blocked = array(
 // Attestati di partecipazione: lo scarico dal pannello è permesso; anche «Manda per email» e «Manda a tutti» (asem_attestato_email, asem_attestati_send), ma come le comunicazioni
 // nessuna email esce (pre_wp_mail in cima): l'attestato si segna mandato e basta. Il caricamento delle firme resta bloccato (qui sopra).
 $asem_demo_allowed = array_flip( array(
+		'asem_person_search', 'asem_fiscal_rule_save', // la ricerca delle persone nei moduli e le scelte nelle Regole fiscali
+		// Funzioni fiscali spente di partenza: in demo si lavora sulle loro schede, gli interruttori restano bloccati (li accende chi prepara la demo)
+		'asem_double_entry_csv', 'asem_double_entry_start', 'asem_double_entry_categories', 'asem_double_entry_sub_add', 'asem_double_entry_sub_remove', 'asem_double_entry_entry', 'asem_double_entry_void',
+		'asem_double_entry_adjust', 'asem_double_entry_dues', 'asem_double_entry_asset_add', 'asem_double_entry_asset_dispose', 'asem_double_entry_asset_remove', 'asem_double_entry_assets_rules',
+		'asem_vat_year_save', 'asem_vat_close', 'asem_vat_reopen', 'asem_vat_paid', 'asem_vat_registers_csv', 'asem_l398_paid', 'asem_l398_dismiss', 'asem_l398_csv', 'asem_mission_save', 'asem_transparency_published', 'asem_fivepm_mark',
 		'asem_access', 'asem_access_activities', 'asem_access_approve', 'asem_access_done', 'asem_access_nonce', 'asem_access_requests', 'asem_access_save',
 		'asem_account', 'asem_act_', 'asem_activate', 'asem_activate_', 'asem_activate_go', 'asem_activated_at', 'asem_activity', 'asem_activity_created',
 		'asem_activity_delete_blockers', 'asem_activity_deleted', 'asem_activity_errors', 'asem_activity_form_rows', 'asem_activity_saved',
