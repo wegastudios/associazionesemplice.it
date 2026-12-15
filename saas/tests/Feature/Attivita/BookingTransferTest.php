@@ -17,6 +17,7 @@ use App\Modules\Attivita\Services\EntryService;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\SessionService;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Models\Account;
@@ -162,6 +163,9 @@ it('chi ha pagato resta il pagante: la ricevuta è sua e chi riceve il posto non
             ->and($receipts->forPeople([$this->bruno]))->toBe([])
             ->and($receipts->pdf($mine[0]['id'], [$this->bruno]))->toBeNull()
             ->and($receipts->pdf($mine[0]['id'], [$this->anna]))->not->toBeNull();
+        // Anche l'attestazione annuale dei versamenti resta a chi ha pagato.
+        $st = app(AnnualStatements::class);
+        expect($st->years($this->anna))->toBe([2029])->and($st->pdf($this->anna, 2029)['total'])->toBe(500)->and($st->years($this->bruno))->toBe([]);
     });
 });
 
