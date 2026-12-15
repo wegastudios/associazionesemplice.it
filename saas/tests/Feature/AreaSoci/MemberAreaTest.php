@@ -255,7 +255,7 @@ it('mostra profilo, quote, ricevute ed eventi, e la scheda dei figli', function 
     $me = asMember($this, $cookie);
     $me->get($this->base.'/profilo')->assertInertia(fn (Assert $page) => $page->component('AreaSoci/Profilo')
         ->where('details.tax_code', 'RSSMRA80A01H501U')->has('details.memberships', 1));
-    $me->put($this->base.'/profilo', ['phone' => '333 1234567', 'address' => 'Via Roma 1, Milano'])->assertSessionHas('status', 'Recapiti aggiornati.');
+    $me->put($this->base.'/profilo', ['phone' => '333 1234567', 'address' => 'Via Roma 1, Milano'])->assertSessionHas('status', 'Dati aggiornati.');
     $this->orgContext()->run($this->org->id, function (): void {
         expect(Person::query()->find($this->mario->id)?->phone)->not->toBeNull()
             ->and(DB::table('audit.log')->where('actor_type', 'member')->where('actor_id', $this->mario->id)->exists())->toBeTrue();
@@ -418,4 +418,15 @@ it('le pagine dell\'area soci non restano nella cache', function (): void {
 
 it('senza accesso non si rigenera il codice di nessuno', function (): void {
     $this->post($this->base.'/tessera/rigenera')->assertRedirect('/area/accesso');
+});
+
+it('il socio corregge il codice fiscale e dà o revoca i suoi consensi, non privacy e regolamento', function (): void {
+    $me = asMember($this, memberLogin($this));
+    $me->put($this->base.'/profilo', ['tax_code' => 'sbagliato'])->assertSessionHasErrors('ledger');
+    $me->put($this->base.'/profilo/consensi', ['channel' => 'newsletter', 'granted' => true])->assertSessionHas('status');
+    $me->put($this->base.'/profilo/consensi', ['channel' => 'rules', 'granted' => true])->assertSessionHasErrors('ledger');
+    $me->get($this->base.'/profilo')->assertInertia(fn (Assert $page) => $page
+        ->where('details.tax_code', 'RSSMRA80A01H501U')->where('consents.0.channel', 'newsletter')->where('consents.0.granted', true)->has('consents', 3));
+    $me->put($this->base.'/profilo/consensi', ['channel' => 'newsletter', 'granted' => false])->assertSessionHas('status');
+    $me->get($this->base.'/profilo')->assertInertia(fn (Assert $page) => $page->where('consents.0.granted', false));
 });

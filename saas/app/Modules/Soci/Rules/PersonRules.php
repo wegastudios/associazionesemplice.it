@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Rules;
 
+use App\Modules\Core\Contracts\Iban;
 use App\Modules\Soci\Contracts\MemberType;
 
 /** Validazione della scheda (dal Rules::validate_person del plugin). Restituisce i messaggi; vuoto = valida. */
@@ -17,7 +18,7 @@ final class PersonRules
 
     /**
      * @param  array<string, mixed>  $d  type, first_name, last_name, email, phone, tax_code, birth_date, joined_on,
-     *                                   card_number, host_person_id, iban
+     *                                   card_number, host_person_id, iban, via_site (ospite registrato dal sito: senza ospitante)
      * @param  MemberType|null  $hostType  tipo del socio ospitante, se indicato
      * @return list<string>
      */
@@ -78,7 +79,10 @@ final class PersonRules
                 $errors[] = 'Il numero di cellulare è obbligatorio per gli ospiti (serve a riconoscerli ed evitare doppioni).';
             }
             if (! $hasHost) {
-                $errors[] = 'Un ospite deve essere collegato al socio che lo ospita.';
+                // Ospite registrato dal sito (richiesta di posto di un non socio): come il plugin, senza socio ospitante.
+                if (! filter_var($d['via_site'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                    $errors[] = 'Un ospite deve essere collegato al socio che lo ospita.';
+                }
             } elseif ($hostType === null || ! $hostType->isMember()) {
                 $errors[] = 'Il socio ospitante non è valido (deve essere un socio, non un altro ospite).';
             }

@@ -13,7 +13,10 @@ use App\Modules\AreaSoci\Payments\SumUpGateway;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\DonationInvites;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDonations;
@@ -41,6 +44,8 @@ final readonly class PaymentSettingsController
         private DatabaseManager $db,
         private OrgDonations $donations,
         private OrgSettings $orgSettings,
+        private BankTransfer $bank,
+        private AddOns $addOns,
     ) {}
 
     /** La spunta «Aggiungi X € per una donazione» al pagamento (spenta di default) e l'importo che l'associazione propone. */
@@ -80,11 +85,14 @@ final readonly class PaymentSettingsController
                 'paypal_enabled' => $s->paypal_enabled ?? false, 'paypal_client_id' => $s->paypal_client_id ?? '', 'paypal_secret_set' => $s?->paypal_secret !== null,
                 'paypal_live' => $s->paypal_live ?? false, 'satispay_enabled' => $s->satispay_enabled ?? false, 'satispay_live' => $s->satispay_live ?? false,
                 'satispay_connected' => $s?->satispay_private_key !== null && $s->satispay_key_id !== null,
-                'sumup_enabled' => $s->sumup_enabled ?? false, 'sumup_merchant_code' => $s->sumup_merchant_code ?? '', 'sumup_api_key_set' => $s?->sumup_api_key !== null, 'account_id' => $s->account_id ?? '', 'ready' => $s?->providers() ?? [],
+                'sumup_enabled' => $s->sumup_enabled ?? false, 'sumup_merchant_code' => $s->sumup_merchant_code ?? '', 'sumup_api_key_set' => $s?->sumup_api_key !== null, 'account_id' => $s->account_id ?? '', 'ready' => $this->payments->providers(),
             ],
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
                 'invite_area' => $this->donations->invite(DonationInvites::AREA), 'invite_email' => $this->donations->invite(DonationInvites::EMAIL), 'amount' => number_format($this->donations->amountCents() / 100, 2, ',', '')],
+            'bank' => ['enabled' => $this->orgSettings->get(BankTransfer::ENABLED) === true, 'in_reminders' => $this->orgSettings->get(BankTransfer::IN_REMINDERS) === true,
+                'title' => $this->bank->title(), 'note' => $this->bank->note(), 'accounts' => $this->bank->accounts(), 'max' => BankTransfer::MAX_ACCOUNTS],
+            'sumupOn' => $this->addOns->enabled(Feature::SumUp),
             'webhookUrl' => $this->webhookUrl(),
             'accounts' => $this->ledger->openAccounts(),
             'payments' => array_map(static fn (array $p): array => [
@@ -131,12 +139,16 @@ final readonly class PaymentSettingsController
             'stripe_enabled' => Input::bool($data, 'stripe_enabled', false), 'paypal_enabled' => Input::bool($data, 'paypal_enabled', false),
             'paypal_client_id' => Input::optionalString($data, 'paypal_client_id'), 'paypal_live' => Input::bool($data, 'paypal_live', false), 'account_id' => $account,
             'satispay_enabled' => Input::bool($data, 'satispay_enabled', false), 'satispay_live' => Input::bool($data, 'satispay_live', false),
-            'sumup_enabled' => Input::bool($data, 'sumup_enabled', false), 'sumup_merchant_code' => Input::optionalString($data, 'sumup_merchant_code'),
         ]);
+        // Con l'interruttore di SumUp spento le sue impostazioni non si toccano (si possono solo togliere le chiavi).
+        $sumupOn = $this->addOns->enabled(Feature::SumUp);
+        if ($sumupOn) {
+            $s->fill(['sumup_enabled' => Input::bool($data, 'sumup_enabled', false), 'sumup_merchant_code' => Input::optionalString($data, 'sumup_merchant_code')]);
+        }
         // Un segreto vuoto resta com'è; si toglie solo chiedendolo.
         foreach (['stripe_secret', 'stripe_webhook', 'paypal_secret', 'sumup_api_key'] as $k) {
             $v = Input::optionalString($data, $k);
-            if ($v !== null) {
+            if ($v !== null && ($k !== 'sumup_api_key' || $sumupOn)) {
                 $s->setAttribute($k, $v);
             }
         }
@@ -178,7 +190,7 @@ final readonly class PaymentSettingsController
             }
         }
 
-        if ($newSumup && is_string($s->sumup_api_key) && $s->sumup_api_key !== '' && is_string($s->sumup_merchant_code) && $s->sumup_merchant_code !== '') {
+        if ($sumupOn && $newSumup && is_string($s->sumup_api_key) && $s->sumup_api_key !== '' && is_string($s->sumup_merchant_code) && $s->sumup_merchant_code !== '') {
             try {
                 $this->sumup->test($s->sumup_api_key, $s->sumup_merchant_code);
                 $done[] = 'La connessione con SumUp funziona.';
@@ -218,6 +230,7 @@ final readonly class PaymentSettingsController
 
     public function test(string $provider): RedirectResponse
     {
+        abort_if($provider === 'sumup' && ! $this->addOns->enabled(Feature::SumUp), 404);
         $s = $this->payments->settings();
         try {
             if ($provider === 'stripe') {

@@ -17,6 +17,11 @@ final class ProData {
 		add_action( 'asem_activity_deleted', array( Attestati::class, 'activity_deleted' ) ); // impostazioni dell'attestato (il registro resta)
 		add_action( 'asem_person_anonymized', array( __CLASS__, 'person_deleted' ), 1, 1 ); // per primo: certificati, firma e firmatario, contati per il messaggio
 		add_action( 'asem_person_deleted', array( __CLASS__, 'person_deleted' ), 10, 1 ); // persona eliminata: certificati medici e firma si cancellano subito
+		add_action( 'asem_person_deleted', array( SportWork::class, 'person_deleted' ), 10, 1 ); // e rapporti e compensi del lavoro sportivo
+		add_action( 'asem_person_anonymized', array( SportWork::class, 'person_deleted' ), 20, 1 );
+		add_action( 'asem_person_deleted', array( SportFlatRefunds::class, 'person_deleted' ), 10, 1 ); // e i rimborsi forfettari sportivi
+		add_action( 'asem_person_anonymized', array( SportFlatRefunds::class, 'person_deleted' ), 20, 1 );
+		add_filter( 'asem_privacy_export', array( SportFlatRefunds::class, 'privacy_export' ), 30, 2 );
 		add_filter( 'asem_person_deleted_note', array( __CLASS__, 'person_deleted_note' ), 10, 2 );
 		add_filter( 'asem_online_payment_pending', array( __CLASS__, 'online_pending' ), 10, 3 );
 		add_filter( 'asem_activity_delete_blockers', array( __CLASS__, 'delete_blockers' ), 10, 2 );
@@ -368,6 +373,8 @@ final class ProData {
 			'asem_export_texts' => 'TextsEngine',
 			'asem_wallet_apple' => 'Wallet',
 			'asem_double_entry_csv' => 'Admin\\DoubleEntryPage',
+			'asem_vat_registers_csv' => 'Admin\\VatRegistersPage',
+			'asem_l398_csv'     => 'Admin\\Regime398Page',
 		);
 	}
 

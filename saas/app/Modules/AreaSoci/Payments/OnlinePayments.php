@@ -10,11 +10,14 @@ use App\Modules\AreaSoci\Mail\DonationReceiptMail;
 use App\Modules\AreaSoci\Mail\PaymentRefunded;
 use App\Modules\AreaSoci\Models\PaymentSettings;
 use App\Modules\AreaSoci\Services\MemberAccessError;
+use App\Modules\AreaSoci\Services\ProcessingFees;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\ReceiptHold;
+use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDonations;
@@ -79,6 +82,8 @@ final readonly class OnlinePayments
         private Ledger $ledger,
         private MemberProfiles $profiles,
         private OrgDonations $donations,
+        private AddOns $addOns,
+        private ProcessingFees $fees,
     ) {}
 
     /** Il nome del metodo: per il socio la carta è «Carta», in gestionale «Stripe». */
@@ -101,7 +106,20 @@ final readonly class OnlinePayments
     /** @return list<string> */
     public function providers(): array
     {
-        return $this->settings()?->providers() ?? [];
+        return $this->offered($this->settings());
+    }
+
+    /**
+     * I metodi pronti che si possono offrire: SumUp solo con il suo interruttore acceso. I pagamenti già avviati si
+     * confermano comunque (avviso e passata di SumUp non guardano l'interruttore).
+     *
+     * @return list<string>
+     */
+    private function offered(?PaymentSettings $settings): array
+    {
+        $providers = $settings?->providers() ?? [];
+
+        return $this->addOns->enabled(Feature::SumUp) ? $providers : array_values(array_diff($providers, ['sumup']));
     }
 
     /**
@@ -144,10 +162,10 @@ final readonly class OnlinePayments
      * @param  list<string>  $personIds  le schede che il socio può pagare (la sua e quelle dei figli)
      * @param  list<string>  $keys
      */
-    public function checkout(string $payerId, array $personIds, array $keys, string $provider, ?string $email, string $baseUrl, string $brand, int $donationCents = 0, ?string $publicSlug = null): string
+    public function checkout(string $payerId, array $personIds, array $keys, string $provider, ?string $email, string $baseUrl, string $brand, int $donationCents = 0, ?string $publicSlug = null, string $donationFor = ''): string
     {
         $settings = $this->settings();
-        if ($settings === null || ! in_array($provider, $settings->providers(), true)) {
+        if ($settings === null || ! in_array($provider, $this->offered($settings), true)) {
             throw new MemberAccessError('Questo metodo di pagamento non è attivo.');
         }
         if ($provider === 'satispay') {
@@ -180,11 +198,13 @@ final readonly class OnlinePayments
             if ($donationCents < OrgDonations::MIN_CENTS || $donationCents > OrgDonations::MAX_CENTS) {
                 throw new MemberAccessError('La donazione può andare da 1 € a 1.000 €.');
             }
-            $items[] = ['key' => 'd:'.$payerId, 'person_id' => $payerId, 'group' => 'Donazione', 'label' => 'Donazione a '.$brand, 'amount_cents' => $donationCents, 'donation' => true, 'public' => $publicSlug !== null];
+            $items[] = ['key' => 'd:'.$payerId, 'person_id' => $payerId, 'group' => 'Donazione', 'label' => 'Donazione a '.$brand.($donationFor === '' ? '' : ' · '.$donationFor), 'amount_cents' => $donationCents, 'donation' => true, 'public' => $publicSlug !== null];
         }
         if ($items === []) {
             throw new MemberAccessError('Scegli almeno una voce da pagare.');
         }
+        // Commissione di incasso a carico di chi paga: solo se il metodo è impostato così (spento di partenza), mai sulla donazione.
+        $items = $this->fees->add($items, $provider, $payerId);
         $total = (int) array_sum(array_column($items, 'amount_cents'));
         if ($total < self::MIN_CENTS) {
             throw new MemberAccessError('L\'importo minimo per pagare online è 0,50 €.');
@@ -927,14 +947,16 @@ final readonly class OnlinePayments
             if ($receipt === null || ($receipt->voided_at ?? null) !== null || ! is_string($receipt->id ?? null)) {
                 continue;
             }
-            $tx = $this->connection()->table('app.transactions')->where('receipt_id', $receipt->id)->whereNull('voided_at')->value('id');
-            if (! is_string($tx)) {
-                continue;
-            }
-            try {
-                $this->ledger->void($tx, mb_substr('Rimborso del pagamento online: '.$reason, 0, 255));
-            } catch (LedgerError $e) {
-                throw new MemberAccessError('Non si può annullare la ricevuta '.$label.': '.$e->getMessage().' Il rimborso non è stato fatto.');
+            // Si annulla ogni riga: annullarne una sola non tocca più le altre righe della stessa ricevuta.
+            foreach ($this->connection()->table('app.transactions')->where('receipt_id', $receipt->id)->whereNull('voided_at')->pluck('id') as $tx) {
+                if (! is_string($tx)) {
+                    continue;
+                }
+                try {
+                    $this->ledger->void($tx, mb_substr('Rimborso del pagamento online: '.$reason, 0, 255));
+                } catch (LedgerError $e) {
+                    throw new MemberAccessError('Non si può annullare la ricevuta '.$label.': '.$e->getMessage().' Il rimborso non è stato fatto.');
+                }
             }
         }
     }

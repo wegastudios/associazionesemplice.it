@@ -1878,7 +1878,7 @@ final class Views {
 				array_filter(
 					$svc->for_year( $label ),
 					function ( $a ) use ( $kind ) {
-						return null === $kind || $a['kind'] === $kind;
+						return ( null === $kind || $a['kind'] === $kind ) && ! \AssociazioneSemplice\ActivityService::is_archived( $a ); // le archiviate non si mostrano nell'elenco pubblico
 					}
 				)
 			);

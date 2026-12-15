@@ -14,6 +14,7 @@ use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\AreaSoci\Home\PaymentsHome;
 use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
 use App\Modules\AreaSoci\Http\Middleware\IdentifyMemberOrg;
+use App\Modules\AreaSoci\Http\Middleware\RequireRules;
 use App\Modules\AreaSoci\Menu\MemberAppMenu;
 use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Services\CurrentMember;
@@ -53,6 +54,7 @@ final class AreaSociServiceProvider extends ServiceProvider
     {
         $router->aliasMiddleware('member-org', IdentifyMemberOrg::class);
         $router->aliasMiddleware('member', AuthenticateMember::class);
+        $router->aliasMiddleware('member-rules', RequireRules::class);
         $this->loadRoutesFrom(dirname(__DIR__).'/Http/routes.php');
 
         // Persona eliminata: accessi all'area soci cancellati, nome tolto dalle voci dei pagamenti online.
@@ -74,6 +76,7 @@ final class AreaSociServiceProvider extends ServiceProvider
 
         // Verifica in due passaggi dei soci: contatori propri (il «throttle:N,M» semplice conta insieme tutte le rotte dello stesso
         // dominio e indirizzo, e chi è appena entrato resterebbe bloccato). I codici sbagliati li conta MemberTwoFactor per persona.
+        RateLimiter::for('member-bank', static fn (Request $request): Limit => Limit::perHour(5)->by('member-bank|'.$request->ip()));
         RateLimiter::for('member-tfa', static fn (Request $request): Limit => Limit::perMinutes(10, 30)->by('member-tfa|'.$request->ip()));
         RateLimiter::for('member-tfa-reset', static fn (Request $request): Limit => Limit::perHour(5)->by('member-tfa-reset|'.$request->ip()));
 

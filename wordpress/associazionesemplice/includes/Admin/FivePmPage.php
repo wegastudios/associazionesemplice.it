@@ -6,6 +6,7 @@ use AssociazioneSemplice\FivePerMille;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Plugin;
 use AssociazioneSemplice\Settings;
+use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -61,6 +62,13 @@ final class FivePmPage {
 				Ui::form_close();
 			} else {
 				echo '<details><summary>Rendiconto del ' . self::date( $r['reported_on'] ) . '</summary><p style="white-space:pre-wrap">' . esc_html( (string) $r['report_notes'] ) . '</p></details>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				echo '<p>' . esc_html( Texts::t( 'Trasmesso' ) ) . ': ' . ( empty( $r['sent_on'] ) ? '<span class="asem-warn">' . esc_html( Texts::t( 'non ancora' ) ) . '</span>' : self::date( $r['sent_on'] ) ) . ' · ' . esc_html( Texts::t( 'Pubblicato' ) ) . ': ' // phpcs:ignore WordPress.Security.EscapeOutput
+					. ( empty( $r['published_on'] ) ? '<span class="asem-warn">' . esc_html( Texts::t( 'non ancora' ) ) . '</span>' : self::date( $r['published_on'] ) . ' <a href="' . esc_url( (string) $r['published_url'] ) . '" target="_blank" rel="noopener">' . esc_html( Texts::t( 'pagina' ) ) . '</a>' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+				Ui::form_open( 'asem_fivepm_mark', Ui::url( 'asem-fivepm' ) );
+				echo Ui::hidden( 'id', $r['id'] ) . '<details><summary>' . esc_html( Texts::t( 'Trasmissione e pubblicazione' ) ) . '</summary><p>' . esc_html( Texts::t( 'Trasmesso al Ministero il' ) ) . ' <input type="date" name="sent_on" value="' . esc_attr( (string) $r['sent_on'] ) . '" max="' . esc_attr( Db::today() ) . '"></p>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
+					. '<p>' . esc_html( Texts::t( 'Pubblicato sul sito il' ) ) . ' <input type="date" name="published_on" value="' . esc_attr( (string) $r['published_on'] ) . '" max="' . esc_attr( Db::today() ) . '"> ' . esc_html( Texts::t( 'alla pagina' ) ) . ' <input type="url" name="published_url" class="regular-text" value="' . esc_attr( (string) $r['published_url'] ) . '" placeholder="https://"></p>'
+					. '<p class="description">' . esc_html( Texts::t( 'Lascia vuota una data se non è ancora fatto. Da far controllare al commercialista: obblighi e scadenze dipendono dall\'importo e dal tipo di ente.' ) ) . '</p><p><button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p></details>';
+				Ui::form_close();
 			}
 			Ui::form_open( 'asem_fivepm_delete', Ui::url( 'asem-fivepm' ), false, 'asem-inline' );
 			echo Ui::hidden( 'id', $r['id'] ) . '<button class="button-link-delete" data-confirm="Eliminare questo contributo?">elimina</button>'; // phpcs:ignore WordPress.Security.EscapeOutput
