@@ -5,9 +5,13 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import SitoModuli from '../../components/SitoModuli.vue';
 import SitoServizi from '../../components/SitoServizi.vue';
 import SitoColori from '../../components/SitoColori.vue';
+import SitoMateriali from '../../components/SitoMateriali.vue';
+import SitoBlocchi from '../../components/SitoBlocchi.vue';
+import SitoBloccoStrumenti from '../../components/SitoBloccoStrumenti.vue';
+import SitoPercorso from '../../components/SitoPercorso.vue';
 import SitoTrasparenza from '../../components/SitoTrasparenza.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object, theme: Object });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object, theme: Object, wizard: Object, addable: Array });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -192,6 +196,8 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
         </section>
 
         <SitoServizi :site-id="site.id" :services="services" />
+        <SitoPercorso v-if="wizard" :site-id="site.id" :wizard="wizard" :remaining="remaining" @changed="previewKey += 1" />
+        <SitoMateriali v-if="wizard && wizard.step >= 3" :site-id="site.id" :assets="assets" :slots="slots" :remaining="remaining" :writing="running" @changed="previewKey += 1" />
         <SitoColori :site-id="site.id" :theme="theme" @changed="previewKey += 1" />
         <SitoModuli :site-id="site.id" :modules="modules" />
         <label class="card mb-4 flex items-start gap-2 p-4 text-sm">
@@ -266,7 +272,9 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
                     </div>
                     <p v-if="!assets.length" class="text-sm text-muted">Carica prima un’immagine nella sezione «Immagini del sito».</p>
                 </section>
-                <section v-for="s in shown?.sections ?? []" :key="s.id" class="card space-y-3 p-4">
+                <SitoBlocchi v-if="shown" :key="shown.page + shown.title" :site-id="site.id" :page="shown" :addable="addable" @changed="previewKey += 1" />
+                <section v-for="(s, i) in shown?.sections ?? []" :key="s.id" class="card space-y-3 p-4">
+                    <SitoBloccoStrumenti :site-id="site.id" :page="shown.page" :section="s" :first="i === 0" :last="i === shown.sections.length - 1" :only="shown.sections.length === 1" @changed="previewKey += 1" />
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="font-semibold">{{ s.label }}</h2>
                         <label class="flex items-center gap-2 text-sm text-muted">

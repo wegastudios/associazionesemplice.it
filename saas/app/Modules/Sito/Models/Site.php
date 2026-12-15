@@ -25,6 +25,7 @@ use Carbon\CarbonImmutable;
  * @property bool $stats_consent le statistiche contano solo chi le accetta
  * @property string $regen_status idle|running|failed: riscrittura con l'AI in coda
  * @property string|null $regen_message
+ * @property array<string, mixed>|null $wizard percorso guidato: passo, proposte di schema e feedback
  * @property CarbonImmutable|null $regen_started_at
  * @property string|null $published_version_id
  * @property CarbonImmutable $created_at
@@ -34,7 +35,7 @@ final class Site extends OrgModel
     protected $table = 'sites.sites';
 
     /** @var list<string> */
-    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'brief', 'published_version_id', 'stats_enabled', 'stats_consent', 'regen_status', 'regen_message', 'regen_started_at'];
+    protected $fillable = ['label', 'subdomain', 'subdomain_changed_at', 'custom_domain', 'profile', 'status', 'draft_spec', 'brief', 'published_version_id', 'stats_enabled', 'stats_consent', 'regen_status', 'regen_message', 'regen_started_at', 'wizard'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -42,6 +43,7 @@ final class Site extends OrgModel
         return [
             'draft_spec' => 'array',
             'brief' => 'array',
+            'wizard' => 'array',
             'stats_enabled' => 'boolean',
             'stats_consent' => 'boolean',
             'regen_started_at' => 'immutable_datetime',
