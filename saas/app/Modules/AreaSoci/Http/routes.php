@@ -19,6 +19,7 @@ use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberStatementController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
+use App\Modules\AreaSoci\Http\Controllers\ProcessingFeesController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
 use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
@@ -184,6 +185,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::get('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'index'])->middleware('can:org.settings')->name('payments.online.campaigns');
     Route::post('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'save'])->middleware('can:org.settings')->name('payments.online.campaigns.save');
     Route::delete('/pagamenti-online/raccolte/{campaign}', [DonationCampaignsController::class, 'destroy'])->whereNumber('campaign')->middleware('can:org.settings')->name('payments.online.campaigns.delete');
+    Route::get('/pagamenti-online/commissioni', [ProcessingFeesController::class, 'index'])->middleware('can:org.settings')->name('payments.online.fees');
+    Route::put('/pagamenti-online/commissioni', [ProcessingFeesController::class, 'update'])->middleware('can:org.settings')->name('payments.online.fees.update');
     Route::post('/pagamenti-online/prova/{provider}', [PaymentSettingsController::class, 'test'])->whereIn('provider', ['stripe', 'paypal', 'satispay', 'sumup'])->middleware('can:org.settings')->name('payments.online.test');
     Route::post('/pagamenti-online/satispay/collega', [PaymentSettingsController::class, 'connectSatispay'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.satispay');
     Route::post('/pagamenti-online/{payment}/controllato', [PaymentSettingsController::class, 'reviewed'])->whereUuid('payment')->middleware('can:accounting.edit')->name('payments.online.reviewed');

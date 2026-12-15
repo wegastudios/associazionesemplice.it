@@ -3,7 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-const props = defineProps({ member: Object, providers: Array, dues: Array, choices: { type: Array, default: () => [] }, coins: { type: Object, default: null }, history: Array, donation: Object, bank: { type: Object, default: null } });
+const props = defineProps({ member: Object, providers: Array, feeNotes: { type: Object, default: () => ({}) }, dues: Array, choices: { type: Array, default: () => [] }, coins: { type: Object, default: null }, history: Array, donation: Object, bank: { type: Object, default: null } });
 const copied = ref('');
 const copy = async (text) => {
     await navigator.clipboard?.writeText(text);
@@ -63,10 +63,10 @@ const pay = (provider) => {
                 <div v-if="providers.length" class="sticky bottom-16 card p-4 shadow-sm sm:bottom-2">
                     <p class="mb-3 flex justify-between text-lg font-bold"><span>Totale</span><span class="tabular-nums">{{ euro(total) }}</span></p>
                     <div class="flex flex-wrap gap-3">
-                        <button v-if="providers.includes('stripe')" type="button" class="btn btn-primary flex-1" :disabled="!canPay" @click="pay('stripe')">Paga con carta</button>
-                        <button v-if="providers.includes('paypal')" type="button" class="btn btn-secondary flex-1" :disabled="!canPay" @click="pay('paypal')">Paga con PayPal</button>
-                        <button v-if="providers.includes('satispay')" type="button" class="btn btn-secondary flex-1" :disabled="!canPay" @click="pay('satispay')">Paga con Satispay</button>
-                        <button v-if="providers.includes('sumup')" type="button" class="btn btn-secondary flex-1" :disabled="!canPay" @click="pay('sumup')">Paga con SumUp</button>
+                        <div v-if="providers.includes('stripe')" class="flex-1"><button type="button" class="btn btn-primary w-full" :disabled="!canPay" @click="pay('stripe')">Paga con carta</button><p v-if="feeNotes.stripe" class="mt-1 text-xs text-muted">{{ feeNotes.stripe }}</p></div>
+                        <div v-if="providers.includes('paypal')" class="flex-1"><button type="button" class="btn btn-secondary w-full" :disabled="!canPay" @click="pay('paypal')">Paga con PayPal</button><p v-if="feeNotes.paypal" class="mt-1 text-xs text-muted">{{ feeNotes.paypal }}</p></div>
+                        <div v-if="providers.includes('satispay')" class="flex-1"><button type="button" class="btn btn-secondary w-full" :disabled="!canPay" @click="pay('satispay')">Paga con Satispay</button><p v-if="feeNotes.satispay" class="mt-1 text-xs text-muted">{{ feeNotes.satispay }}</p></div>
+                        <div v-if="providers.includes('sumup')" class="flex-1"><button type="button" class="btn btn-secondary w-full" :disabled="!canPay" @click="pay('sumup')">Paga con SumUp</button><p v-if="feeNotes.sumup" class="mt-1 text-xs text-muted">{{ feeNotes.sumup }}</p></div>
                     </div>
                     <p class="mt-2 text-xs text-muted">Paghi sulla pagina sicura del servizio scelto: l'associazione non vede i dati della carta. La ricevuta la trovi in «Quote».</p>
                 </div>
