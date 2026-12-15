@@ -321,7 +321,7 @@ MD,
 ## Scaricare i dati di una persona
 
 - **Il socio**: dal suo profilo nell'area soci scarica i propri dati in formato JSON.
-- **L'amministratore**: dalla scheda persona scarica i dati di quel socio.
+- **L'amministratore**: dalla scheda persona scarica i dati di quel socio (il fascicolo con tutti i dati, a seguito di una richiesta di accesso). Serve anche il permesso di vedere i certificati medici.
 
 ## Anonimizzare una persona
 
