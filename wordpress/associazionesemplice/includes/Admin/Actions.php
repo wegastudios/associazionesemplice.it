@@ -1705,7 +1705,7 @@ final class Actions {
 
 	private static function transfer_booking( array $p ): array {
 		Plugin::activities()->transfer_booking( (int) $p['session_id'], (int) $p['person_id'], (int) ( $p['to_person_id'] ?? 0 ), false, true );
-		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Posto ceduto: il pagamento già fatto passa alla nuova persona.' );
+		return array( Ui::url( 'asem-activity', array( 'id' => (int) $p['activity_id'] ) ), 'Posto ceduto: il pagamento già fatto vale per la nuova persona, la ricevuta resta a chi ha pagato.' );
 	}
 
 	/** Sposta una prenotazione su un'altra data o un altro turno dello stesso evento: contributo e pagamenti la seguono, la persona riceve un'email. */
