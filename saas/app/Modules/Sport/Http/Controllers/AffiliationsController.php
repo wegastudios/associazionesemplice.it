@@ -74,7 +74,7 @@ final readonly class AffiliationsController
         });
     }
 
-    /** File per i portali degli enti, con gli stessi filtri dell'elenco delle tessere. Contiene dati personali: solo a chi modifica le schede. */
+    /** File per i portali degli enti, con gli stessi filtri dell'elenco delle tessere. Contiene dati personali: solo a chi può esportare l'anagrafica (people.export). */
     public function portalCsv(Request $request): HttpResponse
     {
         $rows = $this->service->portalRows(['body' => $request->string('ente')->toString(), 'season' => $request->string('stagione')->toString(), 'status' => $request->string('stato')->toString()]);
@@ -96,6 +96,7 @@ final readonly class AffiliationsController
             'filters' => $filters,
             'defaultSeason' => AffiliationRules::defaultSeason(AffiliationService::today()),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
+            'canExport' => $request->user()?->can('people.export') ?? false,
         ]);
     }
 

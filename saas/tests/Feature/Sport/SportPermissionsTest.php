@@ -44,6 +44,8 @@ it('senza «Emettere rimborsi» il dipendente non vede lavoro sportivo, rimborsi
     $this->actingAs(($this->employee)(['accounting.refund']));
     $this->get('/gestionale/sport/lavoro')->assertForbidden();
     $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertForbidden();
+    // Il file dei portali (codice fiscale, indirizzo) chiede l'esportazione dell'anagrafica: il dipendente non ce l'ha di partenza.
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertForbidden();
     $this->get('/gestionale/sport/rimborsi')->assertForbidden();
     $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
@@ -59,13 +61,13 @@ it('con «Emettere rimborsi» il dipendente vede lavoro sportivo e rimborsi', fu
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
 });
 
-it('il Commercialista legge lavoro sportivo e rimborsi ma non scrive né esporta', function (): void {
+it('il Commercialista legge lavoro sportivo e rimborsi e scarica il riepilogo, ma non scrive', function (): void {
     $acc = $this->createUser('commercialista@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $acc, OrgRole::Accountant);
     $this->actingAs($acc);
     $this->get('/gestionale/sport/lavoro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
-    $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertForbidden();
+    $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertOk();
     $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
 });
