@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
 use App\Modules\AreaSoci\Http\Controllers\ApplicationFeeController;
+use App\Modules\AreaSoci\Http\Controllers\BankTransferController;
 use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
@@ -128,6 +129,7 @@ $memberArea = function (): void {
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
         Route::post('/crediti/mese', [MemberPaymentsController::class, 'payMonthInCoins'])->middleware('throttle:member-book')->name('member.pay.coins');
         Route::post('/paga', [MemberPaymentsController::class, 'checkout'])->middleware('throttle:20,10')->name('member.pay.checkout');
+        Route::post('/bonifico/email', [BankTransferController::class, 'send'])->middleware('throttle:member-bank')->name('member.bank.email');
         Route::get('/pagamenti/{payment}/esito', [MemberPaymentsController::class, 'result'])->whereUuid('payment')->middleware('throttle:member-pay-result')->name('member.pay.result');
         Route::get('/pagamenti/{payment}/annullato', [MemberPaymentsController::class, 'cancelled'])->whereUuid('payment')->name('member.pay.cancelled');
     });
@@ -182,6 +184,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/pagamenti-online/bonifico', [BankTransferController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.bank.update');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::get('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'index'])->middleware('can:org.settings')->name('payments.online.campaigns');
     Route::post('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'save'])->middleware('can:org.settings')->name('payments.online.campaigns.save');
