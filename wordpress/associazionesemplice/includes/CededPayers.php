@@ -16,6 +16,9 @@ class CededPayers {
 	/** Inizio della nota che la cessione aggiunge alla descrizione dell'incasso ({@see ActivityService::transfer_booking()}). */
 	const MARK = '[posto ceduto da ';
 
+	/** Filtro: il documento già emesso per l'incasso, se c'è, è intestato alla stessa persona? Argomenti: true, riga dell'incasso, id di chi aveva pagato. */
+	const CHECK = 'asem_ceded_payer_ok';
+
 	/**
 	 * Lavoro giornaliero, a lotti.
 	 *
@@ -24,6 +27,9 @@ class CededPayers {
 	public static function migrate( int $limit = 200 ): int {
 		if ( get_option( self::DONE ) ) {
 			return 0;
+		}
+		if ( Edition::pro_present() && ! has_filter( self::CHECK ) ) {
+			return 0; // un'estensione di prima non sa ancora dire a chi sono intestati i documenti emessi: si aspetta il suo aggiornamento
 		}
 		$db   = Db::db();
 		$rows = $db->get_results(
@@ -48,7 +54,7 @@ class CededPayers {
 			if ( (int) $r['person_id'] === $payer ) {
 				continue; // il posto è tornato a chi aveva pagato: è già giusto così
 			}
-			if ( ! $payer || ! self::receipt_agrees( $r, $payer ) ) {
+			if ( ! $payer || ! apply_filters( self::CHECK, true, $r, $payer ) ) {
 				Audit::log( 'booking.payer_unsure', 'transaction', $id, array( 'session' => (int) $r['session_id'], 'person_id' => (int) $r['person_id'] ) );
 				continue;
 			}
@@ -99,22 +105,5 @@ class CededPayers {
 
 	private static function name( array $p ): string {
 		return trim( $p['first_name'] . ' ' . $p['last_name'] );
-	}
-
-	/** La ricevuta già emessa, se c'è, deve essere valida e intestata alla stessa persona: un documento uscito con un altro nome non si sposta da solo. */
-	private static function receipt_agrees( array $r, int $payer ): bool {
-		$db  = Db::db();
-		$tbl = Db::t( 'receipts' );
-		if ( $tbl !== (string) $db->get_var( $db->prepare( 'SHOW TABLES LIKE %s', $db->esc_like( $tbl ) ) ) ) {
-			return true; // senza le ricevute non c'è un documento da confrontare
-		}
-		$key = '' !== (string) $r['receipt_id'] ? (string) $r['receipt_id'] : 'tx' . (int) $r['id'];
-		$rec = $db->get_row( $db->prepare( "SELECT data, voided_at FROM $tbl WHERE receipt_key = %s", $key ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- nome di tabella interno
-		if ( ! $rec ) {
-			return true;
-		}
-		$data = json_decode( (string) $rec['data'], true );
-		$who  = is_array( $data ) ? (int) ( $data['payer_id'] ?? 0 ) : 0;
-		return null === $rec['voided_at'] && ( ! $who || $who === $payer );
 	}
 }
