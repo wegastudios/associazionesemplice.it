@@ -11,3 +11,8 @@ if (config('support.role') === 'site') {
         ->withoutOverlapping()
         ->onOneServer();
 }
+
+// Copia cifrata del database ogni giorno (spenta se manca la chiave pubblica dei backup)
+if (config('backup.public_key')) {
+    Schedule::command('wega:backup:dump')->dailyAt('02:17')->withoutOverlapping()->onOneServer();
+}

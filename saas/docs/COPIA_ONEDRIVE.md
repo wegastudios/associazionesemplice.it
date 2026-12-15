@@ -251,3 +251,7 @@ tocca il server senza il tuo sì scritto.
 - Con l'attività «anche se non connesso» la notifica non si vede: restano file, log ed esito dell'attività.
 - La notifica è un fumetto di Windows e può sparire con «Non disturbare».
 - Un dump grande scaricato ogni ora occupa banda: i dump già presenti non si riscaricano.
+
+## 13. Anche il database del supporto (dal 15/12/2026)
+
+Il comando `wega:backup:dump` del supporto (ogni giorno alle 02:17, dallo scheduler del supporto) fa `mysqldump --single-transaction`, cifra con la stessa chiave pubblica dei backup e scrive `supporto/AAAA/MM/supporto-AAAAMMGGTHHMMSSZ.dump.enc` (+ `.json`) nello stesso spazio. Lo script del PC lo scarica come gli altri; il supporto pota da solo a 30 giorni. Si apre con la stessa chiave privata e la stessa procedura di ripristino (il dump è però MySQL, non PostgreSQL). Parte solo se nel `.env` del supporto c'è `SUPPORT_BACKUP_PUBLIC_KEY` (la chiave pubblica del gestionale). L'allarme delle 26 ore dello script resta sul solo database `shared`.
