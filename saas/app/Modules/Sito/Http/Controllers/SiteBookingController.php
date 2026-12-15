@@ -65,7 +65,7 @@ final readonly class SiteBookingController
                 'first_name' => ['required', 'string', 'max:80'], 'last_name' => ['required', 'string', 'max:80'],
                 'email' => ['required', 'email', 'max:190'], 'phone' => ['required', 'string', 'max:30'],
                 'tax_code' => ['nullable', 'string', 'max:16'], 'birth_date' => ['nullable', 'date_format:Y-m-d'], 'note' => ['nullable', 'string', 'max:500'],
-                'privacy' => ['accepted'], 'website' => ['nullable', 'string', 'max:0'], 'guardian_ok' => ['nullable', 'boolean'],
+                'privacy' => ['accepted'], 'website' => ['nullable', 'string', 'max:0'], 'guardian_ok' => ['nullable', 'boolean'], 'adults_ok' => ['nullable', 'boolean'],
                 'slot' => ($opening['slots'] ?? []) === [] ? ['nullable', 'string', 'max:0'] : ['nullable', 'string', 'in:'.implode(',', array_column($opening['slots'] ?? [], 'key'))],
                 'companions' => ['nullable', 'array', 'max:'.max(0, $seats - 1)],
                 'companions.*.first_name' => ['required', 'string', 'max:80'], 'companions.*.last_name' => ['required', 'string', 'max:80'],
@@ -98,7 +98,7 @@ final readonly class SiteBookingController
             }
             $session = $request->string('session_id')->toString();
             $slot = $request->string('slot')->toString();
-            $person += ['companions' => $companions, 'guardian_ok' => $request->boolean('guardian_ok'), 'slot' => $slot !== '' ? $slot : null, 'ip' => $request->ip()];
+            $person += ['companions' => $companions, 'guardian_ok' => $request->boolean('guardian_ok'), 'adults_ok' => $request->boolean('adults_ok'), 'slot' => $slot !== '' ? $slot : null, 'ip' => $request->ip()];
             try {
                 $token = app(PublicRequests::class)->request($activity, $session !== '' ? $session : null, $person);
             } catch (ActivityError $e) {
@@ -145,10 +145,12 @@ final readonly class SiteBookingController
             if (! is_array($row)) {
                 continue;
             }
-            $one = [];
-            foreach (['first_name', 'last_name', 'birth_date', 'tax_code'] as $k) {
-                $one[$k] = is_string($row[$k] ?? null) ? trim($row[$k]) : '';
-            }
+            $one = [
+                'first_name' => is_string($row['first_name'] ?? null) ? trim($row['first_name']) : '',
+                'last_name' => is_string($row['last_name'] ?? null) ? trim($row['last_name']) : '',
+                'birth_date' => is_string($row['birth_date'] ?? null) ? trim($row['birth_date']) : '',
+                'tax_code' => is_string($row['tax_code'] ?? null) ? trim($row['tax_code']) : '',
+            ];
             if (implode('', $one) !== '') {
                 $out[] = $one;
             }
@@ -242,6 +244,7 @@ final readonly class SiteBookingController
         $privacy = 'https://'.$site.'.'.(is_string($domain) && $domain !== '' ? $domain : 'associazionesemplice.it').'/privacy';
         $body .= '<p style="display:none"><label>Non compilare <input name="website" tabindex="-1" autocomplete="off"></label></p>'
             .'<p><label><input type="checkbox" name="privacy" value="1" required> Ho letto l\'<a href="'.self::e($privacy).'" target="_blank" rel="noopener">informativa sui dati</a></label></p>'
+            .($extra > 0 ? '<p><label><input type="checkbox" name="adults_ok" value="1"> '.self::e(PublicRequests::ADULTS_TEXT).' (solo se indichi altri adulti)</label></p>' : '')
             .'<p><button type="submit">Invia la richiesta</button></p></form>';
 
         return $this->page($o['name'], $body, $status);
