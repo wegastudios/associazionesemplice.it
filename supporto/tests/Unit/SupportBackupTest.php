@@ -78,13 +78,14 @@ class SupportBackupTest extends TestCase
     public function test_se_il_dump_fallisce_non_resta_nessun_file(): void
     {
         $pub = base64_encode(sodium_crypto_box_publickey(sodium_crypto_box_keypair()));
-        $bin = $this->fake('echo dati; exit 2');
+        $bin = $this->fake('echo dati; echo "errore segreta boom" >&2; exit 2');
 
         try {
             (new SupportBackup)->dump($this->db(), $pub, $this->dir.'/b', $bin, CarbonImmutable::now('UTC'));
             $this->fail('Doveva fallire');
         } catch (\RuntimeException $e) {
             $this->assertStringNotContainsString('segreta', $e->getMessage());
+            $this->assertStringContainsString('boom', $e->getMessage());
         }
         $this->assertSame([], glob($this->dir.'/b/supporto/*/*/*'));
     }
