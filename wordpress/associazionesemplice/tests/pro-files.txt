@@ -170,6 +170,7 @@ FinancialStatements.php
 Admin/DoubleEntryPage.php
 Admin/DoubleEntryForms.php
 VatRegisters.php
+ExpenseVat.php
 Admin/VatRegistersPage.php
 MissionReport.php
 Admin/MissionReportPage.php

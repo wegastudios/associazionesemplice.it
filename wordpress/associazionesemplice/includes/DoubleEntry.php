@@ -326,9 +326,9 @@ final class DoubleEntry {
 		return array_diff_key( $sum, array_flip( array_map( 'intval', $here ) ) );
 	}
 
-	/** La parte dell'IVA di una spesa che si detrae, con il pro-rata dell'anno (registri IVA accesi); il resto è costo. */
-	public static function deductible( int $vat, string $date ): int {
-		return $vat && VatRegisters::enabled() ? VatRegisters::deductible( $vat, VatRegisters::year( (int) substr( $date, 0, 4 ) )['prorata'] ) : $vat;
+	/** La parte dell'IVA di una spesa che si detrae, con la percentuale della spesa e il pro-rata dell'anno (registri IVA accesi); il resto è costo. */
+	public static function deductible( int $vat, string $date, int $tx_id = 0 ): int {
+		return $vat && VatRegisters::enabled() ? VatRegisters::deductible( $vat, VatRegisters::year( (int) substr( $date, 0, 4 ) )['prorata'], $tx_id ? ExpenseVat::bp( $tx_id ) : null ) : $vat;
 	}
 
 	// ---------- Fondi per i rimborsi ----------
@@ -471,7 +471,7 @@ final class DoubleEntry {
 						$lines[] = array( 'code' => $code, 'debit' => $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato oltre l\'accantonato' ) );
 					}
 				} else {
-					$off = $reversal ? $vat : self::deductible( $vat, (string) $r['tx_date'] );
+					$off = $reversal ? $vat : self::deductible( $vat, (string) $r['tx_date'], (int) $r['id'] );
 					if ( isset( $owed[ (int) $r['id'] ] ) ) {
 						$lines[] = array( 'code' => DoubleEntryRules::REFUND_DEBT, 'debit' => $gross - $off, 'credit' => 0, 'detail' => Texts::t( 'Rimborso spese di competenza del {anno}', array( 'anno' => FiscalYears::label( $owed[ (int) $r['id'] ] ) ) ) );
 					} else {

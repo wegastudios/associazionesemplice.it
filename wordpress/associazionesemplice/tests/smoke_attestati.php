@@ -31,7 +31,7 @@ asem_ok( Edition::has( 'attestati' ), 'attestati: la funzione c\'è con il Pro' 
 $ap_tables = array_filter( array( 'attestato_activities', 'signatures', 'attestati' ), function ( $t ) use ( $wpdb ) {
 	return (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', Db::t( $t ) ) );
 } );
-asem_ok( '23' === (string) get_option( 'asem_pro_db_version' ) && 3 === count( $ap_tables ), 'attestati: schema Pro 23 con le tre tabelle' );
+asem_ok( '24' === (string) get_option( 'asem_pro_db_version' ) && 3 === count( $ap_tables ), 'attestati: schema Pro 24 con le tre tabelle' );
 asem_ok( in_array( 'signatures', array_column( PrivateFiles::sources(), 'key' ), true ), 'firme: tra i file riservati (cifratura, verifica, copie di sicurezza)' );
 
 // Un corso dell'anno delle attività passato, con una lezione di un'ora ogni giorno: quattro incontri registrati
