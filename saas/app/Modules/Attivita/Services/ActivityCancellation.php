@@ -19,6 +19,7 @@ use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\PaymentMethod;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -380,8 +381,9 @@ final readonly class ActivityCancellation
         try {
             ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
             $course = $a->kind === ActivityKind::Course;
-            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification(($course ? 'Corso annullato: ' : 'Evento annullato: ').$a->name, 'Ciao '.$to['first_name'].',', [
-                ($course ? 'il corso «' : 'l\'evento «').$a->name.'» è stato annullato.'.($refund ? ' Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.' : '').' Ci dispiace per il disagio.',
+            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification(OrgTexts::say($course ? 'Corso annullato: {attivita}' : 'Evento annullato: {attivita}', ['attivita' => $a->name]), 'Ciao '.$to['first_name'].',', [
+                OrgTexts::say($course ? 'il corso «{attivita}» è stato annullato.{rimborso} Ci dispiace per il disagio.' : 'l\'evento «{attivita}» è stato annullato.{rimborso} Ci dispiace per il disagio.',
+                    ['attivita' => $a->name, 'rimborso' => $refund ? ' '.OrgTexts::say('Se avevi versato un contributo ti verrà restituito: la segreteria ti contatterà.') : '']),
             ], $area, $org));
 
             return true;

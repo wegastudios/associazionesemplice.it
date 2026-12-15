@@ -10,6 +10,7 @@ use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
@@ -355,18 +356,18 @@ final readonly class GroupBookingService implements GroupBookings
             $names = array_map(fn (SessionBooking $b): string => $b->person_id === $actorId ? 'te' : $this->sessions->payerLabel($b), $bookings);
             $email = self::field($actor, 'email');
             if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-                Notification::route('mail', $email)->notify(new GroupBookingNotification('Prenotazione: '.$activity->name, 'Ciao '.self::field($actor, 'first_name').',', [
-                    "hai prenotato «{$activity->name}» del {$when} per: ".implode(', ', $names).'.',
-                    'Il contributo di tutte le persone prenotate è a tuo carico. Lo trovi in «Quote», nell\'area soci.',
-                    'Puoi annullare dall\'area soci.',
+                Notification::route('mail', $email)->notify(new GroupBookingNotification(OrgTexts::say('Prenotazione: {attivita}', ['attivita' => $activity->name]), 'Ciao '.self::field($actor, 'first_name').',', [
+                    OrgTexts::say('hai prenotato «{attivita}» del {quando} per: {persone}.', ['attivita' => $activity->name, 'quando' => $when, 'persone' => implode(', ', $names)]),
+                    OrgTexts::say('Il contributo di tutte le persone prenotate è a tuo carico. Lo trovi in «Quote», nell\'area soci.'),
+                    OrgTexts::say('Puoi annullare dall\'area soci.'),
                 ], $area, $org));
             }
             foreach ($others as $m) {
-                Notification::route('mail', $m['email'])->notify(new GroupBookingNotification('Prenotazione per te: '.$activity->name, 'Ciao '.explode(' ', $m['name'])[0].',', [
-                    "{$actorName} ha prenotato per te «{$activity->name}» del {$when}.",
-                    'Il contributo, se previsto, è a suo carico.',
-                    'Se non vuoi partecipare puoi toglierti dall\'area soci.',
-                    'Se non vuoi che altri soci prenotino per te, spegni l\'opzione nel tuo profilo.',
+                Notification::route('mail', $m['email'])->notify(new GroupBookingNotification(OrgTexts::say('Prenotazione per te: {attivita}', ['attivita' => $activity->name]), 'Ciao '.explode(' ', $m['name'])[0].',', [
+                    OrgTexts::say('{chi} ha prenotato per te «{attivita}» del {quando}.', ['chi' => $actorName, 'attivita' => $activity->name, 'quando' => $when]),
+                    OrgTexts::say('Il contributo, se previsto, è a suo carico.'),
+                    OrgTexts::say('Se non vuoi partecipare puoi toglierti dall\'area soci.'),
+                    OrgTexts::say('Se non vuoi che altri soci prenotino per te, spegni l\'opzione nel tuo profilo.'),
                 ], $area, $org));
             }
         } catch (Throwable $e) {
