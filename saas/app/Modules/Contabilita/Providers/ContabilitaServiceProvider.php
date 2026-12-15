@@ -82,6 +82,7 @@ use App\Modules\Contabilita\Menu\FiscalMenu;
 use App\Modules\Contabilita\Menu\TreasuryMenu;
 use App\Modules\Contabilita\Metrics\AccountingMetricSource;
 use App\Modules\Contabilita\Payments\DonationDues;
+use App\Modules\Contabilita\Payments\ProcessingFeeDues;
 use App\Modules\Contabilita\Receipts\AnnualStatementService;
 use App\Modules\Contabilita\Receipts\MemberReceiptsService;
 use App\Modules\Contabilita\Refunds\VolunteerRefundService;
@@ -128,6 +129,7 @@ final class ContabilitaServiceProvider extends ServiceProvider
         $this->app->tag([FundYearClose::class, FundWatchYearClose::class, ReverseChargeYearClose::class], YearCloseNote::TAG);
         $this->app->tag([FundWatchYearClose::class], YearCloseConfirm::CONFIRM_TAG);
         $this->app->tag([DonationDues::class], PayableDues::TAG);
+        $this->app->tag([ProcessingFeeDues::class], PayableDues::TAG);
         $this->app->tag([ContabilitaPersonData::class], PersonDataExport::TAG);
         $this->app->tag([ContabilitaDataExport::class, RefundsDataExport::class, BudgetDataExport::class, FivePerMilleDataExport::class, ProvisionalDataExport::class, VatDataExport::class, L398DataExport::class, TransparencyDataExport::class, DoubleEntryDataExport::class, MissionReportDataExport::class], DataExport::TAG);
         $this->app->tag([BudgetAddOnData::class, FivePerMilleAddOnData::class, ProvisionalAddOnData::class, VatAddOnData::class, L398AddOnData::class, TransparencyAddOnData::class, DoubleEntryAddOnData::class, MissionReportAddOnData::class], AddOnData::TAG);

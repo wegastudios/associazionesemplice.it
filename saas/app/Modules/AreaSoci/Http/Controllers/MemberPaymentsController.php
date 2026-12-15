@@ -8,6 +8,7 @@ use App\Modules\AreaSoci\Payments\OnlinePayments;
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\AreaSoci\Services\MemberPage;
+use App\Modules\AreaSoci\Services\ProcessingFees;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgDonations;
@@ -37,6 +38,7 @@ final readonly class MemberPaymentsController
         private OrgDonations $donations,
         private CourseCoins $courseCoins,
         private Credits $credits,
+        private ProcessingFees $fees,
     ) {}
 
     public function index(): Response
@@ -45,6 +47,7 @@ final readonly class MemberPaymentsController
             'member' => $this->memberPage->props(),
             'donation' => ['enabled' => $this->donations->checkout(), 'amount_cents' => $this->donations->amountCents(), 'deductible' => $this->donations->deductible(), 'org' => $this->current->require()['org_name']],
             'providers' => $this->payments->providers(),
+            'feeNotes' => $this->fees->notes(),
             'dues' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->dues($this->current->ids())),
             // Voci da scegliere, non dovute (pacchetti della moneta interna): a parte, non spuntate.
             'coins' => $this->coins(),

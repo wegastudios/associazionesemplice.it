@@ -10,6 +10,7 @@ use App\Modules\AreaSoci\Mail\DonationReceiptMail;
 use App\Modules\AreaSoci\Mail\PaymentRefunded;
 use App\Modules\AreaSoci\Models\PaymentSettings;
 use App\Modules\AreaSoci\Services\MemberAccessError;
+use App\Modules\AreaSoci\Services\ProcessingFees;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -82,6 +83,7 @@ final readonly class OnlinePayments
         private MemberProfiles $profiles,
         private OrgDonations $donations,
         private AddOns $addOns,
+        private ProcessingFees $fees,
     ) {}
 
     /** Il nome del metodo: per il socio la carta è «Carta», in gestionale «Stripe». */
@@ -201,6 +203,8 @@ final readonly class OnlinePayments
         if ($items === []) {
             throw new MemberAccessError('Scegli almeno una voce da pagare.');
         }
+        // Commissione di incasso a carico di chi paga: solo se il metodo è impostato così (spento di partenza), mai sulla donazione.
+        $items = $this->fees->add($items, $provider, $payerId);
         $total = (int) array_sum(array_column($items, 'amount_cents'));
         if ($total < self::MIN_CENTS) {
             throw new MemberAccessError('L\'importo minimo per pagare online è 0,50 €.');
