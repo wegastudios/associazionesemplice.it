@@ -25,6 +25,7 @@ use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use App\Modules\Sito\Services\SiteTransparency;
+use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,6 +108,7 @@ final readonly class SitesController
             'services' => $this->services->panel($model),
             'modules' => $this->modules->panel($model->org_id, $model->id),
             'transparency' => $this->transparency->panel(),
+            'theme' => $this->editor->theme($model, $this->orgName()),
             'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
     }
@@ -316,6 +318,29 @@ final readonly class SitesController
         }
 
         return back();
+    }
+
+    /** Palette e colore principale del marchio. */
+    public function setColors(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['palette' => ['nullable', 'string', 'in:'.implode(',', array_column(Palette::cases(), 'value'))], 'primary' => ['nullable', 'string', 'max:20'], 'reset' => ['sometimes', 'boolean']]);
+        $model = Site::query()->findOrFail($site);
+        $name = $this->orgName();
+        try {
+            if ($request->filled('palette')) {
+                $this->editor->setPalette($model, $name, $request->string('palette')->toString());
+            }
+            $done = null;
+            if ($request->boolean('reset')) {
+                $this->editor->setBrandColor($model, $name, null);
+            } elseif ($request->filled('primary')) {
+                $done = $this->editor->setBrandColor($model, $name, $request->string('primary')->toString());
+            }
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['colors' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $done !== null && $done['changed'] ? 'Colore salvato, un po\' più scuro ('.$done['color'].') perché il testo resti leggibile.' : null);
     }
 
     public function setWhatsapp(Request $request, string $site): RedirectResponse

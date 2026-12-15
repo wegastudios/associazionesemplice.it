@@ -13,6 +13,7 @@ use App\Modules\Sito\Generator\SiteIdentity;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Spec\Field;
 use App\Modules\Sito\Spec\FieldKind;
+use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\ProfileTemplates;
 use App\Modules\Sito\Spec\SectionType;
@@ -267,6 +268,62 @@ final readonly class SiteEditor
         $data = $this->draft($site, $orgName)['site'] ?? null;
 
         return is_array($data) && ($data['whatsapp'] ?? false) === true;
+    }
+
+    /**
+     * La palette e il colore del marchio scelti, con le palette tra cui scegliere (nome, colore principale).
+     *
+     * @return array{palette: string, primary: string|null, palettes: list<array{value: string, label: string, color: string}>}
+     */
+    public function theme(Site $site, string $orgName): array
+    {
+        $theme = $this->draft($site, $orgName)['theme'] ?? null;
+        $theme = is_array($theme) ? $theme : [];
+
+        return [
+            'palette' => is_string($theme['palette'] ?? null) ? $theme['palette'] : Palette::Mare->value,
+            'primary' => is_string($theme['primary'] ?? null) ? $theme['primary'] : null,
+            'palettes' => array_map(static fn (Palette $p): array => ['value' => $p->value, 'label' => $p->label(), 'color' => $p->colors()['primary']], Palette::cases()),
+        ];
+    }
+
+    /**
+     * La palette del sito (i colori verificati). Il colore del marchio, se c'è, resta.
+     *
+     * @throws SiteError
+     */
+    public function setPalette(Site $site, string $orgName, string $palette): void
+    {
+        $choice = Palette::tryFrom($palette) ?? throw new SiteError('Palette non ammessa.');
+        $spec = $this->draft($site, $orgName);
+        $theme = is_array($spec['theme'] ?? null) ? $spec['theme'] : [];
+        $theme['palette'] = $choice->value;
+        $spec['theme'] = $theme;
+        $this->save($site, $spec);
+    }
+
+    /**
+     * Il colore principale del marchio, o null per tornare ai colori della palette.
+     *
+     * @return array{color: string, changed: bool}|null il colore salvato, e se è stato scurito per la leggibilità
+     *
+     * @throws SiteError
+     */
+    public function setBrandColor(Site $site, string $orgName, ?string $color): ?array
+    {
+        $spec = $this->draft($site, $orgName);
+        $theme = is_array($spec['theme'] ?? null) ? $spec['theme'] : [];
+        $result = null;
+        if ($color === null || trim($color) === '') {
+            unset($theme['primary']);
+        } else {
+            $result = Palette::brandPrimary($color) ?? throw new SiteError('Il colore non è valido: scrivilo come «#1f6b3a».');
+            $theme['primary'] = $result['color'];
+        }
+        $spec['theme'] = $theme;
+        $this->save($site, $spec);
+
+        return $result;
     }
 
     /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */

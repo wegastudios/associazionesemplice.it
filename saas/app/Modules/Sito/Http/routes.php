@@ -32,6 +32,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/dominio', [SitesController::class, 'setDomain'])->whereUuid('site')->name('site.domain');
     Route::put('/sito/{site}/statistiche', [SitesController::class, 'setStats'])->whereUuid('site')->name('site.stats');
     Route::put('/sito/{site}/whatsapp', [SitesController::class, 'setWhatsapp'])->whereUuid('site')->name('site.whatsapp');
+    Route::put('/sito/{site}/colori', [SitesController::class, 'setColors'])->whereUuid('site')->name('site.colors');
     Route::put('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'update'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->middleware('password.confirm')->name('site.service');
     Route::delete('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'destroy'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->name('site.service.off');
     Route::post('/sito/{site}/moduli', [SiteModulesController::class, 'store'])->whereUuid('site')->middleware('password.confirm')->name('site.module');
