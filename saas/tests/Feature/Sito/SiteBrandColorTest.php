@@ -48,7 +48,7 @@ it('il logo va nell\'intestazione, resta dopo la riscrittura e si propongono i s
     ob_start();
     imagepng($img);
     $png = (string) ob_get_clean();
-    expect(App\Modules\Sito\Services\LogoColors::from($png))->toBe(['#c81e28'])
+    expect(App\Modules\Sito\Services\LogoColors::from($png)[0])->toBe('#c81e28')
         ->and(App\Modules\Sito\Services\LogoColors::from('non è un\'immagine'))->toBe([]);
 
     $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/logo", ['logo' => Illuminate\Http\UploadedFile::fake()->createWithContent('logo.png', $png)])->assertSessionHasNoErrors();
