@@ -14,6 +14,7 @@ use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
@@ -43,6 +44,7 @@ final readonly class PaymentSettingsController
         private DatabaseManager $db,
         private OrgDonations $donations,
         private OrgSettings $orgSettings,
+        private BankTransfer $bank,
         private AddOns $addOns,
     ) {}
 
@@ -88,6 +90,8 @@ final readonly class PaymentSettingsController
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
                 'invite_area' => $this->donations->invite(DonationInvites::AREA), 'invite_email' => $this->donations->invite(DonationInvites::EMAIL), 'amount' => number_format($this->donations->amountCents() / 100, 2, ',', '')],
+            'bank' => ['enabled' => $this->orgSettings->get(BankTransfer::ENABLED) === true, 'in_reminders' => $this->orgSettings->get(BankTransfer::IN_REMINDERS) === true,
+                'title' => $this->bank->title(), 'note' => $this->bank->note(), 'accounts' => $this->bank->accounts(), 'max' => BankTransfer::MAX_ACCOUNTS],
             'sumupOn' => $this->addOns->enabled(Feature::SumUp),
             'webhookUrl' => $this->webhookUrl(),
             'accounts' => $this->ledger->openAccounts(),
