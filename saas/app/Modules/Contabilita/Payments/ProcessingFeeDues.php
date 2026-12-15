@@ -36,12 +36,12 @@ final readonly class ProcessingFeeDues implements PayableDues
         return null;
     }
 
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         throw new InvalidArgumentException('La commissione di incasso si paga solo online.');
     }
 
-    public function attach(string $key, string $transactionId): void {}
+    public function attach(string $key, string $transactionId, string $date): void {}
 
     public function settle(string $key, int $cents, string $accountId, string $date, string $method, bool $anyway = false): ?string
     {
