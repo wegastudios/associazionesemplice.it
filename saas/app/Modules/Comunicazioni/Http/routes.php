@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 // Add-on «communications»: senza interruttore acceso o senza il pacchetto comprato, 404 (Core\Contracts\AddOns).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:communications'])->prefix('gestionale')->group(static function (): void {
-    Route::middleware('can:people.view')->group(static function (): void {
+    Route::middleware('can:activities.view')->group(static function (): void {
         Route::get('/comunicazioni', [BroadcastsController::class, 'index'])->name('comunicazioni.index');
         Route::get('/comunicazioni/sms', [SmsController::class, 'index'])->name('comunicazioni.sms');
         Route::get('/comunicazioni/newsletter', [NewsletterController::class, 'index'])->name('comunicazioni.newsletter');

@@ -75,3 +75,18 @@ it('le email a gruppi sono solo avvisi di servizio: il gruppo «Tutte le persone
         ->and(BroadcastService::audienceLabels())->toHaveKey('all'); // lo storico e gli SMS lo conoscono ancora
     $this->actingAs($this->anna)->post('/gestionale/comunicazioni', ['subject' => 'Avviso', 'body' => 'Ciao', 'audience' => 'all'])->assertSessionHasErrors('audience');
 });
+
+it('il Commercialista non vede le comunicazioni (come nel plugin); la segreteria sì', function (): void {
+    $acc = $this->createUser('acc@example.com', twoFactor: true);
+    $seg = $this->createUser('seg@example.com', twoFactor: true);
+    $this->addOperator($this->alfa, $acc, OrgRole::Accountant);
+    $this->addOperator($this->alfa, $seg, OrgRole::Operator);
+
+    foreach (['/gestionale/comunicazioni', '/gestionale/comunicazioni/sms', '/gestionale/comunicazioni/newsletter'] as $url) {
+        $this->actingAs($acc)->get($url)->assertForbidden();
+        $this->actingAs($seg)->get($url)->assertOk();
+    }
+    $this->actingAs($acc)->post('/gestionale/comunicazioni', ['subject' => 'x', 'body' => 'y', 'audience' => 'all'])->assertForbidden();
+    $this->actingAs($acc)->get('/gestionale')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('org.menu', fn ($menu): bool => ! str_contains((string) json_encode($menu), '/gestionale/comunicazioni')));
+});
