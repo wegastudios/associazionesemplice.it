@@ -8,6 +8,7 @@ use App\Modules\Ai\Contracts\AiError;
 use App\Modules\Ai\Contracts\ImageGeneration;
 use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Core\Contracts\CurrentOperator;
+use App\Modules\Core\Contracts\DemoScale;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Generator\WhatsappNumber;
@@ -157,6 +158,9 @@ final readonly class SitesController
             'instruction' => ['nullable', 'string', 'max:1000'],
             'page' => ['nullable', 'string', 'max:60', 'required_with:section'], 'section' => ['nullable', 'string', 'max:40', 'required_with:page'],
         ]);
+        if (config('saas.site.require_own_key') === true && ! DemoScale::restricted() && ! $this->ai->available()) {
+            throw ValidationException::withMessages(['regenerate' => 'Per far scrivere il sito all\'AI serve la tua chiave AI: aggiungila in Impostazioni → AI. Senza chiave non consumi nessuna rigenerazione.']);
+        }
         $model = Site::query()->findOrFail($site);
         if (self::regenRunning($model)) {
             throw ValidationException::withMessages(['regenerate' => 'La riscrittura è già in corso: ci vuole qualche minuto.']);

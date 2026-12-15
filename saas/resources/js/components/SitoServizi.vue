@@ -9,10 +9,11 @@ const accepted = reactive({});
 const error = ref('');
 const busy = ref('');
 
+const verb = (method, url, data, opts) => (method === 'delete' ? router.delete(url, { data, ...opts }) : router[method](url, data, opts));
 const send = (method, code, data) => {
     error.value = '';
     busy.value = code;
-    router[method](`/gestionale/sito/${props.siteId}/servizi/${code}`, data, {
+    verb(method, `/gestionale/sito/${props.siteId}/servizi/${code}`, data, {
         preserveScroll: true,
         onError: (e) => { error.value = e.service ?? 'Non è stato possibile salvare.'; },
         onFinish: () => { busy.value = ''; },

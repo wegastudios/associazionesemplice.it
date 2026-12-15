@@ -1,6 +1,6 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps({ siteId: String, wizard: Object, remaining: Number });
 const emit = defineEmits(['changed']);
@@ -19,14 +19,18 @@ const steps = ['Colori', 'Schema del sito', 'Blocchi', 'Materiali'];
 
 watch(() => props.wizard.round, () => { chosen.value = null; note.value = ''; saved.value = false; });
 watch(() => props.wizard.status, (now, before) => { if (before === 'running' && now === 'idle') emit('changed'); });
+const refresh = () => router.reload({ only: ['wizard'], preserveScroll: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && running.value) refresh(); });
+onBeforeUnmount(() => clearInterval(timer));
 // Mentre le proposte si preparano si ricontrolla ogni qualche secondo.
 let timer = null;
 watch(running, (on) => {
     clearInterval(timer);
-    if (on) timer = setInterval(() => router.reload({ only: ['wizard'], preserveScroll: true }), 5000);
+    if (on) timer = setInterval(refresh, 3000);
 }, { immediate: true });
 
-const call = (method, url, data = {}, done = null) => router[method](url, data, {
+const verb = (method, url, data, opts) => (method === 'delete' ? router.delete(url, { data, ...opts }) : router[method](url, data, opts));
+const call = (method, url, data = {}, done = null) => verb(method, url, data, {
     preserveScroll: true,
     onStart: () => { error.value = ''; busy.value = true; },
     onError: (e) => { error.value = e.wizard ?? e.ledger ?? 'Non è stato possibile completare l\'operazione.'; },
@@ -54,7 +58,7 @@ const leave = () => call('delete', base.value);
             <p v-else-if="wizard.round === 0" class="text-sm">Dopo i colori (qui sotto), l’AI ti propone <strong>cinque schemi</strong> del sito: quali blocchi mettere nelle pagine Home, Eventi e risorse, Diventa socio e Contatti, senza testi. Ne scegli uno e poi lo ritocchi. Ogni giro conta come <strong>una rigenerazione</strong> (te ne restano {{ remaining }}).</p>
             <p v-else class="text-sm">Giro {{ wizard.round }}: scegli la tua preferita. Se nessuna ti convince, scrivi cosa cambiare e chiedi nuove proposte (conta come una rigenerazione; il tuo commento no).</p>
 
-            <p v-if="running" class="mt-3 text-sm font-semibold" role="status">Sto preparando le proposte… ci vuole qualche minuto, puoi continuare a lavorare.</p>
+            <p v-if="running" class="mt-3 text-sm font-semibold" role="status">Sto preparando le proposte… ci vuole qualche minuto, puoi continuare a lavorare. <button type="button" class="btn btn-secondary ml-2" @click="refresh">Controlla ora</button></p>
             <p v-else-if="wizard.status === 'failed'" class="mt-3 text-sm font-semibold text-danger" role="alert">{{ wizard.message }}</p>
 
             <button v-if="!decided && (wizard.round === 0 || wizard.canPropose)" type="button" class="btn btn-primary mt-3" :disabled="running" @click="propose">{{ wizard.round === 0 ? 'Proponimi cinque schemi' : 'Proponimi altri cinque schemi' }}</button>

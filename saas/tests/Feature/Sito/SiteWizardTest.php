@@ -178,6 +178,12 @@ it('abbina le foto non usate ai posti vuoti senza bloccare le sezioni, e il perc
     $locked = collect(($this->site)()->draft_spec['pages'])->flatMap(fn ($p) => $p['sections'])->where('locked', true)->count();
     expect($locked)->toBe(0);
 
+    config(['saas.site.require_own_key' => false]);
     $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")->assertSessionHasNoErrors();
     expect(StructurePlanner::state(($this->site)())['step'])->toBe(4);
+});
+
+it('senza chiave AI propria scrivere le pagine non consuma nulla e dice cosa fare', function (): void {
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")->assertSessionHasErrors(['regenerate']);
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('remaining', 20));
 });

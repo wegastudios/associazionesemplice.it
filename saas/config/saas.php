@@ -340,6 +340,8 @@ return [
         'enabled' => filter_var(env('SAAS_SITE', false), FILTER_VALIDATE_BOOLEAN),
         // Rigenerazioni con l'AI incluse ogni mese per associazione (le ricariche si aggiungono).
         'ai_monthly' => 20,
+        // Le pagine si scrivono con l'AI solo con la chiave propria dell'ente (decisione di Luca, 15/12): senza chiave nessuna rigenerazione si consuma.
+        'require_own_key' => true,
     ],
     // AI con la propria chiave (pacchetto ai_byok, gratuito, per tutte le funzioni AI; modulo Ai): spenta di partenza.
     'ai_byok' => [

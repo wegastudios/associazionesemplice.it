@@ -116,6 +116,7 @@ it('salva le risposte del questionario (solo le domande del profilo) e riscrive 
     $this->actingAs($this->anna)->get("/gestionale/sito/$id")->assertInertia(fn (Assert $page) => $page
         ->where('brief.slogan', 'Si gioca insieme')->where('remaining', 20)->where('ownKey', false)->has('questions', 7));
 
+    config(['saas.site.require_own_key' => false]);
     $this->actingAs($this->anna)->post("/gestionale/sito/$id/rigenera", ['instruction' => 'Più giovane'])->assertRedirect()->assertSessionHasNoErrors();
     $tagline = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($id)->draft_spec['site']['tagline'] ?? null);
     expect($tagline)->toBe('Si gioca insieme');
@@ -124,6 +125,7 @@ it('salva le risposte del questionario (solo le domande del profilo) e riscrive 
 
 it('senza rigenerazioni rimaste mostra l\'errore sul pulsante', function (): void {
     config(['saas.site.ai_monthly' => 0]);
+    config(['saas.site.require_own_key' => false]);
     $this->actingAs($this->anna)->post('/gestionale/sito', ['label' => 'Q', 'profile' => 'aps', 'subdomain' => 'alfa-senza-crediti']);
     $id = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->sole()->id);
 

@@ -6,7 +6,8 @@ const props = defineProps({ siteId: String, page: String, section: Object, first
 const emit = defineEmits(['changed']);
 const error = ref('');
 const base = `/gestionale/sito/${props.siteId}/blocchi`;
-const call = (method, url, data) => router[method](url, data, {
+const verb = (method, url, data, opts) => (method === 'delete' ? router.delete(url, { data, ...opts }) : router[method](url, data, opts));
+const call = (method, url, data) => verb(method, url, data, {
     preserveScroll: true,
     onStart: () => { error.value = ''; },
     onSuccess: () => emit('changed'),
