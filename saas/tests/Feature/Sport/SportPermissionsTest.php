@@ -59,13 +59,21 @@ it('con «Emettere rimborsi» il dipendente vede lavoro sportivo e rimborsi', fu
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
 });
 
-it('il Commercialista legge lavoro sportivo e rimborsi ma non scrive né esporta', function (): void {
+it('il Commercialista legge lavoro sportivo e rimborsi e scarica il riepilogo, ma non scrive', function (): void {
     $acc = $this->createUser('commercialista@example.com', twoFactor: true);
     $this->addOperator($this->alfa, $acc, OrgRole::Accountant);
     $this->actingAs($acc);
     $this->get('/gestionale/sport/lavoro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
-    $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertForbidden();
+    $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertOk();
+    // Anche il file dei portali (codice fiscale e recapiti): il Commercialista ha l'esportazione dell'anagrafica.
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertOk();
     $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
+});
+
+it('il pulsante del file dei portali degli enti segue l\'esportazione dell\'anagrafica', function (): void {
+    $this->actingAs($this->anna);
+    $this->get('/gestionale/sport/tessere')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', true));
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertOk();
 });
