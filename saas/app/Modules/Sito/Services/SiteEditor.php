@@ -300,7 +300,7 @@ final readonly class SiteEditor
     /**
      * Sostituisce tutte le pagine della bozza (lo fa il percorso guidato quando si sceglie uno schema).
      *
-     * @param  list<array<string, mixed>>  $pages
+     * @param  list<array<mixed>>  $pages
      *
      * @throws SiteError
      */
