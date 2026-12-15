@@ -19,7 +19,7 @@ final class VatRegistersPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_vat_registers_on', Ui::url( 'asem-vat-registers' ) );
-			echo '<p><label><input type="checkbox" name="vat_registers_on" value="1"' . checked( ! empty( Settings::get( 'vat_registers_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa i registri IVA' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spenti di partenza; servono la partita IVA nei dati dell\'ente.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="vat_registers_on" value="1"' . checked( ! empty( Settings::get( 'vat_registers_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa i registri IVA' ) ) . '</strong></label>' . ( ! VatRegisters::enabled() ? ' <span class="description">' . esc_html( Texts::t( 'Spenti di partenza; serve la partita IVA nei dati dell\'ente.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! VatRegisters::enabled() ) {

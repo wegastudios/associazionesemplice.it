@@ -21,7 +21,7 @@ final class SportWorkPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_sport_work_on', Ui::url( 'asem-sport-work' ) );
-			echo '<p><label><input type="checkbox" name="sport_work_on" value="1"' . checked( ! empty( Settings::get( 'sport_work_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa il lavoro sportivo' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="sport_work_on" value="1"' . checked( ! empty( Settings::get( 'sport_work_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa il lavoro sportivo' ) ) . '</strong></label>' . ( empty( Settings::get( 'sport_work_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! SportWork::enabled() ) {
