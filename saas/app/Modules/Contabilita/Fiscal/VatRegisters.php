@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
 
 /**
@@ -53,6 +54,9 @@ final readonly class VatRegisters
     public const RUNNING = 'running';
 
     public const FUTURE = 'future';
+
+    /** Periodo finito prima del primo movimento con l'IVA: niente da chiudere né da ricordare (come il plugin). */
+    public const UNUSED = 'unused';
 
     /** Giorni di anticipo del promemoria L.398 (quello IVA è una regola fiscale, ContabilitaFiscalRules). */
     public const WARN_DAYS = 10;
@@ -235,6 +239,14 @@ final readonly class VatRegisters
         }
         $periods = VatRules::periods($year, $y['regime']);
         $all = $this->registers($year.'-01-01', $year.'-12-31');
+        // L'anno comincia dal primo movimento con l'IVA o, se viene prima, dalla prima liquidazione chiusa; con un credito di
+        // partenza da gennaio. Così, chiuso il primo periodo, quelli prima non tornano da chiudere.
+        $starts = [$this->firstDay()];
+        foreach ($periods as $p) {
+            $starts[] = isset($closed[$p['key']]) ? $p['from'] : null;
+        }
+        $starts = array_filter($starts, static fn (?string $d): bool => $d !== null);
+        $first = $y['opening'] !== 0 ? $year.'-01-01' : ($starts === [] ? null : min($starts));
         $carry = $y['opening'];
         $out = [];
         foreach ($periods as $p) {
@@ -254,6 +266,11 @@ final readonly class VatRegisters
             }
             if ($p['from'] > $today) {
                 $out[] = ['period' => $p, 'status' => self::FUTURE, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null];
+
+                continue;
+            }
+            if ($p['to'] < $today && ($first === null || $p['to'] < $first)) {
+                $out[] = ['period' => $p, 'status' => self::UNUSED, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null];
 
                 continue;
             }
@@ -320,6 +337,13 @@ final readonly class VatRegisters
                 if ($r['status'] === self::CLOSED) {
                     continue;
                 }
+                if ($r['status'] === self::UNUSED) {
+                    if ($r['period']['key'] === $period) {
+                        throw new LedgerError('In questo periodo non ci sono ancora movimenti con IVA: non c\'è niente da chiudere.');
+                    }
+
+                    continue;
+                }
                 if ($r['period']['key'] !== $period) {
                     throw new LedgerError('Chiudi prima la liquidazione di '.mb_strtolower($r['period']['label']).'.');
                 }
@@ -343,6 +367,15 @@ final readonly class VatRegisters
             ]);
             $this->audit->record('vat.closed', 'app.vat_settlements', $id, ['period' => $period, 'payable' => $s['payable']]);
         });
+    }
+
+    /** Il giorno del primo movimento con l'IVA (aliquota o reverse charge), o null. */
+    private function firstDay(): ?string
+    {
+        $day = $this->connection()->table('app.transactions')->whereNull('voided_at')->whereIn('type', ['income', 'expense'])
+            ->where(static fn (Builder $q) => $q->whereNotNull('vat_rate')->orWhere('vat_reverse_charge', true))->min('tx_date');
+
+        return is_string($day) ? substr($day, 0, 10) : null;
     }
 
     /** Un anno già impostato (o con liquidazioni chiuse) che ha ancora periodi finiti da chiudere? Un anno mai usato qui, no. */
