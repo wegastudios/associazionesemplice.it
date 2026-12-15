@@ -10,6 +10,7 @@ use App\Modules\AreaSoci\Mail\DonationReceiptMail;
 use App\Modules\AreaSoci\Mail\PaymentRefunded;
 use App\Modules\AreaSoci\Models\PaymentSettings;
 use App\Modules\AreaSoci\Services\MemberAccessError;
+use App\Modules\AreaSoci\Services\ProcessingFees;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\LedgerError;
@@ -22,6 +23,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDonations;
 use App\Modules\Core\Contracts\PayableChoices;
 use App\Modules\Core\Contracts\PayableDues;
+use App\Modules\Soci\Contracts\ApplicationQuota;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Container\Container;
@@ -44,11 +46,14 @@ use Throwable;
  *
  * @phpstan-import-type Due from PayableDues
  *
- * @phpstan-type Payment array{id: string, person_id: string, provider: string, status: string, amount_cents: int, paid_cents: int|null, items: list<Due>, receipts: list<string>, held: list<list<string>>, provider_ref: string|null, error: string|null, refunded_cents: int, created_at: string}
+ * @phpstan-type Payment array{id: string, person_id: string, application_id: string|null, provider: string, status: string, amount_cents: int, paid_cents: int|null, items: list<Due>, receipts: list<string>, held: list<list<string>>, provider_ref: string|null, error: string|null, refunded_cents: int, created_at: string}
  */
 final readonly class OnlinePayments
 {
     public const MIN_CENTS = 50;
+
+    /** Perché una quota pagata con la domanda resta «da controllare». */
+    public const APPLICATION_REFUND = 'Domanda non accolta: la quota pagata va restituita a chi ha fatto la domanda.';
 
     /** Dopo «rimborsa e storna»: la voce non sparisce, torna da pagare. Frasi mostrate in gestionale (conferma ed esito). */
     public const STAYS_RESERVATION = 'La prenotazione resta valida e torna da pagare: se non serve più, annullala dalla scheda della risorsa.';
@@ -82,6 +87,7 @@ final readonly class OnlinePayments
         private MemberProfiles $profiles,
         private OrgDonations $donations,
         private AddOns $addOns,
+        private ProcessingFees $fees,
     ) {}
 
     /** Il nome del metodo: per il socio la carta è «Carta», in gestionale «Stripe». */
@@ -201,6 +207,8 @@ final readonly class OnlinePayments
         if ($items === []) {
             throw new MemberAccessError('Scegli almeno una voce da pagare.');
         }
+        // Commissione di incasso a carico di chi paga: solo se il metodo è impostato così (spento di partenza), mai sulla donazione.
+        $items = $this->fees->add($items, $provider, $payerId);
         $total = (int) array_sum(array_column($items, 'amount_cents'));
         if ($total < self::MIN_CENTS) {
             throw new MemberAccessError('L\'importo minimo per pagare online è 0,50 €.');
@@ -211,8 +219,56 @@ final readonly class OnlinePayments
             'amount_cents' => $total, 'items' => json_encode($items, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
         // Dalla pagina pubblica di donazione chi paga non ha l'area soci: torna a una pagina pubblica.
         $prefix = $publicSlug === null ? '/area/pagamenti/'.$id : '/dona/'.$publicSlug.'/'.$id;
-        $success = rtrim($baseUrl, '/').$prefix.'/esito';
-        $cancel = rtrim($baseUrl, '/').$prefix.'/annullato';
+
+        return $this->open($settings, $id, $provider, $items, $email, rtrim($baseUrl, '/'), $prefix, $brand, $total);
+    }
+
+    /**
+     * Quota associativa con la domanda di adesione: chi la fa non ha ancora una scheda, quindi il pagamento nasce senza persona e
+     * porta la domanda. Resta trattenuto finché la segreteria decide (accolta: prima nota; respinta: da restituire).
+     *
+     * @param  string  $returnPath  la pagina pubblica a cui si torna (senza indirizzo e senza il pagamento)
+     */
+    public function applicationCheckout(string $applicationId, int $cents, string $name, string $provider, ?string $email, string $baseUrl, string $returnPath, string $brand): string
+    {
+        $settings = $this->settings();
+        if ($settings === null || ! in_array($provider, $this->offered($settings), true)) {
+            throw new MemberAccessError('Questo metodo di pagamento non è attivo.');
+        }
+        if ($provider === 'satispay') {
+            $check = SatispayRules::validate(['satispay_mode' => $settings->satispay_live ? 'live' : 'sandbox', 'satispay_key_id' => $settings->satispay_key_id,
+                'satispay_private_key' => $settings->satispay_private_key, 'site_https' => str_starts_with($baseUrl, 'https://')]);
+            if ($check['errors'] !== []) {
+                throw new MemberAccessError($check['errors'][0]);
+            }
+        }
+        if ($cents < self::MIN_CENTS) {
+            throw new MemberAccessError('L\'importo minimo per pagare online è 0,50 €.');
+        }
+        if ($this->table()->where('application_id', $applicationId)->whereIn('status', ['held', 'settled'])->exists()) {
+            throw new MemberAccessError('La quota di questa domanda risulta già pagata.');
+        }
+        if ($this->table()->where('application_id', $applicationId)->where('created_at', '>', now()->subHour())->count() >= self::MAX_PER_HOUR) {
+            throw new MemberAccessError('Hai avviato molti pagamenti in poco tempo: riprova tra qualche minuto.');
+        }
+        $items = [['key' => 'a:'.$applicationId, 'person_id' => $applicationId, 'group' => 'Quota associativa', 'label' => 'Quota associativa · '.$name,
+            'amount_cents' => $cents, 'donation' => false, 'public' => true]];
+        $id = Str::uuid7()->toString();
+        $this->table()->insert(['org_id' => $this->context->require()->id, 'id' => $id, 'person_id' => null, 'application_id' => $applicationId, 'provider' => $provider,
+            'amount_cents' => $cents, 'items' => json_encode($items, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+
+        return $this->open($settings, $id, $provider, $items, $email, rtrim($baseUrl, '/'), rtrim($returnPath, '/').'/'.$id, $brand, $cents);
+    }
+
+    /**
+     * Apre il pagamento presso il servizio scelto e restituisce la pagina a cui mandare chi paga.
+     *
+     * @param  list<Due>  $items
+     */
+    private function open(PaymentSettings $settings, string $id, string $provider, array $items, ?string $email, string $baseUrl, string $prefix, string $brand, int $total): string
+    {
+        $success = $baseUrl.$prefix.'/esito';
+        $cancel = $baseUrl.$prefix.'/annullato';
         $lines = array_map(static fn (array $i): array => ['label' => $i['label'], 'amount_cents' => $i['amount_cents'], 'donation' => $i['donation'] ?? false], $items);
         try {
             if ($provider === 'stripe') {
@@ -520,6 +576,12 @@ final readonly class OnlinePayments
             if ($p === null || ! in_array($p['status'], self::SETTLEABLE, true)) {
                 return;
             }
+            if ($p['application_id'] !== null) {
+                // La quota di una domanda di adesione non ha ancora una scheda: si trattiene finché la segreteria decide.
+                $this->holdApplication($p, $paidCents);
+
+                return;
+            }
             $settings = $this->settings();
             $errors = [];
             $receipts = [];
@@ -604,6 +666,159 @@ final readonly class OnlinePayments
         });
         if ($mailTo !== null) {
             $this->mailDonationReceipts($paymentId, $mailTo[0], $mailTo[1], $paidCents);
+        }
+    }
+
+    /**
+     * L'incasso della quota di una domanda è arrivato: si trattiene (held) finché la segreteria decide. Se nel frattempo la
+     * domanda è stata accolta la quota entra subito in prima nota; se è stata respinta (o non c'è più) o l'importo non torna,
+     * il pagamento passa «da controllare» e si restituisce.
+     *
+     * @param  Payment  $p
+     */
+    private function holdApplication(array $p, int $paidCents): void
+    {
+        $applicationId = (string) $p['application_id'];
+        $info = $this->app->make(ApplicationQuota::class)->quotaInfo($applicationId);
+        $error = null;
+        if ($paidCents !== $p['amount_cents']) {
+            $error = 'Incassati '.self::euro($paidCents).' invece di '.self::euro($p['amount_cents']).': da controllare.';
+        } elseif ($info === null || $info['status'] === 'rejected') {
+            $error = self::APPLICATION_REFUND;
+        }
+        $this->table()->where('id', $p['id'])->update([
+            'status' => $error === null ? 'held' : 'review', 'paid_cents' => $paidCents, 'paid_at' => now(), 'updated_at' => now(), 'error' => $error,
+        ]);
+        $this->audit->record($error === null ? 'payment.held' : 'payment.review', 'app.online_payments', $p['id'], ['cents' => $paidCents]);
+        if ($error === null && $info !== null && $info['status'] === 'approved' && $info['person_id'] !== null) {
+            $held = $this->find($p['id']);
+            if ($held !== null) {
+                $this->bookApplication($held, $info['person_id']);
+            }
+        }
+    }
+
+    /**
+     * Domanda accolta: la quota trattenuta entra in prima nota sulla scheda nuova, come se la segreteria l'avesse incassata, e
+     * il pagamento diventa quello normale della persona. Se non si può (quota non più dovuta, importo diverso, conto mancante) il
+     * pagamento resta «da controllare», con il motivo.
+     *
+     * @return string|null il numero di ricevuta
+     */
+    public function settleApplication(string $applicationId, string $personId): ?string
+    {
+        $receipt = null;
+        foreach ($this->table()->where('application_id', $applicationId)->where('status', 'held')->pluck('id') as $id) {
+            if (! is_string($id)) {
+                continue;
+            }
+            $receipt = $this->connection()->transaction(function () use ($id, $personId, $receipt): ?string {
+                $this->table()->where('id', $id)->lockForUpdate()->first(['id']);
+                $p = $this->find($id);
+
+                return $p !== null && $p['status'] === 'held' ? ($this->bookApplication($p, $personId) ?? $receipt) : $receipt;
+            });
+        }
+
+        return $receipt;
+    }
+
+    /**
+     * @param  Payment  $p  trattenuto (held), con la quota già incassata dal gestore
+     * @return string|null il numero di ricevuta
+     */
+    private function bookApplication(array $p, string $personId): ?string
+    {
+        $accountId = $this->settings()?->account_id;
+        $paid = $p['paid_cents'] ?? 0;
+        $due = null;
+        foreach ($this->dues([$personId]) as $d) {
+            if (str_starts_with($d['key'], 'q:')) {
+                $due = $d;
+                break;
+            }
+        }
+        $module = $due === null ? null : $this->owner($due['key']);
+        $problem = null;
+        if ($accountId === null) {
+            $problem = 'Manca il conto degli incassi online nelle impostazioni.';
+        } elseif ($due === null || $module === null) {
+            $problem = 'La quota non risulta più dovuta (già pagata o non prevista): controlla e, se serve, restituiscila.';
+        } elseif ($due['amount_cents'] !== $paid) {
+            $problem = 'Pagati '.self::euro($paid).' con la domanda, ma la quota è di '.self::euro($due['amount_cents']).': da controllare.';
+        }
+        $receipt = null;
+        if ($problem === null && $due !== null && $module !== null) {
+            try {
+                $receipt = $this->connection()->transaction(fn (): ?string => $module->settle($due['key'], $paid, (string) $accountId, now('Europe/Rome')->toDateString(), $p['provider'], true));
+            } catch (Throwable $e) {
+                $problem = 'Quota della domanda non registrata: '.($e instanceof InvalidArgumentException ? $e->getMessage() : 'errore imprevisto').'.';
+            }
+        }
+        if ($problem !== null || $due === null) {
+            $this->table()->where('id', $p['id'])->update(['status' => 'review', 'person_id' => $personId, 'error' => mb_substr($problem, 0, 1000), 'updated_at' => now()]);
+            $this->audit->record('payment.review', 'app.online_payments', $p['id'], ['cents' => $paid]);
+
+            return null;
+        }
+        $item = ['key' => $due['key'], 'person_id' => $personId, 'group' => $due['group'], 'label' => $due['label'], 'amount_cents' => $paid, 'donation' => false, 'public' => false];
+        $this->table()->where('id', $p['id'])->update([
+            'status' => 'settled', 'person_id' => $personId, 'updated_at' => now(), 'error' => null,
+            'items' => json_encode([$item], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'receipts' => json_encode($receipt === null ? [] : [$receipt], JSON_THROW_ON_ERROR),
+        ]);
+        $this->audit->record('payment.settled', 'app.online_payments', $p['id'], ['cents' => $paid, 'receipts' => $receipt === null ? 0 : 1, 'application' => true]);
+
+        return $receipt;
+    }
+
+    /**
+     * Domanda respinta: i pagamenti trattenuti passano «da controllare», da restituire a chi li ha fatti (dalla pagina dei
+     * pagamenti online, con «rimborsa»). @return int quanti
+     */
+    public function refundDueApplication(string $applicationId): int
+    {
+        $n = $this->table()->where('application_id', $applicationId)->where('status', 'held')->update(['status' => 'review', 'error' => self::APPLICATION_REFUND, 'updated_at' => now()]);
+        if ($n > 0) {
+            $this->audit->record('payment.refund_due', 'app.applications', $applicationId, ['payments' => $n]);
+        }
+
+        return $n;
+    }
+
+    /**
+     * L'ultimo pagamento già incassato della quota di una domanda.
+     *
+     * @return array{cents: int, status: string, provider: string}|null
+     */
+    public function applicationPaid(string $applicationId): ?array
+    {
+        $r = $this->table()->where('application_id', $applicationId)->whereIn('status', ['held', 'settled', 'review'])->whereNotNull('paid_cents')->orderByDesc('paid_at')->first(['paid_cents', 'status', 'provider']);
+
+        return $r !== null && is_numeric($r->paid_cents ?? null) && is_string($r->status ?? null) && is_string($r->provider ?? null)
+            ? ['cents' => (int) $r->paid_cents, 'status' => $r->status, 'provider' => $r->provider] : null;
+    }
+
+    /**
+     * Pagina pubblica di ritorno dalla quota: si chiede al servizio com'è andata.
+     *
+     * @return Payment|null
+     */
+    public function confirmApplication(string $paymentId, string $applicationId): ?array
+    {
+        $p = Str::isUuid($paymentId) ? $this->find($paymentId) : null;
+        if ($p === null || $p['application_id'] !== $applicationId) {
+            return null;
+        }
+
+        return $this->confirm($paymentId, null);
+    }
+
+    /** Chi ha fatto domanda ha rinunciato sulla pagina del servizio. */
+    public function cancelApplication(string $paymentId, string $applicationId): void
+    {
+        if (Str::isUuid($paymentId)) {
+            $this->table()->where('id', $paymentId)->where('application_id', $applicationId)->where('status', 'pending')->update(['status' => 'cancelled', 'updated_at' => now()]);
         }
     }
 
@@ -698,6 +913,10 @@ final readonly class OnlinePayments
     private function emailOf(string $personId): ?string
     {
         $email = $this->profiles->details($personId)['email'] ?? null;
+        if (! is_string($email) || $email === '') {
+            // Chi ha pagato la quota con la domanda non ha una scheda: l'indirizzo è quello della domanda (l'identificativo è suo).
+            $email = $this->app->make(ApplicationQuota::class)->quotaInfo($personId)['email'] ?? null;
+        }
 
         return is_string($email) && $email !== '' ? $email : null;
     }
@@ -710,7 +929,7 @@ final readonly class OnlinePayments
     public function confirmPublic(string $paymentId): ?array
     {
         $p = Str::isUuid($paymentId) ? $this->find($paymentId) : null;
-        if ($p === null || ! in_array(true, array_column($p['items'], 'public'), true)) {
+        if ($p === null || $p['application_id'] !== null || ! in_array(true, array_column($p['items'], 'public'), true)) {
             return null;
         }
 
@@ -721,7 +940,7 @@ final readonly class OnlinePayments
     public function cancelPublic(string $paymentId): void
     {
         $p = Str::isUuid($paymentId) ? $this->find($paymentId) : null;
-        if ($p !== null && in_array(true, array_column($p['items'], 'public'), true)) {
+        if ($p !== null && $p['application_id'] === null && in_array(true, array_column($p['items'], 'public'), true)) {
             $this->cancel($paymentId, $p['person_id']);
         }
     }
@@ -868,7 +1087,7 @@ final readonly class OnlinePayments
             $this->table()->where('id', $paymentId)->update($update);
             $this->audit->record('payment.refunded', 'app.online_payments', $paymentId, ['cents' => $amount, 'provider' => $p['provider'], 'refund' => $refundId, 'voided' => $void && $voidError === null]);
 
-            return ['person_id' => $p['person_id'], 'cents' => $amount, 'date' => $p['created_at'],
+            return ['person_id' => $p['person_id'] !== '' ? $p['person_id'] : (string) $p['application_id'], 'cents' => $amount, 'date' => $p['created_at'],
                 'stays' => $void && $voidError === null ? self::stays($p['items']) : ['reservation' => false, 'enrollment' => false]];
         });
         if ($sent === null) {
@@ -1026,7 +1245,7 @@ final readonly class OnlinePayments
     /** @return Payment|null */
     private function row(object $r): ?array
     {
-        if (! is_string($r->id ?? null) || ! is_string($r->person_id ?? null) || ! is_string($r->items ?? null) || ! is_string($r->receipts ?? null)) {
+        if (! is_string($r->id ?? null) || (! is_string($r->person_id ?? null) && ! is_string($r->application_id ?? null)) || ! is_string($r->items ?? null) || ! is_string($r->receipts ?? null)) {
             return null;
         }
         $items = json_decode($r->items, true);
@@ -1048,7 +1267,7 @@ final readonly class OnlinePayments
         }
 
         return [
-            'id' => $r->id, 'person_id' => $r->person_id, 'provider' => is_string($r->provider ?? null) ? $r->provider : '', 'status' => is_string($r->status ?? null) ? $r->status : '',
+            'id' => $r->id, 'person_id' => is_string($r->person_id ?? null) ? $r->person_id : '', 'application_id' => is_string($r->application_id ?? null) ? $r->application_id : null, 'provider' => is_string($r->provider ?? null) ? $r->provider : '', 'status' => is_string($r->status ?? null) ? $r->status : '',
             'amount_cents' => is_numeric($r->amount_cents ?? null) ? (int) $r->amount_cents : 0, 'paid_cents' => is_numeric($r->paid_cents ?? null) ? (int) $r->paid_cents : null,
             'items' => $clean, 'receipts' => array_values(array_filter(is_array($receipts) ? $receipts : [], is_string(...))), 'held' => $held,
             'provider_ref' => is_string($r->provider_ref ?? null) ? $r->provider_ref : null, 'error' => is_string($r->error ?? null) ? $r->error : null,
