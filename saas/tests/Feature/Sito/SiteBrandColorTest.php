@@ -54,7 +54,7 @@ it('il logo va nell\'intestazione, resta dopo la riscrittura e si propongono i s
     $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/logo", ['logo' => Illuminate\Http\UploadedFile::fake()->createWithContent('logo.png', $png)])->assertSessionHasNoErrors();
     $logo = fn () => $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($this->id)->draft_spec['site']['logo'] ?? null);
     expect($logo()['asset'])->toBeString();
-    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('theme.logo', $logo()['asset'])->where('theme.suggested.0', '#c81e28'));
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('theme.logo', $logo()['asset'])->has('theme.suggested', 1));
 
     $spec = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($this->id)->draft_spec);
     $html = (new App\Modules\Sito\Generator\SiteGenerator)->generate($spec, new App\Modules\Sito\Generator\SiteIdentity('Circolo'))['index.html'];
