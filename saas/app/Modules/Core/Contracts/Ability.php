@@ -39,6 +39,8 @@ enum Ability: string
     case ViewFunds = 'accounting.funds';
     /** Corsi, eventi, calendario e risorse: non per il commercialista, come nel plugin (EmployeeRoles). */
     case ViewActivities = 'activities.view';
+    /** Leggere compensi e rimborsi: chi li emette e il commercialista, come nel plugin. Tolto «Emettere rimborsi» si toglie anche questo. */
+    case ViewRefunds = 'accounting.refund.view';
 
     /** Regola pura: il ruolo fisso ha questo permesso? Un ruolo personalizzato ha i permessi che gli sono stati dati. */
     public function allows(OrgRole $role): bool
@@ -68,6 +70,7 @@ enum Ability: string
             self::IssueRefunds => 'Emettere rimborsi',
             self::ViewFunds => 'Vedere fondi e conti',
             self::ViewActivities => 'Vedere corsi, eventi e risorse',
+            self::ViewRefunds => 'Vedere compensi e rimborsi',
         };
     }
 
@@ -124,7 +127,7 @@ enum Ability: string
     {
         return match ($this) {
             self::ManageCourses, self::ManageEvents => self::EditPeople,
-            self::RecordIncome, self::RecordExpense, self::IssueRefunds => self::EditAccounting,
+            self::RecordIncome, self::RecordExpense, self::IssueRefunds, self::ViewRefunds => self::EditAccounting,
             self::ViewFunds => self::ViewAccounting,
             self::ViewActivities => self::ViewPeople,
             default => null,
@@ -150,7 +153,7 @@ enum Ability: string
             self::ManageFiscalRules => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Accountant], true),
             self::ManageSettings, self::ManageOperators, self::CloseFiscalYear, self::ViewAudit => in_array($role, [OrgRole::Owner, OrgRole::Admin], true),
             self::EditPeople, self::ExportPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds, self::ViewActivities => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
-            self::ViewPeople, self::ViewAccounting, self::ViewFunds => true,
+            self::ViewPeople, self::ViewAccounting, self::ViewFunds, self::ViewRefunds => true,
         };
     }
 }

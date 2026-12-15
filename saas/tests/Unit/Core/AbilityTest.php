@@ -25,6 +25,7 @@ it('assegna i permessi per ruolo', function (Ability $ability, array $allowed): 
     [Ability::RecordIncome, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
     [Ability::ViewFunds, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee, OrgRole::Accountant]],
     [Ability::ViewActivities, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
+    [Ability::ViewRefunds, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee, OrgRole::Accountant]],
 ]);
 
 it('dà ai ruoli personalizzati solo i permessi scelti, con quelli che presuppongono', function (): void {
@@ -44,4 +45,12 @@ it('fa assegnare i ruoli solo a chi ne ha titolo', function (): void {
         ->and(OrgRole::Admin->canAssign(OrgRole::Operator))->toBeTrue()
         ->and(OrgRole::Operator->canAssign(OrgRole::Operator))->toBeFalse()
         ->and(OrgRole::Accountant->canAssign(OrgRole::Accountant))->toBeFalse();
+});
+
+it('tolto «Emettere rimborsi» a un dipendente, si toglie anche la lettura di compensi e rimborsi', function (): void {
+    $employee = fn (array $denied): App\Modules\Core\Contracts\Operator => new App\Modules\Core\Contracts\Operator('u', 'o', 'Org', OrgRole::Employee, deniedAbilities: $denied);
+
+    expect($employee([])->can(Ability::ViewRefunds))->toBeTrue()
+        ->and($employee([Ability::IssueRefunds])->can(Ability::ViewRefunds))->toBeFalse()
+        ->and($employee([Ability::ViewFunds])->can(Ability::ViewRefunds))->toBeTrue();
 });

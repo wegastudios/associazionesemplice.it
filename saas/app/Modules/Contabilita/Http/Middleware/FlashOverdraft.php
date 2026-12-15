@@ -6,6 +6,7 @@ namespace App\Modules\Contabilita\Http\Middleware;
 
 use App\Modules\Contabilita\Ledger\OverdraftNotices;
 use App\Modules\Core\Contracts\Ability;
+use App\Modules\Core\Models\User;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,9 @@ final readonly class FlashOverdraft
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $warning = $this->notices->take($request->user()?->can(Ability::ViewFunds->value) ?? false);
+        // Anche le pagine dello staff passano di qui, con un utente che non è un operatore: il saldo solo a chi ne ha il permesso.
+        $user = $request->user();
+        $warning = $this->notices->take($user instanceof User && $user->can(Ability::ViewFunds->value));
         if ($warning !== null && $response instanceof RedirectResponse && $request->hasSession()) {
             $request->session()->flash('warning', $warning);
         }
