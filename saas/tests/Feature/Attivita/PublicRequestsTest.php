@@ -6,6 +6,7 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Attivita\Mail\PublicRequestMail;
 use App\Modules\Attivita\Models\Activity;
+use App\Modules\Attivita\Models\PublicRequest;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\BookingTransferService;
 use App\Modules\Attivita\Services\CourseSlotService;
@@ -14,6 +15,7 @@ use App\Modules\Attivita\Services\PublicActivityService;
 use App\Modules\Attivita\Services\PublicRequestService;
 use App\Modules\Attivita\Services\SessionService;
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FeatureSetting;
@@ -24,6 +26,7 @@ use App\Modules\Soci\Services\MembershipService;
 use App\Modules\Soci\Services\PeopleService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 
 // Richieste di posto dal sito per chi non è socio (dal plugin, EventRequests). Dati inventati, data fissa.
 beforeEach(function (): void {
@@ -510,4 +513,128 @@ it('una stessa connessione non chiede troppi posti', function (): void {
         expect(fn () => $service->request($a->id, $session, ['ip' => '203.0.113.7'] + publicApplicant('altra@example.org')))->toThrow(ActivityError::class, 'Da questa connessione');
         expect($service->request($a->id, $session, ['ip' => '203.0.113.8'] + publicApplicant('altra@example.org')))->toBeString();
     });
+});
+
+it('con il bonifico attivo l\'email dice i due passi e le coordinate dell\'associazione', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        app(OrgSettings::class)->set(BankTransfer::ENABLED, true);
+        app(OrgSettings::class)->set(BankTransfer::ACCOUNTS, (string) json_encode([['holder' => 'Polisportiva Kappa', 'iban' => 'IT60X0542811101000000123456']]));
+        $service = app(PublicRequestService::class);
+        [$a, $session] = publicRequestEvent(guestFee: 1500);
+        expect($service->confirm($service->request($a->id, $session, publicApplicant())))->toBe(PublicRequests::BOOKED);
+
+        $course = publicRequestCourse();
+        $service->confirm($service->request($course->id, null, publicApplicant('corso@example.org')));
+        $service->approve($service->pending()[0]['id']);
+    });
+    $bank = static fn (PublicRequestMail $m, string ...$texts): bool => collect([...$texts, 'Intestato a: Polisportiva Kappa', 'IBAN: IT60 X054 2811 1010 0000 0123 456',
+        'manda la ricevuta del bonifico alla segreteria (segreteria@kappa.example)', '24 ore'])->every(fn (string $t): bool => str_contains(implode("\n", $m->lines), $t));
+    Notification::assertSentOnDemand(PublicRequestMail::class, fn (PublicRequestMail $m): bool => $m->subject === 'Prenotazione: Cena sociale'
+        && $bank($m, 'bonifico istantaneo di 15,00', 'Causale: Verdi Giuseppe - Cena sociale', 'scrivendo «Cena sociale – Verdi»', 'il posto torna libero'));
+    Notification::assertSentOnDemand(PublicRequestMail::class, fn (PublicRequestMail $m): bool => $m->subject === 'Iscrizione: Yoga'
+        && $bank($m, 'bonifico istantaneo di 50,00', 'Causale: Verdi Giuseppe - Yoga', 'l\'iscrizione viene annullata'));
+});
+
+it('i dati facoltativi di chi scrive vanno nella scheda solo quando si crea', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $service = app(PublicRequestService::class);
+        [$first, $one] = publicRequestEvent();
+        $token = $service->request($first->id, $one, ['birth_place' => 'Milano', 'address' => 'Via Roma 1', 'zip' => '20121', 'city' => 'Milano', 'province' => 'mi',
+            'companions' => [['address' => 'Via Altrui 9'] + publicCompanion()], 'adults_ok' => true] + publicApplicant());
+        $kept = PublicRequest::query()->sole();
+        expect($kept->field('address'))->toBe('Via Roma 1')
+            ->and($kept->field('province'))->toBe('MI')
+            ->and((string) DB::table('app.public_requests')->value('applicant_enc'))->not->toContain('Via Roma');
+
+        expect($service->confirm($token))->toBe(PublicRequests::BOOKED);
+        $guest = Person::query()->where('last_name', 'Verdi')->sole();
+        expect($guest->birth_place)->toBe('Milano')
+            ->and($guest->address)->toBe(['text' => 'Via Roma 1, 20121 Milano (MI)'])
+            ->and(Person::query()->where('first_name', 'Chiara')->sole()->address)->toBeNull() // delle altre persone non si chiedono
+            ->and(PublicRequest::query()->sole()->field('address'))->toBe(''); // ora sta nella scheda
+
+        // La scheda c'è già: altri dati nel modulo non la cambiano.
+        [$second, $two] = publicRequestEvent();
+        expect($service->confirm($service->request($second->id, $two, ['birth_place' => 'Torino', 'address' => 'Via Nuova 2'] + publicApplicant())))->toBe(PublicRequests::BOOKED);
+        $same = Person::query()->where('last_name', 'Verdi')->sole();
+        expect($same->birth_place)->toBe('Milano')->and($same->address)->toBe(['text' => 'Via Roma 1, 20121 Milano (MI)']);
+
+        $log = json_encode(DB::table('audit.log')->pluck('details')->all(), JSON_THROW_ON_ERROR);
+        expect($log)->not->toContain('Via Roma')->not->toContain('Via Nuova');
+    });
+});
+
+it('i dati facoltativi troppo lunghi si accorciano come nel plugin', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        [$a, $session] = publicRequestEvent();
+        app(PublicRequestService::class)->request($a->id, $session, array_map(static fn (int $max): string => str_repeat('x', $max + 5), PublicRequests::OPTIONAL_FIELDS) + publicApplicant());
+        $row = PublicRequest::query()->sole();
+        foreach (PublicRequests::OPTIONAL_FIELDS as $field => $max) {
+            expect(mb_strlen($row->field($field)))->toBe($max);
+        }
+    });
+});
+
+it('gli avvisi vanno alla segreteria e al referente dell\'attività, una volta sola se è lo stesso indirizzo', function (): void {
+    $sent = function (): array {
+        $to = [];
+        Notification::assertSentOnDemand(PublicRequestMail::class, function (PublicRequestMail $m, array $channels, object $notifiable) use (&$to): bool {
+            if (str_starts_with($m->subject, 'Richiesta di partecipazione da approvare')) {
+                $to[] = $notifiable->routes['mail'];
+            }
+
+            return true;
+        });
+        sort($to);
+
+        return $to;
+    };
+    $ask = function (string $email): void {
+        $this->orgContext()->run($this->org->id, function () use ($email): void {
+            [$a, $session] = publicRequestEvent(approval: true);
+            $lead = Person::create(['type' => 'volunteer', 'first_name' => 'Vera', 'last_name' => 'Volontaria', 'email' => $email]);
+            DB::table('app.activities')->where('id', $a->id)->update(['instructor_person_id' => $lead->id]);
+            $service = app(PublicRequestService::class);
+            $service->confirm($service->request($a->id, $session, publicApplicant()));
+        });
+    };
+
+    $ask('vera@example.org');
+    expect($sent())->toBe(['segreteria@kappa.example', 'vera@example.org']);
+
+    Notification::fake();
+    $ask('Segreteria@kappa.example');
+    expect($sent())->toBe(['segreteria@kappa.example']);
+});
+
+it('la segreteria legge quante richieste sono state scartate', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $service = app(PublicRequestService::class);
+        expect($service->queueAlert())->toBe(['full' => null, 'seats' => null]);
+
+        [$a, $session] = publicRequestEvent(capacity: 50);
+        foreach (range(1, PublicRequestService::SEATS_PER_EMAIL) as $i) {
+            $service->request($a->id, $session, publicApplicant());
+        }
+        expect(fn () => $service->request($a->id, $session, publicApplicant()))->toThrow(ActivityError::class, 'molti posti');
+        expect($service->queueAlert()['full'])->toBeNull()
+            ->and($service->queueAlert()['seats'])->toContain('1 richiesta è stata respinta');
+
+        app(OrgSettings::class)->set(PublicRequestService::MAX, 5);
+        foreach (range(1, 2) as $i) {
+            expect(fn () => $service->request($a->id, $session, publicApplicant('altra@example.org')))->toThrow(ActivityError::class, 'non possiamo ricevere altre richieste');
+        }
+        expect($service->queueAlert()['full'])->toContain('il limite è 5')->toContain('2 nuove richieste sono state scartate');
+    });
+
+    $anna = $this->createUser('anna@example.com', twoFactor: true);
+    $this->addOperator($this->org, $anna, OrgRole::Owner);
+    $this->actingAs($anna)->get('/gestionale/attivita/richieste-dal-sito')
+        ->assertInertia(fn (Assert $page) => $page->where('alert.full', fn (string $t): bool => str_contains($t, '2 nuove richieste')));
+    $this->actingAs($anna)->get('/gestionale')->assertInertia(fn (Assert $page) => $page->loadDeferredProps('cruscotto', fn (Assert $reload) => $reload
+        ->where('todo', fn ($todo): bool => collect($todo)->pluck('title')->intersect(['Le richieste dal sito sono al limite', 'Richieste dal sito respinte: troppi posti chiesti'])->count() === 2)));
+
+    // Dopo qualche giorno il conteggio riparte.
+    $this->travel(8)->days();
+    $this->orgContext()->run($this->org->id, fn () => expect(app(PublicRequestService::class)->queueAlert()['seats'])->toBeNull());
 });

@@ -3,7 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps({ rows: Array, canEdit: Boolean });
+defineProps({ rows: Array, alert: Object, canEdit: Boolean });
 const error = computed(() => usePage().props.errors?.request);
 const approve = (r) => router.post(`/gestionale/attivita/richieste-dal-sito/${r.id}/approva`, {}, { preserveScroll: true });
 const reject = (r) => {
@@ -20,6 +20,8 @@ const reject = (r) => {
         <h1 class="text-2xl font-bold">Richieste dal sito</h1>
         <p class="mb-4 text-sm text-muted">Persone non socie che dal sito hanno chiesto un posto a un evento o l'iscrizione a un corso, e hanno confermato l'email. Approvando si registrano come ospiti e si prenotano (o si iscrivono dal mese in corso); chi ha scritto riceve un'email con come pagare, se c'è un contributo, e paga per tutte le persone della sua richiesta.</p>
         <p v-if="error" role="alert" class="mb-3 text-sm font-semibold text-danger">{{ error }}</p>
+        <p v-if="alert.full" role="status" class="mb-3 text-sm"><strong class="text-warn">Le richieste dal sito sono al limite.</strong> {{ alert.full }}</p>
+        <p v-if="alert.seats" role="status" class="mb-3 text-sm">{{ alert.seats }}</p>
         <section class="card p-4">
             <p v-if="!rows.length" class="text-sm text-muted">Nessuna richiesta da approvare.</p>
             <ul v-else class="divide-y divide-line text-sm">

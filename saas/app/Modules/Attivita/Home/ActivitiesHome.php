@@ -41,8 +41,12 @@ final readonly class ActivitiesHome implements HomeWidget
         }
         if ($this->features->enabled(Feature::PublicRequests)) {
             $site = app(PublicRequestService::class);
-            if ($site->queueFull()) { // come l'avviso in Bacheca del plugin: le richieste nuove non entrano
-                $out[] = HomeItem::todo('Le richieste dal sito sono al limite', '/gestionale/attivita/richieste-dal-sito', 'warn', 'Chi scrive adesso legge di riprovare più tardi: approva o rifiuta quelle in attesa.', 35);
+            ['full' => $full, 'seats' => $refused] = $site->queueAlert();
+            if ($full !== null) { // come l'avviso in Bacheca del plugin: le richieste nuove non entrano
+                $out[] = HomeItem::todo('Le richieste dal sito sono al limite', '/gestionale/attivita/richieste-dal-sito', 'warn', $full, 35);
+            }
+            if ($refused !== null) {
+                $out[] = HomeItem::todo('Richieste dal sito respinte: troppi posti chiesti', '/gestionale/attivita/richieste-dal-sito', 'info', $refused, 45);
             }
             $requests = $site->pendingCount();
             if ($requests > 0) {
