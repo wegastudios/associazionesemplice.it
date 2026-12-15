@@ -123,7 +123,7 @@ it('mai sulla donazione: solo donazione senza commissione, in mezzo ad altre voc
         ->push(['id' => 'cs_test_f', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_f'])
         ->push(['id' => 'cs_test_g', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_g'])]);
     $member = fn () => $this->withUnencryptedCookie('as_socio', $this->cookie);
-    $member()->post($this->host.'/area/paga', ['keys' => [],'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
+    $member()->post($this->host.'/area/paga', ['keys' => [], 'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
     $this->orgContext()->run($this->org->id, function (): void {
         $p = app(OnlinePayments::class)->list(null)[0];
         expect($p['amount_cents'])->toBe(1000)->and($p['items'])->toHaveCount(1);
