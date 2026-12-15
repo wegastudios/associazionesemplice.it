@@ -88,3 +88,4 @@ jobs:
           name: schermate-wporg
           path: wporg/
           if-no-files-found: ignore
+          retention-days: 3

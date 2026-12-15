@@ -14,9 +14,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sandbox-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  # Solo dopo un'unione: se gli stessi file hanno già superato le prove nella PR, non si ripetono.
+  gia:
+    name: Già provato?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fatto: ${{ steps.gia.outputs.fatto }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gia
+        uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: cerca
+          nome: sandbox
+          percorsi: wordpress demo .github/scripts .github/workflows/plugin-prove-sandbox.yml
+          escludi: '^$'
+
   screenshots:
     name: Schermate dei pannelli
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -87,7 +114,7 @@ jobs:
         with:
           name: schermate-pannelli
           path: schermate/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
 
       # La cassa di un corso in un browser vero: l'importo proposto è quello calcolato dal server. Più le schermate dei corsi a 1440 e 375 px.
@@ -107,7 +134,7 @@ jobs:
         with:
           name: schermate-corsi
           path: corsi/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
 
       # I lavori lunghi avanzano dalla pagina e «Annulla» li ferma. Il cron del sito è spento e ogni richiesta fa una tappa sola: ad andare avanti è la pagina.
@@ -180,7 +207,7 @@ jobs:
         with:
           name: verifica-due-passaggi
           path: due-passaggi/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -188,7 +215,7 @@ jobs:
         with:
           name: corsi-nuovi
           path: uscita/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -196,7 +223,7 @@ jobs:
         with:
           name: lavori-lunghi
           path: lavori/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore
 
       # Le schede dell'elenco attività su un tema a blocchi (twentytwentyfive) e su uno classico (twentyfifteen): schermate a cinque larghezze,
@@ -225,7 +252,7 @@ jobs:
         with:
           name: schede-attivita
           path: schede/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
 
       # Il QR della tessera (immagine a 1 bit nel PDF, SVG nell'area soci) deve restare leggibile da un telefono: lo rileggiamo con zbarimg a due
@@ -244,7 +271,7 @@ jobs:
         with:
           name: qr-tessera
           path: qr-prova/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore
 
       # Attestati di partecipazione nel browser: l'istruttore carica la firma dall'area soci (anteprima, conferma), la socia vede «Scarica l'attestato»
@@ -285,5 +312,12 @@ jobs:
         with:
           name: attestati
           path: attestati/
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore
+
+      - name: Timbro delle prove riuscite
+        uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: timbra
+          nome: sandbox
+          percorsi: wordpress demo .github/scripts .github/workflows/plugin-prove-sandbox.yml

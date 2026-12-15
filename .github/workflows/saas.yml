@@ -3,9 +3,9 @@ name: SaaS
 on:
   push:
     branches: [main]
-    paths: ["saas/**", ".github/workflows/saas.yml"]
+    paths: ["saas/**", "!saas/docs/**", "!saas/**/*.md", ".github/workflows/saas.yml"]
   pull_request:
-    paths: ["saas/**", ".github/workflows/saas.yml"]
+    paths: ["saas/**", "!saas/docs/**", "!saas/**/*.md", ".github/workflows/saas.yml"]
   workflow_dispatch:
   workflow_call:
 
@@ -14,13 +14,36 @@ permissions:
 
 concurrency:
   group: saas-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  # Su main non si annulla: ogni testa di main deve avere la sua prova.
+  # Su main non si annulla: ogni testa di main deve avere la sua prova (o quella della PR, se i file sono gli stessi).
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Solo dopo un'unione: se gli stessi file hanno già superato le prove nella PR, non si ripetono.
+  gia:
+    name: Già provato?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fatto: ${{ steps.gia.outputs.fatto }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gia
+        uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: cerca
+          nome: saas
+          percorsi: saas .github/workflows/saas.yml
+          escludi: '^saas/docs/|[.]md$'
+
   # Controlli senza i test: stile, dipendenze, frontend, rotte, configurazione, PHPStan.
   check:
     name: SaaS (PHP 8.3, PostgreSQL 16)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -141,6 +164,8 @@ jobs:
   # suo PostgreSQL e prepara da sé dipendenze, frontend e database di prova; Pest divide i file con --shard.
   test:
     name: Test ${{ matrix.shard }}/3 (PHP 8.3, PostgreSQL 16)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -212,3 +237,18 @@ jobs:
 
       - name: Test (parte ${{ matrix.shard }} di 3)
         run: vendor/bin/pest --colors=always --shard=${{ matrix.shard }}/3
+
+  timbro:
+    name: Timbro delle prove riuscite
+    needs: [check, test]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: timbra
+          nome: saas
+          percorsi: saas .github/workflows/saas.yml
+          escludi: '^saas/docs/|[.]md$'

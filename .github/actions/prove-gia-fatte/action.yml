@@ -1,0 +1,60 @@
+name: Prove già fatte
+description: >
+  Evita di ripetere le stesse prove sugli stessi file. «timbra» (solo a prove riuscite) lascia un piccolo artefatto che porta nel nome
+  l'impronta dei file provati; «cerca» dice se esiste già. L'impronta è quella dei contenuti, non del commit: dopo l'unione di una PR, main
+  si riprova solo se i file sono diversi da quelli provati nella PR. Nel dubbio (errore, timbro scaduto dopo 3 giorni) le prove si rifanno.
+inputs:
+  modo:
+    description: cerca oppure timbra
+    required: true
+  nome:
+    description: nome breve delle prove (per esempio saas)
+    required: true
+  percorsi:
+    description: file e cartelle che contano, separati da spazi (workflow compreso)
+    required: true
+  escludi:
+    description: espressione regolare sui percorsi che non cambiano l'esito delle prove
+    default: '^$'
+outputs:
+  fatto:
+    description: "true se gli stessi file hanno già superato le prove"
+    value: ${{ steps.cerca.outputs.fatto }}
+runs:
+  using: composite
+  steps:
+    - id: impronta
+      shell: bash
+      env:
+        NOME: ${{ inputs.nome }}
+        PERCORSI: ${{ inputs.percorsi }}
+        ESCLUDI: ${{ inputs.escludi }}
+      run: |
+        read -ra p <<< "$PERCORSI"
+        for x in "${p[@]}"; do [ -n "$(git ls-tree HEAD -- "$x")" ] || { echo "::error::Percorso inesistente: $x"; exit 1; }; done
+        git ls-tree -r HEAD -- "${p[@]}" | awk -F'\t' -v re="$ESCLUDI" '$2 !~ re' > "$RUNNER_TEMP/provati.txt"
+        [ -s "$RUNNER_TEMP/provati.txt" ] || { echo "::error::Nessun file da provare"; exit 1; }
+        echo "timbro=provato-$NOME-$(sha256sum < "$RUNNER_TEMP/provati.txt" | cut -c1-40)" >> "$GITHUB_OUTPUT"
+    - id: cerca
+      if: inputs.modo == 'cerca'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TIMBRO: ${{ steps.impronta.outputs.timbro }}
+      run: |
+        # Vale solo un timbro lasciato da questo repository: una PR da un fork non può dichiarare provato niente.
+        run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$TIMBRO&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty' || true)"
+        if [ -n "$run" ]; then
+          echo "fatto=true" >> "$GITHUB_OUTPUT"
+          echo "Stessi file già provati: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          echo "fatto=false" >> "$GITHUB_OUTPUT"
+          echo "File mai provati così: le prove si fanno." | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+    - if: inputs.modo == 'timbra'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.impronta.outputs.timbro }}
+        path: ${{ runner.temp }}/provati.txt
+        retention-days: 3
+        overwrite: true
