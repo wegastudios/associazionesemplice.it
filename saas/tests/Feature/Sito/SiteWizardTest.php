@@ -178,6 +178,31 @@ it('abbina le foto non usate ai posti vuoti senza bloccare le sezioni, e il perc
     $locked = collect(($this->site)()->draft_spec['pages'])->flatMap(fn ($p) => $p['sections'])->where('locked', true)->count();
     expect($locked)->toBe(0);
 
+    config(['saas.site.require_own_key' => false]);
     $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")->assertSessionHasNoErrors();
     expect(StructurePlanner::state(($this->site)())['step'])->toBe(4);
+});
+
+it('con la funzione AI spenta, scrivere le pagine non consuma nulla e dice che non è ancora disponibile', function (): void {
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")
+        ->assertSessionHasErrors(['regenerate' => 'La scrittura del sito con l\'AI non è ancora disponibile. Non consumi nessuna rigenerazione.']);
+    expect(($this->left)())->toBe(20);
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('aiFeature', false)->where('remaining', 20));
+});
+
+it('con la funzione AI accesa ma senza chiave, rimanda a «Gestione → AI con la tua chiave» senza consumare', function (): void {
+    config(['saas.ai_byok.enabled' => true]);
+    app()->forgetScopedInstances();
+    app()->instance(Entitlements::class, new readonly class implements Entitlements
+    {
+        public function for(string $orgId): OrgEntitlements
+        {
+            return new OrgEntitlements(1, 'active', null, null, 150, 3, 5, ['site' => ['sites' => 2], 'ai_byok' => []], null, null, 'media');
+        }
+    });
+
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")
+        ->assertSessionHasErrors(['regenerate' => 'Per far scrivere il sito all\'AI serve la tua chiave AI: aggiungila in Gestione → AI con la tua chiave. Non consumi nessuna rigenerazione.']);
+    expect(($this->left)())->toBe(20);
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('aiFeature', true)->where('ownKey', false));
 });

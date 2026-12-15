@@ -12,7 +12,8 @@ const type = ref('');
 const error = ref('');
 const busy = ref(false);
 const base = `/gestionale/sito/${props.siteId}`;
-const call = (method, url, data) => router[method](url, data, {
+const verb = (method, url, data, opts) => (method === 'delete' ? router.delete(url, { data, ...opts }) : router[method](url, data, opts));
+const call = (method, url, data) => verb(method, url, data, {
     preserveScroll: true,
     onStart: () => { error.value = ''; busy.value = true; },
     onSuccess: () => emit('changed'),

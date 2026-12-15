@@ -7,7 +7,10 @@ namespace App\Modules\Sito\Http\Controllers;
 use App\Modules\Ai\Contracts\AiError;
 use App\Modules\Ai\Contracts\ImageGeneration;
 use App\Modules\Ai\Contracts\TextGeneration;
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\CurrentOperator;
+use App\Modules\Core\Contracts\DemoScale;
+use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Generator\WhatsappNumber;
@@ -57,6 +60,7 @@ final readonly class SitesController
         private SiteModules $modules,
         private SiteTransparency $transparency,
         private StructurePlanner $planner,
+        private AddOns $addOns,
     ) {}
 
     public function index(): Response
@@ -107,6 +111,7 @@ final readonly class SitesController
             'assets' => $this->assetList($model),
             'slots' => $this->editor->imageSlots($spec),
             'ownKey' => $this->ai->available(),
+            'aiFeature' => $this->addOns->enabled(Feature::AiByok),
             'imageAi' => $this->imageAi->available(),
             'ownDomain' => $this->sites->ownDomain(),
             'visits' => $this->stats->summary($model->id),
@@ -157,6 +162,11 @@ final readonly class SitesController
             'instruction' => ['nullable', 'string', 'max:1000'],
             'page' => ['nullable', 'string', 'max:60', 'required_with:section'], 'section' => ['nullable', 'string', 'max:40', 'required_with:page'],
         ]);
+        if (config('saas.site.require_own_key') === true && ! DemoScale::restricted() && ! $this->ai->available()) {
+            throw ValidationException::withMessages(['regenerate' => $this->addOns->enabled(Feature::AiByok)
+                ? 'Per far scrivere il sito all\'AI serve la tua chiave AI: aggiungila in Gestione → AI con la tua chiave. Non consumi nessuna rigenerazione.'
+                : 'La scrittura del sito con l\'AI non è ancora disponibile. Non consumi nessuna rigenerazione.']);
+        }
         $model = Site::query()->findOrFail($site);
         if (self::regenRunning($model)) {
             throw ValidationException::withMessages(['regenerate' => 'La riscrittura è già in corso: ci vuole qualche minuto.']);
