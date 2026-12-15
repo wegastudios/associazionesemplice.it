@@ -79,7 +79,9 @@ it('calcola il supplemento sul totale addebitato', function (): void {
 
 it('di partenza è spenta: nessuna commissione, nessuna frase', function (): void {
     $keys = feeKeys($this);
-    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_f', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_f'])]);
+    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::sequence()
+        ->push(['id' => 'cs_test_f', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_f'])
+        ->push(['id' => 'cs_test_g', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_g'])]);
     $this->withUnencryptedCookie('as_socio', $this->cookie)->get($this->host.'/area/paga')->assertInertia(fn (Assert $page) => $page->where('feeNotes', []));
     $this->withUnencryptedCookie('as_socio', $this->cookie)->post($this->host.'/area/paga', ['keys' => $keys, 'provider' => 'stripe'])->assertRedirect();
     $this->orgContext()->run($this->org->id, function (): void {
@@ -124,7 +126,6 @@ it('mai sulla donazione: solo donazione senza commissione, in mezzo ad altre voc
         $p = app(OnlinePayments::class)->list(null)[0];
         expect($p['amount_cents'])->toBe(1000)->and($p['items'])->toHaveCount(1);
     });
-    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_g', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_g'])]);
     $member()->post($this->host.'/area/paga', ['keys' => feeKeys($this), 'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
     $this->orgContext()->run($this->org->id, function (): void {
         $paid = array_values(array_filter(app(OnlinePayments::class)->list(null), static fn (array $p): bool => $p['amount_cents'] > 1000));
