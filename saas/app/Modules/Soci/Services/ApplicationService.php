@@ -41,7 +41,7 @@ final readonly class ApplicationService implements ApplicationQuota
     public const NEEDS_RULES = 'soci.applications_rules';
 
     /** Si può pagare la quota online con la domanda (spento di partenza): serve almeno un metodo di pagamento online pronto. */
-    public const PAY_ONLINE = 'soci.applications_pay';
+    public const PAY_ONLINE = ApplicationQuota::PAY_ONLINE;
 
     /** Tipi di socio che si possono chiedere online. */
     public const TYPES = ['ordinary', 'volunteer'];

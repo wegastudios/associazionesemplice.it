@@ -12,7 +12,6 @@ use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Soci\Contracts\ApplicationQuota;
-use App\Modules\Soci\Services\ApplicationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -95,7 +94,7 @@ final readonly class ApplicationFeeController
         $this->context->enter($org['id']);
         $id = ApplicationPaymentsService::verify($token);
         abort_if($id === null, 404);
-        abort_unless($this->settings->get(ApplicationService::PAY_ONLINE) === true && $this->payments->providers() !== [], 404);
+        abort_unless($this->settings->get(ApplicationQuota::PAY_ONLINE) === true && $this->payments->providers() !== [], 404);
         $info = $this->applications->quotaInfo($id);
         abort_if($info === null, 404);
         // Per pagare la domanda dev'essere ancora in esame e la quota impostata; chi torna dal pagamento arriva comunque alla sua pagina.

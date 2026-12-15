@@ -50,10 +50,15 @@ beforeEach(function (): void {
     ])->assertSessionHas('status');
 });
 
+function ctx(object $test): object
+{
+    return (fn () => $this->orgContext())->call($test);
+}
+
 /** Una domanda già confermata, come se chi l'ha scritta avesse aperto il link. @return string l'identificativo */
 function confirmedApplication(object $test): string
 {
-    return $test->orgContext()->run($test->org->id, function (): string {
+    return ctx($test)->run($test->org->id, function (): string {
         expect(app(ApplicationService::class)->submit([
             'first_name' => 'Mario', 'last_name' => 'Rossi', 'email' => 'mario@example.com', 'phone' => '333 1234567', 'tax_code' => 'RSSMRA80A01H501U',
             'birth_date' => '1980-01-01', 'type' => 'ordinary', 'privacy_ok' => true,
@@ -67,7 +72,7 @@ function confirmedApplication(object $test): string
 function receivedMail(object $test, string $id, string $kind = 'received'): ?MemberNotification
 {
     Notification::fake();
-    $test->orgContext()->run($test->org->id, fn () => app(ApplicationService::class)->sendMail($id, $kind, 'Circolo Beta'));
+    ctx($test)->run($test->org->id, fn () => app(ApplicationService::class)->sendMail($id, $kind, 'Circolo Beta'));
     $sent = null;
     Notification::assertSentOnDemand(MemberNotification::class, function (MemberNotification $n) use (&$sent): bool {
         $sent = $n;

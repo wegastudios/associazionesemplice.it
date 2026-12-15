@@ -756,7 +756,7 @@ final readonly class OnlinePayments
             }
         }
         if ($problem !== null || $due === null) {
-            $this->table()->where('id', $p['id'])->update(['status' => 'review', 'person_id' => $personId, 'error' => mb_substr($problem ?? 'Quota non registrata.', 0, 1000), 'updated_at' => now()]);
+            $this->table()->where('id', $p['id'])->update(['status' => 'review', 'person_id' => $personId, 'error' => mb_substr($problem, 0, 1000), 'updated_at' => now()]);
             $this->audit->record('payment.review', 'app.online_payments', $p['id'], ['cents' => $paid]);
 
             return null;
