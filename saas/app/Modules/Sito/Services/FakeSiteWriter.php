@@ -41,15 +41,19 @@ final readonly class FakeSiteWriter implements SiteWriter
             if (! is_array($page) || ! is_array($page['sections'] ?? null)) {
                 continue;
             }
-            foreach ($page['sections'] as $s => $section) {
+            $sections = $page['sections'];
+            foreach ($sections as $s => $section) {
                 if (! is_array($section) || ! is_string($section['type'] ?? null) || ! is_array($section['props'] ?? null)) {
                     continue;
                 }
                 $type = SectionType::tryFrom($section['type']);
                 if ($type !== null) {
-                    $pages[$p]['sections'][$s]['props'] = $this->fillProps($type, $section['props']);
+                    $section['props'] = $this->fillProps($type, $section['props']);
+                    $sections[$s] = $section;
                 }
             }
+            $page['sections'] = $sections;
+            $pages[$p] = $page;
         }
 
         return $pages;
