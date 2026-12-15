@@ -161,7 +161,8 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
             </p>
             <div class="flex flex-wrap items-end gap-2">
                 <input v-model="note" class="field max-w-sm" type="text" maxlength="255" placeholder="Nota sulla versione (facoltativa)" aria-label="Nota sulla versione" />
-                <button type="button" class="btn btn-primary" @click="publish">Pubblica</button>
+                <button type="button" class="btn btn-primary" :disabled="$page.props.demo_uploads_off" @click="publish">Pubblica</button>
+                <span v-if="$page.props.demo_uploads_off" class="text-sm font-semibold text-warn-ink">Nella demo non si pubblica.</span>
                 <button v-if="site.status === 'published'" type="button" class="btn btn-secondary" @click="unpublish">Ritira dal pubblico</button>
             </div>
             <div v-if="ownDomain || site.customDomain" class="space-y-1 text-sm">
