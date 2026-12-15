@@ -5,9 +5,10 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import SitoModuli from '../../components/SitoModuli.vue';
 import SitoServizi from '../../components/SitoServizi.vue';
 import SitoColori from '../../components/SitoColori.vue';
+import SitoPercorso from '../../components/SitoPercorso.vue';
 import SitoTrasparenza from '../../components/SitoTrasparenza.vue';
 
-const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object, theme: Object });
+const props = defineProps({ site: Object, pages: Array, questions: Array, brief: Object, remaining: Number, ownKey: Boolean, versions: Array, assets: Array, slots: Array, imageAi: Boolean, ownDomain: String, visits: Object, services: Object, modules: Object, transparency: Array, whatsapp: Object, theme: Object, wizard: Object });
 
 const current = ref(props.pages?.[0]?.page ?? 'home');
 const previewKey = ref(0);
@@ -192,6 +193,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
         </section>
 
         <SitoServizi :site-id="site.id" :services="services" />
+        <SitoPercorso v-if="wizard" :site-id="site.id" :wizard="wizard" :remaining="remaining" @changed="previewKey += 1" />
         <SitoColori :site-id="site.id" :theme="theme" @changed="previewKey += 1" />
         <SitoModuli :site-id="site.id" :modules="modules" />
         <label class="card mb-4 flex items-start gap-2 p-4 text-sm">

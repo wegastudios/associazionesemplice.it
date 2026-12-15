@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\CurrentOperator;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Generator\WhatsappNumber;
+use App\Modules\Sito\Jobs\ProposeStructures;
 use App\Modules\Sito\Jobs\RegenerateSite;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteAsset;
@@ -25,6 +26,7 @@ use App\Modules\Sito\Services\SiteService;
 use App\Modules\Sito\Services\SiteServices;
 use App\Modules\Sito\Services\SiteStats;
 use App\Modules\Sito\Services\SiteTransparency;
+use App\Modules\Sito\Services\StructurePlanner;
 use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\Profile;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +54,7 @@ final readonly class SitesController
         private SiteServices $services,
         private SiteModules $modules,
         private SiteTransparency $transparency,
+        private StructurePlanner $planner,
     ) {}
 
     public function index(): Response
@@ -108,6 +111,7 @@ final readonly class SitesController
             'services' => $this->services->panel($model),
             'modules' => $this->modules->panel($model->org_id, $model->id),
             'transparency' => $this->transparency->panel(),
+            'wizard' => $this->wizardPanel($model),
             'theme' => $this->editor->theme($model, $this->orgName()),
             'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
@@ -341,6 +345,92 @@ final readonly class SitesController
         }
 
         return back()->with('status', $done !== null && $done['changed'] ? 'Colore salvato, un po\' più scuro ('.$done['color'].') perché il testo resti leggibile.' : null);
+    }
+
+    /** Mette in coda le cinque proposte di schema (lo fa l'AI, ci vuole qualche minuto). */
+    public function proposeStructures(string $site): RedirectResponse
+    {
+        $model = Site::query()->findOrFail($site);
+        if (! StructurePlanner::canPropose($model)) {
+            throw ValidationException::withMessages(['wizard' => 'Prima di chiedere nuove proposte scegli la tua preferita e scrivi cosa cambiare.']);
+        }
+        $state = StructurePlanner::state($model);
+        if ($state !== null && self::wizardRunning($state)) {
+            throw ValidationException::withMessages(['wizard' => 'Le proposte sono già in preparazione: ci vuole qualche minuto.']);
+        }
+        $wizard = is_array($model->wizard) ? $model->wizard : StructurePlanner::initial();
+        $model->wizard = ['status' => 'running', 'since' => now()->getTimestamp(), 'message' => null] + $wizard;
+        $model->save();
+        ProposeStructures::dispatch($this->context->require()->id, $model->id, $this->orgName());
+
+        return back();
+    }
+
+    public function structureFeedback(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['chosen' => ['required', 'integer', 'between:0,4'], 'note' => ['nullable', 'string', 'max:'.StructurePlanner::NOTE_MAX]]);
+        try {
+            $this->planner->feedback(Site::query()->findOrFail($site), (int) $data['chosen'], is_string($data['note'] ?? null) ? $data['note'] : '');
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['wizard' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    public function chooseStructure(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['chosen' => ['required', 'integer', 'between:0,4']]);
+        try {
+            $this->planner->choose(Site::query()->findOrFail($site), $this->orgName(), (int) $data['chosen']);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['wizard' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    /** Chi non vuole il percorso lo lascia: resta l'editor di sempre. */
+    public function leaveWizard(string $site): RedirectResponse
+    {
+        $model = Site::query()->findOrFail($site);
+        $model->wizard = null;
+        $model->save();
+
+        return back();
+    }
+
+    /**
+     * Il percorso guidato com'è da mostrare (null se il sito non lo ha).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function wizardPanel(Site $site): ?array
+    {
+        $w = StructurePlanner::state($site);
+        if ($w === null) {
+            return null;
+        }
+        if (self::wizardRunning($w) === false && $w['status'] === 'running') {
+            $w['status'] = 'failed';
+            $w['message'] = 'Le proposte non sono arrivate: riprova.';
+        }
+        $proposals = [];
+        foreach ($w['proposals'] as $p) {
+            $proposals[] = ['name' => $p['name'], 'summary' => $p['summary'], 'pages' => array_map(fn (array $page): array => [
+                'title' => $page['title'], 'sections' => array_map(fn (array $s): string => $this->editor->typeLabel($s['type']), $page['sections']),
+            ], $p['pages'])];
+        }
+
+        return ['step' => $w['step'], 'status' => $w['status'], 'message' => $w['message'], 'round' => $w['round'], 'proposals' => $proposals, 'feedback' => $w['feedback'], 'chosen' => $w['chosen'], 'canPropose' => StructurePlanner::canPropose($site)];
+    }
+
+    /**
+     * @param  array{status: string, since: int|null}  $w
+     */
+    private static function wizardRunning(array $w): bool
+    {
+        return $w['status'] === 'running' && $w['since'] !== null && $w['since'] > now()->subMinutes(10)->getTimestamp();
     }
 
     public function setWhatsapp(Request $request, string $site): RedirectResponse

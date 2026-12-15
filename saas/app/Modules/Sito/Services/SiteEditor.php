@@ -271,6 +271,27 @@ final readonly class SiteEditor
     }
 
     /**
+     * Sostituisce tutte le pagine della bozza (lo fa il percorso guidato quando si sceglie uno schema).
+     *
+     * @param  list<array<string, mixed>>  $pages
+     *
+     * @throws SiteError
+     */
+    public function replacePages(Site $site, string $orgName, array $pages): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $spec['pages'] = $pages;
+        $this->save($site, $spec);
+    }
+
+    public function typeLabel(string $type): string
+    {
+        $t = SectionType::tryFrom($type);
+
+        return $t === null ? $type : $this->label($t);
+    }
+
+    /**
      * La palette e il colore del marchio scelti, con le palette tra cui scegliere (nome, colore principale).
      *
      * @return array{palette: string, primary: string|null, palettes: list<array{value: string, label: string, color: string}>}

@@ -37,7 +37,7 @@ final readonly class SiteService
         }
 
         return DB::connection($this->context->require()->connection)->transaction(function () use ($orgId, $label, $profile, $name): Site {
-            $site = new Site(['label' => $label, 'profile' => $profile->value, 'subdomain' => $name]);
+            $site = new Site(['label' => $label, 'profile' => $profile->value, 'subdomain' => $name, 'wizard' => StructurePlanner::initial()]);
             $site->id = Str::uuid7()->toString();
             $this->names->reserve($name, $orgId, $site->id);
             $site->save();
