@@ -1,0 +1,30 @@
+name: Controllo dei workflow
+
+# Le modifiche ai soli workflow non avviano altre prove: qui si controllano sintassi ed espressioni (actionlint) e che un'azione locale sia
+# davvero scaricata quando il checkout è parziale (errore del 15/12/2026: rilasci fermi).
+on:
+  pull_request:
+    paths: [".github/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controllo:
+    name: Sintassi e azioni locali
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck= -pyflakes=
+      - name: Azioni locali con checkout parziale
+        run: |
+          esito=0
+          for f in .github/workflows/*.yml; do
+            if grep -q 'sparse-checkout:' "$f" && grep -q 'uses: \./\.github/actions/' "$f" && ! grep -qE '^ +\.github/actions$' "$f"; then
+              echo "::error file=$f::Checkout parziale senza .github/actions: l'azione locale non si trova."; esito=1
+            fi
+          done
+          exit $esito

@@ -29,7 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: supporto
+          sparse-checkout: |
+            supporto
+            .github/actions
       - name: Chiave SSH
         uses: ./.github/actions/ssh-server
         with:

@@ -24,7 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: portale
+          sparse-checkout: |
+            portale
+            .github/actions
       - name: Chiave SSH
         uses: ./.github/actions/ssh-server
         with:
