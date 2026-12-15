@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gira sul server (sub-account cPanel), lanciato dal workflow «SaaS · manutenzione server» via SSH.
-# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni> [cartella-bin-postgresql]
+# Uso: ops.sh <diagnosi|chiave-catalogo|percorso-pgdump|ciclo-vita|prova-cancellazione|catalogo|catalogo-abbonati|bozza-listino|accendi-ciclo-vita|spegni-cancellazione|pubblica-catalogo|soci-in-vendita|spegni-avvisi|conta-fotografie|sblocca-utente|cancellazioni|permessi-backup|interruttori|variabili|verifica-registro|indici-registro|formato-dry-run|coda|avvisa-catalogo|imposta-segreto-proxy|copie-env|pulisci-copie-env|permessi-db|ripristina-permessi|misure|db-proprieta|revoca-gruppo|revoca-gruppo-esegui|copia-permessi|ripristina-copia-permessi|permessi-portale|permessi-portale-esegui|db-connection-limit-60|db-connection-limit-off|demo-accendi-funzioni|demo-spegni-funzioni|demo-azzera|prova-crea-associazione|prova-area-soci|prova-sottodominio|prova-sottodominio-togli|jolly-area-soci|accendi-funzioni|spegni-funzioni|accendi-ai-propria|spegni-ai-propria> [cartella-bin-postgresql]
 #
 # Il log del workflow è pubblico: ogni stato reale della produzione (variabili, interruttori, permessi, coda, cancellazioni, ciclo di vita, ...) va su file shared/<azione>-<AAAAMMGGTHHMMSS>.txt (600, ultimi 5 per azione); nel log solo esito e «salvato in <percorso>».
 # Azioni fisse e limitate (non è una shell remota):
@@ -1286,6 +1286,17 @@ case "$ACTION" in
     refresh
     (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
     echo "$v: $(onoff "$(get "$v")")"
+    echo "$ACTION: eseguita."
+    ;;
+  accendi-ai-propria|spegni-ai-propria)
+    # Solo produzione. Sì scritto del titolare nella chat del Gestionale il 15/12/2026 («Sì, accendila»): AI con la propria
+    # chiave (SAAS_AI_BYOK), perché il Sito scrive le pagine solo con la chiave dell'ente. Chi ha un abbonamento la vede solo
+    # con il pacchetto gratuito ai_byok, ancora nascosto nel listino. SAAS_AI_QUESTIONS (domande sui dati) NON si tocca.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    case "$ACTION" in accendi-*) set_var SAAS_AI_BYOK true ;; *) set_var SAAS_AI_BYOK false ;; esac
+    refresh
+    (cd "$BASE/current" && "$PHP" artisan queue:restart >/dev/null 2>&1) || true
+    for v in SAAS_AI_BYOK SAAS_AI_QUESTIONS; do var_state bool "$v" "$(get "$v")"; done
     echo "$ACTION: eseguita."
     ;;
   demo-accendi-novita|demo-spegni-novita)
