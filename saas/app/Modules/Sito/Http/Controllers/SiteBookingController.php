@@ -8,6 +8,7 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\PublicActivities;
 use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Sito\Contracts\SiteModeration;
@@ -55,7 +56,7 @@ final readonly class SiteBookingController
         return $this->context->run($org['id'], function () use ($site, $activity, $request, $org): Response {
             $opening = $this->opening($activity);
             $old = [];
-            foreach ([...array_keys(self::LABELS), 'session_id', 'slot'] as $key) {
+            foreach ([...array_keys(self::LABELS), ...array_keys(PublicRequests::OPTIONAL_FIELDS), 'session_id', 'slot'] as $key) {
                 $old[$key] = $request->string($key)->toString();
             }
             $seats = max(1, min(PublicRequests::MAX_SEATS, $opening['max_seats'] ?? 1));
@@ -65,6 +66,7 @@ final readonly class SiteBookingController
                 'first_name' => ['required', 'string', 'max:80'], 'last_name' => ['required', 'string', 'max:80'],
                 'email' => ['required', 'email', 'max:190'], 'phone' => ['required', 'string', 'max:30'],
                 'tax_code' => ['nullable', 'string', 'max:16'], 'birth_date' => ['nullable', 'date_format:Y-m-d'], 'note' => ['nullable', 'string', 'max:500'],
+                ...array_map(static fn (int $max): array => ['nullable', 'string', 'max:'.$max], PublicRequests::OPTIONAL_FIELDS),
                 'privacy' => ['accepted'], 'website' => ['nullable', 'string', 'max:0'], 'guardian_ok' => ['nullable', 'boolean'], 'adults_ok' => ['nullable', 'boolean'],
                 'slot' => ($opening['slots'] ?? []) === [] ? ['nullable', 'string', 'max:0'] : ['nullable', 'string', 'in:'.implode(',', array_column($opening['slots'] ?? [], 'key'))],
                 'companions' => ['nullable', 'array', 'max:'.max(0, $seats - 1)],
@@ -92,7 +94,7 @@ final readonly class SiteBookingController
             foreach (['first_name', 'last_name', 'phone'] as $k) {
                 $person[$k] = trim($request->string($k)->toString());
             }
-            foreach (['tax_code', 'birth_date', 'note'] as $k) {
+            foreach (['tax_code', 'birth_date', 'note', ...array_keys(PublicRequests::OPTIONAL_FIELDS)] as $k) {
                 $value = trim($request->string($k)->toString());
                 $person[$k] = $value !== '' ? $value : null;
             }
@@ -109,7 +111,10 @@ final readonly class SiteBookingController
             }
             Notification::route('mail', $email)->notify(new SiteBookingConfirm($org['name'], $opening['name'], $this->appUrl('/prenota/'.$site.'/conferma/'.$token)));
 
-            return $this->page('Controlla la posta', '<p>Ti abbiamo scritto a <strong>'.self::e($email).'</strong>: apri il collegamento per confermare la richiesta. Senza conferma non vale.</p>');
+            $invite = app(DonationInvites::class)->forPublic(DonationInvites::CONFIRM);
+            $donate = $invite !== null ? '<p>'.self::e($invite['before']).' <a href="'.self::e($invite['url']).'">'.self::e($invite['link']).'</a>. '.self::e($invite['after']).'</p>' : '';
+
+            return $this->page('Controlla la posta', '<p>Ti abbiamo scritto a <strong>'.self::e($email).'</strong>: apri il collegamento per confermare la richiesta. Senza conferma non vale.</p>'.$donate);
         });
     }
 
@@ -204,7 +209,7 @@ final readonly class SiteBookingController
         $course = $o['kind'] === 'course';
         $unit = trim($o['fee_unit'] ?? '');
         $body = '<p>Prezzo per chi non è socio: <strong>'.($o['fee_cents'] > 0 ? '€ '.number_format($o['fee_cents'] / 100, 2, ',', '.').($unit !== '' ? ' '.self::e($unit) : '') : 'gratuito').'</strong>.'
-            .($o['prepay'] ? ($course ? ' Si paga in anticipo con bonifico: le istruzioni arrivano per email.' : ' Si paga in anticipo con bonifico: le istruzioni arrivano per email, e senza pagamento entro 24 ore il posto si libera.') : '')
+            .($o['prepay'] ? ($course ? ' Si paga in anticipo con bonifico: le istruzioni arrivano per email.' : ' Si paga in anticipo con bonifico: le istruzioni arrivano per email: il termine per pagare è scritto lì.') : '')
             .($o['approval'] ? ' La segreteria approva ogni richiesta.' : '').'</p>'
             .($error !== '' ? '<p class="err" role="alert">'.self::e($error).'</p>' : '')
             .'<form method="post" action="/prenota/'.self::e($site).'/'.self::e($activity).'">'.self::csrf();
@@ -227,6 +232,11 @@ final readonly class SiteBookingController
         foreach (['first_name', 'last_name', 'email', 'phone', ...array_intersect(['tax_code', 'birth_date'], $o['fields']), 'note'] as $name) {
             $body .= '<p><label for="'.$name.'">'.self::LABELS[$name].'</label><input id="'.$name.'" name="'.$name.'" type="'.($types[$name] ?? 'text').'" value="'.self::e($old[$name] ?? '').'"'.($name === 'note' ? '' : ' required').'></p>';
         }
+        $body .= '<details><summary>Altri dati (facoltativi)</summary>';
+        foreach (['birth_place' => 'Luogo di nascita', 'address' => 'Indirizzo', 'zip' => 'CAP', 'city' => 'Comune', 'province' => 'Provincia'] as $name => $label) {
+            $body .= '<p><label for="'.$name.'">'.$label.'</label><input id="'.$name.'" name="'.$name.'" type="text" maxlength="'.PublicRequests::OPTIONAL_FIELDS[$name].'" value="'.self::e($old[$name] ?? '').'"></p>';
+        }
+        $body .= '</details>';
         $extra = max(0, min(PublicRequests::MAX_SEATS, $o['max_seats'] ?? 1) - 1);
         if ($extra > 0) {
             $body .= '<fieldset><legend>Altre persone (facoltativo, fino a '.$extra.')</legend>';

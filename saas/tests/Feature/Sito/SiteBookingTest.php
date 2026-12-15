@@ -120,9 +120,9 @@ it('con più posti chiede le altre persone, il tutore e l\'indirizzo; per un cor
     $this->requests->changes = ['kind' => 'course', 'dates' => [], 'max_seats' => 3, 'fee_unit' => 'al mese', 'approval' => true, 'slots' => [['key' => 'mar-18', 'label' => 'Martedì 18:00', 'left' => 4]]];
 
     $this->get($this->url)->assertOk()->assertSee('al mese')->assertSee('Martedì 18:00')->assertSee('companions[1][first_name]', false)
-        ->assertDontSee('companions[2]', false)->assertDontSee('24 ore')->assertDontSee('name="session_id"', false)->assertSee('genitore o tutore')->assertSee('altri adulti indicati')->assertDontSee('name="adults_ok" value="1" checked', false);
+        ->assertDontSee('companions[2]', false)->assertDontSee('24 ore')->assertDontSee('name="session_id"', false)->assertSee('genitore o tutore')->assertSee('altri adulti indicati')->assertSee('name="birth_place"', false)->assertDontSee('name="adults_ok" value="1" checked', false);
 
-    $body = ['session_id' => null, 'slot' => 'mar-18', 'guardian_ok' => '1', 'adults_ok' => '1', 'companions' => [
+    $body = ['session_id' => null, 'slot' => 'mar-18', 'guardian_ok' => '1', 'adults_ok' => '1', 'city' => 'Roma', 'birth_place' => 'Lecce', 'companions' => [
         ['first_name' => 'Lia', 'last_name' => 'Rossi', 'birth_date' => '2015-04-02', 'tax_code' => 'RSSLIA15D42H501X'],
         ['first_name' => '', 'last_name' => '', 'birth_date' => '', 'tax_code' => ''],
     ]] + $this->form;
@@ -132,6 +132,6 @@ it('con più posti chiede le altre persone, il tutore e l\'indirizzo; per un cor
 
     $sent = $this->requests->received[0];
     expect($this->requests->received)->toHaveCount(1)
-        ->and($sent['session'])->toBeNull()->and($sent['slot'])->toBe('mar-18')->and($sent['guardian_ok'])->toBeTrue()->and($sent['adults_ok'])->toBeTrue()
+        ->and($sent['session'])->toBeNull()->and($sent['slot'])->toBe('mar-18')->and($sent['guardian_ok'])->toBeTrue()->and($sent['adults_ok'])->toBeTrue()->and($sent['city'])->toBe('Roma')->and($sent['birth_place'])->toBe('Lecce')->and($sent['address'])->toBeNull()
         ->and($sent['companions'])->toHaveCount(1)->and($sent['companions'][0]['first_name'])->toBe('Lia')->and($sent['ip'])->toBeString();
 });
