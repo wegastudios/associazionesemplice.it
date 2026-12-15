@@ -52,8 +52,12 @@ $ch_back   = $ch_old( 'Storico tornato indietro', array( $gb_booker, $gb_rina, $
 $ch_doubt  = $ch_old( 'Storico dubbio', array( $gb_booker, $gb_rina ) )[1];
 $ch_closed = $ch_old( 'Storico anno chiuso', array( $gb_booker, $gb_rina ) )[1];
 $wpdb->query( $wpdb->prepare( 'UPDATE ' . Db::t( 'transactions' ) . " SET description = REPLACE(description, 'Paola', 'Altra') WHERE id = %d", $ch_doubt ) ); // il nome della nota non torna più
-$wpdb->insert( Db::t( 'fiscal_years' ), array( 'year' => 2001, 'status' => 'closed', 'created_at' => Db::now(), 'closed_at' => Db::now() ) );
-$wpdb->update( Db::t( 'transactions' ), array( 'tx_date' => '2001-06-15' ), array( 'id' => $ch_closed ) );
+$ch_y = 2002; // un anno che non c'è: quelli delle altre prove non si toccano
+while ( \AssociazioneSemplice\FiscalYears::get( $ch_y ) ) {
+	++$ch_y;
+}
+$wpdb->insert( Db::t( 'fiscal_years' ), array( 'year' => $ch_y, 'status' => 'closed', 'created_at' => Db::now(), 'closed_at' => Db::now() ) );
+$wpdb->update( Db::t( 'transactions' ), array( 'tx_date' => \AssociazioneSemplice\FiscalYears::range( $ch_y )[0] ), array( 'id' => $ch_closed ) );
 $ch_other = 0;
 if ( class_exists( \AssociazioneSemplice\Receipts::class ) ) { // ricevuta uscita col nome di chi ha ricevuto il posto
 	$ch_other = $ch_old( 'Storico ricevuta altrui', array( $gb_booker, $gb_rina ) )[1];
@@ -84,5 +88,5 @@ if ( $ch_other ) {
 asem_ok( 0 === CededPayers::migrate() && isset( Plugin::jobs()['asem_ceded_payers'] ), 'posti ceduti prima: l\'aggiornamento non riparte' );
 
 $wpdb->update( Db::t( 'transactions' ), array( 'tx_date' => current_time( 'Y-m-d' ) ), array( 'id' => $ch_closed ) );
-$wpdb->delete( Db::t( 'fiscal_years' ), array( 'year' => 2001 ) );
+$wpdb->delete( Db::t( 'fiscal_years' ), array( 'year' => $ch_y ) );
 wp_cache_flush();
