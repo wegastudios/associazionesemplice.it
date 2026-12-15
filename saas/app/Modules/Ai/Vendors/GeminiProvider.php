@@ -12,6 +12,9 @@ use SensitiveParameter;
 
 final class GeminiProvider implements AiProvider, ImageProvider
 {
+    /** I motivi con cui Gemini si ferma perché non vuole rispondere. */
+    private const REFUSED = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'];
+
     public static function id(): string
     {
         return 'gemini';
@@ -61,12 +64,20 @@ final class GeminiProvider implements AiProvider, ImageProvider
             $body['generationConfig'] = ['responseMimeType' => 'application/json'];
         }
         try {
-            $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(120)
+            $r = Http::withHeaders(['x-goog-api-key' => $apiKey])->acceptJson()->timeout(240)
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', $body);
         } catch (ConnectionException) {
             throw new RuntimeException('Il fornitore non risponde.');
         }
-        Failures::check($r->status());
+        // Gemini risponde 400, non 401, quando la chiave non è valida.
+        Failures::check($r->json('error.details.0.reason') === 'API_KEY_INVALID' ? 401 : $r->status());
+        $finish = $r->json('candidates.0.finishReason');
+        if ($r->json('promptFeedback.blockReason') !== null || in_array($finish, self::REFUSED, true)) {
+            throw Failures::refused();
+        }
+        if ($finish === 'MAX_TOKENS' || $finish === 'CONTINUATION') {
+            throw Failures::incomplete();
+        }
         $text = '';
         $parts = $r->json('candidates.0.content.parts');
         foreach (is_array($parts) ? $parts : [] as $part) {
@@ -75,11 +86,8 @@ final class GeminiProvider implements AiProvider, ImageProvider
                 $text .= $part['text'];
             }
         }
-        if (trim($text) === '') {
-            throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
-        }
 
-        return $text;
+        return Failures::text($text);
     }
 
     public function generateImage(#[SensitiveParameter] string $apiKey, string $model, string $prompt): array

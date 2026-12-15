@@ -57,29 +57,12 @@ final class AnthropicProvider implements AiProvider
         Failures::check($r->status());
         $stop = $r->json('stop_reason');
         if ($stop === 'max_tokens') {
-            throw new RuntimeException('La risposta del fornitore era troppo lunga ed è arrivata incompleta.');
+            throw Failures::incomplete();
         }
         if ($stop === 'refusal') {
-            throw new RuntimeException('Il fornitore ha rifiutato questa richiesta.');
-        }
-        $text = self::text($r->json('content'));
-        if (trim($text) === '') {
-            throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
+            throw Failures::refused();
         }
 
-        return $text;
-    }
-
-    /** Il testo della risposta: i blocchi si riconoscono dal tipo, perché prima del testo può esserci il ragionamento. */
-    private static function text(mixed $blocks): string
-    {
-        $text = '';
-        foreach (is_array($blocks) ? $blocks : [] as $block) {
-            if (is_array($block) && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
-                $text .= $block['text'];
-            }
-        }
-
-        return $text;
+        return Failures::text($r->json('content'));
     }
 }
