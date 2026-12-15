@@ -85,8 +85,9 @@ interface Ledger
     /**
      * Posto ceduto (dal plugin, transfer_booking): gli incassi passano alla persona che riceve il posto, con la nota in coda
      * alla descrizione (per esempio «[posto ceduto da X a Y]», tagliata a 255 caratteri). Gli annullati e ciò che non è un
-     * incasso si saltano. Se anche uno solo è in un anno fiscale chiuso non cambia niente. La ricevuta già emessa resta
-     * com'è, con l'intestatario di allora. Si chiama dentro la transazione di chi la usa.
+     * incasso si saltano. Se anche uno solo è in un anno fiscale chiuso non cambia niente. Chi ha pagato resta
+     * chi ha pagato: se il pagante è vuoto si scrive la persona di prima, così ricevuta e attestazione annuale restano a lei e chi
+     * riceve il posto è solo partecipante. Si chiama dentro la transazione di chi la usa.
      *
      * @param  list<string>  $transactionIds
      *
