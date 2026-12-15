@@ -55,14 +55,21 @@ final readonly class SiteBookingController
         return $this->context->run($org['id'], function () use ($site, $activity, $request, $org): Response {
             $opening = $this->opening($activity);
             $old = [];
-            foreach ([...array_keys(self::LABELS), 'session_id'] as $key) {
+            foreach ([...array_keys(self::LABELS), 'session_id', 'slot'] as $key) {
                 $old[$key] = $request->string($key)->toString();
             }
+            $seats = max(1, min(PublicRequests::MAX_SEATS, $opening['max_seats'] ?? 1));
+            $companions = self::companions($request->input('companions'), $seats - 1);
+            $oldCompanions = $companions;
             $rules = [
                 'first_name' => ['required', 'string', 'max:80'], 'last_name' => ['required', 'string', 'max:80'],
                 'email' => ['required', 'email', 'max:190'], 'phone' => ['required', 'string', 'max:30'],
                 'tax_code' => ['nullable', 'string', 'max:16'], 'birth_date' => ['nullable', 'date_format:Y-m-d'], 'note' => ['nullable', 'string', 'max:500'],
-                'privacy' => ['accepted'], 'website' => ['nullable', 'string', 'max:0'],
+                'privacy' => ['accepted'], 'website' => ['nullable', 'string', 'max:0'], 'guardian_ok' => ['nullable', 'boolean'],
+                'slot' => ($opening['slots'] ?? []) === [] ? ['nullable', 'string', 'max:0'] : ['nullable', 'string', 'in:'.implode(',', array_column($opening['slots'] ?? [], 'key'))],
+                'companions' => ['nullable', 'array', 'max:'.max(0, $seats - 1)],
+                'companions.*.first_name' => ['required', 'string', 'max:80'], 'companions.*.last_name' => ['required', 'string', 'max:80'],
+                'companions.*.birth_date' => ['required', 'date_format:Y-m-d'], 'companions.*.tax_code' => ['required', 'string', 'max:16'],
                 'session_id' => $opening['dates'] === [] ? ['nullable', 'string', 'max:0'] : ['required', 'string', 'in:'.implode(',', array_column($opening['dates'], 'session_id'))],
             ];
             foreach ($opening['fields'] as $field) {
@@ -70,8 +77,9 @@ final readonly class SiteBookingController
                     $rules[$field] = array_values(array_merge(['required'], array_diff($rules[$field], ['nullable'])));
                 }
             }
-            if (Validator::make($request->all(), $rules)->fails()) {
-                return $this->form($site, $activity, $opening, $old, 'Controlla i campi: sono tutti obbligatori, tranne le note, e va spuntata la presa visione dell\'informativa.', 422);
+            $input = ['companions' => $companions] + $request->all();
+            if (Validator::make($input, $rules)->fails()) {
+                return $this->form($site, $activity, $opening, $old, 'Controlla i campi: sono tutti obbligatori, tranne le note, e va spuntata la presa visione dell\'informativa. Per ogni altra persona servono nome, cognome, data di nascita e codice fiscale.', 422, $oldCompanions);
             }
             $email = strtolower(trim($request->string('email')->toString()));
             $keys = ['site-booking:'.$site.':'.hash('sha256', $email) => [self::PER_ADDRESS, 3600], 'site-booking:'.$site => [self::PER_SITE_DAY, 86400]];
@@ -89,10 +97,12 @@ final readonly class SiteBookingController
                 $person[$k] = $value !== '' ? $value : null;
             }
             $session = $request->string('session_id')->toString();
+            $slot = $request->string('slot')->toString();
+            $person += ['companions' => $companions, 'guardian_ok' => $request->boolean('guardian_ok'), 'slot' => $slot !== '' ? $slot : null, 'ip' => $request->ip()];
             try {
                 $token = app(PublicRequests::class)->request($activity, $session !== '' ? $session : null, $person);
             } catch (ActivityError $e) {
-                return $this->form($site, $activity, $opening, $old, $e->getMessage(), 422);
+                return $this->form($site, $activity, $opening, $old, $e->getMessage(), 422, $oldCompanions);
             }
             foreach ($keys as $key => [, $seconds]) {
                 RateLimiter::hit($key, $seconds);
@@ -124,6 +134,30 @@ final readonly class SiteBookingController
     }
 
     /**
+     * Le altre persone dal modulo: righe di testo, quelle del tutto vuote si ignorano, al massimo $max.
+     *
+     * @return list<array{first_name: string, last_name: string, birth_date: string, tax_code: string}>
+     */
+    private static function companions(mixed $raw, int $max): array
+    {
+        $out = [];
+        foreach (is_array($raw) ? $raw : [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $one = [];
+            foreach (['first_name', 'last_name', 'birth_date', 'tax_code'] as $k) {
+                $one[$k] = is_string($row[$k] ?? null) ? trim($row[$k]) : '';
+            }
+            if (implode('', $one) !== '') {
+                $out[] = $one;
+            }
+        }
+
+        return array_slice($out, 0, $max + 1);
+    }
+
+    /**
      * Il sito pubblicato e la sua associazione; 404 se il sito non c'è, è sospeso, l'add-on è spento o Attività non offre
      * le richieste.
      *
@@ -144,7 +178,7 @@ final readonly class SiteBookingController
     /**
      * Solo attività «sul sito» e aperte ai non soci.
      *
-     * @return array{open: bool, reason: string|null, kind: string, name: string, dates: list<array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>}
+     * @return array{open: bool, reason: string|null, kind: string, name: string, dates: list<array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>, max_seats?: int, fee_unit?: string, slots?: list<array{key: string, label: string, left: int}>}
      */
     private function opening(string $activityId): array
     {
@@ -156,16 +190,19 @@ final readonly class SiteBookingController
     }
 
     /**
-     * @param  array{open: bool, reason: string|null, kind: string, name: string, dates: list<array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>}  $o
+     * @param  array{open: bool, reason: string|null, kind: string, name: string, dates: list<array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>, max_seats?: int, fee_unit?: string, slots?: list<array{key: string, label: string, left: int}>}  $o
      * @param  array<string, string>  $old
+     * @param  list<array{first_name: string, last_name: string, birth_date: string, tax_code: string}>  $oldCompanions
      */
-    private function form(string $site, string $activity, array $o, array $old, string $error, int $status = 200): Response
+    private function form(string $site, string $activity, array $o, array $old, string $error, int $status = 200, array $oldCompanions = []): Response
     {
         if (! $o['open']) {
             return $this->page($o['name'], '<p>'.self::e($o['reason'] ?? 'Le richieste dal sito non sono aperte.').'</p>');
         }
-        $body = '<p>Prezzo per chi non è socio: <strong>'.($o['fee_cents'] > 0 ? '€ '.number_format($o['fee_cents'] / 100, 2, ',', '.') : 'gratuito').'</strong>.'
-            .($o['prepay'] ? ' Si paga in anticipo con bonifico: le istruzioni arrivano per email, e senza pagamento entro 24 ore il posto si libera.' : '')
+        $course = $o['kind'] === 'course';
+        $unit = trim($o['fee_unit'] ?? '');
+        $body = '<p>Prezzo per chi non è socio: <strong>'.($o['fee_cents'] > 0 ? '€ '.number_format($o['fee_cents'] / 100, 2, ',', '.').($unit !== '' ? ' '.self::e($unit) : '') : 'gratuito').'</strong>.'
+            .($o['prepay'] ? ($course ? ' Si paga in anticipo con bonifico: le istruzioni arrivano per email.' : ' Si paga in anticipo con bonifico: le istruzioni arrivano per email, e senza pagamento entro 24 ore il posto si libera.') : '')
             .($o['approval'] ? ' La segreteria approva ogni richiesta.' : '').'</p>'
             .($error !== '' ? '<p class="err" role="alert">'.self::e($error).'</p>' : '')
             .'<form method="post" action="/prenota/'.self::e($site).'/'.self::e($activity).'">'.self::csrf();
@@ -177,9 +214,29 @@ final readonly class SiteBookingController
             }
             $body .= '</select></p>';
         }
+        if (($o['slots'] ?? []) !== []) {
+            $body .= '<p><label for="slot">Turno (facoltativo: se non scegli, lo sceglie la segreteria)</label><select id="slot" name="slot"><option value="">Lo sceglie la segreteria</option>';
+            foreach ($o['slots'] as $s) {
+                $body .= '<option value="'.self::e($s['key']).'"'.(($old['slot'] ?? '') === $s['key'] ? ' selected' : '').'>'.self::e($s['label']).' — posti liberi: '.$s['left'].'</option>';
+            }
+            $body .= '</select></p>';
+        }
         $types = ['email' => 'email', 'phone' => 'tel', 'birth_date' => 'date'];
         foreach (['first_name', 'last_name', 'email', 'phone', ...array_intersect(['tax_code', 'birth_date'], $o['fields']), 'note'] as $name) {
             $body .= '<p><label for="'.$name.'">'.self::LABELS[$name].'</label><input id="'.$name.'" name="'.$name.'" type="'.($types[$name] ?? 'text').'" value="'.self::e($old[$name] ?? '').'"'.($name === 'note' ? '' : ' required').'></p>';
+        }
+        $extra = max(0, min(PublicRequests::MAX_SEATS, $o['max_seats'] ?? 1) - 1);
+        if ($extra > 0) {
+            $body .= '<fieldset><legend>Altre persone (facoltativo, fino a '.$extra.')</legend>';
+            for ($i = 0; $i < $extra; $i++) {
+                $c = $oldCompanions[$i] ?? ['first_name' => '', 'last_name' => '', 'birth_date' => '', 'tax_code' => ''];
+                $body .= '<div class="more"><p>Persona '.($i + 2).'</p>';
+                foreach (['first_name' => ['Nome', 'text'], 'last_name' => ['Cognome', 'text'], 'birth_date' => ['Data di nascita', 'date'], 'tax_code' => ['Codice fiscale', 'text']] as $k => [$label, $type]) {
+                    $body .= '<p><label for="c'.$i.$k.'">'.$label.'</label><input id="c'.$i.$k.'" name="companions['.$i.']['.$k.']" type="'.$type.'" value="'.self::e($c[$k]).'"></p>';
+                }
+                $body .= '</div>';
+            }
+            $body .= '<p><label><input type="checkbox" name="guardian_ok" value="1"> '.self::e(PublicRequests::GUARDIAN_TEXT).'</label></p></fieldset>';
         }
         $domain = config('saas.members_domain');
         $privacy = 'https://'.$site.'.'.(is_string($domain) && $domain !== '' ? $domain : 'associazionesemplice.it').'/privacy';
@@ -195,7 +252,7 @@ final readonly class SiteBookingController
         $html = '<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
             .'<title>'.self::e($title).'</title><style>'
             .'input:not([type=checkbox]),select{display:block;width:100%;box-sizing:border-box;min-height:2.75rem;padding:.6rem .8rem;border:1.5px solid #8a8f98;border-radius:.6rem;font:inherit}'
-            .'label{font-weight:600}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #1f5fbf;outline-offset:2px}.err{color:#a40000;font-weight:700}'
+            .'label{font-weight:600}fieldset{border:1.5px solid #c5ced6;border-radius:.6rem;margin:1rem 0;padding:.5rem 1rem}.more{border-top:1px solid #e1e6ea;margin-top:.5rem}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #1f5fbf;outline-offset:2px}.err{color:#a40000;font-weight:700}'
             .'button{min-height:2.75rem;padding:.7rem 1.4rem;border:0;border-radius:.6rem;background:#1f5fbf;color:#fff;font:inherit;font-weight:700;cursor:pointer}'
             .'</style></head><body style="font-family:system-ui;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.5"><h1>'.self::e($title).'</h1>'.$body.'</body></html>';
 
