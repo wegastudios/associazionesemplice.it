@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * accetta solo questo cambio, su un incasso non annullato di un anno fiscale aperto: la persona, e la descrizione di prima
  * con la nota in coda, tagliata a 255 caratteri. Chi ha pagato resta chi ha pagato (scelta di Luca del 15/12/2026): se il
  * pagante è vuoto si scrive la persona di prima, così ricevuta e attestazione annuale restano a lei e chi riceve il posto è
- * solo partecipante. Importi, date e ricevuta non cambiano.
+ * solo partecipante. Se il posto torna a chi ha pagato il pagante torna vuoto, come in ogni incasso pagato per sé. Importi, date e ricevuta non cambiano.
  *
  * Nessun dato già registrato cambia: una funzione nuova e un ramo in più nella guardia.
  */
@@ -28,7 +28,7 @@ return new class extends Migration
                    AND NEW.person_id IS NOT NULL AND NEW.person_id IS DISTINCT FROM OLD.person_id
                    AND coalesce(current_setting('app.reassigning_note', true), '') <> ''
                    AND NEW.description = left(OLD.description || current_setting('app.reassigning_note', true), 255)
-                   AND NEW.payer_person_id IS NOT DISTINCT FROM coalesce(OLD.payer_person_id, OLD.person_id)
+                   AND NEW.payer_person_id IS NOT DISTINCT FROM nullif(coalesce(OLD.payer_person_id, OLD.person_id), NEW.person_id)
                    AND (to_jsonb(NEW) - 'person_id' - 'payer_person_id' - 'description') = (to_jsonb(OLD) - 'person_id' - 'payer_person_id' - 'description') THEN
                     RETURN NEW;
                 END IF;
@@ -54,7 +54,7 @@ return new class extends Migration
                     RAISE EXCEPTION 'Per cambiare la persona di un incasso servono la persona e la nota.';
                 END IF;
                 PERFORM set_config('app.reassigning_note', ' ' || btrim(p_note), true);
-                UPDATE app.transactions SET payer_person_id = coalesce(payer_person_id, person_id), person_id = p_person, description = left(description || ' ' || btrim(p_note), 255)
+                UPDATE app.transactions SET payer_person_id = nullif(coalesce(payer_person_id, person_id), p_person), person_id = p_person, description = left(description || ' ' || btrim(p_note), 255)
                 WHERE org_id = org AND id = ANY (p_ids) AND type = 'income' AND voided_at IS NULL AND person_id IS DISTINCT FROM p_person;
                 GET DIAGNOSTICS n = ROW_COUNT;
                 PERFORM set_config('app.reassigning_note', '', true);

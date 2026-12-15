@@ -88,6 +88,10 @@ it('un pagante già scritto resta, anche se il posto passa ancora di mano', func
     expect(Transaction::query()->findOrFail($r['transactions'][0])->payer_person_id)->toBe($mum)
         ->and(Transaction::query()->findOrFail($other['transactions'][0])->payer_person_id)->toBe($this->anna)
         ->and(Transaction::query()->where('person_id', $third)->count())->toBe(2);
+
+    // Il posto torna a chi aveva pagato: il pagante torna vuoto, come in ogni incasso pagato per sé.
+    $this->ledger->reassignIncomePerson([$other['transactions'][0]], $this->anna, $this->note);
+    expect(Transaction::query()->findOrFail($other['transactions'][0])->payer_person_id)->toBeNull();
 });
 
 it('taglia la descrizione a 255 caratteri', function (): void {
