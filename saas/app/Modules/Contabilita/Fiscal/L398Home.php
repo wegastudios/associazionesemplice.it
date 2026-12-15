@@ -16,7 +16,7 @@ final readonly class L398Home implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $this->l398->enabled() || ! $operator->can(Ability::ViewAccounting)) {
+        if (! $this->l398->enabled() || ! $operator->can(Ability::ViewFunds)) {
             return [];
         }
 

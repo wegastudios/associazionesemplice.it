@@ -18,8 +18,8 @@ final readonly class SportMenu implements MenuSection
             new MenuLink('Sport', '/gestionale/sport/affiliazioni', 'Affiliazioni', 'Trophy', Ability::ViewPeople, Feature::Sport),
             new MenuLink('Sport', '/gestionale/sport/tessere', 'Tessere degli enti', 'Trophy', Ability::ViewPeople, Feature::Sport),
             new MenuLink('Sport', '/gestionale/sport/assicurazioni', 'Assicurazioni dei volontari', 'Trophy', Ability::ViewPeople, Feature::Sport),
-            new MenuLink('Sport', '/gestionale/sport/lavoro', 'Lavoro sportivo', 'Trophy', Ability::IssueRefunds, Feature::Sport),
-            new MenuLink('Sport', '/gestionale/sport/rimborsi', 'Rimborsi ai volontari', 'Trophy', Ability::IssueRefunds, Feature::Sport),
+            new MenuLink('Sport', '/gestionale/sport/lavoro', 'Lavoro sportivo', 'Trophy', Ability::ViewRefunds, Feature::Sport),
+            new MenuLink('Sport', '/gestionale/sport/rimborsi', 'Rimborsi ai volontari', 'Trophy', Ability::ViewRefunds, Feature::Sport),
             new MenuLink('Sport', '/gestionale/sport/discipline', 'Sport e discipline', 'Trophy', Ability::ViewPeople, Feature::Sport),
         ];
     }

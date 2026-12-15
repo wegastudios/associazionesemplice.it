@@ -15,8 +15,8 @@ final readonly class TreasuryMenu implements MenuSection
     public function links(): array
     {
         return [
-            new MenuLink('Cassa e conti', '/gestionale/preventivo', 'Bilancio preventivo', 'ClipboardList', Ability::ViewAccounting, Feature::Budget),
-            new MenuLink('Cassa e conti', '/gestionale/report-di-gestione', 'Report di gestione', 'Landmark', Ability::ViewAccounting, Feature::Budget),
+            new MenuLink('Cassa e conti', '/gestionale/preventivo', 'Bilancio preventivo', 'ClipboardList', Ability::ViewFunds, Feature::Budget),
+            new MenuLink('Cassa e conti', '/gestionale/report-di-gestione', 'Report di gestione', 'Landmark', Ability::ViewFunds, Feature::Budget),
         ];
     }
 }

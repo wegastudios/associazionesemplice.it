@@ -80,8 +80,8 @@ final readonly class DashboardController
             'greeting' => $this->greeting(),
             'setupPending' => $setupPending,
             'canSetup' => $operator->can(Ability::ManageSettings),
-            // Query senza filtro: la Row-Level Security mostra solo le schede di questa associazione.
-            'peopleCount' => Inertia::defer(fn (): int => $this->db->connection($this->context->require()->connection)
+            // Query senza filtro: la Row-Level Security mostra solo le schede di questa associazione. Null a chi non vede l'anagrafica.
+            'peopleCount' => Inertia::defer(fn (): ?int => ! $operator->can(Ability::ViewPeople) ? null : $this->db->connection($this->context->require()->connection)
                 ->table('app.people')->whereNull('deleted_at')->count(), 'cruscotto'),
         ]);
     }

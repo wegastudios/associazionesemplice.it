@@ -27,7 +27,7 @@ final readonly class SportDataExport implements DataExport
             return [];
         }
         // Compensi, rapporti di lavoro e rimborsi ai volontari: solo a chi può «Emettere rimborsi», come nel plugin.
-        $refunds = $operator->can(Ability::IssueRefunds);
+        $refunds = $operator->can(Ability::ViewRefunds);
         $files = [];
         $rows = [];
         foreach ($this->service->affiliations() as $a) {

@@ -18,7 +18,7 @@ final readonly class AccountingMetricSource implements MetricSource
 
     public function metrics(): array
     {
-        $view = Ability::ViewAccounting;
+        $view = Ability::ViewFunds;
 
         return [
             new DefinedMetric('ledger.totals', 'Entrate, uscite e risultato', 'Totale delle entrate, delle uscite e risultato (avanzo o disavanzo) di ogni anno fiscale, dal rendiconto per cassa. È il «giro d\'affari» dell\'associazione.', $view, ['years'], fn (MetricQuery $q): MetricTable => $this->m->totalsByYear($q)),

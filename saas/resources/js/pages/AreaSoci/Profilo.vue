@@ -89,7 +89,6 @@ const tfaError = computed(() => usePage().props.errors?.tfa ?? null);
             <h2 id="d" class="mb-3 text-lg font-bold">I tuoi dati</h2>
             <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 <div><dt class="text-muted">Email</dt><dd>{{ details.email ?? '—' }}</dd></div>
-                <div><dt class="text-muted">Codice fiscale</dt><dd>{{ details.tax_code ?? '—' }}</dd></div>
                 <div><dt class="text-muted">Nascita</dt><dd>{{ details.birth_date ?? '—' }}<template v-if="details.birth_place"> a {{ details.birth_place }}</template></dd></div>
                 <div><dt class="text-muted">Socio dal</dt><dd>{{ card.joined_on ?? '—' }}</dd></div>
                 <div v-if="details.guardians.length" class="sm:col-span-2"><dt class="text-muted">Genitori o tutori</dt><dd>{{ details.guardians.join(', ') }}</dd></div>

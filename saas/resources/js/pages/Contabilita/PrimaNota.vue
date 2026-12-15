@@ -26,7 +26,11 @@ const props = defineProps({
     next: String,
     prev: String,
     balances: { type: Object, default: null },
+    // Il registro chiede «Vedere fondi e conti»: senza, la pagina offre solo i moduli per registrare.
+    register: { type: Boolean, default: true },
     canEdit: Boolean,
+    canIncome: Boolean,
+    canExpense: Boolean,
     attachmentsOn: Boolean,
     attachAccept: String,
     fundWatch: { type: Object, default: null },
@@ -49,7 +53,7 @@ const expenseCategories = computed(() => props.categories.filter((c) => c.expens
 
 // «Registra un incasso» dal menu Nuovo arriva con ?nuovo=incasso|spesa|giroconto.
 const wanted = new URLSearchParams(usePage().url.split('?')[1] ?? '').get('nuovo');
-const mode = ref(props.canEdit ? ({ incasso: 'income', spesa: 'expense', giroconto: 'transfer' })[wanted] ?? null : null);
+const mode = ref(({ incasso: props.canIncome && 'income', spesa: props.canExpense && 'expense', giroconto: props.canEdit && 'transfer' })[wanted] || null);
 const open = (m) => computed({ get: () => mode.value === m, set: (v) => { mode.value = v ? m : null; } });
 const showIncome = open('income');
 const showExpense = open('expense');
@@ -187,13 +191,13 @@ const label = 'block space-y-1.5 text-sm';
 <template>
     <Head title="Prima nota" />
     <AppLayout>
-        <PageHeader title="Prima nota" :subtitle="`Anno fiscale ${year} · incassi (entrate) e spese (uscite) dell’anno`">
+        <PageHeader title="Prima nota" :subtitle="register ? `Anno fiscale ${year} · incassi (entrate) e spese (uscite) dell’anno` : 'Registra incassi e spese'">
             <template #actions>
-                <template v-if="canEdit">
-                    <button type="button" class="btn btn-primary hidden lg:inline-flex" @click="mode = 'income'">Registra un incasso</button>
-                    <button type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'expense'">Registra una spesa</button>
-                    <button type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'transfer'">Giroconto</button>
-                    <Link :href="person ? `/gestionale/prima-nota/cassa?persone[]=${person}` : '/gestionale/prima-nota/cassa'" class="btn btn-secondary hidden lg:inline-flex">Cassa</Link>
+                <template v-if="register">
+                    <button v-if="canIncome" type="button" class="btn btn-primary hidden lg:inline-flex" @click="mode = 'income'">Registra un incasso</button>
+                    <button v-if="canExpense" type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'expense'">Registra una spesa</button>
+                    <button v-if="canEdit" type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'transfer'">Giroconto</button>
+                    <Link v-if="canIncome" :href="person ? `/gestionale/prima-nota/cassa?persone[]=${person}` : '/gestionale/prima-nota/cassa'" class="btn btn-secondary hidden lg:inline-flex">Cassa</Link>
                 </template>
             </template>
         </PageHeader>
@@ -205,7 +209,7 @@ const label = 'block space-y-1.5 text-sm';
             </li>
         </ul>
 
-        <div class="mb-4 flex gap-2">
+        <div v-if="register" class="mb-4 flex gap-2">
             <button type="button" class="btn btn-secondary flex-1 justify-start sm:flex-none" @click="showFilters = true">
                 <ListFilter class="size-5 text-muted" aria-hidden="true" />Filtri
                 <span v-if="filtersActive" class="badge badge-info">{{ filtersActive }}</span>
@@ -235,11 +239,19 @@ const label = 'block space-y-1.5 text-sm';
                 </ul>
             </section>
         </template>
+        <div v-else-if="!register" class="card">
+            <EmptyState title="Cosa vuoi registrare?" text="L’elenco dei movimenti lo vede chi ha il permesso «Vedere fondi e conti».">
+                <template #icon><Wallet class="size-6" /></template>
+                <button v-if="canIncome" type="button" class="btn btn-primary" @click="mode = 'income'">Registra un incasso</button>
+                <button v-if="canExpense" type="button" class="btn btn-secondary" @click="mode = 'expense'">Registra una spesa</button>
+                <Link v-if="canIncome" href="/gestionale/prima-nota/cassa" class="btn btn-secondary">Cassa</Link>
+            </EmptyState>
+        </div>
         <div v-else class="card">
             <EmptyState title="Nessun movimento" :text="filtersActive ? 'Con questi filtri non c\'è niente: prova a toglierne qualcuno.' : `Nell'anno fiscale ${year} non c'è ancora nessun movimento.`">
                 <template #icon><Wallet class="size-6" /></template>
-                <button v-if="canEdit && !filtersActive" type="button" class="btn btn-primary" @click="mode = 'income'">Registra un incasso</button>
-                <button v-if="canEdit && !filtersActive" type="button" class="btn btn-secondary" @click="mode = 'expense'">Registra una spesa</button>
+                <button v-if="canIncome && !filtersActive" type="button" class="btn btn-primary" @click="mode = 'income'">Registra un incasso</button>
+                <button v-if="canExpense && !filtersActive" type="button" class="btn btn-secondary" @click="mode = 'expense'">Registra una spesa</button>
             </EmptyState>
         </div>
 

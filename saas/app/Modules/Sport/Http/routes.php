@@ -18,11 +18,15 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
         Route::get('/sport/assicurazioni', [InsuranceController::class, 'index'])->name('sport.insurance');
     });
 
+    // Lettura di compensi e rimborsi: come nel plugin anche il Commercialista (sola lettura).
+    Route::middleware('can:accounting.refund.view')->group(static function (): void {
+        Route::get('/sport/lavoro', [WorkController::class, 'index'])->name('sport.work');
+        Route::get('/sport/rimborsi', [ReimbursementController::class, 'index'])->name('sport.reimbursements');
+    });
+
     // Lavoro sportivo e rimborsi forfettari ai volontari: come nel plugin servono i permessi «Emettere rimborsi» (compensi e rimborsi sono dati riservati).
     Route::middleware('can:accounting.refund')->group(static function (): void {
-        Route::get('/sport/lavoro', [WorkController::class, 'index'])->name('sport.work');
         Route::get('/sport/lavoro/riepilogo.csv', [WorkController::class, 'csv'])->name('sport.work.csv');
-        Route::get('/sport/rimborsi', [ReimbursementController::class, 'index'])->name('sport.reimbursements');
         Route::post('/sport/lavoro/rapporti', [WorkController::class, 'storeContract'])->name('sport.work.contracts.store');
         Route::post('/sport/lavoro/rapporti/{contract}/togli', [WorkController::class, 'deleteContract'])->whereUuid('contract')->name('sport.work.contracts.delete');
         Route::post('/sport/lavoro/rapporti/{contract}/comunicazione', [WorkController::class, 'communicate'])->whereUuid('contract')->name('sport.work.contracts.communicate');

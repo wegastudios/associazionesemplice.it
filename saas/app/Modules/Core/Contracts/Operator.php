@@ -28,7 +28,10 @@ final readonly class Operator
             return in_array($ability->parent() ?? $ability, $this->customAbilities, true);
         }
 
-        return $ability->allows($this->role) && ! ($this->role === OrgRole::Employee && in_array($ability, $this->deniedAbilities, true));
+        // A un dipendente senza «Emettere rimborsi» si toglie anche la lettura di compensi e rimborsi.
+        $removed = $ability === Ability::ViewRefunds ? Ability::IssueRefunds : $ability;
+
+        return $ability->allows($this->role) && ! ($this->role === OrgRole::Employee && in_array($removed, $this->deniedAbilities, true));
     }
 
     public function roleLabel(): string

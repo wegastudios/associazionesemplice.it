@@ -23,7 +23,7 @@ final readonly class ResourcesHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $operator->can(Ability::ViewPeople) || ! $this->entitlements->for($operator->orgId)->has(Package::Resources)) {
+        if (! $operator->can(Ability::ViewActivities) || ! $this->entitlements->for($operator->orgId)->has(Package::Resources)) {
             return [];
         }
         $today = substr(ReservationService::now(), 0, 10);
