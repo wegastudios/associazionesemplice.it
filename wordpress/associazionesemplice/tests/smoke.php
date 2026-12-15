@@ -14836,6 +14836,7 @@ require __DIR__ . '/smoke_backup_job.php'; // copia di sicurezza a tappe: uguale
 require __DIR__ . '/smoke_cache_condivisa.php'; // letture ricordate tra le richieste con una cache degli oggetti persistente (simulata): stessi risultati, svuotate a ogni scrittura
 require __DIR__ . '/smoke_prenota_gruppo.php'; // prenotazione per più persone: tutte o nessuna, chi prenota risponde, nessun oracolo sugli altri soci
 require __DIR__ . '/smoke_prenota_debitore.php'; // il contributo è a carico di chi prenota: cassa e prima nota invariate
+require __DIR__ . '/smoke_cedi_posto_ricevuta.php'; // posto ceduto: ricevuta e attestazione restano a chi ha pagato
 require __DIR__ . '/smoke_giorni_prova.php'; // giorni di prova gratuiti dei corsi: nessun debito, primo mese dal giorno della prova
 require __DIR__ . '/smoke_calendario_corsi.php'; // date delle lezioni in un posto solo: identiche ai calcoli di prima
 require __DIR__ . '/smoke_giorni_rossi.php'; // giorni senza lezione: festività, patrono, chiusure; spenti per i corsi esistenti

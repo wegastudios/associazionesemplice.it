@@ -559,7 +559,7 @@ final class Receipts {
 			return $p ? ActivityService::participant_name( $p, (int) $payer['id'] ) : 'altro partecipante';
 		}
 		$b = Plugin::activities()->booking( (int) $r['session_id'], (int) $r['person_id'] );
-		if ( $b && (int) ( $b['booked_by'] ?? 0 ) !== (int) $payer['id'] ) {
+		if ( $b && empty( $b['transferred_from'] ) && (int) ( $b['booked_by'] ?? 0 ) !== (int) $payer['id'] ) { // posto ceduto: chi ha pagato legge di chi lo riceve quanto leggerebbe avendolo prenotato per lui
 			return $name;
 		}
 		$p = Plugin::people()->get( (int) $r['person_id'] );
