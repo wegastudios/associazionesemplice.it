@@ -16,9 +16,6 @@ class CededPayers {
 	/** Inizio della nota che la cessione aggiunge alla descrizione dell'incasso ({@see ActivityService::transfer_booking()}). */
 	const MARK = '[posto ceduto da ';
 
-	/** Filtro: il documento già emesso per l'incasso, se c'è, è intestato alla stessa persona? Argomenti: true, riga dell'incasso, id di chi aveva pagato. */
-	const CHECK = 'asem_ceded_payer_ok';
-
 	/**
 	 * Lavoro giornaliero, a lotti.
 	 *
@@ -28,7 +25,7 @@ class CededPayers {
 		if ( get_option( self::DONE ) ) {
 			return 0;
 		}
-		if ( Edition::pro_present() && ! has_filter( self::CHECK ) ) {
+		if ( Edition::pro_present() && ! has_filter( 'asem_ceded_payer_ok' ) ) {
 			return 0; // un'estensione di prima non sa ancora dire a chi sono intestati i documenti emessi: si aspetta il suo aggiornamento
 		}
 		$db   = Db::db();
@@ -54,7 +51,8 @@ class CededPayers {
 			if ( (int) $r['person_id'] === $payer ) {
 				continue; // il posto è tornato a chi aveva pagato: è già giusto così
 			}
-			if ( ! $payer || ! apply_filters( self::CHECK, true, $r, $payer ) ) {
+			// filtro: il documento già emesso per l'incasso, se c'è, è intestato alla stessa persona? (vero, riga dell'incasso, id di chi aveva pagato)
+			if ( ! $payer || ! apply_filters( 'asem_ceded_payer_ok', true, $r, $payer ) ) {
 				Audit::log( 'booking.payer_unsure', 'transaction', $id, array( 'session' => (int) $r['session_id'], 'person_id' => (int) $r['person_id'] ) );
 				continue;
 			}
