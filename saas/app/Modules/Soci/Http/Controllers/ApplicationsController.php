@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Core\Contracts\AddOns;
 use App\Modules\Core\Contracts\ApplicationPayments;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
@@ -11,6 +12,7 @@ use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\ReminderKinds;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Services\ApplicationService;
@@ -20,6 +22,7 @@ use App\Modules\Soci\Services\ReminderService;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,6 +42,7 @@ final readonly class ApplicationsController
     public function index(Request $request): Response
     {
         $slug = $this->directory->slug($this->context->require()->id);
+        $kinds = ReminderKinds::available(app(Features::class), app(AddOns::class));
 
         return Inertia::render('Soci/Domande', [
             'pending' => $this->applications->pending(),
@@ -58,7 +62,9 @@ final readonly class ApplicationsController
                 'rules_block' => $this->settings->get(RegulationService::BLOCK) === true,
                 'reminders_enabled' => $this->settings->get(ReminderService::ENABLED, false) === true,
                 'reminders_days' => $this->settings->int(ReminderService::DAYS, 30),
+                'reminder_kinds' => array_values(array_filter($kinds, fn (string $k): bool => ReminderKinds::on($this->settings, $k))),
             ],
+            'reminderKinds' => array_map(static fn (string $k): array => ['key' => $k, 'label' => ReminderKinds::LABELS[$k]], $kinds),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canSettings' => $request->user()?->can('org.settings') ?? false,
             'payReady' => app(ApplicationPayments::class)->ready(),
@@ -132,6 +138,8 @@ final readonly class ApplicationsController
             'rules_block' => ['boolean'],
             'reminders_enabled' => ['required', 'boolean'],
             'reminders_days' => ['required', 'integer', 'between:1,365'],
+            'reminder_kinds' => ['array'],
+            'reminder_kinds.*' => ['string', Rule::in(array_keys(ReminderKinds::LABELS))],
         ]));
         $this->settings->set(ApplicationService::ENABLED, $request->boolean('applications_enabled'));
         $this->settings->set(ApplicationService::NEEDS_RULES, $request->boolean('applications_rules'));
@@ -150,6 +158,12 @@ final readonly class ApplicationsController
         }
         $this->settings->set(ReminderService::ENABLED, $request->boolean('reminders_enabled'));
         $this->settings->set(ReminderService::DAYS, $request->integer('reminders_days'));
+        if ($request->has('reminder_kinds')) { // i tipi con la funzione spenta non si vedono: la loro scelta resta com'era
+            $chosen = $request->array('reminder_kinds');
+            foreach (ReminderKinds::available(app(Features::class), app(AddOns::class)) as $kind) {
+                $this->settings->set(ReminderKinds::key($kind), in_array($kind, $chosen, true));
+            }
+        }
 
         return back()->with('status', 'Impostazioni salvate.');
     }

@@ -13,6 +13,7 @@ use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\ReminderKinds;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -43,7 +44,7 @@ final readonly class ActivityReminders
 
     public function enabled(): bool
     {
-        return $this->settings->get(self::ENABLED, false) === true && $this->features->enabled(Feature::Shifts);
+        return $this->settings->get(self::ENABLED, false) === true && ReminderKinds::on($this->settings, ReminderKinds::EVENTS) && $this->features->enabled(Feature::Shifts);
     }
 
     /** @return array{event: int, lesson: int} */

@@ -142,7 +142,7 @@ const title = (k) => props.steps.find((s) => s.key === k)?.title;
                     <label class="flex items-center gap-2 sm:col-span-2"><input v-model="form.steps.soci.applications_rules" type="checkbox" /> Chiedi di accettare il regolamento</label>
                     <label :class="label"><span class="font-semibold">Indirizzo dell'informativa privacy</span><input v-model="form.steps.soci.privacy_url" type="url" placeholder="https://" :class="field" /></label>
                     <label :class="label"><span class="font-semibold">Indirizzo del regolamento</span><input v-model="form.steps.soci.rules_url" type="url" placeholder="https://" :class="field" /></label>
-                    <label class="flex items-center gap-2 sm:col-span-2"><input v-model="form.steps.soci.reminders_enabled" type="checkbox" /> Manda per email i promemoria di tessera e certificato medico in scadenza</label>
+                    <label class="flex items-center gap-2 sm:col-span-2"><input v-model="form.steps.soci.reminders_enabled" type="checkbox" /> Manda i promemoria per email (tessera, certificato medico e gli altri: quali, lo scegli in «Domande di adesione»)</label>
                 </div>
             </section>
 

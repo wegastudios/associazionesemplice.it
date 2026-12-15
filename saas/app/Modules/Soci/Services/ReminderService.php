@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\OrgTexts;
+use App\Modules\Core\Contracts\ReminderKinds;
 use App\Modules\Soci\Jobs\SendReminderEmail;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Rules\Age;
@@ -56,13 +57,13 @@ final readonly class ReminderService
         $counts = ['membership_soon' => 0, 'membership_expired' => 0, 'cert_soon' => 0, 'cert_expired' => 0];
         $days = ExpiryRules::warnDays($this->settings->get(self::DAYS, ExpiryRules::DEFAULT_WARN));
 
-        foreach ($this->expiries('app.valid_memberships', ['ordinary', 'volunteer']) as $personId => $until) {
+        foreach (ReminderKinds::on($this->settings, ReminderKinds::MEMBERSHIP) ? $this->expiries('app.valid_memberships', ['ordinary', 'volunteer']) : [] as $personId => $until) {
             $kind = $this->kind('membership', $until, $today, $days);
             if ($kind !== null && $this->deliver($personId, $kind, $until, $today, $send)) {
                 $counts[$kind]++;
             }
         }
-        foreach ($this->expiries('app.medical_certs', ['founder', 'ordinary', 'volunteer'], $today) as $personId => $until) {
+        foreach (ReminderKinds::on($this->settings, ReminderKinds::CERTIFICATES) ? $this->expiries('app.medical_certs', ['founder', 'ordinary', 'volunteer'], $today) : [] as $personId => $until) {
             $kind = $this->kind('cert', $until, $today, $this->certificates->warnDays());
             if ($kind !== null && $this->deliver($personId, $kind, $until, $today, $send)) {
                 $counts[$kind]++;

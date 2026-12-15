@@ -15,6 +15,7 @@ use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\OrgTexts;
+use App\Modules\Core\Contracts\ReminderKinds;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -46,7 +47,7 @@ final readonly class CourseDueReminders
 
     public function enabled(): bool
     {
-        return $this->settings->get(ActivityReminders::ENABLED, false) === true && $this->features->enabled(Feature::CourseDues);
+        return $this->settings->get(ActivityReminders::ENABLED, false) === true && ReminderKinds::on($this->settings, ReminderKinds::DUES) && $this->features->enabled(Feature::CourseDues);
     }
 
     /** Conta (e con $send manda) i promemoria di oggi. */

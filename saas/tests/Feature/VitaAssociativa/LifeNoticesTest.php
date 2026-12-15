@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\ReminderKinds;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Soci\Contracts\MemberType;
@@ -81,6 +82,9 @@ it('ricorda il prestito scaduto e avvisa della nuova convenzione una volta sola'
         $item = $inv->saveItem(null, ['name' => 'Gazebo', 'code' => 'G-1', 'category' => 'Eventi', 'quantity' => 1, 'value' => '10', 'state' => 'good', 'location' => '', 'notes' => '']);
         $inv->lend($item->id, $anna->id, 1, now('Europe/Rome')->subDays(10)->toDateString(), now('Europe/Rome')->subDays(3)->toDateString());
 
+        app(OrgSettings::class)->set(ReminderKinds::key(ReminderKinds::LOANS), false);
+        expect(app(LifeNotices::class)->run()['loan_late'])->toBe(0);
+        app(OrgSettings::class)->set(ReminderKinds::key(ReminderKinds::LOANS), true);
         expect(app(LifeNotices::class)->run()['loan_late'])->toBe(1)
             ->and(app(LifeNotices::class)->run()['loan_late'])->toBe(0);
         Notification::assertSentOnDemandTimes(AssemblyCallMail::class, 1);
