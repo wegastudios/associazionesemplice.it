@@ -55,9 +55,12 @@ beforeEach(function (): void {
         /** @var list<array<string, mixed>> */
         public array $received = [];
 
+        /** @var array<string, mixed> cambi all'apertura, per le prove di corsi e più persone */
+        public array $changes = [];
+
         public function open(string $activityId): array
         {
-            return ['open' => true, 'reason' => null, 'kind' => 'event', 'name' => 'Festa d\'estate', 'fee_cents' => 500, 'prepay' => true, 'approval' => false, 'fields' => [],
+            return $this->changes + ['open' => true, 'reason' => null, 'kind' => 'event', 'name' => 'Festa d\'estate', 'fee_cents' => 500, 'prepay' => true, 'approval' => false, 'fields' => [],
                 'dates' => [['session_id' => 's1', 'date' => '2027-06-12', 'start' => '18:30', 'end' => null, 'free' => 10]]];
         }
 
@@ -110,4 +113,25 @@ it('allo stesso indirizzo partono al massimo tre email l\'ora', function (): voi
         $this->post($this->url, $this->form)->assertOk();
     }
     $this->post($this->url, $this->form)->assertStatus(429);
+});
+
+it('con più posti chiede le altre persone, il tutore e l\'indirizzo; per un corso niente data né 24 ore', function (): void {
+    app()->instance(PublicRequests::class, $this->requests);
+    $this->requests->changes = ['kind' => 'course', 'dates' => [], 'max_seats' => 3, 'fee_unit' => 'al mese', 'approval' => true, 'slots' => [['key' => 'mar-18', 'label' => 'Martedì 18:00', 'left' => 4]]];
+
+    $this->get($this->url)->assertOk()->assertSee('al mese')->assertSee('Martedì 18:00')->assertSee('companions[1][first_name]', false)
+        ->assertDontSee('companions[2]', false)->assertDontSee('24 ore')->assertDontSee('name="session_id"', false)->assertSee('genitore o tutore')->assertSee('altri adulti indicati')->assertDontSee('name="adults_ok" value="1" checked', false);
+
+    $body = ['session_id' => null, 'slot' => 'mar-18', 'guardian_ok' => '1', 'adults_ok' => '1', 'companions' => [
+        ['first_name' => 'Lia', 'last_name' => 'Rossi', 'birth_date' => '2015-04-02', 'tax_code' => 'RSSLIA15D42H501X'],
+        ['first_name' => '', 'last_name' => '', 'birth_date' => '', 'tax_code' => ''],
+    ]] + $this->form;
+    $this->post($this->url, ['slot' => 'altro'] + $body)->assertStatus(422);
+    $this->post($this->url, ['companions' => [['first_name' => 'Solo nome']]] + $body)->assertStatus(422)->assertSee('nome, cognome, data di nascita e codice fiscale');
+    $this->post($this->url, $body)->assertOk()->assertSee('Controlla la posta');
+
+    $sent = $this->requests->received[0];
+    expect($this->requests->received)->toHaveCount(1)
+        ->and($sent['session'])->toBeNull()->and($sent['slot'])->toBe('mar-18')->and($sent['guardian_ok'])->toBeTrue()->and($sent['adults_ok'])->toBeTrue()
+        ->and($sent['companions'])->toHaveCount(1)->and($sent['companions'][0]['first_name'])->toBe('Lia')->and($sent['ip'])->toBeString();
 });

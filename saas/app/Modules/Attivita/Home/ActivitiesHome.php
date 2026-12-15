@@ -39,13 +39,21 @@ final readonly class ActivitiesHome implements HomeWidget
             $out[] = HomeItem::todo('Prova senza iscrizione: '.$t['name'], '/gestionale/attivita/'.$t['activity_id'], 'info',
                 $t['activity_name'].' · '.TrialService::daysText([$t['last_date']]).($t['count'] > 1 ? ' (prove: '.$t['count'].')' : ''), 70);
         }
-        // Ospiti da invitare ad associarsi (dal plugin): restano tra i «Da fare» finché qualcuno non preme «Fatto».
         if ($this->features->enabled(Feature::PublicRequests)) {
-            $requests = app(PublicRequestService::class)->pendingCount();
+            $site = app(PublicRequestService::class);
+            ['full' => $full, 'seats' => $refused] = $site->queueAlert();
+            if ($full !== null) { // come l'avviso in Bacheca del plugin: le richieste nuove non entrano
+                $out[] = HomeItem::todo('Le richieste dal sito sono al limite', '/gestionale/attivita/richieste-dal-sito', 'warn', $full, 35);
+            }
+            if ($refused !== null) {
+                $out[] = HomeItem::todo('Richieste dal sito respinte: troppi posti chiesti', '/gestionale/attivita/richieste-dal-sito', 'info', $refused, 45);
+            }
+            $requests = $site->pendingCount();
             if ($requests > 0) {
                 $out[] = HomeItem::todo(($requests === 1 ? '1 richiesta' : $requests.' richieste').' dal sito da approvare', '/gestionale/attivita/richieste-dal-sito', 'warn', null, 40);
             }
         }
+        // Ospiti da invitare ad associarsi (dal plugin): restano tra i «Da fare» finché qualcuno non preme «Fatto».
         $invites = app(GuestInvites::class)->count();
         if ($invites > 0) {
             $out[] = HomeItem::todo(($invites === 1 ? '1 ospite' : $invites.' ospiti').' da invitare ad associarsi', '/gestionale/attivita/ospiti-da-invitare', 'info', null, 60);

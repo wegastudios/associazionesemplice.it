@@ -76,7 +76,7 @@ final readonly class PersonActivityHistory implements PersonActivities
             })
             ->where('b.person_id', $personId)
             ->orderByDesc('s.session_date')->orderByDesc('s.start_time')->limit(self::BOOKINGS)
-            ->get(['a.id as activity_id', 'a.name', 's.session_date', 's.start_time', 's.cancelled_at as session_cancelled', 'b.status', 'b.declined_at', 'b.fee_due_cents', 't.present']);
+            ->get(['a.id as activity_id', 'a.name', 's.session_date', 's.start_time', 's.cancelled_at as session_cancelled', 'b.status', 'b.declined_at', 'b.transferred_to', 'b.fee_due_cents', 't.present']);
         $today = now('Europe/Rome')->toDateString();
         $out = [];
         foreach ($rows as $row) {
@@ -84,6 +84,7 @@ final readonly class PersonActivityHistory implements PersonActivities
             $date = is_string($r['session_date'] ?? null) ? $r['session_date'] : '';
             $state = match (true) {
                 ($r['session_cancelled'] ?? null) !== null => 'data annullata',
+                ($r['transferred_to'] ?? null) !== null => 'posto ceduto a un\'altra persona',
                 ($r['status'] ?? null) === 'cancelled' => 'prenotazione annullata',
                 ($r['declined_at'] ?? null) !== null => 'non partecipa',
                 ($r['present'] ?? null) === true => 'è venuto',

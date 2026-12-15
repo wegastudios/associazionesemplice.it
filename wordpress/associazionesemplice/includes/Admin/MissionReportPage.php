@@ -18,7 +18,7 @@ final class MissionReportPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_mission_settings', Ui::url( 'asem-mission' ) );
-			echo '<p><label><input type="checkbox" name="mission_report_on" value="1"' . checked( ! empty( Settings::get( 'mission_report_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa la relazione di missione' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spenta di partenza.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="mission_report_on" value="1"' . checked( ! empty( Settings::get( 'mission_report_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa la relazione di missione' ) ) . '</strong></label>' . ( empty( Settings::get( 'mission_report_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spenta di partenza.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! MissionReport::enabled() ) {

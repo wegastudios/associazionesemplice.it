@@ -46,6 +46,8 @@ function demoExemptions(): array
         'gestionale/conti/{account}/commissione', 'gestionale/conti/{account}/chiudi', 'gestionale/conti/{account}/riapri',
         // Regole fiscali (9/12/2026): non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto.
         'gestionale/regole-fiscali',
+        // Testi personalizzati: non sono in DemoRestrictions::ALLOWED, nella demo si leggono soltanto (se la funzione è accesa).
+        'gestionale/testi/importa',
         // «Elimina persona»: chiusa nella demo (DemoRestrictions::CLOSED), il socio d'esempio è di tutti.
         'gestionale/soci/{person}/elimina',
         // Bilancio preventivo (add-on Tesoreria): non è tra i percorsi aperti della demo.

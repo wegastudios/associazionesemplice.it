@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Soci\Services;
 
 use App\Modules\Audit\Contracts\AuditLog;
+use App\Modules\Soci\Contracts\ConsentChannel;
+use App\Modules\Soci\Contracts\ConsentSource;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\SiteGuests;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Rules\Age;
 use App\Modules\Soci\Rules\Phone;
+use App\Modules\Soci\Rules\PostalAddress;
 use App\Modules\Soci\Rules\TaxCode;
 use Illuminate\Support\Str;
 
@@ -21,7 +24,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SiteGuestService implements SiteGuests
 {
-    public function __construct(private PeopleService $people, private AuditLog $audit) {}
+    public function __construct(private PeopleService $people, private ConsentService $consents, private AuditLog $audit) {}
 
     public function check(array $applicant): array
     {
@@ -34,6 +37,12 @@ final readonly class SiteGuestService implements SiteGuests
             'phone' => $text('phone', 60),
             'tax_code' => TaxCode::normalize($text('tax_code', 32)),
             'birth_date' => Age::parse($text('birth_date', 20)) ?? '',
+            // Facoltativi, con le lunghezze del plugin (ApplicationRules).
+            'birth_place' => $text('birth_place', 120),
+            'address' => $text('address', 190),
+            'zip' => $text('zip', 12),
+            'city' => $text('city', 100),
+            'province' => mb_strtoupper($text('province', 5)),
         ];
         $errors = [];
         if ($clean['first_name'] === '' || $clean['last_name'] === '') {
@@ -57,6 +66,28 @@ final readonly class SiteGuestService implements SiteGuests
         return ['errors' => $errors, 'applicant' => $clean];
     }
 
+    public function checkCompanion(array $person): array
+    {
+        $text = static fn (string $key, int $max): string => is_scalar($person[$key] ?? null) ? mb_substr(trim((string) $person[$key]), 0, $max) : '';
+        $today = now('Europe/Rome')->toDateString();
+        $birth = Age::parse($text('birth_date', 20)) ?? '';
+        $clean = [
+            'first_name' => $text('first_name', 120),
+            'last_name' => $text('last_name', 120),
+            'email' => '',
+            'phone' => '',
+            'tax_code' => TaxCode::normalize($text('tax_code', 32)),
+            'birth_date' => $birth,
+        ];
+        $born = $birth !== '' && $birth <= $today;
+
+        return [
+            'valid' => $clean['first_name'] !== '' && $clean['last_name'] !== '' && $born && TaxCode::isValid($clean['tax_code']),
+            'minor' => $born && Age::isMinor($birth, $today),
+            'applicant' => $clean,
+        ];
+    }
+
     public function byTaxCode(string $taxCode): ?array
     {
         $taxCode = TaxCode::normalize($taxCode);
@@ -74,15 +105,17 @@ final readonly class SiteGuestService implements SiteGuests
             'first_name' => $p->first_name,
             'last_name' => $p->last_name,
             'birth_date' => $p->birth_date?->format('Y-m-d'),
+            'email' => $p->email,
         ];
     }
 
-    public function create(array $applicant): string
+    public function create(array $applicant, ?string $givenBy = null): string
     {
         $email = Str::lower(trim($applicant['email']));
         if ($email !== '' && Person::query()->where('email', $email)->exists()) {
             $email = ''; // già usata da un'altra persona: resta solo nella richiesta
         }
+        $address = PostalAddress::line($applicant['address'] ?? '', $applicant['zip'] ?? '', $applicant['city'] ?? '', $applicant['province'] ?? '');
         $data = [
             'type' => MemberType::Guest->value,
             'first_name' => $applicant['first_name'],
@@ -91,10 +124,16 @@ final readonly class SiteGuestService implements SiteGuests
             'phone' => $applicant['phone'],
             'tax_code' => $applicant['tax_code'],
             'birth_date' => $applicant['birth_date'],
+            'birth_place' => $applicant['birth_place'] ?? null,
+            'address' => $address === '' ? null : ['text' => $address],
             'joined_on' => now('Europe/Rome')->toDateString(),
         ];
         $person = Person::withoutAudit(fn (): Person => $this->people->create($data, viaSite: true));
         $this->audit->record('person.created', 'app.people', $person->id, ['type' => MemberType::Guest->value, 'via' => 'site']);
+        // Chi ha scritto ha spuntato la presa visione per sé e per i minorenni di cui risponde (come il plugin, set_consent).
+        if ($givenBy === null || Age::isMinor($applicant['birth_date'], now('Europe/Rome')->toDateString())) {
+            $this->consents->set($person->id, ConsentChannel::Privacy, true, ConsentSource::Web, $givenBy);
+        }
 
         return $person->id;
     }

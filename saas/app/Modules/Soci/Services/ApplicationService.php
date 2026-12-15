@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgDirectory;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Soci\Contracts\ApplicationQuota;
 use App\Modules\Soci\Contracts\ConsentChannel;
 use App\Modules\Soci\Contracts\ConsentSource;
@@ -389,10 +390,10 @@ final readonly class ApplicationService implements ApplicationQuota
         $of = $application->minor ? ' del minore indicato nel modulo' : '';
         $office = (new OrgContacts($this->settings))->all();
         [$subject, $body] = match ($kind) {
-            'confirm' => ['Conferma la domanda di adesione', 'è arrivata una domanda di adesione che indica questo indirizzo email. Per mandarla alla segreteria devi confermarla: il link vale '.self::CONFIRM_HOURS.' ore. Se la domanda non l\'hai fatta tu, ignora questo messaggio: non succede nulla.'],
-            'received' => ['Domanda di adesione ricevuta', 'la domanda di adesione'.($application->minor ? ' per il minore indicato nel modulo' : '').' è stata ricevuta. La segreteria la esamina e ti risponde al più presto.'],
-            'accepted' => ['Domanda di adesione accolta', "la domanda di adesione{$of} è stata accolta. Per la tessera e la quota rivolgiti alla segreteria."],
-            'rejected' => ['Domanda di adesione non accolta', "la domanda di adesione{$of} non è stata accolta. Per chiarimenti rivolgiti alla segreteria".($office === null ? '.' : ': '.OrgContacts::line($office['email'], $office['phone']).'.')],
+            'confirm' => [OrgTexts::say('Conferma la domanda di adesione'), OrgTexts::say('è arrivata una domanda di adesione che indica questo indirizzo email. Per mandarla alla segreteria devi confermarla: il link vale {ore} ore. Se la domanda non l\'hai fatta tu, ignora questo messaggio: non succede nulla.', ['ore' => (string) self::CONFIRM_HOURS])],
+            'received' => [OrgTexts::say('Domanda di adesione ricevuta'), OrgTexts::say('la domanda di adesione{di_chi} è stata ricevuta. La segreteria la esamina e ti risponde al più presto.', ['di_chi' => $application->minor ? ' per il minore indicato nel modulo' : ''])],
+            'accepted' => [OrgTexts::say('Domanda di adesione accolta'), OrgTexts::say('la domanda di adesione{di_chi} è stata accolta. Per la tessera e la quota rivolgiti alla segreteria.', ['di_chi' => $of])],
+            'rejected' => [OrgTexts::say('Domanda di adesione non accolta'), OrgTexts::say('la domanda di adesione{di_chi} non è stata accolta. Per chiarimenti rivolgiti alla segreteria{contatti}.', ['di_chi' => $of, 'contatti' => $office === null ? '' : ': '.OrgContacts::line($office['email'], $office['phone'])])],
             default => [null, null],
         };
         if ($subject === null || $body === null) {

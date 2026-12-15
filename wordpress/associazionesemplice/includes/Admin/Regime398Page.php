@@ -75,7 +75,7 @@ final class Regime398Page {
 			echo '<p class="description">' . esc_html( Texts::t( 'Per la L. 398 serve la partita IVA: inseriscila nei dati dell\'ente.' ) ) . '</p>';
 		}
 		Ui::form_open( 'asem_l398_settings', Ui::url( 'asem-l398' ) );
-		echo '<p><label><input type="checkbox" name="l398_on" value="1"' . checked( ! empty( Settings::get( 'l398_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Accendi il prospetto della L. 398' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span></p>';
+		echo '<p><label><input type="checkbox" name="l398_on" value="1"' . checked( ! empty( Settings::get( 'l398_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Accendi il prospetto della L. 398' ) ) . '</strong></label>' . ( empty( Settings::get( 'l398_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span>' : '' ) . '</p>';
 		echo '<p>' . esc_html( Texts::t( 'In regime dal' ) ) . ' <input type="date" name="l398_since" value="' . esc_attr( (string) Regime398::since() ) . '"> <span class="description">' . esc_html( Texts::t( 'Data dell\'opzione; vuoto = l\'ente non è in 398.' ) ) . '</span></p>';
 		echo '<p>' . esc_html( Texts::t( 'Tipo di provento di ogni voce d\'entrata:' ) ) . '</p><table class="form-table">';
 		$opts = array( '' => Texts::t( 'Non è un provento 398' ) ) + Regime398::kind_labels();
