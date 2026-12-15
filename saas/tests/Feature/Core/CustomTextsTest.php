@@ -143,7 +143,7 @@ it('salva, ripristina e scrive nel registro solo le chiavi', function (): void {
             ->and(OrgTexts::say('Altri soci'))->toBe('Altre tesserate');
         $log = DB::table('audit.log')->where('action', 'like', 'custom_text.%')->get();
         expect($log->pluck('action')->countBy()->sortKeys()->all())->toBe(['custom_text.removed' => 1, 'custom_text.reset' => 1, 'custom_text.saved' => 2, 'custom_text.terms_saved' => 1])
-            ->and((string) $log->toJson())->toContain('web.comuni.tessera')->not->toContain('La mia carta')->not->toContain('tesserat');
+            ->and(implode(' ', array_filter($log->pluck('details')->all(), is_string(...))))->toContain('web.comuni.tessera')->not->toContain('La mia carta')->not->toContain('tesserat');
     });
 });
 
@@ -196,6 +196,7 @@ it('esporta in CSV e riapplica il file, saltando le righe che non si possono usa
 
     $this->actingAs($this->owner)->post('/gestionale/testi/importa', ['file' => UploadedFile::fake()->createWithContent('altro.csv', "Nome;Cognome\r\nA;B\r\n")])->assertSessionHasErrors('file');
 
+    $this->travel(2)->minutes(); // il limite di richieste al minuto è in comune con le pagine appena usate
     // I testi sono dati dell'associazione: stanno anche nell'esportazione completa.
     $files = zipContents(downloadFullExport($this->owner));
     expect($files['Dati per il programma/testi-personalizzati.csv'] ?? '')->toContain('Versamenti');

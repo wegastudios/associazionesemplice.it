@@ -96,7 +96,7 @@
     { "chiave": "web.quote.scadenza_moneta", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Come stabilito dall'associazione,", "nota": "Seguono il nome della moneta interna e la data di scadenza." },
     { "chiave": "web.quote.ricarica_segreteria", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Per ricaricare rivolgiti alla segreteria." },
     { "chiave": "web.paga.niente", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Non hai niente da pagare." },
-    { "chiave": "web.paga.non_attivi", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "L'associazione non ha ancora attivato i pagamenti online: puoi pagare in segreteria." },
+    { "chiave": "web.paga.non_attivi", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "L'associazione non ha ancora attivato i pagamenti online: puoi pagare in segreteria" },
     { "chiave": "web.paga.sicuro", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Paghi sulla pagina sicura del servizio scelto: l'associazione non vede i dati della carta. La ricevuta la trovi in «Quote»." },
     { "chiave": "web.paga.ricarica_area", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Ricarica dalla tua area soci" },
     { "chiave": "web.paga.ricevuto", "gruppo": "Quote, pagamenti e risorse", "posto": "web", "testo": "Pagamento ricevuto, grazie." },
