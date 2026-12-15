@@ -124,6 +124,7 @@ it('mai sulla donazione: solo donazione senza commissione, in mezzo ad altre voc
         $p = app(OnlinePayments::class)->list(null)[0];
         expect($p['amount_cents'])->toBe(1000)->and($p['items'])->toHaveCount(1);
     });
+    Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_g', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_g'])]);
     $member()->post($this->host.'/area/paga', ['keys' => feeKeys($this), 'donation_cents' => 1000, 'provider' => 'stripe'])->assertRedirect();
     $this->orgContext()->run($this->org->id, function (): void {
         $paid = array_values(array_filter(app(OnlinePayments::class)->list(null), static fn (array $p): bool => $p['amount_cents'] > 1000));
