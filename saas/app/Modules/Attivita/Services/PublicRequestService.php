@@ -540,7 +540,7 @@ final readonly class PublicRequestService implements PublicRequests
      * Chiude una richiesta scaduta senza pagamento; dei dati del modulo resta solo l'email. Con $subject null nessuna email
      * (i posti erano già stati liberati).
      *
-     * @param  array<string, mixed>  $details
+     * @param  array<string, bool|float|int|string|null>  $details
      * @param  list<string>  $lines
      */
     private function expired(PublicRequest $r, array $details, ?string $subject, array $lines): void
