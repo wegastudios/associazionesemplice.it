@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-defineProps({ details: Object, enrollments: Array, receipts: Array, member: Object, coins: { type: Object, default: null } });
+defineProps({ details: Object, enrollments: Array, receipts: Array, statementYears: { type: Array, default: () => [] }, member: Object, coins: { type: Object, default: null } });
 </script>
 
 <template>
@@ -35,6 +35,11 @@ defineProps({ details: Object, enrollments: Array, receipts: Array, member: Obje
             <ul v-if="coins.recent.length" class="divide-y divide-line text-sm">
                 <li v-for="(m, i) in coins.recent" :key="i" class="flex justify-between gap-3 py-1"><span>{{ m.day }} · {{ m.label }}</span><span class="tabular-nums" :class="m.delta < 0 ? 'text-danger' : ''">{{ m.delta_label }}</span></li>
             </ul>
+        </section>
+        <section v-if="statementYears.length" class="mb-6 card p-4 sm:p-5" aria-labelledby="att">
+            <h2 id="att" class="mb-1 text-lg font-bold">Attestazione dei versamenti</h2>
+            <p class="mb-2 text-sm text-muted">Il riepilogo dell'anno per la dichiarazione dei redditi, in PDF.</p>
+            <p class="flex flex-wrap gap-2"><a v-for="y in statementYears" :key="y" class="btn btn-secondary" :href="`/area/attestazione/${y}.pdf`" target="_blank" rel="noopener">Anno {{ y }}</a></p>
         </section>
         <section class="card p-4 sm:p-5" aria-labelledby="r">
             <h2 id="r" class="mb-3 text-lg font-bold">Ricevute</h2>

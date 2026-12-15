@@ -14,6 +14,7 @@ use App\Modules\AreaSoci\Wallet\MemberWallet;
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\MemberActivities;
 use App\Modules\Comunicazioni\Contracts\MemberNotices;
+use App\Modules\Contabilita\Contracts\AnnualStatements;
 use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Contracts\Money;
@@ -45,6 +46,7 @@ final readonly class MemberAreaController
     public function __construct(
         private CardPdf $cardPdf,
         private CardDesign $cardDesign,
+        private AnnualStatements $statements,
         private MemberNotices $notices,
         private Regulation $regulation,
         private CurrentMember $current,
@@ -170,6 +172,7 @@ final readonly class MemberAreaController
             'enrollments' => array_map(static fn (array $e): array => $e + ['due_label' => Money::format($e['due']), 'paid_label' => Money::format($e['paid']),
                 'missing' => Money::format(max(0, $e['due'] - $e['paid']))], $this->activities->enrollments($ids)),
             'receipts' => array_map(static fn (array $r): array => $r + ['total_label' => Money::format($r['total'])], $this->receipts->forPeople($ids)),
+            'statementYears' => $this->statements->years($this->current->active()),
             'coins' => $this->coins(),
         ]);
     }
