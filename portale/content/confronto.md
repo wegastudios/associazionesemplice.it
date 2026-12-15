@@ -111,6 +111,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | IVA dei pacchetti AssoCrediti :: L'associazione sceglie se i pacchetti di crediti hanno l'IVA (di partenza senza), con la gestione dell'IVA accesa | — | — | ✓ |
 | Mensilità pagata in moneta :: Il mese di un corso si paga per intero in moneta, dal socio o dal genitore per il figlio minorenne | — | ✓ | ✓ |
 | Archivia corsi ed eventi | ✓ | ✓ | ✓ |
+| Cedi il posto a un'altra persona :: Dall'area soci; chi riceve il posto è solo partecipante | ✓ | ✓ | ✓ |
+| Posto ceduto: ricevuta e attestato a chi ha pagato :: La ricevuta e l'attestazione annuale restano intestate a chi ha pagato | — | ✓ | ✓ |
 
 ## Cassa e conti
 
@@ -180,6 +182,11 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Registri IVA e riepilogo periodico :: Spenti di partenza, da far controllare al commercialista | — | — | ✓ |
 | Rimborsi forfettari ai volontari sportivi :: Spento di partenza, da far controllare al consulente | — | ✓ | ✓ |
 | Lavoro sportivo :: Compensi, soglie e RASD. Spento di partenza, da far controllare al consulente | — | ✓ | ✓ |
+| Partita doppia: piano dei conti e libro giornale :: Ricavato dalla prima nota, con mastrini, bilancio di verifica e CSV. Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Partita doppia: assestamento di fine anno :: Fatture da ricevere e da emettere, ratei e risconti che si stornano da soli, scritture libere e saldi di partenza. Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Stato patrimoniale e rendiconto gestionale :: Con l'anno prima accanto e CSV. Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Registro dei beni e ammortamenti :: Quote costanti o decrescenti, dismissione, soglia dei beni di piccolo valore. Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
+| Quote dei soci da incassare e rimborsi spese per competenza :: Il credito si chiude con l'incasso. Spenta di partenza, da far controllare al commercialista | — | — | ✓ |
 
 ## Registri e privacy
 
