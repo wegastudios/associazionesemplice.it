@@ -72,8 +72,8 @@ it('il Commercialista legge lavoro sportivo e rimborsi e scarica il riepilogo, m
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
 });
 
-it('senza «Esportare l\'anagrafica» il file dei portali degli enti è negato e il pulsante non compare', function (): void {
-    $this->actingAs(($this->employee)(['people.export']));
-    $this->get('/gestionale/sport/tessere/portali.csv')->assertForbidden();
-    $this->get('/gestionale/sport/tessere')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', false));
+it('il pulsante del file dei portali degli enti segue l\'esportazione dell\'anagrafica', function (): void {
+    $this->actingAs($this->anna);
+    $this->get('/gestionale/sport/tessere')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', true));
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertOk();
 });
