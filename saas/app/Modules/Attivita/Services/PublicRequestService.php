@@ -199,7 +199,7 @@ final readonly class PublicRequestService implements PublicRequests
             throw new ActivityError('Scegli una delle date indicate.');
         }
         ['errors' => $errors, 'applicant' => $applicant] = $this->guests->check($person);
-        ['errors' => $more, 'people' => $companions, 'minor' => $minor] = $this->companions($person, $applicant['tax_code'], $open['max_seats'] ?? 1, $course);
+        ['errors' => $more, 'people' => $companions, 'minor' => $minor, 'adults' => $adults] = $this->companions($person, $applicant['tax_code'], $open['max_seats'] ?? 1, $course);
         $errors = array_values(array_unique([...$errors, ...$more]));
         if ($errors !== []) {
             throw new ActivityError(implode(' ', $errors));
@@ -236,7 +236,7 @@ final readonly class PublicRequestService implements PublicRequests
             'session_id' => $course ? null : $sessionId,
             'seats' => $seats,
             'applicant' => $applicant + ($note !== '' ? ['note' => $note] : []) + ($companions !== [] ? ['companions' => $companions] : [])
-                + ($minor ? ['guardian_ok' => true] : []) + ($slot !== null ? ['slot' => $slot] : []),
+                + ($minor ? ['guardian_ok' => true] : []) + ($adults > 0 ? ['adults_ok' => true] : []) + ($slot !== null ? ['slot' => $slot] : []),
             'email_hash' => $emailHash,
             'token_hash' => hash('sha256', $token),
             'status' => 'new',
@@ -244,8 +244,9 @@ final readonly class PublicRequestService implements PublicRequests
         if ($ipKey !== null) {
             $this->limiter->increment($ipKey, 86400, $seats);
         }
-        // Niente dati personali nel registro; «guardian» = chi scrive ha dichiarato di rispondere dei minorenni indicati.
-        $this->audit->record('public_request.created', 'app.public_requests', $row->id, ['activity' => $activityId, 'session' => $course ? null : $sessionId, 'seats' => $seats] + ($minor ? ['guardian' => true] : []));
+        // Niente dati personali nel registro; «guardian» = chi scrive ha dichiarato di rispondere dei minorenni indicati,
+        // «adults_notice» = quanti altri adulti, per i quali ha dichiarato che hanno letto l'informativa.
+        $this->audit->record('public_request.created', 'app.public_requests', $row->id, ['activity' => $activityId, 'session' => $course ? null : $sessionId, 'seats' => $seats] + ($minor ? ['guardian' => true] : []) + ($adults > 0 ? ['adults_notice' => $adults] : []));
 
         return $token;
     }
@@ -891,10 +892,10 @@ final readonly class PublicRequestService implements PublicRequests
 
     /**
      * Le altre persone indicate nel modulo, controllate (dal plugin, create): ognuna con nome, cognome, data di nascita e codice
-     * fiscale; i minorenni solo con la dichiarazione di chi scrive. Le righe del tutto vuote non contano.
+     * fiscale; i minorenni e gli altri adulti solo con la dichiarazione di chi scrive. Le righe del tutto vuote non contano.
      *
      * @param  array<string, mixed>  $person  i dati arrivati dal modulo
-     * @return array{errors: list<string>, people: list<array{first_name: string, last_name: string, birth_date: string, tax_code: string, minor: bool}>, minor: bool}
+     * @return array{errors: list<string>, people: list<array{first_name: string, last_name: string, birth_date: string, tax_code: string, minor: bool}>, minor: bool, adults: int}
      */
     private function companions(array $person, string $writerTaxCode, int $maxSeats, bool $course): array
     {
@@ -921,7 +922,7 @@ final readonly class PublicRequestService implements PublicRequests
         if ($course) {
             $one = 'L\'iscrizione a un corso si chiede dal sito per una persona sola, maggiorenne: per le altre persone rivolgiti alla segreteria.';
 
-            return ['errors' => $people !== [] || $errors !== [] ? [$one] : [], 'people' => [], 'minor' => false];
+            return ['errors' => $people !== [] || $errors !== [] ? [$one] : [], 'people' => [], 'minor' => false, 'adults' => 0];
         }
         if (1 + count($people) > $maxSeats) {
             $errors[] = $maxSeats === 1 ? 'Per questo evento si può chiedere un posto per volta.' : 'Per questo evento si possono chiedere al massimo '.$maxSeats.' posti per volta.';
@@ -929,11 +930,15 @@ final readonly class PublicRequestService implements PublicRequests
         if ($minor && ($person['guardian_ok'] ?? null) !== true) {
             $errors[] = 'Spunta la casella con cui dichiari di essere genitore o tutore dei minorenni indicati.';
         }
+        $adults = count(array_filter($people, static fn (array $p): bool => ! $p['minor']));
+        if ($adults > 0 && ($person['adults_ok'] ?? null) !== true) {
+            $errors[] = 'Spunta la casella con cui dichiari che gli altri adulti indicati hanno letto l\'informativa sulla privacy.';
+        }
         if (count($taxes) !== count(array_unique($taxes))) {
             $errors[] = 'Lo stesso codice fiscale compare due volte: controlla i dati.';
         }
 
-        return ['errors' => $errors, 'people' => $people, 'minor' => $minor];
+        return ['errors' => $errors, 'people' => $people, 'minor' => $minor, 'adults' => $adults];
     }
 
     /**

@@ -18,8 +18,8 @@ namespace App\Modules\Attivita\Contracts;
  * segreteria.
  *
  * Più persone: fino a `max_seats` posti, chi scrive compreso. Le altre persone vanno in `companions` con nome, cognome,
- * data di nascita e codice fiscale; se tra loro c'è un minorenne serve `guardian_ok` (la spunta con GUARDIAN_TEXT). Tutti o
- * nessuno; il contributo di tutti è a carico di chi ha scritto.
+ * data di nascita e codice fiscale; se tra loro c'è un minorenne serve `guardian_ok` (la spunta con GUARDIAN_TEXT), se c'è un adulto
+ * serve `adults_ok` (la spunta con ADULTS_TEXT), ogni volta. Tutti o nessuno; il contributo di tutti è a carico di chi ha scritto.
  *
  * `ip`: l'indirizzo di chi scrive, usato solo (come impronta) per il tetto dei posti per connessione; non si conserva.
  * Chi chiama request() ha già raccolto la presa visione dell'informativa sulla privacy.
@@ -27,7 +27,7 @@ namespace App\Modules\Attivita\Contracts;
  * @phpstan-type OpenDate array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}
  * @phpstan-type Opening array{open: bool, reason: string|null, kind: string, name: string, dates: list<OpenDate>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>, max_seats?: int, fee_unit?: string, slots?: list<array{key: string, label: string, left: int}>}
  * @phpstan-type Companion array{first_name: string, last_name: string, birth_date: string, tax_code: string}
- * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, note?: string|null, companions?: list<Companion>, guardian_ok?: bool, slot?: string|null, ip?: string|null}
+ * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, note?: string|null, companions?: list<Companion>, guardian_ok?: bool, adults_ok?: bool, slot?: string|null, ip?: string|null}
  */
 interface PublicRequests
 {
@@ -43,6 +43,12 @@ interface PublicRequests
 
     /** La dichiarazione accanto alla casella `guardian_ok` (testo del plugin). */
     public const GUARDIAN_TEXT = 'Se tra le persone indicate ci sono minorenni, dichiaro di essere genitore o tutore e di rispondere di loro.';
+
+    /**
+     * La dichiarazione accanto alla casella `adults_ok`, chiesta a ogni richiesta con altri adulti (titolare, 15/12/2026: «Sì, sempre»).
+     * BOZZA: testo legale da far verificare ai consulenti prima di accendere le richieste dal sito.
+     */
+    public const ADULTS_TEXT = 'Dichiaro che gli altri adulti indicati hanno letto l\'informativa sulla privacy e sanno che comunico i loro dati.';
 
     /**
      * Si può chiedere? Con le date prenotabili e i posti liberi (eventi; vuoto per i corsi), il prezzo per i non soci,

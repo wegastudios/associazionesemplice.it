@@ -269,7 +269,7 @@ it('per più persone prenota tutti insieme e paga chi ha scritto', function (): 
         expect($service->open($a->id)['max_seats'] ?? null)->toBe(PublicRequests::MAX_SEATS);
 
         $empty = ['first_name' => '', 'last_name' => '', 'tax_code' => '', 'birth_date' => ''];
-        $token = $service->request($a->id, $session, ['companions' => [publicCompanion(), $empty, publicMinor()], 'guardian_ok' => true] + publicApplicant());
+        $token = $service->request($a->id, $session, ['companions' => [publicCompanion(), $empty, publicMinor()], 'guardian_ok' => true, 'adults_ok' => true] + publicApplicant());
         expect(DB::table('app.public_requests')->value('seats'))->toBe(3)
             ->and((string) DB::table('app.public_requests')->value('applicant_enc'))->not->toContain('Chiara')
             ->and($service->confirm($token))->toBe(PublicRequests::BOOKED)
@@ -286,7 +286,7 @@ it('per più persone prenota tutti insieme e paga chi ha scritto', function (): 
             ->and(DB::table('app.current_consents')->where('person_id', Person::query()->where('first_name', 'Chiara')->value('id'))->count())->toBe(0);
 
         $log = json_encode(DB::table('audit.log')->where('action', 'like', 'public_request.%')->pluck('details')->all(), JSON_THROW_ON_ERROR);
-        expect($log)->toContain('guardian')->not->toContain('Bianchi')->not->toContain('BNCGNN')->not->toContain('Verdi');
+        expect($log)->toContain('guardian')->toContain('adults_notice')->not->toContain('Bianchi')->not->toContain('BNCGNN')->not->toContain('Verdi');
 
         // Non pagato entro il termine: tornano liberi tutti e tre i posti.
         $this->travel(25)->hours();
@@ -305,7 +305,7 @@ it('un posto pagato e poi ceduto conta come pagato: gli altri del gruppo restano
     $this->orgContext()->run($this->org->id, function (): void {
         [$a, $session] = publicRequestEvent(guestFee: 1500);
         $service = app(PublicRequestService::class);
-        $service->confirm($service->request($a->id, $session, ['companions' => [publicCompanion()]] + publicApplicant()));
+        $service->confirm($service->request($a->id, $session, ['companions' => [publicCompanion()], 'adults_ok' => true] + publicApplicant()));
         $booking = DB::table('app.public_requests')->value('booking_id');
         app(SessionService::class)->collect($booking, Account::query()->sole()->id, '2026-05-13', null, null);
         $taker = Person::create(['type' => 'founder', 'first_name' => 'Anna', 'last_name' => 'Rossi', 'card_number' => '11'])->id;
@@ -323,12 +323,12 @@ it('se i posti non bastano per tutti non si prenota nessuno', function (): void 
     $this->orgContext()->run($this->org->id, function (): void {
         [$a, $session] = publicRequestEvent(capacity: 2);
         $service = app(PublicRequestService::class);
-        $three = ['companions' => [publicCompanion(), publicMinor()], 'guardian_ok' => true] + publicApplicant();
+        $three = ['companions' => [publicCompanion(), publicMinor()], 'guardian_ok' => true, 'adults_ok' => true] + publicApplicant();
         expect(fn () => $service->request($a->id, $session, $three))->toThrow(ActivityError::class, 'ne restano 2');
         expect(DB::table('app.public_requests')->count())->toBe(0);
 
         // I posti c'erano alla richiesta ma non più alla conferma.
-        $token = $service->request($a->id, $session, ['companions' => [publicCompanion()]] + publicApplicant());
+        $token = $service->request($a->id, $session, ['companions' => [publicCompanion()], 'adults_ok' => true] + publicApplicant());
         $member = Person::create(['first_name' => 'Anna', 'last_name' => 'Rossi']);
         app(SessionService::class)->book($session, $member->id);
         expect($service->confirm($token))->toBe(PublicRequests::INVALID)
@@ -347,6 +347,9 @@ it('per più persone rifiuta i dati incompleti, i minorenni senza dichiarazione,
 
         expect(fn () => $ask([publicMinor()]))->toThrow(ActivityError::class, 'genitore o tutore');
         expect(fn () => $ask([publicMinor()], ['guardian_ok' => false]))->toThrow(ActivityError::class, 'genitore o tutore');
+        // Gli altri adulti: la dichiarazione serve ogni volta; per soli minorenni no.
+        expect(fn () => $ask([publicCompanion()]))->toThrow(ActivityError::class, 'gli altri adulti');
+        expect(fn () => $ask([publicCompanion(), publicMinor()], ['guardian_ok' => true, 'adults_ok' => false]))->toThrow(ActivityError::class, 'gli altri adulti');
         expect(fn () => $ask([['tax_code' => 'ABC'] + publicCompanion()]))->toThrow(ActivityError::class, 'Altra persona 1');
         expect(fn () => $ask([['birth_date' => ''] + publicCompanion()]))->toThrow(ActivityError::class, 'Altra persona 1');
         expect(fn () => $ask([['tax_code' => publicApplicant()['tax_code']] + publicCompanion()]))->toThrow(ActivityError::class, 'due volte');
@@ -364,7 +367,7 @@ it('un socio tra le altre persone manda tutta la richiesta alla segreteria, senz
         [$a, $session] = publicRequestEvent();
         Person::create(['first_name' => 'Chiara', 'last_name' => 'Bianchi', 'tax_code' => 'BNCLRA85M41H501Z']);
         $service = app(PublicRequestService::class);
-        $token = $service->request($a->id, $session, ['companions' => [publicCompanion()]] + publicApplicant());
+        $token = $service->request($a->id, $session, ['companions' => [publicCompanion()], 'adults_ok' => true] + publicApplicant());
 
         expect($service->confirm($token))->toBe(PublicRequests::PENDING)
             ->and(DB::table('app.session_bookings')->count())->toBe(0)
