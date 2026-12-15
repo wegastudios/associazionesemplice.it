@@ -16,7 +16,7 @@ final readonly class TransparencyHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $this->transparency->enabled() || ! $operator->can(Ability::ViewAccounting)) {
+        if (! $this->transparency->enabled() || ! $operator->can(Ability::ViewFunds)) {
             return [];
         }
 

@@ -20,15 +20,15 @@ final class OverdraftNotices
         $this->accounts[$name] = Money::format($balanceCents);
     }
 
-    /** L'avviso, o null se nessun conto è finito sotto zero. Si legge una volta sola. */
-    public function take(): ?string
+    /** L'avviso, o null se nessun conto è finito sotto zero. Si legge una volta sola. Il saldo solo a chi può vedere fondi e conti. */
+    public function take(bool $withBalance = true): ?string
     {
         if ($this->accounts === []) {
             return null;
         }
         $parts = [];
         foreach ($this->accounts as $name => $balance) {
-            $parts[] = '«'.$name.'» ('.$balance.')';
+            $parts[] = '«'.$name.'»'.($withBalance ? ' ('.$balance.')' : '');
         }
         $this->accounts = [];
 

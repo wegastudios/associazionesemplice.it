@@ -9,7 +9,7 @@ defineProps({
     todo: { type: Array, default: () => [] },
     today: { type: Array, default: () => [] },
     stats: { type: Array, default: () => [] },
-    peopleCount: { type: Number, default: 0 },
+    peopleCount: { type: Number, default: null },
     setupPending: { type: Boolean, default: false },
     canSetup: { type: Boolean, default: false },
 });
@@ -102,7 +102,7 @@ const dateLabel = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'nume
                     </ul>
                 </section>
 
-                <section aria-labelledby="people-title">
+                <section v-if="peopleCount !== null" aria-labelledby="people-title">
                     <h2 id="people-title" class="sr-only">Anagrafica</h2>
                     <Link href="/gestionale/soci" class="card flex items-center gap-3 p-4 hover:bg-surface">
                         <span class="text-3xl font-bold tabular-nums">{{ peopleCount }}</span>

@@ -17,7 +17,7 @@ final readonly class ProvisionalHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $this->statement->enabled() || ! $operator->can(Ability::ViewAccounting)) {
+        if (! $this->statement->enabled() || ! $operator->can(Ability::ViewFunds)) {
             return [];
         }
 

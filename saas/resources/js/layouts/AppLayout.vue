@@ -29,8 +29,8 @@ const groups = [
     ] },
     { label: 'Cassa e conti', items: [
         { href: '/gestionale/prima-nota', label: 'Prima nota', icon: Wallet, can: 'accounting.view' },
-        { href: '/gestionale/conti', label: 'Conti', icon: Landmark, can: 'accounting.view' },
-        { href: '/gestionale/rendiconto', label: 'Rendiconto', icon: ChartColumn, can: 'accounting.view' },
+        { href: '/gestionale/conti', label: 'Conti', icon: Landmark, can: 'accounting.funds' },
+        { href: '/gestionale/rendiconto', label: 'Rendiconto', icon: ChartColumn, can: 'accounting.funds' },
         { href: '/gestionale/rimborsi', label: 'Rimborsi ai volontari', icon: Receipt, can: 'accounting.view', flag: 'volunteer_refunds' },
         { href: '/gestionale/pagamenti-online', label: 'Pagamenti online', icon: CreditCard, can: 'accounting.view', pkg: 'member_area' },
         { href: '/gestionale/crediti', label: 'AssoCrediti', icon: Coins, can: 'people.view', coins: true },

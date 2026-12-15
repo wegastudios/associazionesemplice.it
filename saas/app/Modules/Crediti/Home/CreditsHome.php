@@ -21,7 +21,7 @@ final readonly class CreditsHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $operator->can(Ability::IssueRefunds) || ! $this->credits->enabled()) {
+        if (! $operator->can(Ability::IssueRefunds) || ! $operator->can(Ability::ViewPeople) || ! $this->credits->enabled()) {
             return [];
         }
         $out = [];

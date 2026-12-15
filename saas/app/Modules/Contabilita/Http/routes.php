@@ -26,7 +26,9 @@ use App\Modules\Contabilita\Http\Controllers\YearsController;
 use Illuminate\Support\Facades\Route;
 
 // Bilancio preventivo e report di gestione (add-on Tesoreria): senza interruttore acceso o senza il pacchetto, 404.
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->prefix('gestionale')->group(function (): void {
+// Tutto ciò che mostra entrate, uscite e saldi dell'associazione chiede «Vedere fondi e conti», come nel plugin (EmployeeRules):
+// la prima nota resta a chi registra, senza i saldi.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/preventivo', [BudgetController::class, 'index'])->name('budgets');
         Route::get('/preventivo/{budget}', [BudgetController::class, 'index'])->whereUuid('budget')->name('budgets.show');
@@ -44,7 +46,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget'])->pr
     });
 });
 
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_statement'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:provisional_statement', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/rendiconto-provvisorio', [ProvisionalController::class, 'index'])->middleware('db.long')->name('provisional');
         Route::get('/rendiconto-provvisorio/esporta/{year?}', [ProvisionalController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('provisional.export');
@@ -58,7 +60,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:accounting_vi
 });
 
 // Registri e liquidazione IVA (add-on Fiscale): solo lettura dalla prima nota, liquidazioni chiuse e versamenti.
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/registri-iva', [VatRegistersController::class, 'index'])->middleware('db.long')->name('vat');
         Route::get('/registri-iva/{year}/esporta/{what}', [VatRegistersController::class, 'export'])->whereNumber('year')
@@ -73,7 +75,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:vat_registers
 });
 
 // Regime L.398 (add-on Fiscale): prospetto dei proventi dalla prima nota, tipi di provento, scadenze dei versamenti.
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/legge-398', [L398Controller::class, 'index'])->middleware('db.long')->name('l398');
         Route::get('/legge-398/{year}/esporta', [L398Controller::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('l398.export');
@@ -87,7 +89,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:l398'])->pref
 });
 
 // Trasparenza dei contributi pubblici, L. 124/2017 (add-on Fiscale): voci dei contributi, totale dell'anno, pubblicazione.
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:transparency'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:transparency', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/trasparenza', [TransparencyController::class, 'index'])->name('transparency');
         Route::get('/trasparenza/{year}/esporta', [TransparencyController::class, 'export'])->whereNumber('year')->middleware(['exports.allowed', 'throttle:10,1'])->name('transparency.export');
@@ -98,7 +100,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:transparency'
     });
 });
 
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mille', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::get('/cinque-per-mille', [FivePerMilleController::class, 'index'])->middleware('can:accounting.view')->name('five-per-mille');
     Route::put('/cinque-per-mille/messaggio', [FivePerMilleController::class, 'text'])->middleware('can:org.settings')->name('five-per-mille.text');
     Route::put('/cinque-per-mille/promemoria', [FivePerMilleController::class, 'reminders'])->middleware('can:org.settings')->name('five-per-mille.reminders');
@@ -129,7 +131,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/rimborsi/{refund}/file', [VolunteerRefundsController::class, 'file'])->whereUuid('refund')->name('refunds.file');
         Route::get('/ricevute/{receipt}.pdf', [ReceiptsController::class, 'pdf'])->whereUuid('receipt')->name('receipts.pdf');
         Route::get('/persone/{person}/attestazione/{year}.pdf', [AnnualStatementController::class, 'pdf'])->whereUuid('person')->whereNumber('year')->middleware('throttle:30,1')->name('receipts.annual');
-        Route::get('/rendiconto/{year?}', [YearsController::class, 'statement'])->whereNumber('year')->middleware('db.long')->name('statement');
+        Route::get('/rendiconto/{year?}', [YearsController::class, 'statement'])->whereNumber('year')->middleware(['can:accounting.funds', 'db.long'])->name('statement');
     });
 
     Route::middleware('can:accounting.edit')->group(function (): void {
@@ -199,7 +201,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
 });
 
 // Partita doppia e competenza (add-on Contabilità avanzata): scritture ricavate dalla prima nota (F1), scritture di assestamento e libere (F2), cespiti (F3), apertura, chiusura e Mod. A e B (F4).
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/partita-doppia', [DoubleEntryController::class, 'index'])->middleware('db.long')->name('double-entry');
         Route::get('/partita-doppia/{year}/esporta/{what}', [DoubleEntryController::class, 'export'])->whereNumber('year')->whereIn('what', ['giornale', 'verifica', 'mastrino', 'stato-patrimoniale', 'rendiconto-gestionale'])
@@ -222,7 +224,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:double_entry'
 });
 
 // Relazione di missione (Mod. C, titolare 9/12/2026): modello da compilare per anno, con la Contabilità avanzata.
-Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:mission_report'])->prefix('gestionale')->group(function (): void {
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:mission_report', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::get('/relazione-di-missione', [MissionReportController::class, 'index'])->middleware('can:accounting.view')->name('mission-report');
     Route::put('/relazione-di-missione/{year}', [MissionReportController::class, 'save'])->whereNumber('year')->middleware(['can:accounting.edit', 'throttle:30,1'])->name('mission-report.save');
 });

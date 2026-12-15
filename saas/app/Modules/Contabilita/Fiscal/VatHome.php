@@ -16,7 +16,7 @@ final readonly class VatHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $this->vat->enabled() || ! $operator->can(Ability::ViewAccounting)) {
+        if (! $this->vat->enabled() || ! $operator->can(Ability::ViewFunds)) {
             return [];
         }
         $out = [];
