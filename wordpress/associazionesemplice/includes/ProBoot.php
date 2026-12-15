@@ -192,6 +192,7 @@ final class ProBoot {
 		self::receipt_files(); // PDF definitivi delle ricevute: file nella cartella privata, copia di sicurezza, lotti alla chiusura dell'anno
 		add_action( 'asem_backup_page_after', array( Admin\ReceiptCheckPage::class, 'backup_card' ), 20 ); // verifica delle impronte, nelle pagine Copia di sicurezza…
 		add_action( 'asem_years_page_after', array( Admin\ReceiptCheckPage::class, 'years_card' ), 25 ); // … e Anni fiscali
+		add_filter( 'asem_ceded_payer_ok', array( Receipts::class, 'ceded_payer_ok' ), 10, 3 ); // posti ceduti prima della 1.5.0: una ricevuta uscita con un altro nome non si sposta da sola
 		add_action( // l'annullo di un incasso annulla subito la ricevuta emessa (Receipts::register() parte solo sulle richieste di scarico, non su quelle di annullo)
 			'asem_tx_voided',
 			function ( $tx_id, $reason = '' ) {

@@ -89,7 +89,8 @@ final readonly class BookingHolds
         return $n;
     }
 
-    private function onlineOpen(string $bookingId): bool
+    /** Un pagamento online avviato da poco e non ancora concluso per questa prenotazione. */
+    public function onlineOpen(string $bookingId): bool
     {
         return $this->connection()->table('app.online_payments')->whereIn('status', ['created', 'pending'])
             ->where('created_at', '>', now()->subMinutes(self::CHECKOUT_MINUTES))

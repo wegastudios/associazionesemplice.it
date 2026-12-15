@@ -36,6 +36,8 @@ final readonly class ForgetDeletedPerson
 
         // Richieste di posto dal sito della persona: contengono i dati del modulo, si cancellano subito.
         $site = $this->connection()->table('app.public_requests')->where('person_id', $id)->delete();
+        // Posto chiesto da un'altra persona dal sito: si toglie il legame con la richiesta (i dati del modulo non ci sono già più).
+        $this->connection()->table('app.public_request_people')->where('person_id', $id)->delete();
         // Staff degli eventi: chi è stato eliminato non gestisce più nulla dall'area soci.
         $staff = $this->connection()->table('app.activity_staff')->where('person_id', $id)->delete();
 

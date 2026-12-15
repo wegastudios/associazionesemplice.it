@@ -115,6 +115,9 @@ final readonly class MemberActivitiesService implements MemberActivities
                 // all'inizio; a pagamento solo se l'evento è «annullabile», entro il termine (Rules\CancelPolicy).
                 'cancellable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
                     && $this->policy($b, $s, $a)['allowed'],
+                // «Cedi il posto» (dal plugin): anche a pagamento e fuori dai termini per annullare, finché l'evento non è iniziato.
+                'transferable' => ! $byOther && $b instanceof SessionBooking && $b->package_of === null && $b->package_entries <= 1 && $b->price_list === null
+                    && CancelPolicy::canTransfer($s->session_date->format('Y-m-d'), $s->start_time, now('Europe/Rome')->toDateTimeImmutable()),
                 'cancel_note' => $b instanceof SessionBooking && ! $byOther ? CancelPolicy::message($this->policy($b, $s, $a)) : null,
                 // Biglietto QR: se l'evento lo prevede e la prenotazione è confermata.
                 'ticket' => $a->ticket_qr && $b instanceof SessionBooking && ! $byOther,
