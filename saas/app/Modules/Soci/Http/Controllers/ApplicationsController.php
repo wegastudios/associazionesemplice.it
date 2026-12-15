@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Http\Controllers;
 
+use App\Modules\Core\Contracts\ApplicationPayments;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\Input;
@@ -49,6 +50,7 @@ final readonly class ApplicationsController
             'settings' => [
                 'applications_enabled' => $this->applications->enabled(),
                 'applications_rules' => $this->applications->needsRules(),
+                'applications_pay' => $this->applications->payOnline(),
                 'privacy_url' => $this->text(PublicApplicationController::PRIVACY_URL),
                 'rules_url' => $this->text(PublicApplicationController::RULES_URL),
                 'rules_text' => $this->text(RegulationService::TEXT),
@@ -59,6 +61,7 @@ final readonly class ApplicationsController
             ],
             'canEdit' => $request->user()?->can('people.edit') ?? false,
             'canSettings' => $request->user()?->can('org.settings') ?? false,
+            'payReady' => app(ApplicationPayments::class)->ready(),
         ]);
     }
 
@@ -84,6 +87,7 @@ final readonly class ApplicationsController
                 'data' => $data,
             ],
             'firstFreeCard' => $this->people->firstFreeCard(),
+            'paid' => $this->paidFee($a->id),
             'canEdit' => $request->user()?->can('people.edit') ?? false,
         ]);
     }
@@ -120,6 +124,7 @@ final readonly class ApplicationsController
         $data = Input::of($request->validate([
             'applications_enabled' => ['required', 'boolean'],
             'applications_rules' => ['required', 'boolean'],
+            'applications_pay' => ['boolean'],
             'privacy_url' => ['nullable', 'url:https', 'max:300'],
             'rules_url' => ['nullable', 'url:https', 'max:300'],
             'rules_text' => ['nullable', 'string', 'max:20000'],
@@ -130,6 +135,7 @@ final readonly class ApplicationsController
         ]));
         $this->settings->set(ApplicationService::ENABLED, $request->boolean('applications_enabled'));
         $this->settings->set(ApplicationService::NEEDS_RULES, $request->boolean('applications_rules'));
+        $this->settings->set(ApplicationService::PAY_ONLINE, $request->boolean('applications_pay'));
         $this->settings->set(PublicApplicationController::PRIVACY_URL, Input::optionalString($data, 'privacy_url'));
         $this->settings->set(PublicApplicationController::RULES_URL, Input::optionalString($data, 'rules_url'));
         if ($request->has('rules_version')) {
@@ -146,6 +152,14 @@ final readonly class ApplicationsController
         $this->settings->set(ReminderService::DAYS, $request->integer('reminders_days'));
 
         return back()->with('status', 'Impostazioni salvate.');
+    }
+
+    /** La quota già pagata online con la domanda, per la segreteria che decide. */
+    private function paidFee(string $applicationId): ?string
+    {
+        $paid = app(ApplicationPayments::class)->paid($applicationId);
+
+        return $paid === null ? null : number_format($paid['cents'] / 100, 2, ',', '.').' €';
     }
 
     private function text(string $key): string

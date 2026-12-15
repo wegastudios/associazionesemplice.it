@@ -16,6 +16,7 @@ use App\Modules\AreaSoci\Http\Middleware\AuthenticateMember;
 use App\Modules\AreaSoci\Http\Middleware\IdentifyMemberOrg;
 use App\Modules\AreaSoci\Http\Middleware\RequireRules;
 use App\Modules\AreaSoci\Menu\MemberAppMenu;
+use App\Modules\AreaSoci\Payments\ApplicationPaymentsService;
 use App\Modules\AreaSoci\Push\MemberPush;
 use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\ForgetDeletedMember;
@@ -23,6 +24,7 @@ use App\Modules\AreaSoci\Services\MemberAppAddOnData;
 use App\Modules\AreaSoci\Services\MemberDonationInvites;
 use App\Modules\AreaSoci\Setup\MemberAreaAddressStep;
 use App\Modules\Core\Contracts\AddOnData;
+use App\Modules\Core\Contracts\ApplicationPayments;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\HomeWidget;
 use App\Modules\Core\Contracts\MenuSection;
@@ -44,6 +46,7 @@ final class AreaSociServiceProvider extends ServiceProvider
         $this->app->tag([MemberAreaAddressStep::class], SetupStep::TAG);
         $this->app->scoped(CurrentMember::class);
         $this->app->bind(DonationInvites::class, MemberDonationInvites::class);
+        $this->app->bind(ApplicationPayments::class, ApplicationPaymentsService::class);
         // App dei soci (add-on member_app): voce di menu, dati da cancellare senza l'add-on, notifiche per gli altri moduli.
         $this->app->tag([MemberAppMenu::class], MenuSection::TAG);
         $this->app->tag([MemberAppAddOnData::class], AddOnData::TAG);
@@ -76,6 +79,7 @@ final class AreaSociServiceProvider extends ServiceProvider
 
         // Verifica in due passaggi dei soci: contatori propri (il «throttle:N,M» semplice conta insieme tutte le rotte dello stesso
         // dominio e indirizzo, e chi è appena entrato resterebbe bloccato). I codici sbagliati li conta MemberTwoFactor per persona.
+        RateLimiter::for('member-bank', static fn (Request $request): Limit => Limit::perHour(5)->by('member-bank|'.$request->ip()));
         RateLimiter::for('member-tfa', static fn (Request $request): Limit => Limit::perMinutes(10, 30)->by('member-tfa|'.$request->ip()));
         RateLimiter::for('member-tfa-reset', static fn (Request $request): Limit => Limit::perHour(5)->by('member-tfa-reset|'.$request->ip()));
 

@@ -41,6 +41,7 @@ final class AffiliationsPage {
 		$a    = $edit ? Affiliations::affiliation( $edit ) : null;
 		Ui::header( 'Affiliazioni' );
 		echo '<p class="description">L\'affiliazione dell\'associazione agli enti di promozione sportiva e il tesseramento dei soci. Il tutore e l\'ospite non sono soci: non si tesserano.</p>';
+		self::sport_links();
 		self::affiliations_section( $a );
 		self::cards_section();
 		self::bulk_section();
@@ -48,6 +49,19 @@ final class AffiliationsPage {
 			self::settings_card();
 		}
 		Ui::footer();
+	}
+
+	/** Le pagine sportive collegate: lavoro sportivo e rimborsi forfettari (accese o spente, si raggiungono da qui). */
+	private static function sport_links(): void {
+		$links = array();
+		foreach ( array( 'asem-sport-work' => \AssociazioneSemplice\Texts::t( 'Lavoro sportivo' ), 'asem-sport-flat' => \AssociazioneSemplice\Texts::t( 'Rimborsi forfettari ai volontari sportivi' ) ) as $page => $title ) {
+			if ( \AssociazioneSemplice\Employees::page_allowed( $page ) ) {
+				$links[] = '<a href="' . esc_url( Ui::url( $page ) ) . '">' . esc_html( $title ) . ' →</a>';
+			}
+		}
+		if ( $links ) {
+			echo '<p>' . implode( ' · ', $links ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ogni pezzo è già protetto sopra
+		}
 	}
 
 	private static function affiliations_section( ?array $edit ): void {

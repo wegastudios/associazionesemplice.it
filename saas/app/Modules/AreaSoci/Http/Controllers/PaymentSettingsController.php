@@ -14,6 +14,7 @@ use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\Contabilita\Contracts\Ledger;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\AddOns;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\DonationInvites;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Input;
@@ -43,6 +44,7 @@ final readonly class PaymentSettingsController
         private DatabaseManager $db,
         private OrgDonations $donations,
         private OrgSettings $orgSettings,
+        private BankTransfer $bank,
         private AddOns $addOns,
     ) {}
 
@@ -71,7 +73,7 @@ final readonly class PaymentSettingsController
         $s = $this->payments->settings();
         $names = [];
         $list = $this->payments->list(null, 200);
-        foreach ($this->db->connection($this->context->require()->connection)->table('app.people')->whereIn('id', array_unique(array_column($list, 'person_id')))->get(['id', 'first_name', 'last_name']) as $p) {
+        foreach ($this->db->connection($this->context->require()->connection)->table('app.people')->whereIn('id', array_values(array_unique(array_filter(array_column($list, 'person_id'), static fn (string $id): bool => $id !== ''))))->get(['id', 'first_name', 'last_name']) as $p) {
             if (is_string($p->id ?? null)) {
                 $names[$p->id] = trim((is_string($p->last_name ?? null) ? $p->last_name : '').' '.(is_string($p->first_name ?? null) ? $p->first_name : ''));
             }
@@ -88,11 +90,13 @@ final readonly class PaymentSettingsController
             'donations' => ['checkout' => $this->donations->checkout(), 'deductible' => $this->donations->deductible(),
                 'invite_event' => $this->donations->invite(DonationInvites::EVENT), 'invite_confirm' => $this->donations->invite(DonationInvites::CONFIRM),
                 'invite_area' => $this->donations->invite(DonationInvites::AREA), 'invite_email' => $this->donations->invite(DonationInvites::EMAIL), 'amount' => number_format($this->donations->amountCents() / 100, 2, ',', '')],
+            'bank' => ['enabled' => $this->orgSettings->get(BankTransfer::ENABLED) === true, 'in_reminders' => $this->orgSettings->get(BankTransfer::IN_REMINDERS) === true,
+                'title' => $this->bank->title(), 'note' => $this->bank->note(), 'accounts' => $this->bank->accounts(), 'max' => BankTransfer::MAX_ACCOUNTS],
             'sumupOn' => $this->addOns->enabled(Feature::SumUp),
             'webhookUrl' => $this->webhookUrl(),
             'accounts' => $this->ledger->openAccounts(),
             'payments' => array_map(static fn (array $p): array => [
-                'id' => $p['id'], 'date' => date('d/m/Y H:i', (int) strtotime($p['created_at'])), 'person' => $names[$p['person_id']] ?? '', 'person_id' => $p['person_id'],
+                'id' => $p['id'], 'date' => date('d/m/Y H:i', (int) strtotime($p['created_at'])), 'person' => $names[$p['person_id']] ?? ($p['application_id'] !== null ? 'Domanda di adesione' : ''), 'person_id' => $p['person_id'],
                 'provider' => OnlinePayments::label($p['provider'], true), 'status' => $p['status'], 'amount' => Money::format($p['amount_cents']),
                 'items' => implode(', ', array_column($p['items'], 'label')), 'receipts' => implode(', ', $p['receipts']), 'error' => $p['error'],
                 'refundable' => $p['status'] === 'review' && $p['paid_cents'] !== null ? max(0, $p['paid_cents'] - $p['refunded_cents']) : 0, 'refunded' => Money::format($p['refunded_cents']), 'has_receipts' => $p['receipts'] !== [] || $p['held'] !== [], 'stays_note' => OnlinePayments::staysNote($p['items']),

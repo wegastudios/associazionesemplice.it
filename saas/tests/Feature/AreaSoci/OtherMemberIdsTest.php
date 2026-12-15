@@ -74,6 +74,7 @@ it('biglietto, annulla, sposta, conferma e annulla risorsa rifiutano l\'id di un
     ($this->member)()->get("{$area}/prenotazioni/{$x['booking']}/biglietto")->assertNotFound();
     ($this->member)()->post("{$area}/prenotazioni/{$x['booking']}/annulla")->assertSessionHasErrors($refused);
     ($this->member)()->post("{$area}/prenotazioni/{$x['booking']}/sposta", ['to_session_id' => $x['to']])->assertSessionHasErrors($refused);
+    ($this->member)()->post("{$area}/prenotazioni/{$x['booking']}/cedi", ['me' => true])->assertSessionHasErrors($refused);
     ($this->member)()->post("{$area}/prenotazioni/{$x['booking']}/conferma")->assertSessionHasErrors($refused);
     ($this->member)()->post("{$area}/prenotazioni/{$x['booking']}/annulla-per-altri")->assertSessionHasErrors($refused);
     ($this->member)()->post("{$area}/risorse/prenotazioni/{$x['reservation']}/annulla")->assertSessionHasErrors($refused);

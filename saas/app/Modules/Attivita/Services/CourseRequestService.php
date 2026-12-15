@@ -20,6 +20,7 @@ use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContacts;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Soci\Contracts\GroupPeople;
 use App\Modules\Soci\Contracts\MemberProfiles;
 use App\Modules\Soci\Contracts\Members;
@@ -471,7 +472,7 @@ final readonly class CourseRequestService implements CourseRequests
             return $name !== '' ? $name : 'La persona iscritta';
         }
 
-        return ($name !== '' ? $name.', ' : '').'socio con tessera n. '.$card;
+        return ($name !== '' ? $name.', ' : '').OrgTexts::say('socio con tessera n. {numero}', ['numero' => $card]);
     }
 
     private function whoFor(EnrollmentRequest $r): string
@@ -490,20 +491,21 @@ final readonly class CourseRequestService implements CourseRequests
         $month = mb_strtolower(ActivityService::monthLabel(self::month()));
         if ($other) {
             $payer = $this->person((string) $r->booked_by);
-            $payerName = $payer === null ? 'Un altro socio' : trim($payer['first_name'].' '.$payer['last_name']);
-            $this->mail($r->person_id, 'Sei iscritto al corso: '.$activity->name, [
-                $payerName.' ti ha iscritto al corso «'.$activity->name.'», dal mese di '.$month.'. Il primo mese lo paga chi ti ha iscritto; dal mese dopo il contributo è a tuo carico e lo trovi nella tua area soci.',
-                'Se non vuoi partecipare, ritirati dalla tua area soci: dal mese dopo non devi più nulla.',
+            $payerName = $payer === null ? OrgTexts::say('Un altro socio') : trim($payer['first_name'].' '.$payer['last_name']);
+            $this->mail($r->person_id, OrgTexts::say('Sei iscritto al corso: {attivita}', ['attivita' => $activity->name]), [
+                OrgTexts::say('{chi} ti ha iscritto al corso «{attivita}», dal mese di {mese}. Il primo mese lo paga chi ti ha iscritto; dal mese dopo il contributo è a tuo carico e lo trovi nella tua area soci.', ['chi' => $payerName, 'attivita' => $activity->name, 'mese' => $month]),
+                OrgTexts::say('Se non vuoi partecipare, ritirati dalla tua area soci: dal mese dopo non devi più nulla.'),
             ]);
-            $this->mail((string) $r->booked_by, 'Iscrizione approvata: '.$activity->name, [
-                'l\'iscrizione al corso «'.$activity->name.'» per '.$this->whoLabel($r->person_id).' è stata approvata. Il mese di '.$month.' è a tuo carico e lo trovi da pagare nella tua area soci; dal mese dopo paga la persona iscritta.',
+            $this->mail((string) $r->booked_by, OrgTexts::say('Iscrizione approvata: {attivita}', ['attivita' => $activity->name]), [
+                OrgTexts::say('l\'iscrizione al corso «{attivita}» per {chi} è stata approvata. Il mese di {mese} è a tuo carico e lo trovi da pagare nella tua area soci; dal mese dopo paga la persona iscritta.', ['attivita' => $activity->name, 'chi' => $this->whoLabel($r->person_id), 'mese' => $month]),
             ]);
 
             return;
         }
         $for = $r->booked_by !== null ? ' di '.$this->whoFor($r) : '';
-        $this->mail($r->requester(), 'Iscrizione approvata: '.$activity->name, [
-            'la richiesta di iscrizione'.$for.' al corso «'.$activity->name.'» è stata approvata: '.($for !== '' ? 'è iscritto' : 'sei iscritto').' dal mese di '.$month.'. Trovi il corso nella tua area soci.',
+        $this->mail($r->requester(), OrgTexts::say('Iscrizione approvata: {attivita}', ['attivita' => $activity->name]), [
+            OrgTexts::say('la richiesta di iscrizione{di_chi} al corso «{attivita}» è stata approvata: {stato} dal mese di {mese}. Trovi il corso nella tua area soci.',
+                ['di_chi' => $for, 'attivita' => $activity->name, 'stato' => $for !== '' ? 'è iscritto' : 'sei iscritto', 'mese' => $month]),
         ]);
     }
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\VitaAssociativa\Http\Controllers\AssembliesController;
+use App\Modules\VitaAssociativa\Http\Controllers\BoardController;
 use App\Modules\VitaAssociativa\Http\Controllers\ConventionsController;
 use App\Modules\VitaAssociativa\Http\Controllers\DocumentsController;
 use App\Modules\VitaAssociativa\Http\Controllers\ImagesController;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_life'])->prefix('gestionale')->group(static function (): void {
     Route::middleware('can:people.view')->group(static function (): void {
         Route::get('/vita-associativa/verbali', [MinutesController::class, 'index'])->name('life.minutes');
+        Route::get('/vita-associativa/direttivo', [BoardController::class, 'index'])->name('life.board');
         Route::get('/vita-associativa/verbali/{minute}/stampa.pdf', [MinutesController::class, 'print'])->whereUuid('minute')->name('life.minutes.print');
         Route::get('/vita-associativa/verbali/{minute}/firmato', [MinutesController::class, 'openSigned'])->whereUuid('minute')->name('life.minutes.signed');
         Route::get('/vita-associativa/assemblee', [AssembliesController::class, 'index'])->name('life.assemblies');
@@ -42,6 +44,10 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:association_l
         Route::post('/vita-associativa/verbali/{minute}/togli', [MinutesController::class, 'destroy'])->whereUuid('minute')->name('life.minutes.delete');
         Route::post('/vita-associativa/verbali/{minute}/firmato', [MinutesController::class, 'upload'])->whereUuid('minute')->name('life.minutes.signed.upload');
         Route::post('/vita-associativa/verbali/{minute}/firmato/togli', [MinutesController::class, 'removeSigned'])->whereUuid('minute')->name('life.minutes.signed.remove');
+
+        Route::post('/vita-associativa/direttivo', [BoardController::class, 'assign'])->name('life.board.assign');
+        Route::post('/vita-associativa/direttivo/posti', [BoardController::class, 'seats'])->name('life.board.seats');
+        Route::post('/vita-associativa/direttivo/{person}/togli', [BoardController::class, 'remove'])->whereUuid('person')->name('life.board.remove');
 
         Route::post('/vita-associativa/assemblee', [AssembliesController::class, 'store'])->name('life.assemblies.store');
         Route::put('/vita-associativa/assemblee/{assembly}', [AssembliesController::class, 'update'])->whereUuid('assembly')->name('life.assemblies.update');

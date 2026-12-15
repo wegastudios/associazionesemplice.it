@@ -36,10 +36,13 @@ final readonly class AttivitaPersonData implements PersonDataExport
         $bookings = [];
         foreach ($c->table('app.session_bookings as b')->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->join('app.activities as a', 'a.id', '=', 's.activity_id')
             ->where('b.person_id', $personId)->orderBy('s.session_date')
-            ->get(['a.name', 's.session_date', 'b.status', 'b.fee_due_cents', 'b.booked_by', 'b.declined_at']) as $r) {
+            ->get(['a.name', 's.session_date', 'b.status', 'b.fee_due_cents', 'b.booked_by', 'b.declined_at', 'b.transferred_to']) as $r) {
             $row = ['evento' => $s($r->name ?? null), 'data' => $s($r->session_date ?? null), 'stato' => $s($r->status ?? null), 'contributo_centesimi' => $i($r->fee_due_cents ?? null)];
             if (is_string($r->booked_by ?? null) && $r->booked_by !== $personId) {
                 $row += ['prenotata_da_un_altro_socio' => true, 'rifiutata' => $s($r->declined_at ?? null)];
+            }
+            if (is_string($r->transferred_to ?? null)) {
+                $row['posto_ceduto'] = true;
             }
             $bookings[] = $row;
         }

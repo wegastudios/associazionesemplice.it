@@ -77,6 +77,16 @@ final class Receipts {
 		return null;
 	}
 
+	/** Posti ceduti prima della 1.5.0: la ricevuta già emessa, se c'è, deve essere valida e intestata a chi si sta per scrivere come pagante. */
+	public static function ceded_payer_ok( $ok, array $tx, int $payer ): bool {
+		$rec = $ok ? self::record( self::key_of( $tx ) ) : null;
+		if ( ! $rec ) {
+			return (bool) $ok;
+		}
+		$who = (int) ( self::data_of( $rec )['payer_id'] ?? 0 );
+		return null === $rec['voided_at'] && ( ! $who || $who === $payer );
+	}
+
 	/**
 	 * Ricevute di una persona (come chi ha pagato), dalla più recente. Con $hide_voided (le viste rivolte al socio) una ricevuta annullata e non ancora
 	 * sostituita non compare; se c'è la sostitutiva compare solo quella.
@@ -559,7 +569,7 @@ final class Receipts {
 			return $p ? ActivityService::participant_name( $p, (int) $payer['id'] ) : 'altro partecipante';
 		}
 		$b = Plugin::activities()->booking( (int) $r['session_id'], (int) $r['person_id'] );
-		if ( $b && (int) ( $b['booked_by'] ?? 0 ) !== (int) $payer['id'] ) {
+		if ( $b && empty( $b['transferred_from'] ) && (int) ( $b['booked_by'] ?? 0 ) !== (int) $payer['id'] ) { // posto ceduto: chi ha pagato legge di chi lo riceve quanto leggerebbe avendolo prenotato per lui
 			return $name;
 		}
 		$p = Plugin::people()->get( (int) $r['person_id'] );

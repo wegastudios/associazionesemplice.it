@@ -14836,6 +14836,8 @@ require __DIR__ . '/smoke_backup_job.php'; // copia di sicurezza a tappe: uguale
 require __DIR__ . '/smoke_cache_condivisa.php'; // letture ricordate tra le richieste con una cache degli oggetti persistente (simulata): stessi risultati, svuotate a ogni scrittura
 require __DIR__ . '/smoke_prenota_gruppo.php'; // prenotazione per più persone: tutte o nessuna, chi prenota risponde, nessun oracolo sugli altri soci
 require __DIR__ . '/smoke_prenota_debitore.php'; // il contributo è a carico di chi prenota: cassa e prima nota invariate
+require __DIR__ . '/smoke_cedi_posto_ricevuta.php'; // posto ceduto: ricevuta e attestazione restano a chi ha pagato
+require __DIR__ . '/smoke_cedi_posto_storico.php'; // posto ceduto: restituzione a chi ha pagato e cessioni registrate prima della 1.5.0
 require __DIR__ . '/smoke_giorni_prova.php'; // giorni di prova gratuiti dei corsi: nessun debito, primo mese dal giorno della prova
 require __DIR__ . '/smoke_calendario_corsi.php'; // date delle lezioni in un posto solo: identiche ai calcoli di prima
 require __DIR__ . '/smoke_giorni_rossi.php'; // giorni senza lezione: festività, patrono, chiusure; spenti per i corsi esistenti
@@ -14880,6 +14882,9 @@ require __DIR__ . '/smoke_sospensione_automatica.php'; // sospensione automatica
 require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: consultabile, senza iscrizioni né prenotazioni, si riporta attivo
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
+require __DIR__ . '/smoke_partita_doppia.php'; // partita doppia: giornale, verifica, mastrini, sottoconti, assestamento, quote, rimborsi, beni, prospetti, anno chiuso
+require __DIR__ . '/smoke_percorsi_pagine.php'; // pagine facoltative raggiungibili anche spente (Adempimenti e Affiliazioni)
+require __DIR__ . '/smoke_titoli_pagine.php'; // titolo nella scheda del browser per le pagine fuori menu; corso o evento nel riquadro Elimina
 require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
 require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
 require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti

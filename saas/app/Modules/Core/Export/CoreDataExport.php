@@ -10,6 +10,7 @@ use App\Modules\Core\Contracts\DataExport;
 use App\Modules\Core\Contracts\Operator;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Models\Org;
+use App\Modules\Core\Texts\TextCatalog;
 use App\Modules\Documenti\Contracts\Csv;
 use Illuminate\Database\DatabaseManager;
 
@@ -47,6 +48,16 @@ final readonly class CoreDataExport implements DataExport
         }
         if ($rules !== []) {
             $files['regole-fiscali.csv'] = Csv::build(['Regola', 'Valido dal', 'Valore'], $rules);
+        }
+
+        // Testi personalizzati: si esportano anche a funzione spenta, sono dati dell'associazione.
+        $texts = [];
+        foreach ($this->db->connection($this->context->require()->connection)->table('app.custom_texts')->orderBy('key')->get(['key', 'text']) as $t) {
+            $key = is_string($t->key ?? null) ? $t->key : '';
+            $texts[] = [$key, TextCatalog::all()[$key]['text'] ?? '', is_string($t->text ?? null) ? $t->text : ''];
+        }
+        if ($texts !== []) {
+            $files['testi-personalizzati.csv'] = Csv::build(['Chiave', 'Originale', 'Personalizzato'], $texts);
         }
 
         return $files;

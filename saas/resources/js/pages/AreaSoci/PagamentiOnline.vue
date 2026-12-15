@@ -10,7 +10,14 @@ const links = {
     paypalNonprofit: 'https://www.paypal.com/it/cshelp/article/come-faccio-a-richiedere-la-tariffa-per-enti-benefici-help221',
     paypalKeys: 'https://developer.paypal.com/dashboard/applications/live',
 };
-const props = defineProps({ donations: Object, settings: Object, sumupOn: Boolean, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
+const props = defineProps({ donations: Object, bank: Object, sumupOn: Boolean, settings: Object, webhookUrl: String, accounts: Array, payments: Array, canSettings: Boolean, canAccounting: Boolean, canRefund: Boolean });
+// Bonifico: gli IBAN da mostrare ai soci.
+const emptyAccount = () => ({ label: '', holder: '', iban: '', bic: '', bank: '', note: '' });
+const wire = useForm({
+    enabled: props.bank.enabled, in_reminders: props.bank.in_reminders, title: props.bank.title, note: props.bank.note,
+    accounts: props.bank.accounts.length ? props.bank.accounts.map((a) => ({ ...a })) : [emptyAccount()],
+});
+const saveBank = () => wire.put('/gestionale/pagamenti-online/bonifico', { preserveScroll: true });
 const s = props.settings;
 const form = useForm({
     stripe_enabled: s.stripe_enabled, stripe_secret: '', stripe_webhook: '', paypal_enabled: s.paypal_enabled, paypal_client_id: s.paypal_client_id,
@@ -129,6 +136,7 @@ const states = { created: 'avviato', pending: 'in attesa', settled: 'registrato'
         <form v-if="canSettings" class="mb-6 card space-y-3 p-4 text-sm sm:p-5" novalidate @submit.prevent="saveGive">
             <h2 class="text-lg font-bold">Donazioni</h2>
             <p><a class="font-semibold text-accent hover:underline" href="/gestionale/pagamenti-online/raccolte">Raccolte di donazioni: più scopi, ognuna con il suo collegamento</a></p>
+            <p><a class="font-semibold text-accent hover:underline" href="/gestionale/pagamenti-online/commissioni">Commissioni di incasso: quanto costano e se farle pagare a chi paga</a></p>
             <label class="flex items-start gap-2"><input v-model="give.checkout" type="checkbox" class="mt-1" />
                 <span>Al pagamento online proponi «Aggiungi X € per una donazione a {{ '{associazione}' }}»</span></label>
             <label class="block max-w-xs space-y-1"><span class="font-semibold">Importo proposto (€)</span>

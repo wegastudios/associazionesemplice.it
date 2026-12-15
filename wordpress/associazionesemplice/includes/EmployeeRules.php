@@ -136,6 +136,7 @@ final class EmployeeRules {
 			'asem-reports'    => array( 'all' => array( self::FUNDS ) ),
 			'asem-statement'  => array( 'all' => array( self::FUNDS ) ),
 			'asem-fivepm'     => array( 'all' => array( self::FUNDS ) ),
+			'asem-double-entry' => array( 'all' => array( self::FUNDS ) ),
 			'asem-vat-registers' => array( 'all' => array( self::FUNDS ) ),
 			'asem-mission'    => array( 'all' => array( self::FUNDS ) ),
 			'asem-l398'       => array( 'all' => array( self::FUNDS ) ),
@@ -213,7 +214,7 @@ final class EmployeeRules {
 				array(
 					'asem_save_transfer', 'asem_add_account', 'asem_update_account', 'asem_close_account', 'asem_reopen_account', 'asem_fund_create', 'asem_fund_deposit',
 					'asem_fund_release', 'asem_fund_settle', 'asem_fund_bring_to_zero', 'asem_fund_coins_convert', 'asem_fund_coins_credit', 'asem_receipt_replace', 'asem_watch_snapshot', 'asem_discrepancy_approve', 'asem_discrepancy_revoke', 'asem_watch_csv', 'asem_cash_count',
-					'asem_void_tx', 'asem_credit_adjust', 'asem_coin_revive', 'asem_coin_revive_fund', 'asem_fivepm_add', 'asem_fivepm_settings', 'asem_fivepm_report', 'asem_vat_year_save', 'asem_vat_close', 'asem_vat_reopen', 'asem_vat_paid', 'asem_vat_registers_csv', 'asem_mission_save', 'asem_l398_paid', 'asem_l398_dismiss', 'asem_l398_csv', 'asem_fivepm_mark', 'asem_transparency_published', 'asem_fivepm_delete', 'asem_statement_notes', 'asem_statement_backfill',
+					'asem_void_tx', 'asem_credit_adjust', 'asem_coin_revive', 'asem_coin_revive_fund', 'asem_fivepm_add', 'asem_fivepm_settings', 'asem_fivepm_report', 'asem_double_entry_csv', 'asem_double_entry_entry', 'asem_double_entry_void', 'asem_double_entry_adjust', 'asem_double_entry_dues', 'asem_double_entry_asset_add', 'asem_double_entry_asset_dispose', 'asem_double_entry_asset_remove', 'asem_vat_year_save', 'asem_vat_close', 'asem_vat_reopen', 'asem_vat_paid', 'asem_vat_registers_csv', 'asem_mission_save', 'asem_l398_paid', 'asem_l398_dismiss', 'asem_l398_csv', 'asem_fivepm_mark', 'asem_transparency_published', 'asem_fivepm_delete', 'asem_statement_notes', 'asem_statement_backfill',
 					'asem_budget_save', 'asem_budget_lines', 'asem_budget_copy', 'asem_budget_approve', 'asem_budget_reopen', 'asem_budget_delete', 'asem_budget_csv',
 				),
 				array( 'all' => array( self::FUNDS ) )

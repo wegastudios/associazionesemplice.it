@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Risorse\Mail;
 
 use App\Modules\Core\Contracts\MailText;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -33,6 +34,6 @@ final class ResourceMail extends Notification
             $mail->line(MailText::plain($l));
         }
 
-        return $mail->salutation($org !== '' ? 'A presto, '.$org : 'A presto');
+        return $mail->salutation($org !== '' ? OrgTexts::say('A presto, {associazione}', ['associazione' => $org]) : 'A presto');
     }
 }
