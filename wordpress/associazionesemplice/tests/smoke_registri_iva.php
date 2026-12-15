@@ -58,6 +58,21 @@ asem_render( array( \AssociazioneSemplice\Admin\VatRegistersPage::class, 'render
 VatRegisters::reopen( $vr_y, $vr_y . '-01' );
 asem_ok( VatRegisters::TO_CLOSE === VatRegisters::settlements( $vr_y )[0]['status'], 'registri IVA: liquidazione riaperta' );
 
+// Si comincia a marzo: chiuso marzo, gennaio e febbraio non tornano da chiudere e si passa ad aprile
+$wpdb->insert( Db::t( 'transactions' ), array( 'tx_date' => '2003-03-10', 'type' => 'income', 'amount_cents' => 12200, 'vat_cents' => 2200, 'vat_rate' => 22, 'document_ref' => 'FE n. 1/2003', 'account_id' => $vr_acc, 'category_id' => $vr_cat, 'method' => 'cash', 'description' => 'Prova', 'created_at' => Db::now() ) );
+$vr_ids[] = (int) $wpdb->insert_id;
+$vr_st     = function (): array {
+	return array_slice( array_column( VatRegisters::settlements( 2003 ), 'status' ), 0, 4 );
+};
+asem_ok( array( VatRegisters::UNUSED, VatRegisters::UNUSED, VatRegisters::TO_CLOSE, VatRegisters::TO_CLOSE ) === $vr_st(), 'registri IVA: si comincia dal mese del primo movimento con IVA' );
+VatRegisters::close( 2003, '2003-03' );
+asem_ok( array( VatRegisters::UNUSED, VatRegisters::UNUSED, VatRegisters::CLOSED, VatRegisters::TO_CLOSE ) === $vr_st() && false === strpos( implode( ' ', VatRegisters::alerts( '2003-05-20' ) ), '/02/2003' ), 'registri IVA: chiuso il primo mese vero, quelli prima restano senza niente da chiudere' );
+VatRegisters::close( 2003, '2003-04' );
+asem_ok( VatRegisters::CLOSED === $vr_st()[3], 'registri IVA: dopo il primo mese si chiude il successivo' );
+$wpdb->update( Db::t( 'transactions' ), array( 'tx_date' => '2003-05-10' ), array( 'id' => end( $vr_ids ) ) );
+asem_ok( VatRegisters::CLOSED === $vr_st()[2] && VatRegisters::TO_CLOSE === VatRegisters::settlements( 2003 )[4]['status'], 'registri IVA: le liquidazioni già chiuse restano e si continua in ordine' );
+unset( $vr_st );
+
 // IVA detraibile in parte e reverse charge, dal modulo della spesa
 asem_ok( 360 === VatRegisters::deductible( 1000, 6000, 6000 ) && 0 === VatRegisters::deductible( 1000, null, 0 ), 'registri IVA: prima la percentuale della spesa, poi il pro-rata' );
 asem_ok( array( 'bp' => 6050, 'reverse' => false ) === ExpenseVat::parse( 22, '60,5%', false ) && null === ExpenseVat::parse( 22, '100', false )['bp'] && null === ExpenseVat::parse( 22, '', false )['bp'], 'IVA delle spese: percentuale letta dal modulo, 100 e vuoto = tutta detraibile' );

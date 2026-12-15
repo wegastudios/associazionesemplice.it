@@ -205,7 +205,8 @@ final class VatRegisters {
 		$y      = self::year( $year );
 		$closed = self::store()['settlements'][ $year ] ?? array();
 		$carry  = $y['opening'];
-		$first  = self::first_day();
+		$starts = array_filter( array_merge( array( self::first_day() ), array_column( $closed, 'from' ) ) );
+		$first  = $starts ? (string) min( $starts ) : null; // si comincia dal primo movimento con l'IVA o dalla prima liquidazione chiusa dell'anno, se viene prima (come nel gestionale)
 		$out    = array();
 		foreach ( self::periods( $year, $y['regime'] ) as $p ) {
 			$totals = self::totals( self::registers( $p['from'], $p['to'], $y['prorata'] ) );
@@ -220,7 +221,7 @@ final class VatRegisters {
 				$out[] = array( 'period' => $p, 'status' => self::FUTURE, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
 				continue;
 			}
-			if ( $p['to'] < $today && ( null === $first || $p['to'] < $first ) && ! $closed && 0 === $y['opening'] ) { // prima di cominciare; con un credito di partenza o una liquidazione chiusa l'anno è già in uso
+			if ( $p['to'] < $today && ( null === $first || $p['to'] < $first ) && 0 === $y['opening'] ) { // prima di cominciare; con un credito di partenza si parte da gennaio
 				$out[] = array( 'period' => $p, 'status' => self::UNUSED, 'totals' => $totals, 'settlement' => null, 'paid_on' => null, 'changed' => false, 'closed_at' => null );
 				continue;
 			}
