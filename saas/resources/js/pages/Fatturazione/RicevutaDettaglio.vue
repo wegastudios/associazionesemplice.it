@@ -24,9 +24,9 @@ const register = () => router.post(`/gestionale/fatture-ricevute/${props.item.id
         <h1 class="mb-1 mt-2 text-2xl font-bold">{{ item.supplier ?? 'Fattura ricevuta' }} · {{ item.number ?? item.file_name }}</h1>
         <p class="mb-4 text-sm text-muted">{{ item.issue_date ?? 'Data da leggere dal file' }} · {{ statusLabel[item.status] }}</p>
 
-        <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
-        <p v-if="item.parse_error" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm text-warn-ink">{{ item.parse_error }}</p>
-        <p v-if="warning" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm text-warn-ink">{{ warning }}</p>
+        <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
+        <p v-if="item.parse_error" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn-ink">{{ item.parse_error }}</p>
+        <p v-if="warning" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn-ink">{{ warning }}</p>
 
         <div class="card mb-6 grid gap-4 p-4 sm:grid-cols-2">
             <div>

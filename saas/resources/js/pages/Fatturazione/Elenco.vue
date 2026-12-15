@@ -36,7 +36,7 @@ const euro = (v) => `${String(v).replace('.', ',')} €`;
             </div>
         </div>
 
-        <p v-if="!quota.active" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+        <p v-if="!quota.active" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">
             Il pacchetto Fattura elettronica non è attivo: puoi leggere le fatture, ma non inviarne.
         </p>
         <p v-else class="mb-4 text-sm">
@@ -45,7 +45,7 @@ const euro = (v) => `${String(v).replace('.', ',')} €`;
             <span v-if="quota.remaining < 1" class="font-semibold text-danger"> Per inviarne altre acquista una ricarica.</span>
         </p>
 
-        <p v-if="simulated" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+        <p v-if="simulated" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">
             Simulazione: per ora le fatture non vengono inviate davvero allo SDI né all’Agenzia delle Entrate.
         </p>
 

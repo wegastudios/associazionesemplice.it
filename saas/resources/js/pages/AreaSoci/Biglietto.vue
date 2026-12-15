@@ -13,7 +13,7 @@ defineProps({ ticket: Object, back: { type: Object, default: () => ({ href: '/ar
         <p class="mb-4 text-sm text-muted">{{ ticket.label }}<span v-if="ticket.start"> · {{ ticket.start }}<span v-if="ticket.end">–{{ ticket.end }}</span></span><span v-if="ticket.location"> · {{ ticket.location }}</span></p>
         <div class="card mx-auto max-w-xs bg-white p-4 text-center">
             <div class="mx-auto w-full max-w-64" v-html="ticket.svg"></div>
-            <p class="mt-2 break-all text-xs text-muted">{{ ticket.code }}</p>
+            <p class="mt-2 break-all text-xs text-black/70">{{ ticket.code }}</p>
         </div>
         <p class="mt-4 text-center text-sm text-muted">Mostra questo codice all’ingresso. Vale solo per questa prenotazione.</p>
     </MemberLayout>

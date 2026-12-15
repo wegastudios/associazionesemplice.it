@@ -324,7 +324,7 @@ const label = 'block space-y-1.5 text-sm';
                     <p v-else class="caption">Nessun allegato.</p>
                     <form v-if="canEdit && !detail.voided" class="space-y-2" @submit.prevent="submitAttach(detail.id)">
                         <input :key="fileKey" type="file" multiple :accept="attachAccept" class="block w-full text-sm" aria-label="File da allegare (PDF o foto)" :disabled="$page.props.demo_uploads_off" @input="attach.files = Array.from($event.target.files ?? [])" />
-                        <p v-if="$page.props.demo_uploads_off" class="text-sm font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</p>
+                        <p v-if="$page.props.demo_uploads_off" class="text-sm font-semibold text-warn-ink">Nella demo il caricamento dei file è spento.</p>
                         <p class="caption">PDF e foto (JPG, PNG, WebP, HEIC), fino a 10 MB ciascuno, al massimo 10 per movimento.</p>
                         <p v-if="sheetError(attach)" class="text-sm font-semibold text-danger" role="alert">{{ sheetError(attach) }}</p>
                         <button type="submit" class="btn btn-secondary btn-block" :disabled="attach.processing || !attach.files.length">Allega</button>
@@ -417,7 +417,7 @@ const label = 'block space-y-1.5 text-sm';
                 <label :class="label"><span class="font-semibold">Descrizione <span class="font-medium text-muted">(facoltativa)</span></span><input v-model="expense.description" class="field" /></label>
                 <label v-if="attachmentsOn" :class="label"><span class="font-semibold">Scontrino o fattura <span class="font-medium text-muted">(facoltativo, PDF o foto)</span></span>
                     <input :key="fileKey" type="file" multiple :accept="attachAccept" class="block w-full text-sm" :disabled="$page.props.demo_uploads_off" @input="expense.files = Array.from($event.target.files ?? [])" />
-                    <span v-if="$page.props.demo_uploads_off" class="block text-sm font-semibold text-amber-800">Nella demo il caricamento dei file è spento.</span></label>
+                    <span v-if="$page.props.demo_uploads_off" class="block text-sm font-semibold text-warn-ink">Nella demo il caricamento dei file è spento.</span></label>
                 <div v-if="fundWatch" class="space-y-3 rounded-xl border border-line px-4 py-3 text-sm">
                     <label class="flex items-start gap-2"><input v-model="expense.fund_auto" type="checkbox" class="mt-1" />
                         <span><span class="font-semibold">Attribuzione automatica:</span> il gestionale sceglie da solo a quali fondi va la spesa
