@@ -31,7 +31,7 @@ final readonly class ReimbursementController
             'year' => $year,
             'rows' => $this->service->rows($year),
             'today' => $today,
-            'canEdit' => $request->user()?->can('people.edit') ?? false,
+            'canEdit' => $request->user()?->can('accounting.refund') ?? false,
         ]);
     }
 

@@ -39,7 +39,7 @@ final readonly class WorkController
             'kindLabels' => SportWorkRules::kinds(),
             'roleLabels' => $this->service->roleLabels(),
             'today' => $today,
-            'canEdit' => $request->user()?->can('people.edit') ?? false,
+            'canEdit' => $request->user()?->can('accounting.refund') ?? false,
         ]);
     }
 
