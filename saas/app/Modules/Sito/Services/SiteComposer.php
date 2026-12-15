@@ -70,9 +70,12 @@ final readonly class SiteComposer
                 $theme['primary'] = $current['theme']['primary'];
             }
             $spec['theme'] = $theme;
-            // Il pulsante WhatsApp è una scelta dell'ente, non dell'AI: resta com'era.
+            // Il pulsante WhatsApp e il logo sono scelte dell'ente, non dell'AI: restano com'erano.
             $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
-            unset($data['whatsapp']);
+            unset($data['whatsapp'], $data['logo']);
+            if (is_array($current['site'] ?? null) && isset($current['site']['logo'])) {
+                $data['logo'] = $current['site']['logo'];
+            }
             if (is_array($current['site'] ?? null) && isset($current['site']['whatsapp'])) {
                 $data['whatsapp'] = $current['site']['whatsapp'];
             }

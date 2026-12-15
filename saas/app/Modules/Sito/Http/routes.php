@@ -43,6 +43,8 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/blocchi/variante', [SitesController::class, 'setBlockVariant'])->whereUuid('site')->name('site.blocks.variant');
     Route::put('/sito/{site}/pagina', [SitesController::class, 'renamePage'])->whereUuid('site')->name('site.page.rename');
     Route::post('/sito/{site}/immagini/abbina', [SitesController::class, 'fillImages'])->whereUuid('site')->name('site.images.fill');
+    Route::post('/sito/{site}/logo', [SitesController::class, 'setLogo'])->whereUuid('site')->name('site.logo.set');
+    Route::delete('/sito/{site}/logo', [SitesController::class, 'removeLogo'])->whereUuid('site')->name('site.logo.remove');
     Route::put('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'update'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->middleware('password.confirm')->name('site.service');
     Route::delete('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'destroy'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->name('site.service.off');
     Route::post('/sito/{site}/moduli', [SiteModulesController::class, 'store'])->whereUuid('site')->middleware('password.confirm')->name('site.module');

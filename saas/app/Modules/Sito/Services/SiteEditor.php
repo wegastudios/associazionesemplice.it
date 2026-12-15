@@ -447,7 +447,7 @@ final readonly class SiteEditor
     /**
      * La palette e il colore del marchio scelti, con le palette tra cui scegliere (nome, colore principale).
      *
-     * @return array{palette: string, primary: string|null, palettes: list<array{value: string, label: string, color: string}>}
+     * @return array{palette: string, primary: string|null, logo: string|null, palettes: list<array{value: string, label: string, color: string}>}
      */
     public function theme(Site $site, string $orgName): array
     {
@@ -457,6 +457,7 @@ final readonly class SiteEditor
         return [
             'palette' => is_string($theme['palette'] ?? null) ? $theme['palette'] : Palette::Mare->value,
             'primary' => is_string($theme['primary'] ?? null) ? $theme['primary'] : null,
+            'logo' => $this->logoId($site, $orgName),
             'palettes' => array_map(static fn (Palette $p): array => ['value' => $p->value, 'label' => $p->label(), 'color' => $p->colors()['primary']], Palette::cases()),
         ];
     }
@@ -498,6 +499,28 @@ final readonly class SiteEditor
         $this->save($site, $spec);
 
         return $result;
+    }
+
+    public function logoId(Site $site, string $orgName): ?string
+    {
+        $data = $this->draft($site, $orgName)['site'] ?? null;
+        $logo = is_array($data) ? ($data['logo'] ?? null) : null;
+
+        return is_array($logo) && is_string($logo['asset'] ?? null) ? $logo['asset'] : null;
+    }
+
+    /** Il logo del sito (un'immagine già caricata), o null per toglierlo. */
+    public function setLogo(Site $site, string $orgName, ?string $asset): void
+    {
+        $spec = $this->draft($site, $orgName);
+        $data = is_array($spec['site'] ?? null) ? $spec['site'] : [];
+        if ($asset === null) {
+            unset($data['logo']);
+        } else {
+            $data['logo'] = ['asset' => $asset, 'alt' => ''];
+        }
+        $spec['site'] = $data;
+        $this->save($site, $spec);
     }
 
     /** Pulsante WhatsApp fisso, acceso o spento (il numero è il telefono della segreteria). */

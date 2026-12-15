@@ -15,6 +15,19 @@ const send = (data) => router.put(`/gestionale/sito/${props.siteId}/colori`, dat
     onError: (e) => { error.value = e.colors ?? 'Non è stato possibile salvare i colori.'; },
     onFinish: () => { busy.value = false; },
 });
+const uploadLogo = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    router.post(`/gestionale/sito/${props.siteId}/logo`, { logo: file }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onStart: () => { error.value = ''; busy.value = true; },
+        onSuccess: () => emit('changed'),
+        onError: (e) => { error.value = e.logo ?? 'Non è stato possibile caricare il logo.'; },
+        onFinish: () => { busy.value = false; event.target.value = ''; },
+    });
+};
+const removeLogo = () => router.delete(`/gestionale/sito/${props.siteId}/logo`, { preserveScroll: true, onSuccess: () => emit('changed') });
 </script>
 
 <template>
@@ -38,6 +51,22 @@ const send = (data) => router.put(`/gestionale/sito/${props.siteId}/colori`, dat
             <button v-if="theme.primary" type="button" class="btn btn-secondary" :disabled="busy" @click="send({ reset: true })">Torna ai colori della palette</button>
         </div>
         <p v-if="theme.primary" class="mt-2 text-sm text-muted">In uso: {{ theme.primary }}</p>
+        <div class="mt-4 space-y-1">
+            <label for="logo-file" class="block text-sm font-semibold">Logo dell’associazione</label>
+            <div class="flex flex-wrap items-center gap-2">
+                <input id="logo-file" class="field" type="file" accept="image/jpeg,image/png,image/gif,image/webp" @change="uploadLogo" />
+                <button v-if="theme.logo" type="button" class="btn btn-secondary" :disabled="busy" @click="removeLogo">Togli il logo</button>
+            </div>
+            <p v-if="theme.logo" class="text-sm text-muted">Il logo compare nell’intestazione del sito.</p>
+        </div>
+        <div v-if="theme.suggested?.length" class="mt-3">
+            <p class="text-sm font-semibold">Colori trovati nel tuo logo</p>
+            <div class="mt-1 flex flex-wrap gap-2">
+                <button v-for="c in theme.suggested" :key="c" type="button" class="btn btn-secondary" :disabled="busy" :aria-label="`Usa il colore ${c}`" @click="primary = c; send({ primary: c })">
+                    <span class="mr-2 inline-block h-4 w-4 rounded-full border border-line align-middle" :style="{ background: c }" aria-hidden="true"></span>{{ c }}
+                </button>
+            </div>
+        </div>
         <p v-if="error" class="mt-2 text-sm font-semibold text-danger" role="alert">{{ error }}</p>
     </details>
 </template>

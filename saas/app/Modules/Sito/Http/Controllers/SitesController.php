@@ -16,6 +16,7 @@ use App\Modules\Sito\Jobs\RegenerateSite;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Models\SiteAsset;
 use App\Modules\Sito\Services\AiQuota;
+use App\Modules\Sito\Services\LogoColors;
 use App\Modules\Sito\Services\PublishService;
 use App\Modules\Sito\Services\Questionnaire;
 use App\Modules\Sito\Services\SiteAssets;
@@ -114,7 +115,7 @@ final readonly class SitesController
             'transparency' => $this->transparency->panel(),
             'wizard' => $this->wizardPanel($model),
             'addable' => $this->editor->addable(),
-            'theme' => $this->editor->theme($model, $this->orgName()),
+            'theme' => $this->editor->theme($model, $this->orgName()) + ['suggested' => $this->logoColors($model)],
             'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
     }
@@ -506,6 +507,33 @@ final readonly class SitesController
         return back()->with('status', $put > 0 ? "Ho messo {$put} foto nei posti vuoti." : 'Non ci sono posti vuoti o foto da abbinare.');
     }
 
+    /** Il logo: si carica come ogni immagine (ridotta, in WebP) e va nell'intestazione; dai suoi colori si propone il colore del sito. */
+    public function setLogo(Request $request, string $site): RedirectResponse
+    {
+        $request->validate(['logo' => ['required', 'file', 'max:8192']]);
+        $file = $request->file('logo');
+        $raw = $file instanceof UploadedFile ? file_get_contents($file->getRealPath()) : false;
+        $model = Site::query()->findOrFail($site);
+        try {
+            if ($raw === false) {
+                throw new SiteError('Non è stato possibile leggere il file.');
+            }
+            $asset = $this->assets->add($model, $raw, 'Logo');
+            $this->editor->setLogo($model, $this->orgName(), $asset->id);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['logo' => $e->getMessage()]);
+        }
+
+        return back();
+    }
+
+    public function removeLogo(string $site): RedirectResponse
+    {
+        $this->editor->setLogo(Site::query()->findOrFail($site), $this->orgName(), null);
+
+        return back();
+    }
+
     public function setWhatsapp(Request $request, string $site): RedirectResponse
     {
         $request->validate(['on' => ['required', 'boolean']]);
@@ -562,6 +590,20 @@ final readonly class SitesController
             'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:",
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /**
+     * I colori del logo (da proporre al cliente); vuoto senza logo.
+     *
+     * @return list<string>
+     */
+    private function logoColors(Site $site): array
+    {
+        $id = $this->editor->logoId($site, $this->orgName());
+        $asset = $id !== null ? $this->assets->find($site, $id) : null;
+        $bytes = $asset !== null ? $this->assets->bytes($asset) : null;
+
+        return $bytes !== null ? LogoColors::from($bytes) : [];
     }
 
     /** @return list<array{id: string, alt: string|null, width: int|null, height: int|null, url: string}> */
