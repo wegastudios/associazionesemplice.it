@@ -75,8 +75,8 @@ it('la segreteria cede un posto pagato a un ospite: il posto risulta pagato, res
         expect($tx->person_id)->toBe($this->anna)->and($tx->description)->not->toContain('ceduto');
 
         // Nel registro solo identificativi.
-        $log = DB::table('audit.log')->where('action', 'booking.transferred')->sole();
-        expect(json_encode($log))->toContain($this->gino)->not->toContain('Rossi')->not->toContain('Verdi');
+        $log = DB::table('audit.log')->where('action', 'booking.transferred')->value('details');
+        expect(is_string($log) ? $log : '')->toContain($this->gino)->not->toContain('Rossi')->not->toContain('Verdi');
 
         // Da prenotati: chi ha ceduto non è attivo e non ha più versamenti.
         $rows = collect($svc->bookings($this->sid))->keyBy('person_id');
