@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Contabilita\Models\Account;
+use App\Modules\Core\Access\Memberships;
+use App\Modules\Core\Access\OrgMembers;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Models\User;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -86,7 +89,7 @@ it('non apre la scheda di un\'altra associazione', function (): void {
     $this->actingAs($user)->get("/gestionale/soci/{$id}")->assertNotFound();
 });
 
-it('mostra codice fiscale, IBAN e note solo a chi può esportare, e annota la lettura', function (): void {
+it('mostra codice fiscale, IBAN e note a chi può esportare, commercialista compreso, e annota la lettura', function (): void {
     [$org, $user] = sociOperator(OrgRole::Operator);
     $acc = $this->createUser('contabile@example.com', twoFactor: true);
     $this->addOperator($org, $acc, OrgRole::Accountant);
@@ -97,9 +100,23 @@ it('mostra codice fiscale, IBAN e note solo a chi può esportare, e annota la le
         ->where('person.tax_code', 'VRDGPP75B10F205B')->where('person.notes', 'Nota riservata'));
     expect($reads())->toBe(1);
 
-    $this->actingAs($acc)->get("/gestionale/soci/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('person.sensitive', false)
+    // Come nel plugin: il commercialista li legge, non li cambia.
+    $this->actingAs($acc)->get("/gestionale/soci/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('person.sensitive', true)->where('canEdit', false)
+        ->where('person.tax_code', 'VRDGPP75B10F205B')->where('person.notes', 'Nota riservata')->where('person.certificates', null));
+    expect($reads())->toBe(2);
+    $this->put("/gestionale/soci/{$id}", ['type' => 'ordinary', 'first_name' => 'Anna', 'last_name' => 'Rossi'])->assertForbidden();
+
+    // Un ruolo senza quel permesso vede la scheda, ma non i campi riservati.
+    $owner = $this->createUser('titolare@example.com', twoFactor: true);
+    $this->addOperator($org, $owner, OrgRole::Owner);
+    $by = app(Memberships::class)->find($owner->id, $org->id) ?? throw new RuntimeException('manca');
+    $members = app(OrgMembers::class);
+    $role = $members->saveRole($org, null, 'Accoglienza', ['people.view'], $by);
+    $desk = $members->invite($org, 'accoglienza@example.com', 'Ada Accoglienza', OrgRole::Custom, $by, $role);
+    User::query()->whereKey($desk->id)->update(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now()]);
+    $this->actingAs($desk->fresh() ?? $desk)->get("/gestionale/soci/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('person.sensitive', false)
         ->where('person.tax_code', null)->where('person.iban', null)->where('person.notes', null));
-    expect($reads())->toBe(1);
+    expect($reads())->toBe(2);
 
     // Salvando senza i campi riservati, restano come sono.
     $this->actingAs($user)->put("/gestionale/soci/{$id}", ['type' => 'ordinary', 'first_name' => 'Anna', 'last_name' => 'Rossi', 'phone' => '333 1234567'])->assertRedirect();

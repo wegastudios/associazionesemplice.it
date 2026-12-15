@@ -53,13 +53,13 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::delete('/soci/{person}/tutori/{guardian}', [SociExtrasController::class, 'unlinkGuardian'])->whereUuid(['person', 'guardian'])->name('guardians.unlink');
     });
 
-    // Export con i dati sensibili: non per il commercialista; ogni export finisce nel registro.
+    // Export con codice fiscale e note, anche per il commercialista come nel plugin; ogni export finisce nel registro.
     Route::middleware(['can:people.export', 'exports.allowed', 'throttle:10,1'])->group(function (): void {
         Route::get('/soci/esporta', [PeopleTransferController::class, 'export'])->middleware('db.long')->name('people.export');
         Route::get('/soci/libro.pdf', [MemberBookController::class, 'pdf'])->middleware('db.long')->name('member-book.pdf');
         Route::get('/soci/libro.csv', [MemberBookController::class, 'csv'])->middleware('db.long')->name('member-book.csv');
-        // Richiesta di accesso ai dati (art. 15 GDPR, come il plugin): il fascicolo JSON di una persona.
-        Route::get('/soci/{person}/dati-personali.json', [PeopleController::class, 'personalData'])->whereUuid('person')->name('people.personal-data');
+        // Richiesta di accesso ai dati (art. 15 GDPR, come il plugin): il fascicolo JSON di una persona. Contiene i certificati medici: serve anche quel permesso.
+        Route::get('/soci/{person}/dati-personali.json', [PeopleController::class, 'personalData'])->whereUuid('person')->middleware('can:health.view')->name('people.personal-data');
     });
 
     // Dati sanitari: non per il commercialista.

@@ -358,7 +358,7 @@ const label = 'space-y-1 text-sm';
 
             <section v-show="tab === 'consensi'" class="card p-4 sm:p-5" aria-labelledby="consents-title">
                 <h2 id="consents-title" class="mb-3 text-lg font-bold">Consensi</h2>
-                <p v-if="person.sensitive" class="mb-4 text-sm"><a :href="`/gestionale/soci/${person.id}/dati-personali.json`" class="btn btn-secondary">Scarica tutti i suoi dati (richiesta di accesso GDPR)</a> <span class="text-muted">File JSON con anagrafica, tessere, corsi, prenotazioni e il resto. Lo scarico resta nel registro delle azioni.</span></p>
+                <p v-if="person.sensitive && (page.props.org?.can ?? []).includes('health.view')" class="mb-4 text-sm"><a :href="`/gestionale/soci/${person.id}/dati-personali.json`" class="btn btn-secondary">Scarica tutti i suoi dati (richiesta di accesso GDPR)</a> <span class="text-muted">File JSON con anagrafica, tessere, corsi, prenotazioni e il resto. Lo scarico resta nel registro delle azioni.</span></p>
                 <div v-if="canEdit" class="mb-4 flex flex-wrap gap-3 text-sm">
                     <label class="space-y-1"><span class="block">Come è stato dato</span>
                         <select v-model="consentForm.source" class="field w-auto"><option v-for="s in consentSources" :key="s.value" :value="s.value">{{ s.label }}</option></select>

@@ -124,9 +124,9 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
         Route::get('/fondi/spese', [FundWatchController::class, 'index'])->middleware('can:accounting.funds')->name('funds.watch');
         Route::get('/fondi/spese/esporta/{what}', [FundWatchController::class, 'export'])->whereIn('what', ['spese', 'fondi', 'quadratura', 'quadratura-pdf'])
             ->middleware(['can:accounting.funds', 'exports.allowed', 'throttle:10,1'])->name('funds.watch.export');
-        // Rimborsi ai volontari (E8a): vedere basta la contabilità; decidere, pagare ed esportare chiedono i rimborsi.
+        // Rimborsi ai volontari (E8a): vedere basta la contabilità; esportare chiede di vedere i rimborsi, deciderli e pagarli di emetterli.
         Route::get('/rimborsi', [VolunteerRefundsController::class, 'index'])->name('refunds');
-        Route::get('/rimborsi/esporta', [VolunteerRefundsController::class, 'export'])->middleware(['can:accounting.refund', 'exports.allowed', 'throttle:10,1'])->name('refunds.export');
+        Route::get('/rimborsi/esporta', [VolunteerRefundsController::class, 'export'])->middleware(['can:accounting.refund.view', 'exports.allowed', 'throttle:10,1'])->name('refunds.export');
         Route::get('/rimborsi/{refund}', [VolunteerRefundsController::class, 'show'])->whereUuid('refund')->name('refunds.show');
         Route::get('/rimborsi/{refund}/file', [VolunteerRefundsController::class, 'file'])->whereUuid('refund')->name('refunds.file');
         Route::get('/ricevute/{receipt}.pdf', [ReceiptsController::class, 'pdf'])->whereUuid('receipt')->name('receipts.pdf');
