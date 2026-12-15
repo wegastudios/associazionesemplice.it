@@ -196,6 +196,6 @@ it('il seme prepara un evento con prenotazioni: date, posti pagati, data piena c
             ->and(DB::table('app.session_bookings')->where('session_id', $sessions[1])->where('status', 'booked')->count())->toBe(4)
             ->and(DB::table('app.session_waitlist')->where('session_id', $sessions[1])->count())->toBe(2)
             ->and(DB::table('app.activity_staff')->where('activity_id', $event->id)->pluck('person_id')->all())->toBe([$member])
-            ->and(app(App\Modules\Attivita\Services\SessionService::class)->settled([$mine->id])[$mine->id] ?? 0)->toBe(2000);
+            ->and(app(App\Modules\Attivita\Services\SessionService::class)->settled([$mine->id])[$mine->id] ?? 0)->toBe((int) $mine->fee_due_cents)->toBe(2200); // 20 € più IVA al 10%: tutto pagato
     });
 });
