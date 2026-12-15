@@ -13,9 +13,21 @@ namespace App\Modules\Attivita\Contracts;
  *
  * Errori per chi compila come ActivityError (messaggio da mostrare).
  *
+ * Corsi (`kind` = course): nessuna data, si chiama request() con $sessionId null; la richiesta la approva sempre la
+ * segreteria. `slots` (corsi a turno fisso) sono i turni da proporre: la chiave scelta va in `slot`, vuota = sceglie la
+ * segreteria.
+ *
+ * Più persone: fino a `max_seats` posti, chi scrive compreso. Le altre persone vanno in `companions` con nome, cognome,
+ * data di nascita e codice fiscale; se tra loro c'è un minorenne serve `guardian_ok` (la spunta con GUARDIAN_TEXT). Tutti o
+ * nessuno; il contributo di tutti è a carico di chi ha scritto.
+ *
+ * `ip`: l'indirizzo di chi scrive, usato solo (come impronta) per il tetto dei posti per connessione; non si conserva.
+ * Chi chiama request() ha già raccolto la presa visione dell'informativa sulla privacy.
+ *
  * @phpstan-type OpenDate array{session_id: string, date: string, start: string|null, end: string|null, free: int|null}
- * @phpstan-type Opening array{open: bool, reason: string|null, kind: string, name: string, dates: list<OpenDate>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>}
- * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, note?: string|null}
+ * @phpstan-type Opening array{open: bool, reason: string|null, kind: string, name: string, dates: list<OpenDate>, fee_cents: int, prepay: bool, approval: bool, fields: list<string>, max_seats?: int, fee_unit?: string, slots?: list<array{key: string, label: string, left: int}>}
+ * @phpstan-type Companion array{first_name: string, last_name: string, birth_date: string, tax_code: string}
+ * @phpstan-type Applicant array{first_name: string, last_name: string, email: string, phone: string, tax_code?: string|null, birth_date?: string|null, note?: string|null, companions?: list<Companion>, guardian_ok?: bool, slot?: string|null, ip?: string|null}
  */
 interface PublicRequests
 {
@@ -26,10 +38,17 @@ interface PublicRequests
 
     public const INVALID = 'invalid';
 
+    /** Posti al massimo per una richiesta, chi scrive compreso. */
+    public const MAX_SEATS = 10;
+
+    /** La dichiarazione accanto alla casella `guardian_ok` (testo del plugin). */
+    public const GUARDIAN_TEXT = 'Se tra le persone indicate ci sono minorenni, dichiaro di essere genitore o tutore e di rispondere di loro.';
+
     /**
      * Si può chiedere? Con le date prenotabili e i posti liberi (eventi; vuoto per i corsi), il prezzo per i non soci,
      * se serve il bonifico anticipato, se la richiesta va approvata e i campi richiesti oltre a nome, cognome, email e
-     * telefono (per esempio tax_code, birth_date). Con `open` falso, `reason` dice perché.
+     * telefono (per esempio tax_code, birth_date). Con `open` falso, `reason` dice perché. `max_seats` sono i posti per
+     * richiesta (1 = una persona sola), `fee_unit` come si paga un corso («al mese», «a lezione»; vuoto per gli eventi).
      *
      * @return Opening
      */
