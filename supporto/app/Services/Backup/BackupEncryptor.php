@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Cifratura a flusso dei dump, a pezzi: lo stesso formato 2 di {@see BackupCipher}, ma si alimenta man mano che i dati
+ * Cifratura a flusso dei dump, a pezzi. Copia di saas/app/Modules/Backup/Crypto/BackupEncryptor.php (stesso formato 2 di BackupCipher, nel gestionale), ma si alimenta man mano che i dati
  * arrivano (per esempio dall'uscita di pg_dump) senza scrivere file in chiaro. Un blocco resta sempre in attesa, perché
  * l'ultimo porta l'etichetta «finale»: un file troncato non si apre.
  */

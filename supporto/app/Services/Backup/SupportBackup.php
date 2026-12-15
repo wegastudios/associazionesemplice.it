@@ -34,14 +34,15 @@ final class SupportBackup
             throw new RuntimeException('Cartella dei backup non scrivibile.');
         }
 
-        $args = [$mysqldump, '--single-transaction', '--quick', '--no-tablespaces', '--routines', '--triggers', '--default-character-set=utf8mb4',
+        $args = [$mysqldump, '--single-transaction', '--quick', '--no-tablespaces', '--triggers', '--default-character-set=utf8mb4',
             '--host='.$db['host'], '--port='.$db['port'], '--user='.$db['username']];
         if (($db['socket'] ?? '') !== '') {
             $args[] = '--socket='.$db['socket'];
         }
         $args[] = $db['database'];
 
-        $process = proc_open($args, [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, ['MYSQL_PWD' => $db['password'], 'PATH' => getenv('PATH') ?: '/usr/bin:/bin']);
+        $errFile = tempnam(sys_get_temp_dir(), 'supbk');
+        $process = proc_open($args, [1 => ['pipe', 'w'], 2 => ['file', $errFile, 'w']], $pipes, null, ['MYSQL_PWD' => $db['password'], 'PATH' => getenv('PATH') ?: '/usr/bin:/bin']);
         if (! is_resource($process)) {
             throw new RuntimeException('mysqldump non avviabile.');
         }
@@ -69,7 +70,7 @@ final class SupportBackup
             $code = proc_close($process);
             $process = null;
             if ($code !== 0) {
-                throw new RuntimeException('mysqldump non riuscito (codice '.$code.').');
+                throw new RuntimeException('mysqldump non riuscito (codice '.$code.')'.$this->firstError($errFile, $db['password']));
             }
             $this->put($out, $hash, $size, $enc->finish());
             $ok = true;
@@ -82,6 +83,7 @@ final class SupportBackup
                 proc_close($process);
             }
             fclose($out);
+            @unlink($errFile);
             if (! $ok) {
                 @unlink($part);
             }
@@ -95,7 +97,10 @@ final class SupportBackup
         $json = json_encode(['database' => self::NAME, 'created_at' => $at->utc()->toIso8601String(), 'size' => $size, 'sha256' => $sha,
             'engine' => 'mysqldump', 'tables' => (object) [], 'estimated' => []], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
         // Il .json per ultimo: il PC considera completa la copia solo quando c'è.
-        file_put_contents($final.'.json', $json);
+        if (file_put_contents($final.'.json', $json) === false) {
+            @unlink($final);
+            throw new RuntimeException('Descrizione del backup (.json) non scrivibile.');
+        }
 
         return ['path' => $rel, 'size' => $size, 'sha256' => $sha];
     }
@@ -113,6 +118,19 @@ final class SupportBackup
         }
 
         return $removed;
+    }
+
+    /** Prima riga utile dell'errore di mysqldump, senza password e accorciata. */
+    private function firstError(string $file, string $password): string
+    {
+        foreach (@file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            $line = trim((string) preg_replace('/[^\P{C}]+/u', ' ', $line));
+            if ($line !== '' && stripos($line, 'Using a password') === false) {
+                return ': '.mb_substr($password === '' ? $line : str_replace($password, '***', $line), 0, 200);
+            }
+        }
+
+        return '';
     }
 
     /** @param  \HashContext  $hash */
