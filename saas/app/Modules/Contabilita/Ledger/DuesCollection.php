@@ -56,17 +56,17 @@ final readonly class DuesCollection
                 $discount = $item['discount_cents'] ?? 0;
                 $note = $item['note'] ?? '';
                 try {
-                    $l = $owner->line($item['key'], $item['cents'], $discount, $note);
+                    $l = $owner->line($item['key'], $item['cents'], $discount, $note, $date);
                 } catch (InvalidArgumentException $e) {
                     throw new LedgerError('Voce '.($n + 1).': '.$e->getMessage(), 0, $e);
                 }
-                $lines[] = new IncomeLine($l['category_id'], $item['cents'], $l['description'], $l['competence_month'], null, $discount, $note, $l['person_id'], $l['activity_id']);
+                $lines[] = new IncomeLine($l['category_id'], $item['cents'], $l['description'], $l['competence_month'], $l['vat_rate'] ?? null, $discount, $note, $l['person_id'], $l['activity_id']);
                 $owners[] = $owner;
             }
             $result = $this->ledger->recordIncome(new Income($date, $accountId, $lines, $method, $payerId, $receipt));
             foreach ($items as $n => $item) {
                 try {
-                    $owners[$n]->attach($item['key'], $result['transactions'][$n]);
+                    $owners[$n]->attach($item['key'], $result['transactions'][$n], $date);
                 } catch (InvalidArgumentException $e) {
                     throw new LedgerError('Voce '.($n + 1).': '.$e->getMessage(), 0, $e);
                 }
@@ -76,6 +76,33 @@ final readonly class DuesCollection
         });
 
         return $result;
+    }
+
+    /**
+     * Le voci dovute ora da queste persone, da tutti i moduli (le donazioni no: non sono mai dovute), con quanto resta.
+     *
+     * @param  list<string>  $personIds
+     * @return list<array{key: string, person_id: string, group: string, label: string, amount_cents: int}>
+     */
+    public function dues(array $personIds): array
+    {
+        if ($personIds === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->app->tagged(PayableDues::TAG) as $m) {
+            if (! $m instanceof PayableDues) {
+                continue;
+            }
+            foreach ($m->dues($personIds) as $d) {
+                if (($d['donation'] ?? false) || $d['amount_cents'] <= 0) {
+                    continue;
+                }
+                $out[] = ['key' => $d['key'], 'person_id' => $d['person_id'], 'group' => $d['group'], 'label' => $d['label'], 'amount_cents' => $d['amount_cents']];
+            }
+        }
+
+        return $out;
     }
 
     private function owner(string $key): PayableDues

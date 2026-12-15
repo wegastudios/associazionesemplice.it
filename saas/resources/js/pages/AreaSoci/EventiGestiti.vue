@@ -23,10 +23,13 @@ const entry = (b, undo) => {
     router.post(`/area/eventi-gestiti/prenotazioni/${b.booking_id}/ingresso`, { togli: undo ? 1 : 0 }, { preserveScroll: true });
 };
 
-const walkInForm = useForm({ session_id: '', person_id: '' });
+// Cassa all'ingresso (come il plugin): un conto di cassa o POS, il primo proposto; vuoto = non incassare.
+const account = ref(props.desk.accounts?.[0]?.id ?? '');
+const collect = (b) => account.value && window.confirm(`Incassare da ${b.name} quanto resta da pagare?`) && router.post(`/area/eventi-gestiti/prenotazioni/${b.booking_id}/incassa`, { account_id: account.value }, { preserveScroll: true });
+const walkInForm = useForm({ session_id: '', person_id: '', account_id: null });
 const walkInFor = ref('');
 const openWalkIn = (s) => { walkInFor.value = walkInFor.value === s.session_id ? '' : s.session_id; walkInForm.session_id = s.session_id; walkInForm.person_id = ''; };
-const sendWalkIn = () => window.confirm('Registrare l\'ingresso?') && walkInForm.post('/area/eventi-gestiti/sul-posto', { preserveScroll: true, onSuccess: () => { walkInForm.reset(); walkInFor.value = ''; } });
+const sendWalkIn = () => window.confirm('Registrare l\'ingresso?') && walkInForm.transform((d) => ({ ...d, account_id: account.value || null })).post('/area/eventi-gestiti/sul-posto', { preserveScroll: true, onSuccess: () => { walkInForm.reset(); walkInFor.value = ''; } });
 const pay = { free: 'text-muted', due: 'text-danger', paid: 'text-ok' };
 </script>
 
@@ -37,6 +40,8 @@ const pay = { free: 'text-muted', due: 'text-danger', paid: 'text-ok' };
         <p class="mb-4 text-sm text-muted">Gli eventi di cui sei referente o nello staff: vedi i prenotati e registri gli ingressi nel giorno della data.</p>
         <p v-if="staffError" class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger" role="alert">{{ staffError }}</p>
 
+        <label v-if="desk.today && desk.accounts && desk.accounts.length" class="card mb-4 flex flex-wrap items-center gap-3 p-4 text-sm"><span class="font-semibold">Incassi sul posto su</span>
+            <select v-model="account" class="field"><option value="">non incassare</option><option v-for="a in desk.accounts" :key="a.id" :value="a.id">{{ a.name }}{{ a.kind === 'pos' ? ' (POS)' : '' }}</option></select></label>
         <p v-if="!desk.day" class="card p-5 text-center text-muted sm:p-6">Nessuna data in programma per i tuoi eventi.</p>
         <template v-else>
             <p class="mb-4 font-semibold first-letter:uppercase">{{ desk.today ? 'Oggi, ' : 'Prossime date: ' }}{{ dayLabel }}</p>
@@ -68,6 +73,7 @@ const pay = { free: 'text-muted', due: 'text-danger', paid: 'text-ok' };
                             <span v-if="b.entered" class="font-semibold text-ok">Entrato</span>
                             <button v-if="b.entered" type="button" class="btn btn-ghost btn-sm" @click="entry(b, true)">Annulla l'ingresso</button>
                             <button v-else type="button" class="btn btn-primary btn-sm" @click="entry(b, false)">Registra ingresso</button>
+                            <button v-if="s.can_walk_in && account && b.pay_state === 'due'" type="button" class="btn btn-ghost btn-sm" @click="collect(b)">Incassa</button>
                         </template>
                     </li>
                 </ul>
@@ -77,7 +83,7 @@ const pay = { free: 'text-muted', due: 'text-danger', paid: 'text-ok' };
                     <p v-if="s.free === 0" class="text-muted">Posti esauriti: non puoi aggiungere ingressi sul posto.</p>
                     <template v-else>
                         <button type="button" class="font-semibold text-accent hover:underline" :aria-expanded="walkInFor === s.session_id" @click="openWalkIn(s)">＋ Ingresso sul posto</button>
-                        <span class="text-muted"> socio non prenotato: il contributo resta da incassare in segreteria</span>
+                        <span class="text-muted"> socio non prenotato: {{ account ? 'il contributo si incassa sul conto scelto sopra' : 'il contributo resta da incassare in segreteria' }}</span>
                         <form v-if="walkInFor === s.session_id" class="mt-3 flex flex-wrap items-end gap-3" @submit.prevent="sendWalkIn">
                             <label class="min-w-64 flex-1 space-y-1"><span class="block font-semibold">Socio</span>
                                 <select v-model="walkInForm.person_id" class="field w-full" required>

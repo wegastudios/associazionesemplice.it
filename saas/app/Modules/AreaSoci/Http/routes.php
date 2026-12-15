@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
 use App\Modules\AreaSoci\Http\Controllers\DonationCampaignsController;
@@ -20,6 +21,7 @@ use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
 use App\Modules\AreaSoci\Http\Controllers\PushController;
 use App\Modules\AreaSoci\Http\Controllers\PwaController;
+use App\Modules\AreaSoci\Http\Controllers\StaffCardController;
 use App\Modules\AreaSoci\Http\Controllers\StaffLinkController;
 use App\Modules\AreaSoci\Http\Controllers\TwoFactorController;
 use App\Modules\AreaSoci\Http\Controllers\WalletController;
@@ -53,6 +55,7 @@ $memberArea = function (): void {
 
     Route::middleware('member')->group(function (): void {
         Route::get('/', [MemberAreaController::class, 'card'])->name('member.home');
+        Route::get('/tessera/pdf', [MemberAreaController::class, 'cardPdf'])->middleware('throttle:member-receipt')->name('member.card.pdf');
         Route::get('/profilo', [MemberAreaController::class, 'profile'])->name('member.profile');
         Route::post('/tessera/rigenera', [MemberAreaController::class, 'regenerateCard'])->middleware('throttle:10,10')->name('member.card.regenerate');
         Route::put('/profilo', [MemberAreaController::class, 'updateProfile'])->middleware('throttle:member-profile')->name('member.profile.update');
@@ -78,6 +81,7 @@ $memberArea = function (): void {
         Route::get('/eventi-gestiti', [MemberEventStaffController::class, 'index'])->name('member.managed.events');
         Route::post('/eventi-gestiti/prenotazioni/{booking}/ingresso', [MemberEventStaffController::class, 'checkIn'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.checkin');
         Route::post('/eventi-gestiti/sul-posto', [MemberEventStaffController::class, 'walkIn'])->middleware('throttle:member-book')->name('member.managed.walk-in');
+        Route::post('/eventi-gestiti/prenotazioni/{booking}/incassa', [MemberEventStaffController::class, 'collect'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.collect');
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
         Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');
@@ -162,6 +166,13 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::post('/soci/{person}/area-soci/verifica-spegni', [StaffLinkController::class, 'twoFactorOff'])->whereUuid('person')->middleware('throttle:10,1')->name('member.staff.tfa-off');
 });
 
+// Gestionale: tessera e codice QR di un socio.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:people.view'])->prefix('gestionale')->group(function (): void {
+    Route::get('/soci/{person}/tessera', [StaffCardController::class, 'show'])->whereUuid('person')->name('member.staff.card');
+    Route::get('/soci/{person}/tessera/pdf', [StaffCardController::class, 'pdf'])->whereUuid('person')->middleware('throttle:60,1')->name('member.staff.card.pdf');
+    Route::post('/soci/{person}/tessera/rigenera', [StaffCardController::class, 'regenerate'])->whereUuid('person')->middleware(['can:people.edit', 'throttle:10,1'])->name('member.staff.card.regenerate');
+});
+
 // Gestionale: pagamenti online (impostazioni per chi gestisce l'associazione, elenco per la contabilità).
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
@@ -184,4 +195,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
     Route::put('/area-soci/wallet', [WalletController::class, 'update'])->middleware('can:org.settings')->name('member.staff.wallet');
     Route::post('/area-soci/wallet/google', [WalletController::class, 'saveGoogle'])->middleware(['can:org.settings', 'password.confirm', 'throttle:10,1'])->name('member.staff.wallet.google');
     Route::delete('/area-soci/wallet', [WalletController::class, 'clear'])->middleware(['can:org.settings', 'password.confirm'])->name('member.staff.wallet.clear');
+});
+
+// Aspetto della tessera: colore, logo e sfondo scelti dall'associazione.
+Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area', 'can:org.settings'])->prefix('gestionale/area-soci/tessera')->group(function (): void {
+    Route::get('/', [CardDesignController::class, 'edit'])->name('member.staff.card-design');
+    Route::post('/', [CardDesignController::class, 'update'])->middleware('throttle:20,1')->name('member.staff.card-design.save');
+    Route::get('/anteprima', [CardDesignController::class, 'preview'])->middleware('throttle:30,1')->name('member.staff.card-design.preview');
 });

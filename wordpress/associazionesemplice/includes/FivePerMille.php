@@ -84,6 +84,41 @@ final class FivePerMille {
 		Audit::log( 'fivepm.reported', 'fivepm', $id, array() );
 	}
 
+	/**
+	 * Segna la trasmissione del rendiconto al Ministero e la pubblicazione sul sito (con l'indirizzo della pagina). Data vuota = non ancora.
+	 * Servono il rendiconto registrato e, per la pubblicazione, l'indirizzo.
+	 *
+	 * @throws \InvalidArgumentException
+	 */
+	public static function mark( int $id, string $sent_on, string $published_on, string $url ): void {
+		$row = self::get( $id );
+		if ( ! $row ) {
+			throw new \InvalidArgumentException( Texts::t( '5 per mille non trovato.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		if ( empty( $row['reported_on'] ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Prima registra il rendiconto.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		$sent = '' === trim( $sent_on ) ? null : self::date( $sent_on );
+		$pub  = '' === trim( $published_on ) ? null : self::date( $published_on );
+		if ( ( '' !== trim( $sent_on ) && ! $sent ) || ( '' !== trim( $published_on ) && ! $pub ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Data non valida.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		foreach ( array( $sent, $pub ) as $d ) {
+			if ( $d && ( $d < (string) $row['reported_on'] || $d > Db::today() ) ) {
+				throw new \InvalidArgumentException( Texts::t( 'Le date vanno tra il rendiconto e oggi.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+			}
+		}
+		$url = trim( $url );
+		if ( '' !== $url && ( ! wp_http_validate_url( $url ) || ! preg_match( '#^https?://#i', $url ) ) ) {
+			throw new \InvalidArgumentException( Texts::t( 'Indirizzo della pagina non valido: scrivilo intero, con https://.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		if ( $pub && '' === $url ) {
+			throw new \InvalidArgumentException( Texts::t( 'Indica l\'indirizzo della pagina dove è pubblicato il rendiconto.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+		}
+		self::db()->update( Db::t( 'fivepm' ), array( 'sent_on' => $sent, 'published_on' => $pub, 'published_url' => '' === $url ? null : esc_url_raw( mb_substr( $url, 0, 255 ) ) ), array( 'id' => $id ) );
+		Audit::log( 'fivepm.marked', 'fivepm', $id, array_filter( array( 'sent_on' => $sent, 'published_on' => $pub ) ) );
+	}
+
 	public static function delete( int $id ): void {
 		if ( ! self::get( $id ) ) {
 			throw new \InvalidArgumentException( '5 per mille non trovato.' );

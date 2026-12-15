@@ -33,10 +33,10 @@ final readonly class VitaAssociativaDataExport implements DataExport
 
         $rows = [];
         foreach ($this->minutes->all() as $m) {
-            $rows[] = [$m['number'], $m['kind_label'], $m['meeting_date'], $m['place'], $m['title'], $m['attendees'], $m['agenda'], $m['body'], $m['approved_on'] ?? ''];
+            $rows[] = [$m['number'], $m['kind_label'], $m['meeting_date'], $m['place'], $m['title'], $m['attendees'], $m['agenda'], $m['body'], $m['approved_on'] ?? '', $m['signed_label'], $m['signed_name'], $m['signed_sha256']];
         }
         if ($rows !== []) {
-            $files['vita-associativa/verbali.csv'] = Csv::build(['Numero', 'Tipo', 'Data', 'Luogo', 'Titolo', 'Presenti', 'Ordine del giorno', 'Testo', 'Approvato il'], $rows);
+            $files['vita-associativa/verbali.csv'] = Csv::build(['Numero', 'Tipo', 'Data', 'Luogo', 'Titolo', 'Presenti', 'Ordine del giorno', 'Testo', 'Approvato il', 'Firma', 'File firmato', 'Impronta SHA-256'], $rows);
         }
 
         $list = [];

@@ -143,7 +143,7 @@ final readonly class EntryService
 
         return $this->connection()->transaction(function () use ($s, $personId, $accountId, $userId, $today): array {
             $b = $this->sessions->book($s->id, $personId, null, false, $userId);
-            $due = max(0, $b->fee_due_cents - ($this->sessions->paid([$b->id])[$b->id] ?? 0));
+            $due = max(0, $b->fee_due_cents - ($this->sessions->settled([$b->id])[$b->id] ?? 0));
             $receipt = $due > 0 ? $this->sessions->collect($b->id, $accountId, $today, null, null) : null;
             $this->attendance->markOne($s->activity_id, $today, $personId, true, $userId);
             $name = $this->sessions->participantLabel($b);

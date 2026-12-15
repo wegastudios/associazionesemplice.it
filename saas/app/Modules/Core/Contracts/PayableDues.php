@@ -44,12 +44,13 @@ interface PayableDues
     /**
      * La riga d'incasso di una voce, per la cassa della segreteria (incasso dal dovuto e cassa per più persone, dal plugin):
      * ricalcola e controlla la voce, compreso «non oltre il dovuto» con lo sconto (assert_within_due del plugin). Errori per
-     * la segreteria come InvalidArgumentException.
+     * la segreteria come InvalidArgumentException. $date è la data dell'incasso (Y-m-d), anche passata: competenza e fondi
+     * si calcolano su quella. vat_rate è l'aliquota IVA della voce (null = fuori campo), come nei collect del modulo.
      *
-     * @return array{category_id: string, person_id: string|null, activity_id: string|null, competence_month: string|null, description: string}
+     * @return array{category_id: string, person_id: string|null, activity_id: string|null, competence_month: string|null, description: string, vat_rate?: int|null}
      */
-    public function line(string $key, int $cents, int $discountCents, string $note): array;
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array;
 
-    /** Collega il movimento appena registrato alla voce (nella stessa transazione dell'incasso). */
-    public function attach(string $key, string $transactionId): void;
+    /** Collega il movimento appena registrato alla voce (nella stessa transazione dell'incasso, alla data dell'incasso). */
+    public function attach(string $key, string $transactionId, string $date): void;
 }

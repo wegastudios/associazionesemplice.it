@@ -16,7 +16,7 @@ const remove = (p) => window.confirm('Togliere questa persona dallo staff?') && 
 <template>
     <section class="mt-6 card p-4 sm:p-5" aria-labelledby="staff-title">
         <h2 id="staff-title" class="mb-1 text-lg font-bold">Gestori dell'evento</h2>
-        <p class="mb-3 text-sm text-muted">Vedono i prenotati e registrano gli ingressi dall'area soci, solo per questo evento. Con «può incassare sul posto» registrano anche l'ingresso di un socio che arriva senza prenotazione (se c'è posto): il contributo resta da incassare in segreteria. Il referente può già fare tutto questo.</p>
+        <p class="mb-3 text-sm text-muted">Vedono i prenotati e registrano gli ingressi dall'area soci, solo per questo evento. Con «può incassare sul posto» registrano anche l'ingresso di un socio che arriva senza prenotazione (se c'è posto) e incassano sul posto, in contanti o con il POS, sui conti di cassa dell'associazione. Il referente può già fare tutto questo.</p>
         <p v-if="!people.length" class="mb-3 text-sm text-muted">Nessun gestore oltre al referente.</p>
         <ul v-else class="mb-3 divide-y divide-line text-sm">
             <li v-for="p in people" :key="p.person_id" class="flex flex-wrap items-center gap-3 py-2">
