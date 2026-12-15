@@ -1455,6 +1455,38 @@ case "$ACTION" in
     echo "errori del log che parlano di siti: $(wc -l < "$F") righe, salvate in $F"
     prune_files sito-prova-stato
     ;;
+  sito-prova-elimina|sito-prova-elimina-esegui)
+    # Solo produzione. Ordine del titolare del 15/12/2026 («Elimina il vecchio Prova»): il vecchio sito dell'associazione di
+    # prova «PROVA – non cliente» occupa l'unico posto del piano. Ente e sito fissi. Senza «-esegui» conta e basta.
+    # Si ferma se l'ente è legato al portale, se il sito non è suo, se non è ritirato o se ha un indirizzo proprio.
+    # Prima di eliminare salva righe e versioni in un file (600): i file delle immagini invece non si recuperano.
+    [ "$(basename "$BASE")" = saas-demo ] && { echo "Solo in produzione." >&2; exit 1; }
+    F="$(newfile sito-prova-elimina)"
+    RUN=no; [ "$ACTION" = sito-prova-elimina-esegui ] && RUN=si
+    (cd "$BASE/current" && SITO_PROVA_RUN="$RUN" SITO_PROVA_COPIA="$F" "$PHP" artisan tinker --execute='
+      $id = "01a25c43-c68d-795c-aeb6-ba641be22187";
+      $pg = DB::connection("pgsql");
+      $org = $pg->table("core.orgs")->where("slug", "prova-non-cliente")->whereNull("deleted_at")->first(["id", "portal_ref"]);
+      if ($org === null || $org->portal_ref !== null) { echo "ESITO fermo: ente di prova assente o legato al portale", PHP_EOL; return; }
+      app(App\Modules\Core\Contracts\OrgContext::class)->run($org->id, function () use ($id, $pg, $org): void {
+        $site = App\Modules\Sito\Models\Site::query()->find($id);
+        if ($site === null) { echo "ESITO fermo: il sito non c è (già eliminato?)", PHP_EOL; return; }
+        $versions = App\Modules\Sito\Models\SiteVersion::query()->where("site_id", $id)->get();
+        $assets = App\Modules\Sito\Models\SiteAsset::query()->where("site_id", $id)->get();
+        echo "siti dell ente: ", App\Modules\Sito\Models\Site::query()->count(), "; stato del sito: ", $site->status, "; versioni: ", $versions->count(), "; immagini: ", $assets->count(), PHP_EOL;
+        if ($site->status !== "offline" || $site->custom_domain !== null) { echo "ESITO fermo: il sito non è ritirato o ha un indirizzo proprio", PHP_EOL; return; }
+        if (getenv("SITO_PROVA_RUN") !== "si") { echo "ESITO prova a vuoto: si può eliminare", PHP_EOL; return; }
+        $copy = json_encode(["site" => $site->getAttributes(), "versions" => $versions->map->getAttributes(), "assets" => $assets->map->getAttributes()], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if (file_put_contents((string) getenv("SITO_PROVA_COPIA"), $copy) !== strlen($copy)) { echo "ESITO fermo: copia non salvata", PHP_EOL; return; }
+        app(App\Modules\Sito\Services\SiteService::class)->delete($site);
+        $pg->table("core.platform_audit")->insert(["id" => (string) Str::uuid7(), "staff_id" => null, "action" => "trial_site.deleted", "subject" => $org->id, "details" => json_encode(["site" => $id, "slug" => "prova-non-cliente"], JSON_THROW_ON_ERROR), "ip" => null, "created_at" => now()]);
+        echo "ESITO eliminato; siti dell ente: ", App\Modules\Sito\Models\Site::query()->count(), PHP_EOL;
+      });
+    ') >"$F.log" 2>&1 || true
+    chmod 600 "$F.log"
+    grep -E "^(siti dell ente|ESITO)" "$F.log" || { echo "$ACTION: non riuscita, dettagli in $F.log" >&2; exit 1; }
+    if [ "$RUN" = si ]; then grep -q "^ESITO eliminato" "$F.log" || exit 1; echo "copia salvata in $F"; else rm -f "$F" "$F.log"; fi
+    ;;
   accendi-sito-prova|spegni-sito-prova)
     # Solo produzione. Decisione del titolare del 3/12/2026 («le due di gestionale procediamo», punto 5): il Sito acceso
     # SOLO per l'associazione di prova «PROVA – non cliente» (sito pilota); SAAS_SITE globale resta spento e non si tocca.
