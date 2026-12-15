@@ -86,7 +86,7 @@ Offriamo assistenza per email e dal sito di supporto, nei giorni lavorativi, con
 18.3 **Oggetto, durata e natura.** Oggetto: conservazione ed elaborazione dei dati inseriti per le funzioni acquistate. Durata: finché il servizio è attivo, più i 12 mesi di conservazione dell'art. 8. Categorie di dati: anagrafici, di contatto, fiscali, di partecipazione, di pagamento, certificati e documenti (anche relativi alla salute, se li inserisci). Categorie di interessati: soci, volontari, partecipanti, famiglie e minori, fornitori.
 18.4 **Riservatezza e sicurezza.** Chi lavora per noi è vincolato alla riservatezza. Adottiamo misure tecniche e organizzative adeguate (accessi per ruolo, verifica in due passaggi, cifratura, copie di sicurezza, registro delle operazioni).
 18.5 **Sub-responsabili.** Ci avvaliamo dei fornitori dell'Allegato A. Se ne aggiungiamo o cambiamo uno, ti avvisiamo con almeno **10 giorni** di anticipo; se hai un motivo fondato di opporti puoi disdire senza penali. Imponiamo loro gli stessi obblighi di protezione.
-18.6 **Trasferimenti.** I dati degli iscritti stanno in UE. Alcune funzioni facoltative usano fornitori extra-UE (Allegato A): le attiviamo solo se le scegli, e solo con le garanzie previste dalla legge (clausole contrattuali tipo o decisione di adeguatezza). L'editor dei siti non riceve dati dei soci.
+18.6 **Trasferimenti.** I dati degli iscritti stanno in UE. Alcune funzioni facoltative usano fornitori extra-UE (Allegato A): le attiviamo solo se le scegli, e solo con le garanzie previste dalla legge (clausole contrattuali tipo o decisione di adeguatezza). L'editor dei siti non riceve dati dei soci. Se colleghi il tuo Google Drive o OneDrive per la copia dei tuoi file, questi vanno nel tuo account, scelto da te, e **dichiari tu che i dati nel tuo cloud saranno in UE**: la scelta e il contratto con Google o Microsoft sono tuoi (vedi Allegato A).
 18.7 **Diritti degli interessati.** Ti aiutiamo, con gli strumenti del servizio, a rispondere alle richieste degli interessati (accesso, rettifica, cancellazione, portabilità).
 18.8 **Violazioni.** Se veniamo a sapere di una violazione dei dati ti avvisiamo senza ritardo ingiustificato, di norma entro 48 ore dalla scoperta, con le informazioni di cui hai bisogno per notificare.
 18.9 **Controlli.** Ti diamo le informazioni necessarie per dimostrare il rispetto degli obblighi e ammettiamo verifiche ragionevoli, con preavviso e nel rispetto della riservatezza degli altri clienti.
@@ -128,10 +128,12 @@ Elenco dei fornitori di cui ci avvaliamo per il trattamento dei dati personali c
 - **SupportHost** (hosting): server del gestionale, database, file e copie di sicurezza cifrate. Dati in UE.
 - **Server di posta di SupportHost**: email di servizio e avvisi. Dati in UE.
 - **Emailit** (invio email): email di servizio e avvisi.
-- **Microsoft (OneDrive)**: seconda copia dei soli file di backup già cifrati; Microsoft non ha la chiave di cifratura.
+- **Microsoft (OneDrive, nostro account)**: seconda copia dei soli file di backup già cifrati; Microsoft non ha la chiave di cifratura.
 - **Stripe** (Stripe Payments Europe, Irlanda): pagamento degli abbonamenti al gestionale. Dati in UE.
 
 I pagamenti dei soci alle associazioni (quote, eventi) passano dall'account Stripe o PayPal di ogni associazione, con le sue chiavi: in quel caso l'associazione è cliente diretta del circuito e non è un nostro sub-responsabile.
+
+Se colleghi il tuo Google Drive o il tuo OneDrive per la copia di sicurezza dei tuoi file, Google e Microsoft sono **tuoi fornitori e non nostri sub-responsabili**: è un OneDrive diverso da quello, nostro, che usiamo per le copie cifrate dei nostri backup. I file vanno solo nell'account che scegli tu, intestato all'associazione; noi conserviamo soltanto il permesso di accesso, cifrato. Dichiari tu che i dati nel tuo cloud saranno in UE, a tuo carico. Le copie non seguono le nostre cancellazioni: le gestisci tu e garantisci tu i tempi di conservazione previsti dalla legge.
 
 **Previsti, solo se acquisti la funzione corrispondente**
 
