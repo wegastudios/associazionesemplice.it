@@ -78,6 +78,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Calendario dell'evento: Mese e giorno, con selettore della data, e pacchetti con ingressi ancora da usare | ✓ | ✓ | ✓ |
 | Pagine pubbliche degli eventi: Una pagina per ogni evento o corso con locandina e descrizione, elenco a schede per mese, calendario mensile con filtri per categoria, salvataggio nel calendario (.ics), dati strutturati per Google e prenotazione dei soci direttamente dalla pagina | ✓ | ✓ | ✓ |
 | Prenotazione per più persone dall'area soci: In un solo modulo il socio prenota per sé, per i suoi ospiti (anche nuovi), per i minori di cui è tutore e per altri soci (cognome e numero di tessera). Vede il totale prima di confermare; si prenotano tutti o nessuno, al massimo 10 persone. Il contributo è a carico di chi prenota | ✓ | ✓ | ✓ |
+| Cedi il posto a un'altra persona: Anche per eventi a pagamento; la ricevuta resta a chi ha pagato | ✓ | ✓ | ✓ |
 | Iscrizione ai corsi per più persone dall'area soci: In un solo modulo il socio chiede l'iscrizione per sé, per i suoi ospiti (anche nuovi), per i minori di cui è tutore e per altri soci (cognome e numero di tessera), al massimo 10 persone. La segreteria approva una per una o con «Approva tutte». Chi iscrive un altro socio paga il primo mese | ✓ | ✓ | ✓ |
 | Verifica in due passaggi: Codice di 6 cifre da un'app e 10 codici di riserva, per soci e utenti WordPress; l'associazione può richiederla a dipendenti e segreteria e ai soci | ✓ | ✓ | ✓ |
 | Regole dei corsi in AssoCrediti: L'associazione sceglie se pagare il mese in AssoCrediti, se restituire in AssoCrediti e il pagamento del genitore per il minorenne; la quota dell'istruttore dei mesi pagati in AssoCrediti si accantona in AssoCrediti | — | ✓ | ✓ |
@@ -174,6 +175,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Verifiche di fine anno: La chiusura si blocca se mancano le spese documentate dei rimborsi | — | — | ✓ |
 | Avviso di disavanzo: Avviso se un anno fiscale passato ancora aperto è in disavanzo (non blocca la chiusura) | — | — | ✓ |
 | Regole fiscali impostabili, con «valido dal» e storico (con il piano senza parte fiscale: rimborsi e sport) | — | ✓ | ✓ |
+| Partita doppia: libro giornale, ratei e risconti, beni e ammortamenti, stato patrimoniale e rendiconto gestionale (da far controllare) | — | — | ✓ |
 | Trasparenza dei contributi pubblici (da far controllare) | — | — | ✓ |
 | Relazione di missione, Mod. C (da far controllare) | — | — | ✓ |
 | Prospetto Legge 398 (da far controllare) | — | — | ✓ |
