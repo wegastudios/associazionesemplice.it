@@ -146,6 +146,8 @@ MD,
 
 ## AI con la tua chiave
 In **Gestione → AI con la tua chiave** (titolare e amministratore) scegli il **Fornitore** (Anthropic, OpenAI, Google Gemini, Mistral), il **Modello** e incolla la **Chiave**; **«Prova il collegamento»** controlla che funzioni. Paghi direttamente al fornitore. La chiave resta cifrata e non si mostra più. Per evitare abusi c'è un **tetto tecnico di richieste al mese** per ogni funzione, che si azzera ogni mese.
+Per salvare la chiave confermi con la password. Se colleghi anche il **Sito**, le pagine si scrivono con l'AI solo se la chiave c'è: senza chiave non si consuma nessuna riscrittura.
+
 
 ## Domande sui dati
 In **Cassa e conti → Domande sui dati** scrivi in italiano (fino a 300 caratteri), per esempio «quanti soci avevamo negli ultimi due anni?». **L'AI sceglie il calcolo, i numeri li calcola il gestionale.** **Non scrivere nomi o dati di persone**: la domanda va al fornitore, i dati no. Ognuno vede solo i dati dei propri permessi e solo la propria cronologia, che resta 90 giorni (**«Cancella»** per toglierla prima). Si può chiedere di soci, corsi ed eventi, entrate e uscite, saldi dei conti, quote, erogazioni liberali, risultato per attività e, con il preventivo acceso, preventivo e consuntivo.
