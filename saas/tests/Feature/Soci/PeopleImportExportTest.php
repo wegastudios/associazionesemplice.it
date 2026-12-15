@@ -136,7 +136,7 @@ it('fa anteprima e import dalla pagina, solo a chi modifica i soci', function ()
     $upload = fn () => UploadedFile::fake()->createWithContent('soci.csv', "Nome;Cognome;Email\nEva;Blu;eva@example.com\nSenza;Nulla;\n");
 
     $this->actingAs($acc)->get('/gestionale/soci/importa')->assertForbidden();
-    $this->actingAs($acc)->get('/gestionale/soci/esporta')->assertForbidden();
+    $this->actingAs($acc)->get('/gestionale/soci/esporta')->assertOk();
 
     $this->actingAs($op)->get('/gestionale/soci/importa')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Soci/Importa')->where('preview', null));
     $this->post('/gestionale/soci/importa', ['file' => $upload(), 'default_type' => 'ordinary'])

@@ -265,7 +265,7 @@ it('il commercialista vede la pagina ma non decide né paga', function (): void 
 
     $this->actingAs($acc)->get('/gestionale/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canManage', false)->etc());
     $this->actingAs($acc)->post("/gestionale/rimborsi/{$id}/approva")->assertForbidden();
-    $this->actingAs($acc)->get('/gestionale/rimborsi/esporta')->assertForbidden();
+    $this->actingAs($acc)->get('/gestionale/rimborsi/esporta')->assertOk();
 });
 
 it('con l\'interruttore spento le pagine non ci sono', function (): void {
