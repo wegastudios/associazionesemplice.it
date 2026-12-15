@@ -5,11 +5,11 @@ import { computed } from 'vue';
 // Sezione «Sul sito» della scheda di un'attività (add-on Sito): la mostra la pagina solo se il server la manda.
 const props = defineProps({ activityId: { type: String, required: true }, site: { type: Object, required: true } });
 
-// Le due scelte per i non soci arrivano solo con l'interruttore delle richieste dal sito acceso (site.requests).
+// Le scelte per i non soci arrivano solo con l'interruttore delle richieste dal sito acceso (site.requests).
 const requests = props.site.requests ?? null;
 const form = useForm({
     on_site: props.site.on_site, description: props.site.description ?? '', poster: null, remove_poster: false,
-    ...(requests ? { site_requests: requests.enabled, site_approval: requests.approval } : {}),
+    ...(requests ? { site_requests: requests.enabled, site_approval: requests.approval, site_max_seats: requests.max_seats } : {}),
 });
 const error = computed(() => usePage().props.errors?.site);
 const pick = (e) => { form.poster = e.target.files?.[0] ?? null; form.remove_poster = false; };
@@ -31,7 +31,18 @@ const save = () => form.post(`/gestionale/attivita/${props.activityId}/sito`, { 
                 <label v-if="form.site_requests" class="flex min-h-11 items-center gap-2 font-semibold">
                     <input v-model="form.site_approval" type="checkbox" class="size-5"> Le richieste vanno approvate dalla segreteria
                 </label>
+                <div v-if="form.site_requests">
+                    <label for="sito-posti" class="block font-semibold">Numero massimo di posti per richiesta</label>
+                    <input id="sito-posti" v-model="form.site_max_seats" type="number" min="0" max="10" class="field mt-1 w-24" aria-describedby="sito-posti-aiuto">
+                    <p id="sito-posti-aiuto" class="caption">Chi scrive può chiedere posti anche per altre persone, al massimo 10. 0 = nessun altro limite, 1 = un posto per volta.</p>
+                </div>
                 <p class="caption">Chi non è socio conferma la richiesta dall'email e diventa ospite; senza approvazione il posto si prenota da solo. Le richieste da approvare sono in Attività → Richieste dal sito.</p>
+            </div>
+            <div v-else-if="requests && requests.courses" class="space-y-1">
+                <label class="flex min-h-11 items-center gap-2 font-semibold">
+                    <input v-model="form.site_requests" type="checkbox" class="size-5"> I non soci possono chiedere l'iscrizione dal sito
+                </label>
+                <p class="caption">Chi non è socio conferma la richiesta dall'email; la segreteria la approva sempre, in Attività → Richieste dal sito. Approvando diventa ospite ed è iscritto dal mese in corso.</p>
             </div>
             <div>
                 <label for="sito-descrizione" class="block font-semibold">Descrizione per il sito</label>
