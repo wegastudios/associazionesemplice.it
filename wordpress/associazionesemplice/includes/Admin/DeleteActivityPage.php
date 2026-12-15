@@ -1,6 +1,7 @@
 <?php
 namespace AssociazioneSemplice\Admin;
 
+use AssociazioneSemplice\ActivityKind;
 use AssociazioneSemplice\ActivityReset;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Html;
@@ -88,7 +89,8 @@ final class DeleteActivityPage {
 		}
 		$id = Ui::get_int( 'id' );
 		$p  = ActivityReset::preview( $id );
-		Ui::header( 'Elimina l\'evento' );
+		$course = $p && ActivityKind::COURSE === (string) ( $p['activity']['kind'] ?? '' ); // un corso si chiama corso, non evento
+		Ui::header( $course ? 'Elimina il corso' : 'Elimina l\'evento' );
 		if ( ! $p ) {
 			echo '<p>L\'evento non esiste (più).</p><p><a href="' . esc_url( Ui::url( 'asem-activities' ) ) . '">← Torna all\'elenco</a></p>';
 			Ui::footer();
@@ -97,7 +99,7 @@ final class DeleteActivityPage {
 		$a    = $p['activity'];
 		$back = Ui::url( 'asem-activity', array( 'id' => $id ) );
 		echo '<h2>' . esc_html( $a['name'] ) . '</h2>';
-		echo '<div class="notice notice-error inline"><p><strong>Operazione definitiva.</strong> L\'eliminazione cancella l\'evento e tutti i suoi dati e non si può annullare. Prima scarica una <a href="' . esc_url( Ui::url( 'asem-backup' ) ) . '">copia di sicurezza</a>.</p></div>';
+		echo '<div class="notice notice-error inline"><p><strong>Operazione definitiva.</strong> L\'eliminazione cancella ' . ( $course ? 'il corso' : 'l\'evento' ) . ' e tutti i suoi dati e non si può annullare. Prima scarica una <a href="' . esc_url( Ui::url( 'asem-backup' ) ) . '">copia di sicurezza</a>.</p></div>';
 
 		echo '<h3>Cosa verrà eliminato</h3><ul style="list-style:disc;margin-left:20px">'
 			. '<li>' . (int) $p['sessions'] . ( 1 === $p['sessions'] ? ' data' : ' date' ) . ' e tutte le prenotazioni (' . (int) $p['bookings'] . ' attive), la lista d\'attesa e le presenze</li>'
@@ -106,9 +108,9 @@ final class DeleteActivityPage {
 			. ( $p['fund_cents'] > 0 ? '<li>' . esc_html( \AssociazioneSemplice\Texts::t( 'quanto resta nel fondo per il rimborso del referente (oggi {cents}) si libera e torna all\'associazione; le quote degli incassi che si annullano smettono di contare da sole', array( 'cents' => Money::format( (int) $p['fund_cents'] ) ) ) ) . '</li>' : '' )
 			. '</ul>';
 
-		echo '<h3>Soldi collegati all\'evento</h3>';
+		echo '<h3>' . ( $course ? 'Soldi collegati al corso' : 'Soldi collegati all\'evento' ) . '</h3>';
 		if ( ! $p['income']['count'] && ! $p['expense']['count'] ) {
-			echo '<p>Nessun incasso né spesa registrati per questo evento: la prima nota non cambia.</p>';
+			echo '<p>Nessun incasso né spesa registrati per ' . ( $course ? 'questo corso' : 'questo evento' ) . ': la prima nota non cambia.</p>';
 		} else {
 			echo '<ul style="list-style:disc;margin-left:20px"><li><strong>' . (int) $p['income']['count'] . ' incassi</strong> per ' . esc_html( Money::format( (int) $p['income']['cents'] ) )
 				. ( $p['income']['online_cents'] > 0 ? ' (di cui ' . esc_html( Money::format( (int) $p['income']['online_cents'] ) ) . ' pagati online)' : '' ) . '</li>'
@@ -132,7 +134,7 @@ final class DeleteActivityPage {
 			if ( $p['recipients'] > 0 ) {
 				echo '<p><label><input type="checkbox" name="notify" value="1" checked> Avvisa per email ' . ( 1 === (int) $p['recipients'] ? 'la persona prenotata o iscritta' : 'le ' . (int) $p['recipients'] . ' persone prenotate o iscritte' ) . ' con un indirizzo email</label></p>';
 			}
-			echo '<p><button class="button button-primary" style="background:#b32d2e;border-color:#b32d2e">Elimina l\'evento</button> <a class="button" href="' . esc_url( $back ) . '">Annulla</a></p>';
+			echo '<p><button class="button button-primary" style="background:#b32d2e;border-color:#b32d2e">' . ( $course ? 'Elimina il corso' : 'Elimina l\'evento' ) . '</button> <a class="button" href="' . esc_url( $back ) . '">Annulla</a></p>';
 			Ui::form_close();
 			Ui::footer();
 			return;

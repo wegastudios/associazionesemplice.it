@@ -17,6 +17,7 @@ use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
+use App\Modules\AreaSoci\Http\Controllers\MemberStatementController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\ProcessingFeesController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
@@ -63,6 +64,7 @@ $memberArea = function (): void {
         Route::put('/profilo/consensi', [MemberAreaController::class, 'consent'])->middleware('throttle:30,10')->name('member.profile.consent');
         Route::get('/quote', [MemberAreaController::class, 'payments'])->name('member.payments');
         Route::get('/ricevute/{receipt}.pdf', [MemberAreaController::class, 'receipt'])->whereUuid('receipt')->middleware('throttle:member-receipt')->name('member.receipt');
+        Route::get('/attestazione/{year}.pdf', [MemberStatementController::class, 'show'])->where('year', '20[0-9]{2}')->middleware('throttle:member-receipt')->name('member.statement');
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
         Route::get('/calendario.ics', [MemberAreaController::class, 'calendar'])->middleware('throttle:member-receipt')->name('member.calendar');
         Route::get('/prenotazioni/{booking}/biglietto', [MemberAreaController::class, 'ticket'])->whereUuid('booking')->middleware('throttle:member-receipt')->name('member.events.ticket');
