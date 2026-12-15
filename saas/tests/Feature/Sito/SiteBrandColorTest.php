@@ -40,3 +40,26 @@ it('salva il colore ufficiale, lo scurisce se troppo chiaro e permette di tornar
     expect(($this->theme)())->toMatchArray(['palette' => 'bosco'])->not->toHaveKey('primary');
     $this->actingAs($this->anna)->put($this->url, ['palette' => 'fluo'])->assertSessionHasErrors('palette');
 });
+
+it('il logo va nell\'intestazione, resta dopo la riscrittura e si propongono i suoi colori', function (): void {
+    $img = imagecreatetruecolor(60, 60);
+    imagefill($img, 0, 0, (int) imagecolorallocate($img, 255, 255, 255));
+    imagefilledrectangle($img, 5, 5, 40, 40, (int) imagecolorallocate($img, 200, 30, 40));
+    ob_start();
+    imagepng($img);
+    $png = (string) ob_get_clean();
+    expect(App\Modules\Sito\Services\LogoColors::from($png))->toBe(['#c81e28'])
+        ->and(App\Modules\Sito\Services\LogoColors::from('non è un\'immagine'))->toBe([]);
+
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/logo", ['logo' => Illuminate\Http\UploadedFile::fake()->createWithContent('logo.png', $png)])->assertSessionHasNoErrors();
+    $logo = fn () => $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($this->id)->draft_spec['site']['logo'] ?? null);
+    expect($logo()['asset'])->toBeString();
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('theme.logo', $logo()['asset'])->where('theme.suggested.0', '#c81e28'));
+
+    $spec = $this->orgContext()->run($this->alfa->id, fn () => Site::query()->findOrFail($this->id)->draft_spec);
+    $html = (new App\Modules\Sito\Generator\SiteGenerator)->generate($spec, new App\Modules\Sito\Generator\SiteIdentity('Circolo'))['index.html'];
+    expect($html)->toContain('class="brand"')->toContain('/media/'.$logo()['asset'].'.webp');
+
+    $this->actingAs($this->anna)->delete("/gestionale/sito/{$this->id}/logo")->assertSessionHasNoErrors();
+    expect($logo())->toBeNull();
+});

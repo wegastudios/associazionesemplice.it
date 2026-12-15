@@ -379,7 +379,7 @@ final class SiteGenerator
             .($this->consent->isEmpty() ? '' : '<link rel="stylesheet" href="'.$depth.'assets/consenso.css"><script src="'.$depth.'assets/consenso.js" defer></script>')
             .$head
             .'</head><body><a class="skip" href="#contenuto">Vai al contenuto</a>'
-            .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.self::e($siteName).'</a>'
+            .'<header class="site-header"><div class="wrap"><a class="brand" href="/">'.$this->image($site, 'logo').self::e($siteName).'</a>'
             .'<nav class="nav" aria-label="Menu principale">'.$menu.'</nav></div></header>'
             .'<main id="contenuto">'.$body.'</main>'
             .$this->footer($identity).$actionHtml.self::whatsapp($site, $identity).'</body></html>'."\n";
