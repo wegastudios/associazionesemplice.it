@@ -1513,7 +1513,7 @@ final class ActivitiesPage {
 						Ui::form_open( 'asem_transfer_booking', $back );
 						echo wp_kses( Ui::hidden( 'activity_id', $id ) . Ui::hidden( 'session_id', $s['id'] ) . Ui::hidden( 'person_id', $b['person_id'] ), Html::allowed() );
 						Ui::echo_person_select( '', 'to_person_id', array(), null, '— scegli la nuova persona —', 'asem-tr-' . (int) $s['id'] . '-' . (int) $b['person_id'], ' <button class="button button-small">Cedi il posto</button>', true ); // sempre la ricerca: una tendina per ogni prenotato pesa troppo, e chi ha già il posto lo rifiuta il server
-						echo '<p class="description">Il pagamento già fatto passa alla nuova persona; se il suo contributo è maggiore (es. ospite) resta da pagare la differenza. Se il posto era prenotato e pagato da un altro socio, il pagante resta lui.</p>';
+						echo '<p class="description">Il pagamento già fatto vale per la nuova persona, ma la ricevuta resta a chi ha pagato. Se il contributo della nuova persona è maggiore (es. ospite) resta da pagare la differenza.</p>';
 						Ui::form_close();
 						echo '</details>';
 						$move_opts = self::move_options( $id, (int) $s['id'] );

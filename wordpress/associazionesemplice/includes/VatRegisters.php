@@ -10,12 +10,13 @@ defined( 'ABSPATH' ) || exit;
  * 24 e 25; dal 1/1/2027 TU IVA artt. 86, 87 e 88, da far controllare):
  * - vendite: gli incassi con l'aliquota e un riferimento di fattura (che comincia con «FE» o «Fatt»), le uscite nella stessa forma come note di credito;
  * - corrispettivi: gli altri incassi con l'aliquota, sommati per giorno e aliquota;
- * - acquisti: le spese con l'aliquota; con il pro-rata dell'anno conta l'IVA detraibile.
+ * - acquisti: le spese con l'aliquota; conta l'IVA detraibile: la percentuale scritta sulla spesa in uso promiscuo, poi il pro-rata dell'anno;
+ * - reverse charge: spese senza IVA in prima nota, in un elenco a parte fuori dal riepilogo ({@see ExpenseVat}).
  * Liquidazione mensile o trimestrale (DPR 100/98 art. 1; DPR 542/99 art. 7): versamento entro il 16 del mese dopo o del secondo mese dopo il
  * trimestre, il quarto entro il 16 marzo; agosto al 20; sabati e festivi al primo giorno lavorativo.
  * La liquidazione definitiva è del commercialista (decisione del titolare, 3/12/2026): qui un riepilogo indicativo (IVA a debito, a credito,
  * credito dal periodo prima) e la scadenza come promemoria. Niente interessi, rinvii, acconto né dichiarazione. La liquidazione chiusa resta
- * com'era. Non ancora qui: la percentuale detraibile delle spese in uso promiscuo e il reverse charge (servono campi nuovi in prima nota).
+ * com'era.
  * Le scelte stanno nell'opzione OPTION (compresa nelle copie di sicurezza). Importi in centesimi; percentuali in centesimi di punto.
  */
 final class VatRegisters {
@@ -72,8 +73,9 @@ final class VatRegisters {
 		return array( 'debit' => $debit, 'credit' => $credit, 'carried_in' => $carried_in, 'balance' => $balance, 'payable' => max( 0, $balance ), 'carried_out' => max( 0, -$balance ) );
 	}
 
-	/** IVA detraibile di un acquisto con il pro-rata dell'anno (vuoto = nessuno). */
-	public static function deductible( int $vat, ?int $prorata_bp ): int {
+	/** IVA detraibile di un acquisto: la percentuale della spesa (vuota = tutta), poi il pro-rata dell'anno (vuoto = nessuno). */
+	public static function deductible( int $vat, ?int $prorata_bp, ?int $expense_bp = null ): int {
+		$vat = null === $expense_bp ? $vat : (int) round( $vat * $expense_bp / 10000 );
 		return null === $prorata_bp ? $vat : (int) round( $vat * $prorata_bp / 10000 );
 	}
 
@@ -156,7 +158,7 @@ final class VatRegisters {
 					}
 				}
 			} else {
-				$line['deductible'] = self::deductible( $vat, $prorata );
+				$line['deductible'] = self::deductible( $vat, $prorata, ExpenseVat::bp( (int) $r['id'] ) );
 				$out['purchases'][] = $line;
 			}
 		}

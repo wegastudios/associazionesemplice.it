@@ -1,5 +1,5 @@
 import { createApp, h } from 'vue';
-import { createInertiaApp, router } from '@inertiajs/vue3';
+import { createInertiaApp, router, usePage } from '@inertiajs/vue3';
 
 // I font passano da Vite e finiscono nel manifest: app.blade.php precarica quello del testo con Vite::asset().
 import.meta.glob('../fonts/*.woff2');
@@ -21,7 +21,11 @@ createInertiaApp({
         return page();
     },
     setup({ el, App, props, plugin }) {
-        createApp({ render: () => h(App, props) }).use(plugin).mount(el);
+        const app = createApp({ render: () => h(App, props) }).use(plugin);
+        // Testi personalizzati dell'associazione (resources/js/testi/trasforma.js): senza, il testo resta quello scritto nella pagina.
+        const page = usePage();
+        app.config.globalProperties.$testo = (testo) => page.props?.testi?.[testo] ?? testo;
+        app.mount(el);
     },
     progress: { color: '#EFCA5C' },
 });

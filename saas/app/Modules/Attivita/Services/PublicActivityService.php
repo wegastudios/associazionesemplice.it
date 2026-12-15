@@ -6,6 +6,7 @@ namespace App\Modules\Attivita\Services;
 
 use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\PublicActivities;
+use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Cifratura\Contracts\EncryptedFiles;
 use App\Modules\Cifratura\Contracts\StorageFull;
@@ -109,9 +110,10 @@ final readonly class PublicActivityService implements PublicActivities
 
     /**
      * «Sul sito» e descrizione pubblica, dalla scheda dell'attività. Con l'interruttore delle richieste dal sito acceso anche
-     * le due scelte per i non soci ($requests: possono chiedere un posto; $approval: la richiesta va approvata); null = non cambiano.
+     * le scelte per i non soci ($requests: possono chiedere un posto o l'iscrizione; $approval: la richiesta va approvata;
+     * $maxSeats: posti al massimo per richiesta, 0 = il limite generale); null = non cambiano.
      */
-    public function update(string $activityId, bool $onSite, ?string $description, ?bool $requests = null, ?bool $approval = null): void
+    public function update(string $activityId, bool $onSite, ?string $description, ?bool $requests = null, ?bool $approval = null, ?int $maxSeats = null): void
     {
         $description = $description === null ? null : trim($description);
         if ($description !== null && mb_strlen($description) > 3000) {
@@ -129,6 +131,9 @@ final readonly class PublicActivityService implements PublicActivities
             }
             if ($approval !== null) {
                 $values['site_approval'] = $details['site_approval'] = $approval;
+            }
+            if ($maxSeats !== null) {
+                $values['site_max_seats'] = $details['site_max_seats'] = max(0, min(PublicRequests::MAX_SEATS, $maxSeats));
             }
         }
         $updated = $this->connection()->table('app.activities')->where('id', $this->id($activityId))->update($values);
@@ -194,12 +199,12 @@ final readonly class PublicActivityService implements PublicActivities
     /**
      * Le scelte per il sito; `requests` è null con l'interruttore delle richieste dal sito spento (le spunte non si mostrano).
      *
-     * @return array{on_site: bool, description: string|null, has_poster: bool, requests: array{enabled: bool, approval: bool, events: bool}|null}
+     * @return array{on_site: bool, description: string|null, has_poster: bool, requests: array{enabled: bool, approval: bool, max_seats: int, events: bool, courses: bool}|null}
      */
     public function settings(string $activityId): array
     {
         $r = $this->connection()->table('app.activities')->where('id', $this->id($activityId))
-            ->first(['on_site', 'public_description', 'poster_path', 'site_requests', 'site_approval', 'kind']);
+            ->first(['on_site', 'public_description', 'poster_path', 'site_requests', 'site_approval', 'site_max_seats', 'kind']);
 
         return [
             'on_site' => $r instanceof stdClass && ($r->on_site ?? false) === true,
@@ -208,8 +213,10 @@ final readonly class PublicActivityService implements PublicActivities
             'requests' => $this->features->enabled(Feature::PublicRequests) ? [
                 'enabled' => $r instanceof stdClass && ($r->site_requests ?? false) === true,
                 'approval' => $r instanceof stdClass && ($r->site_approval ?? false) === true,
-                // Fase 1: solo gli eventi con prenotazioni (date) accettano le richieste dal sito.
+                'max_seats' => $r instanceof stdClass && is_numeric($r->site_max_seats ?? null) ? (int) $r->site_max_seats : 0,
+                // Le richieste dal sito valgono per gli eventi con prenotazioni (date) e per i corsi.
                 'events' => $r instanceof stdClass && ($r->kind ?? null) === 'recurring',
+                'courses' => $r instanceof stdClass && ($r->kind ?? null) === 'course',
             ] : null,
         ];
     }

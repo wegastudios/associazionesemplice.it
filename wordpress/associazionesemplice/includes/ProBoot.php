@@ -45,7 +45,7 @@ final class ProBoot {
 		'funds'      => array( 'asem-accounts', 'asem-transfer', 'asem-group' ),
 		'receipts'   => array( 'asem-receipt-replace', 'asem-receipt-check' ),
 		'reports'    => array( 'asem-reports' ),
-		'fiscal'     => array( 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency', 'asem-mission' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
+		'fiscal'     => array( 'asem-double-entry', 'asem-accounting', 'asem-statement', 'asem-acct', 'asem-transparency', 'asem-mission' ), // Opzioni contabili (cassa o competenza): scelta fiscale, Pro Fiscale (4/12/2026)
 		'watch'      => array( 'asem-watch' ),
 		'fivepm'     => array( 'asem-fivepm' ),
 		'vat'        => array( 'asem-l398', 'asem-vat-registers' ),
@@ -93,7 +93,7 @@ final class ProBoot {
 	 * Versione dello schema delle tabelle del Pro (la storia dei cambi è accanto a {@see ProSchema::VERSION}, che vale questa).
 	 * Sta qui perché si confronta a ogni richiesta: ProSchema, grande, si carica solo quando c'è da aggiornare.
 	 */
-	const SCHEMA_VERSION = '23';
+	const SCHEMA_VERSION = '24';
 
 	/** Opzione con la versione salvata dello schema del Pro (la stessa di {@see ProSchema::VERSION_OPTION}). */
 	const SCHEMA_OPTION = 'asem_pro_db_version';
@@ -191,6 +191,8 @@ final class ProBoot {
 		StatementSnapshot::register(); // rendiconto fotografato alla chiusura di un anno fiscale e PDF emesso
 		self::receipt_files(); // PDF definitivi delle ricevute: file nella cartella privata, copia di sicurezza, lotti alla chiusura dell'anno
 		add_action( 'asem_backup_page_after', array( Admin\ReceiptCheckPage::class, 'backup_card' ), 20 ); // verifica delle impronte, nelle pagine Copia di sicurezza…
+		add_action( 'asem_year_closing', array( DoubleEntry::class, 'on_closing' ), 20 ); // partita doppia: fotografia dell'anno che si chiude
+		add_action( 'asem_members_suspended_expired', array( DoubleEntryBook::class, 'on_suspended' ) ); // partita doppia: la quota da incassare di chi non ha rinnovato diventa una perdita
 		add_action( 'asem_years_page_after', array( Admin\ReceiptCheckPage::class, 'years_card' ), 25 ); // … e Anni fiscali
 		add_filter( 'asem_ceded_payer_ok', array( Receipts::class, 'ceded_payer_ok' ), 10, 3 ); // posti ceduti prima della 1.5.0: una ricevuta uscita con un altro nome non si sposta da sola
 		add_action( // l'annullo di un incasso annulla subito la ricevuta emessa (Receipts::register() parte solo sulle richieste di scarico, non su quelle di annullo)
@@ -369,6 +371,7 @@ final class ProBoot {
 	public static function settings_defaults( $d ) {
 		$d['license_key'] = ''; // chiave di licenza
 		$d['fiscal_rules'] = array(); // regole fiscali cambiate dall'ente (FiscalRules): vuoto = valori di legge
+		$d['double_entry_on'] = 0; // partita doppia (DoubleEntry): spenta di partenza, da far controllare
 		$d['vat_registers_on'] = 0; // registri IVA (VatRegisters): spenti di partenza
 		$d['mission_report_on'] = 0; // relazione di missione (MissionReport): spenta di partenza
 		$d['l398_on']         = 0;       // prospetto L. 398 (Regime398): spento di partenza
@@ -392,6 +395,7 @@ final class ProBoot {
 		$key = trim( (string) ( $clean['license_key'] ?? '' ) );
 		$clean['license_key'] = Secrets::is_encrypted( $key ) ? $key : mb_substr( $key, 0, 120 ); // il valore cifrato non si accorcia: non si aprirebbe più
 		$clean['fiscal_rules'] = FiscalRules::sanitize( $clean['fiscal_rules'] ?? array() );
+		$clean['double_entry_on'] = empty( $clean['double_entry_on'] ) ? 0 : 1;
 		$clean['vat_registers_on'] = empty( $clean['vat_registers_on'] ) ? 0 : 1;
 		$clean['mission_report_on'] = empty( $clean['mission_report_on'] ) ? 0 : 1;
 		$clean['l398_on']    = empty( $clean['l398_on'] ) ? 0 : 1;

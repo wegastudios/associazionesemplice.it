@@ -16,7 +16,7 @@ const field = 'field';
 </script>
 
 <template>
-    <Head :title="`Area soci · ${orgName}`" />
+    <Head :title="`${$testo('Area soci')} · ${orgName}`" />
     <main class="flex min-h-full items-start justify-center px-4 py-12 sm:items-center">
         <div class="w-full max-w-md">
             <p class="mb-6 text-center text-lg font-bold">{{ orgName }}</p>

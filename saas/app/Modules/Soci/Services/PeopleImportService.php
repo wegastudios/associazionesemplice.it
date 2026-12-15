@@ -13,6 +13,7 @@ use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Import\PeopleFinder;
 use App\Modules\Soci\Import\PeopleSheet;
 use App\Modules\Soci\Models\Person;
+use App\Modules\Soci\Rules\PostalAddress;
 use BackedEnum;
 use DateTimeInterface;
 use Illuminate\Contracts\Auth\Factory as Auth;
@@ -439,13 +440,9 @@ final readonly class PeopleImportService
         if ($withCard && is_string($r['card'] ?? null)) {
             $data['card_number'] = $r['card'];
         }
-        $place = trim(implode(' ', array_filter([is_string($r['zip'] ?? null) ? $r['zip'] : null, is_string($r['city'] ?? null) ? $r['city'] : null])));
-        if (is_string($r['prov'] ?? null) && $r['prov'] !== '') {
-            $place .= ' ('.strtoupper($r['prov']).')';
-        }
-        $address = implode(', ', array_filter([is_string($r['addr'] ?? null) ? $r['addr'] : '', trim($place)], static fn (string $s): bool => $s !== ''));
+        $address = PostalAddress::line(is_string($r['addr'] ?? null) ? $r['addr'] : '', is_string($r['zip'] ?? null) ? $r['zip'] : '', is_string($r['city'] ?? null) ? $r['city'] : '', is_string($r['prov'] ?? null) ? $r['prov'] : '');
         if ($address !== '') {
-            $data['address'] = ['text' => mb_substr($address, 0, 190)];
+            $data['address'] = ['text' => $address];
         }
 
         return $data;

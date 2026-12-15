@@ -21,7 +21,7 @@ final class SportFlatRefundsPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_sport_flat_on', Ui::url( 'asem-sport-flat' ) );
-			echo '<p><label><input type="checkbox" name="sport_flat_on" value="1"' . checked( ! empty( Settings::get( 'sport_flat_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa il registro dei rimborsi forfettari' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="sport_flat_on" value="1"' . checked( ! empty( Settings::get( 'sport_flat_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa il registro dei rimborsi forfettari' ) ) . '</strong></label>' . ( empty( Settings::get( 'sport_flat_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spento di partenza.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! SportFlatRefunds::enabled() ) {
