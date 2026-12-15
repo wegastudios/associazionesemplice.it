@@ -21,6 +21,7 @@ use App\Modules\Attivita\Contracts\PersonActivities;
 use App\Modules\Attivita\Contracts\PublicActivities;
 use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Attivita\Demo\DemoActivities;
+use App\Modules\Attivita\Demo\DemoBookableEvent;
 use App\Modules\Attivita\Demo\DemoLessonsAndFunds;
 use App\Modules\Attivita\Export\AttivitaDataExport;
 use App\Modules\Attivita\Export\AttivitaPersonData;
@@ -72,7 +73,7 @@ final class AttivitaServiceProvider extends ServiceProvider
         $this->app->tag([LessonsFeatureData::class], FeatureData::TAG);
         $this->app->tag([ActivityDues::class], PayableDues::TAG);
         $this->app->tag([PersonDeletionBlocks::class], PersonDeletionCheck::TAG);
-        $this->app->tag([DemoActivities::class, DemoLessonsAndFunds::class], DemoSeeder::TAG);
+        $this->app->tag([DemoActivities::class, DemoLessonsAndFunds::class, DemoBookableEvent::class], DemoSeeder::TAG);
         $this->app->bind(Activities::class, ActivityService::class);
         $this->app->bind(FundRules::class, ActivityFundRules::class);
         $this->app->bind(ActivityOccupancy::class, ActivityOccupancyService::class);

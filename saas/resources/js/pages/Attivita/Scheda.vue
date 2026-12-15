@@ -289,11 +289,11 @@ const label = 'space-y-1 text-sm';
                     <span v-if="isCourse" class="text-muted">Facoltative, una per riga: nome e importo per ogni periodo di pagamento (per esempio «Secondo corso», «Famiglia»). La variante la assegna la segreteria al singolo iscritto, dall'elenco degli iscritti; senza variante vale la quota base.</span>
                     <span v-else class="text-muted">Facoltativi, uno per riga: nome e prezzo. Per un pacchetto di ingressi aggiungi «x» e il numero di ingressi. Senza listino vale l'importo per i soci o per gli ospiti.</span>
                     <span v-if="form.errors.price_lists" class="text-danger">{{ form.errors.price_lists }}</span></label>
-                <div v-if="form.kind !== 'course'" :class="[label, 'sm:col-span-3']">
+                <div v-if="isBookable" :class="[label, 'sm:col-span-3']">
                     <label class="flex items-center gap-2"><input v-model="form.ticket_qr" type="checkbox" /> <span class="font-semibold">Biglietto QR per ogni prenotazione</span></label>
                     <span class="block text-muted">Il socio vede il QR nella sua area; la segreteria lo legge da «Ingresso con il biglietto» e registra l'ingresso come presenza.</span>
                 </div>
-                <label v-if="holds && form.kind !== 'course'" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Ore per pagare, poi il posto si libera</span>
+                <label v-if="holds && isBookable" :class="[label, 'sm:col-span-3']"><span class="font-semibold">Ore per pagare, poi il posto si libera</span>
                     <input v-model="form.hold_hours" type="number" min="0" max="720" :class="field" placeholder="mai" />
                     <span class="text-muted">Per le date con i posti limitati e un contributo: chi prenota e non versa nulla entro queste ore perde il posto, che passa al primo della lista d'attesa (gli scrive un'email). Non si libera mai un posto già pagato anche in parte, con un pagamento online in corso, con l'ingresso registrato o per una data passata. Vuoto o 0 = mai.</span>
                     <span v-if="form.errors.hold_hours" class="text-danger">{{ form.errors.hold_hours }}</span></label>

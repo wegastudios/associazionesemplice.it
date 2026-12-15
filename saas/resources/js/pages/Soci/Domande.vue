@@ -2,7 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 
-const props = defineProps({ pending: Array, decided: Array, firstFreeCard: String, formUrl: String, settings: Object, canEdit: Boolean, canSettings: Boolean, privacyNotice: Boolean, payReady: Boolean });
+const props = defineProps({ pending: Array, decided: Array, firstFreeCard: String, formUrl: String, settings: Object, canEdit: Boolean, canSettings: Boolean, privacyNotice: Boolean, payReady: Boolean, reminderKinds: Array });
 
 const settingsForm = useForm({ ...props.settings });
 const saveSettings = () => settingsForm.post('/gestionale/domande/impostazioni', { preserveScroll: true });
@@ -54,7 +54,11 @@ const field = 'field';
                 <label class="space-y-1 sm:col-span-2"><span class="block font-semibold">Testo del regolamento (se non ha una pagina sua)</span><textarea v-model="settingsForm.rules_text" rows="4" maxlength="20000" :class="field" /></label>
                 <label class="space-y-1"><span class="block font-semibold">Versione del regolamento</span><input v-model="settingsForm.rules_version" maxlength="20" placeholder="1" :class="field" /><span class="block text-muted">Se la cambi, i soci devono accettarlo di nuovo.</span></label>
                 <label class="flex items-center gap-2"><input v-model="settingsForm.rules_block" type="checkbox" /> Senza accettazione non si prenota</label>
-                <label class="flex items-center gap-2 sm:col-span-2"><input v-model="settingsForm.reminders_enabled" type="checkbox" /> Manda per email i promemoria di tessera e certificato medico in scadenza</label>
+                <label class="flex items-center gap-2 sm:col-span-2"><input v-model="settingsForm.reminders_enabled" type="checkbox" /> Manda i promemoria per email</label>
+                <fieldset v-if="settingsForm.reminders_enabled" class="space-y-2 sm:col-span-2">
+                    <legend class="mb-1 font-semibold">Quali promemoria</legend>
+                    <label v-for="k in reminderKinds" :key="k.key" class="flex items-center gap-2"><input v-model="settingsForm.reminder_kinds" type="checkbox" :value="k.key" /> {{ k.label }}</label>
+                </fieldset>
                 <label class="space-y-1"><span class="block font-semibold">Giorni di preavviso per la tessera</span><input v-model.number="settingsForm.reminders_days" type="number" min="1" max="365" :class="field" /></label>
                 <div class="sm:col-span-2"><button type="submit" class="btn btn-primary" :disabled="settingsForm.processing">Salva</button></div>
             </form>

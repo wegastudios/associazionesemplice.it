@@ -179,3 +179,23 @@ it('con le funzioni nuove accese il seme prepara il corso a lezioni, la lezione 
     expect($course->billing)->toBe('lessons')->and($course->fund_mode)->toBe('percent')
         ->and($credits)->toBeGreaterThan(0)->and($fund)->toBe(1);
 });
+
+it('il seme prepara un evento con prenotazioni: date, posti pagati, data piena con attesa, e il socio di prova tra i gestori', function (): void {
+    $this->travelTo(new DateTimeImmutable('2026-11-10 10:00:00', new DateTimeZone('Europe/Rome')));
+    demoOn(['saas.demo.people' => DemoMembers::COUNT]);
+
+    $org = app(DemoEnvironment::class)->seed();
+
+    app(OrgContext::class)->run($org->id, function (): void {
+        $event = DB::table('app.activities')->where('name', App\Modules\Attivita\Demo\DemoBookableEvent::NAME)->sole();
+        $sessions = DB::table('app.activity_sessions')->where('activity_id', $event->id)->orderBy('session_date')->pluck('id')->all();
+        $member = DB::table('app.people')->where('email', App\Modules\Core\Contracts\DemoScale::memberEmail())->value('id');
+        $mine = DB::table('app.session_bookings')->where('session_id', $sessions[2])->where('person_id', $member)->sole();
+
+        expect($sessions)->toHaveCount(3)
+            ->and(DB::table('app.session_bookings')->where('session_id', $sessions[1])->where('status', 'booked')->count())->toBe(4)
+            ->and(DB::table('app.session_waitlist')->where('session_id', $sessions[1])->count())->toBe(2)
+            ->and(DB::table('app.activity_staff')->where('activity_id', $event->id)->pluck('person_id')->all())->toBe([$member])
+            ->and(app(App\Modules\Attivita\Services\SessionService::class)->settled([$mine->id])[$mine->id] ?? 0)->toBe((int) $mine->fee_due_cents)->toBe(2200); // 20 € più IVA al 10%: tutto pagato
+    });
+});

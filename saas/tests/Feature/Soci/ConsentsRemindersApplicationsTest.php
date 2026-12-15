@@ -294,6 +294,14 @@ it('salva le impostazioni di domande e promemoria', function (): void {
     $this->get('/gestionale/domande')->assertInertia(fn (Assert $page) => $page
         ->where('settings.applications_enabled', true)->where('settings.privacy_url', 'https://alfa.example/privacy')->where('settings.reminders_days', 20)
         ->where('formUrl', url('/adesione/'.$this->org->slug)));
+
+    // Una spunta per tipo: accese finché l'ente non sceglie; i tipi con la funzione spenta non si vedono e non cambiano.
+    config(['saas.course_dues.enabled' => true]);
+    $this->get('/gestionale/domande')->assertInertia(fn (Assert $page) => $page->where('settings.reminder_kinds', fn ($k): bool => collect($k)->contains('membership') && collect($k)->contains('dues')));
+    $save = fn (array $kinds) => $this->post('/gestionale/domande/impostazioni', ['applications_enabled' => true, 'applications_rules' => true, 'reminders_enabled' => true, 'reminders_days' => 20, 'reminder_kinds' => $kinds]);
+    $save(['altro'])->assertSessionHasErrors('reminder_kinds.0');
+    $save(['membership'])->assertSessionHas('status');
+    $this->get('/gestionale/domande')->assertInertia(fn (Assert $page) => $page->where('settings.reminder_kinds', ['membership']));
 });
 
 it('i promemoria vanno in coda, un lavoro per destinatario, senza dati personali nel lavoro', function (): void {

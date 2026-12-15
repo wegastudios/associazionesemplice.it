@@ -11,6 +11,7 @@ use App\Modules\Core\Contracts\MailText;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\QueuedMail;
+use App\Modules\Core\Contracts\ReminderKinds;
 use App\Modules\Soci\Contracts\People;
 use App\Modules\VitaAssociativa\Models\Poll;
 use App\Modules\VitaAssociativa\Rules\ConventionRules;
@@ -66,7 +67,8 @@ final readonly class LifeNotices
     public function run(bool $send = true): array
     {
         $out = ['poll_open' => 0, 'poll_closing' => 0, 'loan_late' => 0];
-        foreach (Poll::query()->whereNull('deleted_at')->where('notify', true)->orderBy('opens_at')->get() as $p) {
+        $polls = ReminderKinds::on($this->settings, ReminderKinds::POLLS) ? Poll::query()->whereNull('deleted_at')->where('notify', true)->orderBy('opens_at')->get() : [];
+        foreach ($polls as $p) {
             $row = $this->polls->row($p);
             if ($row['status'] !== PollRules::OPEN) {
                 continue;
@@ -91,7 +93,7 @@ final readonly class LifeNotices
                 }
             }
         }
-        foreach ($this->inventory->overdue() as $l) {
+        foreach (ReminderKinds::on($this->settings, ReminderKinds::LOANS) ? $this->inventory->overdue() : [] as $l) {
             $due = date('d/m/Y', (int) strtotime($l['due_on']));
             if ($this->deliver($l['person_id'], self::LOAN_LATE, $l['id'], 'Da restituire: '.MailText::plain($l['item_name']),
                 ['la restituzione di «'.MailText::plain($l['item_name']).'» era prevista per il '.$due.'. Quando puoi, riportalo in segreteria, oppure scrivici se ti serve più tempo. Se l\'hai già riportato, ignora questo messaggio.'], $send)) {

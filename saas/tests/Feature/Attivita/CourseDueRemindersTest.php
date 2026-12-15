@@ -12,6 +12,7 @@ use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\FeatureSetting;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\ReminderKinds;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Services\MembershipService;
 use Illuminate\Support\Facades\Notification;
@@ -58,6 +59,11 @@ it('dopo l\'ultima lezione del mese ricorda la mensilità del mese dopo a chi no
             ->and($reminders->run('2026-03-31', false))->toBe(1)
             ->and($reminders->run('2026-03-31'))->toBe(1)
             ->and($reminders->run('2026-03-31'))->toBe(0);
+        // Come nel plugin, l'ente può spegnere solo questo promemoria.
+        app(OrgSettings::class)->set(ReminderKinds::key(ReminderKinds::DUES), false);
+        expect($reminders->enabled())->toBeFalse();
+        app(OrgSettings::class)->set(ReminderKinds::key(ReminderKinds::DUES), true);
+        expect($reminders->enabled())->toBeTrue();
     });
     Queue::assertPushed(SendActivityReminder::class, fn (SendActivityReminder $j): bool => $j->personId === $this->anna && $j->kind === 'dues' && $j->ref === $this->course.'|2026-04');
     Queue::assertPushed(SendActivityReminder::class, 1);
