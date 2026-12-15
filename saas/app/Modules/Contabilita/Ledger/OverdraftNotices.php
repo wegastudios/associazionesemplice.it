@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Contabilita\Ledger;
 
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\Ability;
+use App\Modules\Core\Contracts\CurrentOperator;
 
 /**
  * Conti finiti sotto zero con le scritture di questa richiesta (decisione del titolare, 1/12/2026: «Solo avviso»). La
@@ -12,23 +14,26 @@ use App\Modules\Contabilita\Contracts\Money;
  */
 final class OverdraftNotices
 {
-    /** @var array<string, string> nome del conto => saldo */
+    /** @var array<string, string> nome del conto => saldo, vuoto per chi non può vederlo */
     private array $accounts = [];
+
+    public function __construct(private readonly CurrentOperator $operator) {}
 
     public function add(string $name, int $balanceCents): void
     {
-        $this->accounts[$name] = Money::format($balanceCents);
+        // Il saldo solo a chi può vedere fondi e conti. Si decide qui: a fine richiesta l'operatore non c'è più.
+        $this->accounts[$name] = ($this->operator->get()?->can(Ability::ViewFunds) ?? false) ? Money::format($balanceCents) : '';
     }
 
-    /** L'avviso, o null se nessun conto è finito sotto zero. Si legge una volta sola. Il saldo solo a chi può vedere fondi e conti. */
-    public function take(bool $withBalance = true): ?string
+    /** L'avviso, o null se nessun conto è finito sotto zero. Si legge una volta sola. */
+    public function take(): ?string
     {
         if ($this->accounts === []) {
             return null;
         }
         $parts = [];
         foreach ($this->accounts as $name => $balance) {
-            $parts[] = '«'.$name.'»'.($withBalance ? ' ('.$balance.')' : '');
+            $parts[] = '«'.$name.'»'.($balance === '' ? '' : ' ('.$balance.')');
         }
         $this->accounts = [];
 
