@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import PersonPicker from '../../components/PersonPicker.vue';
 
-const props = defineProps({ rows: Array, bodies: Array, statuses: Array, seasons: Array, activities: Array, filters: Object, defaultSeason: String, canEdit: Boolean });
+const props = defineProps({ rows: Array, bodies: Array, statuses: Array, seasons: Array, activities: Array, filters: Object, defaultSeason: String, canEdit: Boolean, canExport: Boolean });
 
 const form = useForm({ person_id: '', body: 'coni', body_label: '', card_number: '', card_type: '', season: props.defaultSeason, issued_on: '', expires_on: '', cost: '' });
 const add = () => form.post('/gestionale/sport/tessere', { preserveScroll: true, onSuccess: () => form.reset('person_id', 'card_number', 'card_type', 'issued_on', 'expires_on', 'cost') });
@@ -100,7 +100,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             <select class="field" aria-label="Stato" :value="filters.status" @change="filter('stato', $event.target.value)">
                 <option value="">Tutti gli stati</option><option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
-            <a v-if="canEdit" class="btn ml-auto" :href="portalsUrl()">Scarica il file per i portali degli enti</a>
+            <a v-if="canExport" class="btn ml-auto" :href="portalsUrl()">Scarica il file per i portali degli enti</a>
         </div>
 
         <div class="card overflow-x-auto">

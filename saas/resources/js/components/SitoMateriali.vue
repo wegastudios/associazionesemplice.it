@@ -1,10 +1,12 @@
 <script setup>
 // Ultima tappa: si caricano tutti i materiali (le foto troppo grandi si riducono qui, prima di partire), poi l'AI scrive le
 // pagine e le foto si mettono nei posti vuoti.
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
-const props = defineProps({ siteId: String, assets: Array, slots: Array, remaining: Number, writing: Boolean, logo: String, aiReady: Boolean });
+const page = usePage();
+const demoOff = computed(() => !!page.props.demo_uploads_off);
+const props = defineProps({ siteId: String, assets: Array, slots: Array, remaining: Number, writing: Boolean, logo: String, aiReady: Boolean, aiFeature: Boolean });
 const emit = defineEmits(['changed']);
 
 const MAX_SIDE = 2000;
@@ -70,7 +72,8 @@ const fill = () => router.post(`${base}/immagini/abbina`, {}, { preserveScroll: 
         <p class="text-sm text-muted">Carica tutte le foto che ti interessano (le più grandi le riduciamo noi, prima di inviarle). Quando hai finito, l’AI scrive i testi delle pagine e le foto vanno nei posti vuoti. Hai già {{ photos }} {{ photos === 1 ? 'immagine' : 'immagini' }} (il logo non si conta) e {{ emptySlots }} {{ emptySlots === 1 ? 'posto vuoto' : 'posti vuoti' }}.</p>
         <div class="space-y-1">
             <label for="materiali-file" class="block text-sm font-semibold">Scegli le foto (anche più di una)</label>
-            <input id="materiali-file" class="field" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" @change="pick" />
+            <input id="materiali-file" class="field" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" :disabled="demoOff" @change="pick" />
+            <p v-if="demoOff" class="text-sm font-semibold text-warn-ink">Nella demo il caricamento dei file è spento: le foto si provano nel gestionale vero. Qui i testi delle pagine sono d’esempio.</p>
         </div>
         <ul v-if="queue.length" class="space-y-2">
             <li v-for="(item, i) in queue" :key="i" class="flex flex-wrap items-center gap-2 text-sm">
@@ -86,7 +89,7 @@ const fill = () => router.post(`${base}/immagini/abbina`, {}, { preserveScroll: 
             <button type="button" class="btn btn-primary" :disabled="writing || busy || !aiReady" @click="write">{{ writing ? 'Sto scrivendo…' : 'Scrivi le pagine con l’AI' }}</button>
             <button type="button" class="btn btn-secondary" :disabled="busy || !emptySlots || !photos" @click="fill">Metti le foto nei posti vuoti</button>
         </div>
-        <p v-if="!aiReady" class="text-sm font-semibold text-warn-ink">Per far scrivere le pagine all’AI serve la tua chiave AI: aggiungila in Impostazioni → AI. Senza chiave non si consuma nessuna rigenerazione e i testi restano quelli dello schema, che puoi scrivere tu.</p>
+        <p v-if="!aiReady" class="text-sm font-semibold text-warn-ink">{{ aiFeature ? 'Per far scrivere le pagine all’AI serve la tua chiave AI: aggiungila in Gestione → AI con la tua chiave.' : 'La scrittura delle pagine con l’AI non è ancora disponibile.' }} Non si consuma nessuna rigenerazione e i testi restano quelli dello schema, che puoi scrivere tu.</p>
         <p class="text-xs text-muted">Scrivere le pagine conta come una rigenerazione (te ne restano {{ remaining }}). I testi che hai scritto tu non si toccano.</p>
         <p v-if="error" class="text-sm font-semibold text-danger" role="alert">{{ error }}</p>
     </section>

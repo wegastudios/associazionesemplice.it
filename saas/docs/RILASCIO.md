@@ -69,7 +69,8 @@ fuori da `local` e `testing`.
 
 `.github/workflows/saas-deploy.yml`:
 
-1. **controlli** (lo stesso workflow `saas.yml`: Pint, PHPStan, test, controllo delle dipendenze);
+1. **controlli** (lo stesso workflow `saas.yml`: Pint, PHPStan, test, controllo delle dipendenze). Se gli stessi file li
+   hanno già superati da non più di 3 giorni, nella PR o su `main`, non si ripetono (`.github/actions/prove-gia-fatte`);
 2. **pacchetto** (`deploy/build.sh`): dipendenze senza quelle di sviluppo, CSS e JavaScript compilati (sul server
    non c'è Node), niente test, documenti, `.env` o dati; impronta SHA-256;
 3. **invio via SSH** nell'ambiente scelto e `deploy/remote.sh` sul server:

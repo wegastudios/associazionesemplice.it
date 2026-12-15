@@ -16,7 +16,7 @@ it('assegna i permessi per ruolo', function (Ability $ability, array $allowed): 
     [Ability::CloseFiscalYear, [OrgRole::Owner, OrgRole::Admin]],
     [Ability::ViewAudit, [OrgRole::Owner, OrgRole::Admin]],
     [Ability::EditPeople, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
-    [Ability::ExportPeople, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
+    [Ability::ExportPeople, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee, OrgRole::Accountant]],
     [Ability::EditAccounting, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
     [Ability::ViewHealth, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
     [Ability::ViewPeople, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee, OrgRole::Accountant]],

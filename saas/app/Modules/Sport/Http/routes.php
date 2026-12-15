@@ -22,11 +22,16 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
     Route::middleware('can:accounting.refund.view')->group(static function (): void {
         Route::get('/sport/lavoro', [WorkController::class, 'index'])->name('sport.work');
         Route::get('/sport/rimborsi', [ReimbursementController::class, 'index'])->name('sport.reimbursements');
+        Route::get('/sport/lavoro/riepilogo.csv', [WorkController::class, 'csv'])->name('sport.work.csv');
+    });
+
+    // File per i portali degli enti: contiene codice fiscale, indirizzo, email e telefono (come nel plugin: anagrafica e dati riservati).
+    Route::middleware('can:people.export')->group(static function (): void {
+        Route::get('/sport/tessere/portali.csv', [AffiliationsController::class, 'portalCsv'])->name('sport.cards.portal');
     });
 
     // Lavoro sportivo e rimborsi forfettari ai volontari: come nel plugin servono i permessi «Emettere rimborsi» (compensi e rimborsi sono dati riservati).
     Route::middleware('can:accounting.refund')->group(static function (): void {
-        Route::get('/sport/lavoro/riepilogo.csv', [WorkController::class, 'csv'])->name('sport.work.csv');
         Route::post('/sport/lavoro/rapporti', [WorkController::class, 'storeContract'])->name('sport.work.contracts.store');
         Route::post('/sport/lavoro/rapporti/{contract}/togli', [WorkController::class, 'deleteContract'])->whereUuid('contract')->name('sport.work.contracts.delete');
         Route::post('/sport/lavoro/rapporti/{contract}/comunicazione', [WorkController::class, 'communicate'])->whereUuid('contract')->name('sport.work.contracts.communicate');
@@ -49,7 +54,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:sport'])->pre
 
         Route::post('/sport/assicurazioni', [InsuranceController::class, 'store'])->name('sport.insurance.store');
         Route::post('/sport/assicurazioni/{policy}/togli', [InsuranceController::class, 'delete'])->whereUuid('policy')->name('sport.insurance.delete');
-        Route::get('/sport/tessere/portali.csv', [AffiliationsController::class, 'portalCsv'])->name('sport.cards.portal');
         Route::post('/sport/tessere/attivita', [AffiliationsController::class, 'storeCardsForActivity'])->name('sport.cards.store-activity');
         Route::post('/sport/tessere/tutti', [AffiliationsController::class, 'storeCardsForAll'])->name('sport.cards.store-all');
         Route::post('/sport/tessere', [AffiliationsController::class, 'storeCard'])->name('sport.cards.store');

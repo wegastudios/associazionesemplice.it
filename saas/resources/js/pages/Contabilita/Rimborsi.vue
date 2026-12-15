@@ -88,7 +88,7 @@ const saveSettings = () => conf.post('/gestionale/rimborsi/impostazioni', { pres
                 <button v-for="s in statuses" :key="s.value" type="button" class="rounded-lg border border-line px-3 py-1.5"
                     :class="status === s.value ? 'bg-accent text-accent-ink' : 'bg-card'" @click="filter(s.value)">{{ s.label }} · {{ s.count }}</button>
                 <button type="button" class="rounded-lg border border-line px-3 py-1.5" :class="status === '' ? 'bg-accent text-accent-ink' : 'bg-card'" @click="filter('')">Tutti</button>
-                <a v-if="canManage" :href="exportUrl" class="rounded-lg border border-line bg-card px-3 py-1.5">Esporta (CSV)</a>
+                <a v-if="(page.props.org?.can ?? []).includes('accounting.refund.view')" :href="exportUrl" class="rounded-lg border border-line bg-card px-3 py-1.5">Esporta (CSV)</a>
             </div>
 
             <div class="card mb-6 overflow-x-auto">

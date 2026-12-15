@@ -152,6 +152,7 @@ const label = 'space-y-1 text-sm';
         </nav>
 
         <form v-show="!person || tab === 'dati'" class="space-y-6 card p-4 sm:p-5" @submit.prevent="save">
+            <p v-if="!canEdit" class="rounded-xl border border-line px-3.5 py-2.5 text-sm text-muted">Sola lettura: puoi consultare questi dati, ma non modificarli.</p>
             <fieldset :disabled="!canEdit" class="grid gap-4 sm:grid-cols-3">
                 <legend class="mb-2 text-lg font-bold">Dati principali</legend>
                 <label :class="label"><span class="font-semibold">Tipo</span>
@@ -165,7 +166,7 @@ const label = 'space-y-1 text-sm';
                 <label v-if="!isGuest" :class="label">
                     <span class="font-semibold">Numero di tessera</span>
                     <span class="flex gap-2"><input v-model="form.card_number" :class="field" />
-                        <button type="button" class="whitespace-nowrap text-sm font-semibold text-accent" @click="useFirstFree">Primo libero<template v-if="firstFree"> ({{ firstFree }})</template></button></span>
+                        <button v-if="canEdit" type="button" class="whitespace-nowrap text-sm font-semibold text-accent" @click="useFirstFree">Primo libero<template v-if="firstFree"> ({{ firstFree }})</template></button></span>
                 </label>
                 <div v-if="isGuest" class="space-y-1 text-sm sm:col-span-2">
                     <label for="host" class="font-semibold">Socio che lo ospita</label>
@@ -177,8 +178,9 @@ const label = 'space-y-1 text-sm';
                     <span class="font-semibold">Nucleo familiare</span>
                     <p v-if="person && form.family_head_id && form.family_head_id === person.family_head_id">Capofamiglia: <strong>{{ person.family_head_name }}</strong>
                         <button v-if="canEdit" type="button" class="ml-2 font-semibold text-accent" @click="form.family_head_id = ''">Togli dal nucleo</button></p>
+                    <p v-else-if="!canEdit">Nessun nucleo familiare.</p>
                     <PersonPicker v-else id="family" v-model="form.family_head_id" placeholder="Capofamiglia: cerca per nome o tessera" />
-                    <span class="block text-muted">Scegli il capofamiglia se questo socio fa parte del suo nucleo familiare: {{ settings.family_discount_pct > 0 ? `la quota è ridotta del ${settings.family_discount_pct}%.` : 'lo sconto familiare si imposta qui sotto, nelle impostazioni (ora è 0%).' }}</span>
+                    <span v-if="canEdit" class="block text-muted">Scegli il capofamiglia se questo socio fa parte del suo nucleo familiare: {{ settings.family_discount_pct > 0 ? `la quota è ridotta del ${settings.family_discount_pct}%.` : 'lo sconto familiare si imposta qui sotto, nelle impostazioni (ora è 0%).' }}</span>
                 </div>
                 <p v-if="person && person.family.length" class="text-sm sm:col-span-2"><span class="font-semibold">Capofamiglia di:</span> {{ person.family.map((f) => f.name).join(', ') }}</p>
                 <label :class="label"><span class="font-semibold">Data di ingresso</span><input v-model="form.joined_on" type="date" :class="field" /></label>
@@ -358,7 +360,7 @@ const label = 'space-y-1 text-sm';
 
             <section v-show="tab === 'consensi'" class="card p-4 sm:p-5" aria-labelledby="consents-title">
                 <h2 id="consents-title" class="mb-3 text-lg font-bold">Consensi</h2>
-                <p v-if="person.sensitive" class="mb-4 text-sm"><a :href="`/gestionale/soci/${person.id}/dati-personali.json`" class="btn btn-secondary">Scarica tutti i suoi dati (richiesta di accesso GDPR)</a> <span class="text-muted">File JSON con anagrafica, tessere, corsi, prenotazioni e il resto. Lo scarico resta nel registro delle azioni.</span></p>
+                <p v-if="person.sensitive && (page.props.org?.can ?? []).includes('health.view')" class="mb-4 text-sm"><a :href="`/gestionale/soci/${person.id}/dati-personali.json`" class="btn btn-secondary">Scarica tutti i suoi dati (richiesta di accesso GDPR)</a> <span class="text-muted">File JSON con anagrafica, tessere, corsi, prenotazioni e il resto. Lo scarico resta nel registro delle azioni.</span></p>
                 <div v-if="canEdit" class="mb-4 flex flex-wrap gap-3 text-sm">
                     <label class="space-y-1"><span class="block">Come è stato dato</span>
                         <select v-model="consentForm.source" class="field w-auto"><option v-for="s in consentSources" :key="s.value" :value="s.value">{{ s.label }}</option></select>

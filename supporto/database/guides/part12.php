@@ -1014,7 +1014,7 @@ Nella sezione **Operatori** scrivi nome ed email, scegli il ruolo e premi **Mand
 ## I ruoli
 
 - **Ruoli fissi**: Titolare, Amministratore, Segreteria, Dipendente e Commercialista. L'abbonamento resta al titolare; impostazioni e operatori a titolare e amministratori.
-- **Commercialista**: legge la contabilità e l'elenco dei soci, senza modificare nulla; non vede i certificati medici né i dati riservati delle schede.
+- **Commercialista**: sempre in sola lettura. Vede anche codice fiscale, IBAN e note dei soci e scarica anagrafica, libro soci completo, rimborsi ai volontari, riepilogo del lavoro sportivo e file per i portali degli enti. Non vede certificati medici, corsi, calendario, risorse, comunicazioni, inventario e convenzioni, e non scarica il fascicolo con tutti i dati di una persona.
 - **Ruoli dell'associazione**: con **«Nuovo ruolo»** crei ruoli per segretari, consiglieri, tesorieri… scegliendo i permessi.
 
 Cambi il ruolo di un operatore dal menu accanto al suo nome.

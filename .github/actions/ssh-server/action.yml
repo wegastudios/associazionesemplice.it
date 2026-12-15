@@ -1,0 +1,52 @@
+name: Chiave e server SSH
+description: >
+  Sceglie i valori del server per un solo ambiente (prefissati PROD_/DEMO_ nei segreti del repository, oppure i nomi
+  storici dell'ambiente GitHub), si ferma prima di toccare il server se mancano o sono incompleti, e prepara la chiave
+  e known_hosts in file con permessi stretti. Mai valori nei log. Esporta SSH_HOST, SSH_PORT, SSH_USER, SSH_KEY_FILE.
+inputs:
+  p-host: { description: "Valori prefissati (vuoti se non impostati)", required: false, default: "" }
+  p-port: { required: false, default: "" }
+  p-user: { required: false, default: "" }
+  p-key: { required: false, default: "" }
+  p-known: { required: false, default: "" }
+  l-host: { description: "Valori storici dell'environment", required: false, default: "" }
+  l-port: { required: false, default: "" }
+  l-user: { required: false, default: "" }
+  l-key: { required: false, default: "" }
+  l-known: { required: false, default: "" }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        P_HOST: ${{ inputs.p-host }}
+        P_PORT: ${{ inputs.p-port }}
+        P_USER: ${{ inputs.p-user }}
+        P_KEY: ${{ inputs.p-key }}
+        P_KNOWN: ${{ inputs.p-known }}
+        L_HOST: ${{ inputs.l-host }}
+        L_PORT: ${{ inputs.l-port }}
+        L_USER: ${{ inputs.l-user }}
+        L_KEY: ${{ inputs.l-key }}
+        L_KNOWN: ${{ inputs.l-known }}
+      run: |
+        set -euo pipefail
+        # Un solo gruppo di valori, mai misto: se ne è impostato uno prefissato, devono esserci tutti i prefissati.
+        if [ -n "$P_HOST$P_USER$P_KEY$P_KNOWN" ]; then
+          [ -n "$P_HOST" ] && [ -n "$P_USER" ] && [ -n "$P_KEY" ] && [ -n "$P_KNOWN" ] || {
+            echo "::error::Valori del server incompleti per questo ambiente (servono host, utente, chiave e known_hosts, tutti con lo stesso prefisso): rilascio fermato prima di toccare il server. Vedi il foglio dei segreti."; exit 1; }
+          HOST="$P_HOST"; PORT="$P_PORT"; USER_="$P_USER"; KEY="$P_KEY"; KNOWN="$P_KNOWN"
+        else
+          [ -n "$L_HOST" ] && [ -n "$L_USER" ] && [ -n "$L_KEY" ] && [ -n "$L_KNOWN" ] || {
+            echo "::error::Valori del server mancanti per questo ambiente: rilascio fermato prima di toccare il server. Vedi il foglio dei segreti."; exit 1; }
+          HOST="$L_HOST"; PORT="$L_PORT"; USER_="$L_USER"; KEY="$L_KEY"; KNOWN="$L_KNOWN"
+        fi
+        PORT="${PORT:-22}"
+        case "$PORT" in ''|*[!0-9]*) echo "::error::La porta SSH non è un numero."; exit 1;; esac
+        umask 077
+        install -m 700 -d ~/.ssh
+        printf '%s\n' "$KEY" > ~/.ssh/deploy; chmod 600 ~/.ssh/deploy
+        printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts; chmod 600 ~/.ssh/known_hosts
+        {
+          echo "SSH_HOST=$HOST"; echo "SSH_PORT=$PORT"; echo "SSH_USER=$USER_"; echo "SSH_KEY_FILE=$HOME/.ssh/deploy"
+        } >> "$GITHUB_ENV"

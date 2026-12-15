@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: saas-ops
+  group: server-${{ startsWith(inputs.action, 'demo-') && 'demo' || 'produzione' }}
   cancel-in-progress: false
 
 jobs:
@@ -39,20 +39,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: saas/deploy
+          sparse-checkout: |
+            saas/deploy
+            .github/actions
       - name: Chiave SSH
-        env:
-          KEY: ${{ secrets.SAAS_SSH_PRIVATE_KEY }}
-          KNOWN: ${{ secrets.SAAS_SSH_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+        uses: ./.github/actions/ssh-server
+        with:
+          p-host: ${{ (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='demo' && secrets.DEMO_SSH_HOST || (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='production' && secrets.PROD_SSH_HOST || '' }}
+          p-port: ${{ (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='demo' && secrets.DEMO_SSH_PORT || (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='production' && secrets.PROD_SSH_PORT || '' }}
+          p-user: ${{ (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='demo' && secrets.DEMO_SSH_USER || (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='production' && secrets.PROD_SSH_USER || '' }}
+          p-key: ${{ (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='demo' && secrets.DEMO_SSH_PRIVATE_KEY || (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='production' && secrets.PROD_SSH_PRIVATE_KEY || '' }}
+          p-known: ${{ (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='demo' && secrets.DEMO_SSH_KNOWN_HOSTS || (startsWith(inputs.action, 'demo-') && 'demo' || 'production')=='production' && secrets.PROD_SSH_KNOWN_HOSTS || '' }}
+          l-host: ${{ secrets.SAAS_SSH_HOST }}
+          l-port: ${{ secrets.SAAS_SSH_PORT }}
+          l-user: ${{ secrets.SAAS_SSH_USER }}
+          l-key: ${{ secrets.SAAS_SSH_PRIVATE_KEY }}
+          l-known: ${{ secrets.SAAS_SSH_KNOWN_HOSTS }}
       - name: Azione
         env:
-          HOST: ${{ secrets.SAAS_SSH_HOST }}
-          PORT: ${{ secrets.SAAS_SSH_PORT || '22' }}
-          SSH_USER: ${{ secrets.SAAS_SSH_USER }}
+          HOST: ${{ env.SSH_HOST }}
+          PORT: ${{ env.SSH_PORT }}
+          SSH_USER: ${{ env.SSH_USER }}
           ACTION: ${{ inputs.action }}
           PG_BIN_DIR: ${{ inputs.pg_bin_dir }}
           EMAIL: ${{ inputs.email }}

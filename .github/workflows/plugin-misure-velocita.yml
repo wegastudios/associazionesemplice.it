@@ -4,13 +4,14 @@ name: Plugin speed measures
 # delle pagine di amministrazione, delle esportazioni, delle ricerche, degli eventi pubblici, dei fogli Excel grandi e del motore dei testi.
 # Solo in CI: non tocca dati veri, non gira sul server dell'hosting né sulla demo. NON fallisce per i tempi (i runner sono variabili):
 # fallisce solo se il generatore o una pagina va in errore. Il risultato è nel log e nel riepilogo del job.
+# Sulle PR gira solo se cambiano le misure stesse: i tempi si guardano su main.
 
 on:
   push:
     branches: [main]
     paths: ["wordpress/**", ".github/scripts/misure-*", ".github/scripts/misure-mu/**", ".github/workflows/plugin-misure-velocita.yml"]
   pull_request:
-    paths: ["wordpress/**", ".github/scripts/misure-*", ".github/scripts/misure-mu/**", ".github/workflows/plugin-misure-velocita.yml"]
+    paths: [".github/scripts/misure-*", ".github/scripts/misure-mu/**", ".github/workflows/plugin-misure-velocita.yml"]
   workflow_dispatch:
 
 permissions:
