@@ -13,6 +13,7 @@ use App\Modules\Sito\Services\SiteError;
 use App\Modules\Sito\Services\StructurePlanner;
 use App\Modules\Sito\Spec\Profile;
 use App\Modules\Sito\Spec\SpecValidator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 
 // Percorso guidato, tappa 2: cinque proposte di schema per giro, una rigenerazione a giro, feedback prima del giro nuovo.
@@ -160,4 +161,23 @@ it('blocchi a mano: aggiungi, sposta, cambia aspetto, togli, rinomina la pagina'
 it('una pagina non resta senza blocchi', function (): void {
     $url = "/gestionale/sito/{$this->id}/blocchi";
     $this->actingAs($this->anna)->delete($url, ['page' => 'contatti', 'section' => 'contatti'])->assertSessionHasErrors('blocks');
+});
+
+it('abbina le foto non usate ai posti vuoti senza bloccare le sezioni, e il percorso passa alla tappa 4 quando si scrivono le pagine', function (): void {
+    Queue::fake();
+    $this->orgContext()->run($this->alfa->id, function (): void {
+        $planner = app(StructurePlanner::class);
+        $planner->propose(($this->site)(), 'Circolo Alfa');
+        $planner->choose(($this->site)(), 'Circolo Alfa', 0);
+    });
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/immagini", ['image' => UploadedFile::fake()->createWithContent('a.png', (string) $png), 'alt' => 'Prima'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/immagini/abbina")->assertSessionHasNoErrors();
+    $slots = $this->orgContext()->run($this->alfa->id, fn () => app(App\Modules\Sito\Services\SiteEditor::class)->imageSlots(($this->site)()->draft_spec));
+    expect(array_column(array_filter($slots, fn ($s) => $s['asset'] !== null), 'path'))->not->toBe([]);
+    $locked = collect(($this->site)()->draft_spec['pages'])->flatMap(fn ($p) => $p['sections'])->where('locked', true)->count();
+    expect($locked)->toBe(0);
+
+    $this->actingAs($this->anna)->post("/gestionale/sito/{$this->id}/rigenera")->assertSessionHasNoErrors();
+    expect(StructurePlanner::state(($this->site)())['step'])->toBe(4);
 });

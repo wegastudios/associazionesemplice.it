@@ -5,6 +5,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import SitoModuli from '../../components/SitoModuli.vue';
 import SitoServizi from '../../components/SitoServizi.vue';
 import SitoColori from '../../components/SitoColori.vue';
+import SitoMateriali from '../../components/SitoMateriali.vue';
 import SitoBlocchi from '../../components/SitoBlocchi.vue';
 import SitoBloccoStrumenti from '../../components/SitoBloccoStrumenti.vue';
 import SitoPercorso from '../../components/SitoPercorso.vue';
@@ -196,6 +197,7 @@ const setLock = (page, section, locked) => router.put(`/gestionale/sito/${props.
 
         <SitoServizi :site-id="site.id" :services="services" />
         <SitoPercorso v-if="wizard" :site-id="site.id" :wizard="wizard" :remaining="remaining" @changed="previewKey += 1" />
+        <SitoMateriali v-if="wizard && wizard.step >= 3" :site-id="site.id" :assets="assets" :slots="slots" :remaining="remaining" :writing="running" @changed="previewKey += 1" />
         <SitoColori :site-id="site.id" :theme="theme" @changed="previewKey += 1" />
         <SitoModuli :site-id="site.id" :modules="modules" />
         <label class="card mb-4 flex items-start gap-2 p-4 text-sm">

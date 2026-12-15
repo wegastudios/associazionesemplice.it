@@ -140,7 +140,7 @@ final readonly class SiteEditor
      *
      * @throws SiteError
      */
-    public function setImage(Site $site, string $orgName, string $page, string $section, string $path, ?string $asset, string $alt = ''): void
+    public function setImage(Site $site, string $orgName, string $page, string $section, string $path, ?string $asset, string $alt = '', bool $lock = true): void
     {
         $spec = $this->draft($site, $orgName);
         $at = $this->locate($spec, $page, $section);
@@ -164,8 +164,33 @@ final readonly class SiteEditor
         }
         $sec = $at['sec'];
         $sec['props'] = $props;
-        $sec['locked'] = true;
+        $sec['locked'] = $lock || ($sec['locked'] ?? false) === true;
         $this->save($site, $this->replaceSection($spec, $at['p'], $at['s'], $sec));
+    }
+
+    /**
+     * Mette le immagini non ancora usate nei posti vuoti, nell'ordine in cui sono state caricate. Le sezioni non si bloccano:
+     * l'AI può ancora riscriverne i testi. Restituisce quante ne ha messe.
+     *
+     * @param  list<array{id: string, alt: string}>  $assets  le immagini del sito, dalla più vecchia
+     *
+     * @throws SiteError
+     */
+    public function fillImageSlots(Site $site, string $orgName, array $assets): int
+    {
+        $slots = $this->imageSlots($this->draft($site, $orgName));
+        $used = array_filter(array_column($slots, 'asset'));
+        $free = array_values(array_filter($assets, static fn (array $a): bool => ! in_array($a['id'], $used, true)));
+        $done = 0;
+        foreach ($slots as $slot) {
+            if ($slot['asset'] !== null || ! isset($free[$done])) {
+                continue;
+            }
+            $this->setImage($site, $orgName, $slot['page'], $slot['section'], $slot['path'], $free[$done]['id'], $free[$done]['alt'], false);
+            $done++;
+        }
+
+        return $done;
     }
 
     /**

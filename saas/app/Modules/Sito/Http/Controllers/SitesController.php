@@ -162,6 +162,10 @@ final readonly class SitesController
         }
         $given = $request->input('instruction');
         $instruction = is_string($given) ? trim($given) : '';
+        $wizard = StructurePlanner::state($model);
+        if ($wizard !== null && $wizard['step'] === 3) {
+            $model->wizard = ['step' => 4] + (is_array($model->wizard) ? $model->wizard : []);
+        }
         $model->regen_status = 'running';
         $model->regen_message = null;
         $model->regen_started_at = now()->toImmutable();
@@ -483,6 +487,23 @@ final readonly class SitesController
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['blocks' => $e->getMessage()]);
         }
+    }
+
+    /** Mette le foto non ancora usate nei posti vuoti. */
+    public function fillImages(string $site): RedirectResponse
+    {
+        $model = Site::query()->findOrFail($site);
+        $assets = [];
+        foreach (SiteAsset::query()->where('site_id', $model->id)->orderBy('created_at')->get() as $a) {
+            $assets[] = ['id' => $a->id, 'alt' => (string) $a->alt];
+        }
+        try {
+            $put = $this->editor->fillImageSlots($model, $this->orgName(), $assets);
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['image' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $put > 0 ? "Ho messo {$put} foto nei posti vuoti." : 'Non ci sono posti vuoti o foto da abbinare.');
     }
 
     public function setWhatsapp(Request $request, string $site): RedirectResponse
