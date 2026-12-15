@@ -18,6 +18,10 @@ foreach ( array( 'area soci' => array( true, false ), 'segreteria' => array( fal
 	$gb_acts->book( $cp_s, $gb_booker );
 	$gd_receipt( $gb_booker, 0, $cp_a, $cp_s, 800 );
 	$cp_before = $gd_sum();
+	$cp_stat   = function ( int $pid ): int { // totale dell'attestazione annuale
+		return (int) \AssociazioneSemplice\Receipts::statement( $pid, (int) current_time( 'Y' ) )['total_cents'];
+	};
+	$cp_year   = class_exists( \AssociazioneSemplice\Receipts::class ) ? $cp_stat( $gb_booker ) : 0;
 	$gb_acts->transfer_booking( $cp_s, $gb_booker, $gb_rina, $cp_args[0], $cp_args[1] );
 	$cp_tx = $gd_tx( $cp_s, $gb_rina );
 	asem_ok( 1 === count( $cp_tx ) && $gb_booker === (int) $cp_tx[0]['payer_person_id'] && array() === $gd_tx( $cp_s, $gb_booker ), 'cedi il posto (' . $cp_who . '): partecipa chi riceve il posto, il pagante resta chi ha pagato' );
@@ -35,6 +39,7 @@ foreach ( array( 'area soci' => array( true, false ), 'segreteria' => array( fal
 			return in_array( $cp_key, array_column( \AssociazioneSemplice\Receipts::list_for_payer( $pid, 200 ), 'key' ), true );
 		};
 		asem_ok( $cp_in( $gb_booker ) && ! $cp_in( $gb_rina ), 'cedi il posto (' . $cp_who . '): la ricevuta è nell\'elenco di chi ha pagato e non in quello dell\'altro' );
+		asem_ok( $cp_year === $cp_stat( $gb_booker ) && ! in_array( (int) $cp_tx[0]['id'], array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . Db::t( 'transactions' ) . " WHERE type = 'income' AND voided_at IS NULL AND COALESCE(payer_person_id, person_id) = %d", $gb_rina ) ) ), true ), 'cedi il posto (' . $cp_who . '): l\'attestazione annuale resta a chi ha pagato e non conta all\'altro' );
 		$cp_txt = \AssociazioneSemplice\Receipts::describe( $cp_rows[0], $gb_peo->get( $gb_booker ) );
 		asem_ok( false !== strpos( $cp_txt, 'tessera n. 7003' ) && false === strpos( $cp_txt, 'Rina' ), 'cedi il posto (' . $cp_who . '): nella ricevuta l\'altro socio compare solo con la tessera' );
 	}
