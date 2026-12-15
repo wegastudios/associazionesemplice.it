@@ -7,6 +7,7 @@ use App\Modules\Ai\Contracts\TextGeneration;
 use App\Modules\Ai\Models\AiKey;
 use App\Modules\Ai\Models\AiUsage;
 use App\Modules\Ai\Vendors\Providers;
+use App\Modules\Core\Auth\PasswordConfirmedReply;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
@@ -167,6 +168,9 @@ it('salvare e togliere la chiave chiedono la password, e il registro ha il forni
     $this->flushSession();
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-senza-password'])->assertRedirect(route('password.confirm'));
     expect($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->count()))->toBe(0);
+    // Dopo la conferma lo dice: niente è stato salvato, la chiave va scritta di nuovo (15/12/2026, successo al titolare).
+    $this->get('/conferma-password')->assertInertia(fn (Assert $page) => $page->where('interrupted', true));
+    $this->post('/conferma-password', ['password' => $this::PASSWORD])->assertRedirect()->assertSessionHas('warning', PasswordConfirmedReply::RETRY);
 
     $this->withSession(['auth.password_confirmed_at' => time()]);
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-nel-registro-no'])->assertSessionHasNoErrors();
