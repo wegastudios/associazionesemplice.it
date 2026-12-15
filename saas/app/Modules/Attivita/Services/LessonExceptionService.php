@@ -12,6 +12,7 @@ use App\Modules\Attivita\Models\LessonException;
 use App\Modules\Attivita\Rules\CourseCalendar;
 use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -211,7 +212,7 @@ final readonly class LessonExceptionService
                 continue;
             }
             try {
-                Notification::route('mail', $email)->notify(new GroupBookingNotification('Cambio lezione: '.$a->name, 'Ciao '.(is_string($v['first_name'] ?? null) ? $v['first_name'] : '').',', [$text], $area, $org));
+                Notification::route('mail', $email)->notify(new GroupBookingNotification(OrgTexts::say('Cambio lezione: {attivita}', ['attivita' => $a->name]), 'Ciao '.(is_string($v['first_name'] ?? null) ? $v['first_name'] : '').',', [$text], $area, $org));
                 $n++;
             } catch (Throwable $e) {
                 report($e);

@@ -10,6 +10,7 @@ use App\Modules\Attivita\Rules\CalendarView;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\ActivityVat;
 use App\Modules\Attivita\Services\AttendanceService;
+use App\Modules\Attivita\Services\BookingTransferService;
 use App\Modules\Attivita\Services\CalendarFeed;
 use App\Modules\Attivita\Services\CourseSlotService;
 use App\Modules\Attivita\Services\LessonCalendar;
@@ -206,6 +207,19 @@ final readonly class SessionsController
 
         return self::attempt(fn (): RedirectResponse => back()->with('status', 'Prenotazione spostata sulla data nuova.'
             .self::promoted($this->sessions->moveBooking($booking, Input::string($data, 'to_session_id'), is_string($user) ? $user : null))));
+    }
+
+    /** «Cedi il posto» (dal plugin): senza limite di orario; se il posto lo paga un altro socio, il pagante resta lui. */
+    public function transferBooking(Request $request, string $booking, BookingTransferService $transfers): RedirectResponse
+    {
+        $data = Input::of($request->validate(['to_person_id' => ['required', 'uuid']], [], ['to_person_id' => 'nuova persona']));
+        $user = $request->user()?->getAuthIdentifier();
+
+        return self::attempt(function () use ($transfers, $booking, $data, $user): RedirectResponse {
+            $left = $transfers->remaining($transfers->byStaff($booking, Input::string($data, 'to_person_id'), is_string($user) ? $user : null));
+
+            return back()->with('status', 'Posto ceduto: il pagamento già fatto vale per la nuova persona.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'.' : ''));
+        });
     }
 
     public function collect(Request $request, string $booking): RedirectResponse

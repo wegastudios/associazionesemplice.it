@@ -7,6 +7,7 @@ use App\Modules\Attivita\Contracts\PublicRequests;
 use App\Modules\Attivita\Mail\PublicRequestMail;
 use App\Modules\Attivita\Models\Activity;
 use App\Modules\Attivita\Services\ActivityService;
+use App\Modules\Attivita\Services\BookingTransferService;
 use App\Modules\Attivita\Services\CourseSlotService;
 use App\Modules\Attivita\Services\GuestInvites;
 use App\Modules\Attivita\Services\PublicActivityService;
@@ -298,6 +299,24 @@ it('per più persone prenota tutti insieme e paga chi ha scritto', function (): 
     });
     Notification::assertSentOnDemand(PublicRequestMail::class, fn (PublicRequestMail $m): bool => $m->subject === 'Prenotazione: Cena sociale'
         && str_contains(implode(' ', $m->lines), 'i 3 posti') && str_contains(implode(' ', $m->lines), '45,00'));
+});
+
+it('un posto pagato e poi ceduto conta come pagato: gli altri del gruppo restano', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        [$a, $session] = publicRequestEvent(guestFee: 1500);
+        $service = app(PublicRequestService::class);
+        $service->confirm($service->request($a->id, $session, ['companions' => [publicCompanion()]] + publicApplicant()));
+        $booking = DB::table('app.public_requests')->value('booking_id');
+        app(SessionService::class)->collect($booking, Account::query()->sole()->id, '2026-05-13', null, null);
+        $taker = Person::create(['type' => 'founder', 'first_name' => 'Anna', 'last_name' => 'Rossi', 'card_number' => '11'])->id;
+        app(BookingTransferService::class)->byStaff($booking, $taker, null);
+
+        $this->travel(25)->hours();
+        expect($service->run()['released'])->toBe(0)
+            ->and(DB::table('app.session_bookings')->where('status', 'booked')->count())->toBe(2)
+            ->and(DB::table('app.public_requests')->value('status'))->toBe('booked')
+            ->and(DB::table('app.public_requests')->value('deadline'))->toBeNull();
+    });
 });
 
 it('se i posti non bastano per tutti non si prenota nessuno', function (): void {

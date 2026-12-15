@@ -9,6 +9,7 @@ use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use App\Modules\Risorse\Contracts\Typology;
 use App\Modules\Risorse\Mail\ResourceMail;
 use App\Modules\Risorse\Models\Resource;
@@ -71,14 +72,14 @@ final readonly class ResourceMails
                 $guests = json_decode(is_string($r->guests ?? null) ? $r->guests : '[]', true);
                 $guests = is_array($guests) ? array_values(array_filter($guests, 'is_string')) : [];
                 $left = max(0, (int) (is_numeric($r->fee_due_cents ?? null) ? $r->fee_due_cents : 0) - ($paid[$id] ?? 0));
-                $lines = ['ti ricordiamo la prenotazione di «'.$res->name.'» il '.date('d/m/Y', $start).' dalle '.date('H:i', $start).($end !== '' ? ' alle '.$end : '').'.'];
+                $lines = [OrgTexts::say('ti ricordiamo la prenotazione di «{risorsa}» il {quando}.', ['risorsa' => $res->name, 'quando' => date('d/m/Y', $start).' dalle '.date('H:i', $start).($end !== '' ? ' alle '.$end : '')])];
                 if ($guests !== []) {
                     $lines[] = 'Ospiti: '.implode(', ', $guests).'.';
                 }
                 if ($left > 0) {
                     $lines[] = 'Da pagare: '.Money::format($left).'.';
                 }
-                $lines[] = 'Se non puoi venire, annullala dall\'area soci o scrivi alla segreteria: così la fascia torna libera per altri soci.';
+                $lines[] = OrgTexts::say('Se non puoi venire, annullala dall\'area soci o scrivi alla segreteria: così la fascia torna libera per altri soci.');
                 $this->send($to, 'Promemoria: '.$res->name.', '.date('d/m H:i', $start), $lines);
             }
         }
@@ -98,7 +99,9 @@ final readonly class ResourceMails
         if ($first === null || $to === null) {
             return;
         }
-        $this->send($to, 'Si è liberata: '.$res->name, ['«'.$res->name.'» si è liberata e tu sei in cima alla lista d\'attesa.', 'La segreteria ti contatterà per l\'assegnazione.']);
+        $this->send($to, OrgTexts::say('Si è liberata: {risorsa}', ['risorsa' => $res->name]), [
+            OrgTexts::say('«{risorsa}» si è liberata e tu sei in cima alla lista d\'attesa.', ['risorsa' => $res->name]), OrgTexts::say('La segreteria ti contatterà per l\'assegnazione.'),
+        ]);
         $this->audit->record('resource.waitlist_notified', 'app.resources', $res->id, ['person_id' => $first['person_id']]);
     }
 

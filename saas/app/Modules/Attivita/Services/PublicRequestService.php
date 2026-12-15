@@ -442,7 +442,16 @@ final readonly class PublicRequestService implements PublicRequests
                 $bookings[$p->request_id][] = $p->booking_id;
             }
         }
-        $paid = $this->sessions->settled(array_merge(...array_values($bookings)));
+        $all = array_merge(...array_values($bookings));
+        // Un posto pagato e poi ceduto: l'incasso segue il posto, ma la richiesta resta pagata.
+        $moved = [];
+        foreach ($this->connection()->table('app.booking_payments as p')->join('app.booking_payment_moves as m', 'm.transaction_id', '=', 'p.transaction_id')
+            ->whereIn('p.booking_id', $all)->distinct()->get(['p.booking_id as from_id', 'm.booking_id as to_id']) as $m) {
+            if (is_string($m->from_id ?? null) && is_string($m->to_id ?? null)) {
+                $moved[$m->from_id][] = $m->to_id;
+            }
+        }
+        $paid = $this->sessions->settled(array_values(array_unique(array_merge($all, ...array_values($moved)))));
         $n = 0;
         foreach ($due as $r) {
             if ($r->enrollment_id !== null) {
@@ -454,6 +463,9 @@ final readonly class PublicRequestService implements PublicRequests
             $settled = 0;
             foreach ($ids as $id) {
                 $settled += $paid[$id] ?? 0;
+                foreach ($moved[$id] ?? [] as $to) {
+                    $settled += $paid[$to] ?? 0;
+                }
             }
             if ($ids === [] || $settled > 0) {
                 if (! $dry) {
@@ -540,7 +552,7 @@ final readonly class PublicRequestService implements PublicRequests
      * Chiude una richiesta scaduta senza pagamento; dei dati del modulo resta solo l'email. Con $subject null nessuna email
      * (i posti erano già stati liberati).
      *
-     * @param  array<string, mixed>  $details
+     * @param  array<string, bool|float|int|string|null>  $details
      * @param  list<string>  $lines
      */
     private function expired(PublicRequest $r, array $details, ?string $subject, array $lines): void

@@ -11,7 +11,17 @@ const decline = (e) => confirm('Togliersi da questa prenotazione? Per questa dat
 const moving = ref(null);
 const moveTo = ref('');
 const submitMove = (e) => router.post(`/area/prenotazioni/${e.booking_id}/sposta`, { to_session_id: moveTo.value }, { preserveScroll: true, onSuccess: () => { moving.value = null; } });
-const cancelOther =(b) => confirm('Annullare la prenotazione?') && post(`/area/prenotazioni/${b.booking_id}/annulla-per-altri`);
+// Cedi il posto (dal plugin): a una delle proprie persone, a un ospite nuovo o a un altro socio, una sola.
+const giving = ref(null);
+const giveForm = useForm({ who: '', first: '', last: '', phone: '', email: '', surname: '', card: '' });
+const openGive = (e) => { giving.value = giving.value === e.booking_id ? null : e.booking_id; giveForm.reset(); };
+const givePeople = computed(() => props.group.people.filter((p) => p.id !== props.member.active));
+const submitGive = (e) => giveForm.transform((d) => ({
+    people: d.who && d.who !== '_guest' && d.who !== '_member' ? [d.who] : [],
+    new_guests: d.who === '_guest' ? [{ first: d.first, last: d.last, phone: d.phone, email: d.email }] : [],
+    others: d.who === '_member' ? [{ last: d.surname, card: d.card }] : [],
+})).post(`/area/prenotazioni/${e.booking_id}/cedi`, { preserveScroll: true, onSuccess: () => { giving.value = null; giveForm.reset(); } });
+const cancelOther = (b) => confirm('Annullare la prenotazione?') && post(`/area/prenotazioni/${b.booking_id}/annulla-per-altri`);
 
 // Prenotare per più persone: un solo modulo aperto alla volta; prima il riepilogo, poi la conferma.
 const page = usePage();
@@ -87,6 +97,7 @@ const togglePerson = (p, on) => {
                                     <span class="flex gap-3"><button type="submit" class="font-semibold text-accent hover:underline" :disabled="!moveTo">Sposta</button>
                                         <button type="button" class="hover:underline" @click="moving = null">Chiudi</button></span>
                                 </form>
+                                <button v-if="e.transferable" type="button" class="text-accent hover:underline" :aria-expanded="giving === e.booking_id" @click="openGive(e)">Cedi il posto a un'altra persona</button>
                             </template>
                         </template>
                         <span v-else-if="e.closed_label" class="max-w-56 text-right text-xs text-muted">{{ e.closed_label }}</span>
@@ -96,6 +107,30 @@ const togglePerson = (p, on) => {
                         <button v-if="!e.closed_label && (e.free === null || e.free >= 2) && openFor !== e.session_id" type="button" class="text-accent hover:underline" @click="openGroup(e)">Prenota per più persone</button>
                     </div>
                 </div>
+
+                <form v-if="e.transferable && giving === e.booking_id" class="mt-4 space-y-3 border-t border-line pt-4 text-sm" @submit.prevent="submitGive(e)">
+                    <h3 class="font-bold">Cedi il posto</h3>
+                    <p class="text-muted">Quanto hai già pagato resta valido. Se chi prende il posto ha un contributo più alto (per esempio un ospite) resta da pagare la differenza, a carico tuo se lo cedi a un'altra persona.</p>
+                    <label class="block space-y-1"><span class="font-semibold">A chi</span>
+                        <select v-model="giveForm.who" class="field" required><option value="" disabled>Scegli…</option>
+                            <option v-for="p in givePeople" :key="p.id" :value="p.id">{{ p.name }}</option>
+                            <option value="_guest">Un ospite nuovo</option><option value="_member">Un altro socio</option></select></label>
+                    <div v-if="giveForm.who === '_guest'" class="grid gap-2 sm:grid-cols-4">
+                        <input v-model="giveForm.first" aria-label="Nome" placeholder="Nome" class="field" maxlength="80" required />
+                        <input v-model="giveForm.last" aria-label="Cognome" placeholder="Cognome" class="field" maxlength="80" required />
+                        <input v-model="giveForm.phone" aria-label="Cellulare" placeholder="Cellulare" type="tel" class="field" maxlength="40" required />
+                        <input v-model="giveForm.email" aria-label="Email (facoltativa)" placeholder="Email (facoltativa)" type="email" class="field" maxlength="190" />
+                    </div>
+                    <template v-if="giveForm.who === '_member'">
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <input v-model="giveForm.surname" aria-label="Cognome" placeholder="Cognome" class="field" maxlength="80" autocomplete="off" required />
+                            <input v-model="giveForm.card" aria-label="Numero di tessera" placeholder="Numero di tessera" class="field" maxlength="40" autocomplete="off" required />
+                        </div>
+                        <p class="text-muted">La persona riceve un'email e può togliersi. Il contributo resta a carico tuo, come quando prenoti per altri.</p>
+                    </template>
+                    <div class="flex gap-3"><button type="submit" class="btn btn-primary" :disabled="giveForm.processing || !giveForm.who">Cedi il posto</button>
+                        <button type="button" class="btn btn-secondary" @click="giving = null">Chiudi</button></div>
+                </form>
 
                 <div v-if="openFor === e.session_id" class="mt-4 border-t border-line pt-4 text-sm">
                     <template v-if="group.draft && group.draft.session === e.session_id">

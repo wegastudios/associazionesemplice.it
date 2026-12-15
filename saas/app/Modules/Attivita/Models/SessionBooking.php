@@ -27,6 +27,7 @@ use Carbon\CarbonImmutable;
  * @property CarbonImmutable|null $declined_at
  * @property CarbonImmutable|null $confirmed_at
  * @property CarbonImmutable|null $cancelled_at
+ * @property string|null $transferred_to con «annullata»: la persona a cui è stato ceduto il posto
  */
 final class SessionBooking extends OrgModel
 {

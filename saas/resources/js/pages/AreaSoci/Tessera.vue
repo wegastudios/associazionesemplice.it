@@ -33,7 +33,7 @@ const regenerate = () => window.confirm('Rigenerare il codice della tessera? Que
                 <p class="min-w-0 flex-1 truncate text-sm font-semibold text-white/85">{{ member.org }}</p>
             </div>
             <h1 id="name" class="mt-6 text-2xl font-bold leading-tight">{{ card.first_name }} {{ card.last_name }}</h1>
-            <p class="mt-1 text-sm text-white/85">{{ card.type_label }}<template v-if="card.card_number">, tessera n. {{ card.card_number }}</template></p>
+            <p class="mt-1 text-sm text-white/85">{{ $testo(card.type_label) }}<template v-if="card.card_number">, tessera n. {{ card.card_number }}</template></p>
             <template v-if="card.member">
                 <p class="mt-4 inline-flex items-center rounded-full px-3 py-1 text-sm font-bold" :class="card.active && !card.suspended ? 'bg-white text-ok-ink' : 'bg-giallo text-warn-ink'">
                     <template v-if="card.suspended">Tessera sospesa</template>

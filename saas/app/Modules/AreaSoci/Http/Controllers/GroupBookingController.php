@@ -76,6 +76,19 @@ final readonly class GroupBookingController
         return back();
     }
 
+    /** «Cedi il posto»: la prenotazione della scheda aperta passa a un'altra persona (people[], new_guests[] o others[], una sola). */
+    public function transfer(Request $request, string $booking): RedirectResponse
+    {
+        $sel = self::selection($request);
+        try {
+            $left = $this->groups->transfer($booking, $this->current->active(), $this->current->require()['person'], $sel, (string) $request->ip());
+        } catch (ActivityError $e) {
+            throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Posto ceduto.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'.' : ''));
+    }
+
     public function decline(string $booking): RedirectResponse
     {
         return $this->attempt(fn () => $this->activities->decline($booking, $this->current->require()['person']), 'Fatto: non sei più in questa prenotazione.');
