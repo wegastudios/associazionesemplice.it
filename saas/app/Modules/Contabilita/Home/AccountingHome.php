@@ -18,7 +18,7 @@ final readonly class AccountingHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $operator->can(Ability::ViewAccounting)) {
+        if (! $operator->can(Ability::ViewAccounting) || ! $operator->can(Ability::ViewFunds)) {
             return [];
         }
         $balances = $this->ledger->balances();
@@ -28,9 +28,6 @@ final readonly class AccountingHome implements HomeWidget
             if (($balances[$a['id']] ?? 0) < 0) {
                 $items[] = HomeItem::todo('Il conto «'.$a['name'].'» è sotto zero', '/gestionale/prima-nota', 'warn', 'Controlla se manca un incasso', 20);
             }
-        }
-        if (! $operator->can(Ability::ViewFunds)) {
-            return $items;
         }
 
         return [...$items, ...array_map(static fn (array $a): HomeItem => HomeItem::stat($a['name'], Money::format($balances[$a['id']] ?? 0), '/gestionale/conti'), $accounts)];

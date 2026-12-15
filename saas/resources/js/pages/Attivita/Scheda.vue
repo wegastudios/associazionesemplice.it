@@ -642,7 +642,7 @@ const label = 'space-y-1 text-sm';
             <section class="mt-6 card p-4 sm:p-5" aria-labelledby="moves-title">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <h2 id="moves-title" class="text-lg font-bold">Movimenti</h2>
-                    <Link :href="`/gestionale/prima-nota?attivita=${activity.id}`" class="text-sm font-semibold text-accent hover:underline">Apri in prima nota</Link>
+                    <Link v-if="($page.props.org?.can ?? []).includes('accounting.funds')" :href="`/gestionale/prima-nota?attivita=${activity.id}`" class="text-sm font-semibold text-accent hover:underline">Apri in prima nota</Link>
                 </div>
                 <p v-if="!activity.movements.length" class="text-sm text-muted">Nessun movimento collegato.</p>
                 <table v-else class="w-full text-sm">

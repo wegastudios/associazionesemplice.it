@@ -86,7 +86,7 @@ const submit = () => {
     <AppLayout>
         <PageHeader title="Cassa" subtitle="Incassa quello che resta da pagare: una o più persone, un incasso e una ricevuta">
             <template #actions>
-                <Link href="/gestionale/prima-nota" class="btn btn-secondary">Prima nota</Link>
+                <Link v-if="($page.props.org?.can ?? []).includes('accounting.funds')" href="/gestionale/prima-nota" class="btn btn-secondary">Prima nota</Link>
             </template>
         </PageHeader>
 

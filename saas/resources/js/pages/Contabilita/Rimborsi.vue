@@ -48,7 +48,7 @@ const saveSettings = () => conf.post('/gestionale/rimborsi/impostazioni', { pres
                     <dt class="font-semibold">Stato</dt>
                     <dd><span class="rounded px-2 py-0.5 font-semibold" :class="badge[detail.status]">{{ detail.status_label }}</span>
                         <span v-if="detail.status === 'rejected'"> — {{ detail.reject_reason }}</span>
-                        <span v-if="detail.status === 'paid'"> il {{ detail.paid_on }} — <Link href="/gestionale/prima-nota" class="text-accent hover:underline">movimento in prima nota</Link></span>
+                        <span v-if="detail.status === 'paid'"> il {{ detail.paid_on }}<template v-if="(page.props.org?.can ?? []).includes('accounting.funds')"> — <Link href="/gestionale/prima-nota" class="text-accent hover:underline">movimento in prima nota</Link></template></span>
                     </dd>
                 </dl>
             </section>

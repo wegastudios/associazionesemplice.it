@@ -24,8 +24,8 @@ final readonly class ActivityMetricSource implements MetricSource
     public function metrics(): array
     {
         return [
-            new DefinedMetric('activities.count', 'Corsi ed eventi', 'Numero di corsi e di eventi organizzati in ogni anno delle attività.', Ability::ViewPeople, ['years'], fn (MetricQuery $q): MetricTable => $this->count($q)),
-            new DefinedMetric('activities.participants', 'Iscritti per attività', 'Numero di iscritti o prenotati di ogni corso o evento in un anno delle attività.', Ability::ViewPeople, ['year'], fn (MetricQuery $q): MetricTable => $this->participants($q)),
+            new DefinedMetric('activities.count', 'Corsi ed eventi', 'Numero di corsi e di eventi organizzati in ogni anno delle attività.', Ability::ViewActivities, ['years'], fn (MetricQuery $q): MetricTable => $this->count($q)),
+            new DefinedMetric('activities.participants', 'Iscritti per attività', 'Numero di iscritti o prenotati di ogni corso o evento in un anno delle attività.', Ability::ViewActivities, ['year'], fn (MetricQuery $q): MetricTable => $this->participants($q)),
         ];
     }
 
