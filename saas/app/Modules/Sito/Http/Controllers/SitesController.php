@@ -29,6 +29,7 @@ use App\Modules\Sito\Services\SiteTransparency;
 use App\Modules\Sito\Services\StructurePlanner;
 use App\Modules\Sito\Spec\Palette;
 use App\Modules\Sito\Spec\Profile;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as PlainResponse;
@@ -112,6 +113,7 @@ final readonly class SitesController
             'modules' => $this->modules->panel($model->org_id, $model->id),
             'transparency' => $this->transparency->panel(),
             'wizard' => $this->wizardPanel($model),
+            'addable' => $this->editor->addable(),
             'theme' => $this->editor->theme($model, $this->orgName()),
             'whatsapp' => ['on' => $this->editor->hasWhatsapp($model, $this->orgName()), 'number' => WhatsappNumber::from($this->editor->identity($this->orgName())->phone)],
         ]);
@@ -370,7 +372,7 @@ final readonly class SitesController
     {
         $data = $request->validate(['chosen' => ['required', 'integer', 'between:0,4'], 'note' => ['nullable', 'string', 'max:'.StructurePlanner::NOTE_MAX]]);
         try {
-            $this->planner->feedback(Site::query()->findOrFail($site), (int) $data['chosen'], is_string($data['note'] ?? null) ? $data['note'] : '');
+            $this->planner->feedback(Site::query()->findOrFail($site), $request->integer('chosen'), is_string($data['note'] ?? null) ? $data['note'] : '');
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['wizard' => $e->getMessage()]);
         }
@@ -382,7 +384,7 @@ final readonly class SitesController
     {
         $data = $request->validate(['chosen' => ['required', 'integer', 'between:0,4']]);
         try {
-            $this->planner->choose(Site::query()->findOrFail($site), $this->orgName(), (int) $data['chosen']);
+            $this->planner->choose(Site::query()->findOrFail($site), $this->orgName(), $request->integer('chosen'));
         } catch (SiteError $e) {
             throw ValidationException::withMessages(['wizard' => $e->getMessage()]);
         }
@@ -431,6 +433,56 @@ final readonly class SitesController
     private static function wizardRunning(array $w): bool
     {
         return $w['status'] === 'running' && $w['since'] !== null && $w['since'] > now()->subMinutes(10)->getTimestamp();
+    }
+
+    public function addBlock(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['page' => ['required', 'string', 'max:60'], 'type' => ['required', 'string', 'max:30']]);
+        $this->blocks(fn (Site $s) => $this->editor->addSection($s, $this->orgName(), $request->string('page')->toString(), $request->string('type')->toString()), $site);
+
+        return back();
+    }
+
+    public function removeBlock(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['page' => ['required', 'string', 'max:60'], 'section' => ['required', 'string', 'max:40']]);
+        $this->blocks(fn (Site $s) => $this->editor->removeSection($s, $this->orgName(), $request->string('page')->toString(), $request->string('section')->toString()), $site);
+
+        return back();
+    }
+
+    public function moveBlock(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['page' => ['required', 'string', 'max:60'], 'section' => ['required', 'string', 'max:40'], 'direction' => ['required', 'in:up,down']]);
+        $this->blocks(fn (Site $s) => $this->editor->moveSection($s, $this->orgName(), $request->string('page')->toString(), $request->string('section')->toString(), $request->string('direction')->toString() === 'up' ? -1 : 1), $site);
+
+        return back();
+    }
+
+    public function setBlockVariant(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['page' => ['required', 'string', 'max:60'], 'section' => ['required', 'string', 'max:40'], 'variant' => ['required', 'integer', 'between:1,3']]);
+        $this->blocks(fn (Site $s) => $this->editor->setVariant($s, $this->orgName(), $request->string('page')->toString(), $request->string('section')->toString(), $request->integer('variant')), $site);
+
+        return back();
+    }
+
+    public function renamePage(Request $request, string $site): RedirectResponse
+    {
+        $data = $request->validate(['page' => ['required', 'string', 'max:60'], 'title' => ['required', 'string', 'max:60']]);
+        $this->blocks(fn (Site $s) => $this->editor->renamePage($s, $this->orgName(), $request->string('page')->toString(), $request->string('title')->toString()), $site);
+
+        return back();
+    }
+
+    /** @param  Closure(Site): void  $change */
+    private function blocks(Closure $change, string $site): void
+    {
+        try {
+            $change(Site::query()->findOrFail($site));
+        } catch (SiteError $e) {
+            throw ValidationException::withMessages(['blocks' => $e->getMessage()]);
+        }
     }
 
     public function setWhatsapp(Request $request, string $site): RedirectResponse

@@ -37,6 +37,11 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:site', 'can:o
     Route::put('/sito/{site}/percorso/feedback', [SitesController::class, 'structureFeedback'])->whereUuid('site')->name('site.wizard.feedback');
     Route::post('/sito/{site}/percorso/scelta', [SitesController::class, 'chooseStructure'])->whereUuid('site')->name('site.wizard.choose');
     Route::delete('/sito/{site}/percorso', [SitesController::class, 'leaveWizard'])->whereUuid('site')->name('site.wizard.leave');
+    Route::post('/sito/{site}/blocchi', [SitesController::class, 'addBlock'])->whereUuid('site')->name('site.blocks.add');
+    Route::delete('/sito/{site}/blocchi', [SitesController::class, 'removeBlock'])->whereUuid('site')->name('site.blocks.remove');
+    Route::put('/sito/{site}/blocchi/sposta', [SitesController::class, 'moveBlock'])->whereUuid('site')->name('site.blocks.move');
+    Route::put('/sito/{site}/blocchi/variante', [SitesController::class, 'setBlockVariant'])->whereUuid('site')->name('site.blocks.variant');
+    Route::put('/sito/{site}/pagina', [SitesController::class, 'renamePage'])->whereUuid('site')->name('site.page.rename');
     Route::put('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'update'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->middleware('password.confirm')->name('site.service');
     Route::delete('/sito/{site}/servizi/{code}', [SiteServicesController::class, 'destroy'])->whereUuid('site')->where('code', '[a-z0-9_]{1,40}')->name('site.service.off');
     Route::post('/sito/{site}/moduli', [SiteModulesController::class, 'store'])->whereUuid('site')->middleware('password.confirm')->name('site.module');

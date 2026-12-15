@@ -122,3 +122,42 @@ it('dalla pagina: le proposte vanno in coda, il feedback e la scelta si salvano,
     expect(($this->site)()->wizard)->toBeNull();
     $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('wizard', null));
 });
+
+it('blocchi a mano: aggiungi, sposta, cambia aspetto, togli, rinomina la pagina', function (): void {
+    $url = "/gestionale/sito/{$this->id}/blocchi";
+    $ids = fn (string $page): array => $this->orgContext()->run($this->alfa->id, function () use ($page): array {
+        $spec = Site::query()->findOrFail($this->id)->draft_spec;
+        foreach ($spec['pages'] as $p) {
+            if ($p['slug'] === $page) {
+                return array_column($p['sections'], 'id');
+            }
+        }
+
+        return [];
+    });
+    $this->actingAs($this->anna)->post($url, ['page' => 'home', 'type' => 'faq'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->post($url, ['page' => 'home', 'type' => 'faq'])->assertSessionHasNoErrors();
+    expect($ids('home'))->toContain('faq', 'faq-2');
+
+    $before = $ids('home');
+    $this->actingAs($this->anna)->put("{$url}/sposta", ['page' => 'home', 'section' => 'faq-2', 'direction' => 'up'])->assertSessionHasNoErrors();
+    expect($ids('home'))->not->toBe($before)->and($ids('home')[count($before) - 2])->toBe('faq-2');
+    $this->actingAs($this->anna)->put("{$url}/sposta", ['page' => 'home', 'section' => $before[0], 'direction' => 'up'])->assertSessionHasNoErrors();
+    expect($ids('home')[0])->toBe($before[0]);
+
+    $this->actingAs($this->anna)->put("{$url}/variante", ['page' => 'home', 'section' => 'apertura', 'variant' => 3])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->put("{$url}/variante", ['page' => 'home', 'section' => 'faq', 'variant' => 3])->assertSessionHasErrors('blocks');
+
+    $this->actingAs($this->anna)->delete($url, ['page' => 'home', 'section' => 'faq-2'])->assertSessionHasNoErrors();
+    expect($ids('home'))->not->toContain('faq-2');
+    $this->actingAs($this->anna)->post($url, ['page' => 'home', 'type' => 'transparency'])->assertSessionHasErrors('blocks');
+    $this->actingAs($this->anna)->post($url, ['page' => 'home', 'type' => 'gallery'])->assertSessionHasErrors('blocks');
+
+    $this->actingAs($this->anna)->put("/gestionale/sito/{$this->id}/pagina", ['page' => 'eventi', 'title' => 'Agenda'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->get("/gestionale/sito/{$this->id}")->assertInertia(fn ($p) => $p->where('pages.1.title', 'Agenda')->has('addable'));
+});
+
+it('una pagina non resta senza blocchi', function (): void {
+    $url = "/gestionale/sito/{$this->id}/blocchi";
+    $this->actingAs($this->anna)->delete($url, ['page' => 'contatti', 'section' => 'contatti'])->assertSessionHasErrors('blocks');
+});
