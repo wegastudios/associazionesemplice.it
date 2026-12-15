@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\AreaSoci\Http\Controllers\AccessController;
+use App\Modules\AreaSoci\Http\Controllers\BankTransferController;
 use App\Modules\AreaSoci\Http\Controllers\CardDesignController;
 use App\Modules\AreaSoci\Http\Controllers\CourseRequestController;
 use App\Modules\AreaSoci\Http\Controllers\DemoMemberEntryController;
@@ -16,6 +17,7 @@ use App\Modules\AreaSoci\Http\Controllers\MemberNoticesController;
 use App\Modules\AreaSoci\Http\Controllers\MemberPaymentsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberRefundsController;
 use App\Modules\AreaSoci\Http\Controllers\MemberResourcesController;
+use App\Modules\AreaSoci\Http\Controllers\MemberStatementController;
 use App\Modules\AreaSoci\Http\Controllers\PaymentSettingsController;
 use App\Modules\AreaSoci\Http\Controllers\PublicDonationController;
 use App\Modules\AreaSoci\Http\Controllers\PushController;
@@ -61,6 +63,7 @@ $memberArea = function (): void {
         Route::put('/profilo/consensi', [MemberAreaController::class, 'consent'])->middleware('throttle:30,10')->name('member.profile.consent');
         Route::get('/quote', [MemberAreaController::class, 'payments'])->name('member.payments');
         Route::get('/ricevute/{receipt}.pdf', [MemberAreaController::class, 'receipt'])->whereUuid('receipt')->middleware('throttle:member-receipt')->name('member.receipt');
+        Route::get('/attestazione/{year}.pdf', [MemberStatementController::class, 'show'])->where('year', '20[0-9]{2}')->middleware('throttle:member-receipt')->name('member.statement');
         Route::get('/eventi', [MemberAreaController::class, 'events'])->name('member.events');
         Route::get('/calendario.ics', [MemberAreaController::class, 'calendar'])->middleware('throttle:member-receipt')->name('member.calendar');
         Route::get('/prenotazioni/{booking}/biglietto', [MemberAreaController::class, 'ticket'])->whereUuid('booking')->middleware('throttle:member-receipt')->name('member.events.ticket');
@@ -126,6 +129,7 @@ $memberArea = function (): void {
         Route::get('/paga', [MemberPaymentsController::class, 'index'])->name('member.pay');
         Route::post('/crediti/mese', [MemberPaymentsController::class, 'payMonthInCoins'])->middleware('throttle:member-book')->name('member.pay.coins');
         Route::post('/paga', [MemberPaymentsController::class, 'checkout'])->middleware('throttle:20,10')->name('member.pay.checkout');
+        Route::post('/bonifico/email', [BankTransferController::class, 'send'])->middleware('throttle:member-bank')->name('member.bank.email');
         Route::get('/pagamenti/{payment}/esito', [MemberPaymentsController::class, 'result'])->whereUuid('payment')->middleware('throttle:member-pay-result')->name('member.pay.result');
         Route::get('/pagamenti/{payment}/annullato', [MemberPaymentsController::class, 'cancelled'])->whereUuid('payment')->name('member.pay.cancelled');
     });
@@ -175,6 +179,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:member_area'])->prefix('gestionale')->group(function (): void {
     Route::get('/pagamenti-online', [PaymentSettingsController::class, 'index'])->middleware('can:accounting.view')->name('payments.online');
     Route::put('/pagamenti-online', [PaymentSettingsController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.online.update');
+    Route::put('/pagamenti-online/bonifico', [BankTransferController::class, 'update'])->middleware(['can:org.settings', 'password.confirm'])->name('payments.bank.update');
     Route::put('/pagamenti-online/donazioni', [PaymentSettingsController::class, 'donations'])->middleware('can:org.settings')->name('payments.online.donations');
     Route::get('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'index'])->middleware('can:org.settings')->name('payments.online.campaigns');
     Route::post('/pagamenti-online/raccolte', [DonationCampaignsController::class, 'save'])->middleware('can:org.settings')->name('payments.online.campaigns.save');
