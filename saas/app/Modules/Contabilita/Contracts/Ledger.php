@@ -83,6 +83,18 @@ interface Ledger
     public function assignActivity(string $transactionId, ?string $activityId): void;
 
     /**
+     * Posto ceduto (dal plugin, transfer_booking): gli incassi passano alla persona che riceve il posto, con la nota in coda
+     * alla descrizione (per esempio «[posto ceduto da X a Y]», tagliata a 255 caratteri). Gli annullati e ciò che non è un
+     * incasso si saltano. Se anche uno solo è in un anno fiscale chiuso non cambia niente. La ricevuta già emessa resta
+     * com'è, con l'intestatario di allora. Si chiama dentro la transazione di chi la usa.
+     *
+     * @param  list<string>  $transactionIds
+     *
+     * @throws LedgerError
+     */
+    public function reassignIncomePerson(array $transactionIds, string $toPersonId, string $note): void;
+
+    /**
      * Entrate (al netto degli storni) e uscite (senza gli storni) non annullate per attività.
      *
      * @param  list<string>  $activityIds

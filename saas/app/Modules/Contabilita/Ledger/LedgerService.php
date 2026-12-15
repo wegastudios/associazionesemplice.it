@@ -22,6 +22,7 @@ use App\Modules\Contabilita\Contracts\TransactionVoided;
 use App\Modules\Contabilita\Contracts\TxType;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Contabilita\Models\Category;
+use App\Modules\Contabilita\Receipts\ReceiptFiles;
 use App\Modules\Contabilita\Rules\CollectionFee;
 use App\Modules\Contabilita\Rules\Vat;
 use App\Modules\Core\Contracts\OrgContext;
@@ -684,6 +685,47 @@ final readonly class LedgerService implements Ledger
             $this->connection()->table('app.transactions')->where('id', $transactionId)->update(['activity_id' => $activityId]);
             $from = $tx->activity_id ?? null;
             $this->audit->record('ledger.activity', 'app.transactions', $transactionId, ['from' => is_string($from) ? $from : null, 'to' => $activityId]);
+        });
+    }
+
+    public function reassignIncomePerson(array $transactionIds, string $toPersonId, string $note): void
+    {
+        $ids = array_values(array_unique($transactionIds));
+        if ($ids === []) {
+            return;
+        }
+        $this->assertPerson($toPersonId);
+        if (trim($note) === '') {
+            throw new LedgerError('Manca la nota sul cambio di persona.');
+        }
+        foreach ($ids as $id) {
+            if (! Str::isUuid($id)) {
+                throw new LedgerError('Movimento non trovato.');
+            }
+        }
+        $this->transaction(function () use ($ids, $toPersonId, $note): void {
+            $from = [];
+            $receipts = [];
+            foreach ($this->connection()->table('app.transactions')->whereIn('id', $ids)->where('type', TxType::Income->value)->whereNull('voided_at')
+                ->orderBy('id')->lockForUpdate()->get(['id', 'person_id', 'receipt_id']) as $r) {
+                if (is_string($r->id ?? null) && ($r->person_id ?? null) !== $toPersonId) {
+                    $from[$r->id] = is_string($r->person_id ?? null) ? $r->person_id : null;
+                    if (is_string($r->receipt_id ?? null)) {
+                        $receipts[$r->receipt_id] = true;
+                    }
+                }
+            }
+            if ($from === []) {
+                return;
+            }
+            // Una ricevuta il cui PDF non è ancora fissato si fissa adesso, con i dati di prima della cessione.
+            foreach (array_keys($receipts) as $receiptId) {
+                app(ReceiptFiles::class)->fix($receiptId, 'lotto');
+            }
+            $this->connection()->scalar('SELECT app.reassign_income_person(?::uuid[], ?::uuid, ?)', ['{'.implode(',', array_keys($from)).'}', $toPersonId, $note]);
+            foreach ($from as $id => $personId) {
+                $this->audit->record('ledger.person', 'app.transactions', $id, ['from' => $personId, 'to' => $toPersonId]);
+            }
         });
     }
 
