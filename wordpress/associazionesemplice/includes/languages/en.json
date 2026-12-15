@@ -4011,6 +4011,7 @@
   "la fattura è in reverse charge" : "the invoice is under reverse charge",
   "La spesa si registra senza aliquota e compare a parte nei registri IVA: la sua IVA la integra il commercialista." : "The expense is recorded without a rate and listed separately in the VAT registers: the accountant adds its VAT.",
   "Spese in reverse charge nell'anno: {n}. Prima di chiudere registra in prima nota la loro IVA: le trovi nei registri IVA, nell'elenco «Reverse charge»." : "Reverse charge expenses in the year: {n}. Before closing, record their VAT in the ledger: they are in the VAT registers, in the “Reverse charge” list.",
-  "La prima nota non ha l'IVA di queste spese e il riepilogo non le conta: la integra il commercialista." : "The ledger does not hold the VAT of these expenses and the summary does not count them: the accountant adds it."
+  "La prima nota non ha l'IVA di queste spese e il riepilogo non le conta: la integra il commercialista." : "The ledger does not hold the VAT of these expenses and the summary does not count them: the accountant adds it.",
+  "Nessun movimento con IVA" : "No VAT transactions"
  }
 }
