@@ -4,7 +4,7 @@ namespace AssociazioneSemplice;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Partita doppia (Pro Fiscale, fase 1), come nel gestionale. DA FAR CONTROLLARE AI CONSULENTI prima di accenderla: spenta di partenza.
+ * Partita doppia (Pro Fiscale), come nel gestionale. DA FAR CONTROLLARE AI CONSULENTI prima di accenderla: spenta di partenza.
  *
  * La prima nota resta la fonte: ogni movimento non annullato dell'anno fiscale diventa una scrittura, ricavata ogni volta e mai salvata,
  * quindi sempre allineata alla prima nota. Un anno chiuso si legge dalla sua fotografia, presa alla chiusura.
@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * - apertura: la chiusura dell'anno prima (il risultato va negli avanzi da destinare); per il primo anno i saldi dei conti e dei fondi contro
  *   le riserve di avanzi;
  * - fondi: a fine anno l'accantonamento dell'anno meno il liberato.
- * Le scritture di assestamento, lo stato patrimoniale e il rendiconto gestionale, i cespiti e i crediti verso i soci arrivano nelle fasi dopo.
+ * - scritture salvate, quote dei soci da incassare e rimborsi spese per competenza: {@see DoubleEntryBook}; beni e ammortamenti: {@see AssetRegister};
+ *   stato patrimoniale e rendiconto gestionale: {@see FinancialStatements}.
  */
 final class DoubleEntry {
 
@@ -32,6 +33,9 @@ final class DoubleEntry {
 
 	/** @var array<int,array> scritture per anno, nella richiesta */
 	private static $memo = array();
+
+	/** @var bool si sta chiudendo l'anno: la fotografia di adesso è quella definitiva */
+	private static $closing = false;
 
 	public static function enabled(): bool {
 		return Edition::has( 'fiscal' ) && ! empty( Settings::get( 'double_entry_on' ) );
@@ -49,6 +53,11 @@ final class DoubleEntry {
 
 	private static function put( array $o ): void {
 		update_option( self::OPTION, $o, false );
+		self::forget();
+	}
+
+	/** Dimentica le scritture già ricavate in questa richiesta. */
+	public static function forget(): void {
 		self::$memo = array();
 	}
 
@@ -66,9 +75,22 @@ final class DoubleEntry {
 		if ( $year < $first || $year > FiscalYears::current() ) {
 			throw new \InvalidArgumentException( Texts::t( 'Scegli un anno tra il primo anno fiscale e quello in corso.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
 		}
-		$o          = self::opt();
+		$o = self::opt();
+		if ( $o['start'] === $year ) {
+			return;
+		}
+		$snaps = self::snapshots();
+		foreach ( $snaps as $y => $s ) {
+			if ( $o['start'] > 0 && $y >= $o['start'] && ! empty( $s['final'] ) && 'closed' === ( FiscalYears::get( (int) $y )['status'] ?? '' ) ) {
+				DoubleEntryRules::fail( 'L\'anno fiscale {anno} è chiuso: la partenza della partita doppia non si cambia più.', array( 'anno' => FiscalYears::label( (int) $y ) ) );
+			}
+		}
+		if ( DoubleEntryBook::data()['assets'] ) {
+			DoubleEntryRules::fail( 'Il registro dei beni parte dal primo anno scelto: per cambiarlo togli prima i beni.' );
+		}
 		$o['start'] = $year;
 		self::put( $o );
+		delete_option( self::SNAPSHOTS ); // le fotografie degli anni già chiusi prima di accendere la partita doppia si rifanno con la nuova partenza
 		Audit::log( 'double_entry.start_set', 'setting', null, array( 'year' => $year ) );
 	}
 
@@ -107,6 +129,17 @@ final class DoubleEntry {
 		return array_column( self::chart(), 'name', 'code' );
 	}
 
+	/** I conti scelti per le categorie (per le altre vale quello di partenza, secondo il verso del movimento). @return array<int,string> */
+	public static function chosen_accounts(): array {
+		$map = array();
+		foreach ( self::categories() as $c ) {
+			if ( $c['chosen'] ) {
+				$map[ $c['id'] ] = $c['code'];
+			}
+		}
+		return $map;
+	}
+
 	/** Aggiunge un sottoconto; il codice è il primo numero libero. @throws \InvalidArgumentException */
 	public static function add_subaccount( string $parent, string $name ): string {
 		$name = trim( sanitize_text_field( $name ) );
@@ -140,7 +173,10 @@ final class DoubleEntry {
 		if ( in_array( $code, $o['cats'], true ) ) {
 			throw new \InvalidArgumentException( Texts::t( 'Il sottoconto è legato a una categoria: cambia prima il conto della categoria.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
 		}
-		foreach ( (array) get_option( self::SNAPSHOTS, array() ) as $snap ) {
+		if ( DoubleEntryBook::uses_account( $code ) ) {
+			DoubleEntryRules::fail( 'Il sottoconto è usato in una scrittura, nella partenza o in un bene: toglilo prima da lì.' );
+		}
+		foreach ( self::snapshots() as $snap ) {
 			foreach ( (array) ( $snap['journal'] ?? array() ) as $e ) {
 				foreach ( $e['lines'] as $l ) {
 					if ( $l['code'] === $code ) {
@@ -205,34 +241,100 @@ final class DoubleEntry {
 		if ( isset( self::$memo[ $year ] ) ) {
 			return self::$memo[ $year ];
 		}
-		$fy = FiscalYears::get( $year );
-		if ( $fy && 'closed' === $fy['status'] ) {
-			$snaps = get_option( self::SNAPSHOTS, array() );
-			$snaps = is_array( $snaps ) ? $snaps : array();
-			$stamp = (string) ( $fy['closed_at'] ?? '' );
-			if ( isset( $snaps[ $year ] ) && (string) ( $snaps[ $year ]['closed_at'] ?? '' ) === $stamp ) {
-				self::$memo[ $year ] = (array) $snaps[ $year ]['journal'];
-				return self::$memo[ $year ];
-			}
-			$journal         = self::build( $year );
-			$snaps[ $year ]  = array( 'closed_at' => $stamp, 'journal' => $journal, 'names' => self::names() ); // la fotografia dell'anno chiuso: non cambia più, anche se poi cambiano i conti delle categorie
-			update_option( self::SNAPSHOTS, $snaps, false );
-			self::$memo[ $year ] = $journal;
-			return $journal;
+		$fy   = FiscalYears::get( $year );
+		$snap = self::snapshot( $year );
+		if ( null !== $snap ) {
+			self::$memo[ $year ] = (array) $snap['journal'];
+			return self::$memo[ $year ];
 		}
 		self::$memo[ $year ] = self::build( $year );
+		if ( $fy && 'closed' === $fy['status'] && $year >= self::start_year() ) { // la fotografia dell'anno chiuso: non cambia più, anche se poi cambiano i conti delle categorie o lo schema dei prospetti
+			$new            = array( 'closed_at' => (string) ( $fy['closed_at'] ?? '' ), 'journal' => self::$memo[ $year ], 'names' => self::names(), 'late' => self::late( $year ), 'statements' => FinancialStatements::compute( $year ), 'final' => self::$closing );
+			$snaps          = self::snapshots(); // il calcolo può aver appena fotografato gli anni prima
+			$snaps[ $year ] = $new;
+			update_option( self::SNAPSHOTS, $snaps, false );
+		}
 		return self::$memo[ $year ];
+	}
+
+	/** @return array<int,array> */
+	private static function snapshots(): array {
+		$s = get_option( self::SNAPSHOTS, array() );
+		return is_array( $s ) ? $s : array();
+	}
+
+	/** La fotografia valida di un anno chiuso (quella della sua ultima chiusura), o null. */
+	public static function snapshot( int $year ): ?array {
+		$fy = FiscalYears::get( $year );
+		if ( ! $fy || 'closed' !== $fy['status'] ) {
+			return null;
+		}
+		$s = self::snapshots()[ $year ] ?? null;
+		return is_array( $s ) && (string) ( $s['closed_at'] ?? '' ) === (string) ( $fy['closed_at'] ?? '' ) ? $s : null;
+	}
+
+	/** Alla chiusura dell'anno (azione `asem_year_closing`) si prende la fotografia; se non riesce, la chiusura non avviene. @param int|string $year */
+	public static function on_closing( $year ): void {
+		if ( ! self::enabled() || (int) $year < self::start_year() ) {
+			return;
+		}
+		self::forget();
+		self::$closing = true;
+		try {
+			self::journal( (int) $year );
+		} finally {
+			self::$closing = false;
+		}
+	}
+
+	// ---------- Rimborsi oltre l'accantonato ----------
+
+	/** Le parti dei rimborsi pagate oltre l'accantonato, con la data di competenza (nel primo anno aperto se il suo è chiuso). @return array<int,array{tx:int,cents:int,date:string}> */
+	private static function excess(): array {
+		$out   = array();
+		$snaps = null;
+		foreach ( Plugin::funds()->payout_excess() as $tx => $x ) {
+			foreach ( $x['pieces'] as $p ) {
+				if ( null !== ( $p['closed'] ?? null ) ) {
+					$snaps = $snaps ?? self::snapshots();
+					if ( isset( $snaps[ (int) $p['closed'] ]['late'][ $tx ] ) && null !== self::snapshot( (int) $p['closed'] ) ) {
+						$out[] = array( 'tx' => (int) $tx, 'cents' => (int) $p['cents'], 'date' => (string) $p['date'] ); // già contata in quell'anno prima di chiuderlo
+						continue;
+					}
+					$out[] = array( 'tx' => (int) $tx, 'cents' => (int) $p['cents'], 'date' => FundService::competence_date( (string) $p['date'] )['date'] );
+					continue;
+				}
+				$out[] = array( 'tx' => (int) $tx, 'cents' => (int) $p['cents'], 'date' => (string) $p['date'] );
+			}
+		}
+		return $out;
+	}
+
+	/** Parti di competenza di quest'anno ma pagate in un altro: un accantonamento in più qui, e là il fondo paga tutto. @return array<int,int> movimento => centesimi */
+	private static function late( int $year ): array {
+		list( $from, $to ) = FiscalYears::range( $year );
+		$sum               = array();
+		foreach ( self::excess() as $x ) {
+			if ( $x['date'] >= $from && $x['date'] <= $to ) {
+				$sum[ $x['tx'] ] = ( $sum[ $x['tx'] ] ?? 0 ) + $x['cents'];
+			}
+		}
+		if ( ! $sum ) {
+			return array();
+		}
+		$here = Db::db()->get_col( Db::db()->prepare( 'SELECT id FROM ' . Db::t( 'transactions' ) . ' WHERE tx_date BETWEEN %s AND %s AND id IN (' . implode( ',', array_map( 'intval', array_keys( $sum ) ) ) . ')', $from, $to ) ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- solo numeri interi
+		return array_diff_key( $sum, array_flip( array_map( 'intval', $here ) ) );
+	}
+
+	/** La parte dell'IVA di una spesa che si detrae, con il pro-rata dell'anno (registri IVA accesi); il resto è costo. */
+	public static function deductible( int $vat, string $date ): int {
+		return $vat && VatRegisters::enabled() ? VatRegisters::deductible( $vat, VatRegisters::year( (int) substr( $date, 0, 4 ) )['prorata'] ) : $vat;
 	}
 
 	private static function build( int $year ): array {
 		list( $from, $to ) = FiscalYears::range( $year );
 		$db                = Db::db();
-		$map               = array();
-		foreach ( self::categories() as $c ) {
-			if ( $c['chosen'] ) {
-				$map[ $c['id'] ] = $c['code'];
-			}
-		}
+		$map               = self::chosen_accounts();
 		$kinds   = Labels::category_kinds();
 		$entries = array();
 		$open    = self::opening( $year, $from );
@@ -241,9 +343,17 @@ final class DoubleEntry {
 		}
 		$funds   = Plugin::funds();
 		$payouts = $funds->payout_transactions();
-		$excess  = $funds->payout_excess();
+		$excess  = array();
+		foreach ( self::excess() as $x ) {
+			if ( $x['date'] >= $from && $x['date'] <= $to ) {
+				$excess[ $x['tx'] ] = ( $excess[ $x['tx'] ] ?? 0 ) + $x['cents'];
+			}
+		}
+		$assets  = AssetRegister::tx_accounts();
+		$dues    = DoubleEntryBook::settlements();
+		$owed    = DoubleEntryBook::refunds_settled( $from, $to );
 		$t       = Db::t( 'transactions' );
-		$rows    = $db->get_results( $db->prepare( "SELECT t.id, t.tx_date, t.type, t.amount_cents, t.vat_rate, t.vat_cents, t.transfer_id, t.description, COALESCE(t.document_ref, '') AS ref, t.category_id, c.kind AS category_kind, a.type AS account_type, a.name AS account_name FROM $t t JOIN " . Db::t( 'accounts' ) . ' a ON a.id = t.account_id JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id WHERE t.voided_at IS NULL AND t.tx_date BETWEEN %s AND %s ORDER BY t.tx_date, t.id', $from, $to ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella interni
+		$rows    = $db->get_results( $db->prepare( "SELECT t.id, t.tx_date, t.type, t.amount_cents, t.vat_rate, t.vat_cents, t.transfer_id, t.description, COALESCE(t.document_ref, '') AS ref, t.category_id, c.kind AS category_kind, a.type AS account_type, a.name AS account_name FROM $t t JOIN " . Db::t( 'accounts' ) . ' a ON a.id = t.account_id JOIN ' . Db::t( 'categories' ) . ' c ON c.id = t.category_id WHERE t.voided_at IS NULL AND t.amount_cents > 0 AND t.tx_date BETWEEN %s AND %s ORDER BY t.tx_date, t.id', $from, $to ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella interni
 		$transfers = array();
 		foreach ( $rows as $r ) {
 			$gross = (int) $r['amount_cents'];
@@ -268,14 +378,23 @@ final class DoubleEntry {
 			$lines    = array();
 			if ( $income ) {
 				$lines[] = array( 'code' => $fin, 'debit' => $gross, 'credit' => 0, 'detail' => $acct );
-				$lines[] = array( 'code' => $code, 'debit' => 0, 'credit' => $net, 'detail' => '' );
+				$rest    = $net;
+				foreach ( $dues[ (int) $r['id'] ] ?? array() as $d ) { // la quota era già tra i crediti: si chiude il credito, il ricavo non si conta due volte
+					$part = min( $rest, $d['cents'] );
+					if ( $part > 0 ) {
+						$lines[] = array( 'code' => $d['code'], 'debit' => 0, 'credit' => $part, 'detail' => '', 'person' => $d['person'] );
+						$rest   -= $part;
+					}
+				}
+				if ( $rest > 0 ) {
+					$lines[] = array( 'code' => $code, 'debit' => 0, 'credit' => $rest, 'detail' => '' );
+				}
 				if ( $vat ) {
 					$lines[] = array( 'code' => ChartOfAccounts::VAT_DEBT, 'debit' => 0, 'credit' => $vat, 'detail' => Texts::t( 'IVA' ) );
 				}
 			} else {
 				if ( isset( $payouts[ (int) $r['id'] ] ) ) {
-					$x     = $excess[ (int) $r['id'] ] ?? null;
-					$extra = $x && $x['date'] >= $from && $x['date'] <= $to ? min( $gross, (int) $x['cents'] ) : 0;
+					$extra = min( $gross, $excess[ (int) $r['id'] ] ?? 0 );
 					if ( $gross - $extra > 0 ) {
 						$lines[] = array( 'code' => ChartOfAccounts::FUNDS, 'debit' => $gross - $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato dal fondo' ) );
 					}
@@ -283,9 +402,14 @@ final class DoubleEntry {
 						$lines[] = array( 'code' => $code, 'debit' => $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato oltre l\'accantonato' ) );
 					}
 				} else {
-					$lines[] = array( 'code' => $code, 'debit' => $net, 'credit' => 0, 'detail' => $reversal ? Texts::t( 'Storno dell\'entrata' ) : '' );
-					if ( $vat ) {
-						$lines[] = array( 'code' => $reversal ? ChartOfAccounts::VAT_DEBT : ChartOfAccounts::VAT_CREDIT, 'debit' => $vat, 'credit' => 0, 'detail' => Texts::t( 'IVA' ) );
+					$off = $reversal ? $vat : self::deductible( $vat, (string) $r['tx_date'] );
+					if ( isset( $owed[ (int) $r['id'] ] ) ) {
+						$lines[] = array( 'code' => DoubleEntryRules::REFUND_DEBT, 'debit' => $gross - $off, 'credit' => 0, 'detail' => Texts::t( 'Rimborso spese di competenza del {anno}', array( 'anno' => FiscalYears::label( $owed[ (int) $r['id'] ] ) ) ) );
+					} else {
+						$lines[] = array( 'code' => $reversal ? $code : ( $assets[ (int) $r['id'] ] ?? $code ), 'debit' => $gross - $off, 'credit' => 0, 'detail' => $reversal ? Texts::t( 'Storno dell\'entrata' ) : ( $off !== $vat ? Texts::t( 'con l\'IVA che non si detrae' ) : '' ) );
+					}
+					if ( $off ) {
+						$lines[] = array( 'code' => $reversal ? ChartOfAccounts::VAT_DEBT : ChartOfAccounts::VAT_CREDIT, 'debit' => $off, 'credit' => 0, 'detail' => Texts::t( 'IVA' ) );
 					}
 				}
 				$lines[] = array( 'code' => $fin, 'debit' => 0, 'credit' => $gross, 'detail' => $acct );
@@ -295,7 +419,8 @@ final class DoubleEntry {
 		foreach ( $transfers as $tr ) {
 			$entries[] = $tr;
 		}
-		$net = $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to );
+		$entries = array_merge( $entries, DoubleEntryBook::for_year( $year, $from ), AssetRegister::for_year( $year, $to ) );
+		$net     = $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + array_sum( self::late( $year ) );
 		if ( $net ) {
 			$entries[] = array(
 				'id'          => 'fondi-' . $year,
@@ -309,22 +434,47 @@ final class DoubleEntry {
 				),
 			);
 		}
-		usort(
-			$entries,
-			function ( $a, $b ) {
-				$rank = array( self::OPENING => 0, self::PRIMA_NOTA => 1, self::FUNDS => 2 );
-				return array( $a['date'], $rank[ $a['source'] ] ) <=> array( $b['date'], $rank[ $b['source'] ] );
+		$due = DoubleEntryBook::refunds_due( $from, $to );
+		if ( $due['cents'] ) {
+			$cat = 0;
+			foreach ( self::categories() as $c ) {
+				$cat = ! $cat && 'member_reimbursement' === $c['kind'] ? $c['id'] : $cat;
 			}
-		);
-		return $entries;
+			$entries[] = array(
+				'id'          => 'rimborsi-' . $year,
+				'date'        => $to,
+				'ref'         => '',
+				'description' => Texts::t( 'Rimborsi spese dell\'anno approvati e non ancora pagati' ),
+				'source'      => 'rimborsi',
+				'lines'       => array(
+					array( 'code' => $map[ $cat ] ?? ChartOfAccounts::default_for( 'member_reimbursement', false ), 'debit' => $due['cents'], 'credit' => 0, 'detail' => Texts::t( 'Rimborsi n. {numeri}', array( 'numeri' => implode( ', ', $due['ids'] ) ) ) ),
+					array( 'code' => DoubleEntryRules::REFUND_DEBT, 'debit' => 0, 'credit' => $due['cents'], 'detail' => Texts::t( 'Debito verso i volontari' ) ),
+				),
+			);
+		}
+		$rank = array( self::OPENING => 0, 'storno' => 1, self::FUNDS => 3 );
+		$keys = array();
+		foreach ( array_values( $entries ) as $i => $e ) {
+			$keys[ $i ] = array( $e['date'], $rank[ $e['source'] ] ?? 2, $i );
+		}
+		asort( $keys ); // a parità di data resta l'ordine in cui le scritture sono nate
+		$out = array();
+		foreach ( array_keys( $keys ) as $i ) {
+			$out[] = $entries[ $i ];
+		}
+		return $out;
 	}
 
 	/** L'apertura: la chiusura dell'anno prima, o per il primo anno i saldi di conti e fondi contro le riserve di avanzi. */
 	private static function opening( int $year, string $from ): array {
 		$lines = array();
 		if ( $year > self::start_year() ) {
+			$nets = array();
 			foreach ( self::closing( $year - 1 ) as $code => $net ) {
-				$code    = ChartOfAccounts::RESULT === $code ? self::PENDING_RESULT : $code;
+				$code          = ChartOfAccounts::RESULT === $code ? self::PENDING_RESULT : (string) $code;
+				$nets[ $code ] = ( $nets[ $code ] ?? 0 ) + $net;
+			}
+			foreach ( array_filter( $nets ) as $code => $net ) {
 				$lines[] = array( 'code' => $code, 'debit' => max( 0, $net ), 'credit' => max( 0, -$net ), 'detail' => '' );
 			}
 		} else {
@@ -338,9 +488,21 @@ final class DoubleEntry {
 				}
 			}
 			$fund = self::fund_balance( $before );
+			foreach ( self::excess() as $x ) {
+				$fund += $x['date'] <= $before ? $x['cents'] : 0; // già costo degli anni prima: il fondo non la deve
+			}
 			if ( $fund ) {
 				$lines[] = array( 'code' => ChartOfAccounts::FUNDS, 'debit' => max( 0, -$fund ), 'credit' => max( 0, $fund ), 'detail' => Texts::t( 'Fondi per i rimborsi' ) );
 				$total  -= $fund;
+			}
+			$due = DoubleEntryBook::refunds_due( '', $before )['cents'];
+			if ( $due ) {
+				$lines[] = array( 'code' => DoubleEntryRules::REFUND_DEBT, 'debit' => 0, 'credit' => $due, 'detail' => Texts::t( 'Rimborsi spese approvati e non ancora pagati' ) );
+				$total  -= $due;
+			}
+			foreach ( array_merge( AssetRegister::opening_lines( $from ), DoubleEntryBook::data()['start'] ) as $l ) {
+				$lines[] = $l;
+				$total  += $l['debit'] - $l['credit'];
 			}
 			if ( $total ) {
 				$lines[] = array( 'code' => ChartOfAccounts::OPENING, 'debit' => max( 0, -$total ), 'credit' => max( 0, $total ), 'detail' => '' );
@@ -357,6 +519,21 @@ final class DoubleEntry {
 	}
 
 	// ---------- Viste ----------
+
+	/** Nome di una persona per le righe delle quote (nelle scritture c'è solo il suo numero). */
+	public static function person_name( int $id ): string {
+		static $names = array();
+		if ( ! isset( $names[ $id ] ) ) {
+			$p            = Plugin::people()->get( $id );
+			$names[ $id ] = $p ? trim( $p['last_name'] . ' ' . $p['first_name'] ) : Texts::t( 'scheda n. {n}', array( 'n' => $id ) );
+		}
+		return $names[ $id ];
+	}
+
+	/** Il dettaglio di una riga, con il nome del socio se c'è. */
+	public static function detail( array $l ): string {
+		return trim( (string) ( $l['detail'] ?? '' ) . ( empty( $l['person'] ) ? '' : ' ' . self::person_name( (int) $l['person'] ) ) );
+	}
 
 	/**
 	 * Il bilancio di verifica: dare, avere e saldo di ogni conto usato, con il risultato (ricavi meno costi).
@@ -394,6 +571,9 @@ final class DoubleEntry {
 			$rows[] = array( 'code' => (string) $code, 'name' => (string) $code, 'nature' => (string) ChartOfAccounts::nature( (string) $code ), 'debit' => $dc[0], 'credit' => $dc[1], 'balance' => ChartOfAccounts::balance( (string) $code, $dc[0], $dc[1] ) );
 			$td    += $dc[0];
 			$tc    += $dc[1];
+			if ( ChartOfAccounts::is_economic( (string) $code ) ) {
+				$res += $dc[1] - $dc[0];
+			}
 		}
 		return array( 'rows' => $rows, 'debit' => $td, 'credit' => $tc, 'result' => $res );
 	}
@@ -424,7 +604,7 @@ final class DoubleEntry {
 				}
 				$d    += (int) $l['debit'];
 				$c    += (int) $l['credit'];
-				$out[] = array( 'date' => $e['date'], 'ref' => $e['ref'], 'description' => $e['description'], 'detail' => $l['detail'], 'debit' => (int) $l['debit'], 'credit' => (int) $l['credit'], 'balance' => ChartOfAccounts::balance( $code, $d, $c ) );
+				$out[] = array( 'date' => $e['date'], 'ref' => $e['ref'], 'description' => $e['description'], 'detail' => self::detail( $l ), 'debit' => (int) $l['debit'], 'credit' => (int) $l['credit'], 'balance' => ChartOfAccounts::balance( $code, $d, $c ) );
 			}
 		}
 		return $out;
@@ -438,7 +618,7 @@ final class DoubleEntry {
 		foreach ( self::journal( $year ) as $e ) {
 			++$n;
 			foreach ( $e['lines'] as $l ) {
-				$rows[] = array( $n, mysql2date( 'd/m/Y', $e['date'] ), $e['ref'], $e['description'], $l['code'], $names[ $l['code'] ] ?? $l['code'], $l['detail'], Money::plain( (int) $l['debit'] ), Money::plain( (int) $l['credit'] ) );
+				$rows[] = array( $n, mysql2date( 'd/m/Y', $e['date'] ), $e['ref'], $e['description'], $l['code'], $names[ $l['code'] ] ?? $l['code'], self::detail( $l ), Money::plain( (int) $l['debit'] ), Money::plain( (int) $l['credit'] ) );
 			}
 		}
 		return Docs::csv( array( array( 'label' => 'N.' ), array( 'label' => 'Data' ), array( 'label' => 'Documento' ), array( 'label' => 'Descrizione' ), array( 'label' => 'Conto' ), array( 'label' => 'Nome del conto' ), array( 'label' => 'Dettaglio' ), array( 'label' => 'Dare' ), array( 'label' => 'Avere' ) ), $rows );

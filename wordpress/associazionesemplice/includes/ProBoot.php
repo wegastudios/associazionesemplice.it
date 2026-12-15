@@ -191,6 +191,8 @@ final class ProBoot {
 		StatementSnapshot::register(); // rendiconto fotografato alla chiusura di un anno fiscale e PDF emesso
 		self::receipt_files(); // PDF definitivi delle ricevute: file nella cartella privata, copia di sicurezza, lotti alla chiusura dell'anno
 		add_action( 'asem_backup_page_after', array( Admin\ReceiptCheckPage::class, 'backup_card' ), 20 ); // verifica delle impronte, nelle pagine Copia di sicurezza…
+		add_action( 'asem_year_closing', array( DoubleEntry::class, 'on_closing' ), 20 ); // partita doppia: fotografia dell'anno che si chiude
+		add_action( 'asem_members_suspended_expired', array( DoubleEntryBook::class, 'on_suspended' ) ); // partita doppia: la quota da incassare di chi non ha rinnovato diventa una perdita
 		add_action( 'asem_years_page_after', array( Admin\ReceiptCheckPage::class, 'years_card' ), 25 ); // … e Anni fiscali
 		add_action( // l'annullo di un incasso annulla subito la ricevuta emessa (Receipts::register() parte solo sulle richieste di scarico, non su quelle di annullo)
 			'asem_tx_voided',

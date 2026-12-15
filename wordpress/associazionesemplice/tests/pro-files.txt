@@ -163,7 +163,12 @@ FiscalRules.php
 Admin/FiscalRulesPage.php
 ChartOfAccounts.php
 DoubleEntry.php
+DoubleEntryRules.php
+DoubleEntryBook.php
+AssetRegister.php
+FinancialStatements.php
 Admin/DoubleEntryPage.php
+Admin/DoubleEntryForms.php
 VatRegisters.php
 Admin/VatRegistersPage.php
 MissionReport.php

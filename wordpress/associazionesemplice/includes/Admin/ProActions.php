@@ -68,6 +68,14 @@ final class ProActions {
 		'asem_double_entry_categories' => array( 'double_entry_categories', 'fiscal', true ),
 		'asem_double_entry_sub_add' => array( 'double_entry_sub_add', 'fiscal', true ),
 		'asem_double_entry_sub_remove' => array( 'double_entry_sub_remove', 'fiscal', true ),
+		'asem_double_entry_assets_rules' => array( 'double_entry_assets_rules', 'fiscal', true ),
+		'asem_double_entry_entry' => array( 'double_entry_entry', 'fiscal', false ),
+		'asem_double_entry_void' => array( 'double_entry_void', 'fiscal', false ),
+		'asem_double_entry_adjust' => array( 'double_entry_adjust', 'fiscal', false ),
+		'asem_double_entry_dues' => array( 'double_entry_dues', 'fiscal', false ),
+		'asem_double_entry_asset_add' => array( 'double_entry_asset_add', 'fiscal', false ),
+		'asem_double_entry_asset_dispose' => array( 'double_entry_asset_dispose', 'fiscal', false ),
+		'asem_double_entry_asset_remove' => array( 'double_entry_asset_remove', 'fiscal', false ),
 		'asem_vat_registers_on' => array( 'vat_registers_on', 'vat', true ),
 		'asem_vat_year_save' => array( 'vat_year_save', 'vat', false ),
 		'asem_vat_close' => array( 'vat_close', 'vat', false ),
@@ -349,8 +357,118 @@ final class ProActions {
 	}
 
 	public static function double_entry_start( array $p ): array {
+		$lines = self::double_entry_lines( $p );
 		\AssociazioneSemplice\DoubleEntry::set_start_year( (int) ( $p['year'] ?? 0 ) );
-		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Primo anno salvato.' ) );
+		\AssociazioneSemplice\DoubleEntryBook::save_start( $lines );
+		return array( Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ), \AssociazioneSemplice\Texts::t( 'Partenza salvata.' ) );
+	}
+
+	/** Un importo del modulo in centesimi; vuoto vale zero. @param mixed $raw @throws \InvalidArgumentException */
+	private static function double_entry_cents( $raw ): int {
+		$raw   = is_scalar( $raw ) ? trim( (string) $raw ) : '';
+		$cents = '' === $raw ? 0 : \AssociazioneSemplice\Money::parse( $raw );
+		if ( null === $cents ) {
+			\AssociazioneSemplice\DoubleEntryRules::fail( 'Importo non valido.' );
+		}
+		return (int) $cents;
+	}
+
+	/** Le righe in dare e in avere di un modulo. @return array[] @throws \InvalidArgumentException */
+	private static function double_entry_lines( array $p ): array {
+		$out = array();
+		foreach ( (array) ( $p['lines'] ?? array() ) as $l ) {
+			$l     = (array) $l;
+			$out[] = array( 'code' => (string) ( $l['code'] ?? '' ), 'debit' => self::double_entry_cents( $l['debit'] ?? '' ), 'credit' => self::double_entry_cents( $l['credit'] ?? '' ), 'detail' => sanitize_text_field( (string) ( $l['detail'] ?? '' ) ) );
+		}
+		return $out;
+	}
+
+	/** Dove tornare; le azioni della partita doppia valgono solo se è accesa. @throws \InvalidArgumentException */
+	private static function double_entry_back( array $p, string $tab ): string {
+		if ( ! \AssociazioneSemplice\DoubleEntry::enabled() ) {
+			\AssociazioneSemplice\DoubleEntryRules::fail( 'La partita doppia è spenta.' );
+		}
+		return Ui::url( 'asem-double-entry', array( 'tab' => $tab, 'year' => (int) ( $p['year'] ?? 0 ) ) );
+	}
+
+	public static function double_entry_entry( array $p ): array {
+		$back     = self::double_entry_back( $p, 'assestamento' );
+		$template = (string) ( $p['template'] ?? '' );
+		if ( \AssociazioneSemplice\DoubleEntryRules::FREE === $template ) {
+			\AssociazioneSemplice\DoubleEntryBook::add_free( (int) ( $p['year'] ?? 0 ), (string) ( $p['date'] ?? '' ), (string) ( $p['description'] ?? '' ), self::double_entry_lines( $p ), ! empty( $p['reverse'] ) );
+		} else {
+			\AssociazioneSemplice\DoubleEntryBook::add_from_template( (int) ( $p['year'] ?? 0 ), (string) ( $p['date'] ?? '' ), (string) ( $p['description'] ?? '' ), $template, (string) ( $p['code'] ?? '' ), self::double_entry_cents( $p['amount'] ?? '' ) );
+		}
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Scrittura registrata.' ) );
+	}
+
+	public static function double_entry_void( array $p ): array {
+		$back = self::double_entry_back( $p, 'assestamento' );
+		\AssociazioneSemplice\DoubleEntryBook::void( (int) ( $p['id'] ?? 0 ) );
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Scrittura annullata.' ) );
+	}
+
+	public static function double_entry_adjust( array $p ): array {
+		$back = self::double_entry_back( $p, 'assestamento' );
+		$n    = \AssociazioneSemplice\DoubleEntryBook::accept_proposals( (int) ( $p['year'] ?? 0 ), array_map( 'strval', (array) ( $p['keys'] ?? array() ) ) );
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Risconti registrati: {n}.', array( 'n' => $n ) ) );
+	}
+
+	public static function double_entry_dues( array $p ): array {
+		$back   = self::double_entry_back( $p, 'assestamento' );
+		$cents  = (array) ( $p['cents'] ?? array() );
+		$chosen = array();
+		foreach ( array_map( 'intval', (array) ( $p['pick'] ?? array() ) ) as $id ) {
+			$chosen[ $id ] = self::double_entry_cents( $cents[ $id ] ?? '' );
+		}
+		$n = \AssociazioneSemplice\DoubleEntryBook::book_dues( (int) ( $p['year'] ?? 0 ), (string) ( $p['code'] ?? '' ), $chosen );
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Quote da incassare registrate: {n}.', array( 'n' => $n ) ) );
+	}
+
+	public static function double_entry_asset_add( array $p ): array {
+		$back   = self::double_entry_back( $p, 'beni' );
+		$kind   = (string) ( $p['kind'] ?? '' );
+		$rate   = self::double_entry_cents( $p['rate'] ?? '' ); // «15,5» diventa 1.550 centesimi di punto
+		$origin = (string) ( $p['origin'] ?? 'tx' );
+		$tx     = 'tx' === $origin ? (int) ( $p['tx_id'] ?? 0 ) : 0;
+		if ( 'tx' === $origin && ! $tx ) {
+			\AssociazioneSemplice\DoubleEntryRules::fail( 'Scegli una spesa valida della prima nota, non già collegata a un bene.' );
+		}
+		\AssociazioneSemplice\AssetRegister::add(
+			array(
+				'name'        => (string) ( $p['name'] ?? '' ),
+				'kind'        => $kind,
+				'rate_bp'     => $rate ? $rate : (int) ( \AssociazioneSemplice\DoubleEntryRules::ASSET_KINDS[ $kind ][2] ?? 0 ),
+				'half'        => ! empty( $p['half'] ),
+				'method'      => (string) ( $p['method'] ?? '' ),
+				'cost_code'   => (string) ( $p['cost_code'] ?? '' ),
+				'tx_id'       => $tx,
+				'donated'     => 'gift' === $origin,
+				'acquired_on' => (string) ( $p['acquired_on'] ?? '' ),
+				'cost'        => self::double_entry_cents( $p['cost'] ?? '' ),
+				'prior'       => self::double_entry_cents( $p['prior'] ?? '' ),
+			)
+		);
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Bene aggiunto al registro.' ) );
+	}
+
+	public static function double_entry_asset_dispose( array $p ): array {
+		$back = self::double_entry_back( $p, 'beni' );
+		$date = (string) ( $p['date'] ?? '' );
+		\AssociazioneSemplice\AssetRegister::dispose( (int) ( $p['id'] ?? 0 ), $date );
+		return array( $back, '' === $date ? \AssociazioneSemplice\Texts::t( 'Dismissione tolta.' ) : \AssociazioneSemplice\Texts::t( 'Bene dismesso.' ) );
+	}
+
+	public static function double_entry_asset_remove( array $p ): array {
+		$back = self::double_entry_back( $p, 'beni' );
+		\AssociazioneSemplice\AssetRegister::remove( (int) ( $p['id'] ?? 0 ) );
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Bene tolto dal registro.' ) );
+	}
+
+	public static function double_entry_assets_rules( array $p ): array {
+		$back = self::double_entry_back( $p, 'beni' );
+		\AssociazioneSemplice\AssetRegister::save_settings( self::double_entry_cents( $p['small'] ?? '' ), ! empty( $p['quota'] ) );
+		return array( $back, \AssociazioneSemplice\Texts::t( 'Impostazioni salvate.' ) );
 	}
 
 	public static function double_entry_categories( array $p ): array {

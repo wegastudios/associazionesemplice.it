@@ -14,14 +14,17 @@ use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Partita doppia: piano dei conti, libro giornale, mastrini e bilancio di verifica, con le esportazioni CSV. */
+/** Partita doppia: piano dei conti, libro giornale, mastrini, bilancio di verifica e le altre schede ({@see DoubleEntryForms}), con le esportazioni CSV. */
 final class DoubleEntryPage {
 
 	const TABS = array(
 		'giornale' => 'Libro giornale',
 		'mastrini' => 'Mastrini',
 		'verifica' => 'Bilancio di verifica',
-		'piano'    => 'Piano dei conti',
+		'assestamento' => 'Assestamento',
+		'beni'     => 'Beni e ammortamenti',
+		'bilancio' => 'Stato patrimoniale e rendiconto gestionale',
+		'piano'    => 'Piano dei conti e partenza',
 	);
 
 	public static function register(): void {
@@ -38,14 +41,26 @@ final class DoubleEntryPage {
 		}
 		check_admin_referer( 'asem_double_entry_csv' );
 		$year = isset( $_GET['year'] ) ? absint( wp_unslash( $_GET['year'] ) ) : FiscalYears::current();
-		$what = isset( $_GET['what'] ) && 'verifica' === sanitize_key( wp_unslash( $_GET['what'] ) ) ? 'verifica' : 'giornale';
+		$name = array( 'giornale' => 'libro-giornale', 'verifica' => 'bilancio-di-verifica', 'bilancio' => 'stato-patrimoniale-e-rendiconto-gestionale', 'beni' => 'registro-dei-beni' );
+		$what = isset( $_GET['what'] ) ? sanitize_key( wp_unslash( $_GET['what'] ) ) : 'giornale';
+		$what = isset( $name[ $what ] ) ? $what : 'giornale';
+		if ( ! in_array( $year, DoubleEntry::years(), true ) ) {
+			wp_die( esc_html( Texts::t( 'L\'anno scelto non è tenuto in partita doppia.' ) ), 404 );
+		}
+		if ( 'bilancio' === $what ) {
+			$csv = \AssociazioneSemplice\FinancialStatements::csv( $year );
+		} elseif ( 'beni' === $what ) {
+			$csv = \AssociazioneSemplice\AssetRegister::csv( $year );
+		} else {
+			$csv = 'verifica' === $what ? DoubleEntry::trial_csv( $year ) : DoubleEntry::journal_csv( $year );
+		}
 		while ( ob_get_level() ) {
 			ob_end_clean();
 		}
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="' . ( 'verifica' === $what ? 'bilancio-di-verifica' : 'libro-giornale' ) . '-' . $year . '.csv"' );
-		Download::bytes( 'verifica' === $what ? DoubleEntry::trial_csv( $year ) : DoubleEntry::journal_csv( $year ) );
+		header( 'Content-Disposition: attachment; filename="' . $name[ $what ] . '-' . $year . '.csv"' );
+		Download::bytes( $csv );
 		exit;
 	}
 
@@ -102,7 +117,7 @@ final class DoubleEntryPage {
 				$first = true;
 				foreach ( $e['lines'] as $l ) {
 					echo '<tr' . ( $first ? ' style="border-top:2px solid #c3c4c7"' : '' ) . '><td>' . ( $first ? esc_html( mysql2date( 'd/m/Y', $e['date'] ) ) : '' ) . '</td><td>' . ( $first ? esc_html( $e['description'] . ( '' !== $e['ref'] ? ' · ' . $e['ref'] : '' ) ) : '' ) . '</td>'
-						. '<td>' . esc_html( $l['code'] . ' · ' . ( $names[ $l['code'] ] ?? $l['code'] ) . ( '' !== $l['detail'] ? ' (' . $l['detail'] . ')' : '' ) ) . '</td><td style="text-align:right">' . ( $l['debit'] ? esc_html( Money::format( $l['debit'] ) ) : '' ) . '</td><td style="text-align:right">' . ( $l['credit'] ? esc_html( Money::format( $l['credit'] ) ) : '' ) . '</td></tr>';
+						. '<td>' . esc_html( $l['code'] . ' · ' . ( $names[ $l['code'] ] ?? $l['code'] ) . ( '' !== DoubleEntry::detail( $l ) ? ' (' . DoubleEntry::detail( $l ) . ')' : '' ) ) . '</td><td style="text-align:right">' . ( $l['debit'] ? esc_html( Money::format( $l['debit'] ) ) : '' ) . '</td><td style="text-align:right">' . ( $l['credit'] ? esc_html( Money::format( $l['credit'] ) ) : '' ) . '</td></tr>';
 					$first = false;
 				}
 			}
@@ -126,6 +141,12 @@ final class DoubleEntryPage {
 			}
 			echo '</tbody><tfoot><tr><th>' . esc_html( Texts::t( 'Totali' ) ) . '</th><th style="text-align:right">' . esc_html( Money::format( $t['debit'] ) ) . '</th><th style="text-align:right">' . esc_html( Money::format( $t['credit'] ) ) . '</th><th></th></tr></tfoot></table>';
 			echo '<p>' . ( $t['debit'] === $t['credit'] ? esc_html( Texts::t( 'Dare e avere coincidono.' ) ) : '<strong class="asem-neg">' . esc_html( Texts::t( 'Dare e avere non coincidono: segnalalo all\'assistenza.' ) ) . '</strong>' ) . ' ' . esc_html( Texts::t( 'Risultato dell\'anno (ricavi meno costi): {risultato}.', array( 'risultato' => Money::format( $t['result'] ) ) ) ) . '</p>';
+		} elseif ( 'assestamento' === $tab ) {
+			DoubleEntryForms::entries( $year );
+		} elseif ( 'beni' === $tab ) {
+			DoubleEntryForms::assets( $year, $admin );
+		} elseif ( 'bilancio' === $tab ) {
+			DoubleEntryForms::statements( $year );
 		} else {
 			self::render_chart( $admin );
 		}
@@ -135,11 +156,7 @@ final class DoubleEntryPage {
 	private static function render_chart( bool $admin ): void {
 		$natures = array( ChartOfAccounts::ASSET => Texts::t( 'Attivo' ), ChartOfAccounts::LIABILITY => Texts::t( 'Passivo' ), ChartOfAccounts::COST => Texts::t( 'Costo' ), ChartOfAccounts::REVENUE => Texts::t( 'Ricavo' ) );
 		if ( $admin ) {
-			echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Primo anno in partita doppia' ) ) . '</h2>';
-			Ui::form_open( 'asem_double_entry_start', Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ) );
-			echo '<p><input type="number" name="year" min="2000" max="' . (int) FiscalYears::current() . '" value="' . (int) DoubleEntry::start_year() . '" style="width:7em"> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p><p class="description">' . esc_html( Texts::t( 'Il primo anno si apre con i saldi dei conti e dei fondi contro le riserve di avanzi; gli anni dopo con la chiusura dell\'anno prima.' ) ) . '</p>';
-			Ui::form_close();
-			echo '</div>';
+			DoubleEntryForms::start();
 			echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Conto di ogni categoria della prima nota' ) ) . '</h2>';
 			Ui::form_open( 'asem_double_entry_categories', Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ) );
 			$economic = array_filter(

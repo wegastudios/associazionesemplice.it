@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class Backup {
 
 	const OPT_LAST   = 'asem_backup_last';
-	const OPT_NAMES  = array( 'asem_texts', 'asem_access_requests', 'asem_convention_categories', 'asem_employee_roles', 'asem_sport_flat_refunds', 'asem_mission_report', 'asem_vat_registers', 'asem_double_entry', 'asem_double_entry_snapshots' ); // asem_employee_roles: i ruoli con nome creati dall'ente (EmployeeRoles); asem_sport_flat_refunds: registro dei rimborsi forfettari ai volontari sportivi; asem_mission_report: la relazione di missione; asem_vat_registers: registri IVA; partita doppia: sottoconti, conti delle categorie e fotografie degli anni chiusi
+	const OPT_NAMES  = array( 'asem_texts', 'asem_access_requests', 'asem_convention_categories', 'asem_employee_roles', 'asem_sport_flat_refunds', 'asem_mission_report', 'asem_vat_registers', 'asem_double_entry', 'asem_double_entry_snapshots', 'asem_double_entry_data' ); // asem_employee_roles: i ruoli con nome creati dall'ente (EmployeeRoles); asem_sport_flat_refunds: registro dei rimborsi forfettari ai volontari sportivi; asem_mission_report: la relazione di missione; asem_vat_registers: registri IVA; partita doppia: sottoconti, conti delle categorie e fotografie degli anni chiusi
 	const KEEP       = 3;
 	const CHUNK      = 1000;
 	const MAX_ENTRY  = 1073741824; // 1 GB per file dentro lo zip
