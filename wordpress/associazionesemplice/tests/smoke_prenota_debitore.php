@@ -269,6 +269,33 @@ if ( class_exists( '\AssociazioneSemplice\Receipts' ) ) {
 	asem_ok( false !== strpos( \AssociazioneSemplice\Receipts::describe( $gd_l11[0], $gd_pay ), 'per Rina Socia' ), 'debitore: senza prenotazione di gruppo la ricevuta non cambia' );
 	$gd_keys = array_column( \AssociazioneSemplice\Receipts::list_for_payer( $gb_gino, 200 ), 'cents' );
 	asem_ok( $gb_booker === (int) \AssociazioneSemplice\Receipts::payer( array( $gd_rows[0] ) )['id'] && array( 800 ) === array_map( 'intval', $gd_keys ), 'debitore: le ricevute sono di chi ha pagato; all\'altro socio resta solo quella che ha pagato da sé' );
+
+	// Posto ceduto (scelta di Luca del 15/12/2026): ricevuta e attestazione restano a chi ha pagato, chi riceve il posto è solo partecipante
+	list( $gd_a14, $gd_s14 ) = $gb_event( 'Debitore posto ceduto', 10, 800 );
+	$gb_acts->book( $gd_s14, $gb_gino );
+	$gd_receipt( $gb_gino, 0, $gd_a14, $gd_s14, 800 );
+	$gd_year  = (int) current_time( 'Y' );
+	$gd_stat  = function ( int $pid ) use ( $gd_year ): int { return (int) \AssociazioneSemplice\Receipts::statement( $pid, $gd_year )['total_cents']; };
+	$gd_keys  = function ( int $pid ): array { return array_column( \AssociazioneSemplice\Receipts::list_for_payer( $pid, 200 ), 'key' ); };
+	$gd_key14 = \AssociazioneSemplice\Receipts::key_of( $gd_tx( $gd_s14, $gb_gino )[0] );
+	$gd_st_g  = $gd_stat( $gb_gino );
+	$gd_st_b  = $gd_stat( $gb_booker );
+	$gd_before = $gd_sum();
+	$gb_acts->transfer_booking( $gd_s14, $gb_gino, $gb_booker, false );
+	$gd_t14 = $gd_tx( $gd_s14, $gb_booker );
+	asem_ok( 1 === count( $gd_t14 ) && $gb_gino === (int) $gd_t14[0]['payer_person_id'] && 800 === (int) $gd_t14[0]['amount_cents'] && $gd_before === $gd_sum() && 0 === (int) $gb_acts->booking_left( $gd_s14, $gb_booker ), 'posto ceduto: il movimento passa a chi riceve il posto, il pagante resta chi ha pagato, cassa e saldo non cambiano' );
+	asem_ok( $gd_st_g === $gd_stat( $gb_gino ) && $gd_st_b === $gd_stat( $gb_booker ), 'posto ceduto: l\'attestazione annuale resta a chi ha pagato' );
+	asem_ok( in_array( $gd_key14, $gd_keys( $gb_gino ), true ) && ! in_array( $gd_key14, $gd_keys( $gb_booker ), true ), 'posto ceduto: la ricevuta è nell\'elenco di chi ha pagato e non di chi riceve il posto' );
+	$gd_own = \AssociazioneSemplice\Receipts::key_of( $gd_tx( $gd_s1, $gb_booker )[0] );
+	wp_set_current_user( $gb_uid );
+	$gd_see = array( \AssociazioneSemplice\Receipts::can_view( $gd_own ), \AssociazioneSemplice\Receipts::can_view( $gd_key14 ) );
+	wp_set_current_user( 1 );
+	asem_ok( array( true, false ) === $gd_see, 'posto ceduto: chi riceve il posto apre le proprie ricevute, non quella di chi ha pagato' );
+	// Passa ancora di mano: il pagante è sempre il primo; torna a lui: pagante vuoto, come in ogni incasso per sé
+	$gb_acts->transfer_booking( $gd_s14, $gb_booker, $gb_rina, false );
+	asem_ok( $gb_gino === (int) $gd_tx( $gd_s14, $gb_rina )[0]['payer_person_id'], 'posto ceduto due volte: il pagante resta chi ha pagato davvero' );
+	$gb_acts->transfer_booking( $gd_s14, $gb_rina, $gb_gino, false );
+	asem_ok( null === $gd_tx( $gd_s14, $gb_gino )[0]['payer_person_id'] && $gd_st_g === $gd_stat( $gb_gino ), 'posto ceduto e poi tornato a chi ha pagato: nessun pagante diverso, attestazione uguale' );
 }
 
 // ---------- Tolleranza del pagamento ----------

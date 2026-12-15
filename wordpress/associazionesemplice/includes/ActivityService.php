@@ -2097,6 +2097,8 @@ class ActivityService {
 	 * Cambia nominativo: la prenotazione (e quanto già pagato) passa a un'altra persona. Se il nuovo partecipante deve
 	 * un contributo maggiore (es. un ospite) la differenza risulta "da pagare"; se è minore non c'è rimborso.
 	 * I pagamenti già registrati vengono intestati al nuovo partecipante (con una nota nella descrizione).
+	 * Chi ha pagato resta chi ha pagato: se il pagante è vuoto si scrive chi cede, così ricevuta e attestazione annuale restano a lui e chi riceve il
+	 * posto è solo partecipante (non vede nome e codice fiscale di un altro). Se il posto torna a chi ha pagato il pagante torna vuoto, come per sé.
 	 *
 	 * @param bool $enforce_time true per i soci dal sito (non dopo l'inizio dell'evento); false per l'amministratore
 	 * @param bool $keep_payer   true quando il cambio lo fa la segreteria: se la prenotazione era stata fatta e si paga da un altro socio, il pagante resta lui
@@ -2145,7 +2147,9 @@ class ActivityService {
 				}
 				$this->db()->query(
 					$this->db()->prepare(
-						'UPDATE ' . Db::t( 'transactions' ) . " SET person_id = %d, description = LEFT(CONCAT(description, %s), 255) WHERE session_id = %d AND person_id = %d AND type = 'income' AND voided_at IS NULL",
+						// prima il pagante e poi la persona: MySQL assegna le colonne nell'ordine in cui sono scritte
+						'UPDATE ' . Db::t( 'transactions' ) . " SET payer_person_id = NULLIF(COALESCE(payer_person_id, person_id), %d), person_id = %d, description = LEFT(CONCAT(description, %s), 255) WHERE session_id = %d AND person_id = %d AND type = 'income' AND voided_at IS NULL",
+						$to_id,
 						$to_id,
 						$note,
 						$session_id,
