@@ -2,6 +2,9 @@
 /** Registri IVA (Pro): spenti di partenza, scadenze, registri dalla prima nota, pro-rata, riepilogo con credito, chiusura in ordine, riapertura dell'ultima, versamento. Si carica da smoke.php. */
 
 use AssociazioneSemplice\Db;
+use AssociazioneSemplice\DoubleEntry;
+use AssociazioneSemplice\ExpenseVat;
+use AssociazioneSemplice\Plugin;
 use AssociazioneSemplice\Settings;
 use AssociazioneSemplice\VatRegisters;
 
@@ -48,6 +51,41 @@ asem_ok( null !== asem_throws( function () use ( $vr_y ) { VatRegisters::reopen(
 asem_render( array( \AssociazioneSemplice\Admin\VatRegistersPage::class, 'render' ), 'Registro dei corrispettivi', array( 'page' => 'asem-vat-registers', 'year' => $vr_y, 'period' => $vr_y . '-01' ) );
 VatRegisters::reopen( $vr_y, $vr_y . '-01' );
 asem_ok( VatRegisters::TO_CLOSE === VatRegisters::settlements( $vr_y )[0]['status'], 'registri IVA: liquidazione riaperta' );
+
+// IVA detraibile in parte e reverse charge, dal modulo della spesa
+asem_ok( 360 === VatRegisters::deductible( 1000, 6000, 6000 ) && 0 === VatRegisters::deductible( 1000, null, 0 ), 'registri IVA: prima la percentuale della spesa, poi il pro-rata' );
+asem_ok( array( 'bp' => 6050, 'reverse' => false ) === ExpenseVat::parse( 22, '60,5%', false ) && null === ExpenseVat::parse( 22, '100', false )['bp'] && null === ExpenseVat::parse( 22, '', false )['bp'], 'IVA delle spese: percentuale letta dal modulo, 100 e vuoto = tutta detraibile' );
+foreach ( array( array( 22, '', true ), array( null, '60', false ), array( 22, '101', false ), array( 22, 'abc', false ), array( 22, '-5', false ) ) as $vr_r ) {
+	asem_ok( null !== asem_throws( function () use ( $vr_r ) { ExpenseVat::parse( $vr_r[0], $vr_r[1], $vr_r[2] ); } ), 'IVA delle spese: rifiutato ' . wp_json_encode( $vr_r ) );
+}
+$vr_led  = Plugin::ledger();
+$vr_cash = $vr_led->default_account_for( 'cash' );
+$vr_ec   = (int) $wpdb->get_var( 'SELECT id FROM ' . Db::t( 'categories' ) . " WHERE deleted_at IS NULL AND kind = 'general_cost' ORDER BY id LIMIT 1" );
+$vr_exp  = function ( array $p ) use ( $vr_led, $vr_cash, $vr_ec ) {
+	apply_filters( 'asem_expense_person', 0, $p );
+	return $vr_led->record_expense( array( 'date' => Db::today(), 'account_id' => (int) $vr_cash['id'], 'method' => 'cash', 'category_id' => $vr_ec, 'amount_cents' => 12200, 'vat_rate' => $p['vat_rate'] ) );
+};
+$vr_a = $vr_exp( array( 'vat_rate' => '22', 'vat_deductible' => '60' ) );
+$vr_b = $vr_exp( array( 'vat_rate' => 'none', 'vat_reverse_charge' => '1' ) );
+$vr_c = $vr_exp( array( 'vat_rate' => '22' ) );
+array_push( $vr_ids, $vr_a, $vr_b, $vr_c );
+asem_ok( 6000 === ExpenseVat::bp( $vr_a ) && null === ExpenseVat::bp( $vr_c ) && ! isset( ExpenseVat::map()[ $vr_c ] ), 'IVA delle spese: la percentuale resta sulla sua spesa e non passa alla successiva' );
+$vr_reg = array_column( VatRegisters::registers( Db::today(), Db::today() )['purchases'], 'deductible', 'id' );
+asem_ok( 1320 === $vr_reg[ $vr_a ] && 2200 === $vr_reg[ $vr_c ] && ! isset( $vr_reg[ $vr_b ] ), 'registri IVA: si detrae solo la parte scritta; il reverse charge sta fuori dagli acquisti' );
+asem_ok( array( $vr_b ) === array_column( ExpenseVat::reverse_charges( Db::today(), Db::today() ), 'id' ) && 'Reverse charge' === ExpenseVat::label( $vr_b ) && 'IVA detraibile al 60%' === ExpenseVat::label( $vr_a ), 'registri IVA: elenco del reverse charge e scritte' );
+asem_ok( 1320 === DoubleEntry::deductible( 2200, Db::today(), $vr_a ) && 2200 === DoubleEntry::deductible( 2200, Db::today(), $vr_c ), 'partita doppia: la parte che non si detrae è costo' );
+asem_render( array( \AssociazioneSemplice\Admin\VatRegistersPage::class, 'render' ), 'non ha l', array( 'page' => 'asem-vat-registers', 'year' => (int) substr( Db::today(), 0, 4 ), 'period' => substr( Db::today(), 0, 7 ) ) );
+asem_render( array( \AssociazioneSemplice\Admin\ExpensePage::class, 'render' ), 'vat_reverse_charge', array( 'page' => 'asem-expense' ) );
+ob_start();
+ExpenseVat::close_form( \AssociazioneSemplice\FiscalYears::year_of( Db::today() ) );
+asem_ok( false !== strpos( (string) ob_get_clean(), 'reverse charge' ), 'chiusura dell\'anno: promemoria per il reverse charge' );
+Settings::update( array( 'vat_registers_on' => 0 ) );
+ob_start();
+ExpenseVat::form_rows();
+asem_ok( '' === (string) ob_get_clean() && 2200 === DoubleEntry::deductible( 2200, Db::today(), $vr_a ), 'IVA delle spese: con i registri spenti non compare e non conta' );
+$wpdb->query( 'DELETE FROM ' . Db::t( 'expense_vat' ) );
+ExpenseVat::forget();
+unset( $vr_led, $vr_cash, $vr_ec, $vr_exp, $vr_a, $vr_b, $vr_c );
 
 foreach ( $vr_ids as $vr_id ) {
 	$wpdb->delete( Db::t( 'transactions' ), array( 'id' => $vr_id ) );

@@ -4000,6 +4000,17 @@
   "Conto dei fondi" : "Fund account",
   "Costo della parte messa da parte" : "Cost of the amount set aside",
   "Parte liberata" : "Released part",
-  "Cambia nelle Regole fiscali" : "Change in the Fiscal rules"
+  "Cambia nelle Regole fiscali" : "Change in the Fiscal rules",
+  "Il reverse charge non ha un'aliquota: scegli o l'aliquota o il reverse charge." : "Reverse charge has no rate: choose either the rate or reverse charge.",
+  "La percentuale di IVA detraibile serve solo per una spesa con l'aliquota." : "The deductible VAT percentage only applies to an expense with a VAT rate.",
+  "La percentuale di IVA detraibile deve stare tra 0% e 100%." : "The deductible VAT percentage must be between 0% and 100%.",
+  "Reverse charge" : "Reverse charge",
+  "IVA detraibile al {percento}%" : "VAT {percento}% deductible",
+  "IVA detraibile (%)" : "Deductible VAT (%)",
+  "Solo per una spesa che serve sia all'attività istituzionale sia a quella commerciale: scrivi la parte commerciale, che si detrae. Vuoto = tutta detraibile. La parte non detraibile diventa costo. Da far controllare al commercialista." : "Only for an expense that serves both the institutional and the commercial activity: enter the commercial share, which is deducted. Empty = fully deductible. The non-deductible share becomes a cost. To be checked by the accountant.",
+  "la fattura è in reverse charge" : "the invoice is under reverse charge",
+  "La spesa si registra senza aliquota e compare a parte nei registri IVA: la sua IVA la integra il commercialista." : "The expense is recorded without a rate and listed separately in the VAT registers: the accountant adds its VAT.",
+  "Spese in reverse charge nell'anno: {n}. Prima di chiudere registra in prima nota la loro IVA: le trovi nei registri IVA, nell'elenco «Reverse charge»." : "Reverse charge expenses in the year: {n}. Before closing, record their VAT in the ledger: they are in the VAT registers, in the “Reverse charge” list.",
+  "La prima nota non ha l'IVA di queste spese e il riepilogo non le conta: la integra il commercialista." : "The ledger does not hold the VAT of these expenses and the summary does not count them: the accountant adds it."
  }
 }

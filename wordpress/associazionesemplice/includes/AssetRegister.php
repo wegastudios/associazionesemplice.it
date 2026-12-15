@@ -193,7 +193,7 @@ final class AssetRegister {
 			return null;
 		}
 		$vat = null !== $t['vat_rate'] ? (int) $t['vat_cents'] : 0;
-		return array( 'id' => $tx_id, 'date' => (string) $t['tx_date'], 'description' => (string) $t['description'], 'net' => (int) $t['amount_cents'] - DoubleEntry::deductible( $vat, (string) $t['tx_date'] ) );
+		return array( 'id' => $tx_id, 'date' => (string) $t['tx_date'], 'description' => (string) $t['description'], 'net' => (int) $t['amount_cents'] - DoubleEntry::deductible( $vat, (string) $t['tx_date'], $tx_id ) );
 	}
 
 	/**

@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class ProSchema {
 
 	const VERSION_OPTION = 'asem_pro_db_version'; // uguale a ProBoot::SCHEMA_OPTION
-	const VERSION        = '23'; // dalla 23 il lavoro sportivo (sport_contracts, sport_payments, sport_other_income); si cambia insieme a ProBoot::SCHEMA_VERSION (che si confronta a ogni richiesta senza caricare questa classe; una prova controlla che siano uguali); dalla 21 gli attestati di partecipazione (impostazioni per attività attestato_activities, firme cifrate signatures, registro attestati); dalla 20 il pagamento online tiene il rimborso in corso o non confermato (refund_pending_cents, refund_pending_at); dalla 19 i PDF delle ricevute portano la versione della cifratura (pdf_enc_ver, void_pdf_enc_ver); dalla 18 certificati medici e rimborsi hanno l'impronta del file e la versione della cifratura (file_sha256, enc_ver) e medico e nome del file stanno cifrati (colonne di testo lungo); dalla 17 il PDF della ricevuta si fissa in un file della cartella privata, con la sua impronta (pdf_*, void_pdf_*); dalla 16 il pagamento online conserva il rimborso fatto dal gateway (refunded_cents, refund_id, refunded_at); dalla 15 la ricevuta sostitutiva (replaces_id); dalla 14 il rendiconto chiuso è fotografato (statement_snapshot); dalla 13 la ricevuta emessa conserva i suoi dati (data, content_hash) e l'eventuale annullo (voided_*)
+	const VERSION        = '24'; // dalla 24 l'IVA delle singole spese (expense_vat); dalla 23 il lavoro sportivo (sport_contracts, sport_payments, sport_other_income); si cambia insieme a ProBoot::SCHEMA_VERSION (che si confronta a ogni richiesta senza caricare questa classe; una prova controlla che siano uguali); dalla 21 gli attestati di partecipazione (impostazioni per attività attestato_activities, firme cifrate signatures, registro attestati); dalla 20 il pagamento online tiene il rimborso in corso o non confermato (refund_pending_cents, refund_pending_at); dalla 19 i PDF delle ricevute portano la versione della cifratura (pdf_enc_ver, void_pdf_enc_ver); dalla 18 certificati medici e rimborsi hanno l'impronta del file e la versione della cifratura (file_sha256, enc_ver) e medico e nome del file stanno cifrati (colonne di testo lungo); dalla 17 il PDF della ricevuta si fissa in un file della cartella privata, con la sua impronta (pdf_*, void_pdf_*); dalla 16 il pagamento online conserva il rimborso fatto dal gateway (refunded_cents, refund_id, refunded_at); dalla 15 la ricevuta sostitutiva (replaces_id); dalla 14 il rendiconto chiuso è fotografato (statement_snapshot); dalla 13 la ricevuta emessa conserva i suoi dati (data, content_hash) e l'eventuale annullo (voided_*)
 
 	/** Se lo schema del Pro è cambiato (o è la prima volta) ricrea le tabelle mancanti. */
 	public static function maybe_upgrade(): void {
@@ -114,6 +114,13 @@ final class ProSchema {
   signed_on date NOT NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY person_year (person_id,year)
+) $c;";
+
+		$tables[] = "CREATE TABLE {$p}expense_vat (
+  tx_id bigint(20) unsigned NOT NULL,
+  deductible_bp smallint(5) unsigned DEFAULT NULL,
+  reverse_charge tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (tx_id)
 ) $c;";
 
 		$tables[] = "CREATE TABLE {$p}woo_links (
