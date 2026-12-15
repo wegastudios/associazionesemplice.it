@@ -425,12 +425,15 @@ class PeopleService {
 	 * @return int soci sospesi
 	 */
 	public function suspend_expired( int $months = 8 ): int {
-		$n = 0;
+		$ids = array();
 		foreach ( $this->expired_for_months( $months ) as $p ) {
 			$this->suspend( (int) $p['id'] );
-			$n++;
+			$ids[] = (int) $p['id'];
 		}
-		return $n;
+		if ( $ids ) {
+			do_action( 'asem_members_suspended_expired', $ids ); // soci sospesi perché non hanno rinnovato: un'estensione ne chiude le quote da incassare
+		}
+		return count( $ids );
 	}
 
 	/** Soci attivi in anagrafica con la tessera scaduta da più di $months mesi. @return array[] */

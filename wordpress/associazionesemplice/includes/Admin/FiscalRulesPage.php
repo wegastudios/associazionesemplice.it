@@ -4,7 +4,6 @@ namespace AssociazioneSemplice\Admin;
 use AssociazioneSemplice\Db;
 use AssociazioneSemplice\Edition;
 use AssociazioneSemplice\FiscalRules;
-use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Texts;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,10 +37,11 @@ final class FiscalRulesPage {
 	private static function rule_card( string $key, array $rule ): void {
 		$now   = FiscalRules::int( $key );
 		$legal = $now === $rule['default'];
+		$pick  = 'choice' === $rule['type']; // una scelta contabile, non un valore di legge
 		echo '<div class="asem-card"><h3>' . esc_html( Texts::t( $rule['label'] ) ) . '</h3>';
 		echo '<p><strong>' . esc_html( Texts::t( 'Oggi vale:' ) ) . ' ' . esc_html( FiscalRules::show( $key, $now ) ) . '</strong> '
-			. ( $legal ? '<span class="description">(' . esc_html( Texts::t( 'valore di legge' ) ) . ')</span>' : '<span class="asem-warn">' . esc_html( Texts::t( 'cambiato dall\'associazione: da far controllare al commercialista' ) ) . '</span>' ) . '</p>';
-		echo '<p class="description">' . esc_html( Texts::t( 'Valore di legge: {value}. Fonte: {source}.', array( 'value' => FiscalRules::show( $key, $rule['default'] ), 'source' => $rule['source'] ) ) ) . '</p>';
+			. ( $legal ? '<span class="description">(' . esc_html( $pick ? Texts::t( 'scelta di partenza' ) : Texts::t( 'valore di legge' ) ) . ')</span>' : '<span class="asem-warn">' . esc_html( Texts::t( 'cambiato dall\'associazione: da far controllare al commercialista' ) ) . '</span>' ) . '</p>';
+		echo '<p class="description">' . esc_html( Texts::t( $pick ? 'Di partenza: {value}. Fonte: {source}.' : 'Valore di legge: {value}. Fonte: {source}.', array( 'value' => FiscalRules::show( $key, $rule['default'] ), 'source' => $rule['source'] ) ) ) . '</p>';
 		$history = FiscalRules::history( $key );
 		if ( $history ) {
 			echo '<table class="widefat striped" style="max-width:520px"><thead><tr><th>' . esc_html( Texts::t( 'Valido dal' ) ) . '</th><th>' . esc_html( Texts::t( 'Valore' ) ) . '</th><th>' . esc_html( Texts::t( 'Salvato il' ) ) . '</th></tr></thead><tbody>';
@@ -50,17 +50,24 @@ final class FiscalRulesPage {
 			}
 			echo '</tbody></table>';
 		}
-		$value = 'cents' === $rule['type'] ? Money::plain( $now ) : ( 'percent' === $rule['type'] ? \AssociazioneSemplice\FiscalRules::percent( $now ) : (string) $now );
 		Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ) );
 		echo Ui::hidden( 'key', $key ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . esc_html( self::unit( $rule['type'] ) ) . '</label> '
-			. '<label>' . esc_html( Texts::t( 'valido dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( Db::today() ) . '" required></label> '
+		if ( $pick ) {
+			echo '<p><label>' . esc_html( Texts::t( 'Nuova scelta' ) ) . ' <select name="value">';
+			foreach ( $rule['choices'] as $k => $label ) {
+				echo '<option value="' . esc_attr( $k ) . '"' . selected( $k, FiscalRules::input( $key, $now ), false ) . '>' . esc_html( Texts::t( $label ) ) . '</option>';
+			}
+			echo '</select></label> ';
+		} else {
+			echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( FiscalRules::input( $key, $now ) ) . '" style="width:110px" required> ' . esc_html( self::unit( $rule['type'] ) ) . '</label> ';
+		}
+		echo '<label>' . esc_html( Texts::t( 'valido dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( Db::today() ) . '" required></label> '
 			. '<button class="button button-primary">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 		Ui::form_close();
 		if ( ! $legal ) {
 			Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ), false, 'asem-inline' );
-			echo Ui::hidden( 'key', $key ) . Ui::hidden( 'value', 'cents' === $rule['type'] ? Money::plain( $rule['default'] ) : ( 'percent' === $rule['type'] ? \AssociazioneSemplice\FiscalRules::percent( $rule['default'] ) : (string) $rule['default'] ) ) . Ui::hidden( 'from', Db::today() ); // phpcs:ignore WordPress.Security.EscapeOutput
-			echo '<p><button class="button">' . esc_html( Texts::t( 'Torna al valore di legge da oggi' ) ) . '</button></p>';
+			echo Ui::hidden( 'key', $key ) . Ui::hidden( 'value', FiscalRules::input( $key, $rule['default'] ) ) . Ui::hidden( 'from', Db::today() ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<p><button class="button">' . esc_html( $pick ? Texts::t( 'Torna alla scelta di partenza da oggi' ) : Texts::t( 'Torna al valore di legge da oggi' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		echo '</div>';

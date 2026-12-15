@@ -25,12 +25,15 @@ final class FiscalRules {
 	const L398_CAP          = 'legge_398.limite';
 	const L398_WARN         = 'legge_398.avviso';
 	const L398_FIXED        = 'legge_398.avviso_fisso';
+	const FUND_ACCOUNT      = 'fondi.conto';
+	const FUND_COST         = 'fondi.costo';
+	const FUND_RELEASE      = 'fondi.liberato';
 	const MAX_CHANGES  = 50; // scelte conservate per ogni regola (le più vecchie si tolgono)
 
 	/**
-	 * Le regole, nell'ordine della pagina: sezione, etichetta, tipo (cents, months, month = mese dell'anno, day = giorno del mese), valore di partenza, minimo, massimo, fonte, funzione che la usa.
+	 * Le regole, nell'ordine della pagina: sezione, etichetta, tipo (cents, months, month = mese dell'anno, day = giorno del mese, choice = una delle voci in «choices», salvata col suo numero d'ordine), valore di partenza, minimo, massimo, fonte, funzione che la usa.
 	 *
-	 * @return array<string,array{section:string,label:string,type:string,default:int,min:int,max:int,source:string,feature:string}>
+	 * @return array<string,array{section:string,label:string,type:string,default:int,min:int,max:int,source:string,feature:string,choices?:array<string,string>}>
 	 */
 	public static function catalog(): array {
 		$cts = 'D.Lgs. 117/2017 (Codice del Terzo settore) art. 17 c. 4';
@@ -51,6 +54,10 @@ final class FiscalRules {
 			self::L398_CAP          => array( 'section' => 'Regime L.398', 'label' => 'Limite dei proventi commerciali dell\'anno', 'type' => 'cents', 'default' => 40000000, 'min' => 0, 'max' => 10000000000, 'source' => 'L. 398/1991 art. 1 c. 1. Superato il limite, il regime cessa dal mese dopo: lo valuta il commercialista', 'feature' => 'vat' ),
 			self::L398_WARN         => array( 'section' => 'Regime L.398', 'label' => 'Avviso che si può chiudere, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 30000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
 			self::L398_FIXED        => array( 'section' => 'Regime L.398', 'label' => 'Avviso che resta fino a fine anno, dai proventi dell\'anno di', 'type' => 'cents', 'default' => 38000000, 'min' => 0, 'max' => 10000000000, 'source' => 'Scelta del programma, non di legge (decisione del titolare 3/12/2026)', 'feature' => 'vat' ),
+			// Partita doppia: conto dei fondi e contropartite li sceglie l'ente, come nel gestionale (titolare, 10 e 15/12/2026)
+			self::FUND_ACCOUNT      => array( 'section' => 'Fondi', 'label' => 'Partita doppia: conto dei fondi per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'type' => 'choice', 'default' => 0, 'min' => 0, 'max' => 2, 'source' => 'D.M. 5/3/2020, Mod. A (stato patrimoniale). Cambia solo il conto del passivo: il costo si sceglie a parte, qui sotto. Da far controllare ai consulenti', 'feature' => 'fiscal', 'choices' => array( 'fondo' => 'Fondo: B.3 Altri fondi per rischi e oneri', 'debito' => 'Debito: D.12 Altri debiti', 'risconto' => 'Risconto: E Ratei e risconti passivi' ) ),
+			self::FUND_COST         => array( 'section' => 'Fondi', 'label' => 'Partita doppia: costo della parte messa da parte per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'type' => 'choice', 'default' => 0, 'min' => 0, 'max' => 1, 'source' => 'D.M. 5/3/2020, Mod. B (rendiconto gestionale). Il risultato dell\'anno non cambia. Le somme senza un incasso collegato, come quelle messe da parte a mano, restano in A.6. Da far controllare ai consulenti', 'feature' => 'fiscal', 'choices' => array( 'accantonamento' => 'A.6 Accantonamenti per rischi ed oneri', 'proventi' => 'In meno dai proventi da cui viene la somma' ) ),
+			self::FUND_RELEASE      => array( 'section' => 'Fondi', 'label' => 'Partita doppia: parte liberata dei fondi per i rimborsi ai volontari (vale per gli anni fiscali che finiscono dal giorno scelto in poi)', 'type' => 'choice', 'default' => 0, 'min' => 0, 'max' => 1, 'source' => 'D.M. 5/3/2020, Mod. B (rendiconto gestionale). Il risultato dell\'anno non cambia. Da far controllare ai consulenti', 'feature' => 'fiscal', 'choices' => array( 'riduzione' => 'In meno dalla voce usata per metterla da parte', 'ricavi' => 'A.10 Altri ricavi, rendite e proventi' ) ),
 		);
 	}
 
@@ -89,6 +96,21 @@ final class FiscalRules {
 		return self::pick( self::history( $key ), '' !== $date ? $date : Db::today(), $rule['default'] );
 	}
 
+	/** La voce scelta in un giorno, per una regola di tipo «choice». */
+	public static function choice( string $key, string $date = '' ): string {
+		$keys = array_keys( self::catalog()[ $key ]['choices'] ?? array() );
+		return (string) ( $keys[ self::int( $key, $date ) ] ?? '' );
+	}
+
+	/** Il valore come va nel campo del modulo. */
+	public static function input( string $key, int $value ): string {
+		$rule = self::catalog()[ $key ];
+		if ( 'choice' === $rule['type'] ) {
+			return (string) ( array_keys( $rule['choices'] )[ $value ] ?? '' );
+		}
+		return 'cents' === $rule['type'] ? Money::plain( $value ) : ( 'percent' === $rule['type'] ? self::percent( $value ) : (string) $value );
+	}
+
 	/**
 	 * Salva una scelta: il valore vale dal giorno indicato. Il giorno non può cadere in un anno fiscale chiuso (il chiuso non cambia).
 	 *
@@ -101,7 +123,12 @@ final class FiscalRules {
 		if ( ! $rule ) {
 			throw new \InvalidArgumentException( 'Regola non trovata.' );
 		}
-		if ( 'percent' === $rule['type'] ) {
+		if ( 'choice' === $rule['type'] ) {
+			$value = array_search( $raw, array_keys( $rule['choices'] ), true );
+			if ( false === $value ) {
+				throw new \InvalidArgumentException( Texts::t( 'Scegli una delle voci proposte.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno
+			}
+		} elseif ( 'percent' === $rule['type'] ) {
 			$value = preg_match( '/^\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*%?\s*$/', $raw, $m ) ? (int) $m[1] * 100 + (int) str_pad( $m[2] ?? '', 2, '0' ) : null; // percentuale in centesimi di punto (2000 = 20%)
 		} else {
 			$value = 'cents' === $rule['type'] ? Money::parse( $raw ) : ( preg_match( '/^\s*\d{1,4}\s*$/', $raw ) ? (int) $raw : null );
@@ -121,12 +148,16 @@ final class FiscalRules {
 		$list[] = array( 'from' => $from, 'value' => $value, 'by' => get_current_user_id(), 'at' => Db::now() );
 		$all[ $key ] = array_slice( $list, -self::MAX_CHANGES );
 		Settings::update( array( 'fiscal_rules' => $all ) );
+		DoubleEntry::forget();
 		Audit::log( 'fiscal_rule.changed', 'fiscal_rule', null, array( 'key' => $key, 'value' => $value, 'from' => $from, 'legal' => $value === $rule['default'] ) );
 	}
 
 	/** Il valore come si legge: importo in euro o numero di mesi. */
 	public static function show( string $key, int $value ): string {
 		$rule = self::catalog()[ $key ] ?? null;
+		if ( $rule && 'choice' === $rule['type'] ) {
+			return Texts::t( (string) ( array_values( $rule['choices'] )[ $value ] ?? '' ) );
+		}
 		if ( $rule && 'months' === $rule['type'] ) {
 			return Texts::n( $value, '1 mese', '{n} mesi' );
 		}
