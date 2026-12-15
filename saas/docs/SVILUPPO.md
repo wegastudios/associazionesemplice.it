@@ -241,6 +241,8 @@ operatori e nessun pacchetto finché non ne ricevono.
   `package_of`. I posti si controllano con la data bloccata (`FOR UPDATE`). Lista d'attesa in `app.session_waitlist`:
   annullamenti e posti in più fanno entrare da soli i primi. Incassi con ricevuta legati all'attività
   (`app.booking_payments`, pagato = movimenti non stornati). Gli eventi singoli restano a iscrizione.
+  «Cedi il posto» (`BookingTransferService`): chi riceve ha una prenotazione nuova, quella ceduta resta annullata con
+  `transferred_to`; gli incassi passati contano dove dice `app.booking_payment_moves` (leggerli con `SessionService::paymentLinks`).
 - Presenze (`app.attendance`): lezioni dei corsi dai giorni della settimana nel periodo del corso, data dell'evento,
   date non annullate degli eventi con prenotazioni; si registrano a lezione fatta. Calendario settimanale
   `/gestionale/calendario`. Regole in `Attivita/Rules/SessionRules` con i loro test.

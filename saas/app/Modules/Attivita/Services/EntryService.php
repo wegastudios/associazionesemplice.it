@@ -47,7 +47,7 @@ final readonly class EntryService
         $r = $id === null ? null : $this->connection()->table('app.session_bookings as b')
             ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->join('app.activities as a', 'a.id', '=', 's.activity_id')
             ->join('app.people as p', 'p.id', '=', 'b.person_id')->where('b.id', $id)
-            ->first(['b.id', 'b.status', 'b.person_id', 'p.first_name', 'p.last_name', 's.activity_id', 's.session_date', 's.end_date', 's.start_time', 's.end_time', 's.location', 's.cancelled_at', 'a.name']);
+            ->first(['b.id', 'b.status', 'b.transferred_to', 'b.person_id', 'p.first_name', 'p.last_name', 's.activity_id', 's.session_date', 's.end_date', 's.start_time', 's.end_time', 's.location', 's.cancelled_at', 'a.name']);
         if ($r === null) {
             throw new ActivityError('Codice non valido.');
         }
@@ -56,7 +56,7 @@ final readonly class EntryService
         $last = is_string($r->end_date ?? null) ? substr($r->end_date, 0, 10) : $first;
         $start = is_string($r->start_time ?? null) ? $r->start_time : null;
         $end = is_string($r->end_time ?? null) ? $r->end_time : null;
-        $reason = $this->reason($r->status === 'booked', $r->cancelled_at === null, $first, $last, $start, $end, $now);
+        $reason = is_string($r->transferred_to ?? null) ? 'Il posto è stato ceduto a un\'altra persona: questo biglietto non vale più.' : $this->reason($r->status === 'booked', $r->cancelled_at === null, $first, $last, $start, $end, $now);
         $today = $now->format('Y-m-d');
         $entered = $this->connection()->table('app.attendance')->where('activity_id', $r->activity_id)->where('lesson_date', $today)->where('person_id', $r->person_id)->where('present', true)->exists();
 

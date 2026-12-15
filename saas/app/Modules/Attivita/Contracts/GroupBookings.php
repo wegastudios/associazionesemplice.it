@@ -25,4 +25,15 @@ interface GroupBookings
      * @return int persone prenotate
      */
     public function confirm(string $sessionId, string $actorId, array $sel, string $ip, int $expectedTotal): int;
+
+    /**
+     * «Cedi il posto»: la prenotazione di $personId (la scheda aperta) passa a una persona sola, scelta tra le proprie schede e i
+     * propri ospiti, un ospite nuovo o un altro socio (cognome e numero di tessera). Fino all'inizio dell'evento.
+     *
+     * @param  Selection  $sel
+     * @return int quanto resta da pagare per il posto, in centesimi
+     *
+     * @throws ActivityError
+     */
+    public function transfer(string $bookingId, string $personId, string $actorId, array $sel, string $ip): int;
 }
