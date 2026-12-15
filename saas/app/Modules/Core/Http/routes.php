@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Core\Http\Controllers\ArchiveController;
+use App\Modules\Core\Http\Controllers\CustomTextsController;
 use App\Modules\Core\Http\Controllers\DashboardController;
 use App\Modules\Core\Http\Controllers\ExportController;
 use App\Modules\Core\Http\Controllers\FiscalRulesController;
@@ -84,6 +85,18 @@ Route::middleware('web')->group(function (): void {
                     Route::post('/ruoli', [OperatorsController::class, 'saveRole'])->name('roles.store');
                     Route::put('/ruoli/{role}', [OperatorsController::class, 'saveRole'])->whereUuid('role')->name('roles.update');
                     Route::delete('/ruoli/{role}', [OperatorsController::class, 'deleteRole'])->whereUuid('role')->name('roles.delete');
+                });
+            });
+
+            // Testi personalizzati (dal plugin): tipo di ente, termini e singoli testi. Chi cambia le impostazioni; 404 a funzione spenta.
+            Route::middleware(['addon:custom_texts', 'can:org.settings'])->group(function (): void {
+                Route::get('/testi', [CustomTextsController::class, 'index'])->name('custom-texts');
+                Route::get('/testi/esporta', [CustomTextsController::class, 'export'])->middleware('throttle:20,1')->name('custom-texts.export');
+                Route::middleware('throttle:30,1')->group(function (): void {
+                    Route::put('/testi', [CustomTextsController::class, 'save'])->name('custom-texts.save');
+                    Route::put('/testi/termini', [CustomTextsController::class, 'terms'])->name('custom-texts.terms');
+                    Route::post('/testi/importa', [CustomTextsController::class, 'import'])->name('custom-texts.import');
+                    Route::delete('/testi', [CustomTextsController::class, 'reset'])->name('custom-texts.reset');
                 });
             });
 

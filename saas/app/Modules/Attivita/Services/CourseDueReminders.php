@@ -14,6 +14,7 @@ use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Notification;
@@ -90,10 +91,10 @@ final readonly class CourseDueReminders
         $line = 'il corso «'.$a->name.'» si rinnova all\'inizio di '.self::monthName($target).': '.$who
             .($due['paid'] > 0 ? 'restano da pagare '.Money::format($due['missing']).' della mensilità' : 'la mensilità è di '.Money::format($due['missing'])).'.';
         ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
-        Notification::route('mail', $to['email'])->notifyNow(new GroupBookingNotification('Rinnovo del corso '.$a->name, 'Ciao '.$to['first_name'].',', [
+        Notification::route('mail', $to['email'])->notifyNow(new GroupBookingNotification(OrgTexts::say('Rinnovo del corso {attivita}', ['attivita' => $a->name]), 'Ciao '.$to['first_name'].',', [
             $line,
-            'Puoi pagare in segreteria o, dove previsto, online dall\'area soci.',
-            'Se non vuoi più frequentare, avvisa la segreteria prima dell\'inizio del mese. Se hai già pagato, ignora questo messaggio.',
+            OrgTexts::say('Puoi pagare in segreteria o, dove previsto, online dall\'area soci.'),
+            OrgTexts::say('Se non vuoi più frequentare, avvisa la segreteria prima dell\'inizio del mese. Se hai già pagato, ignora questo messaggio.'),
         ], $area, $org));
     }
 

@@ -9,6 +9,7 @@ use App\Modules\Audit\Contracts\AuditLog;
 use App\Modules\Core\Contracts\Feature;
 use App\Modules\Core\Contracts\Features;
 use App\Modules\Core\Contracts\OrgContext;
+use App\Modules\Core\Contracts\OrgTexts;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -109,15 +110,15 @@ final readonly class BookingHolds
         $person = $this->person($personId);
         $what = '«'.$activity.'» del '.($date === '' ? '' : date('d/m/Y', (int) strtotime($date)));
         $within = $hours === 1 ? '1 ora' : $hours.' ore';
-        $subject = 'Posto liberato: '.$activity;
+        $subject = OrgTexts::say('Posto liberato: {attivita}', ['attivita' => $activity]);
         if ($payerId !== null) {
             $payer = $this->person($payerId);
-            $this->send($payer, $subject, 'il posto che hai prenotato per '.($person['name'] ?? 'un\'altra persona').', '.$what.', è stato liberato perché il contributo non è arrivato entro '.$within.' dalla prenotazione. Se hai già pagato, scrivi subito alla segreteria.', $area, $org);
-            $this->send($person, $subject, 'la prenotazione fatta per te per '.$what.' non è più valida. Se vuoi partecipare, puoi prenotare dall\'area soci (se ci sono ancora posti).', $area, $org);
+            $this->send($payer, $subject, OrgTexts::say('il posto che hai prenotato per {chi}, {cosa}, è stato liberato perché il contributo non è arrivato entro {entro} dalla prenotazione. Se hai già pagato, scrivi subito alla segreteria.', ['chi' => $person['name'] ?? 'un\'altra persona', 'cosa' => $what, 'entro' => $within]), $area, $org);
+            $this->send($person, $subject, OrgTexts::say('la prenotazione fatta per te per {cosa} non è più valida. Se vuoi partecipare, puoi prenotare dall\'area soci (se ci sono ancora posti).', ['cosa' => $what]), $area, $org);
 
             return;
         }
-        $this->send($person, $subject, 'il tuo posto per '.$what.' è stato liberato perché il contributo non è arrivato entro '.$within.' dalla prenotazione. Se hai già pagato, scrivi subito alla segreteria. Se vuoi partecipare, prenota di nuovo (se ci sono ancora posti) o mettiti in lista d\'attesa.', $area, $org);
+        $this->send($person, $subject, OrgTexts::say('il tuo posto per {cosa} è stato liberato perché il contributo non è arrivato entro {entro} dalla prenotazione. Se hai già pagato, scrivi subito alla segreteria. Se vuoi partecipare, prenota di nuovo (se ci sono ancora posti) o mettiti in lista d\'attesa.', ['cosa' => $what, 'entro' => $within]), $area, $org);
     }
 
     /** @param  array{first_name: string, name: string, email: string}|null  $to */
