@@ -6,10 +6,13 @@ namespace App\Modules\VitaAssociativa\Http\Controllers;
 
 use App\Modules\Attivita\Contracts\Activities;
 use App\Modules\VitaAssociativa\Rules\PollRules;
+use App\Modules\VitaAssociativa\Services\PollReport;
 use App\Modules\VitaAssociativa\Services\PollService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,7 +21,7 @@ use InvalidArgumentException;
 /** Votazioni e sondaggi dei soci: la segreteria li prepara e ne legge i risultati. Il voto dei soci è nell'area soci. */
 final readonly class PollsController
 {
-    public function __construct(private PollService $service, private Activities $activities) {}
+    public function __construct(private PollService $service, private Activities $activities, private PollReport $report) {}
 
     public function index(Request $request): Response
     {
@@ -36,11 +39,19 @@ final readonly class PollsController
         $p = $this->service->find($poll);
         abort_if($p === null, 404);
 
+        $row = $this->service->row($p);
+        $results = $this->service->results($poll, true);
+        $hidden = PollReport::hidden($row['secret'], $row['status']);
+        if ($hidden) { // voto segreto ancora aperto: niente conteggi né nomi
+            $results = ['options' => [], 'winners' => [], 'total' => 0] + $results;
+        }
+
         return Inertia::render('VitaAssociativa/Votazione', [
-            'poll' => $this->service->row($p),
-            'options' => $this->service->options($poll),
-            'results' => $this->service->results($poll, true),
-            'voters' => $this->service->voterNames($poll),
+            'poll' => $row,
+            'options' => array_map(static fn (array $o): array => $hidden ? ['votes' => 0] + $o : $o, $this->service->options($poll)),
+            'hidden' => $hidden,
+            'results' => $results,
+            'voters' => $hidden ? [] : $this->service->voterNames($poll),
             'kinds' => self::pairs(PollRules::kinds()),
             'audiences' => self::pairs(PollRules::audiences()),
             'activities' => $this->activities->options(),
@@ -75,6 +86,31 @@ final readonly class PollsController
 
             return to_route('life.polls')->with('status', 'Votazione tolta dal registro.');
         });
+    }
+
+    public function pdf(string $poll): HttpResponse
+    {
+        return $this->download($poll, 'pdf', 'application/pdf');
+    }
+
+    public function csv(string $poll): HttpResponse
+    {
+        return $this->download($poll, 'csv', 'text/csv; charset=UTF-8');
+    }
+
+    private function download(string $poll, string $format, string $type): HttpResponse
+    {
+        $p = Str::isUuid($poll) ? $this->service->find($poll) : null;
+        if ($p === null) {
+            abort(404);
+        }
+        try {
+            $body = $format === 'pdf' ? $this->report->pdf($p) : $this->report->csv($p);
+        } catch (InvalidArgumentException) {
+            abort(404);
+        }
+
+        return response($body, 200, ['Content-Type' => $type, 'Content-Disposition' => 'attachment; filename="risultati-votazione.'.$format.'"']);
     }
 
     /**

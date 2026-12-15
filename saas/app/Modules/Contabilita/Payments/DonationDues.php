@@ -36,7 +36,7 @@ final readonly class DonationDues implements PayableDues
         return null;
     }
 
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
         if (preg_match('#^d:([0-9a-f-]{36})$#', $key, $m) !== 1 || $cents <= 0) {
             throw new InvalidArgumentException('Voce non valida.');
@@ -46,7 +46,7 @@ final readonly class DonationDues implements PayableDues
         return ['category_id' => $category, 'person_id' => $m[1], 'activity_id' => null, 'competence_month' => null, 'description' => 'Erogazione liberale'];
     }
 
-    public function attach(string $key, string $transactionId): void {}
+    public function attach(string $key, string $transactionId, string $date): void {}
 
     public function settle(string $key, int $cents, string $accountId, string $date, string $method, bool $anyway = false): ?string
     {

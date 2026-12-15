@@ -15,7 +15,7 @@ use DateTimeImmutable;
  *
  * @phpstan-type DeskBooking array{booking_id: string, person_id: string, name: string, type: string, entered: bool, pay: string, pay_state: string}
  * @phpstan-type DeskSession array{session_id: string, activity_id: string, activity: string, start: string|null, end: string|null, location: string|null, capacity: int|null, free: int|null, can_walk_in: bool, bookings: list<DeskBooking>, counts: array{booked: int, present: int, unpaid: int, cancelled: int}}
- * @phpstan-type Desk array{day: string|null, today: bool, sessions: list<DeskSession>, walk_in_people: list<array{id: string, name: string}>}
+ * @phpstan-type Desk array{day: string|null, today: bool, sessions: list<DeskSession>, walk_in_people: list<array{id: string, name: string}>, accounts: list<array{id: string, name: string, kind: 'cash'|'pos'}>}
  */
 interface EventStaffDesk
 {
@@ -47,12 +47,24 @@ interface EventStaffDesk
 
     /**
      * Ingresso sul posto di un socio che arriva senza prenotazione: prenotato se c'è posto e ingresso registrato, solo nel
-     * giorno della data. Il contributo resta da incassare in segreteria.
+     * giorno della data. Con $accountId (un conto di cassa o POS) incassa subito il contributo, come la cassa all'ingresso
+     * del plugin; senza, resta da incassare in segreteria.
      *
-     * @return array{person: string, invite: string|null}
+     * @return array{person: string, invite: string|null, paid: int}
      *
      * @throws ActivityError
      * @throws EventStaffDenied
      */
-    public function walkIn(string $personId, string $sessionId, string $guestId, ?DateTimeImmutable $now = null): array;
+    public function walkIn(string $personId, string $sessionId, string $guestId, ?DateTimeImmutable $now = null, ?string $accountId = null): array;
+
+    /**
+     * Incassa sul posto quanto resta da pagare di una prenotazione, su un conto di cassa o POS (referente o staff che può
+     * incassare, solo nel giorno della data): chi ha pagato e i centesimi incassati.
+     *
+     * @return array{person: string, paid: int}
+     *
+     * @throws ActivityError
+     * @throws EventStaffDenied
+     */
+    public function collect(string $personId, string $bookingId, string $accountId, ?DateTimeImmutable $now = null): array;
 }

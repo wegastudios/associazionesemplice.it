@@ -80,6 +80,7 @@ $memberArea = function (): void {
         Route::get('/eventi-gestiti', [MemberEventStaffController::class, 'index'])->name('member.managed.events');
         Route::post('/eventi-gestiti/prenotazioni/{booking}/ingresso', [MemberEventStaffController::class, 'checkIn'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.checkin');
         Route::post('/eventi-gestiti/sul-posto', [MemberEventStaffController::class, 'walkIn'])->middleware('throttle:member-book')->name('member.managed.walk-in');
+        Route::post('/eventi-gestiti/prenotazioni/{booking}/incassa', [MemberEventStaffController::class, 'collect'])->whereUuid('booking')->middleware('throttle:member-book')->name('member.managed.collect');
         Route::get('/corsi', [CourseRequestController::class, 'index'])->name('member.courses');
         Route::post('/corsi/{activity}/richiesta', [CourseRequestController::class, 'request'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.request')->middleware('member-rules');
         Route::post('/corsi/{activity}/turno', [CourseRequestController::class, 'bookSlot'])->whereUuid('activity')->middleware('throttle:member-book')->name('member.courses.slot')->middleware('member-rules');

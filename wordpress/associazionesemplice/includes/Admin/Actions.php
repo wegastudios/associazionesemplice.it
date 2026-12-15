@@ -77,6 +77,7 @@ final class Actions {
 			'asem_save_card'          => 'save_card',
 			'asem_save_activity'      => 'save_activity',
 			'asem_duplicate_activity' => 'duplicate_activity',
+			'asem_archive_activity'   => 'archive_activity',
 			'asem_publish_pages'      => 'publish_pages',
 			'asem_lesson_exception'   => 'lesson_exception',
 			'asem_sports'             => 'sports',
@@ -306,7 +307,11 @@ final class Actions {
 	}
 
 	private static function set_membership( array $p ): array {
-		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ) );
+		$reason = trim( (string) ( $p['reason'] ?? '' ) );
+		if ( ! empty( $p['enabled'] ) && '' === $reason ) {
+			throw new \InvalidArgumentException( \AssociazioneSemplice\Texts::t( 'Indica perché la tessera non passa da un incasso.' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+		}
+		Plugin::people()->set_membership( (int) $p['id'], (string) $p['social_year'], ! empty( $p['enabled'] ), 'manual', null, $reason );
 		return array( Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), 'Tessera aggiornata.' );
 	}
 
@@ -832,6 +837,14 @@ final class Actions {
 	}
 
 	/** Riproporre un evento o un corso già fatto in una nuova data o in un nuovo anno sociale. */
+	/** Archivia o riporta attiva un'attività (resta consultabile, non accetta iscrizioni né prenotazioni). */
+	private static function archive_activity( array $p ): array {
+		$id = (int) ( $p['id'] ?? 0 );
+		$on = ! empty( $p['archived'] ) && '0' !== (string) $p['archived'];
+		Plugin::activities()->archive( $id, $on );
+		return array( Ui::url( 'asem-activity', array( 'id' => $id ) ), $on ? \AssociazioneSemplice\Texts::t( 'Attività archiviata: resta consultabile, ma non accetta più iscrizioni né prenotazioni.' ) : \AssociazioneSemplice\Texts::t( 'Attività riportata attiva.' ) );
+	}
+
 	private static function duplicate_activity( array $p ): array {
 		$new = \AssociazioneSemplice\ActivityCopy::duplicate(
 			(int) ( $p['id'] ?? 0 ),

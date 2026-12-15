@@ -4,19 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\VitaAssociativa\Http\Controllers;
 
+use App\Modules\VitaAssociativa\Models\Minute;
+use App\Modules\VitaAssociativa\Services\MinutePdf;
 use App\Modules\VitaAssociativa\Services\MinuteService;
+use App\Modules\VitaAssociativa\Services\MinuteSignatureService;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Libro dei verbali: assemblee dei soci e consiglio direttivo, numerati per tipo e anno. */
 final readonly class MinutesController
 {
-    public function __construct(private MinuteService $service) {}
+    public function __construct(private MinuteService $service, private MinuteSignatureService $signatures, private MinutePdf $pdf) {}
 
     public function index(Request $request): Response
     {
@@ -58,6 +65,47 @@ final readonly class MinutesController
 
             return back()->with('status', 'Verbale tolto dal libro. Il suo numero non verrà riusato.');
         });
+    }
+
+    public function print(string $minute): HttpResponse
+    {
+        $m = Str::isUuid($minute) ? Minute::query()->whereNull('deleted_at')->find($minute) : null;
+        if ($m === null) {
+            abort(404);
+        }
+
+        return response($this->pdf->render($m), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="verbale-'.$m->number_seq.'-'.$m->number_year.'.pdf"']);
+    }
+
+    public function upload(Request $request, string $minute): RedirectResponse
+    {
+        return self::attempt(function () use ($request, $minute): RedirectResponse {
+            $file = $request->file('signed');
+            if (! $file instanceof UploadedFile) {
+                throw new InvalidArgumentException('Scegli il file del verbale firmato.');
+            }
+            $this->signatures->attach($minute, $file);
+
+            return back()->with('status', 'Verbale firmato caricato.');
+        });
+    }
+
+    public function removeSigned(string $minute): RedirectResponse
+    {
+        return self::attempt(function () use ($minute): RedirectResponse {
+            $this->signatures->remove($minute);
+
+            return back()->with('status', 'File firmato tolto: il verbale torna da firmare.');
+        });
+    }
+
+    public function openSigned(string $minute): StreamedResponse
+    {
+        try {
+            return $this->signatures->download($minute);
+        } catch (InvalidArgumentException) {
+            abort(404);
+        }
     }
 
     /** @return array<string, mixed> */

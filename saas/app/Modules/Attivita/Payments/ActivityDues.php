@@ -90,7 +90,7 @@ final readonly class ActivityDues implements PayableDues
             ->where('app.session_bookings.status', 'booked')->whereNull('s.cancelled_at')
             ->where('app.session_bookings.fee_due_cents', '>', 0)->orderBy('s.session_date')
             ->get(['app.session_bookings.*', 's.session_date', 'a.name as activity_name', 'p.first_name', 'p.last_name']);
-        $paid = $this->sessions->paid(array_values($bookings->map(static fn (SessionBooking $b): string => $b->id)->all()));
+        $paid = $this->sessions->settled(array_values($bookings->map(static fn (SessionBooking $b): string => $b->id)->all()));
         foreach ($bookings as $b) {
             $due = $b->fee_due_cents - ($paid[$b->id] ?? 0);
             if ($due > 0) {
@@ -110,15 +110,39 @@ final readonly class ActivityDues implements PayableDues
         return preg_match('/^[meb]:/', $key) === 1;
     }
 
-    /** Provvisorio: l'incasso dalla cassa della segreteria arriva con la PR del Gestionale (14/12/2026). */
-    public function line(string $key, int $cents, int $discountCents, string $note): array
+    /** Riga d'incasso per la cassa della segreteria: stessa voce, persona, attività, mese e descrizione degli incassi di collect(). */
+    public function line(string $key, int $cents, int $discountCents, string $note, string $date): array
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        try {
+            if (preg_match('/^m:([0-9a-f-]{36}):([0-9a-f-]{36}):(\d{4}-\d{2})$/', $key, $m) === 1) {
+                return $this->activities->dueLine($m[1], $m[2], $m[3], $cents, $discountCents);
+            }
+            if (preg_match('/^e:([0-9a-f-]{36}):([0-9a-f-]{36})$/', $key, $m) === 1) {
+                return $this->activities->dueLine($m[1], $m[2], null, $cents, $discountCents);
+            }
+            if (preg_match('/^b:([0-9a-f-]{36})$/', $key, $m) === 1) {
+                return $this->sessions->dueLine($m[1], $cents, $discountCents);
+            }
+        } catch (ActivityError|LedgerError $e) {
+            throw new InvalidArgumentException($e->getMessage(), 0, $e);
+        }
+        throw new InvalidArgumentException('Voce non valida.');
     }
 
-    public function attach(string $key, string $transactionId): void
+    /**
+     * Le prenotazioni si legano al movimento (app.booking_payments), come in SessionService::collect(). Mesi e contributo unico
+     * non hanno un legame a parte: contano dal movimento stesso (attività, persona, mese), come quelli di ActivityService::collect().
+     */
+    public function attach(string $key, string $transactionId, string $date): void
     {
-        throw new InvalidArgumentException('Incasso di questa voce dalla cassa non ancora disponibile.');
+        if (preg_match('/^b:([0-9a-f-]{36})$/', $key, $m) === 1) {
+            $this->sessions->attachPayment($m[1], $transactionId);
+
+            return;
+        }
+        if (preg_match('/^(m:[0-9a-f-]{36}:[0-9a-f-]{36}:\d{4}-\d{2}|e:[0-9a-f-]{36}:[0-9a-f-]{36})$/', $key) !== 1) {
+            throw new InvalidArgumentException('Voce non valida.');
+        }
     }
 
     public function notEnrolled(string $key): ?string

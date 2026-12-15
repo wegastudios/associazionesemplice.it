@@ -193,6 +193,7 @@ const label = 'block space-y-1.5 text-sm';
                     <button type="button" class="btn btn-primary hidden lg:inline-flex" @click="mode = 'income'">Registra un incasso</button>
                     <button type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'expense'">Registra una spesa</button>
                     <button type="button" class="btn btn-secondary hidden lg:inline-flex" @click="mode = 'transfer'">Giroconto</button>
+                    <Link :href="person ? `/gestionale/prima-nota/cassa?persone[]=${person}` : '/gestionale/prima-nota/cassa'" class="btn btn-secondary hidden lg:inline-flex">Cassa</Link>
                 </template>
             </template>
         </PageHeader>

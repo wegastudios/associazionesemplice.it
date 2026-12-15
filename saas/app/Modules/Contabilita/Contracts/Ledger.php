@@ -188,6 +188,14 @@ interface Ledger
     public function openAccounts(): array;
 
     /**
+     * I conti aperti dove si incassa sul posto (dal plugin): cassa contanti e POS, le casse contanti per prime, poi
+     * nell'ordine scelto dall'associazione.
+     *
+     * @return list<array{id: string, name: string, kind: 'cash'|'pos'}>
+     */
+    public function cashAccounts(): array;
+
+    /**
      * Movimenti della persona (intestati a lei o pagati da lei) con una descrizione che {@see anonymizeDescriptions} non
      * può cambiare: quelli degli anni fiscali chiusi e, negli anni aperti, quelli con una ricevuta emessa (nota dopo
      * l'eliminazione, dal plugin: Privacy::closed_descriptions_note).

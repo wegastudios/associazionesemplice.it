@@ -50,19 +50,25 @@ final class FiscalRulesPage {
 			}
 			echo '</tbody></table>';
 		}
-		$value = 'cents' === $rule['type'] ? Money::plain( $now ) : (string) $now;
+		$value = 'cents' === $rule['type'] ? Money::plain( $now ) : ( 'percent' === $rule['type'] ? \AssociazioneSemplice\FiscalRules::percent( $now ) : (string) $now );
 		Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ) );
 		echo Ui::hidden( 'key', $key ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . ( 'cents' === $rule['type'] ? '€' : esc_html( Texts::t( 'mesi' ) ) ) . '</label> '
+		echo '<p><label>' . esc_html( Texts::t( 'Nuovo valore' ) ) . ' <input type="text" inputmode="decimal" name="value" value="' . esc_attr( $value ) . '" style="width:110px" required> ' . esc_html( self::unit( $rule['type'] ) ) . '</label> '
 			. '<label>' . esc_html( Texts::t( 'valido dal' ) ) . ' <input type="date" name="from" value="' . esc_attr( Db::today() ) . '" required></label> '
 			. '<button class="button button-primary">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 		Ui::form_close();
 		if ( ! $legal ) {
 			Ui::form_open( 'asem_fiscal_rule_save', Ui::url( 'asem-fiscal-rules' ), false, 'asem-inline' );
-			echo Ui::hidden( 'key', $key ) . Ui::hidden( 'value', 'cents' === $rule['type'] ? Money::plain( $rule['default'] ) : (string) $rule['default'] ) . Ui::hidden( 'from', Db::today() ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo Ui::hidden( 'key', $key ) . Ui::hidden( 'value', 'cents' === $rule['type'] ? Money::plain( $rule['default'] ) : ( 'percent' === $rule['type'] ? \AssociazioneSemplice\FiscalRules::percent( $rule['default'] ) : (string) $rule['default'] ) ) . Ui::hidden( 'from', Db::today() ); // phpcs:ignore WordPress.Security.EscapeOutput
 			echo '<p><button class="button">' . esc_html( Texts::t( 'Torna al valore di legge da oggi' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		echo '</div>';
+	}
+
+	/** L'unità accanto al campo del nuovo valore. */
+	private static function unit( string $type ): string {
+		$units = array( 'cents' => '€', 'percent' => '%', 'months' => Texts::t( 'mesi' ), 'month' => Texts::t( 'mese (1-12)' ), 'day' => Texts::t( 'giorno del mese' ) );
+		return $units[ $type ] ?? '';
 	}
 }

@@ -93,7 +93,7 @@ final readonly class MemberResourcesService implements MemberResources
         $now = ReservationService::now();
         $rows = Reservation::query()->whereIn('person_id', $personIds)->where('kind', 'booking')->where('status', 'booked')
             ->where(static fn ($w) => $w->whereNull('ends_at')->orWhere('ends_at', '>', $now))->orderBy('starts_at')->limit(100)->get();
-        $paid = $this->reservations->paid(array_values($rows->map(static fn (Reservation $x): string => $x->id)->all()));
+        $paid = $this->reservations->settled(array_values($rows->map(static fn (Reservation $x): string => $x->id)->all()));
         $names = Resource::query()->whereIn('id', $rows->pluck('resource_id'))->pluck('name', 'id')->all();
         $withQr = Resource::query()->whereIn('id', $rows->pluck('resource_id'))->where('entry_qr', true)->pluck('id')->all();
 

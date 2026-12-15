@@ -29,6 +29,7 @@ function demoExemptions(): array
         'gestionale/soci/importa', 'gestionale/soci/importa/{import}/annulla', 'gestionale/soci/importa/{import}/riprendi',
         'gestionale/soci/{person}/certificati', 'gestionale/ricevute/{receipt}/invia', 'gestionale/attivita/{activity}/attestati/{attestato}/invia',
         'gestionale/verifica-ricevute/fissa', 'gestionale/verifica-ricevute/{receipt}/rifai',
+        'gestionale/vita-associativa/verbali/{minute}/firmato/togli',
         'gestionale/esercizi/{year}/chiudi', 'gestionale/esercizi/{year}/riapri',
         'gestionale/configurazione', 'gestionale/esportazione.zip',
         'gestionale/fondi/impostazioni', 'gestionale/fondi/spese/impostazioni',
@@ -53,6 +54,7 @@ function demoExemptions(): array
         'gestionale/sito', 'gestionale/sito/{site}/rigenera', 'gestionale/sito/{site}/immagini', 'gestionale/sito/{site}/immagini/genera', 'gestionale/sito/{site}/moduli', 'gestionale/ai/prova', 'gestionale/domande-sui-dati', 'gestionale/sport/discipline', 'gestionale/sport/discipline/togli', 'gestionale/sport/discipline/base',
         'gestionale/sport/promemoria', 'gestionale/sport/affiliazioni', 'gestionale/sport/affiliazioni/{affiliation}/togli', 'gestionale/sport/tessere', 'gestionale/sport/tessere/tutti', 'gestionale/sport/tessere/attivita', 'gestionale/sport/tessere/{card}/togli',
         // Add-on Vita associativa: non è in DemoRestrictions::ALLOWED, quindi nella demo si legge soltanto.
+        'gestionale/vita-associativa/direttivo', 'gestionale/vita-associativa/direttivo/posti', 'gestionale/vita-associativa/direttivo/{person}/togli',
         'gestionale/vita-associativa/verbali', 'gestionale/vita-associativa/verbali/{minute}/togli',
         'gestionale/vita-associativa/assemblee', 'gestionale/vita-associativa/assemblee/{assembly}/togli', 'gestionale/vita-associativa/assemblee/{assembly}/convoca', 'gestionale/vita-associativa/assemblee/{assembly}/stato', 'gestionale/vita-associativa/assemblee/{assembly}/presenze', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe', 'gestionale/vita-associativa/assemblee/{assembly}/deleghe/togli', 'gestionale/vita-associativa/assemblee/{assembly}/chiudi', 'gestionale/vita-associativa/assemblee/{assembly}/verbale', 'gestionale/vita-associativa/votazioni', 'gestionale/vita-associativa/votazioni/{poll}/togli', 'gestionale/vita-associativa/inventario', 'gestionale/vita-associativa/inventario/{item}/togli', 'gestionale/vita-associativa/inventario/{item}/prestito', 'gestionale/vita-associativa/prestiti/{loan}/rientro', 'gestionale/vita-associativa/convenzioni', 'gestionale/vita-associativa/convenzioni/categorie', 'gestionale/vita-associativa/convenzioni/{convention}/archivia', 'gestionale/vita-associativa/convenzioni/{convention}/ripristina', 'gestionale/vita-associativa/convenzioni/{convention}/avvisa', 'gestionale/vita-associativa/convenzioni/{convention}/togli', 'gestionale/vita-associativa/documenti', 'gestionale/vita-associativa/documenti/{document}', 'gestionale/vita-associativa/documenti/{document}/togli', 'gestionale/vita-associativa/inventario/{item}/foto', 'gestionale/vita-associativa/inventario/{item}/foto/togli', 'gestionale/vita-associativa/convenzioni/{convention}/logo', 'gestionale/vita-associativa/convenzioni/{convention}/logo/togli',
         'gestionale/sport/assicurazioni', 'gestionale/sport/assicurazioni/{policy}/togli',
@@ -104,7 +106,7 @@ function demoExemptions(): array
 
     // Allegati della prima nota (E9a).
     // Attività sul sito (add-on Sito): scelta e descrizione su un'attività che c'è già, più la locandina (un file).
-    $files = ['gestionale/prima-nota/{transaction}/allegati', 'gestionale/attivita/{activity}/sito'];
+    $files = ['gestionale/prima-nota/{transaction}/allegati', 'gestionale/attivita/{activity}/sito', 'gestionale/vita-associativa/verbali/{minute}/firmato'];
 
     return array_fill_keys($off, DEMO_OFF) + array_fill_keys($actions, DEMO_ACTION) + array_fill_keys($children, DEMO_CHILD) + array_fill_keys($files, DEMO_FILES);
 }
