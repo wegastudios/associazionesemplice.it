@@ -82,6 +82,12 @@ final class CancelPolicy
         return ['allowed' => $now <= $deadline, 'reason' => $now <= $deadline ? self::OK : self::DEADLINE, 'deadline' => $deadline];
     }
 
+    /** Il socio può cedere il posto a un'altra persona sempre, anche a pagamento, finché l'evento non è iniziato. */
+    public static function canTransfer(string $date, ?string $time, DateTimeImmutable $now): bool
+    {
+        return $now < self::start($date, $time, $now->getTimezone());
+    }
+
     /** @param  array{allowed: bool, reason: string, deadline: DateTimeImmutable|null}  $eval */
     public static function message(array $eval): string
     {

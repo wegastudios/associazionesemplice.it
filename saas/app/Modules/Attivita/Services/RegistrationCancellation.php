@@ -223,7 +223,7 @@ final readonly class RegistrationCancellation
         if ($booking === null) {
             return $this->ledger->activityIncomes($a->id, $personId);
         }
-        $ids = array_values(array_filter($this->connection()->table('app.booking_payments')->where('booking_id', $booking->id)->pluck('transaction_id')->all(), is_string(...)));
+        $ids = array_keys($this->sessions->paymentLinks([$booking->id]));
 
         return $ids === [] ? [] : $this->ledger->activityIncomes($a->id, null, $ids);
     }

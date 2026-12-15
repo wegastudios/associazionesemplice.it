@@ -40,6 +40,10 @@ final readonly class GroupBookingService implements GroupBookings
 
     public const CHANGED = 'Il contributo è cambiato nel frattempo: controlla di nuovo il riepilogo.';
 
+    public const TRANSFER_FAIL = 'Non è stato possibile cedere il posto alla persona indicata: controlla cognome e numero di tessera.';
+
+    private const CARD_INVALID = 'La tua tessera non è valida: non puoi prenotare. Rinnova la quota in segreteria o dalla tua area soci.';
+
     private const FAILS_PER_MEMBER = 5;
 
     private const FAILS_PER_IP = 20;
@@ -55,6 +59,7 @@ final readonly class GroupBookingService implements GroupBookings
         private Members $members,
         private RateLimiter $limiter,
         private AuditLog $audit,
+        private BookingTransferService $transfers,
     ) {}
 
     /**
@@ -139,6 +144,113 @@ final readonly class GroupBookingService implements GroupBookings
         return count($booked);
     }
 
+    public function transfer(string $bookingId, string $personId, string $actorId, array $sel, string $ip): int
+    {
+        $b = $this->sessions->booking($bookingId);
+        if ($b->person_id !== $personId || $b->status !== 'booked') {
+            throw new ActivityError('Prenotazione non trovata.');
+        }
+        if ($b->confirmed_at === null && $this->sessions->forAnotherMember($b)) {
+            throw new ActivityError('Questa prenotazione l\'ha fatta un altro socio: confermala prima di cedere il posto.');
+        }
+        if ($b->package_of !== null || $b->package_entries > 1 || $b->price_list !== null) {
+            throw new ActivityError('Questa prenotazione fa parte di un listino o di un pacchetto: per cedere il posto scrivi alla segreteria.');
+        }
+        if (! $this->members->isActive($personId)) {
+            throw new ActivityError($personId === $actorId ? 'La tua tessera non è valida: non puoi cedere il posto. Rinnova la quota in segreteria o dalla tua area soci.'
+                : 'La tessera di questa persona non è valida: non puoi cedere il suo posto. Rinnova la quota in segreteria o dalla tua area soci.');
+        }
+        $people = array_values(array_unique(array_merge($sel['me'] ? [$actorId] : [], $sel['people'])));
+        $n = count($people) + count($sel['new_guests']) + count($sel['others']);
+        if ($n === 0) {
+            throw new ActivityError('Scegli a chi cedere il posto, oppure scrivi nome e cognome di un nuovo ospite.');
+        }
+        if ($n > 1) {
+            throw new ActivityError('Il posto si cede a una persona sola: indicane una.');
+        }
+        // Prima tutto ciò che non dipende da chi riceve il posto.
+        $this->transfers->assertTransferable($b, true);
+
+        $guest = $sel['new_guests'][0] ?? null;
+        $other = $sel['others'][0] ?? null;
+        if (($guest !== null || $other !== null) && ! $this->members->isActive($actorId)) {
+            throw new ActivityError(self::CARD_INVALID);
+        }
+        if ($other !== null) {
+            return $this->transferToMember($b, $actorId, $other, $ip);
+        }
+        $own = $people[0] ?? '';
+        if ($guest === null && ! in_array($own, $this->ownPeople($actorId), true)) {
+            throw new ActivityError('Persona non trovata.');
+        }
+
+        try {
+            // L'ospite nuovo si crea nella stessa transazione: se il posto non si cede non resta nemmeno lui.
+            $to = $this->connection()->transaction(function () use ($b, $actorId, $guest, $own): SessionBooking {
+                $toId = $guest === null ? $own : $this->groupPeople->createGuest($actorId, $guest['first'], $guest['last'], $guest['phone'], $guest['email'] !== '' ? $guest['email'] : null);
+
+                return $this->transfers->byMember($b->id, $toId, $actorId);
+            });
+        } catch (PeopleError $e) {
+            throw new ActivityError($e->getMessage());
+        }
+
+        return $this->transfers->remaining($to);
+    }
+
+    /**
+     * Il posto a un altro socio: stessi limiti e stessa frase per ogni rifiuto che lo riguarda, come nella prenotazione per più
+     * persone. Riceve un'email e può confermare o togliersi; il contributo resta a chi cede.
+     *
+     * @param  array{last: string, card: string}  $other
+     */
+    private function transferToMember(SessionBooking $b, string $actorId, array $other, string $ip): int
+    {
+        if ($this->limiter->tooManyAttempts($this->memberKey($actorId), self::FAILS_PER_MEMBER) || $this->limiter->tooManyAttempts($this->ipKey($ip), self::FAILS_PER_IP)) {
+            throw new ActivityError(self::TOO_MANY);
+        }
+        $m = $this->groupPeople->otherMember($other['last'], $other['card'], $actorId, now('Europe/Rome')->toDateString());
+        $existing = $m === null ? null : SessionBooking::query()->where('session_id', $b->session_id)->where('person_id', $m['id'])->first();
+        if ($m === null || $m['id'] === $b->person_id || $existing?->status === 'booked' || $existing?->declined_at !== null) {
+            $this->failed(1, $actorId, $ip, self::TRANSFER_FAIL);
+        }
+        try {
+            $to = $this->transfers->byMember($b->id, $m['id'], $actorId);
+        } catch (ActivityError) {
+            $this->failed(1, $actorId, $ip, self::TRANSFER_FAIL);
+        }
+        $this->transferMail($to, $actorId, $m);
+
+        return $this->transfers->remaining($to);
+    }
+
+    /** @param  array{id: string, name: string, email: string, card: string}  $to */
+    private function transferMail(SessionBooking $b, string $actorId, array $to): void
+    {
+        try {
+            $s = $this->sessions->session($b->session_id);
+            $activity = $this->activities->find($s->activity_id);
+            $when = $s->session_date->format('d/m/Y').(is_string($s->start_time) && $s->start_time !== '' ? ' alle '.substr($s->start_time, 0, 5) : '');
+            ['name' => $org, 'area' => $area] = $this->sessions->orgForMail();
+            $actor = $this->connection()->table('app.people')->where('id', $actorId)->first(['first_name', 'last_name']);
+            $first = $this->connection()->table('app.people')->where('id', $to['id'])->first(['first_name']);
+            Notification::route('mail', $to['email'])->notify(new GroupBookingNotification('Un posto per te: '.$activity->name, 'Ciao '.self::field($first, 'first_name').',', [
+                trim(self::field($actor, 'first_name').' '.self::field($actor, 'last_name'))." ti ha ceduto il posto per «{$activity->name}» del {$when}.",
+                'Il contributo, se previsto, è a suo carico.',
+                'Dall\'area soci puoi confermare o, se non vuoi partecipare, toglierti.',
+                'Se non vuoi che altri soci prenotino per te, spegni l\'opzione nel tuo profilo.',
+            ], $area, $org));
+        } catch (Throwable $e) {
+            report($e); // il posto è ceduto: un errore di posta non lo annulla
+        }
+    }
+
+    /** @return list<string> chi è entrato, i minori di cui è tutore e i suoi ospiti */
+    private function ownPeople(string $actorId): array
+    {
+        return array_merge(array_column($this->profiles->profiles($actorId), 'id'), array_column($this->groupPeople->guestsOf($actorId), 'id'));
+    }
+
     /**
      * Controlli che non dipendono dagli altri soci. Restituisce le persone «proprie» (io, minori, ospiti esistenti).
      *
@@ -167,7 +279,7 @@ final readonly class GroupBookingService implements GroupBookings
             throw new ActivityError('Non ci sono posti per tutti: ne restano '.$free.'.');
         }
         if (($sel['new_guests'] !== [] || $sel['others'] !== []) && ! $this->members->isActive($actorId)) {
-            throw new ActivityError('La tua tessera non è valida: non puoi prenotare. Rinnova la quota in segreteria o dalla tua area soci.');
+            throw new ActivityError(self::CARD_INVALID);
         }
 
         // Le persone proprie: io, i minori di cui sono tutore (le schede dell'area soci) e i miei ospiti.
@@ -216,7 +328,7 @@ final readonly class GroupBookingService implements GroupBookings
         return $own;
     }
 
-    private function failed(int $count, string $actorId, string $ip): never
+    private function failed(int $count, string $actorId, string $ip, string $message = self::OTHER_FAIL): never
     {
         for ($i = 0; $i < max(1, $count); $i++) {
             $this->limiter->hit($this->memberKey($actorId), 600);
@@ -224,7 +336,7 @@ final readonly class GroupBookingService implements GroupBookings
         }
         $this->audit->record('booking.other_member_failed', null, null, ['attempts' => $count]);
 
-        throw new ActivityError(self::OTHER_FAIL);
+        throw new ActivityError($message);
     }
 
     /**

@@ -22,6 +22,7 @@ use App\Modules\Core\Contracts\OrgContext;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -210,7 +211,9 @@ final readonly class ActivityCancellation
     private function plan(Activity $a, array $ctx): array
     {
         $sessionOf = [];
-        foreach ($this->connection()->table('app.booking_payments as p')->join('app.session_bookings as b', 'b.id', '=', 'p.booking_id')
+        // Con un posto ceduto l'incasso conta per la prenotazione di chi l'ha ricevuto (che può aver cambiato data).
+        foreach ($this->connection()->table('app.booking_payments as p')->leftJoin('app.booking_payment_moves as m', 'm.transaction_id', '=', 'p.transaction_id')
+            ->join('app.session_bookings as b', static fn (JoinClause $j) => $j->whereRaw('b.id = coalesce(m.booking_id, p.booking_id)'))
             ->join('app.activity_sessions as s', 's.id', '=', 'b.session_id')->where('s.activity_id', $a->id)->get(['p.transaction_id', 'b.session_id']) as $r) {
             $v = get_object_vars($r);
             if (is_string($v['transaction_id'] ?? null) && is_string($v['session_id'] ?? null)) {
