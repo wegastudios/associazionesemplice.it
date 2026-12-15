@@ -85,7 +85,7 @@ MD,
 
 ## Una scheda alla volta
 
-In **Soci** premi **Nuovo → Nuova scheda socio**. La scheda raccoglie i dati principali, la tessera, il certificato medico e, per i minori, i genitori o tutori (sono loro a entrare nell'area soci al posto del minore). Codice fiscale, data e luogo di nascita li vede solo chi ha il permesso di aprire le schede.
+In **Soci** premi **Nuovo → Nuova scheda socio**. La scheda raccoglie i dati principali, la tessera, il certificato medico e, per i minori, i genitori o tutori (sono loro a entrare nell'area soci al posto del minore). Codice fiscale, data e luogo di nascita li vede solo chi ha il permesso di aprire le schede. Chi non può modificare le schede legge in cima «Sola lettura: puoi consultare questi dati, ma non modificarli.».
 
 ## Tanti soci insieme
 
