@@ -23,7 +23,7 @@ final class YearEndCheck {
 
 	/** Chi vede l'avviso nell'amministrazione: chi opera sulla contabilità (amministratori, segreteria, presidente e vicepresidente). */
 	private static function can_see(): bool {
-		return Edition::has( 'watch' ) && current_user_can( Plugin::CAP_OPS );
+		return Edition::has( 'watch' ) && current_user_can( Plugin::CAP_OPS ) && Employees::page_allowed( 'asem-watch' );
 	}
 
 	/** Avviso fisso (non chiudibile) con l'elenco; vuoto fuori dalla finestra o senza discrepanze: niente messaggi «tutto a posto». */
@@ -129,7 +129,7 @@ final class YearEndCheck {
 			$vars = array( 'anno' => FiscalYears::label( $year ), 'importo' => Money::format( abs( $result ) ) );
 			$out .= '<div class="notice notice-warning inline asem-yearend"><p><strong>' . esc_html( Texts::t( 'Anno fiscale {anno} in disavanzo.', $vars ) ) . '</strong> '
 				. esc_html( Texts::t( 'L\'anno fiscale {anno} è finito ma è ancora aperto e ha un disavanzo di {importo}: le uscite superano le entrate. Se mancano delle entrate, registrale in Prima nota con una data di quell\'anno. Se invece i conti sono giusti, puoi chiudere l\'anno.', $vars ) )
-				. ' <a href="' . esc_url( Admin\Ui::url( 'asem-statement', array( 'year' => $year ) ) ) . '">' . esc_html( Texts::t( 'Apri il rendiconto' ) ) . '</a> · <a href="' . esc_url( Admin\Ui::url( 'asem-years' ) ) . '">' . esc_html( Texts::t( 'Vai agli anni fiscali' ) ) . '</a></p></div>';
+				. ' <a href="' . esc_url( Admin\Ui::url( 'asem-statement', array( 'year' => $year ) ) ) . '">' . esc_html( Texts::t( 'Apri il rendiconto' ) ) . '</a>' . ( current_user_can( Plugin::CAP ) ? ' · <a href="' . esc_url( Admin\Ui::url( 'asem-years' ) ) . '">' . esc_html( Texts::t( 'Vai agli anni fiscali' ) ) . '</a>' : '' ) . '</p></div>'; // gli anni fiscali li apre solo l'amministratore
 		}
 		return $out;
 	}

@@ -159,7 +159,7 @@ final class ProRegisters {
 		echo '<form method="get" class="asem-filters"><input type="hidden" name="page" value="asem-attendance"><select name="activity">' . Ui::options( $acts, $aid ?: null, '— scegli il corso o l\'evento —' ) . '</select> ' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper o numeri interi
 			. '<input type="month" name="ym" value="' . esc_attr( $ym ) . '"> <button class="button">Mostra le lezioni</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		$a = $aid ? Plugin::activities()->get( $aid ) : null;
-		if ( ! $a ) {
+		if ( ! $a || ! \AssociazioneSemplice\Employees::only_allowed_kinds( array( $a ) ) ) { // anche con l'indirizzo scritto a mano: solo i tipi che il dipendente può vedere
 			Ui::footer();
 			return;
 		}

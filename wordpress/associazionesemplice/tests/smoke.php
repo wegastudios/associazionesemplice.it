@@ -13787,6 +13787,15 @@ asem_ok( Access::user_can( $em_uid, 'asem_register_member', 0 ) && Access::user_
 wp_set_current_user( $em_uid );
 $em_dash = asem_render( array( Admin\DashboardPage::class, 'render' ), 'Anno fiscale' );
 asem_ok( false === strpos( $em_dash, 'Disponibilità reale' ), 'dipendente senza visualizzazione di fondi, casse e conti: la Bacheca non mostra i saldi' );
+asem_ok( false === strpos( $em_dash, 'Resta all' ) && false === strpos( $em_dash, 'page=asem-watch' ), 'dipendente senza fondi e conti: nemmeno entrate, uscite e rendiconto provvisorio' );
+wp_set_current_user( 1 );
+\AssociazioneSemplice\Employees::set_denied( $em_uid, array_values( array_diff( \AssociazioneSemplice\EmployeeRules::keys(), array( 'funds' ) ) ) ); // resta solo «Fondi e conti»
+$em_adm = asem_render( array( Admin\DashboardPage::class, 'render' ), 'Disponibilità reale' );
+wp_set_current_user( $em_uid );
+\AssociazioneSemplice\Employees::reset_cache();
+$em_dash = asem_render( array( Admin\DashboardPage::class, 'render' ), 'Disponibilità reale' );
+asem_ok( false !== strpos( $em_adm, 'page=asem-person' ) && 0 === preg_match( '/page=asem-(person|people|income|activit|refunds|medical|affiliations|volunteers|inventory)|wa\.me|mailto:/', $em_dash, $em_m ), 'dipendente con i soli fondi e conti: in Bacheca nessun socio, contatto o collegamento chiuso ' . ( $em_m[0] ?? '' ) );
+asem_ok( ! \AssociazioneSemplice\Employees::page_allowed( 'asem-attendance' ) && \AssociazioneSemplice\Employees::page_allowed( 'asem-credits' ), 'dipendente con i soli fondi e conti: presenze chiuse, moneta aperta' );
 wp_set_current_user( 1 );
 asem_render( array( Admin\DashboardPage::class, 'render' ), 'Disponibilità reale' );
 \AssociazioneSemplice\Employees::set_denied( $em_uid, array() );

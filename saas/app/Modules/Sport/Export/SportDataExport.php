@@ -26,6 +26,8 @@ final readonly class SportDataExport implements DataExport
         if (! $operator->can(Ability::ViewPeople)) {
             return [];
         }
+        // Compensi, rapporti di lavoro e rimborsi ai volontari: solo a chi può «Emettere rimborsi», come nel plugin.
+        $refunds = $operator->can(Ability::IssueRefunds);
         $files = [];
         $rows = [];
         foreach ($this->service->affiliations() as $a) {
@@ -54,7 +56,7 @@ final readonly class SportDataExport implements DataExport
 
         $rows = [];
         $roleLabels = $this->work->roleLabels();
-        foreach ($this->work->contracts(AffiliationService::today()) as $c) {
+        foreach ($refunds ? $this->work->contracts(AffiliationService::today()) : [] as $c) {
             $rows[] = [$c['person'], SportWorkRules::kinds()[$c['kind']] ?? $c['kind'], $roleLabels[$c['role']] ?? $c['role'], $c['role_detail'], Expiry::itDate($c['starts_on']),
                 $c['ends_on'] === null ? '' : Expiry::itDate($c['ends_on']), $c['communicated_on'] === null ? '' : Expiry::itDate($c['communicated_on']), $c['fee_note']];
         }
@@ -62,7 +64,7 @@ final readonly class SportDataExport implements DataExport
             $files['sport/lavoro-rapporti.csv'] = Csv::build(['Persona', 'Tipo di rapporto', 'Figura', 'Dettaglio', 'Inizio', 'Fine', 'Comunicato il', 'Note sul compenso'], $rows);
         }
         $rows = [];
-        foreach ($this->work->allPayments() as $p) {
+        foreach ($refunds ? $this->work->allPayments() : [] as $p) {
             $rows[] = [$p['person'], Expiry::itDate($p['paid_on']), Money::plain($p['gross_cents']), Money::plain($p['exempt_cents']), Money::plain($p['taxable_cents']),
                 Money::plain($p['contribution_base_cents']), Money::plain($p['withholding_cents']), Money::plain($p['net_cents']), $p['notes']];
         }
@@ -71,7 +73,7 @@ final readonly class SportDataExport implements DataExport
         }
 
         $rows = [];
-        foreach ($this->reimbursements->rows() as $r) {
+        foreach ($refunds ? $this->reimbursements->rows() : [] as $r) {
             $rows[] = [$r['person'], Expiry::itDate($r['paid_on']), $r['event_name'], $r['resolution'], Money::plain($r['amount_cents']), $r['notes']];
         }
         if ($rows !== []) {

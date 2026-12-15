@@ -51,8 +51,11 @@ final class DashboardPage {
 		foreach ( MemberType::member_types() as $t ) {
 			echo '<tr><td>' . esc_html( MemberType::label( $t ) ) . '</td><td>' . (int) ( $members[ $t ] ?? 0 ) . '</td></tr>';
 		}
-		echo wp_kses( '<tr><td>Entrate</td><td>' . Ui::money( $fiscal['income'] ) . '</td></tr><tr><td>Uscite</td><td>' . Ui::money( $fiscal['expense'] ) . '</td></tr>'
-			. '<tr><td><strong>Resta all\'associazione</strong></td><td><strong>' . Ui::money( $fiscal['result'] ) . '</strong></td></tr></table></div></div>', Html::allowed() );
+		if ( Employees::can( EmployeeRules::FUNDS ) ) { // entrate e uscite dell'anno: come i saldi
+			echo wp_kses( '<tr><td>Entrate</td><td>' . Ui::money( $fiscal['income'] ) . '</td></tr><tr><td>Uscite</td><td>' . Ui::money( $fiscal['expense'] ) . '</td></tr>'
+				. '<tr><td><strong>Resta all\'associazione</strong></td><td><strong>' . Ui::money( $fiscal['result'] ) . '</strong></td></tr>', Html::allowed() );
+		}
+		echo '</table></div></div>';
 
 		$figures = (string) ob_get_clean();
 		ob_start(); // gli avvisi si raccolgono: in Bacheca vengono dopo «Da fare», raggruppati
@@ -105,13 +108,15 @@ final class DashboardPage {
 		self::payments_due();
 		self::trials_pending();
 		self::credits_expired();
-		self::renewals();
-		self::expected_guests();
-
-		self::applications();
-		self::invite_notices();
-		self::adults_to_invite();
-		self::incomplete_cards();
+		$see_people = Employees::can( EmployeeRules::PEOPLE ); // nomi, contatti e domande dei soci: solo con l'area «Anagrafica soci»
+		if ( $see_people ) {
+			self::renewals();
+			self::expected_guests();
+			self::applications();
+			self::invite_notices();
+			self::adults_to_invite();
+			self::incomplete_cards();
+		}
 		if ( Employees::can( EmployeeRules::INVENTORY ) ) { // i prestiti scaduti e le convenzioni in scadenza li vede solo chi ha quelle aree
 			self::overdue_loans();
 		}
@@ -120,7 +125,7 @@ final class DashboardPage {
 		}
 		do_action( 'asem_dashboard_cards' ); // le estensioni aggiungono qui le loro schede
 
-		$requests = \AssociazioneSemplice\AccessRequests::pending();
+		$requests = $see_people ? \AssociazioneSemplice\AccessRequests::pending() : array();
 		if ( $requests ) {
 			echo '<div class="asem-card"><h2>Richieste di accesso (' . count( $requests ) . ')</h2><p class="description">Dal "Primo accesso" del sito: chi non è stato riconosciuto, chi chiede di cambiare email e chi si è attivato col solo cellulare.</p><ul>';
 			foreach ( $requests as $rq ) {
@@ -150,7 +155,7 @@ final class DashboardPage {
 			echo '</ul></div>';
 		}
 
-		$at_limit = \AssociazioneSemplice\Plugin::people()->guests_to_invite();
+		$at_limit = $see_people ? \AssociazioneSemplice\Plugin::people()->guests_to_invite() : array();
 		if ( $at_limit ) {
 			echo '<div class="asem-card"><h2>Ospiti da invitare a diventare soci (' . count( $at_limit ) . ')</h2><p class="description">Hanno raggiunto il numero massimo di partecipazioni come ospiti e hanno una prenotazione in arrivo (contando insieme le schede con lo stesso cellulare, email o nome). Non vengono bloccati: decidi tu.</p><ul>';
 			foreach ( array_slice( $at_limit, 0, 10 ) as $g ) {
@@ -172,9 +177,12 @@ final class DashboardPage {
 		self::quick_enroll();
 		echo wp_kses( $figures, Html::allowed() );
 
-		if ( ! empty( $r['activities'] ) ) {
+		$shown = array_filter( (array) ( $r['activities'] ?? array() ), function ( $a ) { // solo i tipi (corsi, eventi) che il dipendente può vedere
+			return (bool) Employees::only_allowed_kinds( array( $a['activity'] ) );
+		} );
+		if ( $shown ) {
 			echo '<h2>Attività</h2><div class="asem-grid">';
-			foreach ( $r['activities'] as $a ) {
+			foreach ( $shown as $a ) {
 				echo wp_kses( '<div class="asem-card"><h3><a href="' . esc_url( Ui::url( 'asem-activity', array( 'id' => $a['activity']['id'] ) ) ) . '">' . esc_html( $a['activity']['name'] ) . '</a></h3>'
 					. '<p>' . (int) $a['participants'] . ( 1 === (int) $a['participants'] ? ' iscritto · resta ' : ' iscritti · resta ' ) . Ui::money( $a['margin'] ) . '</p></div>', Html::allowed() );
 			}
@@ -362,6 +370,9 @@ final class DashboardPage {
 
 	/** Iscrizione rapida a un corso (dal mese in corso) o prenotazione a una data di un evento. */
 	private static function quick_enroll(): void {
+		if ( ! Employees::page_allowed( 'asem-activities' ) ) { // senza corsi né eventi non c'è niente a cui iscrivere
+			return;
+		}
 		$acts    = Plugin::activities();
 		$targets = array();
 		foreach ( $acts->for_year( Settings::social_year()->label() ) as $a ) {
@@ -380,7 +391,7 @@ final class DashboardPage {
 		Ui::form_open( 'asem_quick_enroll', Ui::url( 'asem' ) );
 		echo wp_kses( '<p>' . Ui::person_select( 'person_id', Plugin::people()->search_light(), null, '— chi si iscrive —' ) . '</p>'
 			. '<p><select name="target" required>' . Ui::options( $targets, null, '— a cosa —' ) . '</select></p>'
-			. '<p><button class="button button-primary">Iscrivi</button> <a href="' . esc_url( Ui::url( 'asem-income' ) ) . '">Poi incassa il contributo →</a></p>', Html::allowed() );
+			. '<p><button class="button button-primary">Iscrivi</button>' . ( Employees::page_allowed( 'asem-income' ) ? ' <a href="' . esc_url( Ui::url( 'asem-income' ) ) . '">Poi incassa il contributo →</a>' : '' ) . '</p>', Html::allowed() );
 		Ui::form_close();
 		echo '</div>';
 	}

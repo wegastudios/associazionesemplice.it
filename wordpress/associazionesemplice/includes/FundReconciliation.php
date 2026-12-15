@@ -102,7 +102,7 @@ final class FundReconciliation {
 
 	/** Avviso non bloccante in Bacheca: differenze dell'anno fiscale in corso (si ricalcola a ogni apertura, quindi anche a fine mese). */
 	public static function alert(): void {
-		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! Limits::get( 'watch_recon_alerts' ) ) {
+		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! Employees::page_allowed( 'asem-watch' ) || ! Limits::get( 'watch_recon_alerts' ) ) {
 			return;
 		}
 		$year = FiscalYears::current();

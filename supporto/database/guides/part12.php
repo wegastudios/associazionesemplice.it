@@ -19,7 +19,7 @@ La **Configurazione guidata** raccoglie le impostazioni principali in una sola p
 2. **Dati dell'ente**: forma dell'ente, codice fiscale, sede legale, legale rappresentante (di solito il presidente), email e telefono della segreteria sono obbligatori. Per partita IVA, numero RUNTS e PEC scrivi il dato oppure metti la spunta che dice che l'associazione non ce l'ha. Il codice destinatario per la fattura elettronica è facoltativo.
 3. **Quota associativa**: l'importo della quota.
 4. **Conti e saldi di partenza**: aggiungi il conto in banca e il suo saldo di partenza.
-5. **Domande di adesione e promemoria**: l'indirizzo della pagina dell'informativa privacy e quello del regolamento, e se far arrivare le domande online e i promemoria di tessera e certificato medico.
+5. **Domande di adesione e promemoria**: l'indirizzo della pagina dell'informativa privacy e quello del regolamento, e se far arrivare le domande online e i promemoria per email (con una spunta per ogni tipo).
 6. **Indirizzo dell'area soci**: l'indirizzo da dare ai soci, con il pulsante **Copia**.
 
 Alcuni passi compaiono solo se il tuo piano li include.
@@ -109,6 +109,8 @@ MD,
 > Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
 
 La pagina **Domande di adesione** ha tre parti: le domande da esaminare, quelle decise di recente e le impostazioni **«Domande online e promemoria»**.
+
+Sotto **«Manda i promemoria per email»** c'è una spunta per ogni tipo di promemoria (tessera, certificato medico, eventi e lezioni, votazioni e sondaggi, prestiti): vedi solo i tipi delle funzioni attive e puoi spegnere quelli che non vuoi far partire.
 
 ## Pubblicare il modulo
 
@@ -358,7 +360,7 @@ Quanti giorni prima della scadenza un certificato risulta «in scadenza» si dec
 
 Se li hai attivati, il gestionale manda un'email quando il certificato sta per scadere e un'altra quando è scaduto, una sola volta per ogni scadenza. Riceve l'email il socio (se ha un indirizzo); per un minorenne va al genitore o tutore. I soci usciti non ricevono nulla.
 
-I promemoria valgono anche per le tessere in scadenza e si accendono o spengono in **Domande di adesione → «Domande online e promemoria»** (vedi [Ricevere ed esaminare le domande di adesione online](guida:gestionale-domande-di-adesione-online)).
+I promemoria si accendono o spengono in **Domande di adesione → «Domande online e promemoria»**, sotto **«Manda i promemoria per email»**: lì c'è una spunta per ogni tipo (tessera, certificato medico, eventi e lezioni, votazioni e sondaggi, prestiti). Compaiono solo i tipi la cui funzione è attiva, e finché l'ente non sceglie sono tutte accese. Vedi [Ricevere ed esaminare le domande di adesione online](guida:gestionale-domande-di-adesione-online).
 
 Chi non ha mai avuto un certificato registrato non riceve nessun promemoria: compare solo come **«Mancante»** nell'elenco.
 
