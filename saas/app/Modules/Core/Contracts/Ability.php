@@ -37,6 +37,8 @@ enum Ability: string
     case RecordExpense = 'accounting.expense';
     case IssueRefunds = 'accounting.refund';
     case ViewFunds = 'accounting.funds';
+    /** Corsi, eventi, calendario e risorse: non per il commercialista, come nel plugin (EmployeeRoles). */
+    case ViewActivities = 'activities.view';
 
     /** Regola pura: il ruolo fisso ha questo permesso? Un ruolo personalizzato ha i permessi che gli sono stati dati. */
     public function allows(OrgRole $role): bool
@@ -65,6 +67,7 @@ enum Ability: string
             self::RecordExpense => 'Registrare le spese',
             self::IssueRefunds => 'Emettere rimborsi',
             self::ViewFunds => 'Vedere fondi e conti',
+            self::ViewActivities => 'Vedere corsi, eventi e risorse',
         };
     }
 
@@ -123,6 +126,7 @@ enum Ability: string
             self::ManageCourses, self::ManageEvents => self::EditPeople,
             self::RecordIncome, self::RecordExpense, self::IssueRefunds => self::EditAccounting,
             self::ViewFunds => self::ViewAccounting,
+            self::ViewActivities => self::ViewPeople,
             default => null,
         };
     }
@@ -145,7 +149,7 @@ enum Ability: string
             self::ManageSubscription => $role === OrgRole::Owner,
             self::ManageFiscalRules => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Accountant], true),
             self::ManageSettings, self::ManageOperators, self::CloseFiscalYear, self::ViewAudit => in_array($role, [OrgRole::Owner, OrgRole::Admin], true),
-            self::EditPeople, self::ExportPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
+            self::EditPeople, self::ExportPeople, self::EditAccounting, self::ViewHealth, self::ManageCourses, self::ManageEvents, self::RecordIncome, self::RecordExpense, self::IssueRefunds, self::ViewActivities => in_array($role, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator], true),
             self::ViewPeople, self::ViewAccounting, self::ViewFunds => true,
         };
     }

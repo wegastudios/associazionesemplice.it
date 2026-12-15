@@ -186,8 +186,8 @@ it('apre le pagine secondo pacchetto e permessi', function (): void {
     $this->get('/gestionale/risorse/'.$id.'?giorno='.$this->day)->assertInertia(fn (Assert $page) => $page->where('resource.upcoming.0.due', 0)->where('resource.upcoming.0.paid', '15,00 €'));
     $this->post('/gestionale/prenotazioni/'.$res.'/annulla')->assertSessionHas('status', 'Prenotazione annullata.');
 
-    // La commercialista vede, non prenota.
-    $this->actingAs($acc)->get('/gestionale/risorse')->assertOk();
+    // Il commercialista non vede le risorse, come nel plugin.
+    $this->actingAs($acc)->get('/gestionale/risorse')->assertForbidden();
     $this->post('/gestionale/risorse/'.$id.'/prenotazioni', ['holder_name' => 'X', 'date' => $this->day, 'start' => '11:00'])->assertForbidden();
 
     // Senza pacchetto niente risorse.

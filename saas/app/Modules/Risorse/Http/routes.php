@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 // Pacchetto «Risorse e prenotazioni»: senza, 403 con l'invito ad aggiungerlo dal portale.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'package:resources'])->prefix('gestionale')->group(function (): void {
-    Route::middleware('can:people.view')->group(function (): void {
+    Route::middleware('can:activities.view')->group(function (): void {
         Route::get('/risorse', [ResourcesController::class, 'index'])->name('resources');
         Route::get('/risorse/calendario', [ReservationsController::class, 'calendar'])->name('resources.calendar');
         Route::get('/risorse/occupazione', ResourceReportController::class)->name('resources.report');

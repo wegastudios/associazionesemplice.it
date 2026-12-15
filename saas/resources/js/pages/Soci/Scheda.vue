@@ -45,6 +45,8 @@ const tabs = computed(() => {
 
 // Area soci: link d'accesso preparato dalla segreteria (per chi non ha email: si manda su WhatsApp).
 const page = usePage();
+// Il commercialista legge lo storico, ma non apre corsi ed eventi.
+const seesActivities = computed(() => (page.props.org?.can ?? []).includes('activities.view'));
 const memberArea = computed(() => (page.props.org?.packages ?? []).includes('member_area') && props.person && props.person.type !== 'guest');
 const accessLink = ref('');
 const accessError = ref('');
@@ -301,7 +303,7 @@ const label = 'space-y-1 text-sm';
                 <p v-if="!person.history.courses.length" class="text-sm text-muted">Non è iscritto a nessun corso o evento. Si iscrive dalla scheda dell'attività.</p>
                 <details v-for="c in person.history.courses" :key="c.activity_id" class="rounded border border-line p-3">
                     <summary class="cursor-pointer text-sm">
-                        <Link :href="`/gestionale/attivita/${c.activity_id}`" class="font-semibold text-accent hover:underline">{{ c.name }}</Link>
+                        <Link v-if="seesActivities" :href="`/gestionale/attivita/${c.activity_id}`" class="font-semibold text-accent hover:underline">{{ c.name }}</Link><span v-else class="font-semibold">{{ c.name }}</span>
                         <span class="text-muted"> · {{ c.kind }} · {{ c.year }}</span>
                         <span :class="c.regular ? 'text-success' : 'font-semibold text-danger'"> — {{ c.regular ? 'in regola' : `da versare ${euro(c.due - c.paid)}` }}</span>
                     </summary>
@@ -321,7 +323,7 @@ const label = 'space-y-1 text-sm';
                         <tbody>
                             <tr v-for="(b, i) in person.history.bookings" :key="i" class="border-t border-line">
                                 <td class="py-1">{{ b.date }}<span v-if="b.start"> {{ b.start }}</span></td>
-                                <td><Link :href="`/gestionale/attivita/${b.activity_id}`" class="text-accent hover:underline">{{ b.name }}</Link></td>
+                                <td><Link v-if="seesActivities" :href="`/gestionale/attivita/${b.activity_id}`" class="text-accent hover:underline">{{ b.name }}</Link><template v-else>{{ b.name }}</template></td>
                                 <td>{{ euro(b.fee) }}</td>
                                 <td>{{ b.state }}</td>
                             </tr>

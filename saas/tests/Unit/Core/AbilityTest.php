@@ -24,6 +24,7 @@ it('assegna i permessi per ruolo', function (Ability $ability, array $allowed): 
     [Ability::ManageCourses, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
     [Ability::RecordIncome, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
     [Ability::ViewFunds, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee, OrgRole::Accountant]],
+    [Ability::ViewActivities, [OrgRole::Owner, OrgRole::Admin, OrgRole::Operator, OrgRole::Employee]],
 ]);
 
 it('dà ai ruoli personalizzati solo i permessi scelti, con quelli che presuppongono', function (): void {

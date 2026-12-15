@@ -23,9 +23,9 @@ const groups = [
         { href: '/gestionale/domande', label: 'Domande di adesione', short: 'Domande', icon: UserPlus, can: 'people.view' },
     ] },
     { label: 'Corsi, eventi e risorse', items: [
-        { href: '/gestionale/attivita', label: 'Corsi ed eventi', icon: BookOpen, can: 'people.view' },
-        { href: '/gestionale/calendario', label: 'Calendario', icon: CalendarDays, can: 'people.view' },
-        { href: '/gestionale/risorse', label: 'Risorse', icon: MapPin, can: 'people.view', pkg: 'resources' },
+        { href: '/gestionale/attivita', label: 'Corsi ed eventi', icon: BookOpen, can: 'activities.view' },
+        { href: '/gestionale/calendario', label: 'Calendario', icon: CalendarDays, can: 'activities.view' },
+        { href: '/gestionale/risorse', label: 'Risorse', icon: MapPin, can: 'activities.view', pkg: 'resources' },
     ] },
     { label: 'Cassa e conti', items: [
         { href: '/gestionale/prima-nota', label: 'Prima nota', icon: Wallet, can: 'accounting.funds' },

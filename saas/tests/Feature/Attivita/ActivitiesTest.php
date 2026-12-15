@@ -172,7 +172,7 @@ it('mostra le pagine e rispetta i permessi', function (): void {
         ->where('activity.enrollments.0.name', 'Rossi Anna')->has('activity.movements', 2)->where('activity.monthly', true));
     $this->get("/gestionale/prima-nota?attivita={$id}")->assertInertia(fn (Assert $page) => $page->has('rows', 2)->where('rows.0.activity', 'Yoga'));
 
-    $this->actingAs($acc)->get("/gestionale/attivita/{$id}")->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
+    $this->actingAs($acc)->get("/gestionale/attivita/{$id}")->assertForbidden(); // come nel plugin: soci, contabilità, documenti e assemblee
     $this->post("/gestionale/attivita/{$id}/iscrizioni", ['person_id' => $anna])->assertForbidden();
     $this->post("/gestionale/attivita/{$id}/incassi", ['person_id' => $anna, 'account_id' => $cash, 'date' => now()->toDateString()])->assertForbidden();
     $this->post('/gestionale/attivita', ['name' => 'X', 'kind' => 'course', 'social_year' => $year])->assertForbidden();

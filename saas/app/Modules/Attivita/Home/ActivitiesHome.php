@@ -26,7 +26,7 @@ final readonly class ActivitiesHome implements HomeWidget
 
     public function items(Operator $operator): array
     {
-        if (! $operator->can(Ability::ViewPeople)) {
+        if (! $operator->can(Ability::ViewActivities)) {
             return [];
         }
         $today = now('Europe/Rome')->toDateString();
