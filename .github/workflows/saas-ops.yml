@@ -39,7 +39,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: saas/deploy
+          sparse-checkout: |
+            saas/deploy
+            .github/actions
       - name: Chiave SSH
         uses: ./.github/actions/ssh-server
         with:
