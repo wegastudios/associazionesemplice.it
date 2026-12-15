@@ -202,7 +202,7 @@ final class AffiliationsPage {
 
 	/** Avviso in Bacheca per lo staff. */
 	public static function alert(): void {
-		if ( ! Edition::has( 'affiliations' ) || ! current_user_can( Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'affiliations' ) || ! current_user_can( Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-affiliations' ) ) {
 			return;
 		}
 		$n   = Affiliations::counts();

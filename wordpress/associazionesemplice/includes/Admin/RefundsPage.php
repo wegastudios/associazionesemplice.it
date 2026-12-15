@@ -157,7 +157,7 @@ final class RefundsPage {
 
 	/** Riquadro della Bacheca: richieste da approvare e rimborsi approvati da pagare. */
 	public static function alert(): void {
-		if ( ! Edition::has( 'refunds' ) || ! Refunds::can_manage() ) {
+		if ( ! Edition::has( 'refunds' ) || ! Refunds::can_manage() || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-refunds' ) ) {
 			return;
 		}
 		$n = Refunds::counts();

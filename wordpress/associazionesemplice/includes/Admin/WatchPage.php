@@ -54,7 +54,7 @@ final class WatchPage {
 
 	/** Righe di avviso chiudibili in Bacheca. */
 	public static function alerts(): void {
-		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-watch' ) ) {
 			return;
 		}
 		$s = BalanceWatch::status();
@@ -65,7 +65,7 @@ final class WatchPage {
 
 	/** Schede della Bacheca: rendiconto provvisorio e fondi da documentare. */
 	public static function dashboard_cards(): void {
-		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-watch' ) ) {
 			return;
 		}
 		echo '<div class="asem-card">';
@@ -76,7 +76,7 @@ final class WatchPage {
 
 	/** Il bilancio dell'anno in corso con gli avvisi, per le pagine di report, preventivo e contabilità. */
 	public static function box_html(): void {
-		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-watch' ) ) {
 			return;
 		}
 		\AssociazioneSemplice\YearEndCheck::show();
@@ -215,7 +215,7 @@ final class WatchPage {
 
 	/** Spese documentate non rimborsate e fondi accantonati non documentati (versione corta nella Bacheca). */
 	public static function funds_lists( bool $compact = false ): void {
-		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) ) {
+		if ( ! Edition::has( 'watch' ) || ! current_user_can( Plugin::CAP_OPS ) || ! \AssociazioneSemplice\Employees::page_allowed( 'asem-watch' ) ) {
 			return;
 		}
 		$spese = ExpenseFunds::uncovered_expenses();

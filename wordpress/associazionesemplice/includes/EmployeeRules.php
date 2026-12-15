@@ -121,6 +121,8 @@ final class EmployeeRules {
 			'asem-activities' => array( 'any' => array( self::COURSES, self::EVENTS ) ),
 			'asem-calendar'   => array( 'any' => array( self::COURSES, self::EVENTS ) ),
 			'asem-attestati'  => array( 'any' => array( self::COURSES, self::EVENTS ) ), // attestati di un'attività: la pagina controlla poi l'area del suo tipo (corso o evento)
+			'asem-attendance' => array( 'any' => array( self::COURSES, self::EVENTS ) ), // registro presenze: i nomi degli iscritti
+			'asem-credits'    => array( 'any' => array( self::COLLECT, self::FUNDS ) ), // moneta: vendita (incassi), rettifiche e movimenti con i nomi (fondi e conti)
 			'asem-bookdesk'   => array( 'all' => array( self::EVENTS ) ),
 			'asem-income'     => array( 'all' => array( self::COLLECT ) ),
 			'asem-group'      => array( 'all' => array( self::COLLECT ) ),
