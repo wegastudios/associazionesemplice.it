@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 // La riscrittura con l'AI gira in coda: la richiesta risponde subito, lo stato sta sul sito.
 beforeEach(function (): void {
-    config(['saas.site.enabled' => true]);
+    config(['saas.site.enabled' => true, 'saas.site.require_own_key' => false]);
     $this->alfa = $this->createOrg('Circolo Alfa');
     app()->forgetScopedInstances();
     app()->instance(Entitlements::class, new readonly class implements Entitlements
