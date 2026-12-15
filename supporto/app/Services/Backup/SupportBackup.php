@@ -74,7 +74,9 @@ final class SupportBackup
             $this->put($out, $hash, $size, $enc->finish());
             $ok = true;
         } finally {
-            fclose($pipes[1]);
+            if (is_resource($pipes[1])) {
+                fclose($pipes[1]);
+            }
             if (is_resource($process)) {
                 proc_terminate($process);
                 proc_close($process);
