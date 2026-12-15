@@ -95,6 +95,24 @@ it('ogni fornitore parla con la sua API e legge la sua risposta', function (): v
     Http::assertSent(fn ($r) => str_contains($r->url(), 'api.openai.com') && $r->header('Authorization') === ['Bearer chiave']);
 });
 
+it('i modelli che ragionano prima di rispondere si leggono lo stesso: conta solo il testo', function (): void {
+    Http::fake([
+        'api.anthropic.com/*' => Http::sequence()
+            ->push(['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma'], ['type' => 'text', 'text' => '{"a":'], ['type' => 'text', 'text' => '1}']]])
+            ->push(['stop_reason' => 'max_tokens', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma'], ['type' => 'text', 'text' => '{"a":']]])
+            ->push(['stop_reason' => 'refusal', 'content' => []])
+            ->push(['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma']]]),
+        'generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [['thought' => true, 'text' => 'penso'], ['text' => 'uno'], ['text' => ' due']]]]]]),
+    ]);
+    $claude = Providers::make('anthropic');
+
+    expect($claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toBe('{"a":1}')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'incompleta')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'rifiutato questa richiesta')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'formato inatteso')
+        ->and(Providers::make('gemini')?->complete('k', 'gemini-2.5-flash', 's', 'u'))->toBe('uno due');
+});
+
 it('la prova di collegamento dice se la chiave funziona, senza mostrarla', function (): void {
     $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
 

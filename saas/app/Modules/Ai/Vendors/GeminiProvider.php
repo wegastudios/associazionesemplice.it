@@ -67,8 +67,15 @@ final class GeminiProvider implements AiProvider, ImageProvider
             throw new RuntimeException('Il fornitore non risponde.');
         }
         Failures::check($r->status());
-        $text = $r->json('candidates.0.content.parts.0.text');
-        if (! is_string($text) || trim($text) === '') {
+        $text = '';
+        $parts = $r->json('candidates.0.content.parts');
+        foreach (is_array($parts) ? $parts : [] as $part) {
+            // Le parti «thought» sono il ragionamento, non la risposta.
+            if (is_array($part) && ($part['thought'] ?? false) !== true && is_string($part['text'] ?? null)) {
+                $text .= $part['text'];
+            }
+        }
+        if (trim($text) === '') {
             throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
         }
 
