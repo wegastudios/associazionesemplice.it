@@ -4,17 +4,66 @@ name: Plugin update tests
 # aggiornamento dei dati dalla 1.3.25. Non cambiano il plugin: le copie di prova si ottengono con sed dai pacchetti costruiti da build.sh.
 # Nessuna chiave o dato personale: il gratuito chiede al portale solo prodotto e versione.
 
+# Durano a lungo: partono da sole solo se cambia ciò che riguarda aggiornamenti, licenza, schema dei dati o versione (il cambio di numero di ogni
+# uscita compreso). PRIMA DI OGNI PUBBLICAZIONE si lanciano comunque a mano su main (Actions → «Plugin update tests» → Run workflow).
 on:
   push:
-    branches: [main, "feature/**"]
-    paths: ["wordpress/**", ".github/workflows/plugin-prove-aggiornamenti.yml"]
+    branches: [main]
+    paths: &percorsi
+      - "wordpress/associazionesemplice/associazionesemplice.php"
+      - "wordpress/associazionesemplice/uninstall.php"
+      - "wordpress/associazionesemplice/includes/Plugin.php"
+      - "wordpress/associazionesemplice/includes/Edition.php"
+      - "wordpress/associazionesemplice/includes/Install.php"
+      - "wordpress/associazionesemplice/includes/SchemaGuard.php"
+      - "wordpress/associazionesemplice/includes/FileMigration.php"
+      - "wordpress/associazionesemplice/includes/Updat*.php"
+      - "wordpress/associazionesemplice/includes/License*.php"
+      - "wordpress/associazionesemplice/includes/Pro*.php"
+      - "wordpress/associazionesemplice/includes/Backup*.php"
+      - "wordpress/associazionesemplice/tests/ci/**"
+      - "wordpress/associazionesemplice/tests/pro-files.txt"
+      - "wordpress/associazionesemplice-pro/**"
+      - "wordpress/build.sh"
+      - "wordpress/readme-portale.txt"
+      - ".github/workflows/plugin-prove-aggiornamenti.yml"
   pull_request:
-    paths: ["wordpress/**", ".github/workflows/plugin-prove-aggiornamenti.yml"]
+    paths: *percorsi
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: aggiornamenti-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  # Solo dopo un'unione: se gli stessi file hanno già superato le prove nella PR, non si ripetono.
+  gia:
+    name: Già provato?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fatto: ${{ steps.gia.outputs.fatto }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gia
+        uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: cerca
+          nome: aggiornamenti
+          percorsi: wordpress demo .github/workflows/plugin-prove-aggiornamenti.yml
+          escludi: '^$'
+
   canale-reale:
     name: Real portal channel (read only, free 1.3.0 sees and installs the published version)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +103,8 @@ jobs:
 
   finto-portale:
     name: Fake portal with test keys (v2 signatures, rollback, signed denial)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,6 +162,8 @@ jobs:
 
   dati-1-3-25:
     name: Update from the 1.3.25 build keeps the data
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -154,6 +207,8 @@ jobs:
 
   uscita-corsi:
     name: From 1.3.39 with the demo data; old Pro 1.3.25 with the new free
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -240,6 +295,8 @@ jobs:
 
   pro-copione:
     name: Pro data script (the current build stands in for the old one; no secrets)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -367,6 +424,8 @@ jobs:
 
   pro-su-gratuito-vecchio:
     name: New Pro on older free versions (no fatal error, notice, resumes after the update)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -388,3 +447,18 @@ jobs:
       - name: Pro built from this branch on free ${{ matrix.ver }}; the Pro 1.3.23 for comparison
         shell: bash
         run: bash wordpress/associazionesemplice/tests/ci/prova-pro-su-free-vecchio.sh "${{ matrix.ver }}" "${{ matrix.commit }}" c30b5143
+
+  timbro:
+    name: Timbro delle prove riuscite
+    needs: [canale-reale, finto-portale, dati-1-3-25, uscita-corsi, pro-copione, pro-su-gratuito-vecchio]
+    if: ${{ !cancelled() && needs.canale-reale.result == 'success' && needs.finto-portale.result == 'success' && needs.dati-1-3-25.result == 'success' && needs.uscita-corsi.result == 'success' && needs.pro-copione.result == 'success' && needs.pro-su-gratuito-vecchio.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: timbra
+          nome: aggiornamenti
+          percorsi: wordpress demo .github/workflows/plugin-prove-aggiornamenti.yml
+          escludi: '^$'

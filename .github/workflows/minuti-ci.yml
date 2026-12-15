@@ -1,0 +1,52 @@
+name: Minuti delle prove
+
+# Ogni mattina conta i minuti di GitHub Actions come li fatturerebbe un repository privato (.github/scripts/minuti-ci.sh) e li mette nel
+# riepilogo di questa esecuzione. Lo storico passa da un'esecuzione all'altra con l'artefatto «minuti-ci» e parte dal 16/12/2026, il giorno
+# dopo i tagli. Si ricontano sempre gli ultimi 3 giorni: così entrano anche le prove rilanciate dopo.
+on:
+  schedule:
+    - cron: "20 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: minuti-ci
+  cancel-in-progress: false
+
+jobs:
+  conta:
+    name: Conta i minuti
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INIZIO: "2026-12-16"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Conteggio
+        shell: bash
+        run: |
+          mkdir -p storico
+          prec="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=minuti-ci&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')"
+          dal="$INIZIO"
+          if [ -n "$prec" ]; then
+            gh run download "$prec" -R "$GITHUB_REPOSITORY" -n minuti-ci -D storico
+            # dall'ultimo giorno contato, tre giorni indietro (anche se qualche mattina è saltata)
+            ultimo="$(cut -f2 storico/minuti.tsv | sort | tail -1 | cut -c1-10)"
+            [ -z "$ultimo" ] || dal="$(date -u -d "$ultimo - 3 days" +%F)"
+            [[ "$dal" > "$INIZIO" ]] || dal="$INIZIO"
+          fi
+          ieri="$(date -u -d yesterday +%F)"
+          if [[ "$dal" > "$ieri" ]]; then echo "Si comincia domani: nessun giorno intero da contare." | tee -a "$GITHUB_STEP_SUMMARY"; touch storico/minuti.tsv; exit 0; fi
+          bash .github/scripts/minuti-ci.sh "$dal" "$ieri" storico/minuti.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minuti-ci
+          path: storico/minuti.tsv
+          retention-days: 90

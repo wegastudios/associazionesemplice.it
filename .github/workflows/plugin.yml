@@ -2,7 +2,7 @@ name: WordPress plugin
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
     paths: ["wordpress/**", ".github/workflows/plugin.yml"]
   pull_request:
     paths: ["wordpress/**", ".github/workflows/plugin.yml"]
@@ -11,9 +11,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: plugin-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
+  # Solo dopo un'unione: se gli stessi file hanno già superato le prove nella PR, non si ripetono.
+  gia:
+    name: Già provato?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fatto: ${{ steps.gia.outputs.fatto }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gia
+        uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: cerca
+          nome: plugin
+          percorsi: wordpress .github/workflows/plugin.yml .github/scripts/prova-mysql-concorrenza.php
+          escludi: '^$'
+
   unit:
     name: Unit tests (PHP ${{ matrix.php }})
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -69,6 +96,8 @@ jobs:
 
   mysql8:
     name: Two real connections on MySQL 8 (lessons courses)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -90,6 +119,8 @@ jobs:
 
   free:
     name: Free edition (without the advanced files)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -119,6 +150,8 @@ jobs:
 
   split:
     name: Free + Pro together behave like the full plugin
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -160,6 +193,8 @@ jobs:
 
   combos:
     name: Updates of the Pro in the free + Pro combinations (${{ matrix.label }})
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -204,7 +239,9 @@ jobs:
 
   package:
     name: Installable zips (WordPress.org and Pro)
-    needs: [unit, free, split, combos]
+    needs: [gia, unit, free, split, combos]
+    # Su main i pacchetti si fanno sempre (servono alle pubblicazioni), anche quando le prove sono già state fatte nella PR.
+    if: ${{ !cancelled() && (needs.gia.outputs.fatto == 'true' || (needs.unit.result == 'success' && needs.free.result == 'success' && needs.split.result == 'success' && needs.combos.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -231,15 +268,20 @@ jobs:
           if grep -qi 'Update URI' wordpress/dist-wporg/free/associazionesemplice/associazionesemplice.php; then echo "Il pacchetto WordPress.org dichiara Update URI" >&2; exit 1; fi
           if grep -rIl 'api/plugin/update' wordpress/dist-wporg/free/associazionesemplice; then echo "Il pacchetto WordPress.org cita il contatto col portale" >&2; exit 1; fi
           if grep -rIlE 'asem_check_updates|asem_updater_free_version|asem_updater_recheck|asem_updater_forced|asem_pro_updater' wordpress/dist-wporg/free/associazionesemplice; then echo "Il pacchetto WordPress.org contiene tracce dell'aggiornatore" >&2; exit 1; fi
+      # Contiene il Pro: si conserva solo da main e per un giorno. Se serve più tardi si rilancia questo flusso a mano su main.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.ref == 'refs/heads/main'
         with:
           name: associazionesemplice-packages
+          retention-days: 1
           path: |
             wordpress/dist/associazionesemplice.zip
             wordpress/dist/associazionesemplice-pro.zip
 
   plugincheck:
     name: WordPress.org plugin check (free package)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -253,6 +295,8 @@ jobs:
 
   prostatic:
     name: Pro static check (Plugin Check rules)
+    needs: gia
+    if: ${{ !cancelled() && needs.gia.outputs.fatto != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -264,3 +308,18 @@ jobs:
         run: bash wordpress/build.sh wordpress/dist
       - name: Pro package against the Plugin Check security rules (new findings fail)
         run: bash wordpress/check-pro-static.sh wordpress/dist/pro/associazionesemplice-pro
+
+  timbro:
+    name: Timbro delle prove riuscite
+    needs: [unit, mysql8, free, split, combos, package, prostatic]
+    if: ${{ !cancelled() && needs.unit.result == 'success' && needs.mysql8.result == 'success' && needs.free.result == 'success' && needs.split.result == 'success' && needs.combos.result == 'success' && needs.package.result == 'success' && needs.prostatic.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/prove-gia-fatte
+        with:
+          modo: timbra
+          nome: plugin
+          percorsi: wordpress .github/workflows/plugin.yml .github/scripts/prova-mysql-concorrenza.php
+          escludi: '^$'
