@@ -1,0 +1,56 @@
+name: Supporto · rilascio
+
+# Rilascio del sito di supporto dal repository, senza il PC: usa supporto/scripts/deploy.sh (mai public/, .htaccess salvato
+# e rimesso se il sito non risponde, controllo finale di /up e home). Solo a mano e solo da main.
+# Valori del server: segreti di repository PROD_SSH_HOST, PROD_SSH_PORT, PROD_SSH_USER, PROD_SSH_PRIVATE_KEY, PROD_SSH_KNOWN_HOSTS
+# (stesso server e stesso utente del portale). L'indirizzo pubblico del sito sta nella variabile di repository SUPPORTO_URL (obbligatoria).
+
+on:
+  workflow_dispatch:
+    inputs:
+      riseminare-guide:
+        description: Riseminare comunque le guide
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-produzione
+  cancel-in-progress: false
+
+jobs:
+  rilascio:
+    name: Rilascio supporto
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: supporto
+      - name: Chiave SSH
+        uses: ./.github/actions/ssh-server
+        with:
+          p-host: ${{ secrets.PROD_SSH_HOST }}
+          p-port: ${{ secrets.PROD_SSH_PORT }}
+          p-user: ${{ secrets.PROD_SSH_USER }}
+          p-key: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          p-known: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+      - name: Rilascio
+        working-directory: supporto
+        env:
+          SUPPORTO_HOST: ${{ env.SSH_USER }}@${{ env.SSH_HOST }}
+          SUPPORTO_PORT: ${{ env.SSH_PORT }}
+          SUPPORTO_DEPLOY_KEY: ${{ env.SSH_KEY_FILE }}
+          SUPPORTO_ENV: /dev/null
+          SUPPORTO_URL: ${{ vars.SUPPORTO_URL }}
+          SEED: ${{ inputs.riseminare-guide && '--seed-guide' || '' }}
+        run: |
+          [ -n "$SUPPORTO_URL" ] || { echo "::error::Manca la variabile di repository SUPPORTO_URL: rilascio fermato prima di toccare il server."; exit 1; }
+          case "$SUPPORTO_URL" in https://*) ;; *) echo "::error::SUPPORTO_URL deve iniziare con https://"; exit 1;; esac
+          bash scripts/deploy.sh $SEED
+      - name: Pulizia
+        if: always()
+        run: rm -f ~/.ssh/deploy

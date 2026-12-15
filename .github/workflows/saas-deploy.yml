@@ -2,8 +2,8 @@ name: SaaS · rilascio
 
 # Rilascio del SaaS (saas/docs/RILASCIO.md). Il rilascio parte solo a mano,
 # solo da main, con le regole dell'ambiente.
-# Segreti per ambiente (Settings → Environments → production):
-#   SAAS_SSH_HOST, SAAS_SSH_PORT, SAAS_SSH_USER, SAAS_SSH_PRIVATE_KEY, SAAS_SSH_KNOWN_HOSTS
+# Valori del server: prima segreti di repository con prefisso (PROD_SSH_* production, DEMO_SSH_* demo: HOST, PORT, USER, PRIVATE_KEY, KNOWN_HOSTS),
+# validi anche in repository privato; se vuoti, i nomi storici SAAS_SSH_* dell'environment. Un solo gruppo per ambiente, mai misto.
 # L'ambiente production ammette solo il ramo main; i revisori obbligatori sono una scelta del titolare (vedi RILASCIO.md).
 # Se si creeranno demo o staging, stessa regola. Il workflow rifiuta comunque ogni ramo diverso da main, per ogni ambiente.
 
@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: saas-deploy-${{ inputs.environment }}
+  group: server-${{ inputs.environment == 'demo' && 'demo' || 'produzione' }}
   cancel-in-progress: false
 
 jobs:
@@ -107,29 +107,24 @@ jobs:
         with:
           name: saas-package
           path: out
-      - name: Segreti presenti
-        env:
-          HOST: ${{ secrets.SAAS_SSH_HOST }}
-          KEY: ${{ secrets.SAAS_SSH_PRIVATE_KEY }}
-          KNOWN: ${{ secrets.SAAS_SSH_KNOWN_HOSTS }}
-        run: |
-          if [ -z "$HOST" ] || [ -z "$KEY" ] || [ -z "$KNOWN" ]; then
-            echo "::error::Segreti SSH dell'ambiente mancanti: vedi saas/docs/RILASCIO.md."
-            exit 1
-          fi
       - name: Chiave SSH
-        env:
-          KEY: ${{ secrets.SAAS_SSH_PRIVATE_KEY }}
-          KNOWN: ${{ secrets.SAAS_SSH_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+        uses: ./.github/actions/ssh-server
+        with:
+          p-host: ${{ inputs.environment=='demo' && secrets.DEMO_SSH_HOST || inputs.environment=='production' && secrets.PROD_SSH_HOST || '' }}
+          p-port: ${{ inputs.environment=='demo' && secrets.DEMO_SSH_PORT || inputs.environment=='production' && secrets.PROD_SSH_PORT || '' }}
+          p-user: ${{ inputs.environment=='demo' && secrets.DEMO_SSH_USER || inputs.environment=='production' && secrets.PROD_SSH_USER || '' }}
+          p-key: ${{ inputs.environment=='demo' && secrets.DEMO_SSH_PRIVATE_KEY || inputs.environment=='production' && secrets.PROD_SSH_PRIVATE_KEY || '' }}
+          p-known: ${{ inputs.environment=='demo' && secrets.DEMO_SSH_KNOWN_HOSTS || inputs.environment=='production' && secrets.PROD_SSH_KNOWN_HOSTS || '' }}
+          l-host: ${{ secrets.SAAS_SSH_HOST }}
+          l-port: ${{ secrets.SAAS_SSH_PORT }}
+          l-user: ${{ secrets.SAAS_SSH_USER }}
+          l-key: ${{ secrets.SAAS_SSH_PRIVATE_KEY }}
+          l-known: ${{ secrets.SAAS_SSH_KNOWN_HOSTS }}
       - name: Invio e rilascio
         env:
-          HOST: ${{ secrets.SAAS_SSH_HOST }}
-          PORT: ${{ secrets.SAAS_SSH_PORT || '22' }}
-          SSH_USER: ${{ secrets.SAAS_SSH_USER }}
+          HOST: ${{ env.SSH_HOST }}
+          PORT: ${{ env.SSH_PORT }}
+          SSH_USER: ${{ env.SSH_USER }}
           TARGET: ${{ inputs.environment }}
           IGNORE_BALANCES: ${{ inputs.ignora-saldi && 'true' || 'false' }}
           ACTOR: ${{ github.actor }}
