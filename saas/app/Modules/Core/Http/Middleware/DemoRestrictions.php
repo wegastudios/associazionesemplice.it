@@ -42,6 +42,14 @@ final class DemoRestrictions
         'gestionale/rimborsi', 'gestionale/rimborsi/*',
         'gestionale/prima-nota', 'gestionale/prima-nota/*',
         'gestionale/ricevute/*',
+        // Sito (Luca, 15/12/2026): si crea e si modifica la bozza, e l'azzeramento notturno lo elimina sempre. Elenco esplicito: una rotta
+        // nuova nasce chiusa. Fuori dall'elenco, quindi spenti: pubblicare e ritirare, indirizzo, statistiche, WhatsApp, servizi, script,
+        // trasparenza, logo, caricare o generare immagini.
+        'gestionale/sito', 'gestionale/sito/*/testo', 'gestionale/sito/*/blocco', 'gestionale/sito/*/immagine', 'gestionale/sito/*/questionario',
+        'gestionale/sito/*/rigenera', 'gestionale/sito/*/colori', 'gestionale/sito/*/pagina', 'gestionale/sito/*/immagini/abbina',
+        'gestionale/sito/*/blocchi', 'gestionale/sito/*/blocchi/sposta', 'gestionale/sito/*/blocchi/variante',
+        'gestionale/sito/*/percorso', 'gestionale/sito/*/percorso/proposte', 'gestionale/sito/*/percorso/feedback', 'gestionale/sito/*/percorso/scelta',
+        'gestionale/sito/*/versioni/*/ripristina',
         // Profilo: niente (nome compreso: gli utenti di prova sono gli stessi per tutti); la configurazione guidata si può rimandare, non salvare.
         'gestionale/configurazione/rimanda',
     ];
@@ -52,7 +60,9 @@ final class DemoRestrictions
         // «Elimina persona» rende anonimi per sempre: nella demo i dati sono di tutti (anche il socio d'esempio).
         'gestionale/soci/*/elimina',
         // Il socio d'esempio è uno solo e di tutti: niente cambio dei suoi recapiti o del codice della tessera, e niente «esci da tutti i dispositivi» (chiuderebbe le sessioni altrui).
-        'area/profilo', 'area/tessera/rigenera', 'area/esci-ovunque'];
+        'area/profilo', 'area/tessera/rigenera', 'area/esci-ovunque',
+        // I servizi esterni del sito (statistiche, mappe…) restano spenti, qualunque nome abbiano.
+        'gestionale/sito/*/servizi/*'];
 
     /** Nomi dei campi che non si controllano (password e codici: non sono testi pubblici). */
     private const SECRET_FIELDS = ['password', 'current_password', 'password_confirmation', '_token', 'code', 'codice', 'recovery_code'];
