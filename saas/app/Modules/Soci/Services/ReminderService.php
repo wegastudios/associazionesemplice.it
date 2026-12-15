@@ -6,6 +6,7 @@ namespace App\Modules\Soci\Services;
 
 use App\Modules\AreaSoci\Contracts\MemberNotifications;
 use App\Modules\Comunicazioni\Contracts\ReminderSms;
+use App\Modules\Core\Contracts\BankTransfer;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Core\Contracts\OrgSettings;
 use App\Modules\Core\Contracts\OrgTexts;
@@ -37,6 +38,7 @@ final readonly class ReminderService
         private OrgContext $context,
         private OrgSettings $settings,
         private CertificateService $certificates,
+        private BankTransfer $bank,
         private ReminderSms $sms,
         private MemberNotifications $push,
     ) {}
@@ -135,8 +137,11 @@ final readonly class ReminderService
             default => [OrgTexts::say('Il certificato medico è scaduto'), OrgTexts::say('il certificato medico{di_chi} è scaduto il {data}. Per partecipare alle attività sportive porta in segreteria quello nuovo.', $vars)],
         };
 
+        // Le coordinate per il bonifico vanno solo nei promemoria della tessera, e solo se l'associazione lo ha chiesto.
+        $extra = str_starts_with($kind, 'membership_') && $this->bank->inReminders() ? $this->bank->lines() : [];
+
         // Siamo già dentro un lavoro in coda: la posta parte subito, senza accodarla una seconda volta.
-        Notification::route('mail', $to['email'])->notifyNow(new MemberNotification($subject, "Ciao {$to['name']},", $body, $this->orgName()));
+        Notification::route('mail', $to['email'])->notifyNow(new MemberNotification($subject, "Ciao {$to['name']},", $body, $this->orgName(), extra: $extra));
         if (str_starts_with($kind, 'membership_')) {
             rescue(fn (): bool => $this->sms->send($to['id'], 'Ciao {nome}, '.$body.' {associazione}'));
         }

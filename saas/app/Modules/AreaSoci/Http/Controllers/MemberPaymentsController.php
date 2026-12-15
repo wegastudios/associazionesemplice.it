@@ -9,6 +9,8 @@ use App\Modules\AreaSoci\Services\CurrentMember;
 use App\Modules\AreaSoci\Services\MemberAccessError;
 use App\Modules\AreaSoci\Services\MemberPage;
 use App\Modules\Contabilita\Contracts\Money;
+use App\Modules\Core\Contracts\BankTransfer;
+use App\Modules\Core\Contracts\Iban;
 use App\Modules\Core\Contracts\Input;
 use App\Modules\Core\Contracts\OrgDonations;
 use App\Modules\Crediti\Contracts\CourseCoins;
@@ -30,6 +32,7 @@ final readonly class MemberPaymentsController
     private const STATUS = ['created' => 'avviato', 'pending' => 'in attesa', 'settled' => 'pagato', 'review' => 'pagato, in verifica', 'failed' => 'non riuscito', 'cancelled' => 'annullato'];
 
     public function __construct(
+        private BankTransfer $bank,
         private OnlinePayments $payments,
         private CurrentMember $current,
         private MemberPage $memberPage,
@@ -45,6 +48,7 @@ final readonly class MemberPaymentsController
             'member' => $this->memberPage->props(),
             'donation' => ['enabled' => $this->donations->checkout(), 'amount_cents' => $this->donations->amountCents(), 'deductible' => $this->donations->deductible(), 'org' => $this->current->require()['org_name']],
             'providers' => $this->payments->providers(),
+            'bank' => $this->bankBox(),
             'dues' => array_map(static fn (array $d): array => $d + ['amount_label' => Money::format($d['amount_cents'])], $this->payments->dues($this->current->ids())),
             // Voci da scegliere, non dovute (pacchetti della moneta interna): a parte, non spuntate.
             'coins' => $this->coins(),
@@ -55,6 +59,17 @@ final readonly class MemberPaymentsController
                 'items' => implode(', ', array_column($p['items'], 'label')),
             ], array_slice($this->payments->list($this->current->ids()), 0, 20)),
         ]);
+    }
+
+    /** @return array<string, mixed>|null le coordinate per il bonifico, se l'associazione le ha attivate */
+    private function bankBox(): ?array
+    {
+        if (! $this->bank->enabled()) {
+            return null;
+        }
+
+        return ['title' => $this->bank->title(), 'note' => $this->bank->note(),
+            'accounts' => array_map(static fn (array $a): array => ['iban_text' => Iban::format($a['iban'])] + $a, $this->bank->accounts())];
     }
 
     /**

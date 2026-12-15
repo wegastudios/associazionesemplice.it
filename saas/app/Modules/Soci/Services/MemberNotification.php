@@ -22,6 +22,8 @@ final class MemberNotification extends Notification
         public readonly string $orgName,
         public readonly ?string $actionText = null,
         public readonly ?string $actionUrl = null,
+        /** @var list<string> righe in più dopo il testo (le coordinate per il bonifico) */
+        public readonly array $extra = [],
     ) {}
 
     /** @return list<string> */
@@ -36,6 +38,9 @@ final class MemberNotification extends Notification
             ->subject(MailText::plain($this->orgName).' · '.$this->subject)
             ->greeting($this->greeting)
             ->line($this->body);
+        foreach ($this->extra as $line) {
+            $message->line($line);
+        }
         if ($this->actionText !== null && $this->actionUrl !== null) {
             $message->action($this->actionText, $this->actionUrl);
         }

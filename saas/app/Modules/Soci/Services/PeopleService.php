@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Soci\Services;
 
+use App\Modules\Core\Contracts\Iban;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\PeopleError;
 use App\Modules\Soci\Models\MemberLevel;
 use App\Modules\Soci\Models\Person;
 use App\Modules\Soci\Rules\Age;
-use App\Modules\Soci\Rules\Iban;
 use App\Modules\Soci\Rules\PersonRules;
 use App\Modules\Soci\Rules\TaxCode;
 use Illuminate\Database\Eloquent\Builder;
