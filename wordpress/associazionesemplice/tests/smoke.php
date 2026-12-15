@@ -14882,6 +14882,7 @@ require __DIR__ . '/smoke_archivia_attivita.php'; // corso o evento archiviato: 
 require __DIR__ . '/smoke_tessera_motivo.php'; // tessera attivata a mano: motivo obbligatorio e nel registro delle azioni
 require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dall'ente: limiti dei rimborsi e mesi del 5 per mille, con «valido dal»
 require __DIR__ . '/smoke_percorsi_pagine.php'; // pagine facoltative raggiungibili anche spente (Adempimenti e Affiliazioni)
+require __DIR__ . '/smoke_titoli_pagine.php'; // titolo nella scheda del browser per le pagine fuori menu; corso o evento nel riquadro Elimina
 require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
 require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
 require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti
