@@ -1,9 +1,11 @@
 <script setup>
 // Ultima tappa: si caricano tutti i materiali (le foto troppo grandi si riducono qui, prima di partire), poi l'AI scrive le
 // pagine e le foto si mettono nei posti vuoti.
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+const page = usePage();
+const demoOff = computed(() => !!page.props.demo_uploads_off);
 const props = defineProps({ siteId: String, assets: Array, slots: Array, remaining: Number, writing: Boolean });
 const emit = defineEmits(['changed']);
 
@@ -69,7 +71,8 @@ const fill = () => router.post(`${base}/immagini/abbina`, {}, { preserveScroll: 
         <p class="text-sm text-muted">Carica tutte le foto che ti interessano (le più grandi le riduciamo noi, prima di inviarle). Quando hai finito, l’AI scrive i testi delle pagine e le foto vanno nei posti vuoti. Hai già {{ assets.length }} immagini e {{ emptySlots }} posti vuoti.</p>
         <div class="space-y-1">
             <label for="materiali-file" class="block text-sm font-semibold">Scegli le foto (anche più di una)</label>
-            <input id="materiali-file" class="field" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" @change="pick" />
+            <input id="materiali-file" class="field" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" :disabled="demoOff" @change="pick" />
+            <p v-if="demoOff" class="text-sm font-semibold text-warn-ink">Nella demo il caricamento dei file è spento: le foto si provano nel gestionale vero. Qui i testi delle pagine sono d’esempio.</p>
         </div>
         <ul v-if="queue.length" class="space-y-2">
             <li v-for="(item, i) in queue" :key="i" class="flex flex-wrap items-center gap-2 text-sm">
