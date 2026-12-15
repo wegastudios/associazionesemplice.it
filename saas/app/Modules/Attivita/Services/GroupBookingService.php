@@ -8,7 +8,6 @@ use App\Modules\Attivita\Contracts\ActivityError;
 use App\Modules\Attivita\Contracts\GroupBookings;
 use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\GroupPeople;
@@ -194,8 +193,6 @@ final readonly class GroupBookingService implements GroupBookings
             });
         } catch (PeopleError $e) {
             throw new ActivityError($e->getMessage());
-        } catch (LedgerError) {
-            throw new ActivityError(self::ledgerMessage());
         }
 
         return $this->transfers->remaining($to);
@@ -221,17 +218,10 @@ final readonly class GroupBookingService implements GroupBookings
             $to = $this->transfers->byMember($b->id, $m['id'], $actorId);
         } catch (ActivityError) {
             $this->failed(1, $actorId, $ip, self::TRANSFER_FAIL);
-        } catch (LedgerError) {
-            throw new ActivityError(self::ledgerMessage());
         }
         $this->transferMail($to, $actorId, $m);
 
         return $this->transfers->remaining($to);
-    }
-
-    private static function ledgerMessage(): string
-    {
-        return 'Il contributo già versato per questo posto non si può intestare a un\'altra persona (per esempio perché l\'anno fiscale è chiuso): per cedere il posto scrivi alla segreteria.';
     }
 
     /** @param  array{id: string, name: string, email: string, card: string}  $to */

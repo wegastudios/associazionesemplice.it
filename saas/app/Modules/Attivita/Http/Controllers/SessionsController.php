@@ -218,7 +218,7 @@ final readonly class SessionsController
         return self::attempt(function () use ($transfers, $booking, $data, $user): RedirectResponse {
             $left = $transfers->remaining($transfers->byStaff($booking, Input::string($data, 'to_person_id'), is_string($user) ? $user : null));
 
-            return back()->with('status', 'Posto ceduto: il pagamento già fatto passa alla nuova persona.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'.' : ''));
+            return back()->with('status', 'Posto ceduto: il pagamento già fatto vale per la nuova persona.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'.' : ''));
         });
     }
 

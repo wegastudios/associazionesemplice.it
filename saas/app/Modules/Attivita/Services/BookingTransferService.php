@@ -9,8 +9,6 @@ use App\Modules\Attivita\Models\SessionBooking;
 use App\Modules\Attivita\Rules\CancelPolicy;
 use App\Modules\Attivita\Rules\Pricing;
 use App\Modules\Audit\Contracts\AuditLog;
-use App\Modules\Contabilita\Contracts\Ledger;
-use App\Modules\Contabilita\Contracts\LedgerError;
 use App\Modules\Core\Contracts\OrgContext;
 use App\Modules\Soci\Contracts\MemberType;
 use App\Modules\Soci\Contracts\Suspensions;
@@ -24,7 +22,8 @@ use Illuminate\Support\Str;
  * rimborso. I posti occupati non cambiano, quindi la lista d'attesa non si muove.
  *
  * Chi riceve il posto ha una prenotazione sua: il biglietto QR di chi cede non vale più. Quella ceduta resta annullata, con
- * transferred_to. Gli incassi contano per la prenotazione nuova e, se cambia chi paga, passano a lui anche in prima nota.
+ * transferred_to. Gli incassi contano per la prenotazione nuova, ma in prima nota non cambiano: chi ha pagato resta il pagante, con
+ * la sua ricevuta e la sua attestazione annuale (scelta di Luca, 15/12/2026), e si cede anche con l'incasso in un anno chiuso.
  */
 final readonly class BookingTransferService
 {
@@ -34,7 +33,6 @@ final readonly class BookingTransferService
         private SessionService $sessions,
         private ActivityService $activities,
         private BookingHolds $holds,
-        private Ledger $ledger,
         private AuditLog $audit,
     ) {}
 
@@ -42,7 +40,7 @@ final readonly class BookingTransferService
      * La segreteria cede il posto a chiunque, anche a evento iniziato. Se il posto l'aveva prenotato (e lo paga) un altro socio,
      * il pagante resta lui.
      *
-     * @throws ActivityError|LedgerError
+     * @throws ActivityError
      */
     public function byStaff(string $bookingId, string $toPersonId, ?string $userId): SessionBooking
     {
@@ -53,7 +51,7 @@ final readonly class BookingTransferService
      * Dall'area soci, fino all'inizio: $actorId è chi è entrato. Il contributo è di chi riceve il posto se è lui stesso, altrimenti
      * di chi lo cede, come quando si prenota per altri. I permessi su chi cede e chi riceve li controlla chi chiama.
      *
-     * @throws ActivityError|LedgerError
+     * @throws ActivityError
      */
     public function byMember(string $bookingId, string $toPersonId, string $actorId): SessionBooking
     {
@@ -118,7 +116,6 @@ final readonly class BookingTransferService
             if ($from->person_id === $toPersonId) {
                 throw new ActivityError('Scegli una persona diversa.');
             }
-            $giver = $this->person($from->person_id) ?? throw new ActivityError('Persona non trovata.');
             $taker = $this->person($toPersonId) ?? throw new ActivityError('Persona non trovata.');
             if ($taker['type'] === MemberType::Guardian->value) {
                 throw new ActivityError('Un genitore o tutore non socio non partecipa alle attività: prenota il minore.');
@@ -161,7 +158,6 @@ final readonly class BookingTransferService
             $transactions = array_keys($this->sessions->paymentLinks([$from->id]));
             if ($transactions !== []) {
                 $this->sessions->movePayments($transactions, $to->id);
-                $this->ledger->reassignIncomePerson($transactions, $debtor, '[posto ceduto da '.$giver['name'].' a '.$taker['name'].']');
             }
             $this->connection()->table('app.session_waitlist')->where('session_id', $sessionId)->where('person_id', $toPersonId)->where('status', 'waiting')
                 ->update(['status' => 'promoted', 'resolved_at' => now()]);

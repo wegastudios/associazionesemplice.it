@@ -17,13 +17,14 @@ use App\Modules\Attivita\Services\EntryService;
 use App\Modules\Attivita\Services\GroupBookingNotification;
 use App\Modules\Attivita\Services\GroupBookingService;
 use App\Modules\Attivita\Services\SessionService;
-use App\Modules\Contabilita\Contracts\LedgerError;
+use App\Modules\Contabilita\Contracts\MemberReceipts;
 use App\Modules\Contabilita\Ledger\FiscalYearService;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Soci\Models\Person;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 // «Cedi il posto» (dal plugin, transfer_booking). Dati inventati; i fondatori hanno la tessera sempre valida.
@@ -31,6 +32,7 @@ use Illuminate\Support\Str;
 beforeEach(function (): void {
     $this->travelTo(new DateTimeImmutable('2029-12-20 10:00:00'));
     Notification::fake();
+    Storage::fake('org_files');
     $this->org = $this->createOrg('Polisportiva Alfa');
     [$this->anna, $this->bruno, $this->gino, $this->activity, $this->sid] = $this->orgContext()->run($this->org->id, function (): array {
         $anna = Person::create(['type' => 'founder', 'first_name' => 'Anna', 'last_name' => 'Rossi', 'email' => 'anna@example.com', 'card_number' => '11'])->id;
@@ -55,7 +57,7 @@ function payBooking(string $bookingId): void
     app(SessionService::class)->collect($bookingId, Account::query()->sole()->id, '2029-12-20', null, null);
 }
 
-it('la segreteria cede un posto pagato a un ospite: incasso e posto passano a lui, resta la differenza', function (): void {
+it('la segreteria cede un posto pagato a un ospite: il posto risulta pagato, resta la differenza e in prima nota non cambia niente', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(SessionService::class);
         $b = $svc->book($this->sid, $this->anna);
@@ -69,7 +71,7 @@ it('la segreteria cede un posto pagato a un ospite: incasso e posto passano a lu
             ->and($b->fresh()?->status)->toBe('cancelled')->and($b->fresh()?->transferred_to)->toBe($this->gino)
             ->and(SessionBooking::query()->where('status', 'booked')->count())->toBe(1);
         $tx = DB::table('app.transactions')->where('amount_cents', 500)->sole();
-        expect($tx->person_id)->toBe($this->gino)->and($tx->description)->toEndWith(' [posto ceduto da Anna Rossi a Gino Verdi]');
+        expect($tx->person_id)->toBe($this->anna)->and($tx->description)->not->toContain('ceduto');
 
         // Nel registro solo identificativi.
         $log = DB::table('audit.log')->where('action', 'booking.transferred')->sole();
@@ -148,18 +150,33 @@ it('a evento iniziato il socio non cede più, la segreteria sì', function (): v
     });
 });
 
-it('con l\'incasso in un anno fiscale chiuso non cambia niente', function (): void {
+it('chi ha pagato resta il pagante: la ricevuta è sua e chi riceve il posto non la vede né la apre', function (): void {
+    $this->orgContext()->run($this->org->id, function (): void {
+        $b = app(SessionService::class)->book($this->sid, $this->anna);
+        payBooking($b->id);
+        app(BookingTransferService::class)->byStaff($b->id, $this->bruno, null);
+
+        $receipts = app(MemberReceipts::class);
+        $mine = $receipts->forPeople([$this->anna]);
+        expect($mine)->toHaveCount(1)->and($mine[0]['total'])->toBe(500)
+            ->and($receipts->forPeople([$this->bruno]))->toBe([])
+            ->and($receipts->pdf($mine[0]['id'], [$this->bruno]))->toBeNull()
+            ->and($receipts->pdf($mine[0]['id'], [$this->anna]))->not->toBeNull();
+    });
+});
+
+it('con l\'incasso in un anno fiscale chiuso il posto si cede e la prima nota non cambia', function (): void {
     $this->orgContext()->run($this->org->id, function (): void {
         $svc = app(SessionService::class);
         $b = $svc->book($this->sid, $this->anna);
         payBooking($b->id);
         $this->travelTo(new DateTimeImmutable('2030-01-05 10:00:00'));
         app(FiscalYearService::class)->close(2029);
+        $before = (array) DB::table('app.transactions')->where('amount_cents', 500)->sole();
 
-        expect(fn () => app(BookingTransferService::class)->byStaff($b->id, $this->bruno, null))->toThrow(LedgerError::class);
-        expect($b->fresh()?->status)->toBe('booked')->and($b->fresh()?->transferred_to)->toBeNull()
-            ->and(SessionBooking::query()->count())->toBe(1)->and(DB::table('app.booking_payment_moves')->count())->toBe(0)
-            ->and($svc->settled([$b->id]))->toBe([$b->id => 500]);
+        $to = app(BookingTransferService::class)->byStaff($b->id, $this->bruno, null);
+        expect($svc->settled([$to->id]))->toBe([$to->id => 500])
+            ->and((array) DB::table('app.transactions')->where('amount_cents', 500)->sole())->toBe($before);
     });
 });
 
@@ -247,7 +264,7 @@ it('la pagina della segreteria cede il posto solo a chi può modificare', functi
 
     $this->actingAs($op)->post("/gestionale/attivita/prenotazioni/{$id}/cedi", [])->assertSessionHasErrors('to_person_id');
     $this->actingAs($op)->post("/gestionale/attivita/prenotazioni/{$id}/cedi", ['to_person_id' => $this->gino])
-        ->assertSessionHasNoErrors()->assertSessionHas('status', fn (string $s): bool => str_starts_with($s, 'Posto ceduto: il pagamento già fatto passa alla nuova persona. Resta da pagare: 8,00'));
+        ->assertSessionHasNoErrors()->assertSessionHas('status', fn (string $s): bool => str_starts_with($s, 'Posto ceduto: il pagamento già fatto vale per la nuova persona. Resta da pagare: 8,00'));
 });
 
 it('gli incassi passati a un\'altra prenotazione non si vedono da un\'altra associazione', function (): void {
