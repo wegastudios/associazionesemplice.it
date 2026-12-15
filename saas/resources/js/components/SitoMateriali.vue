@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 
 const page = usePage();
 const demoOff = computed(() => !!page.props.demo_uploads_off);
-const props = defineProps({ siteId: String, assets: Array, slots: Array, remaining: Number, writing: Boolean, logo: String, aiReady: Boolean, aiFeature: Boolean });
+const props = defineProps({ siteId: String, assets: Array, slots: Array, remaining: Number, writing: Boolean, logo: String, aiReady: Boolean, aiFeature: Boolean, writeError: String });
 const emit = defineEmits(['changed']);
 
 const MAX_SIDE = 2000;
@@ -62,7 +62,10 @@ const upload = async () => {
     busy.value = false;
     emit('changed');
 };
-const write = () => router.post(`${base}/rigenera`, {}, { preserveScroll: true, onError: (e) => { error.value = e.regenerate ?? 'Non è stato possibile avviare la scrittura.'; } });
+const write = () => {
+    error.value = '';
+    router.post(`${base}/rigenera`, {}, { preserveScroll: true, onError: (e) => { error.value = e.regenerate ?? 'Non è stato possibile avviare la scrittura.'; } });
+};
 const fill = () => router.post(`${base}/immagini/abbina`, {}, { preserveScroll: true, onSuccess: () => emit('changed'), onError: (e) => { error.value = e.image ?? 'Non è stato possibile abbinare le foto.'; } });
 </script>
 
@@ -91,6 +94,6 @@ const fill = () => router.post(`${base}/immagini/abbina`, {}, { preserveScroll: 
         </div>
         <p v-if="!aiReady" class="text-sm font-semibold text-warn-ink">{{ aiFeature ? 'Per far scrivere le pagine all’AI serve la tua chiave AI: aggiungila in Gestione → AI con la tua chiave.' : 'La scrittura delle pagine con l’AI non è ancora disponibile.' }} Non si consuma nessuna rigenerazione e i testi restano quelli dello schema, che puoi scrivere tu.</p>
         <p class="text-xs text-muted">Scrivere le pagine conta come una rigenerazione (te ne restano {{ remaining }}). I testi che hai scritto tu non si toccano.</p>
-        <p v-if="error" class="text-sm font-semibold text-danger" role="alert">{{ error }}</p>
+        <p v-if="error || (writeError && !writing)" class="text-sm font-semibold text-danger" role="alert">{{ error || writeError }}</p>
     </section>
 </template>

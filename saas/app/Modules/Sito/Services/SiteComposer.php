@@ -11,8 +11,10 @@ use App\Modules\Sito\Contracts\SiteWriter;
 use App\Modules\Sito\Contracts\WriterRequest;
 use App\Modules\Sito\Models\Site;
 use App\Modules\Sito\Spec\Profile;
+use App\Modules\Sito\Spec\SpecSanitizer;
 use App\Modules\Sito\Spec\SpecValidator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -62,6 +64,8 @@ final readonly class SiteComposer
             } catch (RuntimeException $e) {
                 throw new SiteError($own !== null ? $e->getMessage().' Non è stata consumata nessuna rigenerazione.' : 'Non è stato possibile scrivere il sito adesso. Non è stata consumata nessuna rigenerazione: riprova tra poco.');
             }
+            // Prima del controllo rigido si sistemano i dettagli (testi troppo lunghi, chiavi in più, link o immagini non ammessi).
+            $spec = SpecSanitizer::clean($spec, $current);
             $spec = $only === null ? $this->keepLocked($current, $spec) : $this->onlySection($current, $spec, $only['page'], $only['section']);
             // Il colore del marchio è una scelta dell'ente, non dell'AI: resta com'era.
             $theme = is_array($spec['theme'] ?? null) ? $spec['theme'] : [];
@@ -82,6 +86,8 @@ final readonly class SiteComposer
             $spec['site'] = $data;
             $errors = SpecValidator::validate($spec);
             if ($errors !== []) {
+                // Solo percorsi e tipo di errore: mai testi, nomi o la risposta dell'AI.
+                Log::warning('Sito: proposta dell\'AI non valida', ['site' => $site->id, 'errori' => SpecSanitizer::summarize($errors)]);
                 throw new SiteError('La proposta non era valida e non è stata applicata. Non è stata consumata nessuna rigenerazione: riprova.');
             }
             $site->draft_spec = $spec;

@@ -149,3 +149,53 @@ it('può riscrivere una sola sezione: il resto della bozza non cambia e una bloc
     expect(fn () => app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa', [], null, $only))->toThrow(SiteError::class, 'bloccata')
         ->and(app(AiQuota::class)->remaining())->toBe(19);
 });
+
+it('sistema i dettagli della proposta prima del controllo: testi lunghi, chiavi in più, link e varianti', function (): void {
+    app()->bind(SiteWriter::class, fn () => new readonly class implements SiteWriter
+    {
+        public function write(WriterRequest $request): array
+        {
+            $spec = App\Modules\Sito\Spec\ProfileTemplates::starter($request->profile, $request->orgName);
+            $spec['inventato'] = 'x';
+            $spec['site']['tagline'] = str_repeat('slogan ', 40);
+            $spec['pages'][0]['title'] = str_repeat('t', 200);
+            $spec['pages'][0]['sections'][0]['variant'] = '1';
+            $spec['pages'][0]['sections'][0]['colore'] = 'rosso';
+            $spec['pages'][0]['sections'][0]['props']['cta_link'] = 'javascript:alert(1)';
+
+            return $spec;
+        }
+    });
+
+    app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa');
+
+    $fresh = Site::query()->findOrFail($this->site->id);
+    expect(SpecValidator::validate($fresh->draft_spec))->toBe([])
+        ->and(mb_strlen($fresh->draft_spec['site']['tagline']))->toBeLessThanOrEqual(160)
+        ->and(mb_strlen($fresh->draft_spec['pages'][0]['title']))->toBeLessThanOrEqual(80)
+        ->and($fresh->draft_spec)->not->toHaveKey('inventato')
+        ->and(app(AiQuota::class)->remaining())->toBe(19);
+});
+
+it('quando la proposta non si può sistemare scrive nel registro solo percorsi e tipo di errore', function (): void {
+    app()->bind(SiteWriter::class, fn () => new readonly class implements SiteWriter
+    {
+        public function write(WriterRequest $request): array
+        {
+            $spec = App\Modules\Sito\Spec\ProfileTemplates::starter($request->profile, $request->orgName);
+            $spec['pages'][0]['slug'] = 'SEGRETO Mario Rossi';
+
+            return $spec;
+        }
+    });
+    $logged = [];
+    Illuminate\Support\Facades\Event::listen(Illuminate\Log\Events\MessageLogged::class, function ($m) use (&$logged): void {
+        $logged[] = $m->message.' '.json_encode($m->context);
+    });
+
+    expect(fn () => app(SiteComposer::class)->regenerate($this->site, 'Circolo Alfa'))->toThrow(SiteError::class)
+        ->and(app(AiQuota::class)->remaining())->toBe(20);
+    $all = implode("\n", $logged);
+    expect($all)->toContain('proposta dell\'AI non valida')->toContain('manca la pagina')
+        ->not->toContain('SEGRETO')->not->toContain('Mario Rossi')->not->toContain('Circolo Alfa');
+});
