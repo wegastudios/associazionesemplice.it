@@ -70,7 +70,7 @@ final class DoubleEntryPage {
 		$admin = current_user_can( Plugin::CAP );
 		if ( $admin ) {
 			Ui::form_open( 'asem_double_entry_on', Ui::url( 'asem-double-entry' ) );
-			echo '<p><label><input type="checkbox" name="double_entry_on" value="1"' . checked( ! empty( Settings::get( 'double_entry_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa la partita doppia' ) ) . '</strong></label> <span class="description">' . esc_html( Texts::t( 'Spenta di partenza.' ) ) . '</span> <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
+			echo '<p><label><input type="checkbox" name="double_entry_on" value="1"' . checked( ! empty( Settings::get( 'double_entry_on' ) ), true, false ) . '> <strong>' . esc_html( Texts::t( 'Usa la partita doppia' ) ) . '</strong></label>' . ( empty( Settings::get( 'double_entry_on' ) ) ? ' <span class="description">' . esc_html( Texts::t( 'Spenta di partenza.' ) ) . '</span>' : '' ) . ' <button class="button">' . esc_html( Texts::t( 'Salva' ) ) . '</button></p>';
 			Ui::form_close();
 		}
 		if ( ! DoubleEntry::enabled() ) {

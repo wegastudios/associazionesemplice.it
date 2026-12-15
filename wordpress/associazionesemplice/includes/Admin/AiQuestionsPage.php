@@ -54,7 +54,7 @@ final class AiQuestionsPage {
 		}
 		$has   = Settings::has_secret( 'ai_key' );
 		$plain = Settings::secret( 'ai_key' );
-		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Chiave dell\'associazione' ) ) . '</h2><p class="description">' . esc_html( Texts::t( 'Le domande usano la chiave del vostro account presso il fornitore di AI: i costi, se ci sono, li paga l\'associazione al fornitore. La chiave resta cifrata nel sito. Spente di partenza.' ) ) . '</p>';
+		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Chiave dell\'associazione' ) ) . '</h2><p class="description">' . esc_html( Texts::t( 'Le domande usano la chiave del vostro account presso il fornitore di AI: i costi, se ci sono, li paga l\'associazione al fornitore. La chiave resta cifrata nel sito.' ) ) . ( empty( Settings::get( 'ai_on' ) ) ? ' ' . esc_html( Texts::t( 'Spente di partenza.' ) ) : '' ) . '</p>';
 		Ui::form_open( 'asem_ai_settings', Ui::url( 'asem-ai' ) );
 		echo wp_kses(
 			'<table class="form-table"><tr><th>' . esc_html( Texts::t( 'Domande sui dati' ) ) . '</th><td><label><input type="checkbox" name="ai_on" value="1"' . checked( ! empty( Settings::get( 'ai_on' ) ), true, false ) . '> ' . esc_html( Texts::t( 'Accese' ) ) . '</label></td></tr>'

@@ -217,7 +217,16 @@ delete_option( DoubleEntry::SNAPSHOTS );
 DoubleEntry::forget();
 unset( $pd_find, $pd_even, $pd_end, $pd_m1, $pd_s1, $pd_m2, $pd_prop, $pd_act, $pd_p, $pd_n, $pd_id, $pd_cand, $pd_paid, $pd_rows, $pd_ref, $pd_buy, $pd_asset, $pd_pos, $pd_st, $pd_tab, $pd_txt, $pd_fy, $pd_res, $pd_memo, $pd_rules, $pd_fund, $pd_net, $pd_b3, $pd_db );
 
+// «Spenta di partenza» accanto all'interruttore si legge solo da spenta
+$pd_hint = function () {
+	ob_start();
+	\AssociazioneSemplice\Admin\DoubleEntryPage::render();
+	return false !== strpos( (string) ob_get_clean(), 'Spenta di partenza.' );
+};
+$pd_hint_on = $pd_hint();
 $pd_l->void( $pd_out, 'prova' );
 Settings::update( array( 'double_entry_on' => 0 ) );
+asem_ok( ! $pd_hint_on && $pd_hint(), 'partita doppia: «Spenta di partenza» si legge solo quando è spenta' );
+unset( $pd_hint, $pd_hint_on );
 delete_option( DoubleEntry::OPTION );
 unset( $pd_l, $pd_cash, $pd_a, $pd_today, $pd_in, $pd_out, $pd_y, $pd_j, $pd_e, $pd_ok, $pd_t, $pd_m, $pd_sub, $pd_cat, $pd_j2, $pd_close, $pd_open );
