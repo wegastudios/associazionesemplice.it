@@ -21,4 +21,4 @@ $tp_html = (string) ob_get_clean();
 asem_ok( false !== strpos( $tp_html, 'Elimina il corso' ) && false === strpos( $tp_html, 'evento' ), 'titoli: la scheda di un corso dice «Elimina il corso»' );
 ob_start();
 $tp_card->invoke( null, array( 'id' => 1, 'kind' => \AssociazioneSemplice\ActivityKind::EVENT ) );
-asem_ok( false !== strpos( (string) ob_get_clean(), 'Elimina l\'evento' ), 'titoli: la scheda di un evento dice «Elimina l\'evento»' );
+asem_ok( false !== strpos( html_entity_decode( (string) ob_get_clean(), ENT_QUOTES ), 'Elimina l\'evento' ), 'titoli: la scheda di un evento dice «Elimina l\'evento»' );
