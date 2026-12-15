@@ -33,7 +33,7 @@ MD,
 > Vale per il gestionale online. Disponibile in: {piano_piccola}, {piano_media}, {piano_grande}
 
 ## Accendere il biglietto
-Nella scheda dell'attività spunta **«Biglietto QR per ogni prenotazione»** (non vale per i corsi). Dall'area soci, sulla prenotazione, il socio tocca **«Mostra il biglietto»**. Se la prenotazione l'ha fatta un altro, il biglietto compare dopo che il socio l'ha confermata.
+Nella scheda dell'attività spunta **«Biglietto QR per ogni prenotazione»** (compare solo per il tipo **«Evento con prenotazioni»**, non per i corsi). Dall'area soci, sulla prenotazione, il socio tocca **«Mostra il biglietto»**. Se la prenotazione l'ha fatta un altro, il biglietto compare dopo che il socio l'ha confermata.
 
 ## Controllare l'ingresso
 La pagina **«Ingresso con il biglietto»** si apre dall'indirizzo del gestionale seguito da `/gestionale/attivita/ingresso`.

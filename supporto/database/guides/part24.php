@@ -35,7 +35,7 @@ Sotto le impostazioni trovi **Prospetto per il commercialista**, una riga per pe
 **Chiudi** fissa i numeri del periodo, che restano com'erano anche se poi correggi dei movimenti (la riga ti avvisa che i movimenti sono cambiati). Si chiudono i periodi nell'ordine. **riapri** vale solo per l'ultimo periodo chiuso e ricalcola dai movimenti di oggi.
 
 ## Il promemoria in Bacheca
-Per ogni periodo finito e ancora da chiudere, la Bacheca mostra un promemoria: chiudi il periodo e passa i registri al commercialista, con la data di scadenza. È un promemoria, mai un allarme: non c'è un «versata» da segnare, perché il versamento non passa dal gestionale.
+Per ogni periodo finito e ancora da chiudere, la Bacheca mostra un promemoria: chiudi il periodo e passa i registri al commercialista, con la data di scadenza. È un promemoria, mai un allarme: non c'è un «versata» da segnare, perché il versamento non passa dal gestionale. I periodi finiti prima del primo movimento con IVA dicono «nessun movimento con IVA»: niente promemoria e niente da chiudere. Se parti con un credito dall'anno prima, si comincia da gennaio.
 
 Il promemoria si può spegnere, e si può cambiare quanti giorni prima della scadenza compare, dalla pagina [Regole fiscali](guida:gestionale-regole-fiscali).
 
