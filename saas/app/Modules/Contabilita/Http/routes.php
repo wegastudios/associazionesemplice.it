@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 
 // Bilancio preventivo e report di gestione (add-on Tesoreria): senza interruttore acceso o senza il pacchetto, 404.
 // Tutto ciò che mostra entrate, uscite e saldi dell'associazione chiede «Vedere fondi e conti», come nel plugin (EmployeeRules):
-// la prima nota resta a chi registra, senza i saldi.
+// chi registra incassi e spese senza quel permesso trova in prima nota solo i moduli.
 Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:budget', 'can:accounting.funds'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/preventivo', [BudgetController::class, 'index'])->name('budgets');
@@ -115,7 +115,7 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator', 'addon:five_per_mill
 Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale')->group(function (): void {
     Route::middleware('can:accounting.view')->group(function (): void {
         Route::get('/prima-nota', [LedgerController::class, 'index'])->name('ledger');
-        Route::get('/prima-nota/esporta', [LedgerTransferController::class, 'export'])->middleware(['exports.allowed', 'throttle:10,1', 'db.long'])->name('ledger.export');
+        Route::get('/prima-nota/esporta', [LedgerTransferController::class, 'export'])->middleware(['can:accounting.funds', 'exports.allowed', 'throttle:10,1', 'db.long'])->name('ledger.export');
         // Allegati dei movimenti (E9a): per aprirli basta vedere la contabilità; ogni apertura va nel registro delle azioni.
         Route::get('/prima-nota/allegati/{attachment}', [LedgerAttachmentsController::class, 'download'])->whereUuid('attachment')->name('ledger.attachments.download');
         Route::get('/conti', [AccountsController::class, 'index'])->middleware('can:accounting.funds')->name('accounts');
@@ -135,24 +135,30 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
     });
 
     Route::middleware('can:accounting.edit')->group(function (): void {
-        Route::get('/prima-nota/importa', [LedgerTransferController::class, 'form'])->name('ledger.import');
-        Route::post('/prima-nota/importa', [LedgerTransferController::class, 'import'])->middleware('db.long')->name('ledger.import.run');
-        Route::post('/prima-nota/importa/{import}/annulla', [LedgerTransferController::class, 'cancel'])->whereUuid('import')->name('ledger.import.cancel');
-        Route::post('/prima-nota/importa/{import}/riprendi', [LedgerTransferController::class, 'resume'])->whereUuid('import')->name('ledger.import.resume');
+        // Come nel plugin (EmployeeRules): importare, spostare soldi, annullare e sostituire una ricevuta chiedono «Vedere fondi e conti».
+        Route::middleware('can:accounting.funds')->group(function (): void {
+            Route::get('/prima-nota/importa', [LedgerTransferController::class, 'form'])->name('ledger.import');
+            Route::post('/prima-nota/importa', [LedgerTransferController::class, 'import'])->middleware('db.long')->name('ledger.import.run');
+            Route::post('/prima-nota/importa/{import}/annulla', [LedgerTransferController::class, 'cancel'])->whereUuid('import')->name('ledger.import.cancel');
+            Route::post('/prima-nota/importa/{import}/riprendi', [LedgerTransferController::class, 'resume'])->whereUuid('import')->name('ledger.import.resume');
+            Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
+            Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');
+            Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
+            Route::post('/conti/{account}/verifica', [AccountsController::class, 'count'])->whereUuid('account')->name('accounts.count');
+            Route::post('/conti/{account}/commissione', [AccountsController::class, 'fee'])->whereUuid('account')->name('accounts.fee');
+            Route::post('/conti/{account}/chiudi', [AccountsController::class, 'close'])->whereUuid('account')->name('accounts.close');
+            Route::post('/conti/{account}/riapri', [AccountsController::class, 'reopen'])->whereUuid('account')->name('accounts.reopen');
+        });
         // Cassa dal dovuto (dal plugin): voci dovute di una o più persone, un incasso e una ricevuta.
         Route::get('/prima-nota/cassa', [CashDuesController::class, 'show'])->middleware('can:accounting.income')->name('ledger.cash');
         Route::post('/prima-nota/cassa', [CashDuesController::class, 'collect'])->middleware('can:accounting.income')->name('ledger.cash.collect');
         Route::post('/prima-nota/incassi', [LedgerController::class, 'income'])->middleware('can:accounting.income')->name('ledger.income');
         Route::post('/prima-nota/spese', [LedgerController::class, 'expense'])->middleware('can:accounting.expense')->name('ledger.expense');
-        Route::post('/prima-nota/giroconti', [LedgerController::class, 'transfer'])->name('ledger.transfer');
-        Route::post('/ricevute/{receipt}/sostitutiva', [ReceiptsController::class, 'replace'])->whereUuid('receipt')->middleware('can:accounting.income')->name('receipts.replace');
+        Route::post('/ricevute/{receipt}/sostitutiva', [ReceiptsController::class, 'replace'])->whereUuid('receipt')->middleware(['can:accounting.income', 'can:accounting.funds'])->name('receipts.replace');
         Route::post('/ricevute/{receipt}/invia', [ReceiptsController::class, 'send'])->whereUuid('receipt')->middleware('throttle:20,1')->name('receipts.send');
         Route::post('/prima-nota/{transaction}/attivita', [LedgerController::class, 'activity'])->whereUuid('transaction')->name('ledger.activity');
-        Route::post('/prima-nota/{transaction}/storno', [LedgerController::class, 'void'])->whereUuid('transaction')->name('ledger.void');
         Route::post('/prima-nota/{transaction}/allegati', [LedgerAttachmentsController::class, 'store'])->whereUuid('transaction')->middleware('throttle:30,1')->name('ledger.attachments.store');
         Route::post('/prima-nota/allegati/{attachment}/togli', [LedgerAttachmentsController::class, 'remove'])->whereUuid('attachment')->name('ledger.attachments.remove');
-        Route::post('/conti', [AccountsController::class, 'store'])->name('accounts.store');
-        Route::post('/conti/{account}/verifica', [AccountsController::class, 'count'])->whereUuid('account')->name('accounts.count');
         // Fondi per i rimborsi (E3): accantona, libera, nuovo fondo; liquidare chiede anche rimborsi e spese.
         Route::middleware('can:accounting.funds')->group(function (): void {
             Route::post('/fondi', [FundsController::class, 'store'])->name('funds.store');
@@ -178,9 +184,6 @@ Route::middleware(['web', 'auth', 'two-factor', 'operator'])->prefix('gestionale
             Route::post('/rimborsi/{refund}/annulla', [VolunteerRefundsController::class, 'cancel'])->whereUuid('refund')->name('refunds.cancel');
             Route::post('/rimborsi/{refund}/paga', [VolunteerRefundsController::class, 'pay'])->whereUuid('refund')->middleware('can:accounting.expense')->name('refunds.pay');
         });
-        Route::post('/conti/{account}/commissione', [AccountsController::class, 'fee'])->whereUuid('account')->name('accounts.fee');
-        Route::post('/conti/{account}/chiudi', [AccountsController::class, 'close'])->whereUuid('account')->name('accounts.close');
-        Route::post('/conti/{account}/riapri', [AccountsController::class, 'reopen'])->whereUuid('account')->name('accounts.reopen');
     });
 
     Route::middleware('can:org.settings')->group(function (): void {

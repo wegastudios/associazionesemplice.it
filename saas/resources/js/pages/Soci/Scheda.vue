@@ -335,7 +335,7 @@ const label = 'space-y-1 text-sm';
                     <ul v-else class="space-y-1 text-sm">
                         <li v-for="m in person.movements" :key="m.id">{{ new Date(`${m.date}T00:00`).toLocaleDateString('it-IT') }} · <span :class="m.type === 'income' ? 'text-ok-ink' : 'text-danger'">{{ m.type === 'income' ? '+' : '−' }}{{ euro(m.cents) }}</span> · {{ m.category }}<span v-if="m.activity" class="text-muted"> · {{ m.activity }}</span></li>
                     </ul>
-                    <p class="text-sm"><a :href="`/gestionale/prima-nota?persona=${person.id}`" class="text-accent hover:underline">Tutti i suoi movimenti in prima nota</a></p>
+                    <p v-if="(page.props.org?.can ?? []).includes('accounting.funds')" class="text-sm"><a :href="`/gestionale/prima-nota?persona=${person.id}`" class="text-accent hover:underline">Tutti i suoi movimenti in prima nota</a></p>
                 </template>
 
                 <template v-if="person.statement_years && person.statement_years.length">

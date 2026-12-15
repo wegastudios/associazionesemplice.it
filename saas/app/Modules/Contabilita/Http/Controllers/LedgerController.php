@@ -54,6 +54,15 @@ final readonly class LedgerController
 
     public function index(Request $request): Response
     {
+        // Come nel plugin: il registro dei movimenti chiede «Vedere fondi e conti». Chi non lo vede ma registra incassi o spese
+        // trova qui solo i moduli per farlo.
+        $user = $request->user();
+        $register = $user?->can('accounting.funds') ?? false;
+        $canEdit = $user?->can('accounting.edit') ?? false;
+        $canIncome = $canEdit && ($user?->can('accounting.income') ?? false);
+        $canExpense = $canEdit && ($user?->can('accounting.expense') ?? false);
+        abort_unless($register || $canIncome || $canExpense, 403);
+
         // I filtri (PrimaNota.vue) ricaricano solo year, account, activity, rows, next e prev, e mandano sempre l'anno:
         // quello che non dipende dal filtro è una funzione, calcolata solo al caricamento intero della pagina.
         $yearList = null;
@@ -66,6 +75,9 @@ final readonly class LedgerController
 
         $query = Transaction::query()->where('fiscal_year', $year)
             ->orderByDesc('tx_date')->orderByDesc('created_at')->orderByDesc('id');
+        if (! $register) {
+            $query->whereRaw('false');
+        }
         if ($account !== '' && Str::isUuid($account)) {
             $query->where('account_id', $account);
         }
@@ -80,7 +92,7 @@ final readonly class LedgerController
         }
         // Per persona (dal plugin): i movimenti a suo nome e quelli che ha pagato lei, per esempio per un figlio.
         $person = $request->string('persona')->toString();
-        $personCard = $person !== '' && Str::isUuid($person) ? $this->people->card($person) : null;
+        $personCard = $register && $person !== '' && Str::isUuid($person) ? $this->people->card($person) : null;
         if ($personCard !== null) {
             $query->where(static fn ($q) => $q->where('person_id', $person)->orWhere('payer_person_id', $person));
         } else {
@@ -142,14 +154,17 @@ final readonly class LedgerController
             'next' => $page->nextPageUrl(),
             'prev' => $page->previousPageUrl(),
             // Saldi solo a chi può vedere fondi e conti.
-            'balances' => fn (): ?array => ($request->user()?->can('accounting.funds') ?? false) ? collect($this->ledger->balances())->map(fn (int $c): string => Money::format($c))->all() : null,
-            'canEdit' => $request->user()?->can('accounting.edit') ?? false,
+            'balances' => fn (): ?array => $register ? collect($this->ledger->balances())->map(fn (int $c): string => Money::format($c))->all() : null,
+            'register' => $register,
+            'canEdit' => $canEdit && $register,
+            'canIncome' => $canIncome,
+            'canExpense' => $canExpense,
             'attachmentsOn' => $attachmentsOn,
             // Spese ai fondi (E9b): la spunta «Attribuzione automatica» e i fondi ancora da documentare, solo con l'interruttore acceso.
             'fundWatch' => fn (): ?array => ! $this->expenseFunds->enabled() ? null : [
                 'autoDefault' => $this->watchSettings->on('watch_auto_default'),
                 'funds' => array_values(array_map(static fn (array $f): array => ['id' => $f['id'],
-                    'label' => $f['name'].($f['closed_at'] === null ? '' : ' (liquidato)').' — da documentare '.Money::format($f['missing'])],
+                    'label' => $f['name'].($f['closed_at'] === null ? '' : ' (liquidato)').($register ? ' — da documentare '.Money::format($f['missing']) : '')],
                     array_filter($this->expenseFunds->coverage(), static fn (array $f): bool => $f['missing'] > 0))),
             ],
             'attachAccept' => AttachmentRules::ACCEPT,

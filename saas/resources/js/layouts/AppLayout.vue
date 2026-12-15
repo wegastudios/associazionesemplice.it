@@ -28,7 +28,7 @@ const groups = [
         { href: '/gestionale/risorse', label: 'Risorse', icon: MapPin, can: 'people.view', pkg: 'resources' },
     ] },
     { label: 'Cassa e conti', items: [
-        { href: '/gestionale/prima-nota', label: 'Prima nota', icon: Wallet, can: 'accounting.view' },
+        { href: '/gestionale/prima-nota', label: 'Prima nota', icon: Wallet, can: 'accounting.funds' },
         { href: '/gestionale/conti', label: 'Conti', icon: Landmark, can: 'accounting.funds' },
         { href: '/gestionale/rendiconto', label: 'Rendiconto', icon: ChartColumn, can: 'accounting.funds' },
         { href: '/gestionale/rimborsi', label: 'Rimborsi ai volontari', icon: Receipt, can: 'accounting.view', flag: 'volunteer_refunds' },
@@ -68,8 +68,8 @@ const flat = computed(() => visibleGroups.value.flatMap((g) => g.items));
 // Cosa si può creare, in base ai permessi.
 const creates = computed(() => [
     { href: '/gestionale/soci/nuovo', label: 'Nuova scheda socio', hint: 'Anagrafica e tessera', icon: UserPlus, can: 'people.edit' },
-    { href: '/gestionale/prima-nota?nuovo=incasso', label: 'Registra un incasso', hint: 'Quote, contributi, donazioni', icon: Banknote, can: 'accounting.edit' },
-    { href: '/gestionale/prima-nota?nuovo=spesa', label: 'Registra una spesa', hint: 'Affitto, materiali, utenze', icon: Receipt, can: 'accounting.edit' },
+    { href: '/gestionale/prima-nota?nuovo=incasso', label: 'Registra un incasso', hint: 'Quote, contributi, donazioni', icon: Banknote, can: 'accounting.income' },
+    { href: '/gestionale/prima-nota?nuovo=spesa', label: 'Registra una spesa', hint: 'Affitto, materiali, utenze', icon: Receipt, can: 'accounting.expense' },
     { href: '/gestionale/attivita/nuova', label: 'Nuovo corso o evento', hint: 'Lezioni, serate, gite', icon: BookOpen, can: 'people.edit' },
     { href: '/gestionale/risorse/nuova', label: 'Nuova risorsa', hint: 'Campo, sala, posto barca', icon: MapPin, can: 'people.edit', pkg: 'resources' },
 ].filter(allowed).concat(moduleLinks.value.filter((m) => m.create)));

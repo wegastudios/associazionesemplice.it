@@ -50,9 +50,10 @@ it('importa solo le righe del tipo per cui chi importa ha il permesso e dice qua
 
 it('manda i saldi dei conti solo a chi può vedere fondi e conti', function (): void {
     $this->actingAs(($this->employee)(['accounting.funds']));
-    $this->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/PrimaNota')->where('balances', null));
+    $this->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Contabilita/PrimaNota')->where('balances', null)
+        ->where('register', false)->where('canEdit', false)->where('canIncome', true)->where('canExpense', true)->where('rows', []));
     $this->get('/gestionale/conti')->assertForbidden();
-    ->get('/gestionale/rendiconto')->assertForbidden();
+    $this->get('/gestionale/rendiconto')->assertForbidden();
 
     $this->actingAs($this->owner);
     $this->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page->has('balances'));
@@ -128,4 +129,25 @@ it('dopo una spesa l\'avviso del conto sotto zero dice il saldo solo a chi può 
         ->assertSessionHas('warning', "Il conto «{$name}» è sotto zero: controlla se manca un incasso.");
     $this->actingAs(($this->employee)([]))->post('/gestionale/prima-nota/spese', $expense)
         ->assertSessionHas('warning', "Il conto «{$name}» (-10,00 €) è sotto zero: controlla se manca un incasso.");
+});
+
+it('senza «Vedere fondi e conti» il registro è chiuso, ma incassi e spese si registrano', function (): void {
+    [$cash, $income] = $this->orgContext()->run($this->org->id, fn (): array => [
+        Account::query()->firstOrFail()->id, Illuminate\Support\Facades\DB::table('app.categories')->where('kind', 'membership')->value('id'),
+    ]);
+    $id = (string) Illuminate\Support\Str::uuid();
+    $sale = ['date' => now()->toDateString(), 'account_id' => $cash, 'receipt' => false, 'lines' => [['category_id' => $income, 'amount' => '10,00']]];
+
+    $this->actingAs(($this->employee)(['accounting.funds']))->post('/gestionale/prima-nota/incassi', $sale)->assertSessionHasNoErrors()->assertSessionHas('status');
+    $this->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page->where('register', false)->where('rows', []));
+    foreach (['/gestionale/prima-nota/esporta', '/gestionale/prima-nota/importa'] as $url) {
+        $this->get($url)->assertForbidden();
+    }
+    foreach (['/gestionale/prima-nota/importa', '/gestionale/prima-nota/giroconti', "/gestionale/prima-nota/{$id}/storno", "/gestionale/ricevute/{$id}/sostitutiva", '/gestionale/conti', "/gestionale/conti/{$id}/verifica", "/gestionale/conti/{$id}/chiudi"] as $url) {
+        $this->post($url)->assertForbidden();
+    }
+
+    // Chi non vede il registro e non può nemmeno registrare non ha niente da fare in questa pagina.
+    $this->actingAs(($this->employee)(['accounting.funds', 'accounting.income', 'accounting.expense']))->get('/gestionale/prima-nota')->assertForbidden();
+    $this->actingAs($this->owner)->get('/gestionale/prima-nota')->assertOk()->assertInertia(fn (Assert $page) => $page->where('register', true)->has('rows', 1));
 });
