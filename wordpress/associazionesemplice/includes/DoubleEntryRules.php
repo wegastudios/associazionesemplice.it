@@ -33,6 +33,9 @@ final class DoubleEntryRules {
 
 	const SMALL_VALUE = 51646;
 
+	/** Scelta nelle regole fiscali => conto dei fondi per i rimborsi. */
+	const FUND_ACCOUNTS = array( 'fondo' => ChartOfAccounts::FUNDS, 'debito' => 'SP.DB.12', 'risconto' => 'SP.E' );
+
 	/** Chiave => etichetta, spiegazione, conto fisso, il conto fisso sta in dare?, natura del conto economico. */
 	const TEMPLATES = array(
 		'invoice_to_receive' => array( 'Fattura da ricevere', 'Un costo dell\'anno la cui fattura arriva l\'anno dopo.', 'SP.DB.7', false, ChartOfAccounts::COST ),
@@ -98,6 +101,63 @@ final class DoubleEntryRules {
 			$done     += $quota;
 		}
 		return $out;
+	}
+
+	/**
+	 * Le voci del rendiconto gestionale che fanno da contropartita ai fondi per i rimborsi, come nel gestionale. Di partenza tutto in A.6: accantonato
+	 * meno liberato. La somma è sempre la stessa, quindi il risultato non cambia. I rimborsi pagati oltre l'accantonato ($late) restano in A.6.
+	 *
+	 * @param array<int,array{fund:int,release:bool,code:string,ever:int,year:int}> $rows per fondo: accantonato (col conto del provento, vuoto se
+	 *                                                                                    senza incasso) e liberato, di sempre e dell'anno
+	 * @param bool $from_revenue l'accantonato va in meno dai proventi da cui viene
+	 * @param bool $gain         il liberato va tra gli altri ricavi (A.10)
+	 * @return array<string,int> conto => dare meno avere, senza gli zeri
+	 */
+	public static function fund_counterpart( array $rows, bool $from_revenue, bool $gain, int $late ): array {
+		$out  = array( ChartOfAccounts::ACCRUALS => $late );
+		$ever = array();
+		$rest = array();
+		$add  = function ( string $code, int $cents ) use ( &$out ) {
+			$out[ $code ] = ( $out[ $code ] ?? 0 ) + $cents;
+		};
+		foreach ( $rows as $r ) {
+			$fund          = $r['fund'];
+			$rest[ $fund ] = $rest[ $fund ] ?? 0;
+			if ( $r['release'] ) {
+				if ( $gain ) {
+					$add( self::CONTINGENT_GAIN, -$r['year'] );
+				} else {
+					$rest[ $fund ] -= $r['year'];
+				}
+			} elseif ( $from_revenue && '' !== $r['code'] ) {
+				$add( $r['code'], $r['year'] );
+				$ever[ $fund ][ $r['code'] ] = ( $ever[ $fund ][ $r['code'] ] ?? 0 ) + $r['ever'];
+			} else {
+				$rest[ $fund ] += $r['year'];
+			}
+		}
+		foreach ( $rest as $fund => $cents ) {
+			$weights = array_filter(
+				$ever[ $fund ] ?? array(),
+				function ( $w ) {
+					return $w > 0;
+				}
+			);
+			if ( $cents >= 0 || ! $weights ) {
+				$add( ChartOfAccounts::ACCRUALS, $cents );
+				continue;
+			}
+			$left  = -$cents; // liberato: torna ai proventi da cui il fondo è nato, in proporzione; l'ultimo prende l'arrotondamento
+			$total = array_sum( $weights );
+			foreach ( $weights as $code => $w ) {
+				$part = intdiv( $left * $w, $total );
+				$add( (string) $code, -$part );
+				$left  -= $part;
+				$total -= $w;
+			}
+		}
+		ksort( $out );
+		return array_filter( $out );
 	}
 
 	/** Parte dell'anno fiscale fino a una data compresa, in centesimi di punto. */

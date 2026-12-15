@@ -40,6 +40,24 @@ final class DoubleEntryRulesTest extends TestCase {
 		$this->assertSame( 27, DoubleEntryRules::part_of_year( '2026-01-01', '2026-12-31', '2026-01-01' ) );
 	}
 
+	/** Gli stessi numeri della prova del gestionale (FundRuleTest, D23). */
+	public function test_fund_counterpart_follows_the_choices_without_changing_the_total(): void {
+		foreach ( DoubleEntryRules::FUND_ACCOUNTS as $code ) {
+			$this->assertTrue( ChartOfAccounts::exists( $code ), $code );
+		}
+		$rows = array(
+			array( 'fund' => 1, 'release' => true, 'code' => '', 'ever' => 900, 'year' => 900 ),
+			array( 'fund' => 1, 'release' => false, 'code' => '', 'ever' => 300, 'year' => 300 ),
+			array( 'fund' => 1, 'release' => false, 'code' => 'RG.A.R4', 'ever' => 1200, 'year' => 1200 ),
+			array( 'fund' => 1, 'release' => false, 'code' => 'RG.A.R10', 'ever' => 600, 'year' => 600 ),
+		);
+		$this->assertSame( array( 'RG.A.C6' => 1200 ), DoubleEntryRules::fund_counterpart( $rows, false, false, 0 ) );
+		$this->assertSame( array( 'RG.A.C6' => 2100, 'RG.A.R10' => -900 ), DoubleEntryRules::fund_counterpart( $rows, false, true, 0 ) );
+		$this->assertSame( array( 'RG.A.C6' => 300, 'RG.A.R10' => -300, 'RG.A.R4' => 1200 ), DoubleEntryRules::fund_counterpart( $rows, true, true, 0 ) );
+		$this->assertSame( array( 'RG.A.R10' => 400, 'RG.A.R4' => 800 ), DoubleEntryRules::fund_counterpart( $rows, true, false, 0 ) );
+		$this->assertSame( 1250, array_sum( DoubleEntryRules::fund_counterpart( $rows, true, false, 50 ) ) );
+	}
+
 	public function test_dates(): void {
 		$this->assertTrue( DoubleEntryRules::is_date( '2028-02-29' ) );
 		$this->assertFalse( DoubleEntryRules::is_date( '2027-02-29' ) );

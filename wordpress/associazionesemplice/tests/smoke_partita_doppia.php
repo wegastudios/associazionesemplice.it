@@ -164,6 +164,28 @@ foreach ( array( 'assestamento' => 'Affitto di dicembre', 'beni' => 'Tappeti', '
 }
 asem_ok( false !== strpos( AssetRegister::csv( $pd_y ), 'Tappeti' ) && false !== strpos( FinancialStatements::csv( $pd_y ), 'Rendiconto gestionale' ), 'partita doppia: beni e prospetti in CSV' );
 
+// Conto dei fondi e contropartite: li sceglie l'ente nelle Regole fiscali, come nel gestionale; il risultato non cambia.
+$pd_rules = Settings::get( 'fiscal_rules' );
+$pd_fund  = Plugin::funds()->create( 'Fondo partita doppia', 700, null, $pd_today );
+DoubleEntry::forget();
+$pd_net = function ( int $year, string $code ): int {
+	return -( DoubleEntry::closing( $year )[ $code ] ?? 0 );
+};
+$pd_res = DoubleEntry::trial_balance( $pd_y )['result'];
+$pd_b3  = $pd_net( $pd_y, 'SP.FR.3' );
+$pd_db  = $pd_net( $pd_y, 'SP.DB.12' );
+asem_ok( 'SP.FR.3' === DoubleEntry::fund_account( $pd_y ) && $pd_b3 >= 700 && null === $pd_find( $pd_y + 1, 'fondi-conto-' . ( $pd_y + 1 ) ), 'partita doppia: di partenza i fondi stanno in B.3' );
+\AssociazioneSemplice\FiscalRules::set( \AssociazioneSemplice\FiscalRules::FUND_ACCOUNT, 'debito', gmdate( 'Y-m-d', strtotime( $pd_end . ' +1 day' ) ) );
+$pd_e = $pd_find( $pd_y + 1, 'fondi-conto-' . ( $pd_y + 1 ) );
+asem_ok( 'SP.FR.3' === DoubleEntry::fund_account( $pd_y ) && $pd_e && 'SP.DB.12' === $pd_e['lines'][1]['code'] && 0 === $pd_net( $pd_y + 1, 'SP.FR.3' ) && $pd_even( $pd_y + 1 ), 'partita doppia: il conto scelto dall\'anno dopo sposta il saldo dei fondi il primo giorno' );
+\AssociazioneSemplice\FiscalRules::set( \AssociazioneSemplice\FiscalRules::FUND_ACCOUNT, 'debito', $pd_today );
+\AssociazioneSemplice\FiscalRules::set( \AssociazioneSemplice\FiscalRules::FUND_COST, 'proventi', $pd_today );
+\AssociazioneSemplice\FiscalRules::set( \AssociazioneSemplice\FiscalRules::FUND_RELEASE, 'ricavi', $pd_today );
+asem_ok( 0 === $pd_net( $pd_y, 'SP.FR.3' ) && $pd_db + $pd_b3 === $pd_net( $pd_y, 'SP.DB.12' ) && $pd_res === DoubleEntry::trial_balance( $pd_y )['result'] && $pd_even( $pd_y ), 'partita doppia: le scelte sui fondi cambiano i conti, non il risultato' );
+asem_ok( null !== asem_throws( function () use ( $pd_today ) { \AssociazioneSemplice\FiscalRules::set( \AssociazioneSemplice\FiscalRules::FUND_ACCOUNT, 'cassa', $pd_today ); } ), 'partita doppia: un conto fuori elenco si rifiuta' );
+asem_render( array( \AssociazioneSemplice\Admin\FiscalRulesPage::class, 'render' ), 'Debito: D.12 Altri debiti', array( 'page' => 'asem-fiscal-rules' ) );
+asem_render( array( \AssociazioneSemplice\Admin\DoubleEntryPage::class, 'render' ), 'Cambia nelle Regole fiscali', array( 'page' => 'asem-double-entry', 'tab' => 'piano' ) );
+
 // Anno chiuso: la fotografia non segue più la prima nota e le scritture si rifiutano.
 $pd_memo = new ReflectionMethod( \AssociazioneSemplice\FiscalYears::class, 'forget_memo' );
 if ( PHP_VERSION_ID < 80100 ) {
@@ -175,7 +197,9 @@ $pd_memo->invoke( null );
 DoubleEntry::on_closing( $pd_y );
 $pd_res = DoubleEntry::trial_balance( $pd_y )['result'];
 $wpdb->update( Db::t( 'transactions' ), array( 'amount_cents' => 99000 ), array( 'id' => $pd_buy ) );
+Settings::update( array( 'fiscal_rules' => $pd_rules ) );
 DoubleEntry::forget();
+asem_ok( 'SP.DB.12' === DoubleEntry::fund_account( $pd_y ), 'partita doppia: l\'anno chiuso tiene il conto dei fondi di allora' );
 asem_ok( null !== DoubleEntry::snapshot( $pd_y ) && $pd_res === DoubleEntry::trial_balance( $pd_y )['result'] && null !== asem_throws( function () use ( $pd_y, $pd_end ) { DoubleEntryBook::add_from_template( $pd_y, $pd_end, '', 'accrued_expense', 'RG.E.C2', 100 ); } ) && null !== asem_throws( function () use ( $pd_asset ) { AssetRegister::remove( $pd_asset ); } ), 'partita doppia: l\'anno chiuso si legge dalla fotografia e non si tocca' );
 $wpdb->update( Db::t( 'transactions' ), array( 'amount_cents' => 100000 ), array( 'id' => $pd_buy ) );
 $wpdb->update( Db::t( 'fiscal_years' ), $pd_fy, array( 'year' => $pd_y ) );
@@ -183,6 +207,7 @@ $pd_memo->invoke( null );
 DoubleEntry::forget();
 asem_ok( null === DoubleEntry::snapshot( $pd_y ), 'partita doppia: riaperto l\'anno, la fotografia non vale più' );
 AssetRegister::remove( $pd_asset );
+Plugin::funds()->release( $pd_fund, 700, $pd_today );
 $wpdb->delete( Db::t( 'refunds' ), array( 'id' => $pd_ref ) );
 $wpdb->query( 'DELETE FROM ' . Db::t( 'attendance' ) . ' WHERE person_id IN (' . implode( ',', array_map( 'intval', $pd_p ) ) . ')' );
 $pd_l->void( $pd_buy, 'prova' );
@@ -190,7 +215,7 @@ $pd_l->void( $pd_paid, 'prova' );
 delete_option( DoubleEntryBook::OPTION );
 delete_option( DoubleEntry::SNAPSHOTS );
 DoubleEntry::forget();
-unset( $pd_find, $pd_even, $pd_end, $pd_m1, $pd_s1, $pd_m2, $pd_prop, $pd_act, $pd_p, $pd_n, $pd_id, $pd_cand, $pd_paid, $pd_rows, $pd_ref, $pd_buy, $pd_asset, $pd_pos, $pd_st, $pd_tab, $pd_txt, $pd_fy, $pd_res, $pd_memo );
+unset( $pd_find, $pd_even, $pd_end, $pd_m1, $pd_s1, $pd_m2, $pd_prop, $pd_act, $pd_p, $pd_n, $pd_id, $pd_cand, $pd_paid, $pd_rows, $pd_ref, $pd_buy, $pd_asset, $pd_pos, $pd_st, $pd_tab, $pd_txt, $pd_fy, $pd_res, $pd_memo, $pd_rules, $pd_fund, $pd_net, $pd_b3, $pd_db );
 
 $pd_l->void( $pd_out, 'prova' );
 Settings::update( array( 'double_entry_on' => 0 ) );

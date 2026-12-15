@@ -8,6 +8,7 @@ use AssociazioneSemplice\DoubleEntry;
 use AssociazioneSemplice\DoubleEntryBook;
 use AssociazioneSemplice\DoubleEntryRules;
 use AssociazioneSemplice\FinancialStatements;
+use AssociazioneSemplice\FiscalRules;
 use AssociazioneSemplice\FiscalYears;
 use AssociazioneSemplice\Money;
 use AssociazioneSemplice\Texts;
@@ -313,7 +314,17 @@ final class DoubleEntryForms {
 
 	// ---------- Partenza ----------
 
+	/** Le scelte dell'ente sui fondi per i rimborsi: si cambiano nelle Regole fiscali. */
+	private static function fund_choices(): void {
+		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Fondi per i rimborsi ai volontari' ) ) . '</h2><ul>';
+		foreach ( array( FiscalRules::FUND_ACCOUNT => Texts::t( 'Conto dei fondi' ), FiscalRules::FUND_COST => Texts::t( 'Costo della parte messa da parte' ), FiscalRules::FUND_RELEASE => Texts::t( 'Parte liberata' ) ) as $key => $label ) {
+			echo '<li>' . esc_html( $label ) . ': <strong>' . esc_html( FiscalRules::show( $key, FiscalRules::int( $key ) ) ) . '</strong></li>';
+		}
+		echo '</ul><p><a class="button" href="' . esc_url( Ui::url( 'asem-fiscal-rules' ) ) . '">' . esc_html( Texts::t( 'Cambia nelle Regole fiscali' ) ) . '</a></p></div>';
+	}
+
 	public static function start(): void {
+		self::fund_choices();
 		echo '<div class="asem-card"><h2>' . esc_html( Texts::t( 'Primo anno e saldi di partenza' ) ) . '</h2>';
 		Ui::form_open( 'asem_double_entry_start', Ui::url( 'asem-double-entry', array( 'tab' => 'piano' ) ) );
 		echo '<p><label>' . esc_html( Texts::t( 'Primo anno in partita doppia' ) ) . ' <input type="number" name="year" min="2000" max="' . (int) FiscalYears::current() . '" value="' . (int) DoubleEntry::start_year() . '" style="width:7em"></label></p><p class="description">' . esc_html( Texts::t( 'Scegli un anno ancora aperto. Cassa, banca, fondi per i rimborsi, rimborsi da pagare e beni del registro entrano da soli: qui sotto scrivi solo gli altri crediti, debiti e patrimonio. La differenza va nelle riserve di avanzi; gli anni dopo si aprono con la chiusura dell\'anno prima.' ) ) . '</p>';

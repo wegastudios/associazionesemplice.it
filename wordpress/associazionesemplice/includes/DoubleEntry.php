@@ -249,7 +249,7 @@ final class DoubleEntry {
 		}
 		self::$memo[ $year ] = self::build( $year );
 		if ( $fy && 'closed' === $fy['status'] && $year >= self::start_year() ) { // la fotografia dell'anno chiuso: non cambia più, anche se poi cambiano i conti delle categorie o lo schema dei prospetti
-			$new            = array( 'closed_at' => (string) ( $fy['closed_at'] ?? '' ), 'journal' => self::$memo[ $year ], 'names' => self::names(), 'late' => self::late( $year ), 'statements' => FinancialStatements::compute( $year ), 'final' => self::$closing );
+			$new            = array( 'closed_at' => (string) ( $fy['closed_at'] ?? '' ), 'journal' => self::$memo[ $year ], 'names' => self::names(), 'late' => self::late( $year ), 'statements' => FinancialStatements::compute( $year ), 'final' => self::$closing, 'fund_account' => self::fund_account( $year ) );
 			$snaps          = self::snapshots(); // il calcolo può aver appena fotografato gli anni prima
 			$snaps[ $year ] = $new;
 			update_option( self::SNAPSHOTS, $snaps, false );
@@ -331,6 +331,71 @@ final class DoubleEntry {
 		return $vat && VatRegisters::enabled() ? VatRegisters::deductible( $vat, VatRegisters::year( (int) substr( $date, 0, 4 ) )['prorata'] ) : $vat;
 	}
 
+	// ---------- Fondi per i rimborsi ----------
+
+	/** Il conto dei fondi per i rimborsi nell'anno: la scelta dell'ente a fine anno (Regole fiscali); un anno chiuso tiene quello della sua fotografia. */
+	public static function fund_account( int $year ): string {
+		$snap = self::snapshot( $year );
+		if ( null !== $snap ) {
+			return (string) ( $snap['fund_account'] ?? ChartOfAccounts::FUNDS );
+		}
+		return DoubleEntryRules::FUND_ACCOUNTS[ FiscalRules::choice( FiscalRules::FUND_ACCOUNT, FiscalYears::range( $year )[1] ) ] ?? ChartOfAccounts::FUNDS;
+	}
+
+	/** Quanto devono i fondi a una data: il saldo più i rimborsi oltre l'accantonato, già costo degli anni fino a quella data. */
+	private static function fund_owed( string $up_to ): int {
+		$sum = self::fund_balance( $up_to );
+		foreach ( self::excess() as $x ) {
+			$sum += $x['date'] <= $up_to ? $x['cents'] : 0;
+		}
+		return $sum;
+	}
+
+	/**
+	 * Se il conto dei fondi cambia da un anno all'altro, il saldo dei fondi passa dal conto vecchio al nuovo il primo giorno: solo la parte dei fondi, mai
+	 * più di quanto c'è sul conto, dove possono esserci altre voci dell'ente. Il primo anno apre già sul conto scelto.
+	 *
+	 * @param array[] $opening righe dell'apertura
+	 */
+	private static function fund_account_change( int $year, string $from, string $account, array $opening ): ?array {
+		$old = $year > self::start_year() ? self::fund_account( $year - 1 ) : $account;
+		if ( $old === $account ) {
+			return null;
+		}
+		$there = 0;
+		foreach ( $opening as $l ) {
+			$there += $l['code'] === $old ? $l['credit'] - $l['debit'] : 0;
+		}
+		$cents = min( $there, self::fund_owed( gmdate( 'Y-m-d', strtotime( $from . ' -1 day' ) ) ) );
+		if ( $cents <= 0 ) {
+			return null;
+		}
+		return array(
+			'id'          => 'fondi-conto-' . $year,
+			'date'        => $from,
+			'ref'         => '',
+			'description' => Texts::t( 'Fondi per i rimborsi: cambio del conto scelto nelle Regole fiscali' ),
+			'source'      => 'cambio_conto',
+			'lines'       => array(
+				array( 'code' => $old, 'debit' => $cents, 'credit' => 0, 'detail' => Texts::t( 'Conto di prima' ) ),
+				array( 'code' => $account, 'debit' => 0, 'credit' => $cents, 'detail' => Texts::t( 'Conto nuovo' ) ),
+			),
+		);
+	}
+
+	/** Le contropartite dei fondi nell'anno, secondo le scelte dell'ente a fine anno ({@see DoubleEntryRules::fund_counterpart()}). @param array<int,string> $map @return array<string,int> */
+	private static function fund_counterpart( string $from, string $to, array $map ): array {
+		$e    = Db::t( 'fund_entries' );
+		$t    = Db::t( 'transactions' );
+		$c    = Db::t( 'categories' );
+		$rows = array();
+		foreach ( Db::db()->get_results( Db::db()->prepare( "SELECT e.fund_id, e.kind, t.type, t.category_id, c.kind AS category_kind, SUM(e.cents) AS ever, SUM(CASE WHEN e.entry_date >= %s THEN e.cents ELSE 0 END) AS in_year FROM $e e LEFT JOIN $t t ON t.id = e.tx_id LEFT JOIN $c c ON c.id = t.category_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) AND e.kind IN ('share', 'release') AND e.entry_date <= %s GROUP BY e.fund_id, e.kind, t.type, t.category_id, c.kind ORDER BY e.fund_id, e.kind, t.category_id", $from, $to ), ARRAY_A ) ?: array() as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella interni
+			$income = 'income' === $r['type'] && null !== $r['category_kind'];
+			$rows[] = array( 'fund' => (int) $r['fund_id'], 'release' => 'release' === $r['kind'], 'code' => $income ? ( $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for( (string) $r['category_kind'], true ) ) : '', 'ever' => (int) $r['ever'], 'year' => (int) $r['in_year'] );
+		}
+		return DoubleEntryRules::fund_counterpart( $rows, 'proventi' === FiscalRules::choice( FiscalRules::FUND_COST, $to ), 'ricavi' === FiscalRules::choice( FiscalRules::FUND_RELEASE, $to ), array_sum( self::late( FiscalYears::year_of( $to ) ) ) );
+	}
+
 	private static function build( int $year ): array {
 		list( $from, $to ) = FiscalYears::range( $year );
 		$db                = Db::db();
@@ -341,8 +406,12 @@ final class DoubleEntry {
 		if ( $open['lines'] ) {
 			$entries[] = $open;
 		}
-		$funds   = Plugin::funds();
-		$payouts = $funds->payout_transactions();
+		$fund_acc = self::fund_account( $year );
+		$moved    = self::fund_account_change( $year, $from, $fund_acc, $open['lines'] );
+		if ( null !== $moved ) {
+			$entries[] = $moved;
+		}
+		$payouts = Plugin::funds()->payout_transactions();
 		$excess  = array();
 		foreach ( self::excess() as $x ) {
 			if ( $x['date'] >= $from && $x['date'] <= $to ) {
@@ -396,7 +465,7 @@ final class DoubleEntry {
 				if ( isset( $payouts[ (int) $r['id'] ] ) ) {
 					$extra = min( $gross, $excess[ (int) $r['id'] ] ?? 0 );
 					if ( $gross - $extra > 0 ) {
-						$lines[] = array( 'code' => ChartOfAccounts::FUNDS, 'debit' => $gross - $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato dal fondo' ) );
+						$lines[] = array( 'code' => $fund_acc, 'debit' => $gross - $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato dal fondo' ) );
 					}
 					if ( $extra > 0 ) {
 						$lines[] = array( 'code' => $code, 'debit' => $extra, 'credit' => 0, 'detail' => Texts::t( 'Rimborso pagato oltre l\'accantonato' ) );
@@ -420,19 +489,17 @@ final class DoubleEntry {
 			$entries[] = $tr;
 		}
 		$entries = array_merge( $entries, DoubleEntryBook::for_year( $year, $from ), AssetRegister::for_year( $year, $to ) );
-		$net     = $funds->accrued_in( $from, $to ) - $funds->released_in( $from, $to ) + array_sum( self::late( $year ) );
+		$net     = 0;
+		$lines   = array();
+		foreach ( self::fund_counterpart( $from, $to, $map ) as $code => $cents ) {
+			$lines[] = array( 'code' => (string) $code, 'debit' => max( 0, $cents ), 'credit' => max( 0, -$cents ), 'detail' => '' );
+			$net    += $cents;
+		}
 		if ( $net ) {
-			$entries[] = array(
-				'id'          => 'fondi-' . $year,
-				'date'        => $to,
-				'ref'         => '',
-				'description' => Texts::t( 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato' ),
-				'source'      => self::FUNDS,
-				'lines'       => array(
-					array( 'code' => ChartOfAccounts::ACCRUALS, 'debit' => max( 0, $net ), 'credit' => max( 0, -$net ), 'detail' => '' ),
-					array( 'code' => ChartOfAccounts::FUNDS, 'debit' => max( 0, -$net ), 'credit' => max( 0, $net ), 'detail' => '' ),
-				),
-			);
+			$lines[] = array( 'code' => $fund_acc, 'debit' => max( 0, -$net ), 'credit' => max( 0, $net ), 'detail' => '' );
+		}
+		if ( $lines ) {
+			$entries[] = array( 'id' => 'fondi-' . $year, 'date' => $to, 'ref' => '', 'description' => Texts::t( 'Accantonamenti dell\'anno ai fondi per i rimborsi, meno il liberato' ), 'source' => self::FUNDS, 'lines' => $lines );
 		}
 		$due = DoubleEntryBook::refunds_due( $from, $to );
 		if ( $due['cents'] ) {
@@ -452,7 +519,7 @@ final class DoubleEntry {
 				),
 			);
 		}
-		$rank = array( self::OPENING => 0, 'storno' => 1, self::FUNDS => 3 );
+		$rank = array( self::OPENING => 0, 'cambio_conto' => 1, 'storno' => 1, self::FUNDS => 3 );
 		$keys = array();
 		foreach ( array_values( $entries ) as $i => $e ) {
 			$keys[ $i ] = array( $e['date'], $rank[ $e['source'] ] ?? 2, $i );
@@ -487,12 +554,9 @@ final class DoubleEntry {
 					$total  += $b;
 				}
 			}
-			$fund = self::fund_balance( $before );
-			foreach ( self::excess() as $x ) {
-				$fund += $x['date'] <= $before ? $x['cents'] : 0; // già costo degli anni prima: il fondo non la deve
-			}
+			$fund = self::fund_owed( $before );
 			if ( $fund ) {
-				$lines[] = array( 'code' => ChartOfAccounts::FUNDS, 'debit' => max( 0, -$fund ), 'credit' => max( 0, $fund ), 'detail' => Texts::t( 'Fondi per i rimborsi' ) );
+				$lines[] = array( 'code' => self::fund_account( $year ), 'debit' => max( 0, -$fund ), 'credit' => max( 0, $fund ), 'detail' => Texts::t( 'Fondi per i rimborsi' ) );
 				$total  -= $fund;
 			}
 			$due = DoubleEntryBook::refunds_due( '', $before )['cents'];
