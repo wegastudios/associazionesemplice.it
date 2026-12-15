@@ -44,8 +44,6 @@ it('senza «Emettere rimborsi» il dipendente non vede lavoro sportivo, rimborsi
     $this->actingAs(($this->employee)(['accounting.refund']));
     $this->get('/gestionale/sport/lavoro')->assertForbidden();
     $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertForbidden();
-    // Il file dei portali (codice fiscale, indirizzo) chiede l'esportazione dell'anagrafica: il dipendente non ce l'ha di partenza.
-    $this->get('/gestionale/sport/tessere/portali.csv')->assertForbidden();
     $this->get('/gestionale/sport/rimborsi')->assertForbidden();
     $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
@@ -68,6 +66,14 @@ it('il Commercialista legge lavoro sportivo e rimborsi e scarica il riepilogo, m
     $this->get('/gestionale/sport/lavoro')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
     $this->get('/gestionale/sport/rimborsi')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
     $this->get('/gestionale/sport/lavoro/riepilogo.csv')->assertOk();
+    // Anche il file dei portali (codice fiscale e recapiti): il Commercialista ha l'esportazione dell'anagrafica.
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertOk();
     $this->post('/gestionale/sport/lavoro/compensi', [])->assertForbidden();
     $this->post('/gestionale/sport/rimborsi', [])->assertForbidden();
+});
+
+it('senza «Esportare l\'anagrafica» il file dei portali degli enti è negato e il pulsante non compare', function (): void {
+    $this->actingAs(($this->employee)(['people.export']));
+    $this->get('/gestionale/sport/tessere/portali.csv')->assertForbidden();
+    $this->get('/gestionale/sport/tessere')->assertOk()->assertInertia(fn (Assert $page) => $page->where('canExport', false));
 });
