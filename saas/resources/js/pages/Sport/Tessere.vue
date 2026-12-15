@@ -21,6 +21,8 @@ const addAll = () => {
     }
 };
 const filter = (key, value) => router.get('/gestionale/sport/tessere', { ente: props.filters.body, stagione: props.filters.season, stato: props.filters.status, [key]: value }, { preserveState: true, replace: true });
+// Nel template Vue non conosce URLSearchParams: l'indirizzo si compone qui.
+const portalsUrl = () => `/gestionale/sport/tessere/portali.csv?${new URLSearchParams({ ente: props.filters.body ?? '', stagione: props.filters.season ?? '', stato: props.filters.status ?? '' })}`;
 const remove = (r) => {
     if (window.confirm(`Togliere la tessera ${r.body_name} ${r.season} di ${r.person}?`)) {
         router.post(`/gestionale/sport/tessere/${r.id}/togli`, {}, { preserveScroll: true });
@@ -98,7 +100,7 @@ const tone = (s) => ({ valid: 'text-ok', expiring: 'text-warn-ink', expired: 'te
             <select class="field" aria-label="Stato" :value="filters.status" @change="filter('stato', $event.target.value)">
                 <option value="">Tutti gli stati</option><option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
-            <a v-if="canEdit" class="btn ml-auto" :href="`/gestionale/sport/tessere/portali.csv?${new URLSearchParams({ ente: filters.body ?? '', stagione: filters.season ?? '', stato: filters.status ?? '' })}`">Scarica il file per i portali degli enti</a>
+            <a v-if="canEdit" class="btn ml-auto" :href="portalsUrl()">Scarica il file per i portali degli enti</a>
         </div>
 
         <div class="card overflow-x-auto">

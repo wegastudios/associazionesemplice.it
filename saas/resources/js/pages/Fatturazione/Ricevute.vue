@@ -28,7 +28,7 @@ const fetchNow = () => router.post('/gestionale/fatture-ricevute/scarica', {}, {
             (file XML, elenchi, ricevute dello SDI). Se disdici l’Archivio, quelle già più vecchie di 12 mesi si cancellano al primo controllo programmato, non dopo un anno dalla disdetta.
         </p>
 
-        <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
+        <p v-if="errors.inbox" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">{{ errors.inbox }}</p>
 
         <div v-if="!active" class="card mb-6 p-4 text-sm">
             <h2 class="mb-1 text-lg font-semibold">La ricezione non è ancora attiva</h2>

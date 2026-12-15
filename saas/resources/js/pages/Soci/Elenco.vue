@@ -34,7 +34,7 @@ const chip = (on) => ['inline-flex min-h-10 shrink-0 items-center rounded-full b
             </template>
         </PageHeader>
 
-        <div v-if="limit" role="status" class="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+        <div v-if="limit" role="status" class="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">
             <p class="min-w-0 flex-1">{{ limit.message }}</p>
             <a v-if="limit.state !== 'warn'" href="/gestionale/abbonamento" class="btn btn-primary btn-sm min-h-11">Cambia piano</a>
         </div>

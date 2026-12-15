@@ -30,7 +30,7 @@ const when = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short'
             </p>
         </div>
 
-        <p v-if="!contactsOk" role="alert" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+        <p v-if="!contactsOk" role="alert" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">
             Manca l’email o il telefono della segreteria nei Dati dell’ente: finché non li inserisci puoi leggere lo storico, ma non mandare comunicazioni. Gli avvisi automatici continuano a partire.
         </p>
 

@@ -14,7 +14,7 @@ const org = computed(() => page.props.org);
 const user = computed(() => page.props.auth?.user);
 const can = (a) => !a || (org.value?.can ?? []).includes(a);
 const has = (p) => !p || (org.value?.packages ?? []).includes(p);
-const allowed = (i) => can(i.can) && has(i.pkg) && (!i.coins || !!org.value?.coins) && (!i.flag || !!org.value?.[i.flag]);
+const allowed = (i) => can(i.can) && has(i.pkg) && (!i.coins || !!org.value?.coins) && (!i.flag || !!org.value?.[i.flag]) && !(i.closedInDemo && page.props.demo_uploads_off);
 
 // Tutte le sezioni, raggruppate come nel foglio «Altro» e nella barra laterale (docs/DESIGN.md §5).
 const groups = [
@@ -36,7 +36,7 @@ const groups = [
         { href: '/gestionale/crediti', label: 'AssoCrediti', icon: Coins, can: 'people.view', coins: true },
     ] },
     { label: 'Gestione', items: [
-        { href: '/gestionale/abbonamento', label: 'Abbonamento e pacchetti', icon: CreditCard, can: 'org.subscription', external: true },
+        { href: '/gestionale/abbonamento', label: 'Abbonamento e pacchetti', icon: CreditCard, can: 'org.subscription', external: true, closedInDemo: true },
         { href: '/gestionale/operatori', label: 'Operatori e ruoli', icon: ShieldCheck, can: 'org.operators' },
         { href: '/gestionale/aspetto-fiscale', label: 'Aspetto fiscale', icon: Receipt, can: 'org.settings' },
         { href: '/gestionale/verifica-ricevute', label: 'Verifica delle ricevute', icon: Receipt, can: 'org.settings' },
@@ -152,7 +152,7 @@ const showAccount = ref(false);
 
         <main class="mx-auto max-w-5xl px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-8">
             <p v-if="user" class="sr-only">Collegato come {{ user.name }}</p>
-            <p v-if="org?.read_only" role="status" class="mb-4 rounded-lg bg-giallo px-4 py-3 text-sm font-semibold text-warn-ink">
+            <p v-if="org?.read_only" role="status" class="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm font-semibold text-warn-ink">
                 La prova è finita: puoi consultare i dati ma non modificarli né esportarli. Scegli un piano dal portale per tornare a lavorare.
             </p>
             <div v-if="org?.data_missing?.length" class="mb-4 rounded-xl border border-warn bg-warn-soft p-3 text-sm font-semibold text-warn-ink" role="alert">
@@ -168,7 +168,7 @@ const showAccount = ref(false);
         <nav class="print:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] shadow-bar lg:hidden" aria-label="Sezioni">
             <ul class="mx-auto grid max-w-3xl auto-cols-fr grid-flow-col">
                 <li v-for="t in tabs" :key="t.href">
-                    <Link :href="t.href" class="flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-[12px] font-semibold" :class="current(t.href) ? 'text-accent' : 'text-muted'"
+                    <Link :href="t.href" class="flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-[12px] font-semibold" :class="current(t.href) ? 'text-accent' : 'text-muted'"
                         :aria-current="current(t.href) ? 'page' : undefined">
                         <component :is="t.icon" class="size-6" :stroke-width="current(t.href) ? 2.25 : 1.75" aria-hidden="true" />{{ t.label }}
                     </Link>
