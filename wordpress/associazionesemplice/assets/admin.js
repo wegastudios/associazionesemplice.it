@@ -416,7 +416,7 @@
 				} else {
 					card.appendChild(el('input', { type: 'hidden', name: n + '[id]', value: String(b.id) }));
 					if (b.ctx && b.ctx.suspended) { card.appendChild(el('p', { 'class': 'asem-warn', text: 'Socio sospeso (inattivo): puoi pagargli un evento, non un corso né la quota.' })); }
-					else if (b.ctx && b.ctx.needs_membership && !b.ctx.is_guest && !b.ctx.is_founder) { card.appendChild(el('p', { 'class': 'asem-warn', text: 'Tessera non valida: puoi pagargli un evento; per un corso serve prima la quota associativa.' })); }
+					else if (b.ctx && b.ctx.needs_membership && !b.ctx.is_guest && !b.ctx.is_founder) { card.appendChild(el('p', { 'class': 'asem-warn', text: 'Tessera non valida: puoi pagargli un evento; per un corso serve prima la ' + (b.ctx.fee_name || 'Quota associativa').toLowerCase() + '.' })); }
 				}
 				b.lines.forEach(function (l, j) {
 					var m = n + '[lines][' + j + ']';
@@ -448,7 +448,7 @@
 				bar.appendChild(evSel); bar.appendChild(document.createTextNode(' ')); bar.appendChild(coSel);
 				if (!b.isNew && b.ctx && b.ctx.is_member && !b.ctx.is_founder && G.cats.membership) {
 					var mb = el('button', { type: 'button', 'class': 'button', text: '+ Quota associativa' });
-					mb.addEventListener('click', function () { addLine(b, { kind: 'membership', title: 'Quota associativa', amount: plain(b.ctx && b.ctx.membership_fee != null ? b.ctx.membership_fee : G.membershipFee) }); });
+					mb.addEventListener('click', function () { addLine(b, { kind: 'membership', title: (b.ctx && b.ctx.fee_name) || 'Quota associativa', amount: plain(b.ctx && b.ctx.membership_fee != null ? b.ctx.membership_fee : G.membershipFee) }); });
 					bar.appendChild(document.createTextNode(' ')); bar.appendChild(mb);
 				}
 				if (!b.isNew && b.ctx && ((b.ctx.dues && b.ctx.dues.length) || (b.ctx.bookings && b.ctx.bookings.length))) {
@@ -480,7 +480,7 @@
 				if (!res.success || !res.data.person) { return; }
 				b.ctx = res.data;
 				if (autofill) {
-					if (b.ctx.needs_membership && !b.ctx.suspended && !b.ctx.is_guest && !b.ctx.is_founder && G.cats.membership) { b.lines.push({ kind: 'membership', title: 'Quota associativa' + (b.ctx.membership ? ' ' + b.ctx.membership.year : ''), amount: plain(b.ctx.membership_fee != null ? b.ctx.membership_fee : G.membershipFee) }); }
+					if (b.ctx.needs_membership && !b.ctx.suspended && !b.ctx.is_guest && !b.ctx.is_founder && G.cats.membership) { b.lines.push({ kind: 'membership', title: (b.ctx.fee_name || 'Quota associativa') + (b.ctx.membership ? ' ' + b.ctx.membership.year : ''), amount: plain(b.ctx.membership_fee != null ? b.ctx.membership_fee : G.membershipFee) }); }
 					loadDues(b);
 				} else { render(); }
 			});
@@ -672,7 +672,7 @@
 		var plan = ctx && ctx.membership;
 		var until = (ctx && ctx.membership_until) || D.yearEndText || '';
 		var note = ctx && ctx.membership_has ? dupNote(plan.year) : plan ? 'tessera ' + plan.year + ' fino al ' + until + (plan.free ? ' · ' + plan.free + ' in omaggio' : '') : 'tessera fino al ' + until;
-		return { title: 'Quota associativa' + (plan ? ' ' + plan.year : ''), category: c.id, kind: 'membership', amount: plain(ctx && ctx.membership_fee != null ? ctx.membership_fee : D.membershipFee), note: note };
+		return { title: ((ctx && ctx.fee_name) || 'Quota associativa') + (plan ? ' ' + plan.year : ''), category: c.id, kind: 'membership', amount: plain(ctx && ctx.membership_fee != null ? ctx.membership_fee : D.membershipFee), note: note };
 	}
 	$('#asem-add-membership').addEventListener('click', function () {
 		var c = catByKind('membership'); if (!c) { return; }
@@ -764,7 +764,7 @@
 			if (ctx.is_guest) { txt += ' · non è socio: paga solo le attività'; }
 			else if (ctx.is_founder) { txt += ' · tessera sempre rinnovata'; }
 			else if (ctx.suspended) { txt += ' · ⚠ socio sospeso (inattivo): riattivalo dalla sua scheda prima di incassare'; info.className = 'asem-info asem-info-warn'; }
-			else if (ctx.needs_membership) { txt += ctx.membership_missing > 0 ? ' · ⚠ quota associativa versata in parte (' + (ctx.membership_paid / 100).toFixed(2).replace('.', ',') + ' €): mancano ' + (ctx.membership_missing / 100).toFixed(2).replace('.', ',') + ' € per la tessera' : ' · ⚠ tessera non valida: serve la quota associativa'; info.className = 'asem-info asem-info-warn'; }
+			else if (ctx.needs_membership) { txt += ctx.membership_missing > 0 ? ' · ⚠ ' + (ctx.fee_name || 'Quota associativa').toLowerCase() + ' versata in parte (' + (ctx.membership_paid / 100).toFixed(2).replace('.', ',') + ' €): mancano ' + (ctx.membership_missing / 100).toFixed(2).replace('.', ',') + ' € per la tessera' : ' · ⚠ tessera non valida: serve la ' + (ctx.fee_name || 'Quota associativa').toLowerCase() + ''; info.className = 'asem-info asem-info-warn'; }
 			else { txt += ' · tessera valida fino al ' + ctx.active_until.split('-').reverse().join('/'); }
 			info.textContent = txt;
 		});
