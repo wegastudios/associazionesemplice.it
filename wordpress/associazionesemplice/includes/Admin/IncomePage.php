@@ -196,6 +196,10 @@ final class IncomePage {
 			'txt'           => array(
 				'dup_year' => \AssociazioneSemplice\Texts::t( '⚠ il socio ha già la tessera {anno}: togli questa voce per salvare l\'incasso' ),
 				'dup'      => \AssociazioneSemplice\Texts::t( '⚠ il socio ha già la tessera: togli questa voce per salvare l\'incasso' ),
+				'dup_year_ath' => \AssociazioneSemplice\Texts::t( '⚠ il tesserato ha già la tessera {anno}: togli questa voce per salvare l\'incasso' ),
+				'dup_ath'  => \AssociazioneSemplice\Texts::t( '⚠ il tesserato ha già la tessera: togli questa voce per salvare l\'incasso' ),
+				'add'      => \AssociazioneSemplice\Texts::t( '+ Quota associativa' ),
+				'add_ath'  => \AssociazioneSemplice\Texts::t( '+ Quota di tesseramento' ),
 			),
 		);
 

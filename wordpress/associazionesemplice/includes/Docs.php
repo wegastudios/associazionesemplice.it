@@ -354,7 +354,7 @@ final class Docs {
 		$pdf->text( self::RIGHT, $y + 37, 'Il Presidente' . ( '' !== $pres ? ' ' . $pres : '' ), 9, false, 'R' );
 		$out         = $pdf->output();
 		Pdf::$filter = null;
-		return array( 'body' => $out, 'filename' => 'verbale-' . str_replace( '/', '-', $m['number'] ) . '-' . $m['kind'] . '.pdf', 'mime' => 'application/pdf' );
+		return array( 'body' => $out, 'filename' => 'verbale-' . str_replace( '/', '-', $m['number'] ) . '-' . ( 'board' === $m['kind'] ? 'consiglio' : 'assemblea' ) . '.pdf', 'mime' => 'application/pdf' );
 	}
 
 	// ---------- Risultati di una votazione ----------
@@ -404,11 +404,11 @@ final class Docs {
 		$aud = PollRules::AUDIENCE_ACTIVITY === $poll['audience'] ? 'iscritti all\'attività «' . ( Plugin::activities()->get( (int) $poll['activity_id'] )['name'] ?? '' ) . '»' : 'tutti i soci in regola';
 		$put( 'Votazione aperta dal ' . $fmt( $poll['opens_at'] ) . ' al ' . $fmt( $poll['closes_at'] ) . '. Hanno diritto al voto: ' . $aud . '.' );
 		$put( ( $poll['secret'] ? 'Voto segreto: si è registrato chi ha votato, non cosa ha scelto. ' : 'Voto palese. ' ) . ( $poll['multiple'] ? 'Si potevano scegliere più risposte' . ( $poll['max_choices'] ? ' (al massimo ' . (int) $poll['max_choices'] . ')' : '' ) . '.' : 'Si sceglieva una sola risposta.' ) );
-		$put( 'Hanno votato ' . $res['voters'] . ' soci su ' . $res['eligible'] . ' con diritto al voto.' );
+		$put( ( 1 === (int) $res['voters'] ? 'Ha votato 1 socio' : 'Hanno votato ' . $res['voters'] . ' soci' ) . ' su ' . $res['eligible'] . ' con diritto al voto.' );
 		$y += 8;
 		$put( 'Risultati', 10, true );
 		foreach ( $res['options'] as $o ) {
-			$put( $o['label'] . ': ' . $o['count'] . ' voti (' . $o['percent'] . '%)' . ( in_array( $o['id'], $res['winners'], true ) ? ' (più votata)' : '' ) );
+			$put( $o['label'] . ': ' . $o['count'] . ( 1 === (int) $o['count'] ? ' voto (' : ' voti (' ) . $o['percent'] . '%)' . ( in_array( $o['id'], $res['winners'], true ) ? ' (più votata)' : '' ) );
 			if ( $o['names'] ) {
 				$put( '   ' . implode( ', ', $o['names'] ), 9 );
 			}
