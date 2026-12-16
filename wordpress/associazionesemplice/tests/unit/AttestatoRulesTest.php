@@ -116,6 +116,13 @@ final class AttestatoRulesTest extends TestCase {
 		$this->assertSame( 8, R::next_number( 7 ) );
 	}
 
+	public function test_render_singular_with_one(): void {
+		$v = array( 'nome' => 'Anna', 'cognome' => 'Rossi', 'attivita' => 'Yoga', 'dal' => '2025-09-01', 'al' => '2026-06-30', 'presenze' => 1, 'totale' => 1, 'minuti' => 60, 'associazione' => 'ASD Prova' );
+		$this->assertSame( 'Si attesta che Anna Rossi ha partecipato a «Yoga» dal 01/09/2025 al 30/06/2026, con 1 presenza su 1 incontro, per un totale di 1 ora.', R::render( R::DEFAULT_TEXT, $v ) );
+		$v['minuti'] = 90;
+		$this->assertStringContainsString( 'per un totale di 1,5 ore.', R::render( R::DEFAULT_TEXT, $v ) );
+	}
+
 	public function test_render_with_and_without_hours(): void {
 		$v = array( 'nome' => 'Anna', 'cognome' => 'Rossi', 'attivita' => 'Yoga', 'dal' => '2025-09-01', 'al' => '2026-06-30', 'presenze' => 20, 'totale' => 25, 'minuti' => 1800, 'associazione' => 'ASD Prova' );
 		$this->assertSame( 'Si attesta che Anna Rossi ha partecipato a «Yoga» dal 01/09/2025 al 30/06/2026, con 20 presenze su 25 incontri, per un totale di 30 ore.', R::render( R::DEFAULT_TEXT, $v ) );
