@@ -86,7 +86,7 @@ final readonly class GroupBookingController
             throw ValidationException::withMessages(['ledger' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Posto ceduto.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'.' : ''));
+        return back()->with('status', 'Posto ceduto.'.($left > 0 ? ' Resta da pagare: '.Money::format($left).'. Lo trovi in «Paga online».' : ''));
     }
 
     public function decline(string $booking): RedirectResponse
