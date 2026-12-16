@@ -243,6 +243,15 @@ final class Actions {
 
 	// ---------- Soci e ospiti ----------
 
+	/** Codice fiscale scritto male: la scheda si salva lo stesso (può essere un codice provvisorio o straniero), ma chi scrive lo sa subito. */
+	public static function tax_code_note( array $person ): string {
+		$cf = (string) ( $person['tax_code'] ?? '' );
+		if ( '' === $cf || \AssociazioneSemplice\RuntsRules::ENTITY === ( $person['subject_kind'] ?? '' ) || \AssociazioneSemplice\TaxCode::is_valid( $cf ) || preg_match( '/^[0-9]{11}$/', $cf ) ) { // 11 cifre: codice provvisorio
+			return '';
+		}
+		return ' ' . \AssociazioneSemplice\Texts::t( 'Attenzione: il codice fiscale non sembra corretto, controllalo.' );
+	}
+
 	private static function save_person( array $p ): array {
 		$data = array(
 			'type'           => (string) ( $p['type'] ?? '' ),
@@ -286,14 +295,14 @@ final class Actions {
 					unset( $e ); // l'invio non è riuscito: resta nell'elenco della Bacheca
 				}
 			}
-			return array( Ui::url( 'asem-person', array( 'id' => $id ) ), 'Scheda salvata.' );
+			return array( Ui::url( 'asem-person', array( 'id' => $id ) ), 'Scheda salvata.' . ( isset( $data['tax_code'] ) ? self::tax_code_note( (array) Plugin::people()->get( $id ) ) : '' ) );
 		}
 		$id = Plugin::people()->create( $data );
 		if ( array_key_exists( 'level_id', $p ) ) {
 			Plugin::people()->set_level_and_family( $id, (int) $p['level_id'], (int) ( $p['family_head_id'] ?? 0 ) );
 		}
 		self::sync_guardians( $id, $p );
-		return array( Ui::url( 'asem-person', array( 'id' => $id ) ), 'Persona creata.' );
+		return array( Ui::url( 'asem-person', array( 'id' => $id ) ), 'Persona creata.' . self::tax_code_note( (array) Plugin::people()->get( $id ) ) );
 	}
 
 	private static function delete_person( array $p ): array {

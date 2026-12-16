@@ -10856,6 +10856,8 @@ $ap_out5 = $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@e
 asem_ok( false !== strpos( $ap_out5, 'codice fiscale' ) && false !== strpos( $ap_out5, 'value="Pia"' ), 'modulo: errori mostrati e dati già scritti mantenuti' );
 Settings::update( array( 'limits' => array_merge( (array) Settings::get( 'limits' ), array( 'apply_per_ip' => 1 ) ) ) );
 delete_transient( 'asem_ap_' . md5( \AssociazioneSemplice\ClientIp::get() ) );
+$ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@example.com', 'tax_code' => 'SBAGLIATO' ) ) ); // un errore di battitura non consuma il solo tentativo
+asem_ok( false === strpos( $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@example.com', 'tax_code' => 'SBAGLIATO' ) ) ), 'Troppi tentativi' ), 'modulo: gli errori di battitura non contano nel limite' );
 $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale6@example.com' ) ) );
 asem_ok( false !== strpos( $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale7@example.com' ) ) ), 'Troppi tentativi' ), 'modulo: limite di domande per connessione' );
 Settings::update( array( 'limits' => array_merge( (array) Settings::get( 'limits' ), array( 'apply_per_ip' => 100 ) ) ) );
@@ -14894,6 +14896,7 @@ require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dal
 require __DIR__ . '/smoke_partita_doppia.php'; // partita doppia: giornale, verifica, mastrini, sottoconti, assestamento, quote, rimborsi, beni, prospetti, anno chiuso
 require __DIR__ . '/smoke_percorsi_pagine.php'; // pagine facoltative raggiungibili anche spente (Adempimenti e Affiliazioni)
 require __DIR__ . '/smoke_titoli_pagine.php'; // titolo nella scheda del browser per le pagine fuori menu; corso o evento nel riquadro Elimina
+require __DIR__ . '/smoke_prova_generale.php'; // difetti trovati nella prova generale della 1.5.0
 require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
 require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
 require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti

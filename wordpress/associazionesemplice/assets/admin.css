@@ -393,3 +393,9 @@
 	.asem .button { max-width: 100%; white-space: normal; height: auto; }
 	.asem select, .asem input.regular-text, .asem input.large-text { max-width: 100%; box-sizing: border-box; }
 }
+
+/* Pannello a 375 px: nei moduli larghi (spesa, rimborsi, documenti, inventario, app) ogni riga sta su tutta la larghezza e i campi restano dentro lo schermo */
+@media screen and (max-width: 782px) {
+	.asem .form-table, .asem .form-table > tbody, .asem .form-table > tbody > tr, .asem .form-table > tbody > tr > th, .asem .form-table > tbody > tr > td { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
+	.asem.asem-ui .asem-filters > p { min-width: 0; max-width: 100%; }
+}

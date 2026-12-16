@@ -16,6 +16,16 @@ final class Ui {
 		return add_query_arg( array_merge( array( 'page' => $page ), $args ), admin_url( 'admin.php' ) );
 	}
 
+	/** Chi guarda può aprire questa pagina? Le pagine degli amministratori rispondono 403 agli altri: un link verso di loro non serve. */
+	public static function can_open( string $page ): bool {
+		return ( current_user_can( \AssociazioneSemplice\Plugin::CAP ) || ! in_array( $page, Admin::admin_only(), true ) ) && \AssociazioneSemplice\Employees::page_allowed( $page );
+	}
+
+	/** Il nome di una pagina: link per chi può aprirla, solo testo per gli altri. */
+	public static function page_link( string $page, string $label ): string {
+		return self::can_open( $page ) ? '<a href="' . esc_url( self::url( $page ) ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label );
+	}
+
 	public static function get_int( string $key, int $default = 0 ): int {
 		return isset( $_GET[ $key ] ) ? (int) $_GET[ $key ] : $default; // phpcs:ignore WordPress.Security.NonceVerification
 	}

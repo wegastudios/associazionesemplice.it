@@ -263,7 +263,7 @@ final class DoubleEntryBook {
 
 	/** La tessera dell'anno fiscale. */
 	public static function dues_label( int $year ): string {
-		return Settings::social_year( FiscalYears::range( $year )[1] )->label();
+		return Settings::membership_year( FiscalYears::range( $year )[1] )->label(); // la tessera segue l'anno fiscale, non quello delle attività
 	}
 
 	/**

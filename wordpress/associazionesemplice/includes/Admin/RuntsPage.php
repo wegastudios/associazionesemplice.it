@@ -87,7 +87,7 @@ final class RuntsPage {
 		if ( $man['year'] !== $year ) {
 			$vol .= '<strong class="asem-warn">' . ( $man['year'] ? 'Il numero inserito è riferito al 31 dicembre ' . (int) $man['year'] . ': aggiornalo.' : 'Non hai indicato l\'anno di riferimento.' ) . '</strong> ';
 		}
-		$vol .= 'Qui non c\'è il registro dei volontari: scrivi tu il numero in <a href="' . esc_url( Ui::url( 'asem-entity' ) ) . '">Dati dell\'ente</a>. Per aiutarti: a quella data i soci di tipo «Socio e volontario» erano ' . (int) $c['volunteer_members'] . '. Nel registro possono esserci anche volontari che non sono soci.</td></tr>';
+		$vol .= 'Qui non c\'è il registro dei volontari: scrivi tu il numero in ' . Ui::page_link( 'asem-entity', 'Dati dell\'ente' ) . '. Per aiutarti: a quella data i soci di tipo «Socio e volontario» erano ' . (int) $c['volunteer_members'] . '. Nel registro possono esserci anche volontari che non sono soci.</td></tr>';
 		echo wp_kses( $vol, Html::allowed() );
 		$workers = Runts::workers_count( $date );
 		echo wp_kses(
@@ -113,7 +113,7 @@ final class RuntsPage {
 		echo '<p>I dati al <strong>31 dicembre ' . (int) $year . '</strong> si aggiornano nel portale del RUNTS entro il <strong>' . esc_html( self::dmy( RuntsRules::june_deadline( $year ) ) ) . '</strong>. Se non è cambiato nulla rispetto all\'ultima volta, per quanto ci risulta non devi fare niente.</p>';
 		$min = Runts::minimum_state( $today );
 		if ( ! $min['applies'] ) {
-			echo '<p class="description">Il controllo del numero minimo di soci vale per le ODV e le APS: indica la sezione in <a href="' . esc_url( Ui::url( 'asem-entity' ) ) . '">Dati dell\'ente</a> per attivarlo.</p>';
+			echo '<p class="description">Il controllo del numero minimo di soci vale per le ODV e le APS: indica la sezione in ' . Ui::page_link( 'asem-entity', 'Dati dell\'ente' ) . ' per attivarlo.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link già protetto da Ui::page_link
 		} elseif ( $min['below'] ) {
 			echo wp_kses( '<div class="notice notice-warning inline"><p>' . self::minimum_text( $min ) . '</p></div>', Html::allowed() );
 		} else {

@@ -22,7 +22,7 @@ final class ProRegisters {
 		$assoc = (bool) Settings::get( 'insurance_association' );
 		$vols  = (bool) Settings::get( 'insurance_volunteers' );
 		if ( ! $assoc && ! $vols ) {
-			echo '<p>Le assicurazioni sono spente. Attivale da <a href="' . esc_url( Ui::url( 'asem-settings' ) ) . '">Impostazioni</a> (voce «Assicurazioni»): polizze dell\'associazione e registro delle assicurazioni dei volontari.</p>';
+			echo '<p>Le assicurazioni sono spente. Attivale da ' . Ui::page_link( 'asem-settings', 'Impostazioni' ) . ' (voce «Assicurazioni»): polizze dell\'associazione e registro delle assicurazioni dei volontari.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link già protetto da Ui::page_link
 			Ui::footer();
 			return;
 		}
@@ -256,9 +256,9 @@ final class ProRegisters {
 		if ( $snap ) {
 			echo '<p class="description"><strong>' . 'Rendiconto definitivo ' . esc_html( $snap['text'] ) . ' (' . esc_html( $snap['number_text'] ) . ', chiusura n. ' . (int) $snap['version'] . ( $snap['superseded'] ? ', poi riaperta' : '' ) . ').</strong> '
 				. ( $snap['retroactive'] ? 'Emesso il ' . esc_html( \AssociazioneSemplice\StatementSnapshot::dmy( (string) $snap['issued_at'] ) ) . ' per un anno già chiuso: i dati sono quelli di quel giorno, non quelli della chiusura; le voci per area sono quelle attuali. ' : 'Emesso e bloccato alla chiusura dell\'anno fiscale ' . esc_html( (string) $snap['label'] ) . ': non cambia più. ' )
-				. ( $snap['superseded'] ? 'È una chiusura precedente: l\'anno fiscale è stato riaperto.' : 'Per correggerlo riapri l\'anno fiscale da <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Anni fiscali</a>: alla nuova chiusura nasce un nuovo rendiconto e questo resta come versione precedente.' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- i valori passano da esc_html e dagli helper
+				. ( $snap['superseded'] ? 'È una chiusura precedente: l\'anno fiscale è stato riaperto.' : 'Per correggerlo riapri l\'anno fiscale da ' . Ui::page_link( 'asem-years', 'Anni fiscali' ) . ': alla nuova chiusura nasce un nuovo rendiconto e questo resta come versione precedente.' ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- i valori passano da esc_html e dagli helper
 		} elseif ( $cl ) {
-			echo '<p class="description"><strong>Anno chiuso prima che esistessero i documenti definitivi:</strong> i dati qui sotto sono quelli di oggi e possono cambiare. Dalla pagina degli <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">anni fiscali</a> puoi emetterli ora.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- indirizzo già protetto
+			echo '<p class="description"><strong>Anno chiuso prima che esistessero i documenti definitivi:</strong> i dati qui sotto sono quelli di oggi e possono cambiare. Dalla pagina degli ' . Ui::page_link( 'asem-years', 'anni fiscali' ) . ' puoi emetterli ora.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- indirizzo già protetto
 		}
 		$others = array();
 		foreach ( FiscalYears::closures( $year ) as $c ) {
@@ -296,7 +296,7 @@ final class ProRegisters {
 		echo '</tbody></table>';
 		echo '<h2>Relazione sull\'andamento della gestione</h2>';
 		if ( $cl || $snap ) { // anno fiscale chiuso: la relazione è nella fotografia e non si cambia
-			echo '<p>' . ( '' !== trim( (string) $s['notes'] ) ? nl2br( esc_html( (string) $s['notes'] ) ) : '<em>Nessuna relazione scritta.</em>' ) . '</p><p class="description">L\'anno fiscale è chiuso: la relazione è quella emessa alla chiusura. Per cambiarla riapri l\'anno fiscale da <a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Anni fiscali</a>.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<p>' . ( '' !== trim( (string) $s['notes'] ) ? nl2br( esc_html( (string) $s['notes'] ) ) : '<em>Nessuna relazione scritta.</em>' ) . '</p><p class="description">L\'anno fiscale è chiuso: la relazione è quella emessa alla chiusura. Per cambiarla riapri l\'anno fiscale da ' . Ui::page_link( 'asem-years', 'Anni fiscali' ) . '.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		} else {
 			Ui::form_open( 'asem_statement_notes', Ui::url( 'asem-statement', array( 'year' => $year ) ) );
 			echo Ui::hidden( 'year', $year ) . '<p><textarea name="notes" rows="8" class="large-text" maxlength="' . (int) Statement::MAX_NOTES . '">' . esc_textarea( $s['notes'] ) . '</textarea></p><p class="description">Compare in fondo al PDF, prima delle firme.</p><p><button class="button button-primary">Salva la relazione</button></p>'; // phpcs:ignore WordPress.Security.EscapeOutput

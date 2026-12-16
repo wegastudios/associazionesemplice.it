@@ -94,8 +94,8 @@ final class LedgerPage {
 			echo wp_kses( '<div class="notice notice-info inline"><p>' . $who . ' — <a href="' . esc_url( Ui::url( 'asem-ledger', array( 'year' => $all ? null : $year, 'account' => $acc ?: null ) ) ) . '">mostra tutta la prima nota</a></p></div>', Html::allowed() );
 		}
 		$cur = $all ? FiscalYears::current() + 1 : $year; // da «tutti gli anni» le frecce portano all'anno in corso e al precedente
-		echo wp_kses( '<p><a class="button" href="' . esc_url( Ui::url( 'asem-ledger', array_merge( $keep, array( 'year' => $cur - 1 ) ) ) ) . '">‹ ' . ( $cur - 1 ) . '</a> '
-			. ( $all ? '' : '<a class="button" href="' . esc_url( Ui::url( 'asem-ledger', array_merge( $keep, array( 'year' => $year + 1 ) ) ) ) . '">' . ( $year + 1 ) . ' ›</a> ' )
+		echo wp_kses( '<p><a class="button" href="' . esc_url( Ui::url( 'asem-ledger', array_merge( $keep, array( 'year' => $cur - 1 ) ) ) ) . '">‹ ' . esc_html( FiscalYears::label( $cur - 1 ) ) . '</a> '
+			. ( $all ? '' : '<a class="button" href="' . esc_url( Ui::url( 'asem-ledger', array_merge( $keep, array( 'year' => $year + 1 ) ) ) ) . '">' . esc_html( FiscalYears::label( $year + 1 ) ) . ' ›</a> ' )
 			. ( $filter && ! $all ? '<a class="button" href="' . esc_url( Ui::url( 'asem-ledger', array_merge( $keep, array( 'year' => 0 ) ) ) ) . '">Tutti gli anni</a> ' : '' ), Html::allowed() );
 		$accounts = array();
 		foreach ( Plugin::ledger()->accounts() as $a ) {

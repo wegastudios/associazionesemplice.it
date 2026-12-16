@@ -35,7 +35,7 @@ final class FivePmPage {
 		}
 		$cf = trim( (string) Settings::get( 'tax_code' ) );
 		if ( '' === $cf ) {
-			echo '<div class="notice notice-warning inline"><p>Manca il codice fiscale dell\'associazione: inseriscilo in <a href="' . esc_url( Ui::url( 'asem-settings' ) ) . '">Impostazioni</a>, senza non si può chiedere il 5 per mille.</p></div>';
+			echo '<div class="notice notice-warning inline"><p>Manca il codice fiscale dell\'associazione: inseriscilo in ' . Ui::page_link( 'asem-settings', 'Impostazioni' ) . ', senza non si può chiedere il 5 per mille.</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link già protetto da Ui::page_link
 		}
 		echo '<h2>Chiedi il 5 per mille ai soci</h2><p>Il messaggio con il codice fiscale compare dove inserisci lo shortcode <code>[associazionesemplice_cinquepermille]</code> (o il blocco «Associazione Semplice» → 5 per mille). Questo è il testo:</p>';
 		echo '<div class="asem-card">' . esc_html( FivePerMille::text() ) . '</div>';
