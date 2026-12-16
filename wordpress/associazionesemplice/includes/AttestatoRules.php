@@ -316,6 +316,13 @@ final class AttestatoRules {
 		if ( null === $minutes ) {
 			$template = self::without_hours( $template );
 		}
+		// Singolare con il numero 1 («1 presenza», «1 incontro», «1 ora»): vale per le frasi del modello di partenza
+		$singular = array(
+			'{presenze} presenze' => 1 === (int) ( $v['presenze'] ?? 0 ) ? '{presenze} presenza' : '{presenze} presenze',
+			'{totale} incontri'   => 1 === (int) ( $v['totale'] ?? 0 ) ? '{totale} incontro' : '{totale} incontri',
+			'{ore} ore'           => null !== $minutes && 60 === (int) $minutes ? '{ore} ora' : '{ore} ore',
+		);
+		$template = str_replace( array_keys( $singular ), array_values( $singular ), $template );
 		return strtr(
 			$template,
 			array(
