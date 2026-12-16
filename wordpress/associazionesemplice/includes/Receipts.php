@@ -580,7 +580,7 @@ final class Receipts {
 	public static function describe( array $r, ?array $payer, bool $for_payer = true ): string {
 		switch ( $r['category_kind'] ) {
 			case 'membership':
-				$what = 'Quota associativa' . ( $r['social_year'] ? ' ' . $r['social_year'] : '' );
+				$what = ( ! empty( $r['category_id'] ) && Athletes::category_id() === (int) $r['category_id'] ? Athletes::fee_name( MemberType::ATHLETE ) : 'Quota associativa' ) . ( $r['social_year'] ? ' ' . $r['social_year'] : '' );
 				break;
 			case 'activity_fee':
 				if ( ! empty( $r['session_date'] ) ) {
@@ -1010,6 +1010,9 @@ final class Receipts {
 			$cents = (int) $r['amount_cents'];
 			$total += $cents;
 			$g = $groups[ $r['category_kind'] ] ?? 'Altri versamenti';
+			if ( 'membership' === $r['category_kind'] && Athletes::category_id() === (int) $r['category_id'] ) {
+				$g = 'Quote di tesseramento sportivo';
+			}
 			$sums[ $g ] = ( $sums[ $g ] ?? 0 ) + $cents;
 			$lines = Pdf::wrap( self::describe( $r, $person ), Pdf::W - 120 - 110, 10 );
 			foreach ( $lines as $i => $line ) {

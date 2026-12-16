@@ -54,7 +54,7 @@ final class DoorSales {
 				}
 				if ( $cash_only ) {
 					$who = $people->get( $pid );
-					if ( ! $who || ! MemberType::is_member( $who['type'] ) ) {
+					if ( ! $who || ! MemberType::has_card( $who['type'] ) ) {
 						throw new \InvalidArgumentException( 'Sul posto lo staff incassa solo dai soci: gli ospiti li gestisce la segreteria.' );
 					}
 					if ( ! $people->is_active_member( $pid ) ) {
@@ -74,7 +74,7 @@ final class DoorSales {
 				$parts  = array( 'prenotato' );
 				if ( ! empty( $p['pay'] ) ) {
 					$due  = $row ? (int) $row['remaining'] : 0;
-					$skip = $row && $due > 0 && $person && MemberType::is_member( $person['type'] ) && ActivityService::owed_by_another( $row ) && ! Guardians::is_guardian_of( ActivityService::debtor_id( $row ), $pid );
+					$skip = $row && $due > 0 && $person && MemberType::has_card( $person['type'] ) && ActivityService::owed_by_another( $row ) && ! Guardians::is_guardian_of( ActivityService::debtor_id( $row ), $pid );
 					if ( $skip ) { // prenotazione fatta da un altro socio: sul posto non si chiede nulla a chi partecipa
 						$parts[] = 'contributo a carico di chi ha prenotato';
 					} elseif ( $due > 0 ) {

@@ -174,7 +174,7 @@ final class Inventory {
 			throw new \InvalidArgumentException( 'Bene non trovato.' );
 		}
 		$p = Plugin::people()->get( $person_id );
-		if ( ! $p || ! empty( $p['anonymized_at'] ) || ! MemberType::is_member( (string) $p['type'] ) ) {
+		if ( ! $p || ! empty( $p['anonymized_at'] ) || ! MemberType::has_card( (string) $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Scegli un socio o volontario.' );
 		}
 		$err = LoanRules::check_dates( $lent_on, $due_on );

@@ -32,7 +32,7 @@ final class Regulation {
 
 	/** Chi deve accettare: i soci (non gli ospiti, che partecipano tramite un socio). */
 	public static function applies_to( array $p ): bool {
-		return self::enabled() && MemberType::is_member( (string) $p['type'] );
+		return self::enabled() && MemberType::has_card( (string) $p['type'] );
 	}
 
 	/** @param int|null $by il tutore che accetta per conto di un minore (null = accetta la persona stessa) */

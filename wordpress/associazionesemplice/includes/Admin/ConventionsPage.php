@@ -98,7 +98,7 @@ final class ConventionsPage {
 		echo '<tr><th>A chi spetta</th><td><label><input type="radio" name="audience" value="all"' . checked( ConventionRules::AUDIENCE_ALL, $aud, false ) . '> Tutti i soci in regola con la tessera</label><br>'
 			. '<label><input type="radio" name="audience" value="types"' . checked( ConventionRules::AUDIENCE_TYPES, $aud, false ) . '> Solo questi tipi di socio:</label> ';
 		$chosen = $c ? (array) $c['types_list'] : array();
-		foreach ( MemberType::member_types() as $t ) {
+		foreach ( MemberType::card_types() as $t ) {
 			echo '<label style="margin-right:12px"><input type="checkbox" name="types[]" value="' . esc_attr( $t ) . '"' . checked( in_array( $t, $chosen, true ), true, false ) . '> ' . esc_html( MemberType::label( $t ) ) . '</label>';
 		}
 		echo '<p class="description">Gli ospiti e i genitori o tutori che non sono soci non vedono mai le convenzioni.</p></td></tr>';

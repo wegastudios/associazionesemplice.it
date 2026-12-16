@@ -230,8 +230,8 @@ final class Views {
 			return ''; // tessera digitale spenta nelle impostazioni
 		}
 		$people = Plugin::people();
-		$until  = ! MemberType::is_member( $p['type'] ) ? null : $people->active_until( (int) $p['id'] );
-		$active = MemberType::is_member( $p['type'] ) && $people->is_active_member( (int) $p['id'] ); // un socio sospeso o uscito non ha la tessera valida, come al controllo con il QR
+		$until  = ! MemberType::has_card( $p['type'] ) ? null : $people->active_until( (int) $p['id'] );
+		$active = MemberType::has_card( $p['type'] ) && $people->is_active_member( (int) $p['id'] ); // un socio sospeso o uscito non ha la tessera valida, come al controllo con il QR
 		$assoc  = (string) Settings::get( 'association_name' );
 		$valid  = MemberType::is_auto_renewed( $p['type'] ) ? 'Non va rinnovata' : ( $until ? self::d( $until ) : '—' );
 		if ( \AssociazioneSemplice\CardLayout::active() ) { // tessera su un'immagine dell'associazione, con i dati posizionati sopra
@@ -260,7 +260,7 @@ final class Views {
 
 	/** Solo il disegno del QR della tessera (vuoto se il QR è spento o il socio non è un socio). */
 	private static function card_qr_svg( array $p ): string {
-		if ( ! Settings::card_qr_enabled() || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! Settings::card_qr_enabled() || ! MemberType::has_card( $p['type'] ) ) {
 			return '';
 		}
 		try {
@@ -272,7 +272,7 @@ final class Views {
 
 	/** QR della tessera (si verifica al momento, anche se la tessera nel frattempo scade o si rinnova). */
 	private static function card_qr( array $p ): string {
-		if ( ! Settings::card_qr_enabled() || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! Settings::card_qr_enabled() || ! MemberType::has_card( $p['type'] ) ) {
 			return '';
 		}
 		$url = Settings::card_url( (int) $p['id'] );
@@ -875,7 +875,7 @@ final class Views {
 			. '<label>CAP <input type="text" name="zip" maxlength="12" autocomplete="postal-code" value="' . esc_attr( (string) $p['zip'] ) . '"></label>'
 			. '<label>Comune <input type="text" name="city" maxlength="100" autocomplete="address-level2" value="' . esc_attr( (string) $p['city'] ) . '"></label>'
 			. '<label>Provincia <input type="text" name="province" maxlength="5" autocomplete="address-level1" value="' . esc_attr( (string) $p['province'] ) . '"></label></div>';
-		if ( MemberType::is_member( (string) $p['type'] ) ) {
+		if ( MemberType::has_card( (string) $p['type'] ) ) {
 			$fields .= self::hidden( 'booking_by_others_shown', 1 ) . '<p><label><input type="checkbox" name="booking_by_others" value="1"' . ( empty( $p['no_booking_by_others'] ) ? ' checked' : '' ) . '> Altri soci possono prenotarmi agli eventi e iscrivermi ai corsi</label>'
 				. '<span class="asemf-small asemf-muted"> Serve il tuo cognome e il numero di tessera. Ricevi un\'email e puoi toglierti fino all\'inizio dell\'evento; il contributo è a carico di chi prenota. In un corso chi ti iscrive paga il primo mese, poi paghi tu; puoi ritirarti dalla tua area soci.</span></p>';
 		}

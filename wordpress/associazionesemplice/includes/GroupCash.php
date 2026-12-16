@@ -36,7 +36,7 @@ final class GroupCash {
 			if ( ! $acc || ! in_array( $acc['type'], array( 'cash', 'pos' ), true ) ) {
 				throw new \InvalidArgumentException( 'Sul posto si incassa in contanti o con il POS: scegli un conto di quel tipo.' );
 			}
-			if ( ! MemberType::is_member( $payer['type'] ) ) {
+			if ( ! MemberType::has_card( $payer['type'] ) ) {
 				throw new \InvalidArgumentException( 'Sul posto lo staff incassa solo dai soci: gli ospiti li gestisce la segreteria.' );
 			}
 		}
@@ -65,8 +65,8 @@ final class GroupCash {
 					throw new \InvalidArgumentException( 'Una delle persone non è stata trovata.' );
 				}
 				$name = trim( $person['first_name'] . ' ' . $person['last_name'] );
-				if ( $staff && ( ! MemberType::is_member( $person['type'] ) || ! $people->is_active_member( $pid ) ) ) {
-					throw new \InvalidArgumentException( MemberType::is_member( $person['type'] ) ? \AssociazioneSemplice\Frontend\Actions::card_invalid_staff( $name ) : 'Sul posto lo staff incassa solo dai soci: gli ospiti li gestisce la segreteria.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+				if ( $staff && ( ! MemberType::has_card( $person['type'] ) || ! $people->is_active_member( $pid ) ) ) {
+					throw new \InvalidArgumentException( MemberType::has_card( $person['type'] ) ? \AssociazioneSemplice\Frontend\Actions::card_invalid_staff( $name ) : 'Sul posto lo staff incassa solo dai soci: gli ospiti li gestisce la segreteria.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 				}
 				$b_lines = array_values( array_filter( (array) ( $b['lines'] ?? array() ), 'is_array' ) );
 				if ( ! $b_lines ) {
@@ -124,7 +124,7 @@ final class GroupCash {
 						$lines[] = array( 'category_id' => $cat_fee, 'amount_cents' => $cents, 'activity_id' => (int) ( $sess ? $sess['activity_id'] : ( $l['activity_id'] ?? 0 ) ), 'session_id' => $sid, 'person_id' => $self, 'description' => $title );
 					} elseif ( 'course' === $kind ) {
 						$aid = (int) ( $l['activity_id'] ?? 0 );
-						if ( MemberType::is_member( $person['type'] ) && ! MemberType::is_auto_renewed( $person['type'] ) && ! $has_membership_line && ! $people->is_active_member( $pid ) ) {
+						if ( MemberType::has_card( $person['type'] ) && ! MemberType::is_auto_renewed( $person['type'] ) && ! $has_membership_line && ! $people->is_active_member( $pid ) ) {
 							throw new \InvalidArgumentException( $name . ': per un corso la tessera deve essere in regola (aggiungi la quota associativa nello stesso incasso, oppure riattiva il socio).' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 						}
 						if ( $people->is_suspended( $pid ) ) {
@@ -136,7 +136,7 @@ final class GroupCash {
 						}
 						$lines[] = array( 'category_id' => $cat_fee, 'amount_cents' => $cents, 'activity_id' => $aid, 'competence_month' => $month, 'person_id' => $pid, 'description' => $title );
 					} elseif ( 'membership' === $kind ) {
-						$lines[] = array( 'category_id' => $cat_memb, 'amount_cents' => $cents, 'person_id' => $pid, 'description' => 'Quota associativa ' . $name );
+						$lines[] = array( 'category_id' => $cat_memb, 'amount_cents' => $cents, 'person_id' => $pid, 'description' => Athletes::fee_name( (string) ( $people->get( $pid )['type'] ?? '' ) ) . ' ' . $name );
 					} else {
 						throw new \InvalidArgumentException( 'Voce non riconosciuta.' );
 					}

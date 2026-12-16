@@ -224,7 +224,7 @@ final class DoubleEntryBook {
 			}
 			$income       = 'income' === $r['type'];
 			$reversal     = ! $income && in_array( $r['kind'], Labels::reversal_kinds(), true );
-			$code         = $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for( (string) $r['kind'], $income || $reversal );
+			$code         = $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for_category( (int) $r['category_id'], (string) $r['kind'], $income || $reversal );
 			$net          = (int) $r['amount_cents'] - ( null !== $r['vat_rate'] ? (int) $r['vat_cents'] : 0 );
 			$key          = ( $income || $reversal ? 'deferred_income' : 'prepaid_expense' ) . ':' . $code;
 			$sums[ $key ] = ( $sums[ $key ] ?? 0 ) + ( $reversal ? -$net : $net );
@@ -340,7 +340,7 @@ final class DoubleEntryBook {
 		}
 		$db   = Db::db();
 		$in   = implode( ',', array_fill( 0, count( $labels ), '%s' ) );
-		$rows = $db->get_results( $db->prepare( 'SELECT t.id, t.person_id, t.social_year, t.amount_cents, t.vat_rate, t.vat_cents FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.voided_at IS NULL AND t.type = 'income' AND c.kind = 'membership' AND t.person_id IS NOT NULL AND t.social_year IN ($in) ORDER BY t.tx_date, t.id", $labels ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders -- un segnaposto per tessera
+		$rows = $db->get_results( $db->prepare( 'SELECT t.id, t.person_id, t.social_year, t.amount_cents, t.vat_rate, t.vat_cents FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.voided_at IS NULL AND t.type = 'income' AND c.kind = 'membership' AND c.id <> " . Athletes::category_id() . " AND t.person_id IS NOT NULL AND t.social_year IN ($in) ORDER BY t.tx_date, t.id", $labels ), ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders -- un segnaposto per tessera
 		$out  = array();
 		foreach ( $rows as $r ) {
 			$out[ (int) $r['person_id'] . '|' . $r['social_year'] ][] = array( 'tx' => (int) $r['id'], 'cents' => (int) $r['amount_cents'] - ( null !== $r['vat_rate'] ? (int) $r['vat_cents'] : 0 ) );

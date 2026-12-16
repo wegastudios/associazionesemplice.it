@@ -21,6 +21,11 @@ final class Ui {
 		return ( current_user_can( \AssociazioneSemplice\Plugin::CAP ) || ! in_array( $page, Admin::admin_only(), true ) ) && \AssociazioneSemplice\Employees::page_allowed( $page );
 	}
 
+	/** Il nome di una persona: link alla sua scheda per chi può aprirla, solo il nome per gli altri (dipendenti senza «Anagrafica soci»). */
+	public static function person_link( int $id, string $name ): string {
+		return current_user_can( \AssociazioneSemplice\Plugin::CAP_OPS ) && self::can_open( 'asem-person' ) ? '<a href="' . esc_url( self::url( 'asem-person', array( 'id' => $id ) ) ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name );
+	}
+
 	/** Il nome di una pagina: link per chi può aprirla, solo testo per gli altri. */
 	public static function page_link( string $page, string $label ): string {
 		return self::can_open( $page ) ? '<a href="' . esc_url( self::url( $page ) ) . '">' . esc_html( $label ) . '</a>' : esc_html( $label );

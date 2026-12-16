@@ -101,7 +101,7 @@ final class ApplicationRules {
 			$errors[] = 'Il codice fiscale non è valido: controllalo (16 caratteri).';
 		}
 		if ( ! in_array( $data['type'], $types, true ) ) {
-			$errors[] = 'Scegli che tipo di socio vuoi essere.';
+			$errors[] = 'Scegli come vuoi iscriverti.';
 		}
 		// Un maggiorenne ha bisogno di email e cellulare; per un minore contano quelli del genitore.
 		if ( ! $minor || '' !== $data['email'] ) {

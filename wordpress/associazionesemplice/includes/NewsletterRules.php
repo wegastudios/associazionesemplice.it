@@ -31,7 +31,7 @@ final class NewsletterRules {
 
 	/** Stato della tessera per la lista: attiva, scaduta, sospesa o nessuna. */
 	public static function card_state( array $person, string $today ): string {
-		if ( ! MemberType::is_member( (string) ( $person['type'] ?? '' ) ) ) {
+		if ( ! MemberType::has_card( (string) ( $person['type'] ?? '' ) ) ) {
 			return 'nessuna';
 		}
 		if ( ! empty( $person['suspended_at'] ) ) {

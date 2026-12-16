@@ -66,7 +66,7 @@ final class ImportPage {
 		Ui::form_open( 'asem_import_preview', Ui::url( 'asem-import' ), true );
 		echo '<p><input type="file" name="file" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></p>';
 		$types = array();
-		foreach ( MemberType::member_types() as $t ) {
+		foreach ( MemberType::card_types() as $t ) {
 			$types[ $t ] = MemberType::label( $t );
 		}
 		$accounts = array();

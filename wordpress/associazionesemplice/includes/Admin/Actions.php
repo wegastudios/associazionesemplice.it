@@ -270,7 +270,7 @@ final class Actions {
 			'notes'          => $p['notes'] ?? '',
 			'prior_visits'   => $p['prior_visits'] ?? 0,
 		);
-		foreach ( array( 'birth_date', 'birth_place', 'approved_on', 'image_consent', 'affiliation_role', 'subject_kind', 'runts_same_section' ) as $k ) {
+		foreach ( array( 'birth_date', 'birth_place', 'approved_on', 'image_consent', 'affiliation_role', 'subject_kind', 'runts_same_section', 'ex_member' ) as $k ) {
 			if ( array_key_exists( $k, $p ) ) {
 				$data[ $k ] = $p[ $k ];
 			}
@@ -1538,7 +1538,7 @@ final class Actions {
 	/** Avviso quando si iscrive o prenota un socio con la tessera non valida: deve rinnovare (la quota compare tra i pagamenti da incassare). */
 	private static function membership_warning( int $person_id ): string {
 		$person = $person_id ? Plugin::people()->get( $person_id ) : null;
-		if ( $person && MemberType::is_member( $person['type'] ) && ! MemberType::is_auto_renewed( $person['type'] ) && ! Plugin::people()->is_active_member( $person_id ) ) {
+		if ( $person && MemberType::has_card( $person['type'] ) && ! MemberType::is_auto_renewed( $person['type'] ) && ! Plugin::people()->is_active_member( $person_id ) ) {
 			return ' Attenzione: la tessera non è valida: rinnova la quota dalla scheda del socio (la trovi anche tra i pagamenti da incassare in Bacheca).';
 		}
 		return '';
@@ -1663,11 +1663,16 @@ final class Actions {
 		if ( ! empty( $p['guests_present'] ) ) { // la casella non spuntata non arriva nel modulo
 			$ente['guests_enabled'] = ! empty( $p['guests_enabled'] ) ? 1 : 0;
 		}
+		if ( array_key_exists( 'athlete_fee', $p ) ) {
+			$ente['athlete_fee_cents']    = Money::parse( $p['athlete_fee'] ) ?? 0;
+			$ente['athlete_season_month'] = (int) ( $p['athlete_season_month'] ?? 9 );
+		}
 		if ( ! empty( $p['wpusers_present'] ) ) {
 			$ente['member_wp_users'] = ! empty( $p['member_wp_users'] ) ? 1 : 0;
 		}
 		if ( ! empty( $p['apply_present'] ) ) {
 			$ente['apply_enabled']    = ! empty( $p['apply_enabled'] ) ? 1 : 0;
+			$ente['apply_athlete']    = ! empty( $p['apply_athlete'] ) ? 1 : 0;
 			$ente['apply_volunteer']  = ! empty( $p['apply_volunteer'] ) ? 1 : 0;
 			$ente['apply_pay_online'] = ! empty( $p['apply_pay_online'] ) ? 1 : 0;
 			if ( array_key_exists( 'apply_email', $p ) ) { // il campo si vede solo se ha già un valore (eccezione facoltativa)

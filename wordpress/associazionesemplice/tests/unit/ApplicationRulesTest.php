@@ -39,7 +39,7 @@ final class ApplicationRulesTest extends TestCase {
 		$r = $this->check( array( 'privacy_ok' => '1' ) );
 		$this->assertNotEmpty( $r['errors'] );
 		$text = implode( ' ', $r['errors'] );
-		foreach ( array( 'nome e cognome', 'data di nascita', 'codice fiscale', 'tipo di socio', 'email', 'cellulare' ) as $word ) {
+		foreach ( array( 'nome e cognome', 'data di nascita', 'codice fiscale', 'come vuoi iscriverti', 'email', 'cellulare' ) as $word ) {
 			$this->assertStringContainsStringIgnoringCase( $word, $text, $word );
 		}
 	}

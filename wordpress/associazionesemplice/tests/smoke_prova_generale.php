@@ -59,3 +59,28 @@ $pg_acc = asem_render( array( \AssociazioneSemplice\Admin\AccountingPage::class,
 asem_ok( false === strpos( $pg_acc, 'page=asem-years' ), 'prova generale: in Contabilità la segreteria non ha il link agli anni fiscali' );
 wp_set_current_user( 1 );
 wp_delete_user( $pg_sec );
+
+// Corsi a turni: i dati del turno arrivano fino all'area soci (prima il socio iscritto non vedeva il suo turno).
+$pg_enr = $wpdb->get_row( 'SELECT e.activity_id, e.person_id FROM ' . \AssociazioneSemplice\Db::t( 'enrollments' ) . ' e JOIN ' . \AssociazioneSemplice\Db::t( 'activities' ) . ' a ON a.id = e.activity_id AND a.deleted_at IS NULL JOIN ' . \AssociazioneSemplice\Db::t( 'people' ) . ' p ON p.id = e.person_id AND p.deleted_at IS NULL LIMIT 1', ARRAY_A ); // phpcs:ignore WordPress.DB
+if ( $pg_enr ) {
+	$pg_st = \AssociazioneSemplice\Plugin::activities()->status_for_person( (int) $pg_enr['person_id'] );
+	asem_ok( $pg_st && ! array_diff( array( 'slot_minutes', 'slot_mode', 'slot_book', 'slot_seats' ), array_keys( $pg_st[0]['activity'] ) ), 'prova generale: i corsi del socio portano i dati dei turni' );
+}
+
+// Attestati: con la soglia a 0% serve comunque una presenza.
+asem_ok( 1 === \AssociazioneSemplice\AttestatoRules::needed( 10, 0 ) && 8 === \AssociazioneSemplice\AttestatoRules::needed( 10, 75 ) && 0 === \AssociazioneSemplice\AttestatoRules::needed( 0, 75 ), 'prova generale: presenze che servono, mai zero se ci sono incontri' );
+
+// Dopo l'accesso la segreteria arriva sulla Bacheca del plugin; chi gestisce il sito resta dove WordPress lo manda.
+$pg_sec = wp_insert_user( array( 'user_login' => 'pg_segreteria2', 'user_pass' => wp_generate_password(), 'user_email' => 'pg-seg2@example.test', 'role' => \AssociazioneSemplice\Plugin::ROLE_SECRETARY ) );
+$pg_dash = admin_url( 'admin.php?page=asem' );
+asem_ok( $pg_dash === \AssociazioneSemplice\Gatekeeper::filter_login_redirect( admin_url(), '', get_userdata( $pg_sec ) ), 'prova generale: la segreteria entra nella Bacheca del plugin' );
+asem_ok( admin_url( 'admin.php?page=asem-people' ) === \AssociazioneSemplice\Gatekeeper::filter_login_redirect( admin_url( 'admin.php?page=asem-people' ), '', get_userdata( $pg_sec ) ), 'prova generale: una pagina precisa resta quella richiesta' );
+asem_ok( admin_url() === \AssociazioneSemplice\Gatekeeper::filter_login_redirect( admin_url(), '', get_userdata( 1 ) ), 'prova generale: l\'amministratore resta sulla bacheca di WordPress' );
+
+// Nomi delle persone: con il link solo per chi apre la scheda.
+wp_set_current_user( 1 );
+asem_ok( false !== strpos( Ui::person_link( 1, 'A<b>' ), 'page=asem-person' ) && false === strpos( Ui::person_link( 1, 'A<b>' ), '<b>' ), 'prova generale: nome con link e testo protetto' );
+wp_set_current_user( 0 );
+asem_ok( 'Mario' === Ui::person_link( 1, 'Mario' ), 'prova generale: senza permesso solo il nome' );
+wp_set_current_user( 1 );
+wp_delete_user( $pg_sec );

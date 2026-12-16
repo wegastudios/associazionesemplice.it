@@ -29,10 +29,10 @@ final class CourseCredits {
 	 */
 	public static function expires_for( array $row ): string {
 		if ( isset( $row['person_type'] ) ) {
-			$guest = ! MemberType::is_member( (string) $row['person_type'] );
+			$guest = ! MemberType::has_card( (string) $row['person_type'] );
 		} else {
 			$p     = Plugin::people()->get( (int) $row['person_id'] );
-			$guest = $p && ! MemberType::is_member( (string) $p['type'] );
+			$guest = $p && ! MemberType::has_card( (string) $p['type'] );
 		}
 		return $guest ? self::expires_on_guest( (string) $row['lesson_date'] ) : self::expires_on( (string) $row['lesson_date'] );
 	}
@@ -102,7 +102,7 @@ final class CourseCredits {
 		$months = array_keys( $due );
 		sort( $months );
 		$who  = Plugin::people()->get( $person_id );
-		$guest = $who && ! MemberType::is_member( (string) $who['type'] );
+		$guest = $who && ! MemberType::has_card( (string) $who['type'] );
 		$left = array(); // mese => quanto del versato in più è ancora disponibile
 		$rows = array_reverse( $rows ); // il versato in più nasce dalle lezioni annullate dopo il pagamento: si attribuisce dalle più recenti
 		foreach ( $rows as &$r ) {

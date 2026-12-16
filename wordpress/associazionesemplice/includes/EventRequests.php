@@ -925,7 +925,7 @@ final class EventRequests {
 	private static function other_member_booker( array $row ): int {
 		$by = (int) ( $row['booked_by'] ?? 0 );
 		$p  = $by && ! empty( $row['person_id'] ) ? Plugin::people()->get( (int) $row['person_id'] ) : null;
-		if ( ! $p || (int) $p['id'] === $by || ! MemberType::is_member( (string) $p['type'] ) || Guardians::is_guardian_of( $by, (int) $p['id'] ) ) {
+		if ( ! $p || (int) $p['id'] === $by || ! MemberType::has_card( (string) $p['type'] ) || Guardians::is_guardian_of( $by, (int) $p['id'] ) ) {
 			return 0;
 		}
 		return $by;

@@ -258,7 +258,7 @@ final class CardLayout {
 			$pdf->text( $x0 + $l[ $k ]['x'] / 100 * $w, $y0 + $l[ $k ]['y'] / 100 * $h + $size * 0.85, $s, $size );
 		}
 		$pdf->color( '' );
-		if ( $l['qr']['show'] && Settings::card_qr_enabled() && MemberType::is_member( $p['type'] ) ) {
+		if ( $l['qr']['show'] && Settings::card_qr_enabled() && MemberType::has_card( $p['type'] ) ) {
 			try {
 				$m = QrCode::matrix( Settings::card_url( (int) $p['id'] ) );
 			} catch ( \InvalidArgumentException $e ) {
@@ -283,7 +283,7 @@ final class CardLayout {
 		$members = array();
 		$levels  = false;
 		foreach ( $people as $p ) {
-			if ( MemberType::is_member( $p['type'] ) ) {
+			if ( MemberType::has_card( $p['type'] ) ) {
 				$members[ (int) $p['id'] ] = (int) $p['id'];
 			}
 			$levels = $levels || ! empty( $p['level_id'] );

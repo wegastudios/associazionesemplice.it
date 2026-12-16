@@ -346,10 +346,10 @@ class PaymentService extends OfflinePayments {
 		if ( $open >= 5 ) {
 			throw new \InvalidArgumentException( 'Hai avviato molti pagamenti in poco tempo: aspetta un po\' prima di riprovare.' );
 		}
-		$year = Settings::membership_year()->label();
+		$year = Athletes::card_year( (string) ( $person['type'] ?? '' ) )->label();
 		$item = array(
 			'type' => PaymentItems::APPLICATION, 'person_id' => (int) $person['id'], 'person_name' => trim( $person['first_name'] . ' ' . $person['last_name'] ),
-			'social_year' => $year, 'amount_cents' => $cents, 'label' => 'Quota associativa ' . $year . ' (domanda di adesione)',
+			'social_year' => $year, 'amount_cents' => $cents, 'label' => Athletes::fee_name( (string) ( $person['type'] ?? '' ) ) . ' ' . $year . ' (domanda di adesione)',
 		);
 		$item['key'] = PaymentItems::key( $item );
 		$items       = array( $item );
@@ -526,7 +526,7 @@ class PaymentService extends OfflinePayments {
 		$this->update( (int) $p['id'], $data );
 		Audit::log( 'payment.paid', 'payment', (int) $p['id'], array( 'provider' => $p['provider'], 'cents' => $paid_cents, 'application' => 1 ) );
 		if ( $person && empty( $person['application_status'] ) && $paid_cents === (int) $p['amount_cents'] ) { // domanda già approvata: la quota si registra ora
-			$this->application_settle( (int) $person['id'], Settings::membership_year()->label() );
+			$this->application_settle( (int) $person['id'], Athletes::card_year( (string) $person['type'] )->label() );
 		}
 		return true;
 	}

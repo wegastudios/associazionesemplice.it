@@ -51,7 +51,7 @@ final class CardVerify {
 		}
 		$people = Plugin::people();
 		$p      = $people->get( $parsed[0] );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			return array( 'status' => 'invalid', 'person' => null, 'until' => null );
 		}
 		$until = $people->active_until( (int) $p['id'] );

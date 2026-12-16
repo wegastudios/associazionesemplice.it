@@ -132,7 +132,7 @@ final class Wallet {
 
 	/** @return array dati della tessera di un socio, comuni ai due wallet */
 	public static function card_data( array $person ): array {
-		if ( ! MemberType::is_member( $person['type'] ) ) {
+		if ( ! MemberType::has_card( $person['type'] ) ) {
 			throw new \InvalidArgumentException( 'Gli ospiti non hanno la tessera.' );
 		}
 		$until = MemberType::is_auto_renewed( $person['type'] ) ? null : Plugin::people()->active_until( (int) $person['id'] );
@@ -189,7 +189,7 @@ final class Wallet {
 
 	/** Pulsanti "Aggiungi al wallet" per la tessera digitale del socio (vuoto se nessun wallet è configurato). */
 	public static function buttons( array $person ): string {
-		if ( ! MemberType::is_member( $person['type'] ) ) {
+		if ( ! MemberType::has_card( $person['type'] ) ) {
 			return '';
 		}
 		$html = '';

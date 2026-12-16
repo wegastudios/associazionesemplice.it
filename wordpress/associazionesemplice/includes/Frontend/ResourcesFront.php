@@ -60,7 +60,7 @@ final class ResourcesFront {
 	/** Il socio collegato all'utente (non un ospite). @throws \InvalidArgumentException */
 	private static function actor(): array {
 		$p = Access::current_person();
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Per farlo devi entrare come socio.' );
 		}
 		return $p;

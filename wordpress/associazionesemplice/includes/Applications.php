@@ -35,6 +35,9 @@ final class Applications {
 		if ( ! empty( Settings::get( 'apply_volunteer' ) ) ) {
 			$out[ MemberType::VOLUNTEER ] = MemberType::label( MemberType::VOLUNTEER );
 		}
+		if ( ! empty( Settings::get( 'apply_athlete' ) ) ) {
+			$out[ MemberType::ATHLETE ] = MemberType::label( MemberType::ATHLETE );
+		}
 		return $out;
 	}
 
@@ -301,9 +304,9 @@ final class Applications {
 		$text = 'Ciao ' . $name . ",\n\nabbiamo ricevuto la domanda di adesione" . ( $minor ? ' di ' . ApplicationRules::mail_name( $d['first_name'] ) : '' ) . ". La segreteria la esamina e ti risponde per email.\n\n";
 		if ( $fee > 0 ) {
 			if ( self::online_payment() ) {
-				$text .= 'La quota associativa è di ' . Money::format( $fee ) . '. Se vuoi puoi pagarla subito online da questo link (vale ' . self::PAY_DAYS . " giorni):\n" . self::pay_url( $id ) . "\n\nSe la domanda non viene accettata, ti restituiamo la quota.\n\n";
+				$text .= ( MemberType::ATHLETE === $d['type'] ? 'La quota di tesseramento' : 'La quota associativa' ) . ' è di ' . Money::format( $fee ) . '. Se vuoi puoi pagarla subito online da questo link (vale ' . self::PAY_DAYS . " giorni):\n" . self::pay_url( $id ) . "\n\nSe la domanda non viene accettata, ti restituiamo la quota.\n\n";
 			} else {
-				$text .= 'La quota associativa è di ' . Money::format( $fee ) . ": si paga in sede, alla segreteria.\n\n";
+				$text .= ( MemberType::ATHLETE === $d['type'] ? 'La quota di tesseramento' : 'La quota associativa' ) . ' è di ' . Money::format( $fee ) . ": si paga in sede, alla segreteria.\n\n";
 			}
 		}
 		$text .= 'Se non hai fatto tu la domanda, ignora questo messaggio.';
@@ -369,7 +372,7 @@ final class Applications {
 				throw new \InvalidArgumentException( 'L\'email del genitore è già usata da un ospite, che non può entrare nell\'area soci: iscrivilo come socio o cambia l\'email, poi riprova.' );
 			}
 		}
-		$year = Settings::membership_year()->label();
+		$year = Athletes::card_year( (string) $row['type'] )->label();
 		if ( $gd && ! $guardian ) {
 			$guardian_id = self::register_guardian( $gd );
 			$guardian    = $people->get( $guardian_id );
@@ -405,7 +408,7 @@ final class Applications {
 		if ( $confirm ) {
 			GuardianConsent::begin( $id, (int) $guardian['id'] ); // all'indirizzo già registrato per il genitore
 		}
-		$msg = 'Domanda approvata: tessera n. ' . $card . '. ' . ( $guardian ? 'L\'email al genitore è stata inviata.' : 'Il link per scegliere la password è stato inviato al nuovo socio.' );
+		$msg = 'Domanda approvata: tessera n. ' . $card . '. ' . ( $guardian ? 'L\'email al genitore è stata inviata.' : 'Il link per scegliere la password è stato inviato ' . ( MemberType::ATHLETE === $row['type'] ? 'al nuovo tesserato.' : 'al nuovo socio.' ) );
 		if ( $confirm ) {
 			$msg .= ' Il genitore è già in anagrafica: gli è stata inviata un\'email per confermare che ha accettato lui, a nome del minore, regolamento, privacy e immagini. Finché non conferma, il collegamento con il minore non si crea e le accettazioni non risultano a suo nome (lo vedi nella scheda del minore).';
 		}

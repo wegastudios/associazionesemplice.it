@@ -85,6 +85,9 @@ final class Levels {
 
 	/** Quota associativa piena del livello (centesimi): quella del livello o, se vuota, la quota predefinita di Impostazioni. */
 	public static function base_fee( ?array $person ): int {
+		if ( $person && MemberType::ATHLETE === ( $person['type'] ?? '' ) ) {
+			return (int) Settings::get( 'athlete_fee_cents' ); // il tesserato sportivo ha una quota sua, uguale per tutti
+		}
 		$default = (int) Settings::get( 'membership_fee_cents' );
 		if ( ! Edition::has( 'levels' ) ) {
 			return $default; // senza le quote diverse (edizione gratuita o licenza scaduta) c'è una quota sola

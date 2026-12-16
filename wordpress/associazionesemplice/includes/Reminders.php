@@ -258,18 +258,19 @@ final class Reminders {
 		$ago   = gmdate( 'Y-m-d', strtotime( $today . ' -' . Limits::get( 'reminders_expired_days' ) . ' days' ) );
 		$n     = 0;
 		foreach ( Plugin::people()->search() as $p ) {
-			if ( ! MemberType::is_member( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) || empty( $p['active_until'] ) ) {
+			if ( ! MemberType::has_card( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) || empty( $p['active_until'] ) ) {
 				continue;
 			}
 			$until = (string) $p['active_until'];
+			$what  = MemberType::ATHLETE === $p['type'] ? 'di tesserato sportivo ' : 'associativa ';
 			if ( $until >= $today && $until <= $soon ) {
 				$kind = 'membership_soon';
 				$subj = 'La tua tessera sta per scadere';
-				$body = 'la tua tessera associativa scade il ' . ( new \DateTimeImmutable( $until ) )->format( 'd/m/Y' ) . '. Puoi rinnovarla in segreteria o, dove previsto, online dall\'area soci.';
+				$body = 'la tua tessera ' . $what . 'scade il ' . ( new \DateTimeImmutable( $until ) )->format( 'd/m/Y' ) . '. Puoi rinnovarla in segreteria o, dove previsto, online dall\'area soci.';
 			} elseif ( $until < $today && $until >= $ago ) {
 				$kind = 'membership_expired';
 				$subj = 'La tua tessera è scaduta';
-				$body = 'la tua tessera associativa è scaduta il ' . ( new \DateTimeImmutable( $until ) )->format( 'd/m/Y' ) . '. Per prenotare eventi e corsi devi rinnovarla: scrivi alla segreteria.';
+				$body = 'la tua tessera ' . $what . 'è scaduta il ' . ( new \DateTimeImmutable( $until ) )->format( 'd/m/Y' ) . '. Per prenotare eventi e corsi devi rinnovarla: scrivi alla segreteria.';
 			} else {
 				continue;
 			}

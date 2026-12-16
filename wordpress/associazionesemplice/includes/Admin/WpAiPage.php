@@ -41,7 +41,7 @@ final class WpAiPage {
 
 		// Valori usati quando manca la colonna
 		$types = array();
-		foreach ( MemberType::member_types() as $t ) {
+		foreach ( MemberType::card_types() as $t ) {
 			$types[ $t ] = MemberType::label( $t );
 		}
 		$accounts = array();

@@ -169,6 +169,9 @@ final class Exports {
 		foreach ( MemberType::member_types() as $t ) {
 			$csv .= self::line( array( MemberType::label( $t ), $r['members_by_type'][ $t ] ?? 0 ) );
 		}
+		if ( ! empty( $r['members_by_type'][ MemberType::ATHLETE ] ) ) {
+			$csv .= self::line( array( MemberType::label( MemberType::ATHLETE ), $r['members_by_type'][ MemberType::ATHLETE ] ) );
+		}
 		$csv .= "\r\n" . self::line( array( 'ATTIVITÀ', 'Referente', 'Iscritti attivi', 'Incassi', 'Costi', "Resta all'associazione" ) );
 		foreach ( $r['activities'] as $a ) {
 			$csv .= self::line( array( $a['activity']['name'], $a['activity']['instructor_name'], $a['participants'], Money::plain( $a['income'] ), Money::plain( $a['cost'] ), Money::plain( $a['margin'] ) ) );

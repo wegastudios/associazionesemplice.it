@@ -460,7 +460,7 @@ final class ActivitiesPage {
 		if ( $pk ) {
 			$html .= '<details class="asem-detail"><summary><strong>Pacchetti con ingressi ancora da usare (' . count( $pk ) . ')</strong></summary><table class="widefat striped"><thead><tr><th>Persona</th><th>Pacchetto</th><th>Ingressi rimasti</th></tr></thead><tbody>';
 			foreach ( $pk as $r ) {
-				$html .= '<tr><td><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $r['person_id'] ) ) ) . '">' . esc_html( $r['name'] ) . '</a></td><td>' . esc_html( $r['label'] ) . '</td><td>' . (int) $r['left'] . ' su ' . (int) $r['total'] . '</td></tr>';
+				$html .= '<tr><td>' . Ui::person_link( (int) $r['person_id'], $r['name'] ) . '</td><td>' . esc_html( $r['label'] ) . '</td><td>' . (int) $r['left'] . ' su ' . (int) $r['total'] . '</td></tr>';
 			}
 			$html .= '</tbody></table></details>';
 		}
@@ -1000,7 +1000,7 @@ final class ActivitiesPage {
 			echo '<table class="widefat striped"><thead><tr><th>Giorno</th><th>Persona</th><th>Iscrizione</th><th></th></tr></thead><tbody>';
 			foreach ( $rows as $r ) {
 				$state = empty( $r['enrollment_id'] ) ? 'non iscritto' : ( $r['trial_from'] === $r['trial_date'] ? 'iscritto, paga da questo giorno' : 'iscritto da ' . Ui::month( (string) $r['start_month'] ) );
-				echo '<tr><td>' . esc_html( Ui::date( (string) $r['trial_date'] ) ) . '</td><td><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => (int) $r['person_id'] ) ) ) . '">' . esc_html( trim( $r['first_name'] . ' ' . $r['last_name'] ) ) . '</a></td><td>' . esc_html( $state ) . '</td><td>';
+				echo '<tr><td>' . esc_html( Ui::date( (string) $r['trial_date'] ) ) . '</td><td>' . Ui::person_link( (int) $r['person_id'], trim( $r['first_name'] . ' ' . $r['last_name'] ) ) . '</td><td>' . esc_html( $state ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Ui::person_link protegge nome e link
 				if ( $r['trial_from'] !== $r['trial_date'] ) {
 					Ui::form_open( 'asem_trial_remove', $back . '#asem-trials', false, 'asem-inline' );
 					echo wp_kses( Ui::hidden( 'trial_id', (int) $r['id'] ) . Ui::hidden( 'activity_id', $id ) . '<button class="button button-small" data-confirm="Togliere questa prova?">Togli</button>', Html::allowed() );
@@ -1109,13 +1109,13 @@ final class ActivitiesPage {
 			$e      = $s['enrollment'];
 			$active = null === $e['end_month'];
 			$label  = trim( ( $e['card_number'] ? 'n.' . $e['card_number'] . ' · ' : '' ) . $e['first_name'] . ' ' . $e['last_name'] );
-			echo wp_kses( '<details class="asem-detail"><summary><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $e['person_id'] ) ) ) . '"><strong>' . esc_html( $label ) . '</strong></a> '
+			echo wp_kses( '<details class="asem-detail"><summary><strong>' . Ui::person_link( (int) $e['person_id'], $label ) . '</strong> '
 				. '<em>(' . esc_html( MemberType::label( $e['type'] ) ) . ')</em> — ' . Ui::pay_status( $s['summary'] )
 				. ( $active ? '' : ' <span class="asem-warn">· cancellato dopo ' . esc_html( Ui::month( $e['end_month'] ) ) . '</span>' )
 				. ( self::variant_text( $activity, $e ) )
 				. ( $active ? self::slot_text( $activity, (int) $e['person_id'] ) : '' )
 				. (string) apply_filters( 'asem_course_enrolled_extra', '', $activity, $e, $s['summary'] ) // la Pro: pagare il mese nella moneta interna
-				. ( (int) $s['summary']['balance'] < 0 ? ' <a class="button button-small button-primary" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => (int) $e['person_id'], 'due' => 1 ) ) ) . '">Paga</a>' : '' )
+				. ( (int) $s['summary']['balance'] < 0 && Ui::can_open( 'asem-income' ) ? ' <a class="button button-small button-primary" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => (int) $e['person_id'], 'due' => 1 ) ) ) . '">Paga</a>' : '' )
 				. ( current_user_can( Plugin::CAP ) ? ' ' . self::cancel_control( $id, array( 'id' => (int) $e['person_id'], 'first_name' => (string) $e['first_name'], 'last_name' => (string) $e['last_name'] ), 0, 'Elimina' ) : '' )
 				. '</summary>', Html::allowed() );
 			if ( ! empty( $e['trial_from'] ) ) {
@@ -1228,7 +1228,7 @@ final class ActivitiesPage {
 		}
 		$rows = '';
 		foreach ( $debtors as $d ) {
-			$rows .= '<tr><td><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $d['person_id'] ) ) ) . '">' . esc_html( '' !== $d['name'] ? $d['name'] : '#' . $d['person_id'] ) . '</a></td>'
+			$rows .= '<tr><td>' . Ui::person_link( (int) $d['person_id'], '' !== $d['name'] ? $d['name'] : '#' . $d['person_id'] ) . '</td>'
 				. '<td>' . esc_html( $d['what'] ? implode( ', ', $d['what'] ) : '—' ) . '</td><td>' . Ui::money( (int) $d['cents'] ) . '</td></tr>';
 		}
 		return '<details class="asem-detail asem-to-collect" style="margin-top:8px"><summary>Dettagli: da chi (' . count( $debtors ) . ')</summary>'
@@ -1304,7 +1304,7 @@ final class ActivitiesPage {
 			$members = array();
 			if ( ! $lazy ) {
 				$members = array_values( array_filter( Plugin::people()->search_light(), function ( $p ) {
-					return MemberType::is_member( $p['type'] );
+					return MemberType::has_card( $p['type'] );
 				} ) );
 			}
 			$ctx = array( 'accounts' => $accounts, 'types' => $types, 'default' => $default ? (int) $default['id'] : null, 'members' => $members );
@@ -1500,7 +1500,7 @@ final class ActivitiesPage {
 				echo '<table class="widefat striped"><thead><tr><th>Persona</th><th>Tipo</th><th>Contributo</th><th>Stato</th><th>Ingresso</th><th></th></tr></thead><tbody>';
 				foreach ( $bookings as $b ) {
 					$label = trim( ( $b['card_number'] ? 'n.' . $b['card_number'] . ' · ' : '' ) . $b['first_name'] . ' ' . $b['last_name'] );
-					echo wp_kses( '<tr><td><a href="' . esc_url( Ui::url( 'asem-person', array( 'id' => $b['person_id'] ) ) ) . '">' . esc_html( $label ) . '</a></td><td>' . esc_html( MemberType::label( $b['type'] ) ) . ( MemberType::GUEST === $b['type'] && $b['active'] ? '<br>' . PeoplePage::guest_badge( ( $gov = null === $gov ? Plugin::people()->guest_overview() : $gov )[ (int) $b['person_id'] ] ?? null ) : '' ) . '</td>'
+					echo wp_kses( '<tr><td>' . Ui::person_link( (int) $b['person_id'], $label ) . '</td><td>' . esc_html( MemberType::label( $b['type'] ) ) . ( MemberType::GUEST === $b['type'] && $b['active'] ? '<br>' . PeoplePage::guest_badge( ( $gov = null === $gov ? Plugin::people()->guest_overview() : $gov )[ (int) $b['person_id'] ] ?? null ) : '' ) . '</td>'
 						. '<td>' . esc_html( Money::format( (int) $b['fee_due_cents'] ) ) . '</td><td>' . ( $b['active'] ? Ui::booking_state( $b ) : ( 'transferred' === $b['status'] ? '<span class="asem-warn">posto ceduto a un\'altra persona' : '<span class="asem-warn">prenotazione annullata' ) . ( $b['paid'] > 0 ? ' · versati ' . esc_html( Money::format( $b['paid'] ) ) . ' da rimborsare' : '' ) . '</span>' ) . '</td><td>', Html::allowed() );
 					self::checkin_cell( $b, (int) $s['id'], $id, $back, $cancelled );
 					echo '</td><td>';

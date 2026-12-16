@@ -37,6 +37,8 @@ final class Settings {
 			'social_year_start_month' => 1,    // l'anno sociale (tessere e attività) inizia a gennaio; si sceglie in modo indipendente dall'anno fiscale
 			'fiscal_start_month'      => 1,     // l'anno fiscale (bilancio e rendiconto) inizia a gennaio, cioè come l'anno fiscale; vale per tutte le edizioni; si sceglie in modo indipendente dall'anno sociale
 			'membership_fee_cents'    => 1000,  // quota associativa proposta negli incassi
+			'athlete_fee_cents'       => 1000,  // quota di tesseramento dei tesserati sportivi (non soci), per una stagione
+			'athlete_season_month'    => 9,     // mese di inizio della stagione sportiva: la tessera dei tesserati vale 12 mesi da lì
 			'founder_years'           => 99,    // durata della tessera del socio fondatore
 			'guest_max_events'        => 2,     // quante volte un non socio può partecipare (eventi e corsi) prima di doversi iscrivere; 0 = nessun limite
 			'board_councillors'       => 7,     // posti da consigliere nel consiglio direttivo (più 1 presidente e 1 vicepresidente)
@@ -112,6 +114,7 @@ final class Settings {
 			'member_wp_users'         => 0,         // 0 = i soci entrano con un link o un codice via email e non hanno un utente WordPress (consigliato); 1 = si crea anche un utente WordPress per ogni socio (scelta dell'amministratore)
 			'guests_enabled'          => 1,         // si accettano ospiti (non soci): se spento non si registrano e spariscono dall'area soci
 			'apply_enabled'           => 0,         // domanda di adesione online per chi non è ancora socio: spenta di default
+			'apply_athlete'           => 0,         // dalla domanda online si può chiedere il tesseramento sportivo, senza diventare soci
 			'apply_volunteer'         => 0,         // nella domanda si può chiedere anche di essere «socio e volontario»
 			'apply_pay_online'        => 0,         // nella domanda si può pagare subito la quota online (se c'è un metodo di pagamento attivo)
 			'apply_email'             => '',        // a chi arriva l'avviso di una nuova domanda (vuoto = l'indirizzo del sito)
@@ -213,6 +216,8 @@ final class Settings {
 			throw new \InvalidArgumentException( FiscalYears::start_month_locked_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}
 		$clean['membership_fee_cents']    = max( 0, (int) $clean['membership_fee_cents'] );
+		$clean['athlete_fee_cents']       = max( 0, (int) $clean['athlete_fee_cents'] );
+		$clean['athlete_season_month']    = max( 1, min( 12, (int) $clean['athlete_season_month'] ) );
 		$clean['founder_years']           = max( 1, (int) $clean['founder_years'] );
 		$clean['guest_max_events']         = max( 0, min( 20, (int) $clean['guest_max_events'] ) );
 		$clean['board_councillors']       = max( 0, min( 30, (int) $clean['board_councillors'] ) );
@@ -259,7 +264,7 @@ final class Settings {
 		$clean['card_text']               = mb_substr( trim( (string) $clean['card_text'] ), 0, 160 );
 		$clean['payment_hint']            = '' === trim( (string) $clean['payment_hint'] ) ? self::DEFAULT_PAYMENT_HINT : mb_substr( trim( (string) $clean['payment_hint'] ), 0, 300 );
 		$clean['gate_message']            = mb_substr( trim( (string) $clean['gate_message'] ), 0, 200 );
-		$clean['wpai_default_type']       = MemberType::is_member( (string) $clean['wpai_default_type'] ) ? (string) $clean['wpai_default_type'] : MemberType::ORDINARY;
+		$clean['wpai_default_type']       = MemberType::has_card( (string) $clean['wpai_default_type'] ) ? (string) $clean['wpai_default_type'] : MemberType::ORDINARY;
 		$clean['wpai_default_account_id'] = max( 0, (int) $clean['wpai_default_account_id'] );
 		$clean['wpai_keep_balances']      = empty( $clean['wpai_keep_balances'] ) ? 0 : 1;
 		$clean['card_qr_enabled']         = empty( $clean['card_qr_enabled'] ) ? 0 : 1;
@@ -282,6 +287,7 @@ final class Settings {
 		$clean['delete_on_uninstall']     = empty( $clean['delete_on_uninstall'] ) ? 0 : 1;
 		$clean['join_mode']             ='invite' === $clean['join_mode'] ? 'invite' : 'request';
 		$clean['apply_enabled']           = empty( $clean['apply_enabled'] ) ? 0 : 1;
+		$clean['apply_athlete']           = empty( $clean['apply_athlete'] ) ? 0 : 1;
 		$clean['apply_volunteer']         = empty( $clean['apply_volunteer'] ) ? 0 : 1;
 		$clean['apply_pay_online']        = empty( $clean['apply_pay_online'] ) ? 0 : 1;
 		$clean['apply_email']             = is_email( trim( (string) $clean['apply_email'] ) ) ? strtolower( trim( (string) $clean['apply_email'] ) ) : '';

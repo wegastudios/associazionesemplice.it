@@ -59,6 +59,7 @@ final class PeoplePage {
 		// le azioni meno frequenti stanno in un foglio: dal basso sul telefono, al centro sul computer
 		echo wp_kses(
 			'<dialog class="asem-sheet" id="asem-people-more" aria-labelledby="asem-people-more-t"><h2 id="asem-people-more-t">Altre azioni</h2><div class="asem-sheet-actions">'
+			. '<a class="button" href="' . esc_url( Ui::url( 'asem-person', array( 'type' => MemberType::ATHLETE ) ) ) . '">Nuovo tesserato sportivo</a>'
 			. $guest_link
 			. '<a class="button" href="' . esc_url( Ui::url( 'asem-import' ) ) . '">Importa da Excel/CSV</a>'
 			. Exports::link( 'people', array(), 'Scarica per Excel' )
@@ -112,7 +113,7 @@ final class PeoplePage {
 			} else {
 				$state = Ui::state( 'danger', 'Senza tessera' );
 			}
-			if ( MemberType::is_member( $p['type'] ) && ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
+			if ( MemberType::has_card( $p['type'] ) && ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
 				$state .= '<br>' . self::invite_link( $p );
 			}
 			echo '<tr><td data-label="Tessera">' . esc_html( (string) $p['card_number'] ?: '—' ) . '</td>';
@@ -206,7 +207,7 @@ final class PeoplePage {
 			return MemberType::is_member( $x['type'] ) && (int) $x['id'] !== $id;
 		} ) );
 
-		Ui::header( $p ? $people->full_name( $p ) : ( MemberType::GUEST === $type ? 'Nuovo ospite' : 'Nuovo socio' ), '<a class="page-title-action" href="' . esc_url( Ui::url( 'asem-people' ) ) . '">← Elenco</a>' );
+		Ui::header( $p ? $people->full_name( $p ) : ( MemberType::GUEST === $type ? 'Nuovo ospite' : ( MemberType::ATHLETE === $type ? 'Nuovo tesserato sportivo' : 'Nuovo socio' ) ), '<a class="page-title-action" href="' . esc_url( Ui::url( 'asem-people' ) ) . '">← Elenco</a>' );
 
 		echo '<div class="asem-cols"><div class="asem-col">';
 		Ui::form_open( 'asem_save_person', $back );
@@ -215,6 +216,12 @@ final class PeoplePage {
 		echo '<table class="form-table asem-form"><tbody>';
 		echo wp_kses( '<tr><th>Tipo</th><td><select name="type" id="asem-type">' . Ui::options( MemberType::labels(), $type ) . '</select>', Html::allowed() );
 		echo '<p class="description" id="asem-type-hint"></p></td></tr>';
+		if ( $p && MemberType::is_member( (string) $p['type'] ) ) { // da socio a tesserato: cosa resta nel libro soci
+			echo '<tr class="asem-row-exmember"><th>Finora era socio</th><td>'
+				. '<label><input type="radio" name="ex_member" value="left" checked> Era davvero socio: nel libro soci resta la sua riga, con l\'uscita di oggi</label><br>'
+				. '<label><input type="radio" name="ex_member" value="error"> Era registrato come socio per errore: la sua riga esce dal libro soci</label>'
+				. '<p class="description">Gli incassi già registrati non cambiano. Gli anni fiscali chiusi restano com\'erano. La tessera in corso vale fino alla sua scadenza, poi rinnova con la quota di tesseramento.</p></td></tr>';
+		}
 		$lv_opts = '<option value="">Livello predefinito del tipo</option>';
 		foreach ( \AssociazioneSemplice\Levels::all() as $lv ) {
 			$sel = $p && (int) $p['level_id'] === (int) $lv['id'];
@@ -261,7 +268,7 @@ final class PeoplePage {
 			. ( $minor ? ' <strong class="asem-warn">minorenne</strong>' : '' )
 			. '<p class="description">Facoltativa; serve per i minorenni (che hanno un tutore) e per i controlli sui certificati.</p></td></tr>';
 		echo '<tr><th>Luogo di nascita</th><td><input type="text" name="birth_place" value="' . esc_attr( $val( 'birth_place' ) ) . '" class="regular-text" maxlength="120" placeholder="Comune (e provincia)"><p class="description">Facoltativo; il libro dei soci lo riporta.</p></td></tr>';
-		if ( MemberType::is_member( $type ) ) {
+		if ( MemberType::has_card( $type ) ) {
 			$guardians = $id ? \AssociazioneSemplice\Guardians::of( $id ) : array();
 			$cands     = array_values( array_filter( $people->search_light(), function ( $x ) use ( $id ) {
 				return (int) $x['id'] !== $id && MemberType::GUEST !== $x['type']; // basta che il genitore sia censito: socio o «genitore o tutore»; chi opera sul sito deve avere l'email
@@ -295,7 +302,7 @@ final class PeoplePage {
 		if ( MemberType::is_member( $type ) ) {
 			echo '<tr><th>Data della delibera</th><td><input type="date" name="approved_on" value="' . esc_attr( $val( 'approved_on' ) ) . '"><p class="description">Quando il consiglio direttivo ha accettato la domanda (per un minore vale la stessa data). Se la lasci vuota, il libro dei soci riporta la data di ingresso; con una domanda online si compila da sola all\'approvazione.</p></td></tr>';
 		}
-		if ( MemberType::is_member( $type ) ) {
+		if ( MemberType::has_card( $type ) ) {
 			$ic = $val( 'image_consent' );
 			echo wp_kses( '<tr><th>Foto e video</th><td><select name="image_consent">' . Ui::options( array( '1' => 'Acconsente alla pubblicazione', '0' => 'Non acconsente' ), '' === (string) $ic ? '' : (string) (int) $ic, 'Non ancora chiesto' ) . '</select>'
 				. '<p class="description">Per un minorenne risponde il tutore che opera sul sito, anche verso l\'altro genitore.</p></td></tr>', Html::allowed() );
@@ -388,22 +395,25 @@ final class PeoplePage {
 			echo '</div>';
 			return;
 		}
+		if ( MemberType::ATHLETE === $p['type'] ) {
+			echo '<p>Tesserato sportivo: partecipa alle attività ma non è socio (niente assemblee, voto, cariche e libro soci). La tessera vale per la stagione sportiva.' . ( ! empty( $p['ex_member_on'] ) ? ' Nel libro soci risulta uscito il ' . esc_html( Ui::date( (string) $p['ex_member_on'] ) ) . '.' : '' ) . '</p>';
+		}
 		$until  = $people->active_until( (int) $p['id'] );
 		$active = $until && $until >= current_time( 'Y-m-d' );
 		echo wp_kses( '<p>' . ( $active ? '<strong class="asem-ok">Tessera valida fino al ' . Ui::date( $until ) . '</strong>' : '<strong class="asem-neg">Tessera non valida' . ( $until ? ' (scaduta il ' . Ui::date( $until ) . ')' : '' ) . '</strong>' ) . '</p>', Html::allowed() );
-		if ( ! $active && MemberType::is_member( $p['type'] ) && ! MemberType::is_auto_renewed( $p['type'] ) ) { // quota versata a rate
+		if ( ! $active && MemberType::has_card( $p['type'] ) && ! MemberType::is_auto_renewed( $p['type'] ) ) { // quota versata a rate
 			$m_year    = $people->membership_plan( (int) $p['id'], current_time( 'Y-m-d' ) )['year'];
 			$m_missing = $people->membership_missing( $p, $m_year );
 			if ( $m_missing > 0 ) {
 				$m_fee = \AssociazioneSemplice\Levels::fee_for( $p );
-				echo '<p>Quota associativa ' . esc_html( $m_year ) . ': versati <strong>' . esc_html( \AssociazioneSemplice\Money::format( $m_fee - $m_missing ) ) . '</strong> su ' . esc_html( \AssociazioneSemplice\Money::format( $m_fee ) ) . ', mancano <strong>' . esc_html( \AssociazioneSemplice\Money::format( $m_missing ) ) . '</strong>. La tessera si attiva a quota saldata. <a class="button button-small" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => $p['id'], 'due' => 1 ) ) ) . '">Incassa il saldo</a></p>';
+				echo '<p>' . esc_html( \AssociazioneSemplice\Athletes::fee_name( (string) $p['type'] ) ) . ' ' . esc_html( $m_year ) . ': versati <strong>' . esc_html( \AssociazioneSemplice\Money::format( $m_fee - $m_missing ) ) . '</strong> su ' . esc_html( \AssociazioneSemplice\Money::format( $m_fee ) ) . ', mancano <strong>' . esc_html( \AssociazioneSemplice\Money::format( $m_missing ) ) . '</strong>. La tessera si attiva a quota saldata. <a class="button button-small" href="' . esc_url( Ui::url( 'asem-income', array( 'person_id' => $p['id'], 'due' => 1 ) ) ) . '">Incassa il saldo</a></p>';
 			}
 		}
 		if ( MemberType::is_auto_renewed( $p['type'] ) ) {
 			echo '<p class="description">Socio fondatore: la tessera è sempre rinnovata (scadenza a ' . (int) Settings::get( 'founder_years' ) . ' anni dall\'ingresso).</p></div>';
 			return;
 		}
-		$cur = Settings::membership_year();
+		$cur = \AssociazioneSemplice\Athletes::card_year( (string) $p['type'] );
 		$dmy  = function ( \DateTimeImmutable $d ): string {
 			return $d->format( 'd/m/Y' );
 		};
@@ -420,7 +430,7 @@ final class PeoplePage {
 		echo '<p class="description">' . esc_html( Texts::t( 'Incassando la quota associativa la tessera si attiva da sola. Qui la attivi a mano, senza incasso: il motivo è obbligatorio e va nel registro delle azioni.' ) ) . '</p>';
 		if ( ! empty( $p['suspended_at'] ) ) {
 			Ui::form_open( 'asem_reactivate_member', Ui::url( 'asem-person', array( 'id' => $p['id'] ) ), false, 'asem-inline' );
-			echo wp_kses( '<p><strong class="asem-warn">Socio sospeso dal ' . esc_html( mysql2date( 'd/m/Y', $p['suspended_at'] ) ) . ' (inattivo).</strong> ' . Ui::hidden( 'id', $p['id'] ) . '<button class="button">Riattiva il socio</button> <span class="description">Va riattivato a mano prima di poter incassare la quota o prenotare.</span></p>', Html::allowed() );
+			echo wp_kses( '<p><strong class="asem-warn">Sospeso dal ' . esc_html( mysql2date( 'd/m/Y', $p['suspended_at'] ) ) . ' (inattivo).</strong> ' . Ui::hidden( 'id', $p['id'] ) . '<button class="button">Riattiva il socio</button> <span class="description">Va riattivato a mano prima di poter incassare la quota o prenotare.</span></p>', Html::allowed() );
 			Ui::form_close();
 		} else {
 			Ui::form_open( 'asem_suspend_member', Ui::url( 'asem-person', array( 'id' => $p['id'] ) ), false, 'asem-inline' );
@@ -468,7 +478,7 @@ final class PeoplePage {
 
 	/** Accesso all'area soci di un socio: attivo, oppure link di attivazione da mandare (WhatsApp o copia). */
 	private static function panel_access( array $p ): void {
-		if ( ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! MemberType::has_card( $p['type'] ) ) {
 			return;
 		}
 		echo '<div class="asem-card"><h2>Accesso all\'area soci</h2>';
@@ -563,7 +573,7 @@ final class PeoplePage {
 		}
 		Ui::form_open( 'asem_promote_guest', Ui::url( 'asem-person', array( 'id' => (int) $p['id'] ) ), false, 'asem-confirm' );
 		echo wp_kses( '<details style="margin-top:10px"' . ( $ov && $ov['flag'] ? ' open' : '' ) . '><summary><strong>Iscrivi come socio</strong></summary>' . Ui::hidden( 'id', $p['id'] )
-			. '<p>Email (facoltativa) <input type="email" name="email" value="' . esc_attr( (string) $p['email'] ) . '"> tipo <select name="type">' . Ui::options( array( MemberType::ORDINARY => MemberType::label( MemberType::ORDINARY ), MemberType::VOLUNTEER => MemberType::label( MemberType::VOLUNTEER ) ), MemberType::ORDINARY ) . '</select> '
+			. '<p>Email (facoltativa) <input type="email" name="email" value="' . esc_attr( (string) $p['email'] ) . '"> tipo <select name="type">' . Ui::options( array( MemberType::ORDINARY => MemberType::label( MemberType::ORDINARY ), MemberType::VOLUNTEER => MemberType::label( MemberType::VOLUNTEER ), MemberType::ATHLETE => MemberType::label( MemberType::ATHLETE ) ), MemberType::ORDINARY ) . '</select> '
 			. 'n. tessera (facoltativo) <input type="text" name="card_number" class="small-text"></p>'
 			. '<p><label><input type="checkbox" name="membership" value="1" checked> Segna la quota del ' . esc_html( \AssociazioneSemplice\Settings::membership_year()->label() ) . ' come pagata</label> <button class="button button-primary">Iscrivi come socio</button></p>'
 			. '<p class="description">La scheda resta la stessa: tutte le partecipazioni e i pagamenti già registrati restano collegati. Si crea l\'utente per l\'area soci.</p></details>', Html::allowed() );
@@ -573,7 +583,7 @@ final class PeoplePage {
 
 	/** QR di verifica della tessera: si può stampare o girare al socio (è lo stesso che vede nella sua area soci). */
 	private static function panel_card_qr( array $p ): void {
-		if ( ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! MemberType::has_card( $p['type'] ) ) {
 			return;
 		}
 		$html = '<div class="asem-card"><h2>Tessera</h2><p><a class="button" target="_blank" rel="noopener" href="' . esc_url( \AssociazioneSemplice\CardLayout::pdf_url( (int) $p['id'] ) ) . '">Tessera in PDF (da stampare)</a></p>';
@@ -683,7 +693,7 @@ final class PeoplePage {
 
 	/** Ruolo Segreteria: lavora su soci, attività e contabilità senza essere amministratore del sito. */
 	private static function panel_secretary( array $p ): void {
-		if ( \AssociazioneSemplice\MemberType::GUEST === $p['type'] || ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
+		if ( in_array( $p['type'], array( MemberType::GUEST, MemberType::ATHLETE ), true ) || ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
 			return;
 		}
 		$user = ! empty( $p['wp_user_id'] ) ? get_userdata( (int) $p['wp_user_id'] ) : null; // senza utente WordPress (accesso proprio) lo si crea quando si dà il ruolo
@@ -702,7 +712,7 @@ final class PeoplePage {
 
 	/** Permesso di registrare spese dall'area soci (per chi non usa l'amministrazione del sito). */
 	private static function panel_treasurer( array $p ): void {
-		if ( MemberType::GUEST === $p['type'] || ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
+		if ( in_array( $p['type'], array( MemberType::GUEST, MemberType::ATHLETE ), true ) || ! \AssociazioneSemplice\PeopleService::has_access( $p ) ) {
 			return;
 		}
 		$on = \AssociazioneSemplice\Access::is_treasurer( (int) ( $p['wp_user_id'] ?? 0 ) );

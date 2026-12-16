@@ -209,7 +209,7 @@ class LedgerService {
 		if ( null !== $this->bulk && isset( $this->bulk['kind'][ $kind ] ) ) {
 			return $this->bulk['kind'][ $kind ];
 		}
-		$id = (int) $this->db()->get_var( $this->db()->prepare( 'SELECT id FROM ' . Db::t( 'categories' ) . ' WHERE kind = %s AND deleted_at IS NULL LIMIT 1', $kind ) );
+		$id = (int) $this->db()->get_var( $this->db()->prepare( 'SELECT id FROM ' . Db::t( 'categories' ) . ' WHERE kind = %s AND id <> %d AND deleted_at IS NULL ORDER BY id LIMIT 1', $kind, Athletes::category_id() ) ); // la voce dei tesserati è della stessa natura ma non è quella dei soci
 		if ( $id && null !== $this->bulk ) {
 			$this->bulk['kind'][ $kind ] = $id;
 		}
@@ -641,7 +641,7 @@ class LedgerService {
 					throw new \InvalidArgumentException( Texts::t( 'Voce {n}: la persona non è prenotata a questa data.', array( 'n' => $n ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 				}
 				$bk = Plugin::activities()->booking( $session_id, (int) $person['id'] );
-				if ( $bk && empty( $l['participant_pays'] ) && $payer && (int) $payer['id'] === (int) $person['id'] && MemberType::is_member( (string) $person['type'] ) && ActivityService::owed_by_another( $bk ) && ! Guardians::is_guardian_of( ActivityService::debtor_id( $bk ), (int) $person['id'] ) ) {
+				if ( $bk && empty( $l['participant_pays'] ) && $payer && (int) $payer['id'] === (int) $person['id'] && MemberType::has_card( (string) $person['type'] ) && ActivityService::owed_by_another( $bk ) && ! Guardians::is_guardian_of( ActivityService::debtor_id( $bk ), (int) $person['id'] ) ) {
 					throw new \InvalidArgumentException( Texts::t( 'Voce {n}: il contributo è a carico di chi ha prenotato: incassalo da quella persona.', array( 'n' => $n ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 				}
 			} elseif ( $session_id ) {
@@ -653,8 +653,13 @@ class LedgerService {
 				if ( ! $person ) {
 					throw new \InvalidArgumentException( Texts::t( 'Voce {n}: indica di quale socio è la quota associativa.', array( 'n' => $n ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 				}
-				if ( ! MemberType::is_member( $person['type'] ) ) {
+				if ( ! MemberType::has_card( $person['type'] ) ) {
 					throw new \InvalidArgumentException( Texts::t( 'Voce {n}: un ospite o un genitore/tutore non è socio e non paga la quota associativa.', array( 'n' => $n ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
+				}
+				if ( MemberType::ATHLETE === $person['type'] ) {
+					$cat = $this->category( Athletes::ensure_category() ); // la quota di un tesserato non è una quota associativa: ha la sua voce
+				} elseif ( (int) $cat['id'] === Athletes::category_id() ) {
+					$cat = $this->category( $this->category_id_of_kind( 'membership' ) );
 				}
 				if ( MemberType::is_auto_renewed( $person['type'] ) ) {
 					throw new \InvalidArgumentException( Texts::t( 'Voce {n}: il socio fondatore ha la tessera sempre rinnovata.', array( 'n' => $n ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
@@ -1018,6 +1023,11 @@ class LedgerService {
 		if ( ! $cat ) {
 			throw new \InvalidArgumentException( 'Voce non valida.' );
 		}
+		$who   = 'membership' === $cat['kind'] && ! empty( $d['person_id'] ) ? Plugin::people()->get( (int) $d['person_id'] ) : null;
+		$sport = $who && MemberType::ATHLETE === $who['type'];
+		if ( $sport ) {
+			$cat = $this->category( Athletes::ensure_category() ); // la quota importata di un tesserato va nella sua voce
+		}
 		return $this->insert_tx(
 			array(
 				'tx_date'          => $d['date'],
@@ -1030,7 +1040,7 @@ class LedgerService {
 				'person_id'        => ! empty( $d['person_id'] ) ? (int) $d['person_id'] : null,
 				'description'      => mb_substr( trim( (string) ( $d['description'] ?? '' ) ), 0, 255 ),
 				'competence_month' => ! empty( $d['month'] ) ? $d['month'] : null,
-				'social_year'      => 'membership' === $cat['kind'] ? Settings::membership_year( (string) $d['date'] )->label() : null,
+				'social_year'      => 'membership' === $cat['kind'] ? Athletes::card_year( $sport ? MemberType::ATHLETE : '', (string) $d['date'] )->label() : null,
 				'import_batch'     => ! empty( $d['batch'] ) ? (int) $d['batch'] : null,
 				'document_ref'     => ! empty( $d['ref'] ) ? mb_substr( trim( (string) $d['ref'] ), 0, 80 ) : null,
 			)

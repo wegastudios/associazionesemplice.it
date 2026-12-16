@@ -151,7 +151,7 @@ final class ResourcesPage {
 			array_filter(
 				Plugin::people()->search_light(),
 				function ( $p ) {
-					return \AssociazioneSemplice\MemberType::is_member( $p['type'] );
+					return \AssociazioneSemplice\MemberType::has_card( $p['type'] );
 				}
 			)
 		);

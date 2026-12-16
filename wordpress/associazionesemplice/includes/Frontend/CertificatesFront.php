@@ -15,7 +15,7 @@ final class CertificatesFront {
 
 	/** La sezione dell'area soci per la persona. Vuota se non è attiva o non riguarda questa persona. */
 	public static function section( array $p ): string {
-		if ( ! Edition::has( 'medical' ) || empty( Settings::get( 'cert_show_member' ) ) || ! MemberType::is_member( (string) $p['type'] ) ) {
+		if ( ! Edition::has( 'medical' ) || empty( Settings::get( 'cert_show_member' ) ) || ! MemberType::has_card( (string) $p['type'] ) ) {
 			return '';
 		}
 		$pid = (int) $p['id'];

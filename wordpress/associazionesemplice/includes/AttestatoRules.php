@@ -186,7 +186,7 @@ final class AttestatoRules {
 
 	/** Presenze che servono per raggiungere la soglia su quel numero di incontri. */
 	public static function needed( int $totale, int $min_pct ): int {
-		return (int) ceil( $totale * max( 0, min( 100, $min_pct ) ) / 100 );
+		return $totale > 0 ? max( 1, (int) ceil( $totale * max( 0, min( 100, $min_pct ) ) / 100 ) ) : 0; // almeno una presenza, anche con la soglia a 0%
 	}
 
 	/** Raggiunge la soglia? (confronto esatto, senza arrotondamenti: 3 su 4 è il 75%). */

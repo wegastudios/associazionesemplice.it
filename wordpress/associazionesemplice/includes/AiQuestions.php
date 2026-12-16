@@ -83,7 +83,7 @@ final class AiQuestions {
 	public static function members_active( array $years ): array {
 		$rows = array();
 		foreach ( $years as $y ) {
-			$rows[] = array( FiscalYears::label( $y ), (int) array_sum( Plugin::people()->count_by_type_for_year( Settings::membership_year( self::cutoff( $y ) ) ) ) );
+			$rows[] = array( FiscalYears::label( $y ), (int) array_sum( array_intersect_key( Plugin::people()->count_by_type_for_year( Settings::membership_year( self::cutoff( $y ) ) ), array_flip( MemberType::member_types() ) ) ) );
 		}
 		return array( 'rows' => $rows, 'money' => false, 'people' => false );
 	}

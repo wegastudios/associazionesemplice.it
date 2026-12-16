@@ -66,7 +66,7 @@ final class MemberSession {
 			return false;
 		}
 		foreach ( Plugin::people()->dependents_of( (int) $p['id'] ) as $w ) {
-			if ( MemberType::is_member( (string) $w['type'] ) && ! self::is_out( $w ) ) {
+			if ( MemberType::has_card( (string) $w['type'] ) && ! self::is_out( $w ) ) {
 				return true;
 			}
 		}

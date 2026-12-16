@@ -202,6 +202,17 @@ final class ChartOfAccounts {
 		return $map[ $kind ] ?? ( $income ? 'RG.A.R10' : 'RG.A.C7' );
 	}
 
+	/**
+	 * Conto di partenza di una voce: quello della sua natura, tranne per le quote dei tesserati sportivi, che non essendo associati partono dai
+	 * ricavi verso terzi. Da far controllare ai consulenti: l'ente lo cambia nel piano dei conti.
+	 */
+	public static function default_for_category( int $category_id, string $kind, bool $income ): string {
+		if ( $income && 'membership' === $kind && $category_id > 0 && Athletes::category_id() === $category_id ) {
+			return 'RG.A.R7';
+		}
+		return self::default_for( $kind, $income );
+	}
+
 	/** Le disponibilità liquide di un conto della prima nota: la cassa in cassa, il resto in banca. */
 	public static function financial_for( string $account_type ): string {
 		return 'cash' === $account_type ? self::CASH : self::BANK;
