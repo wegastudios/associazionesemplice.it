@@ -138,7 +138,7 @@ class PeopleService {
 		}
 		if ( ! empty( $f['status'] ) ) {
 			$status  = (string) $f['status'];
-			$members = MemberType::member_types();
+			$members = MemberType::card_types();
 			$in      = '(' . implode( ',', array_fill( 0, count( $members ), '%s' ) ) . ')';
 			if ( 'norules' === $status ) {
 				if ( ! Regulation::enabled() ) {
@@ -412,7 +412,7 @@ class PeopleService {
 	/** Sospende un socio (inattivo: non prenota e non compare tra quelli da rinnovare) finché non rinnova o non lo si riattiva. */
 	public function suspend( int $person_id ): void {
 		$p = $this->get( $person_id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Si possono sospendere solo i soci (non i fondatori né gli ospiti).' );
 		}
 		$this->db()->update( Db::t( 'people' ), array( 'suspended_at' => Db::now() ), array( 'id' => $person_id ) );
@@ -441,7 +441,7 @@ class PeopleService {
 		$limit = gmdate( 'Y-m-d', strtotime( Db::today() . ' -' . $months . ' months' ) );
 		$out   = array();
 		foreach ( $this->search_light( array(), true ) as $p ) { // servono solo tipo, sospensione e scadenza
-			if ( ! MemberType::is_member( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) || empty( $p['active_until'] ) ) {
+			if ( ! MemberType::has_card( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) || empty( $p['active_until'] ) ) {
 				continue;
 			}
 			if ( $p['active_until'] < $limit ) {
@@ -798,7 +798,7 @@ class PeopleService {
 		if ( ! $p || MemberType::GUEST !== $p['type'] ) {
 			throw new \InvalidArgumentException( 'Solo un ospite può essere iscritto come socio da qui.' );
 		}
-		$type = MemberType::is_member( (string) ( $in['type'] ?? '' ) ) && ! MemberType::is_auto_renewed( (string) $in['type'] ) ? (string) $in['type'] : MemberType::ORDINARY;
+		$type = MemberType::pays_fee( (string) ( $in['type'] ?? '' ) ) ? (string) $in['type'] : MemberType::ORDINARY;
 		$this->update(
 			$id,
 			array(
@@ -807,7 +807,7 @@ class PeopleService {
 			)
 		);
 		if ( ! empty( $in['membership'] ) ) {
-			$this->set_membership( $id, Settings::membership_year()->label(), true, 'manual', null, Texts::t( 'Passaggio da ospite a socio' ) );
+			$this->set_membership( $id, Athletes::card_year( $type )->label(), true, 'manual', null, Texts::t( MemberType::ATHLETE === $type ? 'Passaggio da ospite a tesserato sportivo' : 'Passaggio da ospite a socio' ) );
 		}
 		Audit::log( 'person.promoted', 'person', $id, array( 'from' => 'guest', 'to' => $type ) );
 		GuestInvite::forget_person( $id ); // è diventato socio: l'avviso «da invitare ad associarsi» non serve più
@@ -945,6 +945,15 @@ class PeopleService {
 			throw new \InvalidArgumentException( 'Un socio non può diventare ospite.' );
 		}
 		$this->assert_valid( $d, $id );
+		$to_athlete = MemberType::is_member( $current['type'] ) && MemberType::ATHLETE === $d['type'];
+		$to_member  = MemberType::ATHLETE === $current['type'] && MemberType::is_member( $d['type'] );
+		$passage    = $to_athlete ? Athletes::leave_fields( $current, (string) ( $input['ex_member'] ?? '' ) ) : array(); // controlla prima di scrivere
+		if ( $to_member ) {
+			$passage = array( 'ex_member_on' => null, 'ex_member_type' => null, 'ex_member_reason' => null );
+			if ( empty( $input['keep_joined_on'] ) && (string) $d['joined_on'] === (string) $current['joined_on'] && Db::today() !== (string) ( $current['ex_member_on'] ?? '' ) ) { // chi era passato a tesserato oggi per sbaglio torna com'era
+				$d['joined_on'] = Db::today(); // socio da oggi: il tesseramento di prima non conta nel libro soci
+			}
+		}
 
 		$user_id = $current['wp_user_id'] ? (int) $current['wp_user_id'] : null;
 		if ( MemberType::can_login( $d['type'] ) ) {
@@ -985,9 +994,12 @@ class PeopleService {
 				'image_consent_at' => $d['image_consent'] === ( null === $current['image_consent'] ? null : (int) $current['image_consent'] ) ? $current['image_consent_at'] : ( null === $d['image_consent'] ? null : Db::now() ),
 				'image_consent_by' => $d['image_consent'] === ( null === $current['image_consent'] ? null : (int) $current['image_consent'] ) ? $current['image_consent_by'] : $this->image_consent_giver( $current ),
 				'updated_at'     => Db::now(),
-			),
+			) + $passage,
 			array( 'id' => $id )
 		);
+		if ( $to_member ) {
+			Athletes::end_season_cards( $id );
+		}
 
 		$was_founder = MemberType::is_auto_renewed( $current['type'] );
 		$is_founder  = MemberType::is_auto_renewed( $d['type'] );
@@ -1006,7 +1018,7 @@ class PeopleService {
 	 */
 	public function detach_email( int $id ): void {
 		$p = $this->get( $id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'L\'email si scollega solo dai soci.' );
 		}
 		if ( empty( $p['email'] ) && empty( $p['wp_user_id'] ) ) {
@@ -1028,7 +1040,7 @@ class PeopleService {
 	/** Scollega il numero di telefono di un socio (gli ospiti no: il cellulare è il loro dato d'identità). */
 	public function detach_phone( int $id ): void {
 		$p = $this->get( $id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Il telefono si scollega solo dai soci.' );
 		}
 		if ( empty( $p['phone'] ) ) {
@@ -1252,14 +1264,14 @@ class PeopleService {
 		if ( ! $p ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
 		}
-		if ( ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( MemberType::GUARDIAN === $p['type'] ? 'Un genitore o tutore non è un socio: non ha iscrizione né tessera.' : 'Gli ospiti non sono soci: non hanno iscrizione.' );
 		}
 		if ( MemberType::is_auto_renewed( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Il socio fondatore ha la tessera sempre valida: non c\'è nulla da rinnovare o togliere.' );
 		}
 		$reason = mb_substr( trim( $reason ), 0, 200 );
-		list( $label, $from, $to ) = $this->membership_span( $person_id, $year_label );
+		list( $label, $from, $to ) = $this->membership_span( $person_id, $year_label, (string) $p['type'] );
 		YearLock::assert_range_open( $from, $to ); // una tessera che cade interamente in anni fiscali chiusi non si aggiunge né si toglie: l'anno fiscale va riaperto
 		if ( $enabled ) {
 			$this->upsert_membership( $person_id, $label, $from, $to, $source, $tx_id );
@@ -1274,12 +1286,12 @@ class PeopleService {
 	 * nemmeno se nel frattempo è cambiato il mese di inizio dell'anno sociale. Altrimenti si parte dall'anno della tessera con il mese in vigore.
 	 */
 	/** @return array{0:string,1:string,2:string} etichetta, dal, al */
-	private function membership_span( int $person_id, string $label ): array {
+	private function membership_span( int $person_id, string $label, string $type = '' ): array {
 		$row = $this->db()->get_row( $this->db()->prepare( 'SELECT social_year, valid_from, valid_to FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = %d AND social_year = %s AND deleted_at IS NULL', $person_id, $label ), ARRAY_A );
 		if ( $row ) {
 			return array( (string) $row['social_year'], (string) $row['valid_from'], (string) $row['valid_to'] );
 		}
-		$year = MembershipRules::from_label( $label, Settings::membership_start_month() );
+		$year = MembershipRules::from_label( $label, Athletes::card_start_month( $type ) );
 		return array( $year->label(), $year->start()->format( 'Y-m-d' ), $year->end()->format( 'Y-m-d' ) );
 	}
 
@@ -1299,7 +1311,8 @@ class PeopleService {
 	 * @return array{year:string, free:?string}
 	 */
 	public function membership_plan( int $person_id, string $date ): array {
-		$cur  = Settings::membership_year( $date );
+		$p    = $this->get( $person_id );
+		$cur  = Athletes::card_year( $p ? (string) $p['type'] : '', $date );
 		$open = MembershipRules::renewal_open( $cur, $date, Settings::renewal_days() );
 		return MembershipRules::plan( $cur, $open, $open && $this->has_membership( $person_id, $cur->label() ), $open && $this->has_membership( $person_id, $cur->previous()->label() ) );
 	}
@@ -1308,7 +1321,7 @@ class PeopleService {
 	public function membership_paid( int $person_id, string $year_label ): int {
 		return (int) $this->db()->get_var(
 			$this->db()->prepare(
-				'SELECT COALESCE(SUM(t.amount_cents + t.discount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id = %d AND t.social_year = %s AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership'", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi tabella interni
+				'SELECT COALESCE(SUM(t.amount_cents + t.discount_cents), 0) FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id = %d AND t.social_year = %s AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership'" . Athletes::fee_where(), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi tabella interni
 				$person_id,
 				$year_label
 			)
@@ -1345,7 +1358,7 @@ class PeopleService {
 			return $db->prepare( '%s', $y );
 		}, $years ) );
 		$rows  = $db->get_results(
-			'SELECT t.person_id, t.social_year, SUM(t.amount_cents + t.discount_cents) AS s FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id IN (" . implode( ',', array_map( 'intval', array_keys( $year_of ) ) ) . ") AND t.social_year IN ($in_y) AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership' GROUP BY t.person_id, t.social_year", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id interi e anni già preparati
+			'SELECT t.person_id, t.social_year, SUM(t.amount_cents + t.discount_cents) AS s FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id IN (" . implode( ',', array_map( 'intval', array_keys( $year_of ) ) ) . ") AND t.social_year IN ($in_y) AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership'" . Athletes::fee_where() . ' GROUP BY t.person_id, t.social_year', // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id interi e anni già preparati
 			ARRAY_A
 		) ?: array();
 		foreach ( $rows as $r ) {
@@ -1366,6 +1379,13 @@ class PeopleService {
 	 */
 	public function membership_plans_many( array $ids, string $date ): array {
 		$ids  = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		$ath  = $ids ? array_map( 'intval', $this->db()->get_col( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE type = '" . MemberType::ATHLETE . "' AND id IN (" . implode( ',', $ids ) . ')' ) ?: array() ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- id interi
+		$sport = array();
+		foreach ( $ath as $aid ) { // i tesserati seguono la stagione sportiva, non l'anno dei soci
+			$sport[ $aid ] = $this->membership_plan( $aid, $date );
+		}
+		$all = $ids;
+		$ids = array_values( array_diff( $ids, $ath ) );
 		$cur  = Settings::membership_year( $date );
 		$open = MembershipRules::renewal_open( $cur, $date, Settings::renewal_days() );
 		$have = array();
@@ -1383,7 +1403,7 @@ class PeopleService {
 		foreach ( $ids as $id ) {
 			$out[ $id ] = MembershipRules::plan( $cur, $open, $open && isset( $have[ $id ][ $cur->label() ] ), $open && isset( $have[ $id ][ $prev ] ) );
 		}
-		return $out;
+		return $sport ? array_replace( array_fill_keys( $all, array() ), $out, $sport ) : $out;
 	}
 
 	/**
@@ -1460,7 +1480,7 @@ class PeopleService {
 			return;
 		}
 		if ( $this->membership_missing( $p, (string) $row['social_year'] ) > 0 ) {
-			$span = $this->membership_span( (int) $p['id'], (string) $row['social_year'] );
+			$span = $this->membership_span( (int) $p['id'], (string) $row['social_year'], (string) $p['type'] );
 			YearLock::assert_range_open( $span[1], $span[2] ); // la tessera di un anno fiscale chiuso non decade
 			$this->db()->update( Db::t( 'memberships' ), array( 'deleted_at' => Db::now() ), array( 'person_id' => (int) $p['id'], 'social_year' => (string) $row['social_year'] ) );
 			Audit::log( 'membership.removed', 'person', (int) $p['id'], array( 'social_year' => $row['social_year'], 'source' => 'void_partial', 'transaction' => $tx_id ) );

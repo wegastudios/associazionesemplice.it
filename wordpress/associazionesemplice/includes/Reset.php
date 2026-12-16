@@ -72,7 +72,7 @@ final class Reset {
 		};
 		$files = count( self::private_files() );
 		return array(
-			'people'       => $n( 'people', "deleted_at IS NULL AND type NOT IN ('guest','guardian')" ),
+			'people'       => $n( 'people', "deleted_at IS NULL AND type NOT IN ('guest','guardian','athlete')" ),
 			'guests'       => $n( 'people', "deleted_at IS NULL AND type = 'guest'" ),
 			'activities'   => $n( 'activities' ),
 			'transactions' => $n( 'transactions', 'voided_at IS NULL' ),
@@ -134,6 +134,7 @@ final class Reset {
 			delete_metadata( 'user', 0, $meta, '', true );
 		}
 		delete_metadata( 'post', 0, '_asem_access_activities', '', true );
+		delete_option( Athletes::CATEGORY_OPTION ); // la voce dei tesserati rinasce al primo incasso
 		delete_option( Guardians::INVITED_OPTION ); // riferimenti a persone che non ci sono più
 
 		if ( self::FACTORY === $mode ) {

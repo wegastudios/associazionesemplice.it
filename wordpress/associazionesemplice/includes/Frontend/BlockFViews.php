@@ -116,7 +116,7 @@ final class BlockFViews {
 	public static function members(): string {
 		return Views::with_person(
 			function ( $p ) {
-				if ( ! MemberType::is_member( (string) $p['type'] ) ) {
+				if ( ! MemberType::has_card( (string) $p['type'] ) ) {
 					return '<div class="asemf-notice">Le convenzioni sono riservate ai soci con la tessera valida.</div>';
 				}
 				$html = self::section_members( $p );

@@ -317,7 +317,7 @@ final class Guardians {
 	public static function invite_adult( int $person_id ): void {
 		$people = Plugin::people();
 		$p      = $people->get( $person_id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
 		}
 		if ( Age::is_minor( $p['birth_date'] ?? null, Db::today() ) ) {

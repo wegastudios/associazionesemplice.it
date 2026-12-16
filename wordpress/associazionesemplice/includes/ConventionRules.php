@@ -93,7 +93,7 @@ final class ConventionRules {
 
 	/** Tipi di socio scelti, ripuliti: solo tipi che sono soci veri, senza doppi. @return string[] */
 	public static function clean_types( array $types ): array {
-		return array_values( array_intersect( MemberType::member_types(), array_map( 'trim', array_map( 'strval', $types ) ) ) );
+		return array_values( array_intersect( MemberType::card_types(), array_map( 'trim', array_map( 'strval', $types ) ) ) );
 	}
 
 	/**
@@ -103,7 +103,7 @@ final class ConventionRules {
 	 * @param string[] $types tipi scelti (usati solo con AUDIENCE_TYPES)
 	 */
 	public static function is_entitled( string $audience, array $types, string $person_type, bool $active_member ): bool {
-		if ( ! $active_member || ! MemberType::is_member( $person_type ) ) {
+		if ( ! $active_member || ! MemberType::has_card( $person_type ) ) {
 			return false;
 		}
 		if ( self::AUDIENCE_TYPES === $audience ) {

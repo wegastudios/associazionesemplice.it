@@ -92,7 +92,7 @@ final class IncompleteCards {
 		for ( $offset = 0; ; $offset += self::CHUNK ) {
 			$rows = $db->get_results(
 				$db->prepare(
-					'SELECT * FROM ' . Db::t( 'people' ) . " WHERE deleted_at IS NULL AND application_status IS NULL AND anonymized_at IS NULL AND left_on IS NULL AND type NOT IN ('guest','guardian') ORDER BY last_name, first_name, id LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella interno
+					'SELECT * FROM ' . Db::t( 'people' ) . " WHERE deleted_at IS NULL AND application_status IS NULL AND anonymized_at IS NULL AND left_on IS NULL AND type NOT IN ('guest','guardian','athlete') ORDER BY last_name, first_name, id LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella interno
 					self::CHUNK,
 					$offset
 				),

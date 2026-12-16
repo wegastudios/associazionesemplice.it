@@ -51,6 +51,10 @@ final class DashboardPage {
 		foreach ( MemberType::member_types() as $t ) {
 			echo '<tr><td>' . esc_html( MemberType::label( $t ) ) . '</td><td>' . (int) ( $members[ $t ] ?? 0 ) . '</td></tr>';
 		}
+		$athletes = \AssociazioneSemplice\Athletes::count_active(); // seguono la stagione sportiva, non l'anno fiscale: si contano quelli in regola oggi
+		if ( $athletes > 0 ) {
+			echo '<tr><td>Tesserati sportivi (non soci), oggi</td><td>' . (int) $athletes . '</td></tr>';
+		}
 		if ( Employees::can( EmployeeRules::FUNDS ) ) { // entrate e uscite dell'anno: come i saldi
 			echo wp_kses( '<tr><td>Entrate</td><td>' . Ui::money( $fiscal['income'] ) . '</td></tr><tr><td>Uscite</td><td>' . Ui::money( $fiscal['expense'] ) . '</td></tr>'
 				. '<tr><td><strong>Resta all\'associazione</strong></td><td><strong>' . Ui::money( $fiscal['result'] ) . '</strong></td></tr>', Html::allowed() );
@@ -477,7 +481,7 @@ final class DashboardPage {
 		}
 		$member_due = function ( array $p ) use ( $people, $today, $until_of, $plans, $paid_of ) {
 			$fee = \AssociazioneSemplice\Levels::fee_for( $p );
-			if ( $fee <= 0 ||! MemberType::is_member( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) ) {
+			if ( $fee <= 0 ||! MemberType::has_card( $p['type'] ) || MemberType::is_auto_renewed( $p['type'] ) || ! empty( $p['suspended_at'] ) ) {
 				return null;
 			}
 			$pid = (int) $p['id'];
@@ -494,9 +498,9 @@ final class DashboardPage {
 			$plan    = $plans[ $pid ] ?? $people->membership_plan( $pid, $today );
 			$missing = $people->membership_missing( $p, $plan['year'], null === $paid_of ? null : ( $paid_of[ $pid ] ?? null ) ); // quota a rate: manca solo il residuo
 			if ( $missing > 0 ) {
-				return array( 'Quota associativa ' . $plan['year'] . ' (versati ' . \AssociazioneSemplice\Money::format( $fee - $missing ) . ' su ' . \AssociazioneSemplice\Money::format( $fee ) . ')', $missing );
+				return array( \AssociazioneSemplice\Athletes::fee_name( (string) $p['type'] ) . ' ' . $plan['year'] . ' (versati ' . \AssociazioneSemplice\Money::format( $fee - $missing ) . ' su ' . \AssociazioneSemplice\Money::format( $fee ) . ')', $missing );
 			}
-			return array( 'Quota associativa ' . $plan['year'] . ( $plan['free'] ? ' (' . $plan['free'] . ' in omaggio)' : '' ), $fee );
+			return array( \AssociazioneSemplice\Athletes::fee_name( (string) $p['type'] ) . ' ' . $plan['year'] . ( $plan['free'] ? ' (' . $plan['free'] . ' in omaggio)' : '' ), $fee );
 		};
 		$add = function ( array $p, string $what, int $cents ) use ( &$by ) {
 			$pid = (int) $p['id'];

@@ -257,7 +257,7 @@ final class ProViews {
 		}
 		$all = '<option value="">— scegli il socio —</option>';
 		foreach ( Plugin::people()->search() as $p ) {
-			if ( MemberType::is_member( $p['type'] ) ) {
+			if ( MemberType::has_card( $p['type'] ) ) {
 				$all .= '<option value="' . (int) $p['id'] . '">' . esc_html( trim( $p['last_name'] . ' ' . $p['first_name'] ) ) . '</option>';
 			}
 		}

@@ -40,6 +40,7 @@ final class Broadcasts {
 			'members_expired'  => 'Soci con la tessera scaduta',
 			'volunteers'       => 'Soci e volontari',
 			'board'            => 'Consiglio direttivo',
+			'athletes'         => 'Tesserati sportivi con la tessera in regola',
 			'guests'           => 'Ospiti',
 			'norules'          => 'Soci che non hanno accettato il regolamento',
 		);
@@ -92,6 +93,13 @@ final class Broadcasts {
 			case 'board':
 				foreach ( $people->board() as $p ) {
 					$out[] = $p;
+				}
+				break;
+			case 'athletes':
+				foreach ( $all as $p ) {
+					if ( MemberType::ATHLETE === $p['type'] && empty( $p['suspended_at'] ) && ! empty( $p['active_until'] ) && $p['active_until'] >= $today ) {
+						$out[] = $p;
+					}
 				}
 				break;
 			case 'guests':

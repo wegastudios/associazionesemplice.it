@@ -31,7 +31,7 @@ final class PersonSearch {
 			Plugin::people()->search( array( 'q' => $clean ) ),
 			$clean,
 			Db::today(),
-			array( MemberType::class, 'is_member' ),
+			array( MemberType::class, 'has_card' ),
 			array( Ui::class, 'person_label' )
 		);
 	}

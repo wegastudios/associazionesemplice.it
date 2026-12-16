@@ -30,7 +30,7 @@ final class CardPdf {
 			wp_die( 'La tessera digitale non è disponibile.', 'Tessera', array( 'response' => 403 ) );
 		}
 		$p = Plugin::people()->get( $id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			wp_die( 'Tessera non trovata.', 'Tessera', array( 'response' => 404 ) );
 		}
 		$pdf = CardLayout::pdf( $p );

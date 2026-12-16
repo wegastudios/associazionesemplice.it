@@ -150,6 +150,7 @@
 			founder: 'Socio fondatore: tessera sempre rinnovata (scadenza a lungo termine, vedi Impostazioni). Email facoltativa: con l\'email ha subito l\'accesso all\'area soci.',
 			ordinary: 'Socio ordinario: la tessera vale per l\'anno fiscale e si rinnova con la quota associativa. Email facoltativa: con l\'email ha subito l\'accesso all\'area soci.',
 			volunteer: 'Socio e volontario: come l\'ordinario, e può tenere le attività. Email facoltativa: con l\'email ha subito l\'accesso all\'area soci.',
+			athlete: 'Tesserato sportivo: partecipa alle attività ma non è socio. Non entra nel libro soci, non vota e non ha cariche. La tessera vale una stagione sportiva e si rinnova con la quota di tesseramento.',
 			guest: 'Ospite: non è socio, partecipa alle attività tramite il socio che lo ospita. Non ha tessera.'
 		};
 		var applyType = function () {
@@ -157,7 +158,8 @@
 			$$('.asem-row-host').forEach(function (r) { r.style.display = guest ? '' : 'none'; });
 			$$('.asem-row-card').forEach(function (r) { r.style.display = guest ? 'none' : ''; });
 			$$('.asem-email-note').forEach(function (r) { r.style.display = guest ? 'none' : ''; });
-			$$('.asem-row-level').forEach(function (r) { r.style.display = guest ? 'none' : ''; });
+			$$('.asem-row-level').forEach(function (r) { r.style.display = guest || t === 'athlete' ? 'none' : ''; });
+			$$('.asem-row-exmember').forEach(function (r) { r.style.display = t === 'athlete' ? '' : 'none'; });
 			var lvl = $('#asem-level');
 			if (lvl) {
 				$$('option', lvl).forEach(function (o) {
@@ -787,13 +789,12 @@
 				box.appendChild(el('p')).appendChild(lab);
 			});
 			var type = null;
-			if (D.guests) {
-				type = el('select');
-				type.appendChild(el('option', { value: 'ordinary', text: 'Socio' }));
-				type.appendChild(el('option', { value: 'guest', text: 'Ospite (non socio)' }));
-				var tl = el('label', { text: 'Tipo ' }); tl.appendChild(type);
-				box.appendChild(el('p')).appendChild(tl);
-			}
+			type = el('select');
+			type.appendChild(el('option', { value: 'ordinary', text: 'Socio' }));
+			type.appendChild(el('option', { value: 'athlete', text: 'Tesserato sportivo (non socio)' }));
+			if (D.guests) { type.appendChild(el('option', { value: 'guest', text: 'Ospite (non socio)' })); }
+			var tl = el('label', { text: 'Tipo ' }); tl.appendChild(type);
+			box.appendChild(el('p')).appendChild(tl);
 			box.appendChild(err);
 			var save = el('button', { type: 'button', 'class': 'button button-primary', text: 'Aggiungi e seleziona' });
 			var cancel = el('button', { type: 'button', 'class': 'button', text: 'Annulla' });

@@ -102,7 +102,7 @@ final class MemberBook {
 		return (int) Db::with_lock(
 			'asem_matricola',
 			function () {
-				$ids = self::db()->get_col( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE matricola IS NULL AND deleted_at IS NULL AND application_status IS NULL AND type NOT IN ('guest','guardian') ORDER BY joined_on, id" ) ?: array();
+				$ids = self::db()->get_col( 'SELECT id FROM ' . Db::t( 'people' ) . " WHERE matricola IS NULL AND deleted_at IS NULL AND application_status IS NULL AND type NOT IN ('guest','guardian','athlete') ORDER BY joined_on, id" ) ?: array();
 				foreach ( $ids as $id ) {
 					self::db()->update( Db::t( 'people' ), array( 'matricola' => self::next_matricola() ), array( 'id' => (int) $id ) );
 				}
@@ -169,8 +169,8 @@ final class MemberBook {
 	 * @return array{0:array[],1:array} [persone, tessere per persona]
 	 */
 	public static function candidates(): array {
-		$rows = self::db()->get_results( 'SELECT * FROM ' . Db::t( 'people' ) . " WHERE deleted_at IS NULL AND application_status IS NULL AND type NOT IN ('guest','guardian') ORDER BY joined_on, id", ARRAY_A ) ?: array();
-		return array( $rows, self::cards_by_person() );
+		$rows = self::db()->get_results( 'SELECT * FROM ' . Db::t( 'people' ) . ' WHERE ' . self::BOOK_WHERE . ' ORDER BY joined_on, id', ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella e condizione interni
+		return array( array_map( array( Athletes::class, 'book_row' ), $rows ), self::cards_by_person() );
 	}
 
 	/**
@@ -208,7 +208,7 @@ final class MemberBook {
 	private static function last_fees( ?array $person_ids = null ): array {
 		$only = null === $person_ids ? '' : ' AND t.person_id IN (' . implode( ',', array_map( 'intval', $person_ids ?: array( 0 ) ) ) . ')'; // solo le persone che servono
 		$rows = self::db()->get_results(
-			'SELECT t.person_id, t.social_year, SUM(t.amount_cents + t.discount_cents) AS cents FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id IS NOT NULL" . $only . " AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership' GROUP BY t.person_id, t.social_year ORDER BY t.social_year", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi tabella interni
+			'SELECT t.person_id, t.social_year, SUM(t.amount_cents + t.discount_cents) AS cents FROM ' . Db::t( 'transactions' ) . ' t JOIN ' . Db::t( 'categories' ) . " c ON c.id = t.category_id WHERE t.person_id IS NOT NULL" . $only . " AND t.type = 'income' AND t.voided_at IS NULL AND c.kind = 'membership' AND c.id <> " . Athletes::category_id() . " GROUP BY t.person_id, t.social_year ORDER BY t.social_year", // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nomi tabella interni
 			ARRAY_A
 		) ?: array();
 		$out = array();
@@ -285,10 +285,10 @@ final class MemberBook {
 	}
 
 	/** Chi può stare nel libro (non cancellato, non domanda in corso, non ospite né tutore): la condizione unica delle interrogazioni dal vivo. */
-	const BOOK_WHERE = "deleted_at IS NULL AND application_status IS NULL AND type NOT IN ('guest','guardian')";
+	const BOOK_WHERE = "deleted_at IS NULL AND application_status IS NULL AND type NOT IN ('guest','guardian') AND (type <> 'athlete' OR ex_member_on IS NOT NULL)"; // un tesserato sportivo c'è solo se prima era socio, con la sua uscita
 
 	/** Le sole colonne che una riga dal vivo del libro usa (le altre, note e consensi compresi, non servono). */
-	const BOOK_COLUMNS = 'id, type, matricola, subject_kind, last_name, first_name, tax_code, birth_date, birth_place, address, zip, city, province, email, phone, application_at, approved_on, joined_on, left_on, left_reason, anonymized_at, card_number, level_id';
+	const BOOK_COLUMNS = 'id, type, matricola, subject_kind, last_name, first_name, tax_code, birth_date, birth_place, address, zip, city, province, email, phone, application_at, approved_on, joined_on, left_on, left_reason, anonymized_at, card_number, level_id, ex_member_on, ex_member_type, ex_member_reason';
 
 	/**
 	 * L'ordine del libro dal vivo: per ogni socio che entra (il criterio {@see MemberBook::qualifies()}) il suo numero di riga, che si conta prima del filtro
@@ -298,11 +298,12 @@ final class MemberBook {
 	 * @return array<int,array{id:int,n:int}> in ordine di ingresso e di inserimento, già filtrato
 	 */
 	private static function live_index( string $filter, ?array $span ): array {
-		$rows  = self::db()->get_results( 'SELECT id, type, joined_on, left_on FROM ' . Db::t( 'people' ) . ' WHERE ' . self::BOOK_WHERE . ' ORDER BY joined_on, id', ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella e condizione interni
+		$rows  = self::db()->get_results( 'SELECT id, type, joined_on, left_on, ex_member_on, ex_member_type FROM ' . Db::t( 'people' ) . ' WHERE ' . self::BOOK_WHERE . ' ORDER BY joined_on, id', ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella e condizione interni
 		$cards = null === $span ? array() : self::cards_by_person( $span[0], $span[1] );
 		$out   = array();
 		$n     = 0;
 		foreach ( $rows as $p ) {
+			$p = Athletes::book_row( $p );
 			if ( null !== $span && ! self::qualifies( $p, $cards[ (int) $p['id'] ] ?? array(), $span[0], $span[1] ) ) {
 				continue;
 			}
@@ -330,7 +331,7 @@ final class MemberBook {
 			$want  = array_values( array_unique( array_merge( $ids, array_values( $ops ) ) ) );
 			$by_id = array();
 			foreach ( self::db()->get_results( 'SELECT ' . self::BOOK_COLUMNS . ' FROM ' . Db::t( 'people' ) . ' WHERE ' . self::BOOK_WHERE . ' AND id IN (' . implode( ',', array_map( 'intval', $want ) ) . ')', ARRAY_A ) ?: array() as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- nome tabella e condizione interni, id interi
-				$by_id[ (int) $r['id'] ] = $r;
+				$by_id[ (int) $r['id'] ] = Athletes::book_row( $r );
 			}
 			$tutori = Guardians::names_by_person( $ids );
 			$fees   = self::last_fees( $ids );

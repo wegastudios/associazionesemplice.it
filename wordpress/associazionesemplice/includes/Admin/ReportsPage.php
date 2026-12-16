@@ -275,6 +275,9 @@ final class ReportsPage {
 		foreach ( MemberType::member_types() as $t ) {
 			echo '<tr><td>' . esc_html( MemberType::label( $t ) ) . '</td><td>' . (int) ( $r['members_by_type'][ $t ] ?? 0 ) . '</td></tr>';
 		}
+		if ( ! empty( $r['members_by_type'][ MemberType::ATHLETE ] ) ) {
+			echo '<tr><td>' . esc_html( MemberType::label( MemberType::ATHLETE ) ) . '</td><td>' . (int) $r['members_by_type'][ MemberType::ATHLETE ] . '</td></tr>';
+		}
 		echo '</tbody></table>';
 
 		echo '<h3>Attività</h3><table class="widefat striped"><thead><tr><th>Attività</th><th>Referente</th><th>Iscritti</th><th>Incassi</th><th>Costi</th><th>Resta all\'associazione</th></tr></thead><tbody>';

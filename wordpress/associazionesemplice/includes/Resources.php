@@ -547,7 +547,7 @@ final class Resources {
 		if ( ! $person ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
 		}
-		if ( ! MemberType::is_member( $person['type'] ) ) {
+		if ( ! MemberType::has_card( $person['type'] ) ) {
 			throw new \InvalidArgumentException( 'Le risorse sono riservate ai soci: ' . Plugin::people()->full_name( $person ) . ' non è socio.' );
 		}
 		if ( ! Plugin::people()->is_active_member( $person_id ) ) {

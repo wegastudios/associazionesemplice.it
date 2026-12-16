@@ -63,11 +63,11 @@ class OfflinePayments {
 			$name = trim( $p['first_name'] . ' ' . $p['last_name'] );
 			// Quota associativa: per il socio stesso e per chi è sotto la sua tutela (i fondatori e gli ospiti non la pagano)
 			$fee = \AssociazioneSemplice\Levels::fee_for( $p );
-			if ( ( $pid === (int) $actor['id'] || in_array( $pid, $dependents, true ) ) && MemberType::is_member( $p['type'] ) && ! MemberType::is_auto_renewed( $p['type'] ) && $fee > 0 ) {
+			if ( ( $pid === (int) $actor['id'] || in_array( $pid, $dependents, true ) ) && MemberType::has_card( $p['type'] ) && ! MemberType::is_auto_renewed( $p['type'] ) && $fee > 0 ) {
 				$plan = $people->membership_plan( $pid, Db::today() ); // anno più recente (o quello in corso, se è scaduto)
 				if ( ! $people->has_membership( $pid, $plan['year'] ) ) {
 					$missing            = $people->membership_missing( $p, $plan['year'] ); // quota a rate: si paga il residuo
-					$i                  = array( 'type' => PaymentItems::MEMBERSHIP, 'person_id' => $pid, 'person_name' => $name, 'social_year' => $plan['year'], 'amount_cents' => $missing > 0 ? $missing : $fee, 'label' => 'Quota associativa ' . $plan['year'] . ( $missing > 0 ? ' (saldo)' : '' ) . ( $plan['free'] ? ' (' . $plan['free'] . ' in omaggio)' : '' ) );
+					$i                  = array( 'type' => PaymentItems::MEMBERSHIP, 'person_id' => $pid, 'person_name' => $name, 'social_year' => $plan['year'], 'amount_cents' => $missing > 0 ? $missing : $fee, 'label' => Athletes::fee_name( (string) $p['type'] ) . ' ' . $plan['year'] . ( $missing > 0 ? ' (saldo)' : '' ) . ( $plan['free'] ? ' (' . $plan['free'] . ' in omaggio)' : '' ) );
 					$i['key']           = PaymentItems::key( $i );
 					$items[ $i['key'] ] = $i;
 				}
@@ -139,7 +139,7 @@ class OfflinePayments {
 		$other = $pid !== $debtor;
 		if ( $other ) {
 			$p = Plugin::people()->get( $pid );
-			if ( $p && ! ActivityService::others_allowed() && MemberType::is_member( (string) $p['type'] ) && ! Guardians::is_guardian_of( $debtor, $pid ) ) {
+			if ( $p && ! ActivityService::others_allowed() && MemberType::has_card( (string) $p['type'] ) && ! Guardians::is_guardian_of( $debtor, $pid ) ) {
 				return; // con un Pro che non conosce il pagante questa voce non si paga online: la incassa la segreteria
 			}
 			$name = $p ? ActivityService::participant_name( $p, $debtor ) : '';

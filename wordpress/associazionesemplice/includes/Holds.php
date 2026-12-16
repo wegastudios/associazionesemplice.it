@@ -62,7 +62,7 @@ final class Holds {
 				if ( is_email( (string) $payer['email'] ) ) {
 					Texts::mail( $payer['email'], Texts::subject( 'Posto liberato: ' . $b['activity_name'] ), 'Ciao ' . $payer['first_name'] . ",\n\nil posto che hai prenotato per " . ( $person ? ActivityService::participant_name( $person, $debtor ) : 'un\'altra persona' ) . ', ' . $what . ', è stato liberato perché il contributo non è arrivato entro ' . Texts::n( (int) $b['hold_hours'], '{n} ora', '{n} ore' ) . ' dalla prenotazione. Se hai già pagato, scrivi subito alla segreteria.' );
 				}
-				if ( $person && MemberType::is_member( (string) $person['type'] ) && is_email( (string) $person['email'] ) ) {
+				if ( $person && MemberType::has_card( (string) $person['type'] ) && is_email( (string) $person['email'] ) ) {
 					Texts::mail( $person['email'], Texts::subject( 'Posto liberato: ' . $b['activity_name'] ), 'Ciao ' . $person['first_name'] . ",\n\nla prenotazione fatta per te per " . $what . ' non è più valida. Se vuoi partecipare, puoi prenotare dall\'area soci (se ci sono ancora posti).' );
 				}
 			} elseif ( $person && is_email( (string) $person['email'] ) ) {

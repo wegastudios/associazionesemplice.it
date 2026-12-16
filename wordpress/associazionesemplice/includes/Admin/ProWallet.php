@@ -114,7 +114,7 @@ final class ProWallet {
 		echo '<div class="asem-card"><h2>Prova</h2><form method="get"><input type="hidden" name="page" value="asem-card"><select name="test_person">';
 		echo '<option value="">— scegli un socio —</option>';
 		foreach ( Plugin::people()->search() as $p ) {
-			if ( MemberType::is_member( $p['type'] ) ) {
+			if ( MemberType::has_card( $p['type'] ) ) {
 				echo '<option value="' . (int) $p['id'] . '"' . selected( $id, (int) $p['id'], false ) . '>' . esc_html( $p['last_name'] . ' ' . $p['first_name'] ) . '</option>';
 			}
 		}

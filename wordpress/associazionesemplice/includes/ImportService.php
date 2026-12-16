@@ -57,7 +57,7 @@ final class ImportService {
 		}
 		$out = array( 'people' => null, 'ledger' => null, 'ignored' => $ignored );
 		if ( $people_rows ) {
-			$default = MemberType::is_member( (string) ( $opts['default_type'] ?? '' ) ) ? $opts['default_type'] : MemberType::ORDINARY;
+			$default = MemberType::has_card( (string) ( $opts['default_type'] ?? '' ) ) ? $opts['default_type'] : MemberType::ORDINARY;
 			$out['people'] = array( 'plan' => self::lock_check( PeopleCsv::plan( $people_rows, self::existing_people(), $default, array( 'guest_phone_required' => Limits::flag( 'guest_phone_required' ), 'guest_host_required' => Limits::flag( 'guest_host_required' ) ) ) ) );
 		}
 		if ( $ledger_rows ) {
@@ -327,16 +327,17 @@ final class ImportService {
 			if ( 'create' !== $row['action'] ) { // una scheda appena creata (o ripresa) è già stata letta qui sopra e non è cambiata
 				$person = $people->get( $id );
 			}
-			if ( $mark && $person && in_array( $person['type'], array( MemberType::ORDINARY, MemberType::VOLUNTEER ), true ) ) {
-				$had = (int) $db->get_var( $db->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = %d AND social_year = %s AND deleted_at IS NULL', $id, $year ) );
-				$people->set_membership( $id, $year, true, 'import' );
+			$card_year = $person && MemberType::ATHLETE === $person['type'] ? Athletes::season()->label() : $year; // il tesserato segue la stagione sportiva
+			if ( $mark && $person && MemberType::pays_fee( (string) $person['type'] ) ) {
+				$had = (int) $db->get_var( $db->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = %d AND social_year = %s AND deleted_at IS NULL', $id, $card_year ) );
+				$people->set_membership( $id, $card_year, true, 'import' );
 				if ( ! $had || $adopted ) {
-					$track['memberships'][] = array( $id, $year );
+					$track['memberships'][] = array( $id, $card_year );
 				}
 			}
-			if ( $person && ! empty( $r['years'] ) && in_array( $person['type'], array( MemberType::ORDINARY, MemberType::VOLUNTEER ), true ) ) {
+			if ( $person && ! empty( $r['years'] ) && MemberType::pays_fee( (string) $person['type'] ) ) {
 				foreach ( $r['years'] as $y ) { // anni di iscrizione indicati nelle colonne del file (2024, 2025… oppure «ANNO CORRENTE» e «ANNO SCORSO»)
-					$y = '@current' === $y ? $year : ( '@previous' === $y ? Settings::membership_year()->previous()->label() : MembershipRules::import_label( (string) $y, Settings::membership_start_month() ) );
+					$y = '@current' === $y ? $card_year : ( '@previous' === $y ? Athletes::card_year( (string) $person['type'] )->previous()->label() : MembershipRules::import_label( (string) $y, Athletes::card_start_month( (string) $person['type'] ) ) );
 					$y_had = (int) $db->get_var( $db->prepare( 'SELECT COUNT(*) FROM ' . Db::t( 'memberships' ) . ' WHERE person_id = %d AND social_year = %s AND deleted_at IS NULL', $id, (string) $y ) );
 					$people->set_membership( $id, (string) $y, true, 'import' );
 					if ( ! $y_had || $adopted ) {
@@ -493,7 +494,8 @@ final class ImportService {
 								$delta[ $acc_id ] = ( $delta[ $acc_id ] ?? 0 ) + ( 'income' === $d['type'] ? $d['cents'] : -$d['cents'] );
 							}
 							if ( 'membership' === ( $d['category_kind'] ?? '' ) && $d['person_id'] ) {
-								$member_rows[] = array( (int) $d['person_id'], Settings::membership_year( $d['date'] )->label(), $tx );
+								$who           = $people->get( (int) $d['person_id'] );
+								$member_rows[] = array( (int) $d['person_id'], Athletes::card_year( $who ? (string) $who['type'] : '', $d['date'] )->label(), $tx );
 							}
 							$from = null === $from || $d['date'] < $from ? $d['date'] : $from;
 							$to   = null === $to || $d['date'] > $to ? $d['date'] : $to;
@@ -521,7 +523,7 @@ final class ImportService {
 		foreach ( $member_rows as $m ) {
 			try {
 				$person = $people->get( $m[0] );
-				if ( $person && in_array( $person['type'], array( MemberType::ORDINARY, MemberType::VOLUNTEER ), true ) ) {
+				if ( $person && MemberType::pays_fee( (string) $person['type'] ) ) {
 					$people->set_membership( $m[0], $m[1], true, 'import', $m[2] );
 					$res['memberships']++;
 				}
@@ -699,7 +701,7 @@ final class ImportService {
 				continue;
 			}
 			try {
-				$people->update( (int) $id, (array) $before );
+				$people->update( (int) $id, array_merge( (array) $before, array( 'keep_joined_on' => 1 ) ) );
 				$res['people_restored']++;
 			} catch ( \InvalidArgumentException $e ) {
 				$res['people_kept'][] = 'scheda ' . (int) $id . ' non ripristinata: ' . $e->getMessage();

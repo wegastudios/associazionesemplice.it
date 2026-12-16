@@ -132,7 +132,7 @@ final class FirstAccess {
 		// 2. Il cellulare è di un solo socio.
 		$members = array();
 		foreach ( $people->find_by_phone( $phone ) as $p ) {
-			if ( MemberType::is_member( $p['type'] ) ) {
+			if ( MemberType::has_card( $p['type'] ) ) {
 				$members[] = $p;
 			}
 		}

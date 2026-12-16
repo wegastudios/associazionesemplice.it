@@ -1304,7 +1304,7 @@ final class ActivitiesPage {
 			$members = array();
 			if ( ! $lazy ) {
 				$members = array_values( array_filter( Plugin::people()->search_light(), function ( $p ) {
-					return MemberType::is_member( $p['type'] );
+					return MemberType::has_card( $p['type'] );
 				} ) );
 			}
 			$ctx = array( 'accounts' => $accounts, 'types' => $types, 'default' => $default ? (int) $default['id'] : null, 'members' => $members );

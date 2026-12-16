@@ -93,7 +93,7 @@ final class Trials {
 		if ( ! $person ) {
 			throw new \InvalidArgumentException( 'Persona non trovata.' );
 		}
-		$needs_ack = ! MemberType::is_member( (string) $person['type'] );
+		$needs_ack = ! MemberType::has_card( (string) $person['type'] );
 		if ( $needs_ack && false === $insurance_ack ) {
 			throw new \InvalidArgumentException( self::INSURANCE_NOTICE . ' Per registrare la prova spunta la casella «' . self::INSURANCE_CHECK . '».' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 		}

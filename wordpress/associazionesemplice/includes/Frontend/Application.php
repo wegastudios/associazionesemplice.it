@@ -143,7 +143,7 @@ final class Application {
 			. '</div>';
 		if ( count( $types ) > 1 ) {
 			$sel = (string) ( $post['type'] ?? '' );
-			$html .= '<p><label>Tipo di socio *  <select name="type" required>';
+			$html .= '<p><label>' . ( isset( $types[ \AssociazioneSemplice\MemberType::ATHLETE ] ) ? 'Come vuoi iscriverti' : 'Tipo di socio' ) . ' *  <select name="type" required>';
 			foreach ( $types as $k => $label ) {
 				$html .= '<option value="' . esc_attr( $k ) . '"' . selected( $sel, $k, false ) . '>' . esc_html( $label ) . '</option>';
 			}
@@ -171,6 +171,10 @@ final class Application {
 		$html .= '<div class="asemf-rules-box"><label class="asemf-check"><input type="checkbox" name="image_ok" value="1"' . checked( ! empty( $post['image_ok'] ), true, false ) . '> Acconsento alla pubblicazione di foto e video dell\'attività (facoltativo). Per un minore lo dichiara il genitore o tutore, che ne risponde anche verso l\'altro genitore.</label></div>';
 		if ( $fee > 0 ) {
 			$html .= '<p class="asemf-small asemf-muted">Quota associativa: ' . esc_html( Money::format( $fee ) ) . '.' . esc_html( self::fee_note() ) . '</p>';
+		}
+		if ( isset( $types[ \AssociazioneSemplice\MemberType::ATHLETE ] ) ) {
+			$sport = Applications::fee_cents( \AssociazioneSemplice\MemberType::ATHLETE );
+			$html .= '<p class="asemf-small asemf-muted">Il tesserato sportivo partecipa alle attività per la stagione ' . esc_html( \AssociazioneSemplice\Athletes::season()->label() ) . ' senza diventare socio: non partecipa alle assemblee e non vota.' . ( $sport > 0 ? ' Quota di tesseramento: ' . esc_html( Money::format( $sport ) ) . '.' : '' ) . '</p>';
 		}
 		return $html . '<button type="submit" class="asemf-btn wp-element-button">Invia la domanda</button></form>';
 	}

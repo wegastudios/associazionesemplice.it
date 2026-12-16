@@ -167,7 +167,7 @@ final class DoubleEntryPage {
 			);
 			echo '<table class="widefat striped"><tbody>';
 			foreach ( DoubleEntry::categories() as $c ) {
-				echo '<tr><td>' . esc_html( $c['name'] ) . '</td><td><select name="cat[' . (int) $c['id'] . ']"><option value="">' . esc_html( Texts::t( 'di partenza: {codice}', array( 'codice' => ChartOfAccounts::default_for( $c['kind'], $c['income'] ) ) ) ) . '</option>';
+				echo '<tr><td>' . esc_html( $c['name'] ) . '</td><td><select name="cat[' . (int) $c['id'] . ']"><option value="">' . esc_html( Texts::t( 'di partenza: {codice}', array( 'codice' => \AssociazioneSemplice\Athletes::account_for( (int) $c['id'], (string) $c['kind'], (bool) $c['income'] ) ) ) ) . '</option>';
 				foreach ( $economic as $a ) {
 					echo '<option value="' . esc_attr( $a['code'] ) . '"' . selected( $c['chosen'] ? $c['code'] : '', $a['code'], false ) . '>' . esc_html( $a['code'] . ' · ' . $a['name'] ) . '</option>';
 				}

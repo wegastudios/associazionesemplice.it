@@ -381,7 +381,7 @@ final class PeopleCsv {
 			if ( null !== $r['type_text'] ) {
 				$type = MemberType::from_text( $r['type_text'] );
 				if ( null === $type ) {
-					$plans[] = $err( 'Tipo non riconosciuto: "' . $r['type_text'] . '" (usa fondatore, ordinario, volontario)' );
+					$plans[] = $err( 'Tipo non riconosciuto: "' . $r['type_text'] . '" (usa fondatore, ordinario, volontario, tesserato)' );
 					continue;
 				}
 			}
@@ -485,7 +485,7 @@ final class PeopleCsv {
 			if ( ! empty( $r['years'] ) ) {
 				$shown = array();
 				foreach ( $r['years'] as $yc ) { // con l'anno fiscale che non parte a gennaio la colonna «2025» diventa la tessera «2025/2026»: si dice prima di importare
-					$lab     = ( 1 === preg_match( '/^\d{4}$/', (string) $yc ) ) ? MembershipRules::import_label( (string) $yc, Settings::membership_start_month() ) : '';
+					$lab     = ( 1 === preg_match( '/^\d{4}$/', (string) $yc ) ) ? MembershipRules::import_label( (string) $yc, Athletes::card_start_month( (string) $type ) ) : '';
 					$shown[] = ( '' !== $lab && $lab !== (string) $yc ) ? 'Anno ' . $yc . ' → tessera ' . $lab : str_replace( array( '@current', '@previous' ), array( 'anno corrente', 'anno scorso' ), (string) $yc );
 				}
 				$msg = ( null === $msg ? '' : $msg . ' · ' ) . 'Tessera: ' . implode( ', ', $shown );

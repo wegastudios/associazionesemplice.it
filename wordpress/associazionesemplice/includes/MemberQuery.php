@@ -10,7 +10,7 @@ final class MemberQuery {
 
 	/** Condizione sulle persone `p`: socio vero (non tutore né ospite), non eliminato, non anonimizzato, non uscito, non sospeso, adesione già approvata. */
 	private static function where(): string {
-		$types = "'" . implode( "','", array_map( 'esc_sql', MemberType::member_types() ) ) . "'";
+		$types = "'" . implode( "','", array_map( 'esc_sql', MemberType::card_types() ) ) . "'";
 		return "p.deleted_at IS NULL AND p.anonymized_at IS NULL AND p.left_on IS NULL AND p.suspended_at IS NULL AND p.application_status IS NULL AND p.type IN ($types)";
 	}
 

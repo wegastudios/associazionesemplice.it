@@ -1533,8 +1533,8 @@ class ActivityService {
 
 	/** Come si nomina chi partecipa a chi ne paga il contributo: le persone che gestisce col nome, un altro socio solo con la tessera. */
 	public static function participant_name( array $participant, int $payer_id ): string {
-		$managed = ! MemberType::is_member( (string) $participant['type'] ) || Guardians::is_guardian_of( $payer_id, (int) $participant['id'] ) || (int) $participant['id'] === $payer_id;
-		return $managed ? trim( $participant['first_name'] . ' ' . $participant['last_name'] ) : 'socio con tessera n. ' . $participant['card_number'];
+		$managed = ! MemberType::has_card( (string) $participant['type'] ) || Guardians::is_guardian_of( $payer_id, (int) $participant['id'] ) || (int) $participant['id'] === $payer_id;
+		return $managed ? trim( $participant['first_name'] . ' ' . $participant['last_name'] ) : ( MemberType::ATHLETE === $participant['type'] ? 'tesserato' : 'socio' ) . ' con tessera n. ' . $participant['card_number'];
 	}
 
 	/**
@@ -1543,7 +1543,7 @@ class ActivityService {
 	 */
 	public static function participant_name_for_payer( array $participant, int $payer_id ): string {
 		$name = trim( $participant['first_name'] . ' ' . $participant['last_name'] );
-		return self::participant_name( $participant, $payer_id ) === $name ? $name : $name . ' (socio con tessera n. ' . $participant['card_number'] . ')';
+		return self::participant_name( $participant, $payer_id ) === $name ? $name : $name . ' (' . ( MemberType::ATHLETE === $participant['type'] ? 'tesserato' : 'socio' ) . ' con tessera n. ' . $participant['card_number'] . ')';
 	}
 
 	/**
@@ -1555,7 +1555,7 @@ class ActivityService {
 			return false;
 		}
 		$p = Plugin::people()->get( (int) $b['person_id'] );
-		return $p && MemberType::is_member( (string) $p['type'] ) && ! Guardians::is_guardian_of( (int) $b['booked_by'], (int) $b['person_id'] );
+		return $p && MemberType::has_card( (string) $p['type'] ) && ! Guardians::is_guardian_of( (int) $b['booked_by'], (int) $b['person_id'] );
 	}
 
 	/** Prima dell'inizio e senza ingresso registrato? */

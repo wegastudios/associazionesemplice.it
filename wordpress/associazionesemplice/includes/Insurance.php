@@ -32,7 +32,7 @@ final class Insurance {
 	/** @throws \InvalidArgumentException */
 	public static function add( int $person_id, string $company, string $policy_no, string $from, string $to, string $notes = '' ): int {
 		$p = Plugin::people()->get( $person_id );
-		if ( ! $p || ! MemberType::is_member( $p['type'] ) ) {
+		if ( ! $p || ! MemberType::has_card( $p['type'] ) ) {
 			throw new \InvalidArgumentException( 'La polizza si registra per un socio.' );
 		}
 		$company = trim( sanitize_text_field( $company ) );

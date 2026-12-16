@@ -512,7 +512,7 @@ final class Actions {
 			return null;
 		}
 		$email = trim( (string) $h['email'] );
-		if ( (int) $h['id'] === $actor_id || ! \AssociazioneSemplice\MemberType::is_member( (string) $h['type'] ) || ! empty( $h['no_booking_by_others'] )
+		if ( (int) $h['id'] === $actor_id || ! \AssociazioneSemplice\MemberType::has_card( (string) $h['type'] ) || ! empty( $h['no_booking_by_others'] )
 			|| \AssociazioneSemplice\Age::is_minor( $h['birth_date'] ?? null, \AssociazioneSemplice\Db::today() ) // i minori si prenotano solo dal tutore
 			|| '' === $email || ! is_email( $email ) // senza email non si può avvisare chi viene prenotato
 			|| ! $people->is_active_member( (int) $h['id'] ) || '' !== \AssociazioneSemplice\Regulation::booking_block( $h ) ) {
@@ -536,7 +536,7 @@ final class Actions {
 		}
 		// Nessun limite automatico: si evita solo il doppione evidente tra i propri ospiti e chi è già socio (il resto lo segnalano gli elenchi a chi gestisce).
 		foreach ( Plugin::people()->find_by_phone( $phone ) as $h ) {
-			if ( \AssociazioneSemplice\MemberType::is_member( $h['type'] ) ) {
+			if ( \AssociazioneSemplice\MemberType::has_card( $h['type'] ) ) {
 				throw new \InvalidArgumentException( 'Non puoi aggiungere questo numero come ospite: scrivi alla segreteria.' ); // non si dice perché: nessuno può scoprire chi è socio provando dei numeri
 			}
 			if ( (int) $h['host_person_id'] === (int) $actor['id'] ) {
@@ -1351,14 +1351,14 @@ final class Actions {
 				}
 				foreach ( $lines as $l ) {
 					// Un socio con la tessera non in regola prenota solo se la rinnova nello stesso incasso
-					if ( ! empty( $l['session_id'] ) && $who && MemberType::is_member( $who['type'] ) && ! $renewing && ! $people->is_active_member( $pid ) ) {
+					if ( ! empty( $l['session_id'] ) && $who && MemberType::has_card( $who['type'] ) && ! $renewing && ! $people->is_active_member( $pid ) ) {
 						throw new \InvalidArgumentException( 'La tessera di ' . trim( $who['first_name'] . ' ' . $who['last_name'] ) . ' non è valida: aggiungi la quota associativa nello stesso incasso.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 					}
 				}
 				foreach ( $lines as $l ) { // corsi: tessera in regola (o rinnovata qui), socio non sospeso, iscrizione se manca
 					if ( ! empty( $l['competence_month'] ) && ! empty( $l['activity_id'] ) ) {
 						$cname = $who ? trim( $who['first_name'] . ' ' . $who['last_name'] ) : '';
-						if ( $who && MemberType::is_member( $who['type'] ) && ! MemberType::is_auto_renewed( $who['type'] ) && ! $renewing && ! $people->is_active_member( $pid ) ) {
+						if ( $who && MemberType::has_card( $who['type'] ) && ! MemberType::is_auto_renewed( $who['type'] ) && ! $renewing && ! $people->is_active_member( $pid ) ) {
 							throw new \InvalidArgumentException( $cname . ': per un corso la tessera deve essere valida (aggiungi la quota associativa nello stesso incasso).' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio interno, mostrato solo dopo esc_html
 						}
 						if ( $people->is_suspended( $pid ) ) {
