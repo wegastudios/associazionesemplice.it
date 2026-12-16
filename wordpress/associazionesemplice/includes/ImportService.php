@@ -494,7 +494,7 @@ final class ImportService {
 								$delta[ $acc_id ] = ( $delta[ $acc_id ] ?? 0 ) + ( 'income' === $d['type'] ? $d['cents'] : -$d['cents'] );
 							}
 							if ( 'membership' === ( $d['category_kind'] ?? '' ) && $d['person_id'] ) {
-								$who           = $people->get( (int) $d['person_id'] );
+								$who           = Plugin::people()->get( (int) $d['person_id'] );
 								$member_rows[] = array( (int) $d['person_id'], Athletes::card_year( $who ? (string) $who['type'] : '', $d['date'] )->label(), $tx );
 							}
 							$from = null === $from || $d['date'] < $from ? $d['date'] : $from;
