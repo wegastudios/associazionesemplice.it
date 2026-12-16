@@ -8,6 +8,7 @@ use App\Modules\Ai\Models\AiKey;
 use App\Modules\Ai\Models\AiUsage;
 use App\Modules\Ai\Vendors\Providers;
 use App\Modules\Core\Contracts\OrgRole;
+use App\Modules\Core\Http\Middleware\ConfirmPassword;
 use App\Modules\Portale\Contracts\Entitlements;
 use App\Modules\Portale\Contracts\OrgEntitlements;
 use App\Modules\Sito\Models\Site;
@@ -176,6 +177,21 @@ it('salvare e togliere la chiave chiedono la password, e il registro ha il forni
     expect($log->pluck('action')->all())->toBe(['ai.key_removed', 'ai.key_saved'])
         ->and(str_contains(print_r($log->all(), true), 'sk-nel-registro-no'))->toBeFalse()
         ->and($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->count()))->toBe(0);
+});
+
+it('dalla pagina la password si chiede senza lasciarla, e la stessa richiesta ripetuta salva', function (): void {
+    $this->flushSession();
+    $key = ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-ripetuta'];
+    $count = fn (): int => $this->orgContext()->run($this->alfa->id, fn (): int => AiKey::query()->count());
+
+    $this->actingAs($this->anna)->from('/gestionale/ai')->put('/gestionale/ai', $key, ['X-Inertia' => 'true'])
+        ->assertRedirect('/gestionale/ai')->assertSessionHasErrors(ConfirmPassword::ERROR);
+    expect($count())->toBe(0)->and(session()->getOldInput())->toBe([]);
+
+    $this->postJson('/conferma-password', ['password' => 'sbagliata'])->assertStatus(422);
+    $this->postJson('/conferma-password', ['password' => $this::PASSWORD])->assertCreated();
+    $this->from('/gestionale/ai')->put('/gestionale/ai', $key, ['X-Inertia' => 'true'])->assertRedirect('/gestionale/ai')->assertSessionHasNoErrors();
+    expect($count())->toBe(1);
 });
 
 it('con la validazione fallita la chiave non resta nella sessione', function (): void {

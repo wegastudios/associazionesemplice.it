@@ -1,5 +1,6 @@
 import { createApp, h } from 'vue';
 import { createInertiaApp, router, usePage } from '@inertiajs/vue3';
+import ConfermaPassword from './components/ConfermaPassword.vue';
 
 // I font passano da Vite e finiscono nel manifest: app.blade.php precarica quello del testo con Vite::asset().
 import.meta.glob('../fonts/*.woff2');
@@ -26,6 +27,8 @@ createInertiaApp({
         const page = usePage();
         app.config.globalProperties.$testo = (testo) => page.props?.testi?.[testo] ?? testo;
         app.mount(el);
+        // La finestra della password vale per ogni pagina, qualunque sia il suo layout.
+        createApp(ConfermaPassword).mount(document.body.appendChild(document.createElement('div')));
     },
     progress: { color: '#EFCA5C' },
 });
