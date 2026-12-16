@@ -46,14 +46,14 @@ final class GuidePage {
 		echo '<table class="widefat striped"><tbody>';
 		foreach ( Guide::steps() as $s ) {
 			echo '<tr><td style="width:2em">' . ( $s['done'] ? '✅' : '⬜' ) . '</td><td><strong>' . esc_html( $s['title'] ) . '</strong><br><span class="description">' . esc_html( $s['hint'] ) . '</span></td>'
-				. '<td style="text-align:right">' . ( $s['done'] ? '<span class="description">fatto</span>' : '<a class="button" href="' . esc_url( Ui::url( $s['page'] ) ) . '">Vai</a>' ) . '</td></tr>';
+				. '<td style="text-align:right">' . ( $s['done'] ? '<span class="description">fatto</span>' : ( Ui::can_open( $s['page'] ) ? '<a class="button" href="' . esc_url( Ui::url( $s['page'] ) ) . '">Vai</a>' : '<span class="description">lo fa chi amministra</span>' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 
 		echo '<h2>Funzioni facoltative</h2><p class="description">Sono spente finché non le attivi: accendi solo quelle che ti servono.</p><table class="widefat striped"><tbody>';
 		foreach ( Guide::options() as $o ) {
 			echo '<tr><td><strong>' . esc_html( $o['title'] ) . '</strong><br><span class="description">' . esc_html( $o['hint'] ) . '</span></td><td>' . ( $o['on'] ? 'Attiva' : 'Spenta' ) . '</td>'
-				. '<td style="text-align:right"><a class="button" href="' . esc_url( Ui::url( $o['page'] ) ) . '">' . ( $o['on'] ? 'Gestisci' : 'Attiva' ) . '</a></td></tr>';
+				. '<td style="text-align:right">' . ( Ui::can_open( $o['page'] ) ? '<a class="button" href="' . esc_url( Ui::url( $o['page'] ) ) . '">' . ( $o['on'] ? 'Gestisci' : 'Attiva' ) . '</a>' : '<span class="description">lo fa chi amministra</span>' ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 

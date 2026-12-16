@@ -127,7 +127,11 @@ final class ProMenu {
 	}
 
 	public static function parents( array $parents ): array {
-		return $parents + array( 'asem-resource' => 'asem-resources', 'asem-attestati' => 'asem-book' );
+		return $parents + array(
+			'asem-resource' => 'asem-resources', 'asem-attestati' => 'asem-book',
+			'asem-double-entry' => 'asem-accounting', 'asem-vat-registers' => 'asem-accounting', 'asem-l398' => 'asem-accounting', 'asem-mission' => 'asem-accounting',
+			'asem-transparency' => 'asem-accounting', 'asem-receipt-check' => 'asem-accounting', 'asem-sport-work' => 'asem-book', 'asem-sport-flat' => 'asem-book',
+		);
 	}
 
 	/** Voci di menu: Risorse e Crediti dopo Corsi ed eventi, Contabilità dopo Cassa. */

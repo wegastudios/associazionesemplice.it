@@ -473,3 +473,13 @@
 .asemf input[type=file] { max-width: 100%; font: inherit; }
 .asemf input[type=file]::file-selector-button { margin-right: .6em; padding: .45em 1em; border-radius: 6px; border: 1px solid var(--asemf-accent); background: transparent; color: var(--asemf-accent); font: inherit; cursor: pointer; }
 .asemf input[type=file]::file-selector-button:hover { background: var(--asemf-soft); }
+
+/* Telefono: i mesi del calendario e il campo dei documenti restano dentro lo schermo; nei moduli i campi della stessa riga restano allineati anche se un'etichetta va a capo */
+.asemf-fields label { align-content: end; }
+.asemf-docs .asemf-file { min-width: 0; max-width: 100%; }
+@media (max-width: 700px) {
+	.asemf-cal-nav, .asemf-list-nav { flex-wrap: wrap; }
+	.asemf-cal-nav .asemf-chip, .asemf-list-nav .asemf-chip { padding: 0 .7rem; }
+	.asemf-docs .asemf-file { width: 100%; }
+	.asemf-docs .asemf-file input { display: block; width: 100%; box-sizing: border-box; }
+}

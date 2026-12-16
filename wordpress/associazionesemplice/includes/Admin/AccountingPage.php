@@ -25,7 +25,7 @@ final class AccountingPage {
 		echo '<p>' . ( $fy && 'open' !== $fy['status'] ? '<strong class="asem-neg">Anno chiuso</strong>' : '<span class="asem-ok">Anno aperto</span>' ) . '</p>';
 		echo '<p><a href="' . esc_url( Ui::url( 'asem-ledger', array( 'year' => $cur ) ) ) . '">Prima nota dell\'anno →</a><br>'
 			. ( Modules::on( 'reports' ) ? '<a href="' . esc_url( Ui::url( 'asem-statement' ) ) . '">Rendiconto →</a><br><a href="' . esc_url( Ui::url( 'asem-reports' ) ) . '">Report →</a><br>' : '' )
-			. '<a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Apertura e chiusura degli anni fiscali →</a>'
+			. ( Ui::can_open( 'asem-years' ) ? '<a href="' . esc_url( Ui::url( 'asem-years' ) ) . '">Apertura e chiusura degli anni fiscali →</a>' : '' )
 			. ( \AssociazioneSemplice\Edition::has( 'fiscal' ) ? '<br><a href="' . esc_url( Ui::url( 'asem-double-entry' ) ) . '">Partita doppia (da far controllare) →</a>' : '' ) . '</p>';
 		echo '<p class="description">È la stessa prima nota di «Cassa»: qui si legge per anno fiscale, per chiudere l\'anno e preparare i documenti.</p></div>';
 

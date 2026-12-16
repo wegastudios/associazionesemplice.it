@@ -193,7 +193,12 @@ final class Admin {
 		if ( '' !== trim( (string) $title ) || ! is_string( $plugin_page ) || '' === ( self::$titles[ $plugin_page ] ?? '' ) ) {
 			return $admin_title;
 		}
-		return self::$titles[ $plugin_page ] . ' &lsaquo; ' . get_bloginfo( 'name' ) . ' &#8212; WordPress';
+		$own = self::$titles[ $plugin_page ];
+		if ( 'asem-activity-delete' === $plugin_page ) { // un corso si chiama corso, non evento
+			$a   = Plugin::activities()->get( Ui::get_int( 'id' ) );
+			$own = $a && \AssociazioneSemplice\ActivityKind::COURSE === (string) $a['kind'] ? 'Elimina il corso' : $own;
+		}
+		return $own . ' &lsaquo; ' . get_bloginfo( 'name' ) . ' &#8212; WordPress';
 	}
 
 	/** Tiene evidenziata la voce giusta del menu quando si è in una scheda nascosta. */

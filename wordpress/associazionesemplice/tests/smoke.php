@@ -14894,6 +14894,7 @@ require __DIR__ . '/smoke_regole_fiscali.php'; // regole fiscali impostabili dal
 require __DIR__ . '/smoke_partita_doppia.php'; // partita doppia: giornale, verifica, mastrini, sottoconti, assestamento, quote, rimborsi, beni, prospetti, anno chiuso
 require __DIR__ . '/smoke_percorsi_pagine.php'; // pagine facoltative raggiungibili anche spente (Adempimenti e Affiliazioni)
 require __DIR__ . '/smoke_titoli_pagine.php'; // titolo nella scheda del browser per le pagine fuori menu; corso o evento nel riquadro Elimina
+require __DIR__ . '/smoke_prova_generale.php'; // difetti trovati nella prova generale della 1.5.0
 require __DIR__ . '/smoke_registri_iva.php'; // registri IVA: spenti di partenza, registri, riepilogo, chiusura e riapertura
 require __DIR__ . '/smoke_relazione_missione.php'; // relazione di missione (Mod. C): spenta di partenza, testi per punto e anno, anno chiuso fermo
 require __DIR__ . '/smoke_legge_398.php'; // prospetto L. 398: spento di partenza, proventi per tipo, contatore, versamenti

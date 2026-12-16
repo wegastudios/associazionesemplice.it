@@ -138,7 +138,7 @@ final class DoubleEntryForms {
 		foreach ( DoubleEntryRules::TEMPLATES as $t ) {
 			echo '<li><strong>' . esc_html( Texts::t( $t[0] ) ) . '</strong>: ' . esc_html( Texts::t( $t[1] ) ) . '</li>';
 		}
-		echo '</ul><p><label>' . esc_html( Texts::t( 'Costo o ricavo' ) ) . ' <select name="code" required style="max-width:30em"><option value="">' . esc_html( Texts::t( '— scegli —' ) ) . '</option><optgroup label="' . esc_attr( Texts::t( 'Costi' ) ) . '">' . self::account_options( $names, '', ChartOfAccounts::COST ) . '</optgroup><optgroup label="' . esc_attr( Texts::t( 'Ricavi' ) ) . '">' . self::account_options( $names, '', ChartOfAccounts::REVENUE ) . '</optgroup></select></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
+		echo '</ul><p><label>' . esc_html( Texts::t( 'Costo o ricavo' ) ) . ' <select name="code" required style="max-width:min(100%,30em)"><option value="">' . esc_html( Texts::t( '— scegli —' ) ) . '</option><optgroup label="' . esc_attr( Texts::t( 'Costi' ) ) . '">' . self::account_options( $names, '', ChartOfAccounts::COST ) . '</optgroup><optgroup label="' . esc_attr( Texts::t( 'Ricavi' ) ) . '">' . self::account_options( $names, '', ChartOfAccounts::REVENUE ) . '</optgroup></select></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
 		echo '<p><label>' . esc_html( Texts::t( 'Importo €' ) ) . ' <input type="text" inputmode="decimal" name="amount" size="10" required></label> <label>' . esc_html( Texts::t( 'Data' ) ) . ' <input type="date" name="date" value="' . esc_attr( $end ) . '" required></label> <label>' . esc_html( Texts::t( 'Descrizione' ) ) . ' <input type="text" name="description" maxlength="200" class="regular-text"></label></p><p><button class="button button-primary">' . esc_html( Texts::t( 'Registra la scrittura' ) ) . '</button></p>';
 		Ui::form_close();
 		echo '</div>';
@@ -175,7 +175,7 @@ final class DoubleEntryForms {
 			return;
 		}
 		Ui::form_open( 'asem_double_entry_dues', $back );
-		echo Ui::hidden( 'year', $year ) . '<p><label>' . esc_html( Texts::t( 'Conto del ricavo' ) ) . ' <select name="code" style="max-width:30em">' . self::account_options( $names, ChartOfAccounts::default_for( 'membership', true ), ChartOfAccounts::REVENUE ) . '</select></label></p><table class="widefat striped">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
+		echo Ui::hidden( 'year', $year ) . '<p><label>' . esc_html( Texts::t( 'Conto del ricavo' ) ) . ' <select name="code" style="max-width:min(100%,30em)">' . self::account_options( $names, ChartOfAccounts::default_for( 'membership', true ), ChartOfAccounts::REVENUE ) . '</select></label></p><table class="widefat striped">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
 		self::th( array( '', Texts::t( 'Socio' ), Texts::t( 'Quota da incassare €' ) ) );
 		echo '<tbody>';
 		foreach ( $list as $c ) {
@@ -238,9 +238,9 @@ final class DoubleEntryForms {
 			echo '<option value="' . esc_attr( $k ) . '">' . esc_html( Texts::t( $v[0] ) . ' (' . self::percent( $v[2] ) . ')' ) . '</option>';
 		}
 		echo '</select></label></p><p><label>' . esc_html( Texts::t( 'Aliquota % (vuota = quella del tipo)' ) ) . ' <input type="text" inputmode="decimal" name="rate" size="6"></label> <label>' . esc_html( Texts::t( 'Piano' ) ) . ' <select name="method"><option value="straight">' . esc_html( Texts::t( 'quote costanti' ) ) . '</option><option value="declining">' . esc_html( Texts::t( 'quote decrescenti sul residuo' ) ) . '</option></select></label> <label><input type="checkbox" name="half" value="1" checked> ' . esc_html( Texts::t( 'metà il primo anno' ) ) . '</label></p>';
-		echo '<p><label>' . esc_html( Texts::t( 'Conto degli ammortamenti' ) ) . ' <select name="cost_code" style="max-width:30em">' . self::account_options( DoubleEntry::names(), DoubleEntryRules::DEPRECIATION, ChartOfAccounts::COST ) . '</select></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
+		echo '<p><label>' . esc_html( Texts::t( 'Conto degli ammortamenti' ) ) . ' <select name="cost_code" style="max-width:min(100%,30em)">' . self::account_options( DoubleEntry::names(), DoubleEntryRules::DEPRECIATION, ChartOfAccounts::COST ) . '</select></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html già protetto dagli helper
 		echo '<p><label>' . esc_html( Texts::t( 'Da dove viene' ) ) . ' <select name="origin"><option value="tx">' . esc_html( Texts::t( 'da una spesa della prima nota' ) ) . '</option><option value="gift">' . esc_html( Texts::t( 'ricevuto in dono' ) ) . '</option><option value="before">' . esc_html( Texts::t( 'comprato prima del primo anno in partita doppia' ) ) . '</option></select></label></p>';
-		echo '<p><label>' . esc_html( Texts::t( 'Spesa della prima nota' ) ) . ' <select name="tx_id" style="max-width:30em"><option value="">' . esc_html( Texts::t( '— scegli —' ) ) . '</option>';
+		echo '<p><label>' . esc_html( Texts::t( 'Spesa della prima nota' ) ) . ' <select name="tx_id" style="max-width:min(100%,30em)"><option value="">' . esc_html( Texts::t( '— scegli —' ) ) . '</option>';
 		foreach ( AssetRegister::linkable( $year ) as $t ) {
 			echo '<option value="' . (int) $t['id'] . '">' . esc_html( mysql2date( 'd/m/Y', $t['date'] ) . ' · ' . ( '' !== $t['description'] ? $t['description'] : Texts::t( 'Spesa' ) ) . ' · ' . Money::format( $t['net'] ) ) . '</option>';
 		}
