@@ -565,9 +565,15 @@
 
 	/* Avviso «il socio ha già la tessera»: il modello arriva già tradotto da PHP (con {anno}); se manca, resta l'italiano */
 	function dupNote(year) {
-		var t = D.txt || {};
-		if (year) { return (t.dup_year || '⚠ il socio ha già la tessera {anno}: togli questa voce per salvare l\'incasso').replace('{anno}', function () { return year; }); }
-		return t.dup || '⚠ il socio ha già la tessera: togli questa voce per salvare l\'incasso';
+		var t = D.txt || {}, ath = isAthlete();
+		if (year) { return ((ath && t.dup_year_ath) || t.dup_year || '⚠ il socio ha già la tessera {anno}: togli questa voce per salvare l\'incasso').replace('{anno}', function () { return year; }); }
+		return (ath && t.dup_ath) || t.dup || '⚠ il socio ha già la tessera: togli questa voce per salvare l\'incasso';
+	}
+	/* Chi incassa è un tesserato sportivo (non socio): avviso e pulsante parlano di tesseramento */
+	function isAthlete() { return !!(ctx && ctx.person && ctx.person.type === 'athlete'); }
+	function feeButton() {
+		var b = $('#asem-add-membership'), t = D.txt || {};
+		if (b) { b.textContent = isAthlete() ? (t.add_ath || '+ Quota di tesseramento') : (t.add || '+ Quota associativa'); }
 	}
 	function catByKind(kind) { return D.categories.filter(function (c) { return c.kind === kind; })[0]; }
 	/* cambio di mese: l'importo in proporzione vale solo per il primo mese; un importo corretto a mano non si tocca */
@@ -753,13 +759,13 @@
 	/* Persona scelta: tessera, attività a cui è iscritta, mese da pagare */
 	function loadContext() {
 		var pid = $('#asem-person-select').value, info = $('#asem-person-info');
-		ctx = null; fillActivities(); fillBookings(); info.textContent = ''; info.className = 'asem-info';
+		ctx = null; feeButton(); fillActivities(); fillBookings(); info.textContent = ''; info.className = 'asem-info';
 		if (!pid) { return; }
 		var fd = new FormData();
 		fd.append('action', 'asem_person_context'); fd.append('nonce', D.nonce); fd.append('person_id', pid); fd.append('date', $('#asem-date').value);
 		fetch(D.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd }).then(function (r) { return r.json(); }).then(function (res) {
 			if (!res.success || !res.data.person) { return; }
-			ctx = res.data; fillActivities(); fillBookings(); autoMembership(); autofillDues();
+			ctx = res.data; feeButton(); fillActivities(); fillBookings(); autoMembership(); autofillDues();
 			var txt = ctx.person.type_label;
 			if (ctx.is_guest) { txt += ' · non è socio: paga solo le attività'; }
 			else if (ctx.is_founder) { txt += ' · tessera sempre rinnovata'; }
