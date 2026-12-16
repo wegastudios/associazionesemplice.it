@@ -85,6 +85,7 @@ final class Application {
 						$res = Applications::submit( $post );
 						if ( 'invalid' === $res['status'] ) {
 							$errors = $res['errors'];
+							set_transient( $key, $n, HOUR_IN_SECONDS ); // un dato scritto male non consuma i tentativi: il limite conta gli invii validi
 						} else {
 							$sent = true;
 						}

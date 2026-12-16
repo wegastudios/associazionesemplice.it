@@ -113,7 +113,7 @@ final class RuntsPage {
 		echo '<p>I dati al <strong>31 dicembre ' . (int) $year . '</strong> si aggiornano nel portale del RUNTS entro il <strong>' . esc_html( self::dmy( RuntsRules::june_deadline( $year ) ) ) . '</strong>. Se non è cambiato nulla rispetto all\'ultima volta, per quanto ci risulta non devi fare niente.</p>';
 		$min = Runts::minimum_state( $today );
 		if ( ! $min['applies'] ) {
-			echo '<p class="description">Il controllo del numero minimo di soci vale per le ODV e le APS: indica la sezione in ' . Ui::page_link( 'asem-entity', 'Dati dell\'ente' ) . ' per attivarlo.</p>';
+			echo '<p class="description">Il controllo del numero minimo di soci vale per le ODV e le APS: indica la sezione in ' . Ui::page_link( 'asem-entity', 'Dati dell\'ente' ) . ' per attivarlo.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link già protetto da Ui::page_link
 		} elseif ( $min['below'] ) {
 			echo wp_kses( '<div class="notice notice-warning inline"><p>' . self::minimum_text( $min ) . '</p></div>', Html::allowed() );
 		} else {

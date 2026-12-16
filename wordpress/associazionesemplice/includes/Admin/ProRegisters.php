@@ -22,7 +22,7 @@ final class ProRegisters {
 		$assoc = (bool) Settings::get( 'insurance_association' );
 		$vols  = (bool) Settings::get( 'insurance_volunteers' );
 		if ( ! $assoc && ! $vols ) {
-			echo '<p>Le assicurazioni sono spente. Attivale da ' . Ui::page_link( 'asem-settings', 'Impostazioni' ) . ' (voce «Assicurazioni»): polizze dell\'associazione e registro delle assicurazioni dei volontari.</p>';
+			echo '<p>Le assicurazioni sono spente. Attivale da ' . Ui::page_link( 'asem-settings', 'Impostazioni' ) . ' (voce «Assicurazioni»): polizze dell\'associazione e registro delle assicurazioni dei volontari.</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link già protetto da Ui::page_link
 			Ui::footer();
 			return;
 		}

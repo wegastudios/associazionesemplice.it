@@ -10856,6 +10856,8 @@ $ap_out5 = $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@e
 asem_ok( false !== strpos( $ap_out5, 'codice fiscale' ) && false !== strpos( $ap_out5, 'value="Pia"' ), 'modulo: errori mostrati e dati già scritti mantenuti' );
 Settings::update( array( 'limits' => array_merge( (array) Settings::get( 'limits' ), array( 'apply_per_ip' => 1 ) ) ) );
 delete_transient( 'asem_ap_' . md5( \AssociazioneSemplice\ClientIp::get() ) );
+$ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@example.com', 'tax_code' => 'SBAGLIATO' ) ) ); // un errore di battitura non consuma il solo tentativo
+asem_ok( false === strpos( $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale5@example.com', 'tax_code' => 'SBAGLIATO' ) ) ), 'Troppi tentativi' ), 'modulo: gli errori di battitura non contano nel limite' );
 $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale6@example.com' ) ) );
 asem_ok( false !== strpos( $ap_post( array_merge( $ap_ok_post, array( 'email' => 'pia.postale7@example.com' ) ) ), 'Troppi tentativi' ), 'modulo: limite di domande per connessione' );
 Settings::update( array( 'limits' => array_merge( (array) Settings::get( 'limits' ), array( 'apply_per_ip' => 100 ) ) ) );
