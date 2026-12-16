@@ -3,3 +3,15 @@ Prima versione.	First release.
 Altro: ottimizzazioni del sistema pagamenti.	Other: payment system improvements.
 Altro: correzione di bug.	Other: bug fixes.
 Nuovo: negli eventi a turni, pulsante per dividere in turni le date future.	New: in events with time slots, a button to split future dates into slots.
+Nuovo: tesserati sportivi non soci, con tessera di stagione e quota separata.	New: sports members who are not association members, with a season card and a separate fee.
+Nuovo: caricamento del verbale firmato.	New: upload of the signed minutes.
+Nuovo: archiviazione di corsi ed eventi.	New: archiving of courses and events.
+Nuovo: copia completa dell'anno fiscale in un file ZIP.	New: full copy of the fiscal year in a ZIP file.
+Nuovo: dipendenti in sola lettura e ruoli dell'associazione.	New: read-only employees and association roles.
+Nuovo: sospensione automatica dei soci che non rinnovano (spenta di partenza).	New: automatic suspension of members who do not renew (off by default).
+Nuovo: pulizia manuale di documenti ed ex soci.	New: manual cleanup of documents and former members.
+Ottimizzazione: grafica dei pannelli e dell'area soci, anche sul telefono.	Improvement: design of the admin screens and the members area, on phones too.
+Sicurezza: in Bacheca il dipendente vede solo i dati delle sue aree.	Security: on the Dashboard, employees see only the data of their own areas.
+Altro: motivo obbligatorio per la tessera attivata a mano.	Other: a reason is required when a membership card is activated manually.
+Altro: eliminazione e anonimizzazione dei soci legate alla chiusura dell'anno fiscale.	Other: deletion and anonymization of members tied to the closing of the fiscal year.
+Altro: la ricevuta resta a chi ha pagato quando si cede il posto.	Other: the receipt stays with the payer when a place is transferred.

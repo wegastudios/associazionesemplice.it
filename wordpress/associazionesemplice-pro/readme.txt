@@ -3,7 +3,7 @@ Contributors: wegastudios
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,19 @@ The Apple Wallet pass is built on your server and downloaded by the member: the 
 The plugin includes a copy of the Public Suffix List (https://publicsuffix.org, Mozilla Public License 2.0) to tell which domain a license covers.
 
 == Changelog ==
+
+= 1.5.0 =
+* Nuovo: partita doppia con libro giornale, ratei e risconti, beni e ammortamenti, stato patrimoniale e rendiconto gestionale (spenta di partenza, da far controllare al commercialista).
+* Nuovo: registri IVA, regime L. 398/1991, relazione di missione e trasparenza dei contributi pubblici (spenti di partenza, da far controllare al commercialista).
+* Nuovo: IVA detraibile in parte e reverse charge nelle spese (spenti di partenza, da far controllare al commercialista).
+* Nuovo: lavoro sportivo e rimborsi forfettari ai volontari sportivi (spenti di partenza, da far controllare al consulente).
+* Nuovo: regole fiscali impostabili dall'associazione.
+* Nuovo: date di trasmissione e pubblicazione del rendiconto del 5 per mille.
+* Nuovo: domande sui dati con l'AI, con la chiave dell'associazione (spente di partenza).
+* Nuovo: pulizia manuale dei certificati medici e dei destinatari delle comunicazioni, con durate impostabili.
+* Altro: cancellazione automatica dei certificati medici legata alla chiusura dell'anno fiscale.
+* Altro: correzione di bug.
+Changelog di tutte le versioni: https://associazionesemplice.it/wordpress/changelog
 
 = 1.4.0 =
 * Prima versione.
