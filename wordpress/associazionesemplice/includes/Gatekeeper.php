@@ -50,6 +50,10 @@ final class Gatekeeper {
 			}
 			return self::area_url();
 		}
+		// Segreteria e dipendenti non scrivono articoli: WordPress, senza una pagina precisa, li manderebbe sul loro profilo invece che sulla Bacheca del plugin.
+		if ( $user instanceof \WP_User && ! user_can( $user, 'edit_posts' ) && user_can( $user, Plugin::CAP_OPS ) && in_array( rtrim( (string) $redirect_to, '/' ), array( '', 'wp-admin', rtrim( admin_url(), '/' ) ), true ) ) {
+			return admin_url( 'admin.php?page=asem' );
+		}
 		return $redirect_to;
 	}
 

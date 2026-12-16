@@ -2729,7 +2729,7 @@ class ActivityService {
 		}
 		$rows = $this->db()->get_results(
 			$this->db()->prepare(
-				'SELECT e.*, a.name AS activity_name, a.social_year, a.kind, a.fee_cents, a.guest_fee_cents, a.lesson_weekday, a.lesson_slots, a.billing, a.price_lists, a.starts_on, a.ends_on, a.red_days, a.red_periods, a.lesson_start, a.lesson_end FROM ' . Db::t( 'enrollments' ) . ' e '
+				'SELECT e.*, a.name AS activity_name, a.social_year, a.kind, a.fee_cents, a.guest_fee_cents, a.lesson_weekday, a.lesson_slots, a.billing, a.price_lists, a.starts_on, a.ends_on, a.red_days, a.red_periods, a.lesson_start, a.lesson_end, a.slot_minutes, a.slot_mode, a.slot_book, a.slot_seats FROM ' . Db::t( 'enrollments' ) . ' e '
 				. 'JOIN ' . Db::t( 'activities' ) . ' a ON a.id = e.activity_id AND a.deleted_at IS NULL WHERE e.person_id = %d ORDER BY a.social_year DESC, a.name',
 				$person_id
 			),
@@ -2742,6 +2742,7 @@ class ActivityService {
 				'id' => $e['activity_id'], 'name' => $e['activity_name'], 'social_year' => $e['social_year'], 'kind' => $e['kind'],
 				'fee_cents' => $e['fee_cents'], 'guest_fee_cents' => $e['guest_fee_cents'], 'lesson_weekday' => $e['lesson_weekday'], 'lesson_slots' => $e['lesson_slots'], 'billing' => $e['billing'], 'price_lists' => $e['price_lists'], 'ends_on' => $e['ends_on'],
 				'starts_on' => $e['starts_on'], 'red_days' => $e['red_days'], 'red_periods' => $e['red_periods'], 'lesson_start' => $e['lesson_start'], 'lesson_end' => $e['lesson_end'],
+				'slot_minutes' => $e['slot_minutes'], 'slot_mode' => $e['slot_mode'], 'slot_book' => $e['slot_book'], 'slot_seats' => $e['slot_seats'], // corsi a turni: senza, il socio non vedrebbe il suo turno
 			);
 			$out[]    = array(
 				'enrollment' => $e,

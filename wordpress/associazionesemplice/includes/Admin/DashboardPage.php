@@ -171,7 +171,7 @@ final class DashboardPage {
 		echo '<h2 class="asem-section-title">Da fare</h2>';
 		echo '' !== $todo
 			? '<div class="asem-todo">' . wp_kses( $todo, Html::allowed() ) . '</div>'
-			: '<div class="asem-empty"><p><strong>Tutto in ordine</strong></p><p class="description">Non c\'è niente da fare adesso. Registra un incasso o aggiungi un socio quando ti serve.</p></div>';
+			: '<div class="asem-empty"><p><strong>Tutto in ordine</strong></p><p class="description">Non c\'è niente da fare adesso.' . ( Ui::can_open( 'asem-income' ) && Ui::can_open( 'asem-person' ) ? ' Registra un incasso o aggiungi un socio quando ti serve.' : '' ) . '</p></div>';
 		echo wp_kses( self::group_alerts( $alerts ), Html::allowed() ); // dopo «Da fare»: un avviso da solo resta com'è, più avvisi stanno in un solo riquadro
 		self::quick_cash();
 		self::quick_enroll();

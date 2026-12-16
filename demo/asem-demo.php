@@ -104,6 +104,11 @@ $asem_demo_blocked = array(
 // Attestati di partecipazione: lo scarico dal pannello è permesso; anche «Manda per email» e «Manda a tutti» (asem_attestato_email, asem_attestati_send), ma come le comunicazioni
 // nessuna email esce (pre_wp_mail in cima): l'attestato si segna mandato e basta. Il caricamento delle firme resta bloccato (qui sopra).
 $asem_demo_allowed = array_flip( array(
+		// Corsi, prenotazioni, moneta e lavoro sportivo: azioni di tutti i giorni sui dati di esempio (nessuna esce dal sito)
+		'asem_archive_activity', 'asem_change_course_time', 'asem_change_sessions_time', 'asem_split_future_dates', 'asem_move_booking', 'asem_trial_add', 'asem_trial_remove', 'asem_course_month_recalc',
+		'asem_course_coins', 'asem_course_credit', 'asem_course_credits_expire', 'asem_coin_revive', 'asem_coin_revive_fund', 'asem_fund_bring_to_zero', 'asem_cert_keep', 'asem_invite_done',
+		'asem_guardian_consent_resend', 'asem_minute_signed_remove', 'asem_receipt_verify', 'asem_regen_person_qr', 'asem_sport_flat_add', 'asem_sport_flat_delete', 'asem_sport_work_contract',
+		'asem_sport_work_contract_delete', 'asem_sport_work_communicated', 'asem_sport_work_payment', 'asem_sport_work_payment_delete', 'asem_sport_work_other',
 		'asem_person_search', 'asem_fiscal_rule_save', // la ricerca delle persone nei moduli e le scelte nelle Regole fiscali
 		// Funzioni fiscali spente di partenza: in demo si lavora sulle loro schede, gli interruttori restano bloccati (li accende chi prepara la demo)
 		'asem_double_entry_csv', 'asem_double_entry_start', 'asem_double_entry_categories', 'asem_double_entry_sub_add', 'asem_double_entry_sub_remove', 'asem_double_entry_entry', 'asem_double_entry_void',
@@ -138,7 +143,7 @@ $asem_demo_allowed = array_flip( array(
 		'asem_direct_gateways', 'asem_discrepancy_approve', 'asem_discrepancy_revoke', 'asem_dismiss', 'asem_dismiss_notice', 'asem_dismissed_notices',
 		'asem_doc', 'asem_document', 'asem_document_delete', 'asem_document_save', 'asem_documents_clean', 'asem_donate_campaigns', 'asem_donate_next_id', 'asem_door_cash',
 		'asem_duplicate_activity', 'asem_edit_own_profile', 'asem_email', 'asem_emp_denied', 'asem_emp_from', 'asem_emp_to', 'asem_employee',
-		'asem_employee_create', 'asem_employee_invite', 'asem_employee_save', 'asem_enroll', 'asem_enroll_variant', 'asem_course_slot', 'asem_entity_page_end',
+		'asem_employee_create', 'asem_employee_invite', 'asem_employee_save', 'asem_employee_role_save', 'asem_employee_role_delete', 'asem_enroll', 'asem_enroll_variant', 'asem_course_slot', 'asem_entity_page_end',
 		'asem_entity_page_title', 'asem_entity_rows', 'asem_entity_sections', 'asem_entity_values', 'asem_ev_approval', 'asem_ev_email', 'asem_ev_guests',
 		'asem_ev_hide_cancelled', 'asem_ev_max_seats', 'asem_ev_phone', 'asem_event_booking', 'asem_event_contacts', 'asem_event_custom_layout',
 		'asem_event_data', 'asem_event_options', 'asem_event_request_approve', 'asem_event_request_approve_group', 'asem_event_request_reject', 'asem_event_requests', 'asem_event_staff_add',
