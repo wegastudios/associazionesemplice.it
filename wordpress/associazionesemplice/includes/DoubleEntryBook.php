@@ -224,7 +224,7 @@ final class DoubleEntryBook {
 			}
 			$income       = 'income' === $r['type'];
 			$reversal     = ! $income && in_array( $r['kind'], Labels::reversal_kinds(), true );
-			$code         = $map[ (int) $r['category_id'] ] ?? Athletes::account_for( (int) $r['category_id'], (string) $r['kind'], $income || $reversal );
+			$code         = $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for_category( (int) $r['category_id'], (string) $r['kind'], $income || $reversal );
 			$net          = (int) $r['amount_cents'] - ( null !== $r['vat_rate'] ? (int) $r['vat_cents'] : 0 );
 			$key          = ( $income || $reversal ? 'deferred_income' : 'prepaid_expense' ) . ':' . $code;
 			$sums[ $key ] = ( $sums[ $key ] ?? 0 ) + ( $reversal ? -$net : $net );

@@ -51,7 +51,7 @@ $at_until = (string) $at_people->active_until( $at_id );
 asem_ok( '08-31' === substr( $at_until, 5 ) && $at_until >= $at_today, 'tesserato: la tessera finisce con la stagione (31 agosto)' );
 asem_ok( Athletes::category_id() > 0 && Athletes::category_id() === $at_cat_of( $at_id ) && $at_members_cat !== Athletes::category_id(), 'tesserato: quota in una voce separata' );
 asem_ok( $at_members_cat === $at_ledger->category_id_of_kind( 'membership' ), 'tesserato: la voce delle quote associative resta quella di prima' );
-asem_ok( 'RG.A.R7' === Athletes::account_for( Athletes::category_id(), 'membership', true ) && 'RG.A.R1' === Athletes::account_for( $at_members_cat, 'membership', true ), 'tesserato: conto di partenza separato' );
+asem_ok( 'RG.A.R7' === \AssociazioneSemplice\ChartOfAccounts::default_for_category( Athletes::category_id(), 'membership', true ) && 'RG.A.R1' === \AssociazioneSemplice\ChartOfAccounts::default_for_category( $at_members_cat, 'membership', true ), 'tesserato: conto di partenza separato' );
 asem_ok( Athletes::count_active() >= 1, 'tesserato: si contano quelli in regola' );
 asem_ok( null !== asem_throws( function () use ( $at_people, $at_id ) { $at_people->set_board_role( $at_id, 'councillor' ); } ), 'tesserato: niente cariche' );
 $at_user = array( 'logged_in' => true, 'member_area_allowed' => true, 'active_member' => MemberType::is_member( 'athlete' ), 'person_type' => 'athlete' );

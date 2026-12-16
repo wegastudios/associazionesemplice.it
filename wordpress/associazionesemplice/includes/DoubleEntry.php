@@ -201,7 +201,7 @@ final class DoubleEntry {
 			}
 			$income = ! empty( $kinds[ $c['kind'] ][1] ) && empty( $kinds[ $c['kind'] ][2] );
 			$chosen = isset( $cats[ (int) $c['id'] ] ) ? (string) $cats[ (int) $c['id'] ] : '';
-			$out[]  = array( 'id' => (int) $c['id'], 'name' => (string) $c['name'], 'kind' => (string) $c['kind'], 'income' => $income, 'code' => '' !== $chosen ? $chosen : Athletes::account_for( (int) $c['id'], (string) $c['kind'], $income ), 'chosen' => '' !== $chosen );
+			$out[]  = array( 'id' => (int) $c['id'], 'name' => (string) $c['name'], 'kind' => (string) $c['kind'], 'income' => $income, 'code' => '' !== $chosen ? $chosen : ChartOfAccounts::default_for_category( (int) $c['id'], (string) $c['kind'], $income ), 'chosen' => '' !== $chosen );
 		}
 		return $out;
 	}
@@ -391,7 +391,7 @@ final class DoubleEntry {
 		$rows = array();
 		foreach ( Db::db()->get_results( Db::db()->prepare( "SELECT e.fund_id, e.kind, t.type, t.category_id, c.kind AS category_kind, SUM(e.cents) AS ever, SUM(CASE WHEN e.entry_date >= %s THEN e.cents ELSE 0 END) AS in_year FROM $e e LEFT JOIN $t t ON t.id = e.tx_id LEFT JOIN $c c ON c.id = t.category_id WHERE (e.tx_id IS NULL OR t.voided_at IS NULL) AND e.kind IN ('share', 'release') AND e.entry_date <= %s GROUP BY e.fund_id, e.kind, t.type, t.category_id, c.kind ORDER BY e.fund_id, e.kind, t.category_id", $from, $to ), ARRAY_A ) ?: array() as $r ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- nomi di tabella interni
 			$income = 'income' === $r['type'] && null !== $r['category_kind'];
-			$rows[] = array( 'fund' => (int) $r['fund_id'], 'release' => 'release' === $r['kind'], 'code' => $income ? ( $map[ (int) $r['category_id'] ] ?? Athletes::account_for( (int) $r['category_id'], (string) $r['category_kind'], true ) ) : '', 'ever' => (int) $r['ever'], 'year' => (int) $r['in_year'] );
+			$rows[] = array( 'fund' => (int) $r['fund_id'], 'release' => 'release' === $r['kind'], 'code' => $income ? ( $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for_category( (int) $r['category_id'], (string) $r['category_kind'], true ) ) : '', 'ever' => (int) $r['ever'], 'year' => (int) $r['in_year'] );
 		}
 		return DoubleEntryRules::fund_counterpart( $rows, 'proventi' === FiscalRules::choice( FiscalRules::FUND_COST, $to ), 'ricavi' === FiscalRules::choice( FiscalRules::FUND_RELEASE, $to ), array_sum( self::late( FiscalYears::year_of( $to ) ) ) );
 	}
@@ -441,7 +441,7 @@ final class DoubleEntry {
 			$income   = 'income' === $type;
 			$reversal = ! $income && in_array( $kind, Labels::reversal_kinds(), true );
 			$is_in    = 'adjustment' === $kind ? $income : ( ! empty( $kinds[ $kind ][1] ) && empty( $kinds[ $kind ][2] ) );
-			$code     = $map[ (int) $r['category_id'] ] ?? Athletes::account_for( (int) $r['category_id'], $kind, $is_in );
+			$code     = $map[ (int) $r['category_id'] ] ?? ChartOfAccounts::default_for_category( (int) $r['category_id'], $kind, $is_in );
 			$vat      = null !== $r['vat_rate'] ? (int) $r['vat_cents'] : 0;
 			$net      = $gross - $vat;
 			$lines    = array();

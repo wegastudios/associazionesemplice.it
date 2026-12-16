@@ -14,7 +14,7 @@ final class Athletes {
 
 	const CATEGORY_OPTION = 'asem_athlete_category'; // id della voce «Quota di tesseramento sportivo»: nasce al primo incasso
 	const CATEGORY_NAME   = 'Quota di tesseramento sportivo';
-	const SEASON_MONTH    = 9; // la stessa partenza proposta per le tessere degli enti sportivi ({@see AffiliationRules::default_season()})
+	const SEASON_MONTH    = 9; // la stessa partenza proposta per le tessere degli enti sportivi
 
 	const EX_LEFT  = 'left';  // era socio: nel libro soci resta la riga, con l'uscita
 	const EX_ERROR = 'error'; // era registrato come socio per errore: la riga esce dal libro soci
@@ -73,16 +73,6 @@ final class Athletes {
 		return $id;
 	}
 
-	/**
-	 * Conto di partenza della partita doppia per una voce: quello della sua natura, tranne per le quote dei tesserati, che non essendo associati
-	 * partono dai ricavi verso terzi. Da far controllare ai consulenti: l'ente lo cambia nel piano dei conti.
-	 */
-	public static function account_for( int $category_id, string $kind, bool $income ): string {
-		if ( $income && 'membership' === $kind && $category_id > 0 && self::category_id() === $category_id ) {
-			return 'RG.A.R7';
-		}
-		return ChartOfAccounts::default_for( $kind, $income );
-	}
 
 	/**
 	 * Condizione per sommare solo le quote del tipo attuale della persona: un tesserato diventato socio paga la quota associativa per intero,
