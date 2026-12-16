@@ -223,7 +223,7 @@ it('salvare e togliere la chiave chiedono la password, e il registro ha il forni
 
 it('dalla pagina la password si chiede senza lasciarla, e la stessa richiesta ripetuta salva', function (): void {
     $this->flushSession();
-    $key = ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-ripetuta'];
+    $key = ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-ripetuta'];
     $count = fn (): int => $this->orgContext()->run($this->alfa->id, fn (): int => AiKey::query()->count());
 
     $this->actingAs($this->anna)->from('/gestionale/ai')->put('/gestionale/ai', $key, ['X-Inertia' => 'true'])

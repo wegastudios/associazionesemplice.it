@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\AreaSoci\Mail\LoginLink;
 use App\Modules\Attivita\Services\ActivityService;
 use App\Modules\Attivita\Services\SessionService;
+use App\Modules\Contabilita\Contracts\Money;
 use App\Modules\Contabilita\Models\Account;
 use App\Modules\Core\Contracts\OrgRole;
 use App\Modules\Core\Contracts\OrgSettings;
@@ -292,6 +293,8 @@ it('mostra profilo, quote, ricevute ed eventi, e la scheda dei figli', function 
     $me->post($this->base."/eventi/{$s2}/attesa")->assertSessionHas('status');
     $me->get($this->base.'/eventi')->assertInertia(fn (Assert $page) => $page->component('AreaSoci/Eventi')
         ->where('events.0.booking_id', fn ($v) => is_string($v))->where('events.1.waiting', true));
+    // Quel che resta da pagare si vede anche in «Quote e ricevute», non solo in «Paga online».
+    $me->get($this->base.'/quote')->assertInertia(fn (Assert $page) => $page->where('due.count', 1)->where('due.total', Money::format(1000)));
     $booking = (string) $this->orgContext()->run($this->org->id, fn () => DB::table('app.session_bookings')->where('person_id', $this->mario->id)->value('id'));
     // Con un contributo il socio non annulla da solo (decisione del 7/12/2026): scrive alla segreteria.
     $me->post($this->base."/prenotazioni/{$booking}/annulla")->assertSessionHasErrors(['ledger' => App\Modules\Attivita\Services\MemberActivitiesService::NOT_SELF_SERVICE]);

@@ -67,18 +67,28 @@ final readonly class MemberAreaController
         $card = $this->profiles->card($this->current->active()) ?? abort(404);
         $verify = $card['member'] ? $this->verifyUrl($request, $card['id'], $card['qr_version']) : null;
 
-        $dues = $this->payments->dues($this->current->ids());
-
         return $this->page('AreaSoci/Tessera', [
             'card' => $card,
             // Il collegamento agli avvisi: solo se ce n'è da leggere o da scrivere.
             'notices' => $this->notices->board($this->current->ids(), 1) !== [] || $this->notices->leading($this->current->require()['person']) !== [],
             'rules' => $this->regulation->pending($card['id']),
-            'due' => $dues === [] ? null : ['count' => count($dues), 'total' => Money::format((int) array_sum(array_column($dues, 'amount_cents')))],
+            'due' => $this->due(),
             'qr' => $verify === null ? null : QrCode::svg($verify, 4, 'Codice QR della tessera'),
             // Tessera nel telefono: i due pulsanti solo se l'associazione li ha accesi e il socio è in regola.
             'wallet' => ! $card['member'] || $card['left'] || $card['suspended'] ? null : ['apple' => $this->wallet->appleReady(), 'google' => $this->wallet->googleReady()],
         ]);
+    }
+
+    /**
+     * Quanto resta da pagare in tutto, anche per i posti prenotati o ceduti ad altri; null se niente.
+     *
+     * @return array{count: int, total: string}|null
+     */
+    private function due(): ?array
+    {
+        $dues = $this->payments->dues($this->current->ids());
+
+        return $dues === [] ? null : ['count' => count($dues), 'total' => Money::format((int) array_sum(array_column($dues, 'amount_cents')))];
     }
 
     /** La tessera della scheda aperta, da stampare. */
@@ -168,6 +178,7 @@ final readonly class MemberAreaController
         $ids = [$this->current->active()];
 
         return $this->page('AreaSoci/Quote', [
+            'due' => $this->due(),
             'details' => $this->profiles->details($this->current->active()) ?? abort(404),
             'enrollments' => array_map(static fn (array $e): array => $e + ['due_label' => Money::format($e['due']), 'paid_label' => Money::format($e['paid']),
                 'missing' => Money::format(max(0, $e['due'] - $e['paid']))], $this->activities->enrollments($ids)),

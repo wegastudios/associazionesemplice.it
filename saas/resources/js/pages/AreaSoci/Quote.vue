@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import MemberLayout from '../../layouts/MemberLayout.vue';
 
-defineProps({ details: Object, enrollments: Array, receipts: Array, statementYears: { type: Array, default: () => [] }, member: Object, coins: { type: Object, default: null } });
+defineProps({ due: { type: Object, default: null }, details: Object, enrollments: Array, receipts: Array, statementYears: { type: Array, default: () => [] }, member: Object, coins: { type: Object, default: null } });
 </script>
 
 <template>
@@ -12,6 +12,10 @@ defineProps({ details: Object, enrollments: Array, receipts: Array, statementYea
             <h1 class="text-2xl font-bold">Quote e ricevute</h1>
             <Link href="/area/paga" class="btn btn-primary">Paga online</Link>
         </div>
+        <Link v-if="due" href="/area/paga" class="card mb-6 flex items-center gap-3 border-warn-ink/30 bg-warn-soft p-4 text-warn-ink">
+            <span class="min-w-0 flex-1"><span class="block font-semibold">{{ due.count === 1 ? 'Hai 1 pagamento da fare' : `Hai ${due.count} pagamenti da fare` }}</span><span class="block text-sm">Totale {{ due.total }}</span></span>
+            <span class="font-semibold underline">Vedi cosa</span>
+        </Link>
         <section class="mb-6 card p-4 sm:p-5" aria-labelledby="a">
             <h2 id="a" class="mb-3 text-lg font-bold">Corsi e attività</h2>
             <p v-if="!enrollments.length" class="text-sm text-muted">Nessuna iscrizione.</p>
