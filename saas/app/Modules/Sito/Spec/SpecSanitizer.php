@@ -15,7 +15,7 @@ final class SpecSanitizer
     /**
      * @param  array<mixed>  $spec  la proposta dell'AI
      * @param  array<mixed>  $current  la bozza di prima (per immagini e sezioni che non si toccano)
-     * @return array<mixed>
+     * @return array<string, mixed>
      */
     public static function clean(array $spec, array $current): array
     {
@@ -41,6 +41,7 @@ final class SpecSanitizer
         }
         $spec['pages'] = self::pages($spec['pages'] ?? null, $current);
 
+        /** @var array<string, mixed> $spec */
         return $spec;
     }
 
