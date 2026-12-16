@@ -24,7 +24,7 @@ final class SitePrompt
 
         return "Sei l'autore dei testi del sito web di un'associazione italiana. Rispondi SOLO con un oggetto JSON, senza altro testo prima o dopo.\n"
             .'Forma: {"version":1,"profile":...,"theme":{"palette":...,"font":...},"site":{"name","tagline"},"pages":[{"slug","title","description","sections":[{"id","type","variant","props":{...}}]}]}.'."\n"
-            ."Lunghezze massime: site.name 120 caratteri, site.tagline 160, title di ogni pagina 80, description di ogni pagina 200 (facoltativa). "
+            .'Lunghezze massime: site.name 120 caratteri, site.tagline 160, title di ogni pagina 80, description di ogni pagina 200 (facoltativa). '
             ."Gli id delle sezioni usano solo lettere minuscole, numeri e trattini (al massimo 40 caratteri); gli slug delle pagine solo minuscole, numeri e trattini. variant è un numero intero (1, 2, 3…), mai un testo.\n"
             ."Mantieni profile, theme, gli slug delle pagine e gli id delle sezioni della bozza ricevuta, salvo richiesta esplicita. Non aggiungere chiavi sconosciute e non inventare link (solo https, mailto, tel, pagina:slug, #ancora).\n"
             .'Le immagini: non inventarne di nuove; quelle già presenti nella bozza (oggetti con "asset") copiale identiche, nello stesso campo, senza cambiarle né toglierle.'."\n"
