@@ -135,8 +135,9 @@ Qui chiedi il 5 per mille ai soci, registri i contributi ricevuti e tieni d'occh
 ## Registrare i contributi e il rendiconto
 
 1. Nel registro dei **contributi ricevuti** inserisci anno di imposta, importo, scelte e data di accredito.
-2. Il plugin calcola la scadenza del **rendiconto sull'utilizzo**, a 12 mesi dall'accredito, e ti avvisa in Bacheca quando sta per scadere (60 giorni prima) o è scaduto.
+2. Il plugin calcola la scadenza del **rendiconto sull'utilizzo**, a 12 mesi dall'accredito (valore di legge e di partenza, modificabile dalle [Regole fiscali](guida:plugin-regole-fiscali)), e ti avvisa in Bacheca quando sta per scadere (60 giorni prima) o è scaduto.
 3. Quando lo prepari, registra il rendiconto con data e descrizione dell'uso.
+4. Dopo il rendiconto apri **«Trasmissione e pubblicazione»** e compila **«Trasmesso al Ministero il»**, **«Pubblicato sul sito il»** e **«alla pagina»** (l'indirizzo è obbligatorio se segni la pubblicazione). Le date vanno tra quella del rendiconto e oggi; vuota significa «non ancora».
 MD,
     ],
     [
@@ -325,7 +326,7 @@ MD,
 
 ## Anonimizzare una persona
 
-Da questa versione **Elimina persona** e **Anonimizza** fanno la stessa cosa: vedi [Eliminare una persona](guida:eliminare-una-persona).
+Da questa versione **Elimina persona** e **Anonimizza** fanno la stessa cosa, tranne per i soci di un anno fiscale non chiuso (vedi sotto): vedi [Eliminare una persona](guida:eliminare-una-persona).
 
 L'anonimizzazione toglie nome, contatti, codice fiscale, tessera e note, scollega (ed elimina, se è solo un socio) l'utente del sito e sostituisce il nome nelle descrizioni dei movimenti. **I movimenti contabili restano**, per l'obbligo di conservazione; le descrizioni dei movimenti di un anno fiscale chiuso non vengono riscritte.
 
@@ -334,9 +335,11 @@ L'anonimizzazione toglie nome, contatti, codice fiscale, tessera e note, scolleg
 
 Non si può anonimizzare chi ha ospiti, iscrizioni a corsi, prenotazioni future o cariche, né un amministratore: prima risolvi queste situazioni.
 
+Chi ha una tessera in un anno fiscale non chiuso non è ancora un ex socio: non si anonimizza finché l'anno non è chiuso («potrai renderlo anonimo dopo la chiusura dell'anno»). Nel frattempo **Elimina persona** lo disattiva: vedi [Eliminare una persona](guida:eliminare-una-persona).
+
 ## Ex soci da anonimizzare
 
-L'elenco **Ex soci da anonimizzare** mostra chi è inattivo da più di N anni (5 di partenza, modificabile nelle impostazioni). La decisione è tua, caso per caso.
+L'elenco **Ex soci da anonimizzare** mostra chi è inattivo da più di N anni (5 di partenza, modificabile nelle impostazioni). La decisione è tua, caso per caso. Puoi anche farlo per più persone: vedi [Anonimizzare più ex soci in una volta](guida:anonimizzare-gli-ex-soci-in-blocco).
 
 > Le persone anonimizzate spariscono dagli elenchi. L'operazione non si può annullare.
 MD,

@@ -26,6 +26,8 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Importazione di soci e ospiti da Excel, CSV e WP All Import | ✓ | ✓ | ✓ |
 | Data di nascita e tutore nel libro soci, nell'esportazione e nell'importazione | ✓ | ✓ | ✓ |
 | Esportazione di soci e ospiti | ✓ | ✓ | ✓ |
+| Tessera senza incasso con il motivo scritto nel registro | ✓ | ✓ | ✓ |
+| Sospensione automatica di chi non rinnova (spenta di partenza) | ✓ | ✓ | ✓ |
 | Tessera digitale e stampabile, con colori e logo | ✓ | ✓ | ✓ |
 | Tessera personalizzata su immagine propria | ✓ | ✓ | ✓ |
 | QR della tessera con verifica in diretta: Il socio o la segreteria possono rigenerare il codice se il telefono si perde: quello vecchio smette subito di valere | ✓ | ✓ | ✓ |
@@ -48,6 +50,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Tipo di tesseramento (atleta, istruttore, dirigente…) nella scheda e nell'esportazione soci | ✓ | ✓ | ✓ |
 | Avviso «Schede da completare» in Bacheca e in «Da fare» | ✓ | ✓ | ✓ |
 | Ruoli: segreteria, presidente, tesoriere, volontari, staff | ✓ | ✓ | ✓ |
+| Dipendenti in sola lettura e ruoli con nome creati dall'associazione | ✓ | ✓ | ✓ |
 | Utente «Dipendente»: Permessi per 16 aree che si possono togliere, compreso «Vedere dati riservati ed esportare» (senza, niente codice fiscale e note dei soci e nessuna esportazione; i dipendenti nuovi partono senza), periodo di servizio e conteggio dei lavoratori per il RUNTS | ✓ | ✓ | ✓ |
 | Area soci chiusa ai soci sospesi o usciti, con eccezione del tutore di un minorenne ancora socio, che entra solo per il figlio (lo vede, prenota e paga per lui) | ✓ | ✓ | ✓ |
 | Regolamento da accettare con registrazione della versione | ✓ | ✓ | ✓ |
@@ -75,11 +78,12 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Calendario dell'evento: Mese e giorno, con selettore della data, e pacchetti con ingressi ancora da usare | ✓ | ✓ | ✓ |
 | Pagine pubbliche degli eventi: Una pagina per ogni evento o corso con locandina e descrizione, elenco a schede per mese, calendario mensile con filtri per categoria, salvataggio nel calendario (.ics), dati strutturati per Google e prenotazione dei soci direttamente dalla pagina | ✓ | ✓ | ✓ |
 | Prenotazione per più persone dall'area soci: In un solo modulo il socio prenota per sé, per i suoi ospiti (anche nuovi), per i minori di cui è tutore e per altri soci (cognome e numero di tessera). Vede il totale prima di confermare; si prenotano tutti o nessuno, al massimo 10 persone. Il contributo è a carico di chi prenota | ✓ | ✓ | ✓ |
+| Cedi il posto a un'altra persona: Anche per eventi a pagamento; la ricevuta resta a chi ha pagato | ✓ | ✓ | ✓ |
 | Iscrizione ai corsi per più persone dall'area soci: In un solo modulo il socio chiede l'iscrizione per sé, per i suoi ospiti (anche nuovi), per i minori di cui è tutore e per altri soci (cognome e numero di tessera), al massimo 10 persone. La segreteria approva una per una o con «Approva tutte». Chi iscrive un altro socio paga il primo mese | ✓ | ✓ | ✓ |
 | Verifica in due passaggi: Codice di 6 cifre da un'app e 10 codici di riserva, per soci e utenti WordPress; l'associazione può richiederla a dipendenti e segreteria e ai soci | ✓ | ✓ | ✓ |
 | Regole dei corsi in AssoCrediti: L'associazione sceglie se pagare il mese in AssoCrediti, se restituire in AssoCrediti e il pagamento del genitore per il minorenne; la quota dell'istruttore dei mesi pagati in AssoCrediti si accantona in AssoCrediti | — | ✓ | ✓ |
 | Attestati di partecipazione: PDF con le firme, con una soglia di presenze, inviati per email | — | ✓ | ✓ |
-| Eliminare = cancellare i dati personali | ✓ | ✓ | ✓ |
+| Eliminare = cancellare i dati personali (i soci di un anno non chiuso si disattivano fino alla chiusura) | ✓ | ✓ | ✓ |
 | Certificati medici cancellati quando non servono più | — | ✓ | ✓ |
 | AssoCrediti: scadenza a fine anno sociale | — | ✓ | ✓ |
 | IVA dei pacchetti AssoCrediti | — | — | ✓ |
@@ -108,6 +112,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Cambio di risorsa con controllo delle sovrapposizioni: Se sposti un'attività su una risorsa già occupata vedi cosa si sovrappone. Con una spunta, prenotazioni e attività in conflitto passano alla risorsa liberata | — | ✓ | ✓ |
 | Suggerimento dei luoghi con Google (con la tua chiave) | ✓ | ✓ | ✓ |
 | Pulsante «Non rinnova» nel corso: l'iscritto resta fino a fine periodo pagato e poi non deve più nulla; eliminando un corso si restituisce il contributo delle lezioni non tenute | ✓ | ✓ | ✓ |
+| Archivio di corsi ed eventi finiti, con ripristino | ✓ | ✓ | ✓ |
 | Restituzioni: Eliminando un corso, un evento o una singola iscrizione si restituisce solo ciò che non è ancora stato fatto; si può annullare una data o «questa data e le successive» (eventi ricorrenti e lezioni dei corsi) | ✓ | ✓ | ✓ |
 
 ## Cassa e conti
@@ -169,6 +174,13 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Prospetto dei rimborsi per persona: Per persona, con CSV e PDF | — | — | ✓ |
 | Verifiche di fine anno: La chiusura si blocca se mancano le spese documentate dei rimborsi | — | — | ✓ |
 | Avviso di disavanzo: Avviso se un anno fiscale passato ancora aperto è in disavanzo (non blocca la chiusura) | — | — | ✓ |
+| Regole fiscali impostabili, con «valido dal» e storico (con il piano senza parte fiscale: rimborsi e sport) | — | ✓ | ✓ |
+| Partita doppia: libro giornale, ratei e risconti, beni e ammortamenti, stato patrimoniale e rendiconto gestionale (da far controllare) | — | — | ✓ |
+| Trasparenza dei contributi pubblici (da far controllare) | — | — | ✓ |
+| Relazione di missione, Mod. C (da far controllare) | — | — | ✓ |
+| Prospetto Legge 398 (da far controllare) | — | — | ✓ |
+| Registri IVA e riepilogo periodico (da far controllare) | — | — | ✓ |
+| 5 per mille: date di trasmissione e pubblicazione | — | — | ✓ |
 
 ## Registri e privacy
 
@@ -185,10 +197,17 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Convenzioni per i soci: sconti dei partner con codice, validità, destinatari per tipo di socio, elenco pubblico, avviso per email e CSV | ✓ | ✓ | ✓ |
 | Informativa privacy generata e registro dei consensi | ✓ | ✓ | ✓ |
 | Anonimizzazione e download dei dati personali, con i libri soci chiusi | ✓ | ✓ | ✓ |
+| Eliminazione in blocco dei documenti di un anno (protetti verbali, rendiconti e giustificativi) | ✓ | ✓ | ✓ |
+| Anonimizzazione di più ex soci in una volta | ✓ | ✓ | ✓ |
+| Verbale firmato: ricarica e conservazione con impronta | ✓ | ✓ | ✓ |
+| Eliminazione manuale dei certificati scaduti o sostituiti, con durate impostabili | — | ✓ | ✓ |
 | Assicurazioni dei volontari: Con le polizze dell'associazione | — | ✓ | ✓ |
 | Registro delle presenze: A corsi ed eventi, anche in vista a calendario | — | ✓ | ✓ |
 | Certificato medico sportivo: Scadenze, attività che lo richiedono, promemoria ed esportazione | — | ✓ | ✓ |
 | Affiliazioni agli enti sportivi: Agli enti (CONI/RAS e enti di promozione sportiva), tessere dei soci anche in blocco e file CSV per i portali degli enti con sport e disciplina | — | ✓ | ✓ |
+| Domande sui dati con la tua chiave AI | — | ✓ | ✓ |
+| Rimborsi forfettari ai volontari sportivi (da far controllare) | — | ✓ | ✓ |
+| Lavoro sportivo: compensi, soglie, RASD (da far controllare) | — | ✓ | ✓ |
 
 ## Comunicazione
 
@@ -199,6 +218,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Registro della posta in uscita e invio di una email di prova | ✓ | ✓ | ✓ |
 | Tetto orario delle email di comunicazioni e promemoria; nuovi tentativi automatici per le email singole rifiutate dal server di posta (dopo 5, 20 e 60 minuti) | ✓ | ✓ | ✓ |
 | Comunicazioni a gruppi di soci: Con lo storico degli invii | — | ✓ | ✓ |
+| Pulizia dei destinatari delle comunicazioni, con durata impostabile | — | ✓ | ✓ |
 
 ## Personalizzazione e sicurezza dei dati
 
@@ -210,6 +230,7 @@ Ecco, area per area, cosa trovi in ciascuna versione. **✓** significa incluso,
 | Testi personalizzabili: Con tipo di ente e termini | — | ✓ | ✓ |
 | Lingue aggiuntive: Inglese incluso | — | ✓ | ✓ |
 | Copia di sicurezza e ripristino | ✓ | ✓ | ✓ |
+| Copia leggibile di un anno (ZIP con CSV e PDF) | ✓ | ✓ | ✓ |
 | Stato del server: Consigli per l'hosting nella scheda degli Strumenti e controlli in Salute del sito | ✓ | ✓ | ✓ |
 | Copie di sicurezza firmate: Una copia modificata viene rifiutata; una copia di un altro sito si ripristina con conferma scritta e password | ✓ | ✓ | ✓ |
 | Cifratura dei file riservati: Documenti e scansioni, allegati dei movimenti e foto dell'inventario si cifrano, con la frase per riaprirli | ✓ | ✓ | ✓ |
