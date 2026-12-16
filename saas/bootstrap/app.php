@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Core\Http\DatabaseBusy;
 use App\Modules\Core\Http\Middleware\CloseDemoPaths;
+use App\Modules\Core\Http\Middleware\ConfirmPassword;
 use App\Modules\Core\Http\Middleware\DemoFileBarrier;
 use App\Modules\Core\Http\Middleware\DemoRestrictions;
 use App\Modules\Core\Http\Middleware\EnforceSessionLimits;
@@ -68,6 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'two-factor' => EnsureTwoFactorConfirmed::class,
+            'password.confirm' => ConfirmPassword::class,
             'operator' => IdentifyOperatorOrg::class,
             'db.long' => LongDatabaseTimeouts::class,
             UseCookieSession::MARKER => UseCookieSession::class,

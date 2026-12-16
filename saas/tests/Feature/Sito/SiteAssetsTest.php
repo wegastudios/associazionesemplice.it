@@ -147,7 +147,7 @@ it('con la chiave dell\'associazione l\'AI crea un\'immagine che entra nella lib
         }
     });
     $this->orgContext()->enter($this->alfa->id);
-    app(AiKeys::class)->save('openai', 'gpt-4o-mini', 'chiave-prova');
+    app(AiKeys::class)->save('openai', 'gpt-6-luna', 'chiave-prova');
     Http::fake(['api.openai.com/v1/images/generations' => Http::response(['data' => [['b64_json' => base64_encode(pngBytes(64, 64))]]])]);
 
     $image = app(ImageGeneration::class)->generate('Un logo semplice');

@@ -24,6 +24,37 @@ final class Failures
         });
     }
 
+    public static function incomplete(): RuntimeException
+    {
+        return new RuntimeException('La risposta del fornitore era troppo lunga ed è arrivata incompleta.');
+    }
+
+    public static function refused(): RuntimeException
+    {
+        return new RuntimeException('Il fornitore ha rifiutato questa richiesta.');
+    }
+
+    /**
+     * Il testo da una risposta che può essere una stringa o un elenco di blocchi: i blocchi si riconoscono dal tipo, perché
+     * prima del testo può esserci il ragionamento.
+     *
+     * @throws RuntimeException se di testo non ce n'è
+     */
+    public static function text(mixed $content): string
+    {
+        $text = is_string($content) ? $content : '';
+        foreach (is_array($content) ? $content : [] as $block) {
+            if (is_array($block) && ($block['type'] ?? null) === 'text' && is_string($block['text'] ?? null)) {
+                $text .= $block['text'];
+            }
+        }
+        if (trim($text) === '') {
+            throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
+        }
+
+        return $text;
+    }
+
     /**
      * Gli identificativi di un elenco di modelli; se il formato non è quello atteso lancia un errore leggibile.
      *

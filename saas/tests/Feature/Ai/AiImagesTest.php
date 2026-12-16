@@ -36,7 +36,7 @@ beforeEach(function (): void {
 });
 
 it('con OpenAI produce un\'immagine e conta una richiesta del tetto «image»', function (): void {
-    useProvider($this, 'openai', 'gpt-4o-mini');
+    useProvider($this, 'openai', 'gpt-6-luna');
     Http::fake(['api.openai.com/v1/images/generations' => Http::response(['data' => [['b64_json' => PNG_1X1]]])]);
 
     $ai = app(ImageGeneration::class);
@@ -46,11 +46,11 @@ it('con OpenAI produce un\'immagine e conta una richiesta del tetto «image»', 
         ->and($image->mime)->toBe('image/png')
         ->and(getimagesizefromstring($image->bytes)[0] ?? 0)->toBe(1)
         ->and(AiUsage::query()->where('purpose', 'image')->sole()->used)->toBe(1);
-    Http::assertSent(fn ($r) => $r->header('Authorization') === ['Bearer chiave-prova'] && ($r['model'] ?? '') === 'gpt-image-1');
+    Http::assertSent(fn ($r) => $r->header('Authorization') === ['Bearer chiave-prova'] && ($r['model'] ?? '') === 'gpt-image-2.6-flare');
 });
 
 it('con Gemini legge l\'immagine dalla risposta', function (): void {
-    useProvider($this, 'gemini', 'gemini-2.5-flash');
+    useProvider($this, 'gemini', 'gemini-3.5-flash-lite');
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [
         ['text' => 'ecco'],
         ['inlineData' => ['mimeType' => 'image/png', 'data' => PNG_1X1]],
@@ -82,7 +82,7 @@ it('senza chiave o senza il pacchetto non è disponibile', function (): void {
 });
 
 it('il tetto mensile vale e una richiesta che fallisce o non è un\'immagine non conta', function (): void {
-    useProvider($this, 'openai', 'gpt-4o');
+    useProvider($this, 'openai', 'gpt-6.1-terra');
     config(['saas.ai.caps.image' => 1]);
     Http::fake(['api.openai.com/v1/images/generations' => Http::sequence()
         ->push([], 500)
@@ -102,7 +102,7 @@ it('il tetto mensile vale e una richiesta che fallisce o non è un\'immagine non
 });
 
 it('con lo spazio del piano esaurito non consegna e non conta', function (): void {
-    useProvider($this, 'openai', 'gpt-4o');
+    useProvider($this, 'openai', 'gpt-6.1-terra');
     Http::fake(['api.openai.com/*' => Http::response(['data' => [['b64_json' => PNG_1X1]]])]);
     app()->instance(StorageQuota::class, new class implements StorageQuota
     {
@@ -117,7 +117,7 @@ it('con lo spazio del piano esaurito non consegna e non conta', function (): voi
 });
 
 it('rifiuta una descrizione vuota o troppo lunga', function (): void {
-    useProvider($this, 'openai', 'gpt-4o');
+    useProvider($this, 'openai', 'gpt-6.1-terra');
     Http::fake();
     $ai = app(ImageGeneration::class);
 
