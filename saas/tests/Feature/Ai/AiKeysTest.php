@@ -56,18 +56,18 @@ it('senza il pacchetto la pagina non esiste', function (): void {
 });
 
 it('salva fornitore, modello e chiave senza mai restituire la chiave', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-segretissima'])->assertRedirect();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-segretissima'])->assertRedirect();
 
     $page = $this->actingAs($this->anna)->get('/gestionale/ai');
     $page->assertOk()->assertInertia(fn (Assert $p) => $p->component('Ai/Chiavi')
-        ->where('settings.provider', 'openai')->where('settings.model', 'gpt-4o-mini')->where('settings.hasKey', true)->has('providers', 4));
+        ->where('settings.provider', 'openai')->where('settings.model', 'gpt-6-luna')->where('settings.hasKey', true)->has('providers', 4));
     expect($page->getContent())->not->toContain('sk-segretissima');
 
     $raw = (array) $this->orgContext()->run($this->alfa->id, fn () => DB::table('app.ai_keys')->first());
     expect($raw)->not->toBeEmpty()->and(str_contains(print_r($raw, true), 'sk-segretissima'))->toBeFalse();
 
     // chiave vuota con lo stesso fornitore: resta quella di prima
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o', 'api_key' => ''])->assertRedirect();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6.1-terra', 'api_key' => ''])->assertRedirect();
     expect($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->sole()->config))->toBe(['api_key' => 'sk-segretissima']);
 });
 
@@ -96,11 +96,53 @@ it('ogni fornitore parla con la sua API e legge la sua risposta', function (): v
     Http::assertSent(fn ($r) => str_contains($r->url(), 'api.openai.com') && $r->header('Authorization') === ['Bearer chiave']);
 });
 
+it('i modelli che ragionano prima di rispondere si leggono lo stesso: conta solo il testo', function (): void {
+    Http::fake([
+        'api.anthropic.com/*' => Http::sequence()
+            ->push(['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma'], ['type' => 'text', 'text' => '{"a":'], ['type' => 'text', 'text' => '1}']]])
+            ->push(['stop_reason' => 'max_tokens', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma'], ['type' => 'text', 'text' => '{"a":']]])
+            ->push(['stop_reason' => 'refusal', 'content' => []])
+            ->push(['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'firma']]]),
+        'generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [['thought' => true, 'text' => 'penso'], ['text' => 'uno'], ['text' => ' due']]]]]]),
+    ]);
+    $claude = Providers::make('anthropic');
+
+    expect($claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toBe('{"a":1}')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'incompleta')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'rifiutato questa richiesta')
+        ->and(fn () => $claude?->complete('k', 'claude-haiku-5-5', 's', 'u'))->toThrow(RuntimeException::class, 'formato inatteso')
+        ->and(Providers::make('gemini')?->complete('k', 'gemini-3.5-flash-lite', 's', 'u'))->toBe('uno due');
+});
+
+it('OpenAI, Mistral e Gemini: ragionamento, risposta incompleta, rifiuto ed errori si riconoscono', function (string $provider, array $body, int $status, string $expected): void {
+    Http::fake(['*' => Http::response($body, $status)]);
+    $ask = fn (): ?string => Providers::make($provider)?->complete('k', Providers::all()[$provider]::models()[0], 's', 'u');
+
+    if (str_starts_with($expected, '{')) {
+        expect($ask())->toBe($expected);
+    } else {
+        expect($ask)->toThrow(RuntimeException::class, $expected);
+    }
+})->with([
+    'mistral a blocchi' => ['mistral', ['choices' => [['finish_reason' => 'stop', 'message' => ['content' => [['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => 'penso']]], ['type' => 'text', 'text' => '{"a":1}']]]]]], 200, '{"a":1}'],
+    'mistral incompleta' => ['mistral', ['choices' => [['finish_reason' => 'model_length', 'message' => ['content' => '{"a":']]]], 200, 'incompleta'],
+    'openai testo' => ['openai', ['choices' => [['finish_reason' => 'stop', 'message' => ['content' => '{"a":1}', 'refusal' => null]]]], 200, '{"a":1}'],
+    'openai incompleta senza testo' => ['openai', ['choices' => [['finish_reason' => 'length', 'message' => ['content' => null]]]], 200, 'incompleta'],
+    'openai rifiuto' => ['openai', ['choices' => [['finish_reason' => 'stop', 'message' => ['content' => null, 'refusal' => 'No.']]]], 200, 'rifiutato questa richiesta'],
+    'openai filtro' => ['openai', ['choices' => [['finish_reason' => 'content_filter', 'message' => ['content' => 'met']]]], 200, 'rifiutato questa richiesta'],
+    'openai errore nel corpo' => ['openai', ['error' => ['message' => 'guasto']], 200, 'formato inatteso'],
+    'openai modello spento' => ['openai', ['error' => ['message' => 'no']], 404, 'non è disponibile'],
+    'gemini incompleta' => ['gemini', ['candidates' => [['finishReason' => 'MAX_TOKENS']]], 200, 'incompleta'],
+    'gemini filtro' => ['gemini', ['candidates' => [['finishReason' => 'SAFETY']]], 200, 'rifiutato questa richiesta'],
+    'gemini domanda bloccata' => ['gemini', ['promptFeedback' => ['blockReason' => 'OTHER']], 200, 'rifiutato questa richiesta'],
+    'gemini chiave sbagliata' => ['gemini', ['error' => ['code' => 400, 'details' => [['reason' => 'API_KEY_INVALID']]]], 400, 'La chiave non è valida'],
+]);
+
 it('la prova di collegamento dice se la chiave funziona, senza mostrarla', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-prova']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-prova']);
 
     Http::fake([
-        'api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-4o']]]),
+        'api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-6.1-terra']]]),
         'api.openai.com/v1/chat/completions' => Http::sequence()->push(['choices' => [['message' => ['content' => 'ok']]]])->push(['error' => ['message' => 'sk-prova non va']], 401),
     ]);
     $this->actingAs($this->anna)->post('/gestionale/ai/prova')->assertSessionHas('status', 'Collegamento riuscito.');
@@ -130,7 +172,7 @@ it('con la chiave propria si scrive il sito, vale il tetto di 50 e i crediti inc
 });
 
 it('il tetto vale per scopo, il fornitore che sbaglia non conta e senza pacchetto non si chiama nessuno', function (): void {
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-x']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-x']);
     $this->orgContext()->enter($this->alfa->id);
     config(['saas.ai.caps.data_question' => 1]);
     Http::fake(['api.openai.com/*' => Http::sequence()->push([], 500)->push(['choices' => [['message' => ['content' => 'uno']]]])]);
@@ -154,7 +196,7 @@ it('il tetto vale per scopo, il fornitore che sbaglia non conta e senza pacchett
 it('se il fornitore sbaglia la rigenerazione con la chiave propria non si conta', function (): void {
     $this->orgContext()->enter($this->alfa->id);
     $site = app(SiteService::class)->create('Sito', Profile::Aps, 'alfa-byok-2');
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'gemini', 'model' => 'gemini-2.5-flash', 'api_key' => 'g-key']);
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'gemini', 'model' => 'gemini-3.5-flash-lite', 'api_key' => 'g-key']);
 
     Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()->push([], 429)->push(['candidates' => [['content' => ['parts' => [['text' => '{"version":1,"pages":"rotto"}']]]]]])]);
     $this->orgContext()->enter($this->alfa->id);
@@ -166,11 +208,11 @@ it('se il fornitore sbaglia la rigenerazione con la chiave propria non si conta'
 
 it('salvare e togliere la chiave chiedono la password, e il registro ha il fornitore ma mai la chiave', function (): void {
     $this->flushSession();
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-senza-password'])->assertRedirect(route('password.confirm'));
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-senza-password'])->assertRedirect(route('password.confirm'));
     expect($this->orgContext()->run($this->alfa->id, fn () => AiKey::query()->count()))->toBe(0);
 
     $this->withSession(['auth.password_confirmed_at' => time()]);
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-nel-registro-no'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-nel-registro-no'])->assertSessionHasNoErrors();
     $this->actingAs($this->anna)->delete('/gestionale/ai')->assertSessionHasNoErrors();
 
     $log = $this->orgContext()->run($this->alfa->id, fn () => DB::table('audit.log')->whereIn('action', ['ai.key_saved', 'ai.key_removed'])->orderBy('action')->get());

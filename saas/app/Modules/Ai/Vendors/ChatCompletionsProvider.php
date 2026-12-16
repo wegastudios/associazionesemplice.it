@@ -35,16 +35,21 @@ abstract class ChatCompletionsProvider implements AiProvider
             $body['response_format'] = ['type' => 'json_object'];
         }
         try {
-            $r = Http::withToken($apiKey)->acceptJson()->timeout(90)->post($this->url(), $body);
+            $r = Http::withToken($apiKey)->acceptJson()->timeout(240)->post($this->url(), $body);
         } catch (ConnectionException) {
             throw new RuntimeException('Il fornitore non risponde.');
         }
         Failures::check($r->status());
-        $text = $r->json('choices.0.message.content');
-        if (! is_string($text) || trim($text) === '') {
-            throw new RuntimeException('Il fornitore ha risposto in un formato inatteso.');
+        $refusal = $r->json('choices.0.message.refusal');
+        $finish = $r->json('choices.0.finish_reason');
+        if ($finish === 'content_filter' || (is_string($refusal) && $refusal !== '')) {
+            throw Failures::refused();
+        }
+        if ($finish === 'length' || $finish === 'model_length') {
+            throw Failures::incomplete();
         }
 
-        return $text;
+        // Una stringa, oppure (Mistral quando ragiona) un elenco di blocchi.
+        return Failures::text($r->json('choices.0.message.content'));
     }
 }

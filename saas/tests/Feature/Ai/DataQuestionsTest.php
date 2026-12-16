@@ -48,7 +48,7 @@ beforeEach(function (): void {
     $this->addOperator($this->alfa, $this->anna, OrgRole::Owner);
     $this->withSession(['auth.password_confirmed_at' => time()]); // salvare e togliere la chiave chiedono la password
     questionPackages(['ai_byok']);
-    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-4o-mini', 'api_key' => 'sk-domande'])->assertSessionHasNoErrors();
+    $this->actingAs($this->anna)->put('/gestionale/ai', ['provider' => 'openai', 'model' => 'gpt-6-luna', 'api_key' => 'sk-domande'])->assertSessionHasNoErrors();
 
     // Una metrica di prova: serie di anni e una suddivisione di persone.
     app()->instance('test.metrics', new readonly class implements MetricSource
