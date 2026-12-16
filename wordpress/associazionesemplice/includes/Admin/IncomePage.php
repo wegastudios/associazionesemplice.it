@@ -150,6 +150,7 @@ final class IncomePage {
 				'membership_until' => \AssociazioneSemplice\MembershipRules::from_label( $m_plan['year'], \AssociazioneSemplice\Athletes::card_start_month( (string) $person['type'] ) )->end()->format( 'd/m/Y' ),
 				'suspended'        => Plugin::people()->is_suspended( (int) $person['id'] ),
 				'membership_fee'   => $m_missing > 0 ? $m_missing : \AssociazioneSemplice\Levels::fee_for( $person ), // a rate: si precompila il residuo
+				'fee_name'         => \AssociazioneSemplice\Athletes::fee_name( (string) $person['type'] ),
 				'membership_paid'  => $m_paid,
 				'membership_missing' => $m_missing,
 			)
